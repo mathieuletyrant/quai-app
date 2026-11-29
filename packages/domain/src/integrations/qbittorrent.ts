@@ -39,6 +39,30 @@ export const finishedTorrentsRead: Read<ReadonlyArray<FinishedTorrent>> = {
   schema: Schema.Array(FinishedTorrent)
 }
 
+// The Home's Services tile: qBittorrent's speeds.
+
+const Transfer = Schema.Struct({
+  /** Bytes per second. */
+  dl_info_speed: Schema.Number,
+  up_info_speed: Schema.Number
+})
+export type Transfer = typeof Transfer.Type
+
+export const transferRead: Read<Transfer> = {
+  service: "qbittorrent",
+  path: "/api/v2/transfer/info",
+  schema: Transfer
+}
+
+/** "12.4 MB/s", "850 KB/s": decimal units, as qBittorrent's own web UI rounds them. */
+export const speed = (bytesPerSecond: number) => {
+  if (bytesPerSecond >= 1e6) return `${(bytesPerSecond / 1e6).toFixed(1)} MB/s`
+  return `${Math.round(bytesPerSecond / 1e3)} KB/s`
+}
+
+/** "↓ 12.4 MB/s · ↑ 1.1 MB/s" */
+export const speeds = (transfer: Transfer) => `↓ ${speed(transfer.dl_info_speed)} · ↑ ${speed(transfer.up_info_speed)}`
+
 /** qBittorrent's "unknown" ETA (100 days). */
 const infiniteEta = 8_640_000
 

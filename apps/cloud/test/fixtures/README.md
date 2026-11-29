@@ -53,6 +53,9 @@ Movie already removed), `GET /api/configuration/queue_cleaner` (`queue-cleaner.j
 seeding, and a dry run), `GET /api/events?eventType=QueueItemDeleted` (`events-removed.json`, `PaginatedResult<EventListItem>`,
 one of them a dry run). Their download ids are the Radarr and Sonarr queue fixtures'.
 
+The Services tile's: `qbittorrent/transfer-info.json` follows qBittorrent 5's
+`GET /api/v2/transfer/info`.
+
 ## `demo/`
 
 What the demo home (GLOSSARY) and the preview server serve, for App Review and the app's

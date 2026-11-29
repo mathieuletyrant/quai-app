@@ -76,6 +76,9 @@ final class Connection {
     private(set) var storageError: String?
     /// The Home's tiles as this iPhone ordered and hid them; the app's order until its preferences are read.
     private(set) var homeLayout = HomeLayout.standard
+    /// Whether each service Quai Home reaches answers, once loaded (the Home's Services tile).
+    private(set) var services: Components.Schemas.ServicesOverview?
+    private(set) var servicesError: String?
     /// The alerts going on, and the kinds turned on.
     private(set) var alerts: Components.Schemas.ActiveAlerts?
     /// The journal, newest first: the first page, then the older ones the Activity tab asked for.
@@ -199,6 +202,8 @@ final class Connection {
         upcomingError = nil
         storage = nil
         storageError = nil
+        services = nil
+        servicesError = nil
         alerts = nil
         homeLayout = .standard
         journal = []
@@ -305,6 +310,7 @@ final class Connection {
         case .upcoming: await loadUpcoming()
         case .library: await loadLibrary()
         case .journal: await loadJournal()
+        case .services: await loadServices()
         }
     }
 
@@ -392,6 +398,12 @@ final class Connection {
     /// The disks over a period, without touching what the Storage screen shows (its All marks).
     func storage(_ period: StoragePeriod) async throws -> Components.Schemas.Storage {
         try await reading { try await $0.getStorage(query: .init(period: period.api)).ok.body.json }
+    }
+
+    // MARK: Services
+
+    func loadServices() async {
+        await read(\.services, failure: \.servicesError) { try await $0.getServices().ok.body.json }
     }
 
     // MARK: Alerts
@@ -682,14 +694,14 @@ extension Data {
 
 /// What a tab shows, read each time it opens.
 enum TabRead: Equatable {
-    case fixes, homeTiles, requests, upcoming, library, journal
+    case fixes, homeTiles, requests, upcoming, library, journal, services
 }
 
 extension AppTab {
     /// Run together; Settings and Search read on demand.
     var reads: [TabRead] {
         switch self {
-        case .home: [.fixes, .homeTiles, .requests, .upcoming, .library]
+        case .home: [.fixes, .homeTiles, .requests, .upcoming, .library, .services]
         case .library: [.library]
         case .activity: [.journal]
         case .settings, .search: []

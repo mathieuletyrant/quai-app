@@ -53,11 +53,18 @@ describe("the demo home", () => {
       const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
         payload: { name: "App Review", apnsEnvironment: "production", code: qr.code }
       })
-      const api = yield* HttpApiTest.groups(QuaiApi, ["library", "upcoming", "fixes", "requests", "storage", "alerts"])
-        .pipe(
-          Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
-            next(HttpClientRequest.bearerToken(request, token))))
-        )
+      const api = yield* HttpApiTest.groups(QuaiApi, [
+        "library",
+        "upcoming",
+        "fixes",
+        "requests",
+        "storage",
+        "alerts",
+        "servicesTile"
+      ]).pipe(
+        Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
+          next(HttpClientRequest.bearerToken(request, token))))
+      )
       const library = yield* api.library.library()
       expect([library.items.length > 0, library.unavailable]).toEqual([true, []])
       const upcoming = yield* api.upcoming.list()
@@ -76,5 +83,8 @@ describe("the demo home", () => {
         "testAgain"
       ]]])
       yield* api.alerts.testAgain({ params: { id: prowlarr[0]!.id } })
+      const services = yield* api.servicesTile.overview()
+      expect(services.items.filter((item) => !item.answers).map((item) => item.service)).toEqual([])
+      expect(services.items).toHaveLength(8)
     }).pipe(Effect.provide(TestApp)))
 })

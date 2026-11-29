@@ -146,6 +146,7 @@ struct HomeView: View {
         case .upcoming: upcomingTile
         case .alerts: if !alerts.isEmpty { AlertsTile(alerts: alerts) }
         case .storage: storageTile
+        case .services: servicesTile
         case .recentlyAdded, .wanted: highlightsRow([tile])
         }
     }
@@ -176,6 +177,13 @@ struct HomeView: View {
         if let disk = connection.library?.disk {
             NavigationLink { StorageView() } label: { StorageTile(reading: DiskReading(disk), isLow: diskIsLow) }
                 .buttonStyle(.plain)
+        }
+    }
+
+    /// Always there once read (ADR 4): the one tile that says all is well.
+    @ViewBuilder private var servicesTile: some View {
+        if let services = connection.services, !services.items.isEmpty {
+            ServicesTile(overview: services)
         }
     }
 

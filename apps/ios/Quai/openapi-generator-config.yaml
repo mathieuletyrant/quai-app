@@ -15,3 +15,4 @@ filter:
     - upcoming
     - journal
     - alerts
+    - servicesTile

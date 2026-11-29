@@ -2,7 +2,7 @@ import { type ActionType, InvalidAction } from "@quai/api"
 import { Clock, Effect, Option, Schema } from "effect"
 import type { Activity } from "../flows/Engine.ts"
 import { type FlowEvent, lookupIds, type MediaLookup } from "../flows/Events.ts"
-import { HomeReads } from "../home/HomeReads.ts"
+import { HomeReads, type Read } from "../home/HomeReads.ts"
 import {
   actionCall,
   type ActionHandler,
@@ -207,6 +207,13 @@ export const latestItemsParams = (lookup: MediaLookup, userId: string | null): R
 
 const query = (path: string, params: Record<string, string>) => `${path}?${new URLSearchParams(params).toString()}`
 
+/** The sessions seen in the last two minutes: what plays, for the playback flow and the Services tile. */
+export const sessionsRead: Read<typeof Sessions.Type> = {
+  service: "jellyfin",
+  path: query("/Sessions", { ActiveWithinSeconds: "120" }),
+  schema: Sessions
+}
+
 /**
  * Jellyfin doesn't push to Quai: Quai Home reads, every 15 s, whether imported titles are available
  * (while some activity awaits it) and what plays (while a playback flow is on). A series is found
@@ -341,7 +348,7 @@ export const jellyfin = Effect.gen(function*() {
           watches.push({
             id: watchIds.sessions,
             service: "jellyfin",
-            path: query("/Sessions", { ActiveWithinSeconds: "120" }),
+            path: sessionsRead.path,
             everySeconds: 15
           })
         } else {

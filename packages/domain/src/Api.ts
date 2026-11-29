@@ -13,6 +13,7 @@ import { AppJournalHandlers, JournalHandlers } from "./http/JournalHandlers.ts"
 import { LibraryHandlers } from "./http/LibraryHandlers.ts"
 import { PushHandlers } from "./http/PushHandlers.ts"
 import { RequestsHandlers } from "./http/RequestsHandlers.ts"
+import { ServicesHandlers } from "./http/ServicesHandlers.ts"
 import { StorageHandlers } from "./http/StorageHandlers.ts"
 import { SystemHandlers } from "./http/SystemHandlers.ts"
 import { UpcomingHandlers } from "./http/UpcomingHandlers.ts"
@@ -34,7 +35,8 @@ export const ApiLive = HttpApiBuilder.layer(QuaiApi, { openapiPath: "/api/openap
     JournalHandlers,
     AppJournalHandlers,
     AlertsHandlers,
-    ConsoleAlertsHandlers
+    ConsoleAlertsHandlers,
+    ServicesHandlers
   ]),
   Layer.provide([DeviceAuthLive, HomeRequiredLive])
 )

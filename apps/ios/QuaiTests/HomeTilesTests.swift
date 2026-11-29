@@ -9,6 +9,7 @@ struct HomeTilesTests {
     @Test func withoutPreferencesTheAppsOrderEveryTileShown() {
         #expect(HomeLayout.standard.rows == [
             .single(.toFix), .single(.requests), .single(.upcoming), .single(.alerts), .highlights, .single(.storage),
+            .single(.services),
         ])
         #expect(HomeLayout.standard.hidden.isEmpty)
     }
@@ -17,6 +18,7 @@ struct HomeTilesTests {
         let mine = layout(["storage", "aNewTile", "alerts", "storage"])
         #expect(mine.rows == [
             .single(.storage), .single(.alerts), .single(.toFix), .single(.requests), .single(.upcoming), .highlights,
+            .single(.services),
         ])
     }
 
@@ -45,7 +47,9 @@ struct HomeTilesTests {
 
     @Test func theSettingsListsTheRowsShownThenTheHiddenTilesOneByOne() {
         let mine = layout([], hidden: ["wanted", "alerts"])
-        #expect(mine.shownRows == [.single(.toFix), .single(.requests), .single(.upcoming), .highlights, .single(.storage)])
+        #expect(mine.shownRows == [
+            .single(.toFix), .single(.requests), .single(.upcoming), .highlights, .single(.storage), .single(.services),
+        ])
         #expect(mine.hiddenTiles == [.alerts, .wanted])
         // Hiding the pair hides both; showing one puts it back in its row.
         let both = HomeLayout.standard.hiding(.highlights)
@@ -59,6 +63,7 @@ struct HomeTilesTests {
         let mine = layout([], hidden: ["alerts"]).moving(from: [4], to: 0)
         #expect(mine.rows == [
             .single(.storage), .single(.toFix), .single(.requests), .single(.alerts), .single(.upcoming), .highlights,
+            .single(.services),
         ])
         #expect(mine.shownRows.first == .single(.storage))
     }

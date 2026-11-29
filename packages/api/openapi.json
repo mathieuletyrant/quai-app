@@ -3013,6 +3013,62 @@
           "required": true
         }
       }
+    },
+    "/api/services": {
+      "get": {
+        "tags": [
+          "servicesTile"
+        ],
+        "operationId": "getServices",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ServicesOverview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServicesOverview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3035,6 +3091,90 @@
           "message"
         ],
         "additionalProperties": false
+      },
+      "InvalidSignatureEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": {
+            "type": "string",
+            "enum": [
+              "InvalidSignature"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "_tag",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "effect_HttpApiError_UnauthorizedEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": {
+            "type": "string",
+            "enum": [
+              "Unauthorized"
+            ]
+          }
+        },
+        "required": [
+          "_tag"
+        ],
+        "additionalProperties": false
+      },
+      "ServicesOverview": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceState"
+            }
+          },
+          "glance": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "ServiceState": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "$ref": "#/components/schemas/Service"
+          },
+          "answers": {
+            "type": "boolean"
+          },
+          "notAnsweringSince": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "service",
+          "answers"
+        ],
+        "additionalProperties": false
+      },
+      "Service": {
+        "type": "string",
+        "enum": [
+          "radarr",
+          "sonarr",
+          "qbittorrent",
+          "jellyfin",
+          "reclaimerr",
+          "seerr",
+          "cleanuparr",
+          "prowlarr"
+        ]
       },
       "AlertSettings": {
         "type": "object",
@@ -3116,40 +3256,6 @@
         ],
         "additionalProperties": false
       },
-      "InvalidSignatureEncoded": {
-        "type": "object",
-        "properties": {
-          "_tag": {
-            "type": "string",
-            "enum": [
-              "InvalidSignature"
-            ]
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "_tag",
-          "message"
-        ],
-        "additionalProperties": false
-      },
-      "effect_HttpApiError_UnauthorizedEncoded": {
-        "type": "object",
-        "properties": {
-          "_tag": {
-            "type": "string",
-            "enum": [
-              "Unauthorized"
-            ]
-          }
-        },
-        "required": [
-          "_tag"
-        ],
-        "additionalProperties": false
-      },
       "effect_HttpApiError_NotFoundEncoded": {
         "type": "object",
         "properties": {
@@ -3211,19 +3317,6 @@
           "enabled"
         ],
         "additionalProperties": false
-      },
-      "Service": {
-        "type": "string",
-        "enum": [
-          "radarr",
-          "sonarr",
-          "qbittorrent",
-          "jellyfin",
-          "reclaimerr",
-          "seerr",
-          "cleanuparr",
-          "prowlarr"
-        ]
       },
       "AlertKind": {
         "type": "string",
@@ -5580,6 +5673,9 @@
     },
     {
       "name": "consoleAlerts"
+    },
+    {
+      "name": "servicesTile"
     }
   ]
 }

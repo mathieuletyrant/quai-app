@@ -72,6 +72,9 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "sonarr GET /api/v3/config/mediamanagement": "demo/radarr/mediamanagement.json",
   // Upcoming's finished torrents; the download's progress comes from the watch's snapshots below.
   "qbittorrent GET /api/v2/torrents/info": "demo/qbittorrent/torrents-real.json",
+  "qbittorrent GET /api/v2/transfer/info": "demo/qbittorrent/transfer-info.json",
+  "prowlarr GET /api/v1/health": "demo/prowlarr/health.json",
+  "jellyfin GET /Sessions": { json: [] },
   "jellyfin GET /Items": "demo/jellyfin/items-movie.json",
   "jellyfin GET /Users": "demo/jellyfin/users.json",
   // Test again on the Prowlarr alert: the test passes, the recorded health stays as it is.
