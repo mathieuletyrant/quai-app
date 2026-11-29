@@ -1,6 +1,7 @@
 import Testing
 @testable import Quai
 
+@MainActor
 struct FlowPreferenceTests {
     private let offered = ["Living Room TV", "Kids' iPad", "Firefox"]
     private let flow = Components.Schemas.FlowSummary(
