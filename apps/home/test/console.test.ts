@@ -50,6 +50,11 @@ const consoleServer = (options: {
     sonarr: null,
     reclaimerr: null,
     suggestedUrls: { sonarr: "http://sonarr_server_1:8989" },
+    // As the Umbrel package sets them: Radarr's two, Sonarr's at home only.
+    webAddresses: {
+      radarr: { webUrl: "http://umbrel.local:7878", publicUrl: "https://radarr.example.com" },
+      sonarr: { webUrl: "http://umbrel.local:8989" }
+    },
     password: options.password === undefined ? null : Redacted.make(options.password)
   })
   const link = Layer.mergeAll(
@@ -336,7 +341,7 @@ describe("services page", () => {
         service: "jellyfin",
         source: "environment",
         web: { webUrl: "http://umbrel.local:8096", publicUrl: "https://jellyfin.example.com" },
-        webSource: "saved"
+        webFromEnvironment: []
       })
       const settings = yield* ServiceSettings
       expect((yield* settings.webUrls).jellyfin).toEqual(["http://umbrel.local:8096", "https://jellyfin.example.com"])
@@ -349,6 +354,17 @@ describe("services page", () => {
         (yield* request("PUT", "/home-api/services/seerr/web", { cookie, body: { publicUrl: "seerr.example.com" } }))
           .status
       ).toBe(400)
+
+      // Sonarr's address at home is the environment's: the one from outside is set here, the other is left.
+      const sonarr = yield* request("PUT", "/home-api/services/sonarr/web", {
+        cookie,
+        body: { webUrl: "http://elsewhere:8989", publicUrl: "https://sonarr.example.com" }
+      })
+      expect(sonarr.json).toMatchObject({
+        web: { webUrl: "http://umbrel.local:8989", publicUrl: "https://sonarr.example.com" },
+        webFromEnvironment: ["webUrl"]
+      })
+      expect((yield* settings.webUrls).sonarr).toEqual(["http://umbrel.local:8989", "https://sonarr.example.com"])
 
       // Cleared, they're gone.
       yield* request("PUT", "/home-api/services/jellyfin/web", { cookie, body: { webUrl: "", publicUrl: "" } })
@@ -377,7 +393,7 @@ describe("services page", () => {
         source: "none",
         hasSecret: false,
         web: { publicUrl: "https://reclaimerr.example.com" },
-        webSource: "saved"
+        webFromEnvironment: []
       })
       // Nothing left to remove: no change.
       expect((yield* request("DELETE", "/home-api/services/reclaimerr", { cookie })).status).toBe(204)
@@ -421,7 +437,7 @@ describe("services page", () => {
           url: "http://radarr:7878",
           hasSecret: true,
           web: { webUrl: "http://umbrel.local:7878", publicUrl: "https://radarr.example.com" },
-          webSource: "environment"
+          webFromEnvironment: ["webUrl", "publicUrl"]
         },
         check: { outcome: "ok", message: "Radarr 6.0.4.10291", version: "6.0.4.10291" }
       })
@@ -439,8 +455,8 @@ describe("services page", () => {
         source: "none",
         hasSecret: false,
         suggestedUrl: "http://sonarr_server_1:8989",
-        web: {},
-        webSource: "none"
+        web: { webUrl: "http://umbrel.local:8989" },
+        webFromEnvironment: ["webUrl"]
       })
       expect(list.find((setup) => setup.service === "jellyfin")?.source).toBe("environment")
 

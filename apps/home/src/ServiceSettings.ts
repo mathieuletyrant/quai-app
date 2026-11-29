@@ -4,7 +4,8 @@ import {
   type ServiceInput,
   type ServiceSetup,
   SetByEnvironment,
-  type WebAddresses
+  type WebAddresses,
+  type WebAddressField
 } from "@quai/api"
 import type { WebUrls } from "@quai/domain/home/HomeLink.ts"
 import { Context, Effect, FileSystem, Layer, PubSub, Redacted, Ref, Schema, type Scope } from "effect"
@@ -64,6 +65,8 @@ const webOf = (saved: WebAddresses | undefined): WebAddresses => ({
   ...(saved?.publicUrl === undefined ? {} : { publicUrl: saved.publicUrl })
 })
 
+const webFields: ReadonlyArray<WebAddressField> = ["webUrl", "publicUrl"]
+
 /** Its web addresses as an iPhone tries them: at home first, then from outside. */
 export const webUrlsOf = (web: WebAddresses): ReadonlyArray<string> =>
   [web.webUrl, web.publicUrl].filter((url) => url !== undefined)
@@ -75,7 +78,7 @@ export const webUrlsOf = (web: WebAddresses): ReadonlyArray<string> =>
 export const mergedWeb = (input: WebAddresses, before: SavedService | undefined): SavedService | InvalidService => {
   const { publicUrl: _publicUrl, webUrl: _webUrl, ...connection } = before ?? {}
   const web: Record<string, string> = {}
-  for (const field of ["webUrl", "publicUrl"] as const) {
+  for (const field of webFields) {
     const typed = input[field]?.trim() ?? ""
     if (typed === "") continue
     const url = addressOf(typed)
@@ -171,13 +174,14 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
         return result as unknown as Endpoints
       }
 
-      /** The environment's web addresses for a service, which win, else the saved ones. */
-      const webSetupOf = (service: HomeService, all: Saved): Pick<ServiceSetup, "web" | "webSource"> => {
-        const env = config.webAddresses[service]
-        if (env !== undefined) return { web: webOf(env), webSource: "environment" }
-        const web = webOf(all[service])
-        return { web, webSource: Object.keys(web).length === 0 ? "none" : "saved" }
-      }
+      /** The web addresses the environment sets for a service: each one wins over the saved one. */
+      const webFromEnvironment = (service: HomeService) =>
+        webFields.filter((field) => config.webAddresses[service]?.[field] !== undefined)
+
+      const webSetupOf = (service: HomeService, all: Saved): Pick<ServiceSetup, "web" | "webFromEnvironment"> => ({
+        web: { ...webOf(all[service]), ...webOf(config.webAddresses[service]) },
+        webFromEnvironment: webFromEnvironment(service)
+      })
 
       const webUrls = (all: Saved): WebUrls =>
         Object.fromEntries(
@@ -217,7 +221,7 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
         ...webSetupOf(service, all)
       })
 
-      const connectionOf = (service: HomeService, all: Saved): Omit<ServiceSetup, "web" | "webSource"> => {
+      const connectionOf = (service: HomeService, all: Saved): Omit<ServiceSetup, "web" | "webFromEnvironment"> => {
         const env = config[service]
         if (env !== null) {
           return {
@@ -255,7 +259,8 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
           }),
         saveWeb: (service, input) =>
           Effect.gen(function*() {
-            if (config.webAddresses[service] !== undefined) {
+            const fromEnv = webFromEnvironment(service)
+            if (fromEnv.length === webFields.length) {
               return yield* Effect.fail(
                 new SetByEnvironment({
                   message:
@@ -263,7 +268,11 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
                 })
               )
             }
-            const next = mergedWeb(input, (yield* Ref.get(saved))[service])
+            // What the environment sets is left out: it wins anyway.
+            const own = Object.fromEntries(
+              webFields.filter((field) => !fromEnv.includes(field)).map((field) => [field, input[field]])
+            )
+            const next = mergedWeb(own, (yield* Ref.get(saved))[service])
             if (next instanceof InvalidService) return yield* Effect.fail(next)
             yield* update(service, (all) => {
               const rest = Object.fromEntries(Object.entries(all).filter(([key]) => key !== service))

@@ -3,7 +3,8 @@ import {
   journalSourceNames,
   type ServiceCheck,
   type ServiceSetup,
-  type WebAddresses
+  type WebAddresses,
+  type WebAddressField
 } from "@quai/api"
 import { type FormEvent, type ReactNode, useState } from "react"
 import { callHome } from "../client.ts"
@@ -135,7 +136,7 @@ function WebForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => void 
   const [publicUrl, setPublicUrl] = useState(setup.web.publicUrl ?? "")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
-  const fromEnvironment = setup.webSource === "environment"
+  const fromEnvironment = (field: WebAddressField) => setup.webFromEnvironment.includes(field)
 
   const save = async (event: FormEvent) => {
     event.preventDefault()
@@ -156,46 +157,50 @@ function WebForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => void 
     <form onSubmit={save} className="flex max-w-2xl flex-col gap-4">
       <ErrorCallout error={error} />
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Site at home" hint={webHint.home}>
+        <Field label="Site at home" hint={webHint(setup.service, "webUrl", fromEnvironment("webUrl"))}>
           <Input
             value={webUrl}
             onChange={(event) => setWebUrl(event.target.value)}
             placeholder={webExample(setup.service)}
-            disabled={fromEnvironment}
+            disabled={fromEnvironment("webUrl")}
             autoComplete="off"
           />
         </Field>
-        <Field label="Site from outside" hint={webHint.outside}>
+        <Field label="Site from outside" hint={webHint(setup.service, "publicUrl", fromEnvironment("publicUrl"))}>
           <Input
             value={publicUrl}
             onChange={(event) => setPublicUrl(event.target.value)}
             placeholder={`https://${setup.service}.example.com`}
-            disabled={fromEnvironment}
+            disabled={fromEnvironment("publicUrl")}
             autoComplete="off"
           />
         </Field>
       </div>
-      {fromEnvironment
-        ? <p className="text-caption text-muted">{webEnvironmentNote(setup.service)}</p>
-        : (
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="secondary" disabled={saving}>{saving ? "Saving…" : "Save the sites"}</Button>
-          </div>
-        )}
+      {!webAllFromEnvironment(setup) && (
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" variant="secondary" disabled={saving}>{saving ? "Saving…" : "Save the sites"}</Button>
+        </div>
+      )}
     </form>
   )
 }
 
-const webHint = {
-  home: "Where the app opens it on your home network.",
-  outside: "Where the app opens it away, behind your own proxy or tunnel."
+const webHints: Record<WebAddressField, { readonly about: string; readonly variable: string }> = {
+  webUrl: { about: "Where the app opens it on your home network.", variable: "WEB_URL" },
+  publicUrl: { about: "Where the app opens it away, behind your own proxy or tunnel.", variable: "PUBLIC_URL" }
 }
+
+/** What the field is for, or the variable that sets it. */
+const webHint = (service: Service, field: WebAddressField, fromEnvironment: boolean) =>
+  fromEnvironment
+    ? `Set by QUAI_${service.toUpperCase()}_${webHints[field].variable} on Quai Home: change it there.`
+    : webHints[field].about
+
+/** Both web addresses set by Quai Home's environment: nothing to change here. */
+const webAllFromEnvironment = (setup: ServiceSetup) => setup.webFromEnvironment.length === 2
 
 /** The service's own port on a home address: "http://192.168.1.10:7878". */
 const webExample = (service: Service) => about[service].example.replace(/\/\/[^:/]+/, "//192.168.1.10")
-
-const webEnvironmentNote = (service: Service) =>
-  `Set by QUAI_${service.toUpperCase()}_WEB_URL and QUAI_${service.toUpperCase()}_PUBLIC_URL on Quai Home: change them there.`
 
 function ServiceForm(
   { setup, onSaved, onRemove }: { setup: ServiceSetup; onSaved: (check: ServiceCheck) => void; onRemove: () => void }
@@ -275,7 +280,7 @@ function ServiceAction({ setup, editing, onToggle }: { setup: ServiceSetup; edit
   return (
     <span className="flex items-center gap-2">
       {fromEnvironment && <EnvironmentBadge />}
-      {!(fromEnvironment && setup.webSource === "environment") && (
+      {!(fromEnvironment && webAllFromEnvironment(setup)) && (
         <Button variant="ghost" size="sm" aria-expanded={editing} onClick={onToggle}>
           {actionLabel(setup, editing)}
           <Icon

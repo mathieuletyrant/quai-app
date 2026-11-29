@@ -51,8 +51,8 @@ export class HomeConfig extends Context.Service<HomeConfig, {
   readonly prowlarr: ServiceEndpoint | null
   /**
    * The web addresses the environment gives (`QUAI_RADARR_WEB_URL`, `QUAI_RADARR_PUBLIC_URL`…):
-   * where an iPhone opens each service's site. A service with either set can't have them changed
-   * from the Services page.
+   * where an iPhone opens each service's site. Each one set here wins over the Services page, which
+   * can still set the other.
    */
   readonly webAddresses: Partial<Record<HomeProtocol.HomeService, WebAddresses>>
   /**

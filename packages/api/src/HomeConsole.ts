@@ -124,6 +124,10 @@ export const WebAddresses = Schema.Struct({
 }).annotate({ identifier: "WebAddresses" })
 export type WebAddresses = typeof WebAddresses.Type
 
+/** One of a service's two web addresses. */
+export const WebAddressField = Schema.Literals(["webUrl", "publicUrl"])
+export type WebAddressField = typeof WebAddressField.Type
+
 /** A service as the Services page shows it. Never its key or password: only whether one is set. */
 export const ServiceSetup = Schema.Struct({
   service: HomeService,
@@ -135,9 +139,10 @@ export const ServiceSetup = Schema.Struct({
   hasSecret: Schema.Boolean,
   /** For a service not set yet: the address Quai Home's environment gives it, to fill in the form. */
   suggestedUrl: Schema.optionalKey(Schema.String),
-  /** Its web addresses, and where they come from: `QUAI_RADARR_WEB_URL`/`_PUBLIC_URL`, which win, or this page. */
+  /** Its web addresses: each one from `QUAI_RADARR_WEB_URL`/`_PUBLIC_URL`, which wins, or from this page. */
   web: WebAddresses,
-  webSource: ServiceSource
+  /** The web addresses the environment sets, which this page can't change. */
+  webFromEnvironment: Schema.Array(WebAddressField)
 }).annotate({ identifier: "ServiceSetup" })
 export type ServiceSetup = typeof ServiceSetup.Type
 
@@ -181,7 +186,10 @@ export class ServicesGroup extends HttpApiGroup.make("services")
     success: HttpApiSchema.NoContent,
     error: SetByEnvironment
   }))
-  /** Its web addresses, saved even when the environment sets its address and key. Empty clears one. */
+  /**
+   * Its web addresses, saved even when the environment sets its address and key. Empty clears one;
+   * one the environment sets is left as it is.
+   */
   .add(HttpApiEndpoint.put("saveWeb", "/services/:service/web", {
     params: { service: HomeService },
     payload: WebAddresses,

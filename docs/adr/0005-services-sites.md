@@ -12,7 +12,7 @@ and Sonarr's web addresses for the Library's "Open in Radarr", from the environm
 ## Decision
 
 - **Every service has web addresses**: one at home, one from outside, either optional, set in the
-  environment (`QUAI_<SERVICE>_WEB_URL`, `QUAI_<SERVICE>_PUBLIC_URL`), which wins, or in the
+  environment (`QUAI_<SERVICE>_WEB_URL`, `QUAI_<SERVICE>_PUBLIC_URL`), each one winning, or in the
   console's Services page. They are not the address Quai Home calls the service at, so they can be
   set there even when the environment sets that address and key.
 - **The Services tile opens the Services screen**, against ADR 4's "opens no screen": each service
