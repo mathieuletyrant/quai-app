@@ -129,8 +129,11 @@ struct AppScreenshots {
 
     @Test func settings() async throws {
         let connection = try await Self.pairedConnection()
+        // Its Flows section lists once the flows and the preferences are read: asked first, so the
+        // screen's own reads find the server's address known.
+        #expect(try await !connection.flows().isEmpty)
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .settings), connection)
-        try await Self.settle()
+        try await Self.settle(5)
         Self.screenshot(window, "04-settings")
 
         let notifications = try Self.show(
