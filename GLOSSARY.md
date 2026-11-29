@@ -37,6 +37,11 @@ from an environment variable (`QUAI_RADARR_URL`…), which wins, or from the con
 page**, saved in `/data/services.json`. A change applies at once; the Cloud never hears of it. A key is write-only: the console shows
 that one is set, never its value.
 
+**Service control**. A switch or a button on the app's Services screen that changes how one
+service runs, not what it does for one title. Not an action (a Live Activity's button) and not a
+fix's buttons.
+_Avoid_: action, command, task
+
 **Console** (`apps/console`). The web pages to set Quai up, served by Quai Home behind its
 password (`QUAI_HOME_PASSWORD`, a 30-day session cookie). Its own routes are Quai Home's
 (`/home-api`, `HomeConsoleApi`); the rest (`/console-api`) are the domain's, answered in place.
