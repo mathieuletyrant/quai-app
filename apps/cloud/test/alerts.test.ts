@@ -1,15 +1,19 @@
 import { describe, expect, it } from "@effect/vitest"
 import { defaultAlertSettings, type DeviceId } from "@quai/api"
 import { Alerts, alertState, reconcile } from "@quai/domain/alerts/Alerts.ts"
+import { letGoKey } from "@quai/domain/fixes/Fixes.ts"
+import * as FixId from "@quai/domain/fixes/FixId.ts"
 import { deviceKey, Devices } from "@quai/domain/home/Devices.ts"
 import { HomeDocuments } from "@quai/domain/home/HomeLink.ts"
 import { IntegrationsLive } from "@quai/domain/integrations/All.ts"
 import { arrHealthState, HealthChecks } from "@quai/domain/integrations/arrHealth.ts"
 import { diskDetail, diskState, diskStates, mountsWatchId } from "@quai/domain/integrations/disk.ts"
+import { Hub } from "@quai/domain/integrations/Hub.ts"
 import { deletionsState, deletionsWatchId } from "@quai/domain/integrations/plannedDeletionAlert.ts"
 import { CandidatePage, reasonSummary } from "@quai/domain/integrations/reclaimerr.ts"
 import { Apns } from "@quai/domain/push/Apns.ts"
 import { Effect, Layer, Redacted, Schema } from "effect"
+import { TestClock } from "effect/testing"
 import { generateKeyPairSync } from "node:crypto"
 import { makeApns } from "../src/push/ApnsClient.ts"
 import { cloud, makeFakeHome } from "./fakeHome.ts"
@@ -49,6 +53,16 @@ describe("alerts", () => {
     const back = reconcile(first.next, alertState("serviceDown", "radarr", []), 4000)
     expect(back.over.map((alert) => alert.over)).toEqual(["Radarr answers again"])
     expect(back.next).toEqual([])
+  })
+
+  it("an alert going on before it had buttons gets them at the next reading, without a notification", () => {
+    const first = reconcile([], radarrDown, 1000)
+    const offering = alertState("serviceDown", "radarr", [{ ...radarrDown.raised[0]!, actions: ["testAgain"] }])
+    const again = reconcile(first.next, offering, 2000)
+    expect([again.started, again.over, again.changed]).toEqual([[], [], true])
+    expect(again.next[0]).toMatchObject({ since: 1000, actions: ["testAgain"] })
+    // No button any more: it goes from the alert too.
+    expect(reconcile(again.next, radarrDown, 3000).next[0]?.actions).toBeUndefined()
   })
 
   it("the disk: low under the threshold, over 2 points above it, nothing in between", () => {
@@ -190,6 +204,39 @@ describe("alerts", () => {
         expect((yield* (yield* Alerts).active).items).toEqual([])
       }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.succeed(Apns, apns)))))
     }))
+
+  it.effect("a planned deletion follows the days and what is let go in Quai, though Reclaimerr's answer stays the same", () =>
+    Effect.gen(function*() {
+      const home = yield* makeFakeHome({ services: ["radarr", "reclaimerr"] })
+      yield* home.connect
+      const hub = yield* Hub
+      const alerts = yield* Alerts
+      const up = (fixture("reclaimerr/candidates.json") as { items: Array<{ id: number }> }).items.find((candidate) =>
+        candidate.id === 42
+      )!
+      const day = 24 * 3600_000
+      // Quai Home sends this one snapshot: Reclaimerr answers the same from then on.
+      yield* home.snapshot(deletionsWatchId, {
+        items: [{ ...up, auto_delete_eligible_at: new Date(5 * day).toISOString() }]
+      })
+      const titles = Effect.map(alerts.active, (active) => active.items.map((alert) => alert.title))
+      expect(yield* titles).toEqual(["Up will be deleted in 5 days"])
+
+      // Within the minute, nothing is read again.
+      yield* TestClock.adjust("30 seconds")
+      yield* hub.beat
+      expect(yield* titles).toEqual(["Up will be deleted in 5 days"])
+
+      yield* TestClock.adjust(day)
+      yield* hub.beat
+      expect(yield* titles).toEqual(["Up will be deleted in 4 days"])
+
+      // Let go from To fix: Reclaimerr still plans it, the alert ends at the next minute.
+      yield* (yield* HomeDocuments).put(letGoKey(FixId.deletion(42)), { at: day })
+      yield* TestClock.adjust("1 minute")
+      yield* hub.beat
+      expect(yield* titles).toEqual([])
+    }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.effect(Apns, makeApns(null)))))))
 
   it.effect("the app hears where each alert comes from, and which services Quai Home reaches", () =>
     Effect.gen(function*() {

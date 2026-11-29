@@ -1,4 +1,5 @@
 import { NodeHttpServer } from "@effect/platform-node"
+import { AlertActions } from "@quai/domain/alerts/AlertActions.ts"
 import { Fixes } from "@quai/domain/fixes/Fixes.ts"
 import { ActionRunner } from "@quai/domain/flows/ActionRunner.ts"
 import { TestRunner } from "@quai/domain/flows/TestRunner.ts"
@@ -62,7 +63,8 @@ export const testAppWith = <E>(
         Storage.layer,
         Fixes.layer,
         Requests.layer.pipe(Layer.provide(Seerr.layer)),
-        Upcoming.layer
+        Upcoming.layer,
+        AlertActions.layer
       )
     ),
     // Actions have their own tests (flows/actions.test.ts); the routes here don't need Jellyfin.

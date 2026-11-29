@@ -73,12 +73,29 @@ const isNonFiniteNumber = (value: unknown): boolean => {
   return Array.isArray(anyOf) && JSON.stringify(anyOf).match(/"(-?Infinity|NaN)"/) !== null
 }
 
-/** Where a value holds that shape, as JSON paths. */
-const nonFiniteNumbers = (value: unknown, path: string): ReadonlyArray<string> => {
-  if (isNonFiniteNumber(value)) return [path]
-  if (value === null || typeof value !== "object") return []
-  return Object.entries(value).flatMap(([key, child]) => nonFiniteNumbers(child, `${path}.${key}`))
+/**
+ * One set of literals wrapped in an `anyOf` (`Schema.Literals` of a single value): the generator
+ * makes it a struct, not a Swift enum, so `.testAgain` doesn't exist. `Schema.Literal` is a plain enum.
+ */
+const isWrappedEnum = (value: unknown): boolean => {
+  if (value === null || typeof value !== "object") return false
+  const anyOf = (value as { anyOf?: ReadonlyArray<unknown> }).anyOf
+  return Array.isArray(anyOf) && anyOf.length === 1 && typeof anyOf[0] === "object" && anyOf[0] !== null &&
+    "enum" in anyOf[0]
 }
+
+/** Where a value holds a shape, as JSON paths. */
+const pathsWhere = (test: (value: unknown) => boolean) => {
+  const find = (value: unknown, path: string): ReadonlyArray<string> => {
+    if (test(value)) return [path]
+    if (value === null || typeof value !== "object") return []
+    return Object.entries(value).flatMap(([key, child]) => find(child, `${path}.${key}`))
+  }
+  return find
+}
+
+/** Where a value holds `Schema.Number`'s shape, as JSON paths. */
+const nonFiniteNumbers = pathsWhere(isNonFiniteNumber)
 
 describe("the iPhone's generated client", () => {
   it("is generated for every tag under /api/* (apps/ios/Quai/openapi-generator-config.yaml)", () => {
@@ -104,6 +121,17 @@ describe("the iPhone's generated client", () => {
     ]
     expect(found).toEqual([])
   })
+
+  it("gets a Swift enum for every set of literals: Schema.Literal for one value, not Schema.Literals", () => {
+    const schemas = spec.components?.schemas ?? {}
+    const wrapped = pathsWhere(isWrappedEnum)
+    const names = reachableSchemas(appOperations().map(({ operation }) => operation))
+    const found = [
+      ...appOperations().flatMap(({ route, operation }) => wrapped(operation, route)),
+      ...[...names].sort().flatMap((name) => wrapped(schemas[name], name))
+    ]
+    expect(found).toEqual([])
+  })
 })
 
 describe("the checks themselves", () => {
@@ -112,6 +140,12 @@ describe("the checks themselves", () => {
       isNonFiniteNumber({ anyOf: [{ type: "number" }, { type: "string", enum: ["Infinity", "-Infinity", "NaN"] }] })
     ).toBe(true)
     expect(isNonFiniteNumber({ type: "number" })).toBe(false)
+  })
+
+  it("see a single set of literals wrapped in an anyOf", () => {
+    expect(isWrappedEnum({ anyOf: [{ type: "string", enum: ["testAgain"] }] })).toBe(true)
+    expect(isWrappedEnum({ type: "string", enum: ["testAgain"] })).toBe(false)
+    expect(isWrappedEnum({ anyOf: [{ type: "string" }, { type: "null" }] })).toBe(false)
   })
 
   it("read the generator's tags", () => {

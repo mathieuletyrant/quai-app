@@ -261,6 +261,10 @@ over. Set up in the console's Alerts page, muted per iPhone in the app; the ones
 the app's Home. See [docs/alerts.md](docs/alerts.md).
 _Avoid_: incident, warning
 
+**Test again** (`testAgain`, `AlertAction`). An alert's button, on an *arr health alert about
+providers failing (indexers, indexer proxies, download clients): the *arr tests every provider of
+that kind (`testall`). One that passes is no longer failing, and the alert ends at the next read.
+
 **To fix** (`Fixes`). The app's list of what needs a decision from someone, worked out each time
 it is read, from fixed rules. Nothing is kept but what the user hid.
 

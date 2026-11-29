@@ -37,5 +37,14 @@ every hour, for the disk readings.
 - Notifications are APNs `alert` pushes on the app's own topic, with the same key as the Live
   Activities, to every iPhone that sent a notification token and didn't mute that kind
   (`mutedAlerts` in its preferences, Settings → Notifications in the app).
+- An alert may offer buttons (`actions`, on the app's Home). An *arr health alert about providers
+  failing (`IndexerStatusCheck`, `IndexerLongTermStatusCheck`, `IndexerProxyStatusCheck`,
+  `DownloadClientStatusCheck`) offers **Test again**: `POST /api/alerts/{id}/test-again` has the *arr
+  test every provider of that kind (`/indexer/testall`, `/indexerproxy/testall`,
+  `/downloadclient/testall`). An *arr leaves a failing provider out for hours; a test that passes
+  clears it at once, and its health is read again right after. A provider still failing answers the
+  *arr's reason (`AlertActionFailed`).
+- A planned deletion is worked out again every minute from the candidates last read, even when
+  Reclaimerr answers the same: a title let go in Quai ends its alert, and the days count down.
 - Settings live in `alerts/settings` at home. `GET /api/alerts` gives the app the alerts going on
   and the kinds turned on, for the Home's Alerts tile.
