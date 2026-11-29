@@ -75,6 +75,32 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home-storage")
     }
 
+    /// Services from the Home's tile: every service of the preview, Prowlarr's indexers not
+    /// searching under it, qBittorrent's pause.
+    @Test func services() async throws {
+        let connection = try await Self.pairedConnection()
+        let window = try Self.show(
+            NavigationStack { ServicesView() }.tint(.quaiAccent).preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.until("the services") { connection.services != nil }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-services")
+    }
+
+    /// Prowlarr's page: all its indexers, those off or paused first.
+    @Test func servicePage() async throws {
+        let connection = try await Self.pairedConnection()
+        await connection.loadServices()
+        let window = try Self.show(
+            NavigationStack { ServiceControlsView(service: .prowlarr) }.tint(.quaiAccent).preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.until("the services") { connection.services != nil }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-services-prowlarr")
+    }
+
     @Test func library() async throws {
         let connection = try await Self.pairedConnection()
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .library), connection)

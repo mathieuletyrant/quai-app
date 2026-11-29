@@ -2,7 +2,7 @@ import SwiftUI
 
 /// One tile of the Home tab, by the name the iPhone's preferences keep (GLOSSARY: Home tiles).
 enum HomeTile: String, CaseIterable, Identifiable {
-    case toFix, requests, upcoming, alerts, recentlyAdded, wanted, storage
+    case toFix, requests, upcoming, alerts, recentlyAdded, wanted, storage, services
 
     var id: String { rawValue }
 
@@ -15,6 +15,7 @@ enum HomeTile: String, CaseIterable, Identifiable {
         case .recentlyAdded: "Recently added"
         case .wanted: "Wanted"
         case .storage: "Storage"
+        case .services: "Services"
         }
     }
 }
@@ -117,7 +118,7 @@ struct HomeTilesView: View {
             } header: {
                 Text("On the Home")
             } footer: {
-                Text("A tile with nothing to show stays out of the Home, wherever it is.")
+                Text("A tile with nothing to show stays out of the Home, wherever it is. Services always shows.")
             }
             if !layout.hiddenTiles.isEmpty {
                 Section("Hidden") {

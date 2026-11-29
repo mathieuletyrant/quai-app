@@ -40,7 +40,7 @@ describe("the demo home", () => {
   it.effect("fills the app's screens, every service read", () =>
     Effect.gen(function*() {
       const home = yield* makeFakeHome({
-        services: ["radarr", "sonarr", "qbittorrent", "jellyfin", "seerr", "reclaimerr", "cleanuparr"],
+        services: ["radarr", "sonarr", "qbittorrent", "jellyfin", "seerr", "reclaimerr", "cleanuparr", "prowlarr"],
         answer: recordedHome(previewRoutes(0))
       })
       yield* home.connect
@@ -50,7 +50,14 @@ describe("the demo home", () => {
       const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
         payload: { name: "App Review", apnsEnvironment: "production", code: qr.code }
       })
-      const api = yield* HttpApiTest.groups(QuaiApi, ["library", "upcoming", "fixes", "requests", "storage"]).pipe(
+      const api = yield* HttpApiTest.groups(QuaiApi, [
+        "library",
+        "upcoming",
+        "fixes",
+        "requests",
+        "storage",
+        "servicesScreen"
+      ]).pipe(
         Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
           next(HttpClientRequest.bearerToken(request, token))))
       )
@@ -64,5 +71,13 @@ describe("the demo home", () => {
       expect([requests.items.length > 0, requests.status]).toEqual([true, "ok"])
       const storage = yield* api.storage.storage({ query: {} })
       expect([storage.disks.length, storage.unavailable]).toEqual([1, []])
+      const services = yield* api.servicesScreen.overview()
+      expect(
+        services.items.filter((item) =>
+          !item.answers
+        ).map((item) => item.service)
+      ).toEqual([])
+      expect(services.items).toHaveLength(8)
+      yield* api.servicesScreen.setControl({ params: { id: "prowlarr-indexer-4" }, payload: { on: true } })
     }).pipe(Effect.provide(TestApp)))
 })

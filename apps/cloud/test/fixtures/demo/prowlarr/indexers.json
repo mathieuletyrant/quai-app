@@ -1,0 +1,217 @@
+[
+  {
+    "id": 1,
+    "name": "Open Archive",
+    "sortName": "open archive",
+    "enable": true,
+    "redirect": false,
+    "supportsRss": true,
+    "supportsSearch": true,
+    "supportsRedirect": false,
+    "supportsPagination": false,
+    "appProfileId": 1,
+    "protocol": "torrent",
+    "privacy": "private",
+    "priority": 25,
+    "downloadClientId": 0,
+    "added": "2026-03-14T10:12:00Z",
+    "definitionName": "openarchive",
+    "implementationName": "Open Archive",
+    "implementation": "Cardigann",
+    "configContract": "CardigannSettings",
+    "infoLink": "https://wiki.servarr.com/prowlarr/supported-indexers",
+    "fields": [
+      {
+        "order": 0,
+        "name": "definitionFile",
+        "value": "openarchive",
+        "type": "textbox",
+        "advanced": false,
+        "privacy": "normal",
+        "isFloat": false
+      },
+      {
+        "order": 1,
+        "name": "apikey",
+        "value": "********",
+        "type": "textbox",
+        "advanced": false,
+        "privacy": "apiKey",
+        "isFloat": false
+      }
+    ],
+    "tags": []
+  },
+  {
+    "id": 2,
+    "name": "Harbor Tracker",
+    "sortName": "harbor tracker",
+    "enable": true,
+    "redirect": false,
+    "supportsRss": true,
+    "supportsSearch": true,
+    "supportsRedirect": false,
+    "supportsPagination": false,
+    "appProfileId": 1,
+    "protocol": "torrent",
+    "privacy": "private",
+    "priority": 25,
+    "downloadClientId": 0,
+    "added": "2026-03-14T10:12:00Z",
+    "definitionName": "harbortracker",
+    "implementationName": "Harbor Tracker",
+    "implementation": "Cardigann",
+    "configContract": "CardigannSettings",
+    "infoLink": "https://wiki.servarr.com/prowlarr/supported-indexers",
+    "fields": [
+      {
+        "order": 0,
+        "name": "definitionFile",
+        "value": "harbortracker",
+        "type": "textbox",
+        "advanced": false,
+        "privacy": "normal",
+        "isFloat": false
+      },
+      {
+        "order": 1,
+        "name": "apikey",
+        "value": "********",
+        "type": "textbox",
+        "advanced": false,
+        "privacy": "apiKey",
+        "isFloat": false
+      }
+    ],
+    "tags": []
+  },
+  {
+    "id": 3,
+    "name": "Night Owl",
+    "sortName": "night owl",
+    "enable": true,
+    "redirect": false,
+    "supportsRss": true,
+    "supportsSearch": true,
+    "supportsRedirect": false,
+    "supportsPagination": false,
+    "appProfileId": 1,
+    "protocol": "torrent",
+    "privacy": "private",
+    "priority": 25,
+    "downloadClientId": 0,
+    "added": "2026-03-14T10:12:00Z",
+    "definitionName": "nightowl",
+    "implementationName": "Night Owl",
+    "implementation": "Cardigann",
+    "configContract": "CardigannSettings",
+    "infoLink": "https://wiki.servarr.com/prowlarr/supported-indexers",
+    "fields": [
+      {
+        "order": 0,
+        "name": "definitionFile",
+        "value": "nightowl",
+        "type": "textbox",
+        "advanced": false,
+        "privacy": "normal",
+        "isFloat": false
+      },
+      {
+        "order": 1,
+        "name": "apikey",
+        "value": "********",
+        "type": "textbox",
+        "advanced": false,
+        "privacy": "apiKey",
+        "isFloat": false
+      }
+    ],
+    "tags": []
+  },
+  {
+    "id": 4,
+    "name": "Public Torrents",
+    "sortName": "public torrents",
+    "enable": false,
+    "redirect": false,
+    "supportsRss": true,
+    "supportsSearch": true,
+    "supportsRedirect": false,
+    "supportsPagination": false,
+    "appProfileId": 1,
+    "protocol": "torrent",
+    "privacy": "public",
+    "priority": 25,
+    "downloadClientId": 0,
+    "added": "2026-03-14T10:12:00Z",
+    "definitionName": "publictorrents",
+    "implementationName": "Public Torrents",
+    "implementation": "Cardigann",
+    "configContract": "CardigannSettings",
+    "infoLink": "https://wiki.servarr.com/prowlarr/supported-indexers",
+    "fields": [
+      {
+        "order": 0,
+        "name": "definitionFile",
+        "value": "publictorrents",
+        "type": "textbox",
+        "advanced": false,
+        "privacy": "normal",
+        "isFloat": false
+      },
+      {
+        "order": 1,
+        "name": "apikey",
+        "value": "********",
+        "type": "textbox",
+        "advanced": false,
+        "privacy": "apiKey",
+        "isFloat": false
+      }
+    ],
+    "tags": []
+  },
+  {
+    "id": 5,
+    "name": "Old Reel",
+    "sortName": "old reel",
+    "enable": false,
+    "redirect": false,
+    "supportsRss": true,
+    "supportsSearch": true,
+    "supportsRedirect": false,
+    "supportsPagination": false,
+    "appProfileId": 1,
+    "protocol": "torrent",
+    "privacy": "public",
+    "priority": 25,
+    "downloadClientId": 0,
+    "added": "2026-03-14T10:12:00Z",
+    "definitionName": "oldreel",
+    "implementationName": "Old Reel",
+    "implementation": "Cardigann",
+    "configContract": "CardigannSettings",
+    "infoLink": "https://wiki.servarr.com/prowlarr/supported-indexers",
+    "fields": [
+      {
+        "order": 0,
+        "name": "definitionFile",
+        "value": "oldreel",
+        "type": "textbox",
+        "advanced": false,
+        "privacy": "normal",
+        "isFloat": false
+      },
+      {
+        "order": 1,
+        "name": "apikey",
+        "value": "********",
+        "type": "textbox",
+        "advanced": false,
+        "privacy": "apiKey",
+        "isFloat": false
+      }
+    ],
+    "tags": []
+  }
+]

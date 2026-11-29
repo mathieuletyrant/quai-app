@@ -23,7 +23,7 @@ const FakeHomeLinked = Layer.effectDiscard(
     const now = yield* Effect.clockWith((clock) => clock.currentTimeMillis)
     const days = Math.floor((now - recordedDay) / dayMs)
     const home = yield* makeFakeHome({
-      services: ["radarr", "sonarr", "qbittorrent", "jellyfin", "seerr", "reclaimerr", "cleanuparr"],
+      services: ["radarr", "sonarr", "qbittorrent", "jellyfin", "seerr", "reclaimerr", "cleanuparr", "prowlarr"],
       webUrls: {
         radarr: ["http://umbrel.local:7878", "https://radarr.example.com"],
         sonarr: ["http://umbrel.local:8989"]

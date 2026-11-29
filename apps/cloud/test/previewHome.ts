@@ -24,6 +24,14 @@ const shifted = (path: string, days: number): Recording => {
   return { json: JSON.parse(text) }
 }
 
+/** Each demo indexer, read alone and taken back: its switch is accepted, nothing changes. */
+const demoIndexerRoutes: Readonly<Record<string, Recording>> = Object.fromEntries(
+  (fixture("demo/prowlarr/indexers.json") as ReadonlyArray<{ readonly id: number }>).flatMap((indexer) => [
+    [`prowlarr GET /api/v1/indexer/${indexer.id}`, { json: indexer }],
+    [`prowlarr PUT /api/v1/indexer/${indexer.id}`, { status: 202, json: indexer }]
+  ])
+)
+
 /** Every route the preview's Quai Home answers. */
 export const previewRoutes = (days: number): Readonly<Record<string, Recording>> => ({
   "radarr GET /api/v3/movie": "demo/radarr/movies.json",
@@ -72,6 +80,17 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "sonarr GET /api/v3/config/mediamanagement": "demo/radarr/mediamanagement.json",
   // Upcoming's finished torrents; the download's progress comes from the watch's snapshots below.
   "qbittorrent GET /api/v2/torrents/info": "demo/qbittorrent/torrents-real.json",
+  "qbittorrent GET /api/v2/transfer/info": "demo/qbittorrent/transfer-info.json",
+  // The Services screen's switches: taken, nothing changes.
+  "qbittorrent POST /api/v2/torrents/stop": { status: 200, body: "" },
+  "qbittorrent POST /api/v2/torrents/start": { status: 200, body: "" },
+  "prowlarr GET /api/v1/indexer": "demo/prowlarr/indexers.json",
+  // Harbor Tracker paused after failures, for twenty minutes more.
+  "prowlarr GET /api/v1/indexerstatus": () => ({
+    json: [{ id: 1, indexerId: 2, disabledTill: new Date(Date.now() + 20 * 60_000).toISOString() }]
+  }),
+  ...demoIndexerRoutes,
+  "jellyfin GET /Sessions": { json: [] },
   "jellyfin GET /Items": "demo/jellyfin/items-movie.json",
   "jellyfin GET /Users": "demo/jellyfin/users.json"
 })
