@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.5.0](https://github.com/mathieuletyrant/quai-app/compare/v3.4.0...v3.5.0) (2026-11-29)
+
+
+### ✨ Features
+
+* each iPhone chooses the Jellyfin devices it follows, in Settings → Flows ([#199](https://github.com/mathieuletyrant/quai-app/issues/199)) ([6fb078b](https://github.com/mathieuletyrant/quai-app/commit/6fb078bdaa3efc59573afeede8910bc843a5ade4))
+* open each service's site from the Services tile, at home or away ([#200](https://github.com/mathieuletyrant/quai-app/issues/200)) ([48ae1db](https://github.com/mathieuletyrant/quai-app/commit/48ae1db600ac3d4172a93e01c1d9a54472ea0aa8))
+
 ## [3.4.0](https://github.com/mathieuletyrant/quai-app/compare/v3.3.0...v3.4.0) (2026-11-29)
 
 
