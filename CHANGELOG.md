@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.2.1](https://github.com/mathieuletyrant/quai-app/compare/v3.2.0...v3.2.1) (2026-11-29)
+
+
+### 🐛 Fixes
+
+* alerts reach an iPhone whose notification token was never sent; a test notification ([#190](https://github.com/mathieuletyrant/quai-app/issues/190)) ([e208a44](https://github.com/mathieuletyrant/quai-app/commit/e208a440e73ec5f5445bbf4fcf0c335a08f7056f))
+
 ## [3.2.0](https://github.com/mathieuletyrant/quai-app/compare/v3.1.0...v3.2.0) (2026-11-28)
 
 
