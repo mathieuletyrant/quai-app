@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.2.2](https://github.com/mathieuletyrant/quai-app/compare/v3.2.1...v3.2.2) (2026-11-29)
+
+
+### 🐛 Fixes
+
+* **ios:** the TestFlight build is signed with aps-environment, so notifications reach the iPhone ([#192](https://github.com/mathieuletyrant/quai-app/issues/192)) ([29d506e](https://github.com/mathieuletyrant/quai-app/commit/29d506e1d401e853076e3129f7e8a8d0ed45c55c))
+
 ## [3.2.1](https://github.com/mathieuletyrant/quai-app/compare/v3.2.0...v3.2.1) (2026-11-29)
 
 
