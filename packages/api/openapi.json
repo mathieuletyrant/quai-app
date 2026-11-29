@@ -3271,13 +3271,9 @@
         "additionalProperties": false
       },
       "AlertAction": {
-        "anyOf": [
-          {
-            "type": "string",
-            "enum": [
-              "testAgain"
-            ]
-          }
+        "type": "string",
+        "enum": [
+          "testAgain"
         ]
       },
       "JournalPage": {

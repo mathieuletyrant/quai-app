@@ -60,7 +60,7 @@ export const AlertService = Service.annotate({ identifier: "Service" })
  * A button an alert offers on the app's Home. `testAgain`: the *arr tests its indexers (or proxies,
  * download clients) again, which clears their failure when they answer now.
  */
-export const AlertAction = Schema.Literals(["testAgain"]).annotate({ identifier: "AlertAction" })
+export const AlertAction = Schema.Literal("testAgain").annotate({ identifier: "AlertAction" })
 export type AlertAction = typeof AlertAction.Type
 
 /** The service refused or failed an alert's action: its answer, in its words. */
