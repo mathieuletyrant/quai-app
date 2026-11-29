@@ -1,4 +1,5 @@
 import { NodeHttpServer } from "@effect/platform-node"
+import { AlertActions } from "@quai/domain/alerts/AlertActions.ts"
 import { Fixes } from "@quai/domain/fixes/Fixes.ts"
 import { ActionRunner } from "@quai/domain/flows/ActionRunner.ts"
 import { TestRunner } from "@quai/domain/flows/TestRunner.ts"
@@ -66,6 +67,7 @@ export const testAppWith = <E>(
         Fixes.layer,
         Requests.layer.pipe(Layer.provide(Seerr.layer)),
         Upcoming.layer,
+        AlertActions.layer,
         Services.layer
       )
     ),

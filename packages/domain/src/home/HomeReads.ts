@@ -28,9 +28,17 @@ const field = (value: unknown, key: string): unknown =>
     ? (value as Record<string, unknown>)[key]
     : undefined
 
+/** An *arr's `testall` answer: the first failing provider's first reason. */
+const failedTest = (results: ReadonlyArray<unknown>): unknown => {
+  const failed = results.find((result) => field(result, "isValid") === false)
+  const failures = field(failed, "validationFailures")
+  return Array.isArray(failures) ? field(failures[0], "errorMessage") : undefined
+}
+
 /**
  * The error message of a failed call, in the service's words: `[{ errorMessage }]` (an *arr's
- * validation), `{ message }`, `{ detail }` (Reclaimerr), or the body itself when it's short.
+ * validation), `[{ isValid, validationFailures }]` (its `testall`), `{ message }`, `{ detail }`
+ * (Reclaimerr), or the body itself when it's short.
  */
 export const serviceError = (status: number, body: string): string => {
   const parsed = decodeJson(body)
@@ -38,6 +46,7 @@ export const serviceError = (status: number, body: string): string => {
     const value = parsed.value
     const candidates = [
       Array.isArray(value) ? field(value[0], "errorMessage") : undefined,
+      Array.isArray(value) ? failedTest(value) : undefined,
       field(value, "message"),
       field(value, "detail"),
       field(value, "error")

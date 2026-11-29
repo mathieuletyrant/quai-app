@@ -1,5 +1,6 @@
 import { NodeHttpServer, NodeRuntime } from "@effect/platform-node"
 import { HomeRoutes } from "@quai/domain/App.ts"
+import { arrHealthWatchId } from "@quai/domain/integrations/arrHealth.ts"
 import { torrentsWatchId } from "@quai/domain/integrations/qbittorrent.ts"
 import { Apns } from "@quai/domain/push/Apns.ts"
 import { ServerInfo } from "@quai/domain/Version.ts"
@@ -23,7 +24,7 @@ const FakeHomeLinked = Layer.effectDiscard(
     const now = yield* Effect.clockWith((clock) => clock.currentTimeMillis)
     const days = Math.floor((now - recordedDay) / dayMs)
     const home = yield* makeFakeHome({
-      services: ["radarr", "sonarr", "qbittorrent", "jellyfin", "seerr", "reclaimerr", "cleanuparr", "prowlarr"],
+      services: ["radarr", "sonarr", "prowlarr", "qbittorrent", "jellyfin", "seerr", "reclaimerr", "cleanuparr"],
       webUrls: {
         radarr: ["http://umbrel.local:7878", "https://radarr.example.com"],
         sonarr: ["http://umbrel.local:8989"]
@@ -33,6 +34,8 @@ const FakeHomeLinked = Layer.effectDiscard(
     for (const [key, value] of storageHistory(now)) home.documents.set(key, value)
     yield* home.connect
     yield* downloading(home)
+    // An indexer failing in Prowlarr: an alert on the Home, with its Test again button.
+    yield* home.snapshot(arrHealthWatchId("prowlarr"), fixture("demo/prowlarr/health.json"))
     // The fake Quai Home keeps answering the snapshot of the torrent: Quai Home polls it every few seconds.
     yield* Effect.forkScoped(
       Effect.forever(

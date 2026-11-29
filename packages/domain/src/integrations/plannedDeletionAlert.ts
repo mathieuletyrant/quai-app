@@ -132,6 +132,12 @@ export const plannedDeletionAlert = Effect.gen(function*() {
   const known = new Map<number, Candidate>()
   const carriedOutIds = new Set<number>()
   let task: { readonly value: DeletionTask | undefined; readonly readAt: number } | undefined
+  /**
+   * The candidates last read, and when the alert was last worked out from them. Quai Home sends a
+   * snapshot only when Reclaimerr's answer changes: a title let go in Quai, or a day going by,
+   * changes nothing there, so the alert is worked out again from them every `deletionsEverySeconds`.
+   */
+  let last: { readonly items: ReadonlyArray<Candidate>; readonly at: number } | undefined
 
   /** The deletion task, read at most every `deletionTaskEveryMs`; undefined when it can't be. */
   const deletionTask = (now: number) =>
@@ -161,6 +167,14 @@ export const plannedDeletionAlert = Effect.gen(function*() {
         )),
       (ids) => new Set(ids.flat())
     )
+
+  /** The alert, from the candidates as last read, those let go and the time now. */
+  const stateOf = (items: ReadonlyArray<Candidate>, context: WatchContext) =>
+    Effect.gen(function*() {
+      last = { items, at: context.now }
+      const schedule = yield* deletionTask(context.now)
+      return [deletionsState(items, schedule, yield* letGo(items), context.now)]
+    })
 
   /** What one file event says is gone, logged; the space back read now, nothing when it can't be. */
   const carriedOutGone = (event: FileEvent & FeedEvent, context: WatchContext) =>
@@ -205,9 +219,13 @@ export const plannedDeletionAlert = Effect.gen(function*() {
           if (Option.isNone(page)) return []
           remember(page.value.items)
           if (!context.alerts.plannedDeletion.enabled) return []
-          const schedule = yield* deletionTask(context.now)
-          return [deletionsState(page.value.items, schedule, yield* letGo(page.value.items), context.now)]
-        })
+          return yield* stateOf(page.value.items, context)
+        }),
+      tick: (context) =>
+        last === undefined || context.now - last.at < deletionsEverySeconds * 1000 ||
+          !context.alerts.plannedDeletion.enabled || !context.services.includes("reclaimerr")
+          ? Effect.succeed([])
+          : stateOf(last.items, context)
     },
     goneWatcher: {
       watches: (context) =>

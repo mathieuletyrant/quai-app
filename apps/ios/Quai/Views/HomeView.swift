@@ -377,12 +377,16 @@ private struct AlertsTile: View {
                 }
             }
         }
-        .accessibilityElement(children: .combine)
+        // Contained, not combined: a row's Test again stays a button of its own.
+        .accessibilityElement(children: .contain)
     }
 }
 
 private struct AlertRow: View {
     let alert: Components.Schemas.ActiveAlert
+    @Environment(Connection.self) private var connection
+    @State private var testing = false
+    @State private var failure: String?
 
     private var since: Text {
         Text(Date(timeIntervalSince1970: alert.since / 1000), format: .dateTime.hour().minute())
@@ -405,8 +409,32 @@ private struct AlertRow: View {
                     .font(QuaiFont.caption)
                     .foregroundStyle(Palette.secondaryText)
             }
+            if alert.actions?.contains(.testAgain) == true { testAgainButton }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .alert("Still failing", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(failure ?? "")
+        }
+    }
+
+    private var testAgainButton: some View {
+        Button {
+            testing = true
+            Task {
+                do { try await connection.testAgain(alert) } catch { failure = error.message(replacing: failure) }
+                testing = false
+            }
+        } label: {
+            HStack(spacing: 6) {
+                if testing { ProgressView().controlSize(.small) }
+                Text("Test again")
+            }
+        }
+        .buttonStyle(FixButtonStyle(prominent: false))
+        .disabled(testing)
+        .padding(.top, 6)
     }
 }
 

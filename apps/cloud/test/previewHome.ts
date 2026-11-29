@@ -92,7 +92,11 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   ...demoIndexerRoutes,
   "jellyfin GET /Sessions": { json: [] },
   "jellyfin GET /Items": "demo/jellyfin/items-movie.json",
-  "jellyfin GET /Users": "demo/jellyfin/users.json"
+  "jellyfin GET /Users": "demo/jellyfin/users.json",
+  // Test again on the Prowlarr alert: the test passes, the recorded health stays as it is.
+  "prowlarr POST /api/v1/indexer/testall": {
+    json: [{ id: 1, isValid: true, isWarning: false, validationFailures: [] }]
+  }
 })
 
 /** The fixtures' media disk (`/downloads`, Radarr's and Sonarr's root folders). */

@@ -1,4 +1,5 @@
 import { Layer } from "effect"
+import { AlertActions } from "./alerts/AlertActions.ts"
 import { Alerts } from "./alerts/Alerts.ts"
 import { ApiLive } from "./Api.ts"
 import { Fixes } from "./fixes/Fixes.ts"
@@ -32,7 +33,7 @@ const HomeData = Layer.mergeAll(Devices.layer, FlowStore.layer).pipe(
  * One home's services, on its own link (`HomeLink`): its stores, its engine and Hub, its journal, its disk readings.
  * What all homes share comes from outside: the APNs key (`Apns`), the public access, the server's facts.
  */
-export const HomeServices = Layer.mergeAll(ActionRunner.layer, Requests.layer).pipe(
+export const HomeServices = Layer.mergeAll(ActionRunner.layer, Requests.layer, AlertActions.layer).pipe(
   Layer.provideMerge(
     Layer.mergeAll(
       Hub.layer,

@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.0](https://github.com/mathieuletyrant/quai-app/compare/v3.2.2...v3.3.0) (2026-11-29)
+
+
+### ✨ Features
+
+* Test again on failing-indexer alerts; a let-go planned deletion ends its alert ([#194](https://github.com/mathieuletyrant/quai-app/issues/194)) ([fad6361](https://github.com/mathieuletyrant/quai-app/commit/fad63612026e445aade25060f479dee2cf902fd8))
+
 ## [3.2.2](https://github.com/mathieuletyrant/quai-app/compare/v3.2.1...v3.2.2) (2026-11-29)
 
 
