@@ -5,6 +5,8 @@ import { HomeLink } from "@quai/domain/home/HomeLink.ts"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
 import type { WatchContext } from "@quai/domain/integrations/Integration.ts"
 import {
+  DevicesResult,
+  followedDevices,
   jellyfin,
   libraryUser,
   matchItem,
@@ -14,7 +16,7 @@ import {
   watchIds
 } from "@quai/domain/integrations/jellyfin.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
-import { Effect, Layer } from "effect"
+import { Effect, Layer, Option, Schema } from "effect"
 import { makeFakeHome, recordedHome, testLink } from "../fakeHome.ts"
 import { fixture } from "../fixtures.ts"
 import { download, playback } from "../flows/helpers.ts"
@@ -83,6 +85,40 @@ describe("Jellyfin identity", () => {
     expect(matchItem(items({ Id: "tmdb", Name: "Our House", ProviderIds: { Tmdb: "157014" } }), ourHouse)).toBeNull()
     // A movie and a series may share a TMDB number: each kind is read on its own list.
     expect(matchItem(items({ Id: "other", Name: "Other", ProviderIds: { Tvdb: "157014" } }), withIds)).toBeNull()
+  })
+})
+
+describe("Jellyfin devices a playback flow can follow", () => {
+  const known = Option.some(Schema.decodeUnknownSync(DevicesResult)(fixture("jellyfin/devices.json")))
+  const withFilter = (devices: Array<string>) => ({ ...playback, filter: { devices } })
+
+  it("every device Jellyfin knows, most recently used first, by the name its sessions carry, once each", () => {
+    expect(followedDevices(playback, known)).toEqual({
+      devices: [
+        { name: "iPad de Tania", lastUser: "Guest" },
+        { name: "Salon TV", lastUser: "Admin" },
+        { name: "Chrome", lastUser: "Admin" }
+      ]
+    })
+  })
+
+  it("only the flow's filter, in its order, a name Jellyfin doesn't know included", () => {
+    expect(followedDevices(withFilter(["Chrome", "Chambre TV"]), known)).toEqual({
+      devices: [{ name: "Chrome", lastUser: "Admin" }, { name: "Chambre TV" }]
+    })
+  })
+
+  it("Jellyfin unread: the filter's names alone, or nothing to list", () => {
+    expect(followedDevices(withFilter(["Salon TV"]), Option.none())).toEqual({ devices: [{ name: "Salon TV" }] })
+    expect(followedDevices(playback, Option.none())).toEqual({})
+  })
+
+  it("Jellyfin knows no device: an empty list", () => {
+    expect(followedDevices(playback, Option.some({ Items: [] }))).toEqual({ devices: [] })
+  })
+
+  it("nothing for a flow that follows no playback", () => {
+    expect(followedDevices(download, known)).toEqual({})
   })
 })
 

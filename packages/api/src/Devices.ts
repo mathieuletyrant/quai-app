@@ -120,10 +120,15 @@ export const ShownActivities = Schema.Struct({
   keys: Schema.Array(Schema.String)
 }).annotate({ identifier: "ShownActivities" })
 
-/** One flow on one iPhone: on or off, and the steps it hides (never the last). */
+/** One flow on one iPhone: on or off, the steps it hides (never the last), the Jellyfin devices it follows. */
 export const FlowPreference = Schema.Struct({
   enabled: Schema.Boolean,
-  hiddenSteps: Schema.Array(Schema.String)
+  hiddenSteps: Schema.Array(Schema.String),
+  /**
+   * Playback flows: the Jellyfin devices, by name, whose playbacks this iPhone shows, among those
+   * the flow follows. Absent: every one of them.
+   */
+  devices: Schema.optionalKey(Schema.Array(Schema.String))
 }).annotate({ identifier: "FlowPreference" })
 export type FlowPreference = typeof FlowPreference.Type
 
@@ -153,6 +158,15 @@ export const DevicePreferences = Schema.Struct({
 }).annotate({ identifier: "DevicePreferences" })
 export type DevicePreferences = typeof DevicePreferences.Type
 
+/** A Jellyfin device a playback flow can follow: a TV, a player, a browser. Never an iPhone of Quai's. */
+export const JellyfinDevice = Schema.Struct({
+  /** As Jellyfin names it, and as filters and preferences list it. */
+  name: Schema.String,
+  /** The Jellyfin user who last played on it, when Jellyfin says. */
+  lastUser: Schema.optionalKey(Schema.String)
+}).annotate({ identifier: "JellyfinDevice" })
+export type JellyfinDevice = typeof JellyfinDevice.Type
+
 /** A flow as the iPhone lists it in its settings. */
 export const FlowSummary = Schema.Struct({
   id: Schema.String,
@@ -162,7 +176,13 @@ export const FlowSummary = Schema.Struct({
   subject: FlowSubject,
   color: Schema.String,
   icon: Schema.String,
-  steps: Schema.Array(ActivityStep)
+  steps: Schema.Array(ActivityStep),
+  /**
+   * Playback flows: the Jellyfin devices it can follow, most recently used first, for an iPhone to
+   * choose from. Its filter's devices when it has some, else every device Jellyfin knows. Absent
+   * when Jellyfin couldn't be read.
+   */
+  devices: Schema.optionalKey(Schema.Array(JellyfinDevice))
 }).annotate({ identifier: "FlowSummary" })
 
 /** A button pressed on a Live Activity. */

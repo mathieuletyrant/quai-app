@@ -245,3 +245,46 @@ describe("ready notification", () => {
     expect(notifiesReady(ended, playback, { ...target, preferences: { flows: {} } }, none)).toBe(false)
   })
 })
+
+describe("per-iPhone Jellyfin devices", () => {
+  const onTv = (over: Partial<Activity> = {}) =>
+    activity({
+      key: "playback|playback:s1:i1",
+      flowId: "playback",
+      subjectKey: "playback:s1:i1",
+      device: "Salon TV",
+      ...over
+    })
+  const following = (devices?: Array<string>): DevicePreferences => ({
+    flows: { playback: { enabled: true, hiddenSteps: [], ...(devices === undefined ? {} : { devices }) } }
+  })
+  const deliver = (preferences: DevicePreferences, over: Partial<Activity> = {}) =>
+    deliveryFor({ _tag: "Start", activity: onTv(over) }, playback, { ...fresh, preferences }, 0)._tag
+
+  it("every device when the iPhone chose none", () => {
+    expect(deliver(following())).toBe("Start")
+  })
+
+  it("a device the iPhone follows starts; one it unchecked doesn't", () => {
+    expect(deliver(following(["Salon TV", "Chrome"]))).toBe("Start")
+    expect(deliver(following(["Chrome"]))).toBe("None")
+  })
+
+  it("every device unchecked: no playback at all", () => {
+    expect(deliver(following([]))).toBe("None")
+  })
+
+  it("an activity that doesn't say its device (from before) shows as it did", () => {
+    const { device: _device, ...before } = onTv()
+    expect(
+      deliveryFor({ _tag: "Start", activity: before }, playback, { ...fresh, preferences: following(["Chrome"]) }, 0)
+        ._tag
+    )
+      .toBe("Start")
+  })
+
+  it("no update for one it doesn't follow", () => {
+    const shown = { pushToStartToken: "pts", activityToken: "act", shown: true, preferences: following(["Chrome"]) }
+    expect(deliveryFor({ _tag: "Update", activity: onTv() }, playback, shown, 0)._tag).toBe("None")
+  })
+})

@@ -4,8 +4,10 @@ import { HttpApiBuilder } from "effect/http-api"
 import { ActionRunner } from "../flows/ActionRunner.ts"
 import { Activities } from "../flows/Activities.ts"
 import { FlowStore } from "../flows/FlowStore.ts"
-import { attributesFor, contentFor, preferenceFor, visibleSteps } from "../flows/Targeting.ts"
+import { attributesFor, contentFor, preferenceFor, showsActivity, visibleSteps } from "../flows/Targeting.ts"
 import { Devices } from "../home/Devices.ts"
+import { HomeReads } from "../home/HomeReads.ts"
+import { devicesRead, followedDevices } from "../integrations/jellyfin.ts"
 import { Journal } from "../journal/Journal.ts"
 import { Apns } from "../push/Apns.ts"
 import { Notifier } from "../push/Notifier.ts"
@@ -19,6 +21,12 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
     const actions = yield* ActionRunner
     const notifier = yield* Notifier
     const plain = { apns: yield* Apns, devices, journal: yield* Journal }
+    const reads = yield* HomeReads
+    // The flows still list offline, or without Jellyfin: only the devices to choose from are missing.
+    const jellyfinDevices = Effect.gen(function*() {
+      const services = yield* reads.services
+      return services.includes("jellyfin") ? yield* reads.read(devicesRead) : Option.none()
+    }).pipe(Effect.catchTag("HomeOffline", () => Effect.succeedNone))
     return handlers
       .handle("pair", ({ payload }) =>
         Effect.flatMap(
@@ -82,16 +90,20 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
           return yield* devices.setPreferences(device.id, payload)
         }))
       .handle("flows", () =>
-        Effect.map(flowStore.all, (flows) =>
-          flows.map((flow) => ({
+        Effect.gen(function*() {
+          const flows = yield* flowStore.all
+          const known = flows.some((flow) => flow.subject === "playback") ? yield* jellyfinDevices : Option.none()
+          return flows.map((flow) => ({
             id: flow.id,
             name: flow.name,
             enabled: flow.enabled,
             subject: flow.subject,
             color: flow.color,
             icon: flow.icon,
-            steps: flow.steps.map((step) => ({ id: step.id, label: step.label, icon: step.icon }))
-          }))))
+            steps: flow.steps.map((step) => ({ id: step.id, label: step.label, icon: step.icon })),
+            ...followedDevices(flow, known)
+          }))
+        }))
       .handle("action", ({ payload }) => actions.run(payload.key, payload.action))
       .handle("activities", () =>
         Effect.gen(function*() {
@@ -103,7 +115,7 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
             const flow = flows.find((candidate) => candidate.id === activity.flowId)
             if (flow === undefined) return []
             const preference = preferenceFor(preferences, flow.id)
-            if (!preference.enabled || visibleSteps(flow, preference).length === 0) return []
+            if (!showsActivity(preference, activity) || visibleSteps(flow, preference).length === 0) return []
             const content = contentFor(flow, activity, preference)
             return content === null ? [] : [{ attributes: attributesFor(flow, activity, preference), content }]
           })

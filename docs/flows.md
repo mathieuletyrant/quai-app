@@ -20,7 +20,7 @@ Flow
   color         hex, the activity's tint ("#FFC230")
   icon          SF Symbol name, the flow's glyph ("arrow.down")
   subject       what one activity follows: media | playback | request | day
-  filter        media, request: movies, series or both · playback: Jellyfin device names (empty: all)
+  filter        media, request: movies, series or both · playback: Jellyfin device names (empty: all); each iPhone can follow fewer of them
                 · day: the local time it starts at (`startsAt`, default 18:00)
   steps         1 to 6, in order (below)
   endOn         optional: an event that ends the activity where it is, without being a step

@@ -1,12 +1,14 @@
 import SwiftUI
 
-/// The Settings tab: this iPhone's Live Activities, notifications, requester and posters, the connection, disconnecting.
+/// The Settings tab: this iPhone's flows, Home tiles, notifications, requester and posters, the connection, disconnecting.
 struct SettingsView: View {
     @Environment(Connection.self) private var connection
     @Environment(\.openURL) private var openURL
     @State private var confirmDisconnect = false
     /// The bytes of the posters kept on this iPhone; nil until read.
     @State private var postersBytes: Int?
+    @State private var flows: [Components.Schemas.FlowSummary] = []
+    @State private var flowPreferences: [String: Components.Schemas.FlowPreference] = [:]
 
     private var host: String { connection.serverURL?.host() ?? connection.serverURL?.absoluteString ?? "—" }
 
@@ -28,6 +30,26 @@ struct SettingsView: View {
     private var headerSummary: String {
         let names = connection.accessHeaders.map(\.name)
         return names.isEmpty ? "None" : names.joined(separator: ", ")
+    }
+
+    /// A flow's row: "On", "Off", "Off in the console", or how many Jellyfin devices it follows.
+    static func state(of flow: Components.Schemas.FlowSummary, _ preference: Components.Schemas.FlowPreference) -> String {
+        if !flow.enabled { return "Off in the console" }
+        if !preference.enabled { return "Off" }
+        guard flow.subject == .playback, let devices = preference.devices else { return "On" }
+        switch devices.count {
+        case 0: return "No device"
+        case 1: return "1 device"
+        default: return "\(devices.count) devices"
+        }
+    }
+
+    /// The flows and this iPhone's choices for them; a failure keeps what was shown.
+    private func loadFlows() async {
+        async let all = try? await connection.flows()
+        async let saved = try? await connection.preferences()
+        if let read = await all { flows = read }
+        if let read = await saved { flowPreferences = read.flows.additionalProperties }
     }
 
     var body: some View {
@@ -66,13 +88,29 @@ struct SettingsView: View {
                         }
                     }
 
-                    GroupedSection(header: "On this iPhone") {
-                        NavigationLink {
-                            LiveActivitySettingsView()
-                        } label: {
-                            ListRow(title: "Live Activities", systemImage: "iphone", iconColor: Palette.downloads, chevron: true)
+                    if !flows.isEmpty {
+                        GroupedSection(
+                            header: "Flows",
+                            footer: "Which Live Activities this iPhone shows, which of their steps and, for a playback, which Jellyfin devices. Only for this iPhone: flows are made, and tested, in Quai's console.\n\nQuiet at night: in iPhone Settings → Focus, add Quai's filter to Sleep and turn on Notify only when ready. While that Focus is on, a download starts no Live Activity: you get a notification once it's ready to watch."
+                        ) {
+                            ForEach(flows, id: \.id) { flow in
+                                NavigationLink {
+                                    FlowSettingsView(flow: flow)
+                                } label: {
+                                    ListRow(
+                                        title: flow.name,
+                                        systemImage: flow.icon,
+                                        iconColor: Color(hex: flow.color),
+                                        value: Self.state(of: flow, flowPreferences[flow.id] ?? .standard),
+                                        chevron: true
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
-                        .buttonStyle(.plain)
+                    }
+
+                    GroupedSection(header: "On this iPhone") {
                         NavigationLink {
                             HomeTilesView()
                         } label: {
@@ -166,6 +204,8 @@ struct SettingsView: View {
             // Which services Quai Home reaches decides the settings worth offering.
             .task { await connection.loadAlerts() }
             .task { postersBytes = await Posters.shared.keptBytes() }
+            // Again on coming back from a flow, to say what it changed there.
+            .onAppear { Task { await loadFlows() } }
         }
     }
 }

@@ -1,4 +1,4 @@
-import { type ActionType, InvalidAction } from "@quai/api"
+import { type ActionType, type Flow, InvalidAction, type JellyfinDevice } from "@quai/api"
 import { Clock, Effect, Option, Schema } from "effect"
 import type { Activity } from "../flows/Engine.ts"
 import { type FlowEvent, lookupIds, type MediaLookup } from "../flows/Events.ts"
@@ -42,6 +42,59 @@ export const Users = Schema.Array(User)
 export const libraryUser = (users: typeof Users.Type): string | null => {
   const enabled = users.filter((user) => user.Policy?.IsDisabled !== true)
   return (enabled.find((user) => user.Policy?.IsAdministrator === true) ?? enabled[0])?.Id ?? null
+}
+
+const DeviceInfo = Schema.Struct({
+  Name: Schema.optional(Schema.NullOr(Schema.String)),
+  /** The name set in Jellyfin's dashboard, which its sessions then carry instead of `Name`. */
+  CustomName: Schema.optional(Schema.NullOr(Schema.String)),
+  LastUserName: Schema.optional(Schema.NullOr(Schema.String)),
+  DateLastActivity: Schema.optional(Schema.NullOr(Schema.String))
+})
+export const DevicesResult = Schema.Struct({ Items: Schema.Array(DeviceInfo) })
+
+/** Every device Jellyfin has seen: the names a playback flow can follow. Needs an administrator's key. */
+export const devicesRead: Read<typeof DevicesResult.Type> = {
+  service: "jellyfin",
+  path: "/Devices",
+  schema: DevicesResult
+}
+
+const nameOf = (device: typeof DeviceInfo.Type) => {
+  const name = (device.CustomName ?? "") !== "" ? device.CustomName : device.Name
+  return name === null || name === undefined || name === "" ? null : name
+}
+
+const recentFirst = (result: typeof DevicesResult.Type): ReadonlyArray<JellyfinDevice> => {
+  const known = new Map<string, JellyfinDevice>()
+  // ISO dates sort as text; a device without one goes last.
+  const sorted = [...result.Items].sort((left, right) =>
+    (right.DateLastActivity ?? "").localeCompare(left.DateLastActivity ?? "")
+  )
+  for (const device of sorted) {
+    const name = nameOf(device)
+    if (name === null || known.has(name)) continue
+    const user = device.LastUserName
+    known.set(name, { name, ...(user === null || user === undefined || user === "" ? {} : { lastUser: user }) })
+  }
+  return [...known.values()]
+}
+
+/**
+ * What a playback flow offers an iPhone to choose from: its filter's devices when it has some (in
+ * its order, known to Jellyfin or not), else every device Jellyfin knows, most recently used first.
+ * Nothing for another flow, or when there is nothing to list (Jellyfin unread).
+ */
+export const followedDevices = (
+  flow: Flow,
+  known: Option.Option<typeof DevicesResult.Type>
+): { readonly devices?: ReadonlyArray<JellyfinDevice> } => {
+  if (flow.subject !== "playback") return {}
+  const filter = flow.filter.devices ?? []
+  const devices = Option.map(known, recentFirst)
+  if (filter.length === 0) return Option.match(devices, { onNone: () => ({}), onSome: (all) => ({ devices: all }) })
+  const byName = new Map(Option.getOrElse(devices, () => []).map((device) => [device.name, device]))
+  return { devices: filter.map((name) => byName.get(name) ?? { name }) }
 }
 
 const Session = Schema.Struct({

@@ -129,13 +129,17 @@ that fails is `InvalidSignature`, with what to do, never `Unauthorized`: the iPh
 paired.
 
 **iPhone preferences** (`DevicePreferences`). What one iPhone chooses for itself, in the app: which
-flows and steps it shows, the alerts it mutes, its requester.
+flows and steps it shows, the Jellyfin devices it follows, the alerts it mutes, its requester.
 
 **Home tiles** (`homeTiles`). The tiles of the app's Home tab (To fix, Requests, Upcoming, Alerts,
 Recently added and Wanted side by side, Storage, Services), in the order an iPhone chose, without the ones it
 hid. Part of its preferences. A tile with nothing to show stays out wherever it is placed, but
 Services, which always has the services' state to show.
 _Avoid_: dashboard, widgets
+
+**Jellyfin device** (`JellyfinDevice`). A TV, a player, a browser Jellyfin plays on, by the name
+Jellyfin gives it. A playback flow's filter lists the ones it follows for every iPhone; an iPhone's
+preferences, the ones it follows itself. Never an iPhone of Quai's.
 
 **Requester** (`seerrUserId`). The Seerr user an iPhone requests titles as; Seerr's admin (the
 owner of Quai Home's key) when it chose none.
