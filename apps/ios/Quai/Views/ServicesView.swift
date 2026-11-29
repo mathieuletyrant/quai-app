@@ -191,7 +191,7 @@ struct ControlRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Toggle(isOn: Binding(get: { shown ?? control.on }, set: set)) {
+            Toggle(isOn: Binding(get: { shown ?? control.on }, set: { flip(to: $0) })) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(control.label)
                         .font(QuaiFont.body)
@@ -216,7 +216,7 @@ struct ControlRow: View {
         .onChange(of: control.on) { shown = nil }
     }
 
-    private func set(_ on: Bool) {
+    private func flip(to on: Bool) {
         shown = on
         failure = nil
         Task {
