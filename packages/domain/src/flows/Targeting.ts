@@ -160,7 +160,11 @@ export const lastStepDone = (flow: Flow, preference: FlowPreference): ActivityCo
  */
 export const deliveryFor = (push: Push, flow: Flow, target: Target, now: number): Delivery => {
   const preference = preferenceFor(target.preferences, flow.id)
-  if (!showsActivity(preference, push.activity)) return none
+  // One it stopped following (a device unchecked, the flow turned off) still ends where it shows,
+  // at once: nothing to linger for.
+  if (!showsActivity(preference, push.activity)) {
+    return push._tag === "End" ? endDelivery(target, lastStepDone(flow, preference), now) : none
+  }
   const content = contentFor(flow, push.activity, preference)
   const dismissed = target.dismissed ?? null
   const startToken = startsQuietly(flow, target) ? null : target.pushToStartToken

@@ -283,8 +283,17 @@ describe("per-iPhone Jellyfin devices", () => {
       .toBe("Start")
   })
 
-  it("no update for one it doesn't follow", () => {
+  it("no update for one it doesn't follow, but its end, at once, when it was on screen before", () => {
     const shown = { pushToStartToken: "pts", activityToken: "act", shown: true, preferences: following(["Chrome"]) }
     expect(deliveryFor({ _tag: "Update", activity: onTv() }, playback, shown, 0)._tag).toBe("None")
+    expect(deliveryFor({ _tag: "End", activity: onTv({ endedAt: 5 }) }, playback, shown, 5)).toEqual({
+      _tag: "End",
+      token: "act",
+      content: { step: 0, tone: "done" },
+      dismissAt: 5
+    })
+    // Never shown here: nothing to end.
+    expect(deliveryFor({ _tag: "End", activity: onTv({ endedAt: 5 }) }, playback, { ...shown, shown: false }, 5)._tag)
+      .toBe("None")
   })
 })

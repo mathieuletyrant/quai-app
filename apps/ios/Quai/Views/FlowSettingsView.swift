@@ -109,7 +109,7 @@ struct FlowSettingsView: View {
             }
         } else if offered.isEmpty {
             GroupedSection(header: "Jellyfin devices", footer: "Jellyfin knows no device yet: play something once, then come back.") {
-                ListRow(title: "Followed", value: "Every device")
+                ListRow(title: "Followed", value: preference.devices.map { "\($0.count) chosen" } ?? "Every device")
             }
         } else {
             GroupedSection(
