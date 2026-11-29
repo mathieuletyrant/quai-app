@@ -261,9 +261,16 @@ over. Set up in the console's Alerts page, muted per iPhone in the app; the ones
 the app's Home. See [docs/alerts.md](docs/alerts.md).
 _Avoid_: incident, warning
 
+**Indexer alert** (`indexerAlerts`, `packages/domain/src/integrations/indexerAlert.ts`). An *arr health
+alert about one Prowlarr indexer failing, whichever of Prowlarr, Radarr and Sonarr leave it out:
+one alert in Prowlarr's scope (`arrHealth:prowlarr:indexer:<id>`) instead of one per *arr. It lasts
+while one of them still leaves it out. Radarr and Sonarr tell which indexer is Prowlarr's by its
+`baseUrl`, which ends with the Prowlarr indexer's id.
+
 **Test again** (`testAgain`, `AlertAction`). An alert's button, on an *arr health alert about
 providers failing (indexers, indexer proxies, download clients): the *arr tests every provider of
-that kind (`testall`). One that passes is no longer failing, and the alert ends at the next read.
+that kind (`testall`); on an indexer alert, Prowlarr first, then Radarr and Sonarr. One that passes
+is no longer failing, and the alert ends at the next read.
 
 **To fix** (`Fixes`). The app's list of what needs a decision from someone, worked out each time
 it is read, from fixed rules. Nothing is kept but what the user hid.

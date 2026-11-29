@@ -1,0 +1,326 @@
+import { describe, expect, it } from "@effect/vitest"
+import { defaultAlertSettings } from "@quai/api"
+import { Alerts } from "@quai/domain/alerts/Alerts.ts"
+import {
+  arrHealthStates,
+  arrHealthWatchId,
+  arrIndexerStatusWatchId,
+  arrIndexersWatchId,
+  type ArrReadings,
+  type ArrService,
+  type HealthCheck,
+  testAgainCalls
+} from "@quai/domain/integrations/arrHealth.ts"
+import { Hub } from "@quai/domain/integrations/Hub.ts"
+import {
+  type ArrIndexer,
+  type IndexerStatus,
+  prowlarrIdOf,
+  type Readout
+} from "@quai/domain/integrations/indexerAlert.ts"
+import { Journal } from "@quai/domain/journal/Journal.ts"
+import { Effect } from "effect"
+import { makeFakeHome } from "./fakeHome.ts"
+import { TestApp } from "./testApp.ts"
+
+const now = Date.parse("2026-11-29T12:00:00Z")
+const later = "2026-11-29T18:00:00Z"
+const earlier = "2026-11-29T11:00:00Z"
+
+/** What each *arr says when an indexer fails, as the real ones word it. */
+const failing = (service: ArrService, name: string): HealthCheck => ({
+  source: "IndexerLongTermStatusCheck",
+  type: "error",
+  message: `Indexers unavailable due to failures for more than 6 hours: ${
+    service === "prowlarr" ? name : `${name} (Prowlarr)`
+  }`
+})
+const downloadClient: HealthCheck = {
+  source: "DownloadClientCheck",
+  type: "error",
+  message: "Unable to communicate with Transmission. Connection refused (transmission:9091)"
+}
+
+/** Prowlarr's indexers, and the same as Prowlarr syncs them to Radarr and Sonarr (their own ids). */
+const prowlarrIndexers: ReadonlyArray<ArrIndexer> = [
+  { id: 5, name: "C411", fields: [{ name: "definitionFile", value: "c411" }] },
+  { id: 6, name: "TR4KER", fields: [{ name: "definitionFile", value: "tr4ker" }] }
+]
+const synced = (id: number, prowlarrId: number, name: string): ArrIndexer => ({
+  id,
+  name: `${name} (Prowlarr)`,
+  fields: [{ name: "baseUrl", value: `http://prowlarr:9696/${prowlarrId}/` }, { name: "apiPath", value: "/api" }]
+})
+const arrIndexers: ReadonlyArray<ArrIndexer> = [
+  synced(1, 5, "C411"),
+  synced(2, 6, "TR4KER"),
+  {
+    id: 3,
+    name: "My Jackett",
+    fields: [{ name: "baseUrl", value: "http://jackett:9117/api/v2.0/indexers/all/results/torznab/" }]
+  }
+]
+const indexersOf = (service: ArrService) => service === "prowlarr" ? prowlarrIndexers : arrIndexers
+/** C411's id in each *arr. */
+const c411 = (service: ArrService) => service === "prowlarr" ? 5 : 1
+
+const statuses = (...ids: ReadonlyArray<number>): ReadonlyArray<IndexerStatus> =>
+  ids.map((indexerId) => ({ indexerId, disabledTill: later }))
+
+const allThree: ReadonlyArray<ArrService> = ["radarr", "sonarr", "prowlarr"]
+
+/** Each *arr's health and statuses; their indexer lists read. */
+const readingsOf = (
+  health: Partial<Record<ArrService, ReadonlyArray<HealthCheck>>>,
+  failingIds: Partial<Record<ArrService, ReadonlyArray<IndexerStatus>>>
+): ArrReadings => ({
+  health: new Map(Object.entries(health) as Array<[ArrService, ReadonlyArray<HealthCheck>]>),
+  statuses: new Map(allThree.map((service) => [service, failingIds[service] ?? []])),
+  indexers: new Map(allThree.map((service) => [service, indexersOf(service)]))
+})
+
+const states = (
+  readings: ArrReadings,
+  services: ReadonlyArray<string> = allThree,
+  level: "error" | "warning" = "error"
+) =>
+  arrHealthStates(readings, { services, level, now }).map((state) => [
+    state.scope,
+    state.raised.map((raised) => [raised.what, raised.title, raised.detail])
+  ])
+
+describe("indexer alerts", () => {
+  it("an indexer failing in Prowlarr, Radarr and Sonarr is one alert, Prowlarr's, named as Prowlarr names it", () => {
+    const readings = readingsOf(
+      {
+        radarr: [failing("radarr", "C411"), downloadClient],
+        sonarr: [failing("sonarr", "C411")],
+        prowlarr: [failing("prowlarr", "C411")]
+      },
+      { radarr: statuses(c411("radarr")), sonarr: statuses(c411("sonarr")), prowlarr: statuses(c411("prowlarr")) }
+    )
+    expect(states(readings)).toEqual([
+      ["radarr", [["DownloadClientCheck", "Radarr reports a problem", downloadClient.message]]],
+      ["sonarr", []],
+      ["prowlarr", [["indexer:5", "C411 is failing", "Unavailable in Prowlarr, Radarr and Sonarr"]]]
+    ])
+  })
+
+  it("Prowlarr recovered, Radarr still leaves it out: the alert goes on, saying so", () => {
+    const readings = readingsOf(
+      { radarr: [failing("radarr", "C411")], prowlarr: [] },
+      { radarr: statuses(c411("radarr")) }
+    )
+    expect(states(readings)).toEqual([
+      ["radarr", []],
+      ["prowlarr", [["indexer:5", "C411 is failing", "Radarr can't reach it through Prowlarr"]]]
+    ])
+  })
+
+  it("two indexers failing are two alerts, in Prowlarr's order", () => {
+    const readings = readingsOf(
+      { radarr: [failing("radarr", "C411, TR4KER")], prowlarr: [failing("prowlarr", "TR4KER, C411")] },
+      { radarr: statuses(2, 1), prowlarr: statuses(6, 5) }
+    )
+    expect(states(readings).at(-1)).toEqual(["prowlarr", [
+      ["indexer:5", "C411 is failing", "Unavailable in Prowlarr and Radarr"],
+      ["indexer:6", "TR4KER is failing", "Unavailable in Prowlarr and Radarr"]
+    ]])
+  })
+
+  it("an indexer of Radarr's own (not Prowlarr's) keeps Radarr's alert", () => {
+    const readings = readingsOf({ radarr: [failing("radarr", "My Jackett")], prowlarr: [] }, { radarr: statuses(3) })
+    expect(states(readings)).toEqual([
+      ["radarr", [["IndexerLongTermStatusCheck", "Radarr reports a problem", failing("radarr", "My Jackett").message]]],
+      ["prowlarr", []]
+    ])
+  })
+
+  it("a baseUrl ending with an id Prowlarr doesn't have is not Prowlarr's", () => {
+    expect(prowlarrIdOf(synced(1, 5, "C411"), new Set([5]))).toBe(5)
+    expect(prowlarrIdOf(synced(1, 5, "C411"), new Set([6]))).toBeUndefined()
+    expect(prowlarrIdOf({ id: 1 }, new Set([5]))).toBeUndefined()
+  })
+
+  it("a recovered indexer (disabledTill past or cleared) is not failing: the health a step behind says nothing", () => {
+    const readings = readingsOf(
+      { radarr: [failing("radarr", "C411")], prowlarr: [failing("prowlarr", "C411")] },
+      { radarr: [{ indexerId: 1, disabledTill: earlier }], prowlarr: [{ indexerId: 5, disabledTill: null }] }
+    )
+    expect(states(readings)).toEqual([["radarr", []], ["prowlarr", []]])
+  })
+
+  it("an indexer status that names an indexer since deleted says nothing", () => {
+    const readings = readingsOf({ prowlarr: [failing("prowlarr", "Gone")] }, { prowlarr: statuses(99) })
+    expect(states(readings)).toEqual([["prowlarr", []]])
+  })
+
+  it("lists not read yet: no indexer alert until they are, the other problems as ever", () => {
+    const readings: ArrReadings = {
+      health: new Map([["radarr", [failing("radarr", "C411"), downloadClient]], ["prowlarr", [
+        failing("prowlarr", "C411")
+      ]]]),
+      statuses: new Map(),
+      indexers: new Map()
+    }
+    expect(states(readings)).toEqual([
+      ["radarr", [["DownloadClientCheck", "Radarr reports a problem", downloadClient.message]]],
+      ["prowlarr", []]
+    ])
+  })
+
+  it("lists an *arr doesn't answer: its alert says what it says, as before", () => {
+    const readings: ArrReadings = {
+      ...readingsOf({ radarr: [failing("radarr", "C411")], prowlarr: [failing("prowlarr", "C411")] }, {
+        prowlarr: statuses(5)
+      }),
+      statuses: new Map<ArrService, Readout<ReadonlyArray<IndexerStatus>>>([
+        ["radarr", "unreadable"],
+        ["prowlarr", statuses(5)]
+      ])
+    }
+    expect(states(readings)).toEqual([
+      ["radarr", [["IndexerLongTermStatusCheck", "Radarr reports a problem", failing("radarr", "C411").message]]],
+      ["prowlarr", [["indexer:5", "C411 is failing", "Unavailable in Prowlarr"]]]
+    ])
+  })
+
+  it("Prowlarr not reached: each *arr its own alert, as before", () => {
+    const readings = readingsOf({ radarr: [failing("radarr", "C411")] }, { radarr: statuses(1) })
+    expect(states(readings, ["radarr"])).toEqual([
+      ["radarr", [["IndexerLongTermStatusCheck", "Radarr reports a problem", failing("radarr", "C411").message]]]
+    ])
+  })
+
+  it("Prowlarr not answering: Radarr's failures of its indexers add nothing, Prowlarr's alerts stay as they are", () => {
+    const readings = readingsOf({ radarr: [failing("radarr", "C411")] }, { radarr: statuses(1) })
+    expect(states(readings)).toEqual([["radarr", []]])
+  })
+
+  it("a warning under the alert's level raises nothing", () => {
+    const warning = { ...failing("prowlarr", "C411"), type: "warning" }
+    const readings = readingsOf({ prowlarr: [warning] }, { prowlarr: statuses(5) })
+    expect(states(readings)).toEqual([["prowlarr", []]])
+    expect(states(readings, allThree, "warning")).toEqual([["prowlarr", [[
+      "indexer:5",
+      "C411 is failing",
+      "Unavailable in Prowlarr"
+    ]]]])
+  })
+
+  it("Test again on an indexer alert: Prowlarr first, then each *arr reached; on any other, that one alone", () => {
+    const paths = (service: ArrService, what: string, services: ReadonlyArray<string>) =>
+      testAgainCalls(service, what, services).map((call) => `${call.service} ${call.path}`)
+    expect(paths("prowlarr", "indexer:5", ["sonarr", "radarr", "prowlarr", "qbittorrent"])).toEqual([
+      "prowlarr /api/v1/indexer/testall",
+      "radarr /api/v3/indexer/testall",
+      "sonarr /api/v3/indexer/testall"
+    ])
+    expect(paths("prowlarr", "indexer:5", ["prowlarr"])).toEqual(["prowlarr /api/v1/indexer/testall"])
+    expect(paths("radarr", "IndexerStatusCheck", allThree)).toEqual(["radarr /api/v3/indexer/testall"])
+    expect(paths("prowlarr", "UpdateCheck", allThree)).toEqual([])
+  })
+})
+
+describe("indexer alerts, watched", () => {
+  const titles = Effect.gen(function*() {
+    const active = yield* (yield* Alerts).active
+    return active.items.map((alert) => [alert.id, alert.title, alert.detail])
+  })
+  const indexerAlert = "arrHealth:prowlarr:indexer:5"
+
+  const failingEverywhere = Effect.gen(function*() {
+    const home = yield* makeFakeHome({ services: ["radarr", "sonarr", "prowlarr"] })
+    yield* home.connect
+    for (const service of allThree) yield* home.snapshot(arrIndexersWatchId(service), indexersOf(service))
+    return home
+  })
+
+  it.effect("each *arr's indexers and statuses are watched with Prowlarr reached, not without", () =>
+    Effect.gen(function*() {
+      const home = yield* failingEverywhere
+      const watched = home.state.watches.map((watch) => `${watch.id} ${watch.path} ${watch.everySeconds}`)
+      expect(watched).toContain("arr-indexer-status:radarr /api/v3/indexerstatus 300")
+      expect(watched).toContain("arr-indexers:sonarr /api/v3/indexer 300")
+      expect(watched).toContain("arr-indexer-status:prowlarr /api/v1/indexerstatus 300")
+
+      const alone = yield* makeFakeHome({ services: ["radarr"] })
+      yield* alone.connect
+      expect(alone.state.watches.map((watch) => watch.id).filter((id) => id.startsWith("arr-indexer"))).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("however the readings arrive, one alert starts, follows who reports it, and ends when the last one recovers", () =>
+    Effect.gen(function*() {
+      const home = yield* failingEverywhere
+      const blocked = (id: number) => statuses(id)
+      // Radarr's health first, its statuses after: nothing until they agree, then Prowlarr's alert.
+      yield* home.snapshot(arrHealthWatchId("prowlarr"), [failing("prowlarr", "C411")])
+      yield* home.snapshot(arrHealthWatchId("radarr"), [failing("radarr", "C411")])
+      expect(yield* titles).toEqual([])
+      yield* home.snapshot(arrIndexerStatusWatchId("radarr"), blocked(1))
+      expect(yield* titles).toEqual([[indexerAlert, "C411 is failing", "Radarr can't reach it through Prowlarr"]])
+      // Prowlarr's statuses, then Sonarr's: the same alert, its text following.
+      yield* home.snapshot(arrIndexerStatusWatchId("prowlarr"), blocked(5))
+      yield* home.snapshot(arrIndexerStatusWatchId("sonarr"), blocked(1))
+      yield* home.snapshot(arrHealthWatchId("sonarr"), [failing("sonarr", "C411")])
+      expect(yield* titles).toEqual([[indexerAlert, "C411 is failing", "Unavailable in Prowlarr, Radarr and Sonarr"]])
+      // Prowlarr recovers; Radarr and Sonarr still leave it out.
+      yield* home.snapshot(arrHealthWatchId("prowlarr"), [])
+      yield* home.snapshot(arrIndexerStatusWatchId("prowlarr"), [])
+      expect(yield* titles).toEqual([[
+        indexerAlert,
+        "C411 is failing",
+        "Radarr and Sonarr can't reach it through Prowlarr"
+      ]])
+      yield* home.snapshot(arrHealthWatchId("radarr"), [])
+      yield* home.snapshot(arrHealthWatchId("sonarr"), [])
+      expect(yield* titles).toEqual([])
+
+      // One start and one end in the journal, nothing per *arr.
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.filter((entry) => entry.kind.startsWith("alert.")).map((entry) => [entry.kind, entry.text]))
+        .toEqual([
+          ["alert.raised", "C411 is failing: Radarr can't reach it through Prowlarr"],
+          ["alert.over", "C411 works again"]
+        ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Prowlarr not answering: its health forgotten, Radarr's failures of its indexers raise nothing", () =>
+    Effect.gen(function*() {
+      const home = yield* failingEverywhere
+      yield* home.snapshot(arrHealthWatchId("prowlarr"), [])
+      yield* home.snapshot(arrIndexerStatusWatchId("prowlarr"), [])
+      yield* home.failWatch(arrHealthWatchId("prowlarr"))
+      yield* home.snapshot(arrHealthWatchId("radarr"), [failing("radarr", "C411")])
+      yield* home.snapshot(
+        arrIndexerStatusWatchId("radarr"),
+        statuses(1)
+      )
+      expect(yield* titles).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("statuses an *arr doesn't serve (404): its own alert, as before", () =>
+    Effect.gen(function*() {
+      const home = yield* failingEverywhere
+      yield* home.snapshot(arrHealthWatchId("prowlarr"), [])
+      yield* home.snapshot(arrIndexerStatusWatchId("prowlarr"), [])
+      yield* home.snapshot(arrIndexerStatusWatchId("radarr"), { message: "NotFound" }, 404)
+      yield* home.snapshot(arrHealthWatchId("radarr"), [failing("radarr", "C411")])
+      expect(yield* titles).toEqual([[
+        "arrHealth:radarr:IndexerLongTermStatusCheck",
+        "Radarr reports a problem",
+        failing("radarr", "C411").message
+      ]])
+      // A 5xx passes: what was read stays.
+      yield* home.snapshot(arrIndexerStatusWatchId("radarr"), "oops", 500)
+      expect((yield* titles).map(([id]) => id)).toEqual(["arrHealth:radarr:IndexerLongTermStatusCheck"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("turned off, nothing is watched", () =>
+    Effect.gen(function*() {
+      const home = yield* failingEverywhere
+      yield* (yield* Alerts).saveSettings({ ...defaultAlertSettings, arrHealth: { enabled: false, level: "error" } })
+      yield* (yield* Hub).sync
+      expect(home.state.watches.map((watch) => watch.id).filter((id) => id.startsWith("arr-"))).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+})

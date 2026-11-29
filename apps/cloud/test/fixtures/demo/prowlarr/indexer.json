@@ -1,0 +1,18 @@
+[
+  {
+    "id": 1,
+    "name": "TorrentLeech",
+    "implementation": "Cardigann",
+    "protocol": "torrent",
+    "enable": true,
+    "fields": [{ "name": "definitionFile", "value": "torrentleech" }]
+  },
+  {
+    "id": 2,
+    "name": "YTS",
+    "implementation": "Cardigann",
+    "protocol": "torrent",
+    "enable": true,
+    "fields": [{ "name": "definitionFile", "value": "yts" }]
+  }
+]
