@@ -35,25 +35,6 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home")
     }
 
-    /// The Home's title with All clear beside it, then its popover: the fixtures always have
-    /// something to fix, so the header is shown alone.
-    @Test func homeAllClear() async throws {
-        let connection = try await Self.pairedConnection()
-        for (name, open) in [("01-home-all-clear", false), ("01-home-all-clear-checks", true)] {
-            let window = try Self.show(
-                Screen {
-                    TabHeader(eyebrow: "Sunday 29 November", title: "Afternoon") { AllClearButton(showsChecks: open) }
-                } content: {
-                    EmptyView()
-                }
-                .preferredColorScheme(.dark),
-                connection
-            )
-            try await Self.settle()
-            Self.screenshot(window, name)
-        }
-    }
-
     /// The Home scrolled to its end: the Recently added and Wanted tiles, over the disk.
     @Test func homeBottom() async throws {
         let connection = try await Self.pairedConnection()

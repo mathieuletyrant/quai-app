@@ -80,9 +80,6 @@ struct ScreenHeader<Trailing: View>: View {
                         .font(QuaiFont.largeTitle)
                         .tracking(-0.5)
                         .foregroundStyle(Palette.primaryText)
-                        // Beside a trailing button, a long title shrinks a little rather than wrap.
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
                         .accessibilityAddTraits(.isHeader)
                     if let mark {
                         ServerMarkView(mark: mark)
@@ -112,12 +109,10 @@ extension ScreenHeader where Trailing == EmptyView {
 }
 
 /// A tab's large title, the same on every tab so it never moves when switching: one eyebrow
-/// line, always there (the date, a count, the connection), then the title, and what a tab shows
-/// on its right (the Home's All clear).
-struct TabHeader<Trailing: View>: View {
+/// line, always there (the date, a count, the connection), then the title.
+struct TabHeader: View {
     let eyebrow: String
     let title: String
-    @ViewBuilder var trailing: Trailing
     @Environment(Connection.self) private var connection
     @State private var showsSearching = false
 
@@ -128,7 +123,7 @@ struct TabHeader<Trailing: View>: View {
     }
 
     var body: some View {
-        ScreenHeader(eyebrow: eyebrow.isEmpty ? " " : eyebrow.uppercased(), title: title, subtitle: nil, trailing: { trailing }, mark: mark)
+        ScreenHeader(eyebrow: eyebrow.isEmpty ? " " : eyebrow.uppercased(), title: title, subtitle: nil, trailing: { EmptyView() }, mark: mark)
             // At home the server answers at once: the spinner only shows a search that takes a while.
             .task(id: connection.isSearching) {
                 guard connection.isSearching else {
@@ -138,12 +133,6 @@ struct TabHeader<Trailing: View>: View {
                 try? await Task.sleep(for: .milliseconds(600))
                 if !Task.isCancelled { showsSearching = true }
             }
-    }
-}
-
-extension TabHeader where Trailing == EmptyView {
-    init(eyebrow: String, title: String) {
-        self.init(eyebrow: eyebrow, title: title) { EmptyView() }
     }
 }
 
