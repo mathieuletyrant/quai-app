@@ -23,9 +23,9 @@ struct RequesterSettingsView: View {
                             }
                         }
                     case .notConfigured:
-                        MessageTile(title: "No Seerr", message: "Quai Home has no Seerr: add it in the console's Services page.", systemImage: "person.crop.circle.badge.questionmark", color: Palette.toFix)
+                        MessageTile(title: "No Seerr", message: "Add Seerr in the console.", systemImage: "person.crop.circle.badge.questionmark", color: Palette.toFix)
                     case .outdated:
-                        MessageTile(title: "Update Quai Home", message: "Your Quai Home is too old to request from the app.", systemImage: "arrow.down.circle.fill", color: Palette.toFix)
+                        MessageTile(title: "Update Quai Home", message: "Update Quai Home to request.", systemImage: "arrow.down.circle.fill", color: Palette.toFix)
                     case .unavailable:
                         MessageTile(title: "Seerr didn't answer", message: "Come back in a moment.", systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
                     }
@@ -50,7 +50,7 @@ struct RequesterSettingsView: View {
     }
 
     private var footer: String {
-        "Requests from this iPhone's search are made in Seerr for this person: their auto-approval and quotas apply. Only for this iPhone."
+        "Their Seerr approvals and quotas apply."
     }
 
     private func load() async {

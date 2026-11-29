@@ -268,7 +268,7 @@ struct UpcomingView: View {
             notes.append("qBittorrent didn't answer: some of the space back is unknown.")
         }
         if upcoming.homeOutdated {
-            notes.append("Update Quai Home to see Cleanuparr's seed cleanups and the space that comes back.")
+            notes.append("Update Quai Home to see seed cleanups.")
         }
         return notes
     }

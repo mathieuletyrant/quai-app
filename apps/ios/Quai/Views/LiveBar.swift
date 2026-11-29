@@ -224,7 +224,7 @@ struct LiveSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.tileSpacing) {
                     if live.isEmpty {
-                        MessageTile(title: "Nothing live", message: "Nothing is playing or on its way right now.", systemImage: "moon.stars.fill", color: Palette.accent)
+                        MessageTile(title: "Nothing live", message: "Nothing playing or on its way.", systemImage: "moon.stars.fill", color: Palette.accent)
                     }
                     ForEach(live.playing, id: \.attributes.key) { activity in
                         PlayingCard(activity: activity)

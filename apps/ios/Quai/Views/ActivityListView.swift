@@ -17,7 +17,7 @@ struct ActivityListView: View {
                     if connection.lastError == nil {
                         MessageTile(
                             title: "Nothing in progress",
-                            message: "Add a movie in Seerr or Radarr: it shows up here and on the Lock Screen.",
+                            message: "New titles show up here.",
                             systemImage: "tray",
                             color: Palette.accent
                         )

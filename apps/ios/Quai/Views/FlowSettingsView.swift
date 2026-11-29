@@ -48,7 +48,7 @@ struct FlowSettingsView: View {
                 if preferences == nil, status == nil {
                     ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
                 } else {
-                    GroupedSection(footer: flow.enabled ? nil : "Turned off in the console, for every iPhone.") {
+                    GroupedSection(footer: toggleFooter) {
                         Toggle(isOn: Binding(get: { preference.enabled }, set: { value in update { $0.enabled = value } })) {
                             Text("Show on this iPhone").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
                         }
@@ -80,8 +80,14 @@ struct FlowSettingsView: View {
         .refreshable { await load() }
     }
 
+    /// Only what can't be seen: off for everyone, or where downloads go quiet at night.
+    private var toggleFooter: String? {
+        if !flow.enabled { return "Off in the console." }
+        return flow.subject == .media ? "Quiet at night: add Quai's filter to your Sleep Focus." : nil
+    }
+
     private var steps: some View {
-        GroupedSection(header: "Steps", footer: "The last step always shows: it ends the Live Activity.") {
+        GroupedSection(header: "Steps") {
             ForEach(Array(flow.steps.enumerated()), id: \.element.id) { index, step in
                 if index == flow.steps.count - 1 {
                     ListRow(title: step.label, value: "Always")
@@ -104,18 +110,15 @@ struct FlowSettingsView: View {
         let offered = flow.devices ?? []
         let names = offered.map(\.name)
         if flow.devices == nil {
-            GroupedSection(header: "Jellyfin devices", footer: "Jellyfin didn't answer: its devices can't be listed now.") {
+            GroupedSection(header: "Jellyfin devices", footer: "Jellyfin unavailable.") {
                 ListRow(title: "Followed", value: preference.devices.map { "\($0.count) chosen" } ?? "Every device")
             }
         } else if offered.isEmpty {
-            GroupedSection(header: "Jellyfin devices", footer: "Jellyfin knows no device yet: play something once, then come back.") {
+            GroupedSection(header: "Jellyfin devices", footer: "No device yet.") {
                 ListRow(title: "Followed", value: preference.devices.map { "\($0.count) chosen" } ?? "Every device")
             }
         } else {
-            GroupedSection(
-                header: "Jellyfin devices",
-                footer: "Playbacks on an unchecked device start no Live Activity on this iPhone. Other iPhones choose their own."
-            ) {
+            GroupedSection(header: "Jellyfin devices") {
                 ForEach(offered, id: \.name) { device in
                     Toggle(isOn: Binding(
                         get: { preference.follows(device.name) },

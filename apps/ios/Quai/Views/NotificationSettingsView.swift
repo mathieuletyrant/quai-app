@@ -98,7 +98,7 @@ struct NotificationSettingsView: View {
                 if !allowed {
                     MessageTile(
                         title: "Notifications are off",
-                        message: "Allow them for Quai in the iPhone's Settings → Notifications to get the alerts.",
+                        message: "Allow them in iPhone Settings.",
                         systemImage: "bell.slash.fill",
                         color: Palette.toFix
                     )
@@ -112,7 +112,7 @@ struct NotificationSettingsView: View {
                 }
                 if let preferences {
                     if !alertRows.isEmpty {
-                        GroupedSection(header: "Alerts", footer: alertsOffInConsole ? "Some alerts are off in Quai's console." : nil) {
+                        GroupedSection(header: "Alerts", footer: alertsOffInConsole ? "Some are off in the console." : nil) {
                             ForEach(alertRows, id: \.kind) { row in
                                 NotificationToggle(label: row.kind.label, services: row.services, isOn: Binding(
                                     get: { !(preferences.mutedAlerts ?? []).contains(row.kind) },
@@ -239,10 +239,10 @@ enum TestState: Equatable {
     case idle, sending, sent
     case failed(String)
 
-    var footer: String {
+    var footer: String? {
         switch self {
-        case .idle, .sending: "Goes from Quai Home through Quai Cloud and Apple to this iPhone."
-        case .sent: "Sent. It shows in a few seconds; if it doesn't, check Focus and the iPhone's Settings → Notifications → Quai."
+        case .idle, .sending: nil
+        case .sent: "Sent. Nothing? Check your Focus."
         case let .failed(reason): "Not sent: \(reason)"
         }
     }

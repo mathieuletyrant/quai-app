@@ -103,7 +103,7 @@ struct StorageView: View {
             } else if storage != nil, disks.isEmpty {
                 MessageTile(
                     title: "No disk yet",
-                    message: "Quai reads Radarr's and Sonarr's disks every hour: the first reading shows here.",
+                    message: "First reading within the hour.",
                     systemImage: "internaldrive",
                     color: Palette.accent
                 )
@@ -224,7 +224,7 @@ struct DiskCard: View {
                 .frame(height: 170)
             } else {
                 ProgressBar(value: disk.usedShare, color: tint)
-                Text("The chart starts with the next readings: one an hour.")
+                Text("A reading every hour.")
                     .font(QuaiFont.caption)
                     .foregroundStyle(Palette.tertiaryText)
             }

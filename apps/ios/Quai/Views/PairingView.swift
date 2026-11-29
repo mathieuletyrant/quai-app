@@ -21,7 +21,7 @@ struct PairingView: View {
                         .tracking(-0.4)
                         .foregroundStyle(Palette.primaryText)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("In Quai's console, open **iPhones** and show a QR code. Scan it with the Camera app: it opens Quai and fills this in.")
+                    Text("Scan the QR code from the console's **iPhones** page.")
                         .font(QuaiFont.subheadline)
                         .foregroundStyle(Palette.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)

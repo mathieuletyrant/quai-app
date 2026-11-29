@@ -16,7 +16,7 @@ struct AccessHeadersView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 if !headers.isEmpty {
-                    GroupedSection(footer: "Sent on every request to Quai Cloud. The values stay in this iPhone's Keychain.") {
+                    GroupedSection {
                         ForEach(headers, id: \.name) { header in
                             ListRow(title: header.name) {
                                 HStack(spacing: 12) {
@@ -52,7 +52,7 @@ struct AccessHeadersView: View {
                         .buttonStyle(PillButtonStyle())
                         .disabled(saving || name.isEmpty || value.isEmpty)
                         .opacity(saving || name.isEmpty || value.isEmpty ? 0.5 : 1)
-                    Text(problem ?? "Only if a proxy in front of Quai Cloud asks for them. Showing a new QR code in the console brings them too.")
+                    Text(problem ?? "Only if a proxy asks for them.")
                         .font(QuaiFont.caption)
                         .foregroundStyle(problem == nil ? Palette.secondaryText : Palette.alert)
                         .fixedSize(horizontal: false, vertical: true)

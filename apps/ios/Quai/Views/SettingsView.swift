@@ -89,10 +89,7 @@ struct SettingsView: View {
                     }
 
                     if !flows.isEmpty {
-                        GroupedSection(
-                            header: "Flows",
-                            footer: "Which Live Activities this iPhone shows, which of their steps and, for a playback, which Jellyfin devices. Only for this iPhone: flows are made, and tested, in Quai's console.\n\nQuiet at night: in iPhone Settings → Focus, add Quai's filter to Sleep and turn on Notify only when ready. While that Focus is on, a download starts no Live Activity: you get a notification once it's ready to watch."
-                        ) {
+                        GroupedSection(header: "Flows") {
                             ForEach(flows, id: \.id) { flow in
                                 NavigationLink {
                                     FlowSettingsView(flow: flow)
@@ -134,10 +131,7 @@ struct SettingsView: View {
                         }
                     }
 
-                    GroupedSection(
-                        header: "Posters",
-                        footer: "Posters are kept on this iPhone. Clear them to see a poster changed since in Radarr or Sonarr."
-                    ) {
+                    GroupedSection(header: "Posters") {
                         ListRow(title: "Kept", value: postersBytes.map { Format.bytes(Double($0)) } ?? "…")
                         Button {
                             Posters.shared.clear()
@@ -157,7 +151,7 @@ struct SettingsView: View {
                     }
 
                     if !connection.consoleURLs.isEmpty {
-                        GroupedSection(footer: "Services, flows and iPhones are set up in Quai's console.") {
+                        GroupedSection {
                             Button {
                                 Task { if let console = await connection.consoleToOpen() { openURL(console) } }
                             } label: {
@@ -167,7 +161,7 @@ struct SettingsView: View {
                         }
                     }
 
-                    GroupedSection(header: "Connection", footer: "The app tries every address at once and uses the first that answers.") {
+                    GroupedSection(header: "Connection") {
                         ForEach(connection.serverURLs, id: \.self) { url in
                             ListRow(title: Self.address(url)) {
                                 if url == connection.serverURL { Text("In use") }
@@ -184,7 +178,7 @@ struct SettingsView: View {
                         ListRow(title: "Push server", value: Connection.apnsEnvironment == .development ? "Development (Xcode)" : "Production")
                     }
 
-                    GroupedSection(footer: "To stop receiving Live Activities for good, also remove this iPhone in the console.") {
+                    GroupedSection {
                         Button { confirmDisconnect = true } label: {
                             HStack {
                                 Text("Disconnect this iPhone").font(QuaiFont.body).foregroundStyle(Palette.alert)
