@@ -129,8 +129,11 @@ struct AppScreenshots {
 
     @Test func settings() async throws {
         let connection = try await Self.pairedConnection()
+        // Its Flows section lists once the flows and the preferences are read: asked first, so the
+        // screen's own reads find the server's address known.
+        #expect(try await !connection.flows().isEmpty)
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .settings), connection)
-        try await Self.settle()
+        try await Self.settle(5)
         Self.screenshot(window, "04-settings")
 
         let notifications = try Self.show(
@@ -153,6 +156,19 @@ struct AppScreenshots {
         )
         try await Self.settle()
         Self.screenshot(tiles, "05-settings-home-tiles")
+
+        // The playback flow, the kids' iPad unchecked: its Jellyfin devices, each with who last played there.
+        let playback = try #require(try await connection.flows().first { $0.subject == .playback }, "No playback flow in the preview")
+        var chosen = try await connection.preferences()
+        chosen.flows.additionalProperties[playback.id] = .init(enabled: true, hiddenSteps: [], devices: ["Living Room TV", "Firefox"])
+        try await connection.save(chosen)
+        let flow = try Self.show(
+            NavigationStack { FlowSettingsView(flow: playback) }.tint(.quaiAccent).preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.until("the flow's toggles") { Self.hasSwitch(in: flow) }
+        try await Self.settle()
+        Self.screenshot(flow, "05-settings-flow-playback")
     }
 
     /// The search with "sintel" typed: Seerr's results, each with where it stands.

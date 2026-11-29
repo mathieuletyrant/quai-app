@@ -21,6 +21,8 @@ export interface Activity {
   readonly downloadId: string | null
   /** How to find the title in the media server, once a service told. */
   readonly lookup: MediaLookup | null
+  /** A playback's Jellyfin device, which an iPhone may not follow. Absent: any other activity, or one from before. */
+  readonly device?: string
   /** When the current step began. */
   readonly enteredAt: number
   /** Last forward movement: step change or progress increase. */
@@ -288,6 +290,7 @@ const started = (flow: Flow, index: number, event: SubjectEvent, now: number): C
     values: event.values ?? {},
     downloadId: event.downloadId ?? null,
     lookup: lookupOf(event.subject),
+    ...(event.subject.kind === "playback" ? { device: event.subject.device } : {}),
     enteredAt: now,
     movedAt: now,
     lastEventAt: now,

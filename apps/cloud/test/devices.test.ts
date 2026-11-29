@@ -10,7 +10,7 @@ import { Effect, Exit, Option } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
-import { testHomeId } from "./fakeHome.ts"
+import { makeFakeHome, recordedHome, testHomeId } from "./fakeHome.ts"
 import { connectedHome, TestApp, testAppPushingTo } from "./testApp.ts"
 
 /** The iPhone's side of DeviceAuth: send the token the pairing returned. */
@@ -182,6 +182,67 @@ describe("preferences", () => {
       const homeTiles = { order: ["storage", "toFix", "aNewTile"], hidden: ["wanted"] }
       yield* phone.devices.savePreferences({ payload: { flows: {}, homeTiles } })
       expect((yield* phone.devices.preferences()).homeTiles).toEqual(homeTiles)
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("Jellyfin devices to choose from", () => {
+  const pairedTo = (answer: Parameters<typeof makeFakeHome>[0]) =>
+    Effect.gen(function*() {
+      yield* Effect.tap(makeFakeHome(answer), (home) => home.connect)
+      const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+        payload: { serverUrls: [] }
+      })
+      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { ...iphone, code: qr.code }
+      })
+      return yield* signedIn(token)
+    })
+  const playbackOf = (flows: ReadonlyArray<{ readonly id: string; readonly devices?: unknown }>) =>
+    flows.find((flow) => flow.id === "playback")
+
+  it.effect("the playback flow lists Jellyfin's devices; the other flows none", () =>
+    Effect.gen(function*() {
+      const phone = yield* pairedTo({ answer: recordedHome({ "jellyfin GET /Devices": "jellyfin/devices.json" }) })
+      const flows = yield* phone.devices.flows()
+      expect(playbackOf(flows)?.devices).toEqual([
+        { name: "iPad de Tania", lastUser: "Guest" },
+        { name: "Salon TV", lastUser: "Admin" },
+        { name: "Chrome", lastUser: "Admin" }
+      ])
+      expect(flows.filter((flow) => flow.devices !== undefined).map((flow) => flow.id)).toEqual(["playback"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Jellyfin not answering, or not reached: the flows list all the same, without devices", () =>
+    Effect.gen(function*() {
+      const unanswered = yield* pairedTo({ answer: recordedHome({}) })
+      expect(playbackOf(yield* unanswered.devices.flows())?.devices).toBeUndefined()
+      const without = yield* pairedTo({
+        services: ["radarr"],
+        answer: recordedHome({ "jellyfin GET /Devices": "jellyfin/devices.json" })
+      })
+      expect(playbackOf(yield* without.devices.flows())?.devices).toBeUndefined()
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an iPhone that unchecks a device lists none of its playbacks; another iPhone still does", () =>
+    Effect.gen(function*() {
+      const mine = yield* pairedTo({})
+      yield* mine.devices.savePreferences({
+        payload: { flows: { playback: { enabled: true, hiddenSteps: [], devices: ["Salon TV"] } } }
+      })
+      const activities = yield* Activities
+      yield* activities.handle({
+        type: "playback.started",
+        subject: { kind: "playback", key: "playback:s1:i1", title: "Outlander", device: "iPad de Tania" }
+      })
+      expect(yield* mine.devices.activities()).toEqual([])
+      const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+        payload: { serverUrls: [] }
+      })
+      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { ...iphone, name: "iPhone de Julie", code: qr.code }
+      })
+      const julie = yield* signedIn(token)
+      expect((yield* julie.devices.activities()).map((activity) => activity.attributes.title)).toEqual(["Outlander"])
     }).pipe(Effect.provide(TestApp)))
 })
 

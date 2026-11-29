@@ -139,7 +139,7 @@ struct FixesView: View {
             } else if connection.fixes != nil, items.isEmpty {
                 MessageTile(
                     title: "All clear",
-                    message: "No blocked import, every title has a source, and nothing is about to be deleted or removed from the queue.",
+                    message: "Nothing to fix.",
                     systemImage: "checkmark.seal.fill",
                     color: Palette.ok
                 )
@@ -284,7 +284,7 @@ extension FixCard {
                 Button("Remove and blocklist", role: .destructive) { act(.remove(blocklist: true)) }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("\(fix.download?.release ?? fix.title) leaves the queue and the download client. Blocklisting it keeps \(fix.serviceName) from grabbing it again.")
+                Text("Blocklisting keeps \(fix.serviceName) from grabbing it again.")
             }
     }
 }
@@ -355,7 +355,7 @@ private struct ReleasesSheet: View {
                     if releases.isEmpty {
                         MessageTile(
                             title: "No release found",
-                            message: "None of the indexers has it right now. Ignore it and wait: it comes back if nothing is grabbed.",
+                            message: "No indexer has it right now.",
                             systemImage: "magnifyingglass",
                             color: Palette.downloads
                         )
@@ -369,7 +369,7 @@ private struct ReleasesSheet: View {
                 } else if failure == nil {
                     VStack(spacing: 10) {
                         ProgressView()
-                        Text("Asking the indexers… it can take up to a minute.")
+                        Text("Asking the indexers…")
                             .font(QuaiFont.caption)
                             .foregroundStyle(Palette.secondaryText)
                     }

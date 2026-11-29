@@ -14,6 +14,14 @@ import type { Values } from "./Events.ts"
 export const preferenceFor = (preferences: DevicePreferences, flowId: string): FlowPreference =>
   preferences.flows[flowId] ?? { enabled: true, hiddenSteps: [] }
 
+/**
+ * Whether this iPhone shows an activity of a flow: the flow is on there and, for a playback, it
+ * follows the Jellyfin device it plays on.
+ */
+export const showsActivity = (preference: FlowPreference, activity: Activity): boolean =>
+  preference.enabled &&
+  (preference.devices === undefined || activity.device === undefined || preference.devices.includes(activity.device))
+
 /** The steps this iPhone shows for a flow, in order. The last one always: it ends the activity. */
 export const visibleSteps = (flow: Flow, preference: FlowPreference) =>
   flow.steps.filter((step, index) => index === flow.steps.length - 1 || !preference.hiddenSteps.includes(step.id))
@@ -147,12 +155,16 @@ export const lastStepDone = (flow: Flow, preference: FlowPreference): ActivityCo
 })
 
 /**
- * Decides, for one iPhone, what an engine push becomes: nothing for a hidden step or a flow it
- * turned off, a start at its first shown step, updates while shown, the end with the flow's linger.
+ * Decides, for one iPhone, what an engine push becomes: nothing for a hidden step, a flow it
+ * turned off or a Jellyfin device it doesn't follow, a start at its first shown step, updates while shown, the end with the flow's linger.
  */
 export const deliveryFor = (push: Push, flow: Flow, target: Target, now: number): Delivery => {
   const preference = preferenceFor(target.preferences, flow.id)
-  if (!preference.enabled) return none
+  // One it stopped following (a device unchecked, the flow turned off) still ends where it shows,
+  // at once: nothing to linger for.
+  if (!showsActivity(preference, push.activity)) {
+    return push._tag === "End" ? endDelivery(target, lastStepDone(flow, preference), now) : none
+  }
   const content = contentFor(flow, push.activity, preference)
   const dismissed = target.dismissed ?? null
   const startToken = startsQuietly(flow, target) ? null : target.pushToStartToken
@@ -181,4 +193,4 @@ const startsQuietly = (flow: Flow, target: Target) => target.quiet === true && f
 export const notifiesReady = (push: Push, flow: Flow, target: Target, delivery: Delivery): boolean =>
   push._tag === "End" && delivery._tag === "None" && flow.subject === "media" &&
   push.activity.tone === "done" && push.activity.stepIndex === flow.steps.length - 1 &&
-  (target.dismissed ?? null) === null && preferenceFor(target.preferences, flow.id).enabled
+  (target.dismissed ?? null) === null && showsActivity(preferenceFor(target.preferences, flow.id), push.activity)

@@ -1,0 +1,59 @@
+{
+  "Items": [
+    {
+      "Name": "Chrome",
+      "CustomName": null,
+      "Id": "b1f3a2c4d5e6f7081920a1b2c3d4e5f6",
+      "LastUserName": "Admin",
+      "AppName": "Jellyfin Web",
+      "AppVersion": "10.10.7",
+      "LastUserId": "5f2b9c1e8a7d4f3b9e6c0a1d2b3c4e5f",
+      "DateLastActivity": "2026-11-20T21:04:11.0000000Z",
+      "Capabilities": {},
+      "IconUrl": null
+    },
+    {
+      "Name": "Salon TV",
+      "CustomName": "",
+      "Id": "c2a4b6d8e0f21324354657687980a1b2",
+      "LastUserName": "Admin",
+      "AppName": "Jellyfin Android TV",
+      "AppVersion": "0.18.11",
+      "LastUserId": "5f2b9c1e8a7d4f3b9e6c0a1d2b3c4e5f",
+      "DateLastActivity": "2026-11-28T20:31:52.0000000Z",
+      "Capabilities": {},
+      "IconUrl": null
+    },
+    {
+      "Name": "iPad",
+      "CustomName": "iPad de Tania",
+      "Id": "d3b5c7e9f1a32435465768798a0b1c2d",
+      "LastUserName": "Guest",
+      "AppName": "Swiftfin iPadOS",
+      "AppVersion": "1.3",
+      "LastUserId": "9a8b7c6d5e4f30211203f4e5d6c7b8a9",
+      "DateLastActivity": "2026-11-29T18:12:03.0000000Z",
+      "Capabilities": {},
+      "IconUrl": null
+    },
+    {
+      "Name": "Salon TV",
+      "CustomName": null,
+      "Id": "e4c6d8f0a2b43546576879809a1b2c3d",
+      "LastUserName": "Guest",
+      "AppName": "Jellyfin Android TV",
+      "AppVersion": "0.17.0",
+      "LastUserId": "9a8b7c6d5e4f30211203f4e5d6c7b8a9",
+      "DateLastActivity": "2026-03-02T19:00:00.0000000Z",
+      "Capabilities": {},
+      "IconUrl": null
+    },
+    {
+      "Name": null,
+      "Id": "f5d7e9a1b3c54657687980a1b2c3d4e5",
+      "DateLastActivity": null
+    }
+  ],
+  "TotalRecordCount": 5,
+  "StartIndex": 0
+}

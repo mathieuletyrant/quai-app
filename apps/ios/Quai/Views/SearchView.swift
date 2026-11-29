@@ -166,7 +166,7 @@ struct SearchView: View {
         if case .denied = dictation.state {
             MessageTile(
                 title: "Dictation is off",
-                message: "Allow the microphone and speech recognition for Quai in the iPhone's Settings, or type the title.",
+                message: "Allow the microphone in iPhone Settings, or type.",
                 systemImage: "mic.slash.fill",
                 color: Palette.toFix
             )
@@ -181,9 +181,9 @@ struct SearchView: View {
         } else if let results {
             switch results.status {
             case .notConfigured:
-                MessageTile(title: "No Seerr", message: "Quai Home has no Seerr: add it in the console's Services page.", systemImage: "magnifyingglass", color: Palette.toFix)
+                MessageTile(title: "No Seerr", message: "Add Seerr in the console.", systemImage: "magnifyingglass", color: Palette.toFix)
             case .outdated:
-                MessageTile(title: "Update Quai Home", message: "Your Quai Home is too old to search Seerr from the app.", systemImage: "arrow.down.circle.fill", color: Palette.toFix)
+                MessageTile(title: "Update Quai Home", message: "Update Quai Home to search.", systemImage: "arrow.down.circle.fill", color: Palette.toFix)
             case .unavailable:
                 MessageTile(title: "Seerr didn't answer", message: "Try again in a moment.", systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
             case .ok:
@@ -285,7 +285,7 @@ private struct SearchHint: View {
     var body: some View {
         Tile {
             TileLabel(title: "Search Seerr", systemImage: "magnifyingglass", color: Palette.requests)
-            Text("Type or say a title: Seerr finds it, and you pick the one to request.")
+            Text("Type or say a title.")
                 .font(QuaiFont.subheadline)
                 .foregroundStyle(Palette.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -487,7 +487,7 @@ struct SeasonPicker: View {
                     }
                     if let seasons {
                         if requestable.isEmpty {
-                            MessageTile(title: "Nothing left to request", message: "Every season is in the library or already asked for.", systemImage: "checkmark.seal.fill", color: Palette.ok)
+                            MessageTile(title: "Nothing left to request", message: "Every season is in or asked for.", systemImage: "checkmark.seal.fill", color: Palette.ok)
                         }
                         GroupedSection {
                             ForEach(seasons, id: \.number) { season in

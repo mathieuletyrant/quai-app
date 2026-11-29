@@ -5342,6 +5342,12 @@
             "items": {
               "$ref": "#/components/schemas/ActivityStep"
             }
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JellyfinDevice"
+            }
           }
         },
         "required": [
@@ -5352,6 +5358,21 @@
           "color",
           "icon",
           "steps"
+        ],
+        "additionalProperties": false
+      },
+      "JellyfinDevice": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "lastUser": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
         ],
         "additionalProperties": false
       },
@@ -5427,6 +5448,12 @@
             "type": "boolean"
           },
           "hiddenSteps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "devices": {
             "type": "array",
             "items": {
               "type": "string"

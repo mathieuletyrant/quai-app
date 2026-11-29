@@ -6,7 +6,7 @@ import AppIntents
 struct QuietFilter: SetFocusFilterIntent {
     static let title: LocalizedStringResource = "Quiet downloads"
     static let description: IntentDescription? = IntentDescription(
-        "While this Focus is on, a download starts no Live Activity: Quai notifies you once it's ready to watch."
+        "Downloads notify you once ready, without a Live Activity."
     )
 
     /// iOS runs `perform` again with the default when the Focus ends: off is the default.

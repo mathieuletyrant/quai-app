@@ -124,7 +124,7 @@ struct HomeView: View {
         if isQuiet, connection.lastError == nil {
             MessageTile(
                 title: "All quiet",
-                message: "Nothing to fix, approve or wait for right now.",
+                message: "Nothing needs you.",
                 systemImage: "moon.stars.fill",
                 color: Palette.accent
             )

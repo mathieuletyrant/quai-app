@@ -269,6 +269,8 @@ describe("playback flow", () => {
         const start = yield* engine.handle(playing(999_000))
         expect(tags(start)).toEqual(["Start:0"])
         expect(start[0]!.activity.endedAt).toBeNull()
+        // Kept, so each iPhone can leave out the devices it doesn't follow.
+        expect(start[0]!.activity.device).toBe("TV Salon")
         const stop = yield* engine.handle({ type: "playback.stopped", subject: tv })
         expect(tags(stop)).toEqual(["End:0"])
         expect(stop[0]!.activity.tone).toBe("done")

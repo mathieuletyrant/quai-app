@@ -127,7 +127,7 @@ private struct RequestCard: View {
                         Button("Decline", role: .destructive, action: decline)
                         Button("Cancel", role: .cancel) {}
                     } message: {
-                        Text("\(request.requester) asked for \(request.title). Seerr tells them it was declined.")
+                        Text("\(request.requester) will be told.")
                     }
             }
             .disabled(busy)

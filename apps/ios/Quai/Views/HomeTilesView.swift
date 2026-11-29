@@ -118,7 +118,7 @@ struct HomeTilesView: View {
             } header: {
                 Text("On the Home")
             } footer: {
-                Text("A tile with nothing to show stays out of the Home, wherever it is. Services always shows.")
+                Text("Empty tiles stay hidden.")
             }
             if !layout.hiddenTiles.isEmpty {
                 Section("Hidden") {
