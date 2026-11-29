@@ -373,7 +373,7 @@ export function ServicesPage() {
   )
 }
 
-/** Services set by Quai Home's environment are read-only here: where to change them. */
+/** A service's address and key set by Quai Home's environment are read-only here: where to change them. Its sites aren't. */
 function EnvironmentNote({ list }: { list: ReadonlyArray<ServiceSetup> | null }) {
   if (list === null || !list.some((setup) => setup.source === "environment")) return null
   return (
@@ -381,8 +381,8 @@ function EnvironmentNote({ list }: { list: ReadonlyArray<ServiceSetup> | null })
       <Icon name="info" size={14} className="mt-0.5 shrink-0" />
       <span>
         <Badge tone="info">Env</Badge>{" "}
-        services are set by Quai Home's environment variables (<Code>QUAI_RADARR_URL</Code>…), which win over this page:
-        change them there.
+        services have their address and key set by Quai Home's environment variables (<Code>QUAI_RADARR_URL</Code>…),
+        which win over this page: change them there. Their sites can be set here.
       </span>
     </p>
   )
