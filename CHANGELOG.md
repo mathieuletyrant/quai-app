@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.4.0](https://github.com/mathieuletyrant/quai-app/compare/v3.3.0...v3.4.0) (2026-11-29)
+
+
+### ✨ Features
+
+* a Services tile on the Home, always there, with whether each service answers ([#196](https://github.com/mathieuletyrant/quai-app/issues/196)) ([1fd6d9c](https://github.com/mathieuletyrant/quai-app/commit/1fd6d9c194e54289741d3331649164d1636c4839))
+* one indexer alert per indexer, not one per *arr ([#197](https://github.com/mathieuletyrant/quai-app/issues/197)) ([2d4a695](https://github.com/mathieuletyrant/quai-app/commit/2d4a695ee58de6ab6245c674c403dc9bd4b57c75))
+
 ## [3.3.0](https://github.com/mathieuletyrant/quai-app/compare/v3.2.2...v3.3.0) (2026-11-29)
 
 
