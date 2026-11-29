@@ -146,6 +146,12 @@ hid. Part of its preferences. A tile with nothing to show stays out wherever it 
 Services, which always has the services' state to show.
 _Avoid_: dashboard, widgets
 
+**All clear** (`HomeChecks`, `AllClearButton`). What the Home says, right of its title, when nothing
+needs you: no fixes, no requests, no alerts, nothing due today, each read answered. A read that
+failed or hasn't answered is never taken for an empty one; out of reach, the red dot says it
+instead. A tap lists what was checked.
+_Avoid_: all quiet, nothing to do
+
 **Jellyfin device** (`JellyfinDevice`). A TV, a player, a browser Jellyfin plays on, by the name
 Jellyfin gives it. A playback flow's filter lists the ones it follows for every iPhone; an iPhone's
 preferences, the ones it follows itself. Never an iPhone of Quai's.

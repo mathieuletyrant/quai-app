@@ -62,7 +62,7 @@ struct HomeView: View {
     private var fixes: [Fix] { connection.fixes?.items ?? [] }
     private var requests: [Components.Schemas.MediaRequest] { connection.requests?.items ?? [] }
     private var upcoming: Components.Schemas.Upcoming? { connection.upcoming }
-    /// What's out or going today: the Home isn't quiet while there's some.
+    /// What's out or going today: the Home isn't all clear while there's some.
     private var upcomingToday: [UpcomingItem] {
         guard let upcoming else { return [] }
         let schedule = UpcomingSchedule(timeZone: upcoming.timeZone)
@@ -70,13 +70,19 @@ struct HomeView: View {
     }
     private var diskIsLow: Bool { alerts.contains { $0.kind == .diskLow } }
 
-    /// Nothing asks for a look: the Home says so instead of showing empty tiles.
-    private var isQuiet: Bool {
-        fixes.isEmpty && requests.isEmpty && upcomingToday.isEmpty && alerts.isEmpty
+    /// What the All clear beside the title reads. A read that failed counts as unknown, even
+    /// with an older answer kept; the alerts' reads don't keep their failure, so unread is unknown.
+    private var checks: HomeChecks {
+        HomeChecks(
+            fixes: connection.fixesError == nil ? connection.fixes?.items.count : nil,
+            requests: connection.requestsError == nil ? connection.requests?.items.count : nil,
+            dueToday: connection.upcomingError == nil && upcoming != nil ? upcomingToday.count : nil,
+            alerts: connection.alerts?.items.count
+        )
     }
 
-    /// The first reads haven't answered yet: the Home shows the tiles' shapes instead of "All
-    /// quiet" and tiles popping in one by one.
+    /// The first reads haven't answered yet: the Home shows the tiles' shapes instead of tiles
+    /// popping in one by one.
     private var isLoading: Bool {
         connection.awaits(connection.fixes, failure: connection.fixesError)
             || connection.awaits(connection.requests, failure: connection.requestsError)
@@ -86,7 +92,14 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             Screen {
-                TabHeader(eyebrow: Date.now.eyebrow, title: Date.now.partOfDay)
+                TabHeader(eyebrow: Date.now.eyebrow, title: Date.now.partOfDay) {
+                    // Out of reach, the red dot says it: nothing can be all clear.
+                    if checks.allClear, connection.lastError == nil {
+                        AllClearButton()
+                            .transition(.opacity)
+                    }
+                }
+                .animation(.smooth(duration: 0.25), value: checks.allClear)
             } content: {
                 VStack(alignment: .leading, spacing: Metrics.tileSpacing) {
                     if isLoading {
@@ -119,16 +132,8 @@ struct HomeView: View {
     }
 
     /// The tiles once the first reads have answered, in this iPhone's order (Settings → Home tiles):
-    /// each one only when it has something to show and isn't hidden. "All quiet" leads when nothing asks for a look.
-    @ViewBuilder private var tiles: some View {
-        if isQuiet, connection.lastError == nil {
-            MessageTile(
-                title: "All quiet",
-                message: "Nothing needs you.",
-                systemImage: "moon.stars.fill",
-                color: Palette.accent
-            )
-        }
+    /// each one only when it has something to show and isn't hidden.
+    private var tiles: some View {
         ForEach(connection.homeLayout.rows) { row in
             let shown = connection.homeLayout.shown(row)
             if row == .highlights {
