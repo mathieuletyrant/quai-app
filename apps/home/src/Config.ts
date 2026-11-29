@@ -1,5 +1,4 @@
-import { HomeProtocol } from "@quai/api"
-import type { WebUrls } from "@quai/domain/home/HomeLink.ts"
+import { HomeProtocol, type WebAddresses } from "@quai/api"
 import { Config, Context, Effect, Layer, Option, Redacted, Schema } from "effect"
 
 export interface ServiceEndpoint {
@@ -50,8 +49,12 @@ export class HomeConfig extends Context.Service<HomeConfig, {
   readonly cleanuparr: ServiceEndpoint | null
   /** Prowlarr: read for the alerts only (is it up, what its System > Status reports). */
   readonly prowlarr: ServiceEndpoint | null
-  /** Where an iPhone opens Radarr and Sonarr: at home, then from outside. Sent in Hello. */
-  readonly webUrls: WebUrls
+  /**
+   * The web addresses the environment gives (`QUAI_RADARR_WEB_URL`, `QUAI_RADARR_PUBLIC_URL`…):
+   * where an iPhone opens each service's site. Each one set here wins over the Services page, which
+   * can still set the other.
+   */
+  readonly webAddresses: Partial<Record<HomeProtocol.HomeService, WebAddresses>>
   /**
    * A service's address set without its key (`QUAI_RADARR_URL` alone): not configured, but what the
    * console's Services page fills in, so only the key is pasted.
@@ -85,14 +88,18 @@ export class HomeConfig extends Context.Service<HomeConfig, {
       const qbUser = yield* opt("QUAI_QBITTORRENT_USERNAME")
       const qbPassword = yield* secret("QUAI_QBITTORRENT_PASSWORD")
       const internalUrl = yield* opt("QUAI_INTERNAL_URL")
-      const webUrlsOf = (prefix: string) =>
-        Effect.map(
-          Effect.all([opt(`QUAI_${prefix}_WEB_URL`), opt(`QUAI_${prefix}_PUBLIC_URL`)]),
-          (urls) =>
-            urls.flatMap((url) => Option.isSome(url) && url.value.trim() !== "" ? [trimSlash(url.value.trim())] : [])
-        )
-      const radarrWebUrls = yield* webUrlsOf("RADARR")
-      const sonarrWebUrls = yield* webUrlsOf("SONARR")
+      const webAddresses: Partial<Record<HomeProtocol.HomeService, WebAddresses>> = {}
+      for (const service of allServices) {
+        const prefix = service.toUpperCase()
+        const webUrl = webAddressOf(yield* opt(`QUAI_${prefix}_WEB_URL`))
+        const publicUrl = webAddressOf(yield* opt(`QUAI_${prefix}_PUBLIC_URL`))
+        if (webUrl !== undefined || publicUrl !== undefined) {
+          webAddresses[service] = {
+            ...(webUrl === undefined ? {} : { webUrl }),
+            ...(publicUrl === undefined ? {} : { publicUrl })
+          }
+        }
+      }
       const nonEmpty = (value: Option.Option<string>) =>
         Option.filter(Option.map(value, (text) => text.trim()), (text) => text !== "")
       const password = yield* secret("QUAI_HOME_PASSWORD")
@@ -122,10 +129,7 @@ export class HomeConfig extends Context.Service<HomeConfig, {
           ? { url: trimSlash(qbUrl.value), username: Option.getOrNull(qbUser), password: Option.getOrNull(qbPassword) }
           : null,
         suggestedUrls,
-        webUrls: {
-          ...(radarrWebUrls.length === 0 ? {} : { radarr: radarrWebUrls }),
-          ...(sonarrWebUrls.length === 0 ? {} : { sonarr: sonarrWebUrls })
-        }
+        webAddresses
       }
     })
   )
@@ -146,6 +150,10 @@ export const cloudHttpUrl = (cloudUrl: string) =>
   cloudUrl.trim().replace(/^ws/, "http").replace(/\/home\/?$/, "").replace(/\/+$/, "")
 
 const trimSlash = (url: string) => url.replace(/\/+$/, "")
+
+/** A web address from the environment: set empty (a settings form saved blank) is none. */
+const webAddressOf = (value: Option.Option<string>) =>
+  Option.isSome(value) && value.value.trim() !== "" ? trimSlash(value.value.trim()) : undefined
 
 /** Where the iPhone app reaches the Cloud at home: `QUAI_CLOUD_APP_URL`, else the link's address in http(s). */
 export const cloudAppUrl = (config: Pick<HomeConfig["Service"], "cloudUrl" | "cloudAppUrl">): string | null =>

@@ -3155,6 +3155,12 @@
           },
           "notAnsweringSince": {
             "type": "number"
+          },
+          "webUrls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [

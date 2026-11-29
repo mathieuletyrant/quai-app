@@ -1,4 +1,13 @@
-import { type HomeProtocol, InvalidService, type ServiceInput, type ServiceSetup, SetByEnvironment } from "@quai/api"
+import {
+  type HomeProtocol,
+  InvalidService,
+  type ServiceInput,
+  type ServiceSetup,
+  SetByEnvironment,
+  type WebAddresses,
+  type WebAddressField
+} from "@quai/api"
+import type { WebUrls } from "@quai/domain/home/HomeLink.ts"
 import { Context, Effect, FileSystem, Layer, PubSub, Redacted, Ref, Schema, type Scope } from "effect"
 import { randomBytes } from "node:crypto"
 import { dirname, join } from "node:path"
@@ -7,13 +16,18 @@ import { StoreError } from "./Errors.ts"
 
 type HomeService = HomeProtocol.HomeService
 
-/** What `services.json` holds: what the Services page saved, keys in clear (the file is 0600). */
+/**
+ * What `services.json` holds: what the Services page saved, keys in clear (the file is 0600). A
+ * service may hold its web addresses alone, when the environment sets its address and key.
+ */
 const Saved = Schema.Record(
   Schema.String,
   Schema.Struct({
-    url: Schema.String,
+    url: Schema.optionalKey(Schema.String),
     secret: Schema.optionalKey(Schema.String),
-    username: Schema.optionalKey(Schema.String)
+    username: Schema.optionalKey(Schema.String),
+    webUrl: Schema.optionalKey(Schema.String),
+    publicUrl: Schema.optionalKey(Schema.String)
   })
 )
 type Saved = typeof Saved.Type
@@ -25,7 +39,9 @@ const noEndpoints: Endpoints = Object.fromEntries(allServices.map((service) => [
 
 /** A saved service as `ServiceAuth` uses it. qBittorrent may log in without a user name. */
 export const endpointOf = (service: HomeService, saved: SavedService): Endpoints[HomeService] =>
-  service === "qbittorrent"
+  saved.url === undefined
+    ? null
+    : service === "qbittorrent"
     ? {
       url: saved.url,
       username: saved.username ?? null,
@@ -35,44 +51,96 @@ export const endpointOf = (service: HomeService, saved: SavedService): Endpoints
     ? null
     : { url: saved.url, apiKey: Redacted.make(saved.secret) }
 
+/** An address as typed: trimmed, without its trailing slash, and http(s) or refused. */
+const addressOf = (typed: string): string | InvalidService => {
+  const url = typed.trim().replace(/\/+$/, "")
+  return /^https?:\/\/[^\s/]+/.test(url)
+    ? url
+    : new InvalidService({ message: "The address must start with http:// or https://" })
+}
+
+/** A service's web addresses, as the Services page shows them. */
+const webOf = (saved: WebAddresses | undefined): WebAddresses => ({
+  ...(saved?.webUrl === undefined ? {} : { webUrl: saved.webUrl }),
+  ...(saved?.publicUrl === undefined ? {} : { publicUrl: saved.publicUrl })
+})
+
+const webFields: ReadonlyArray<WebAddressField> = ["webUrl", "publicUrl"]
+
+/** Its web addresses as an iPhone tries them: at home first, then from outside. */
+export const webUrlsOf = (web: WebAddresses): ReadonlyArray<string> =>
+  [web.webUrl, web.publicUrl].filter((url) => url !== undefined)
+
+/**
+ * Checks the web addresses the Services page sends: each one http(s), or empty to clear it. They
+ * replace the saved ones; the service's address and key stay.
+ */
+export const mergedWeb = (input: WebAddresses, before: SavedService | undefined): SavedService | InvalidService => {
+  const { publicUrl: _publicUrl, webUrl: _webUrl, ...connection } = before ?? {}
+  const web: Record<string, string> = {}
+  for (const field of webFields) {
+    const typed = input[field]?.trim() ?? ""
+    if (typed === "") continue
+    const url = addressOf(typed)
+    if (url instanceof InvalidService) return url
+    web[field] = url
+  }
+  return { ...connection, ...web }
+}
+
 /**
  * Checks what the Services page sends, and merges it into what was saved: a secret left out keeps
- * the saved one. A URL must be http(s); every service but qBittorrent needs a key.
+ * the saved one, and the web addresses stay. A URL must be http(s); every service but qBittorrent
+ * needs a key.
  */
 export const merged = (
   service: HomeService,
   input: ServiceInput,
   before: SavedService | undefined
 ): SavedService | InvalidService => {
-  const url = input.url.trim().replace(/\/+$/, "")
-  if (!/^https?:\/\/[^\s/]+/.test(url)) {
-    return new InvalidService({ message: "The address must start with http:// or https://" })
-  }
+  const url = addressOf(input.url)
+  if (url instanceof InvalidService) return url
   const secret = input.secret === undefined || input.secret === "" ? before?.secret : input.secret
   if (service !== "qbittorrent" && secret === undefined) {
     return new InvalidService({ message: "The API key is missing" })
   }
   const username = input.username?.trim()
   return {
+    ...webOf(before),
     url,
     ...(secret === undefined ? {} : { secret }),
     ...(service === "qbittorrent" && username !== undefined && username !== "" ? { username } : {})
   }
 }
 
+/** What removing a service leaves of it: its web addresses, else nothing. */
+const withoutConnection = (all: Saved, service: HomeService): Saved => {
+  const web = webOf(all[service])
+  const rest = Object.fromEntries(Object.entries(all).filter(([key]) => key !== service))
+  return Object.keys(web).length === 0 ? rest : { ...rest, [service]: web }
+}
+
 /**
- * The services' addresses and keys: the environment's (`QUAI_RADARR_URL`…), which win, and what
- * the console's Services page saved in `/data/services.json`. Never sent to the Cloud: the Home
- * only tells it which services it reaches. A change applies at once, and is published to `changes`.
+ * The services' addresses and keys, and their web addresses: the environment's
+ * (`QUAI_RADARR_URL`…), which win, and what the console's Services page saved in
+ * `/data/services.json`. Never sent to the Cloud: the Home only tells it which services it
+ * reaches. A change applies at once, and is published to `changes`.
  */
 export class ServiceSettings extends Context.Service<ServiceSettings, {
   readonly current: Effect.Effect<Endpoints>
+  /** Where an iPhone opens each service's site, at home first, then from outside. */
+  readonly webUrls: Effect.Effect<WebUrls>
   /** Each service as the Services page shows it: its source, its address, never its key. */
   readonly list: Effect.Effect<ReadonlyArray<ServiceSetup>>
   readonly save: (
     service: HomeService,
     input: ServiceInput
   ) => Effect.Effect<void, SetByEnvironment | InvalidService | StoreError>
+  readonly saveWeb: (
+    service: HomeService,
+    input: WebAddresses
+  ) => Effect.Effect<void, SetByEnvironment | InvalidService | StoreError>
+  /** Its address and key; its web addresses stay. */
   readonly remove: (service: HomeService) => Effect.Effect<void, SetByEnvironment | StoreError>
   /** The services that change from now on, one by one. */
   readonly changes: Effect.Effect<PubSub.Subscription<HomeService>, never, Scope.Scope>
@@ -106,6 +174,23 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
         return result as unknown as Endpoints
       }
 
+      /** The web addresses the environment sets for a service: each one wins over the saved one. */
+      const webFromEnvironment = (service: HomeService) =>
+        webFields.filter((field) => config.webAddresses[service]?.[field] !== undefined)
+
+      const webSetupOf = (service: HomeService, all: Saved): Pick<ServiceSetup, "web" | "webFromEnvironment"> => ({
+        web: { ...webOf(all[service]), ...webOf(config.webAddresses[service]) },
+        webFromEnvironment: webFromEnvironment(service)
+      })
+
+      const webUrls = (all: Saved): WebUrls =>
+        Object.fromEntries(
+          allServices.flatMap((service) => {
+            const urls = webUrlsOf(webSetupOf(service, all).web)
+            return urls.length === 0 ? [] : [[service, urls]]
+          })
+        )
+
       const write = (all: Saved) =>
         Effect.gen(function*() {
           const text = yield* Schema.encodeEffect(SavedJson)(all).pipe(
@@ -131,7 +216,12 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
       const setByEnvironment = (service: HomeService) =>
         new SetByEnvironment({ message: `Set by QUAI_${service.toUpperCase()}_* on Quai Home: change it there` })
 
-      const setupOf = (service: HomeService, all: Saved): ServiceSetup => {
+      const setupOf = (service: HomeService, all: Saved): ServiceSetup => ({
+        ...connectionOf(service, all),
+        ...webSetupOf(service, all)
+      })
+
+      const connectionOf = (service: HomeService, all: Saved): Omit<ServiceSetup, "web" | "webFromEnvironment"> => {
         const env = config[service]
         if (env !== null) {
           return {
@@ -143,7 +233,7 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
           }
         }
         const own = all[service]
-        if (own === undefined) {
+        if (own?.url === undefined) {
           const suggestedUrl = config.suggestedUrls[service]
           return { service, source: "none", hasSecret: false, ...(suggestedUrl === undefined ? {} : { suggestedUrl }) }
         }
@@ -158,6 +248,7 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
 
       return {
         current: Effect.map(Ref.get(saved), endpoints),
+        webUrls: Effect.map(Ref.get(saved), webUrls),
         list: Effect.map(Ref.get(saved), (all) => allServices.map((service) => setupOf(service, all))),
         save: (service, input) =>
           Effect.gen(function*() {
@@ -166,11 +257,33 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
             if (next instanceof InvalidService) return yield* Effect.fail(next)
             yield* update(service, (all) => ({ ...all, [service]: next }))
           }),
+        saveWeb: (service, input) =>
+          Effect.gen(function*() {
+            const fromEnv = webFromEnvironment(service)
+            if (fromEnv.length === webFields.length) {
+              return yield* Effect.fail(
+                new SetByEnvironment({
+                  message:
+                    `Set by QUAI_${service.toUpperCase()}_WEB_URL and _PUBLIC_URL on Quai Home: change them there`
+                })
+              )
+            }
+            // What the environment sets is left out: it wins anyway.
+            const own = Object.fromEntries(
+              webFields.filter((field) => !fromEnv.includes(field)).map((field) => [field, input[field]])
+            )
+            const next = mergedWeb(own, (yield* Ref.get(saved))[service])
+            if (next instanceof InvalidService) return yield* Effect.fail(next)
+            yield* update(service, (all) => {
+              const rest = Object.fromEntries(Object.entries(all).filter(([key]) => key !== service))
+              return Object.keys(next).length === 0 ? rest : { ...rest, [service]: next }
+            })
+          }),
         remove: (service) =>
           Effect.gen(function*() {
             if (fromEnvironment(service)) return yield* Effect.fail(setByEnvironment(service))
-            if ((yield* Ref.get(saved))[service] === undefined) return
-            yield* update(service, (all) => Object.fromEntries(Object.entries(all).filter(([key]) => key !== service)))
+            if ((yield* Ref.get(saved))[service]?.url === undefined) return
+            yield* update(service, (all) => withoutConnection(all, service))
           }),
         changes: PubSub.subscribe(pubsub)
       } satisfies ServiceSettings["Service"]
@@ -195,8 +308,14 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
       ) as unknown as Endpoints
       return {
         current: Effect.succeed(endpoints),
+        webUrls: Effect.succeed(
+          Object.fromEntries(
+            Object.entries(config.webAddresses).map(([service, web]) => [service, webUrlsOf(web ?? {})])
+          )
+        ),
         list: Effect.succeed([]),
         save: () => Effect.die(new Error("not in this test")),
+        saveWeb: () => Effect.die(new Error("not in this test")),
         remove: () => Effect.die(new Error("not in this test")),
         changes: PubSub.subscribe(pubsub)
       }

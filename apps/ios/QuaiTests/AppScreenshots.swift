@@ -75,6 +75,18 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home-storage")
     }
 
+    /// The Services screen behind the tile: each service's state, and its site a tap away.
+    @Test func services() async throws {
+        let connection = try await Self.pairedConnection()
+        let window = try Self.show(
+            NavigationStack { ServicesView() }.tint(.quaiAccent).preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.until("the services") { connection.services != nil }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-services")
+    }
+
     @Test func library() async throws {
         let connection = try await Self.pairedConnection()
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .library), connection)

@@ -84,6 +84,22 @@ describe("the home, answered in place", () => {
       expect(Option.getOrThrow(yield* link.home).services).toContain("sonarr")
     }).pipe(Effect.provide(local)))
 
+  it.effect("web addresses saved from the console are an event too: the domain hears where an iPhone opens a service", () =>
+    Effect.gen(function*() {
+      const { link } = yield* LocalHome
+      yield* link.nextEvent
+      yield* (yield* ServiceSettings).saveWeb("jellyfin", { publicUrl: "https://jellyfin.example.com/" })
+      expect(yield* link.nextEvent).toMatchObject({
+        _tag: "Services",
+        home: {
+          webUrls: {
+            radarr: ["http://umbrel.local:7878", "https://radarr.example.com"],
+            jellyfin: ["https://jellyfin.example.com"]
+          }
+        }
+      })
+    }).pipe(Effect.provide(local)))
+
   it.effect("calls the services through Quai Home's own calls; one that failed fails with its reason", () =>
     Effect.gen(function*() {
       const { link } = yield* LocalHome

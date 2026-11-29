@@ -1,4 +1,11 @@
-import { type HomeProtocol, journalSourceNames, type ServiceCheck, type ServiceSetup } from "@quai/api"
+import {
+  type HomeProtocol,
+  journalSourceNames,
+  type ServiceCheck,
+  type ServiceSetup,
+  type WebAddresses,
+  type WebAddressField
+} from "@quai/api"
 import { type FormEvent, type ReactNode, useState } from "react"
 import { callHome } from "../client.ts"
 import { useLoad } from "../load.ts"
@@ -120,6 +127,81 @@ function ServiceAddress({ setup }: { setup: ServiceSetup }): ReactNode {
   )
 }
 
+/** The web addresses as the form sends them: each one typed, empty clears it. */
+const webPayload = (webUrl: string, publicUrl: string): WebAddresses => ({ webUrl, publicUrl })
+
+/** Where the iPhone app opens the service's site: at home first, then from outside. */
+function WebForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => void }) {
+  const [webUrl, setWebUrl] = useState(setup.web.webUrl ?? "")
+  const [publicUrl, setPublicUrl] = useState(setup.web.publicUrl ?? "")
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const fromEnvironment = (field: WebAddressField) => setup.webFromEnvironment.includes(field)
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault()
+    setSaving(true)
+    setError(null)
+    try {
+      const payload = webPayload(webUrl, publicUrl)
+      await callHome((api) => api.services.saveWeb({ params: { service: setup.service }, payload }))
+      onSaved()
+    } catch (failure) {
+      setError(failure)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="flex max-w-2xl flex-col gap-4">
+      <ErrorCallout error={error} />
+      <div className="grid gap-4 md:grid-cols-2">
+        <Field label="Site at home" hint={webHint(setup.service, "webUrl", fromEnvironment("webUrl"))}>
+          <Input
+            value={webUrl}
+            onChange={(event) => setWebUrl(event.target.value)}
+            placeholder={webExample(setup.service)}
+            disabled={fromEnvironment("webUrl")}
+            autoComplete="off"
+          />
+        </Field>
+        <Field label="Site from outside" hint={webHint(setup.service, "publicUrl", fromEnvironment("publicUrl"))}>
+          <Input
+            value={publicUrl}
+            onChange={(event) => setPublicUrl(event.target.value)}
+            placeholder={`https://${setup.service}.example.com`}
+            disabled={fromEnvironment("publicUrl")}
+            autoComplete="off"
+          />
+        </Field>
+      </div>
+      {!webAllFromEnvironment(setup) && (
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" variant="secondary" disabled={saving}>{saving ? "Saving…" : "Save the sites"}</Button>
+        </div>
+      )}
+    </form>
+  )
+}
+
+const webHints: Record<WebAddressField, { readonly about: string; readonly variable: string }> = {
+  webUrl: { about: "Where the app opens it on your home network.", variable: "WEB_URL" },
+  publicUrl: { about: "Where the app opens it away, behind your own proxy or tunnel.", variable: "PUBLIC_URL" }
+}
+
+/** What the field is for, or the variable that sets it. */
+const webHint = (service: Service, field: WebAddressField, fromEnvironment: boolean) =>
+  fromEnvironment
+    ? `Set by QUAI_${service.toUpperCase()}_${webHints[field].variable} on Quai Home: change it there.`
+    : webHints[field].about
+
+/** Both web addresses set by Quai Home's environment: nothing to change here. */
+const webAllFromEnvironment = (setup: ServiceSetup) => setup.webFromEnvironment.length === 2
+
+/** The service's own port on a home address: "http://192.168.1.10:7878". */
+const webExample = (service: Service) => about[service].example.replace(/\/\/[^:/]+/, "//192.168.1.10")
+
 function ServiceForm(
   { setup, onSaved, onRemove }: { setup: ServiceSetup; onSaved: (check: ServiceCheck) => void; onRemove: () => void }
 ) {
@@ -190,30 +272,38 @@ function ServiceForm(
 
 /**
  * The row's one action, the same on every row: set up or edit, which opens the form below. A
- * service the environment sets says so in its place.
+ * service the environment sets says so, and only opens its sites, unless the environment sets
+ * them too.
  */
 function ServiceAction({ setup, editing, onToggle }: { setup: ServiceSetup; editing: boolean; onToggle: () => void }) {
-  if (setup.source === "environment") {
-    return (
-      <span title="Set by Quai Home's environment variables">
-        <Badge tone="info">Env</Badge>
-      </span>
-    )
-  }
+  const fromEnvironment = setup.source === "environment"
   return (
-    <Button variant="ghost" size="sm" aria-expanded={editing} onClick={onToggle}>
-      {actionLabel(setup, editing)}
-      <Icon
-        name="chevronDown"
-        size={14}
-        className={editing ? "rotate-180 transition-transform" : "transition-transform"}
-      />
-    </Button>
+    <span className="flex items-center gap-2">
+      {fromEnvironment && <EnvironmentBadge />}
+      {!(fromEnvironment && webAllFromEnvironment(setup)) && (
+        <Button variant="ghost" size="sm" aria-expanded={editing} onClick={onToggle}>
+          {actionLabel(setup, editing)}
+          <Icon
+            name="chevronDown"
+            size={14}
+            className={editing ? "rotate-180 transition-transform" : "transition-transform"}
+          />
+        </Button>
+      )}
+    </span>
+  )
+}
+
+function EnvironmentBadge() {
+  return (
+    <span title="Set by Quai Home's environment variables">
+      <Badge tone="info">Env</Badge>
+    </span>
   )
 }
 
 const actionLabel = (setup: ServiceSetup, editing: boolean) =>
-  editing ? "Close" : setup.source === "none" ? "Set up" : "Edit"
+  editing ? "Close" : setup.source === "none" ? "Set up" : setup.source === "environment" ? "Sites" : "Edit"
 
 /** One service: its address, whether Quai Home reaches it, and its form when open. */
 function ServiceRow({ setup, onChanged }: { setup: ServiceSetup; onChanged: () => void }) {
@@ -251,7 +341,12 @@ function ServiceRow({ setup, onChanged }: { setup: ServiceSetup; onChanged: () =
       action={<ServiceAction setup={setup} editing={editing} onToggle={() => setEditing(!editing)} />}
       open={editing}
     >
-      {editing && <ServiceForm setup={setup} onSaved={saved} onRemove={remove} />}
+      {editing && (
+        <div className="flex flex-col gap-6">
+          {setup.source !== "environment" && <ServiceForm setup={setup} onSaved={saved} onRemove={remove} />}
+          <WebForm setup={setup} onSaved={onChanged} />
+        </div>
+      )}
     </Item>
   )
 }
@@ -278,7 +373,7 @@ export function ServicesPage() {
   )
 }
 
-/** Services set by Quai Home's environment are read-only here: where to change them. */
+/** A service's address and key set by Quai Home's environment are read-only here: where to change them. Its sites aren't. */
 function EnvironmentNote({ list }: { list: ReadonlyArray<ServiceSetup> | null }) {
   if (list === null || !list.some((setup) => setup.source === "environment")) return null
   return (
@@ -286,8 +381,8 @@ function EnvironmentNote({ list }: { list: ReadonlyArray<ServiceSetup> | null })
       <Icon name="info" size={14} className="mt-0.5 shrink-0" />
       <span>
         <Badge tone="info">Env</Badge>{" "}
-        services are set by Quai Home's environment variables (<Code>QUAI_RADARR_URL</Code>…), which win over this page:
-        change them there.
+        services have their address and key set by Quai Home's environment variables (<Code>QUAI_RADARR_URL</Code>…),
+        which win over this page: change them there. Their sites can be set here.
       </span>
     </p>
   )

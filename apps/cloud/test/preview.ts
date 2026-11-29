@@ -26,7 +26,9 @@ const FakeHomeLinked = Layer.effectDiscard(
       services: ["radarr", "sonarr", "prowlarr", "qbittorrent", "jellyfin", "seerr", "reclaimerr", "cleanuparr"],
       webUrls: {
         radarr: ["http://umbrel.local:7878", "https://radarr.example.com"],
-        sonarr: ["http://umbrel.local:8989"]
+        sonarr: ["http://umbrel.local:8989"],
+        jellyfin: ["http://umbrel.local:8096", "https://jellyfin.example.com"],
+        seerr: ["https://seerr.example.com"]
       },
       answer: recordedHome(previewRoutes(days))
     })

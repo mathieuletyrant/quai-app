@@ -11,7 +11,7 @@ import {
 } from "@quai/domain/home/HomeLink.ts"
 import { Clock, Context, Effect, Layer, Option, PubSub, Queue, Ref, Schema } from "effect"
 import { Calls } from "./Calls.ts"
-import { configuredServices, HomeConfig } from "./Config.ts"
+import { configuredServices } from "./Config.ts"
 import { HomeKey } from "./HomeKey.ts"
 import { HomeStore } from "./HomeStore.ts"
 import { Journal } from "./Journal.ts"
@@ -53,7 +53,6 @@ export class LocalHome extends Context.Service<LocalHome, {
   static readonly layer = Layer.effect(
     LocalHome,
     Effect.gen(function*() {
-      const config = yield* HomeConfig
       const key = yield* HomeKey
       const settings = yield* ServiceSettings
       const calls = yield* Calls
@@ -82,10 +81,10 @@ export class LocalHome extends Context.Service<LocalHome, {
           if (documentKey.startsWith(pairingPrefix)) yield* Queue.offer(pairingChanges, undefined)
         }))
 
-      const home = Effect.map(settings.current, (endpoints): LinkedHome => ({
+      const home = Effect.map(Effect.all([settings.current, settings.webUrls]), ([endpoints, webUrls]): LinkedHome => ({
         homeId: key.homeId,
         services: configuredServices(endpoints),
-        webUrls: config.webUrls
+        webUrls
       }))
 
       // What the watches read becomes the domain's events: a snapshot, or why a watch can't be.

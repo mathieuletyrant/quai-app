@@ -37,6 +37,15 @@ from an environment variable (`QUAI_RADARR_URL`…), which wins, or from the con
 page**, saved in `/data/services.json`. A change applies at once; the Cloud never hears of it. A key is write-only: the console shows
 that one is set, never its value.
 
+**Web addresses** (`webUrls`, `WebAddresses`). Where an iPhone opens a service's own site: its
+address at home (`webUrl`, `QUAI_RADARR_WEB_URL`), then from outside (`publicUrl`,
+`QUAI_RADARR_PUBLIC_URL`, behind the user's own proxy or tunnel). Not the address Quai Home calls
+the service at, often a name only Quai Home reaches. Set in the environment, which wins, or the
+Services page's Sites, even for a service the environment sets. The app opens the first that
+answers, else the last (`addressToOpen`): the Services screen's sites, a title's page in Radarr or
+Sonarr.
+_Avoid_: link, URL alone, web UI
+
 **Console** (`apps/console`). The web pages to set Quai up, served by Quai Home behind its
 password (`QUAI_HOME_PASSWORD`, a 30-day session cookie). Its own routes are Quai Home's
 (`/home-api`, `HomeConsoleApi`); the rest (`/console-api`) are the domain's, answered in place.
