@@ -103,6 +103,11 @@ const ServicesHandlers = HttpApiBuilder.group(HomeConsoleApi, "services", (handl
         "remove",
         ({ params }) => settings.remove(params.service).pipe(Effect.catchTag("StoreError", storeFailed))
       )
+      .handle("saveWeb", ({ params, payload }) =>
+        Effect.gen(function*() {
+          yield* settings.saveWeb(params.service, payload).pipe(Effect.catchTag("StoreError", storeFailed))
+          return (yield* settings.list).find((entry) => entry.service === params.service)!
+        }))
       .handle("check", ({ params }) => check(params.service))
   }))
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { type ActiveAlert, DeviceAuth, type HomeProtocol, QuaiApi } from "@quai/api"
 import { speed, speeds } from "@quai/domain/integrations/qbittorrent.ts"
-import { glanceOf, serviceState } from "@quai/domain/services/Services.ts"
+import { glanceOf, serviceState, siteOf } from "@quai/domain/services/Services.ts"
 import { Effect, Exit, Option } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
@@ -48,6 +48,17 @@ describe("a service on the tile", () => {
     expect(serviceState("radarr", false, [])).toEqual({ service: "radarr", answers: false })
     // Answering again before the alert is over: it answers.
     expect(serviceState("radarr", true, going)).toEqual({ service: "radarr", answers: true })
+  })
+})
+
+describe("where the tile opens a service's site", () => {
+  it("its web addresses in Quai Home's order; none given, no link", () => {
+    const webUrls = { jellyfin: ["http://umbrel.local:8096", "https://jellyfin.example.com"], seerr: [] }
+    expect(siteOf("jellyfin", webUrls)).toEqual({
+      webUrls: ["http://umbrel.local:8096", "https://jellyfin.example.com"]
+    })
+    expect(siteOf("seerr", webUrls)).toEqual({})
+    expect(siteOf("radarr", {})).toEqual({})
   })
 })
 
@@ -121,6 +132,23 @@ describe("GET /api/services", () => {
         { service: "qbittorrent", answers: false }
       ])
       expect(overview.glance).toBeUndefined()
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("each service with its web addresses, answering or not; one without any has no link", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({
+        answer: recordedHome(routes, { "qbittorrent GET /api/v2/transfer/info": { status: 500 } }),
+        services: ["radarr", "qbittorrent", "seerr"],
+        webUrls: {
+          radarr: ["http://umbrel.local:7878", "https://radarr.example.com"],
+          qbittorrent: ["http://umbrel.local:8080"]
+        }
+      })
+      expect((yield* api.overview()).items).toEqual([
+        { service: "radarr", answers: true, webUrls: ["http://umbrel.local:7878", "https://radarr.example.com"] },
+        { service: "qbittorrent", answers: false, webUrls: ["http://umbrel.local:8080"] },
+        { service: "seerr", answers: true }
+      ])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Quai Home offline: 503, nothing partial", () =>

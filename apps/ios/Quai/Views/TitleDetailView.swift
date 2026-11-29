@@ -6,6 +6,7 @@ struct TitleDetailView: View {
     let item: LibraryItem
     @Environment(Connection.self) private var connection
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @State private var choosingSeasons: SearchResult?
     @State private var requesting = false
     @State private var notice: String?
@@ -91,9 +92,11 @@ struct TitleDetailView: View {
                     }
                     ListRow(title: "In", value: item.serviceName)
                 }
-                if let page = item.webURL(atHome: connection.isAtHome) {
+                if let webUrls = item.webUrls, !webUrls.isEmpty {
                     GroupedSection {
-                        Link(destination: page) {
+                        Button {
+                            Task { if let page = await connection.siteToOpen(webUrls) { openURL(page) } }
+                        } label: {
                             ListRow(title: "Open in \(item.serviceName)", systemImage: "arrow.up.right.square", iconColor: Palette.accent, chevron: true)
                         }
                         .buttonStyle(.plain)

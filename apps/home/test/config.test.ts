@@ -14,23 +14,25 @@ const configFrom = (env: Record<string, string>) =>
   )
 
 describe("HomeConfig", () => {
-  it.effect("where an iPhone opens Radarr and Sonarr: at home, then from outside, without a trailing slash", () =>
+  it.effect("where an iPhone opens each service's site: at home, then from outside, without a trailing slash", () =>
     Effect.gen(function*() {
       const config = yield* configFrom({
         QUAI_RADARR_WEB_URL: "http://umbrel.local:7878/",
         QUAI_RADARR_PUBLIC_URL: "https://radarr.example.com",
-        QUAI_SONARR_PUBLIC_URL: "https://sonarr.example.com"
+        QUAI_SONARR_PUBLIC_URL: "https://sonarr.example.com",
+        QUAI_JELLYFIN_WEB_URL: " http://umbrel.local:8096 "
       })
-      expect(config.webUrls).toEqual({
-        radarr: ["http://umbrel.local:7878", "https://radarr.example.com"],
-        sonarr: ["https://sonarr.example.com"]
+      expect(config.webAddresses).toEqual({
+        radarr: { webUrl: "http://umbrel.local:7878", publicUrl: "https://radarr.example.com" },
+        sonarr: { publicUrl: "https://sonarr.example.com" },
+        jellyfin: { webUrl: "http://umbrel.local:8096" }
       })
     }))
 
   it.effect("none set, or set empty (a settings form saved blank): no address", () =>
     Effect.gen(function*() {
-      expect((yield* configFrom({})).webUrls).toEqual({})
-      expect((yield* configFrom({ QUAI_RADARR_WEB_URL: "", QUAI_SONARR_PUBLIC_URL: "  " })).webUrls).toEqual({})
+      expect((yield* configFrom({})).webAddresses).toEqual({})
+      expect((yield* configFrom({ QUAI_RADARR_WEB_URL: "", QUAI_SONARR_PUBLIC_URL: "  " })).webAddresses).toEqual({})
     }))
 
   it.effect("where the iPhone reaches the Cloud: QUAI_CLOUD_APP_URL when the link's address is one only Quai Home reaches", () =>

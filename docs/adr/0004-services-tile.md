@@ -1,6 +1,6 @@
 # 4. The Services tile is always on the Home, and only shows
 
-Nov 29, 2026 · Accepted
+Nov 29, 2026 · Accepted · "opens no screen" superseded by [ADR 5](0005-services-sites.md)
 
 ## Context
 

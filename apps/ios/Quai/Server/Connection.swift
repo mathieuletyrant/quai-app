@@ -119,11 +119,18 @@ final class Connection {
 
     /// The console address that works from where the iPhone is now.
     func consoleToOpen() async -> URL? {
-        await ServerSession.consoleToOpen(consoleURLs) { await ServerSession.answers($0) }
+        await addressToOpen(consoleURLs)
     }
-    /// Quai answers at its first address, the one at home (the pairing code lists it first). With
-    /// a single address, the app can't tell: it counts as away.
-    var isAtHome: Bool { ServerSession.isAtHome(serverURL, in: serverURLs) }
+
+    /// The web address of a site (a service's, a title's page in Radarr) that works from where the
+    /// iPhone is now: at home if it answers there, else from outside.
+    func siteToOpen(_ webUrls: [String]?) async -> URL? {
+        await addressToOpen((webUrls ?? []).compactMap(URL.init(string:)))
+    }
+
+    private func addressToOpen(_ urls: [URL]) async -> URL? {
+        await ServerSession.addressToOpen(urls) { await ServerSession.answers($0) }
+    }
     /// What the proxy in front of the public address requires.
     var accessHeaders: [AccessHeader] { session?.accessHeaders ?? [] }
 

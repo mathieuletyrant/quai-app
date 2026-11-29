@@ -114,6 +114,16 @@ export type ServiceCheck = typeof ServiceCheck.Type
 export const ServiceSource = Schema.Literals(["environment", "saved", "none"])
 export type ServiceSource = typeof ServiceSource.Type
 
+/**
+ * Where an iPhone opens a service's own site, its web addresses: `webUrl` at home (on the home's
+ * network), `publicUrl` from outside (behind the user's own proxy or tunnel). Either may be left out.
+ */
+export const WebAddresses = Schema.Struct({
+  webUrl: Schema.optionalKey(Schema.String),
+  publicUrl: Schema.optionalKey(Schema.String)
+}).annotate({ identifier: "WebAddresses" })
+export type WebAddresses = typeof WebAddresses.Type
+
 /** A service as the Services page shows it. Never its key or password: only whether one is set. */
 export const ServiceSetup = Schema.Struct({
   service: HomeService,
@@ -124,7 +134,10 @@ export const ServiceSetup = Schema.Struct({
   /** Whether a key (qBittorrent: a password) is set. */
   hasSecret: Schema.Boolean,
   /** For a service not set yet: the address Quai Home's environment gives it, to fill in the form. */
-  suggestedUrl: Schema.optionalKey(Schema.String)
+  suggestedUrl: Schema.optionalKey(Schema.String),
+  /** Its web addresses, and where they come from: `QUAI_RADARR_WEB_URL`/`_PUBLIC_URL`, which win, or this page. */
+  web: WebAddresses,
+  webSource: ServiceSource
 }).annotate({ identifier: "ServiceSetup" })
 export type ServiceSetup = typeof ServiceSetup.Type
 
@@ -167,6 +180,13 @@ export class ServicesGroup extends HttpApiGroup.make("services")
     params: { service: HomeService },
     success: HttpApiSchema.NoContent,
     error: SetByEnvironment
+  }))
+  /** Its web addresses, saved even when the environment sets its address and key. Empty clears one. */
+  .add(HttpApiEndpoint.put("saveWeb", "/services/:service/web", {
+    params: { service: HomeService },
+    payload: WebAddresses,
+    success: ServiceSetup,
+    error: [SetByEnvironment, InvalidService]
   }))
   .add(HttpApiEndpoint.post("check", "/services/:service/check", {
     params: { service: HomeService },

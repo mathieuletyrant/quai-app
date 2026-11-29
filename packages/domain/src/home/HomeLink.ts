@@ -16,11 +16,11 @@ export class HomeError extends Data.TaggedError("HomeError")<{
 export const toOffline = (error: HomeError) =>
   new HomeOffline({ message: error.reason === "offline" ? offlineMessage : `Quai Home: ${error.message}` })
 
-/** Where an iPhone opens Radarr's and Sonarr's own pages, at home first, then from outside: the app's links to a title. */
-export interface WebUrls {
-  readonly radarr?: ReadonlyArray<string>
-  readonly sonarr?: ReadonlyArray<string>
-}
+/**
+ * Each service's web addresses, where an iPhone opens its site: at home first, then from outside.
+ * The Services tile's links, and Radarr's and Sonarr's pages of a title.
+ */
+export type WebUrls = Partial<Record<HomeService, ReadonlyArray<string>>>
 
 /** The home, once it is up. */
 export interface LinkedHome {

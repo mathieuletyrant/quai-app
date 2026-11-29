@@ -14,7 +14,7 @@ import { Link } from "../src/Link.ts"
 import { LocalHome, startingMessage } from "../src/LocalHome.ts"
 import { ServiceAuth } from "../src/ServiceAuth.ts"
 import { verdict } from "../src/ServiceCheck.ts"
-import { merged, ServiceSettings } from "../src/ServiceSettings.ts"
+import { merged, mergedWeb, ServiceSettings } from "../src/ServiceSettings.ts"
 import { configLayer, NodeFileSystem, tempDir } from "./config.ts"
 import { fakeHttp } from "./fakeHttp.ts"
 
@@ -309,6 +309,82 @@ describe("services page", () => {
     }).pipe(Effect.provide(layer))
   })
 
+  it("checks the web addresses it saves: each http(s) or empty to clear it; the address and key stay", () => {
+    const before = { url: "http://radarr:7878", secret: "k", webUrl: "http://umbrel.local:7878" }
+    expect(mergedWeb({ webUrl: "umbrel.local:7878" }, before)).toMatchObject({ _tag: "InvalidService" })
+    expect(mergedWeb({ webUrl: " http://umbrel.local:7878/ ", publicUrl: "https://radarr.example.com" }, undefined))
+      .toEqual({ webUrl: "http://umbrel.local:7878", publicUrl: "https://radarr.example.com" })
+    expect(mergedWeb({ webUrl: "", publicUrl: "https://radarr.example.com" }, before)).toEqual({
+      url: "http://radarr:7878",
+      secret: "k",
+      publicUrl: "https://radarr.example.com"
+    })
+    expect(mergedWeb({}, { webUrl: "http://umbrel.local:7878" })).toEqual({})
+    // Saving the address and key keeps the web addresses.
+    expect(merged("radarr", { url: "http://radarr2:7878" }, before)).toEqual({ ...before, url: "http://radarr2:7878" })
+  })
+
+  it.effect("saves web addresses, even for a service the environment sets; the environment's own can't be changed", () => {
+    const { layer } = consoleServer({ password: "pw" })
+    return Effect.gen(function*() {
+      const cookie = yield* signIn("pw")
+      const saved = yield* request("PUT", "/home-api/services/jellyfin/web", {
+        cookie,
+        body: { webUrl: "http://umbrel.local:8096", publicUrl: "https://jellyfin.example.com/" }
+      })
+      expect(saved.json).toMatchObject({
+        service: "jellyfin",
+        source: "environment",
+        web: { webUrl: "http://umbrel.local:8096", publicUrl: "https://jellyfin.example.com" },
+        webSource: "saved"
+      })
+      const settings = yield* ServiceSettings
+      expect((yield* settings.webUrls).jellyfin).toEqual(["http://umbrel.local:8096", "https://jellyfin.example.com"])
+      expect(Redacted.value((yield* settings.current).jellyfin!.apiKey)).toBe("masked")
+
+      expect(
+        (yield* request("PUT", "/home-api/services/radarr/web", { cookie, body: { webUrl: "http://r:7878" } })).status
+      ).toBe(409)
+      expect(
+        (yield* request("PUT", "/home-api/services/seerr/web", { cookie, body: { publicUrl: "seerr.example.com" } }))
+          .status
+      ).toBe(400)
+
+      // Cleared, they're gone.
+      yield* request("PUT", "/home-api/services/jellyfin/web", { cookie, body: { webUrl: "", publicUrl: "" } })
+      expect((yield* settings.webUrls).jellyfin).toBeUndefined()
+    }).pipe(Effect.provide(layer))
+  })
+
+  it.effect("a service removed keeps its web addresses; set again, it has them back", () => {
+    const { layer } = consoleServer({ password: "pw" })
+    return Effect.gen(function*() {
+      const cookie = yield* signIn("pw")
+      yield* request("PUT", "/home-api/services/reclaimerr", {
+        cookie,
+        body: { url: "http://reclaimerr:8000", secret: "scoped" }
+      })
+      yield* request("PUT", "/home-api/services/reclaimerr/web", {
+        cookie,
+        body: { publicUrl: "https://reclaimerr.example.com" }
+      })
+      expect((yield* request("DELETE", "/home-api/services/reclaimerr", { cookie })).status).toBe(204)
+      const settings = yield* ServiceSettings
+      expect((yield* settings.current).reclaimerr).toBeNull()
+      const list = (yield* request("GET", "/home-api/services", { cookie })).json as ReadonlyArray<{ service: string }>
+      expect(list.find((setup) => setup.service === "reclaimerr")).toEqual({
+        service: "reclaimerr",
+        source: "none",
+        hasSecret: false,
+        web: { publicUrl: "https://reclaimerr.example.com" },
+        webSource: "saved"
+      })
+      // Nothing left to remove: no change.
+      expect((yield* request("DELETE", "/home-api/services/reclaimerr", { cookie })).status).toBe(204)
+      expect((yield* settings.webUrls).reclaimerr).toEqual(["https://reclaimerr.example.com"])
+    }).pipe(Effect.provide(layer))
+  })
+
   it("reads what a check got back", () => {
     expect(verdict("radarr", 200, JSON.stringify({ version: "6.0.4" }))).toEqual({
       outcome: "ok",
@@ -339,7 +415,14 @@ describe("services page", () => {
         body: { url: "http://radarr:7878", secret: "good" }
       })
       expect(saved.json).toEqual({
-        setup: { service: "radarr", source: "saved", url: "http://radarr:7878", hasSecret: true },
+        setup: {
+          service: "radarr",
+          source: "saved",
+          url: "http://radarr:7878",
+          hasSecret: true,
+          web: { webUrl: "http://umbrel.local:7878", publicUrl: "https://radarr.example.com" },
+          webSource: "environment"
+        },
         check: { outcome: "ok", message: "Radarr 6.0.4.10291", version: "6.0.4.10291" }
       })
       // A new address alone keeps the key.
@@ -355,7 +438,9 @@ describe("services page", () => {
         service: "sonarr",
         source: "none",
         hasSecret: false,
-        suggestedUrl: "http://sonarr_server_1:8989"
+        suggestedUrl: "http://sonarr_server_1:8989",
+        web: {},
+        webSource: "none"
       })
       expect(list.find((setup) => setup.service === "jellyfin")?.source).toBe("environment")
 

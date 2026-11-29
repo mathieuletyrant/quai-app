@@ -77,12 +77,6 @@ struct ServerSession: Sendable, Equatable {
         listed.contains(answered) ? listed : [answered] + listed
     }
 
-    /// Quai answers at the first of several addresses, the one at home. With a single address the
-    /// app can't tell: it counts as away.
-    static func isAtHome(_ current: URL?, in urls: [URL]) -> Bool {
-        urls.count > 1 && current == urls.first
-    }
-
     static func firstReachable(_ urls: [URL], accessHeaders: [AccessHeader]) async throws -> URL {
         try await firstReachable(urls) { url in await probe(url, accessHeaders: accessHeaders) }
     }
@@ -113,15 +107,16 @@ struct ServerSession: Sendable, Equatable {
 
     enum Probe: Sendable { case reachable, blocked, unreachable }
 
-    /// The console address to open: the first one that answers (the local one, at home), else the
-    /// last one (the public one, behind the user's own proxy and its sign-in).
-    static func consoleToOpen(_ urls: [URL], answers: @Sendable (URL) async -> Bool) async -> URL? {
+    /// The address to open in the browser, the console's or a service's site: the first one that
+    /// answers (the local one, at home), else the last one (the public one, behind the user's own
+    /// proxy and its sign-in).
+    static func addressToOpen(_ urls: [URL], answers: @Sendable (URL) async -> Bool) async -> URL? {
         for url in urls.dropLast() where await answers(url) { return url }
         return urls.last
     }
 
     /// Whether anything answers at this address within 3 s. Any HTTP answer counts: a proxy's
-    /// sign-in page is the console's door too.
+    /// sign-in page is the console's (or the site's) door too.
     static func answers(_ url: URL) async -> Bool {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 3

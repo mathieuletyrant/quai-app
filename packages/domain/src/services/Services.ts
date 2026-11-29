@@ -1,7 +1,7 @@
 import { type ActiveAlert, HomeOffline, type HomeProtocol, type ServicesOverview, type ServiceState } from "@quai/api"
 import { Context, Effect, Layer, Option } from "effect"
 import { Alerts } from "../alerts/Alerts.ts"
-import { HomeLink, offlineMessage } from "../home/HomeLink.ts"
+import { HomeLink, offlineMessage, type WebUrls } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
 import { healthReads } from "../integrations/arrHealth.ts"
 import { strikesRead } from "../integrations/cleanuparr.ts"
@@ -38,6 +38,12 @@ export const serviceState = (
   return { service, answers, ...(answers || down === undefined ? {} : { notAnsweringSince: down.since }) }
 }
 
+/** Where the tile opens a service's site: its web addresses, when Quai Home gave any. */
+export const siteOf = (service: HomeProtocol.HomeService, webUrls: WebUrls) => {
+  const urls = webUrls[service] ?? []
+  return urls.length === 0 ? {} : { webUrls: urls }
+}
+
 /** The tile's line: qBittorrent's speeds, then what Jellyfin plays; nothing for what didn't answer. */
 export const glanceOf = (transfer: Option.Option<Transfer>, sessions: Option.Option<typeof Sessions.Type>) => {
   const playing = Option.map(sessions, (all) => playingFrom(all).length)
@@ -49,8 +55,8 @@ export const glanceOf = (transfer: Option.Option<Transfer>, sessions: Option.Opt
 }
 
 /**
- * The Home's Services tile (ADR 4): whether each service Quai Home reaches answers, read now, and a
- * line of figures. It only shows: it acts on nothing.
+ * The Home's Services tile (ADR 4): whether each service Quai Home reaches answers, read now, a
+ * line of figures, and where each service's site opens (ADR 5). It acts on nothing.
  */
 export class Services extends Context.Service<Services, {
   readonly overview: Effect.Effect<ServicesOverview, HomeOffline>
@@ -78,8 +84,12 @@ export class Services extends Context.Service<Services, {
           only(sessionsRead)
         ], { concurrency: "unbounded" })
         const going = (yield* alerts.active).items
+        const webUrls = home.value.webUrls ?? {}
         return {
-          items: answered.map(([service, answers]) => serviceState(service, answers, going)),
+          items: answered.map(([service, answers]) => ({
+            ...serviceState(service, answers, going),
+            ...siteOf(service, webUrls)
+          })),
           ...glanceOf(transfer, sessions)
         }
       })
