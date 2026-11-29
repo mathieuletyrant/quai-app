@@ -1,6 +1,5 @@
 import { NodeHttpServer, NodeRuntime } from "@effect/platform-node"
 import { HomeRoutes } from "@quai/domain/App.ts"
-import { arrHealthWatchId } from "@quai/domain/integrations/arrHealth.ts"
 import { torrentsWatchId } from "@quai/domain/integrations/qbittorrent.ts"
 import { Apns } from "@quai/domain/push/Apns.ts"
 import { ServerInfo } from "@quai/domain/Version.ts"
@@ -11,7 +10,7 @@ import { PublicAccessLive } from "../src/PublicAccess.ts"
 import { makeApns } from "../src/push/ApnsClient.ts"
 import { makeFakeHome, recordedHome, testLink } from "./fakeHome.ts"
 import { fixture } from "./fixtures.ts"
-import { dayMs, downloading, previewRoutes, recordedDay, storageHistory } from "./previewHome.ts"
+import { dayMs, downloading, indexerFailing, previewRoutes, recordedDay, storageHistory } from "./previewHome.ts"
 
 /**
  * Quai, as Quai Home runs it, on a real port, on the tests' fake Quai Home answering from the
@@ -34,8 +33,7 @@ const FakeHomeLinked = Layer.effectDiscard(
     for (const [key, value] of storageHistory(now)) home.documents.set(key, value)
     yield* home.connect
     yield* downloading(home)
-    // An indexer failing in Prowlarr: an alert on the Home, with its Test again button.
-    yield* home.snapshot(arrHealthWatchId("prowlarr"), fixture("demo/prowlarr/health.json"))
+    yield* indexerFailing(home, now)
     // The fake Quai Home keeps answering the snapshot of the torrent: Quai Home polls it every few seconds.
     yield* Effect.forkScoped(
       Effect.forever(

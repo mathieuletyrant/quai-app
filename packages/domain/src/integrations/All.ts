@@ -29,7 +29,7 @@ export const IntegrationsLive = Layer.effect(
     health,
     Effect.map(Effect.service(Journal), cleanuparr),
     disk,
-    Effect.succeed(arrHealth),
+    arrHealth,
     plannedDeletionAlert
   ])
 ).pipe(Layer.provideMerge(Seerr.layer))

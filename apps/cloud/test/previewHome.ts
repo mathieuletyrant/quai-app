@@ -1,3 +1,4 @@
+import { arrHealthWatchId, arrIndexerStatusWatchId, arrIndexersWatchId } from "@quai/domain/integrations/arrHealth.ts"
 import { torrentsWatchId } from "@quai/domain/integrations/qbittorrent.ts"
 import { Effect } from "effect"
 import type { FakeHome, Recording } from "./fakeHome.ts"
@@ -77,10 +78,12 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "jellyfin GET /Sessions": { json: [] },
   "jellyfin GET /Items": "demo/jellyfin/items-movie.json",
   "jellyfin GET /Users": "demo/jellyfin/users.json",
-  // Test again on the Prowlarr alert: the test passes, the recorded health stays as it is.
+  // Test again on the indexer alert: Prowlarr's test, then Radarr's and Sonarr's, pass; the recorded health stays as it is.
   "prowlarr POST /api/v1/indexer/testall": {
     json: [{ id: 1, isValid: true, isWarning: false, validationFailures: [] }]
-  }
+  },
+  "radarr POST /api/v3/indexer/testall": { json: [{ id: 1, isValid: true, isWarning: false, validationFailures: [] }] },
+  "sonarr POST /api/v3/indexer/testall": { json: [{ id: 1, isValid: true, isWarning: false, validationFailures: [] }] }
 })
 
 /** The fixtures' media disk (`/downloads`, Radarr's and Sonarr's root folders). */
@@ -181,4 +184,17 @@ export const downloading = (home: FakeHome) =>
     yield* home.webhook("radarr", fixture("demo/radarr/movie-added.json"))
     yield* home.webhook("radarr", fixture("demo/radarr/grab.json"))
     yield* home.snapshot(torrentsWatchId, (fixture("demo/qbittorrent/torrents-info.json") as Array<object>).slice(0, 1))
+  })
+
+/** An indexer failing in Prowlarr, left out for the next 6 hours: an indexer alert on the Home, with its Test again. */
+export const indexerFailing = (home: FakeHome, now: number) =>
+  Effect.gen(function*() {
+    yield* home.snapshot(arrHealthWatchId("radarr"), [])
+    yield* home.snapshot(arrHealthWatchId("sonarr"), [])
+    yield* home.snapshot(arrHealthWatchId("prowlarr"), fixture("demo/prowlarr/health.json"))
+    yield* home.snapshot(arrIndexersWatchId("prowlarr"), fixture("demo/prowlarr/indexer.json"))
+    yield* home.snapshot(arrIndexerStatusWatchId("prowlarr"), [{
+      indexerId: 1,
+      disabledTill: new Date(now + 6 * 3600_000).toISOString()
+    }])
   })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
-import { arrHealthWatchId } from "@quai/domain/integrations/arrHealth.ts"
+import { arrHealthWatchId, arrIndexerStatusWatchId, arrIndexersWatchId } from "@quai/domain/integrations/arrHealth.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
@@ -27,6 +27,15 @@ const radarrHealth = [{
   message: "Indexers unavailable due to failures for more than 6 hours: TR4KER (Prowlarr)"
 }]
 
+/** TR4KER, Prowlarr's indexer 5, synced to Radarr as its indexer 1: both leave it out. */
+const prowlarrIndexers = [{ id: 5, name: "TR4KER" }]
+const radarrIndexers = [{
+  id: 1,
+  name: "TR4KER (Prowlarr)",
+  fields: [{ name: "baseUrl", value: "http://prowlarr:9696/5/" }]
+}]
+const leftOut = (indexerId: number) => [{ indexerId, disabledTill: "2026-11-29T18:00:00Z" }]
+
 const passed = { json: [{ id: 5, isValid: true, isWarning: false, validationFailures: [] }] }
 
 const setUp = (overrides: Readonly<Record<string, Recording>> = {}) =>
@@ -40,6 +49,10 @@ const setUp = (overrides: Readonly<Record<string, Recording>> = {}) =>
       }, overrides)
     })
     yield* home.connect
+    yield* home.snapshot(arrIndexersWatchId("prowlarr"), prowlarrIndexers)
+    yield* home.snapshot(arrIndexersWatchId("radarr"), radarrIndexers)
+    yield* home.snapshot(arrIndexerStatusWatchId("prowlarr"), leftOut(5))
+    yield* home.snapshot(arrIndexerStatusWatchId("radarr"), leftOut(1))
     yield* home.snapshot(arrHealthWatchId("prowlarr"), prowlarrHealth)
     yield* home.snapshot(arrHealthWatchId("radarr"), radarrHealth)
     const console = yield* HttpApiTest.groups(QuaiApi, ["console"])
@@ -64,11 +77,10 @@ describe("alert actions", () => {
     Effect.gen(function*() {
       const { api } = yield* setUp()
       const { items } = yield* api.active()
-      expect(items.map((alert) => [alert.id, alert.actions])).toEqual([
-        ["arrHealth:prowlarr:IndexerLongTermStatusCheck", ["testAgain"]],
-        ["arrHealth:prowlarr:IndexerProxyStatusCheck", ["testAgain"]],
-        ["arrHealth:prowlarr:UpdateCheck", undefined],
-        ["arrHealth:radarr:IndexerLongTermStatusCheck", ["testAgain"]]
+      expect(items.map((alert) => [alert.id, alert.title, alert.actions])).toEqual([
+        ["arrHealth:prowlarr:IndexerProxyStatusCheck", "Prowlarr reports a problem", ["testAgain"]],
+        ["arrHealth:prowlarr:UpdateCheck", "Prowlarr reports a problem", undefined],
+        ["arrHealth:indexers:prowlarr-5", "TR4KER is failing", ["testAgain"]]
       ])
     }).pipe(Effect.provide(TestApp)))
 
@@ -76,28 +88,27 @@ describe("alert actions", () => {
     Effect.gen(function*() {
       const { home, api } = yield* setUp()
       const before = watchesSent(home)
-      yield* api.testAgain({ params: { id: "arrHealth:prowlarr:IndexerLongTermStatusCheck" } })
       yield* api.testAgain({ params: { id: "arrHealth:prowlarr:IndexerProxyStatusCheck" } })
-      yield* api.testAgain({ params: { id: "arrHealth:radarr:IndexerLongTermStatusCheck" } })
+      // An indexer alert: Prowlarr tests its indexers, then Radarr, which left it out on its own.
+      yield* api.testAgain({ params: { id: "arrHealth:indexers:prowlarr-5" } })
       expect(writes(home)).toEqual([
-        "prowlarr POST /api/v1/indexer/testall",
         "prowlarr POST /api/v1/indexerproxy/testall",
+        "prowlarr POST /api/v1/indexer/testall",
         "radarr POST /api/v3/indexer/testall"
       ])
       // The watches sent again: Quai Home reads them all now.
-      expect(watchesSent(home)).toBe(before + 3)
+      expect(watchesSent(home)).toBe(before + 2)
       const { entries } = yield* (yield* Journal).since(undefined)
       expect(entries.filter((entry) => entry.kind === "alert.testAgain").map((entry) => [entry.source, entry.text]))
         .toEqual([
           ["prowlarr", "Tested again: Prowlarr reports a problem"],
-          ["prowlarr", "Tested again: Prowlarr reports a problem"],
-          ["radarr", "Tested again: Radarr reports a problem"]
+          ["prowlarr", "Tested again: TR4KER is failing"]
         ])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a provider still failing: the *arr's reason, in its words", () =>
     Effect.gen(function*() {
-      const { api } = yield* setUp({
+      const { home, api } = yield* setUp({
         "prowlarr POST /api/v1/indexer/testall": {
           status: 400,
           json: [
@@ -115,10 +126,44 @@ describe("alert actions", () => {
           ]
         }
       })
-      const error = yield* Effect.flip(
-        api.testAgain({ params: { id: "arrHealth:prowlarr:IndexerLongTermStatusCheck" } })
-      )
-      expect(error).toMatchObject({ _tag: "AlertActionFailed", message: "Unable to connect to indexer" })
+      const error = yield* Effect.flip(api.testAgain({ params: { id: "arrHealth:indexers:prowlarr-5" } }))
+      // Several *arrs to test: the reason says which, and the ones after it aren't tested.
+      expect(error).toMatchObject({ _tag: "AlertActionFailed", message: "Prowlarr: Unable to connect to indexer" })
+      expect(writes(home)).toEqual(["prowlarr POST /api/v1/indexer/testall"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Radarr still failing after Prowlarr passed: Radarr's reason", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp({
+        "radarr POST /api/v3/indexer/testall": {
+          status: 400,
+          json: [{
+            id: 1,
+            isValid: false,
+            isWarning: false,
+            validationFailures: [{ propertyName: "", errorMessage: "Unable to connect to indexer", severity: "error" }]
+          }]
+        }
+      })
+      const error = yield* Effect.flip(api.testAgain({ params: { id: "arrHealth:indexers:prowlarr-5" } }))
+      expect(error).toMatchObject({ _tag: "AlertActionFailed", message: "Radarr: Unable to connect to indexer" })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("one *arr tested: its reason in its words alone", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp({
+        "prowlarr POST /api/v1/indexerproxy/testall": {
+          status: 400,
+          json: [{
+            id: 2,
+            isValid: false,
+            isWarning: false,
+            validationFailures: [{ propertyName: "", errorMessage: "Proxy refused", severity: "error" }]
+          }]
+        }
+      })
+      const error = yield* Effect.flip(api.testAgain({ params: { id: "arrHealth:prowlarr:IndexerProxyStatusCheck" } }))
+      expect(error).toMatchObject({ _tag: "AlertActionFailed", message: "Proxy refused" })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("an alert over, or one without the button, is not found and calls nothing", () =>

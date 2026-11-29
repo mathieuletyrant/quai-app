@@ -1,6 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
-import { arrHealthWatchId } from "@quai/domain/integrations/arrHealth.ts"
 import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
@@ -8,8 +7,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { makeFakeHome, recordedHome } from "./fakeHome.ts"
-import { fixture } from "./fixtures.ts"
-import { previewRoutes } from "./previewHome.ts"
+import { indexerFailing, previewRoutes } from "./previewHome.ts"
 import { TestApp } from "./testApp.ts"
 
 const demoFixtures = fileURLToPath(new URL("./fixtures/demo", import.meta.url))
@@ -46,7 +44,7 @@ describe("the demo home", () => {
         answer: recordedHome(previewRoutes(0))
       })
       yield* home.connect
-      yield* home.snapshot(arrHealthWatchId("prowlarr"), fixture("demo/prowlarr/health.json"))
+      yield* indexerFailing(home, 0)
       const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
         payload: { serverUrls: [] }
       })
@@ -79,9 +77,11 @@ describe("the demo home", () => {
       const prowlarr = (yield* api.alerts.active()).items.filter((alert) =>
         alert.source === "prowlarr"
       )
-      expect(prowlarr.map((alert) => [alert.title, alert.actions])).toEqual([["Prowlarr reports a problem", [
-        "testAgain"
-      ]]])
+      expect(prowlarr.map((alert) => [alert.title, alert.detail, alert.actions])).toEqual([[
+        "TorrentLeech is failing",
+        "Unavailable in Prowlarr",
+        ["testAgain"]
+      ]])
       yield* api.alerts.testAgain({ params: { id: prowlarr[0]!.id } })
       const services = yield* api.servicesTile.overview()
       expect(services.items.filter((item) => !item.answers).map((item) => item.service)).toEqual([])
