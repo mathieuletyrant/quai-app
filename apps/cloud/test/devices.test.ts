@@ -390,7 +390,7 @@ describe("test notification", () => {
       const error = yield* Effect.flip(phone.devices.testNotification())
       expect(error).toMatchObject({
         _tag: "NotificationRefused",
-        message: "Apple or Quai Cloud refused it: Unregistered"
+        message: "Apple refused it: Unregistered"
       })
       const journal = yield* Journal
       expect((yield* journal.history({ limit: 5 })).entries.map((entry) => entry.text)).toContain(
@@ -400,9 +400,17 @@ describe("test notification", () => {
     }).pipe(Effect.provide(testAppPushingTo(sent, () => gone)))
   })
 
-  it.effect("says Quai Cloud didn't send it when no APNs key is there", () =>
+  it.effect("says Quai Cloud didn't send it when no APNs key is there, and journals it as the Cloud's", () =>
     Effect.gen(function*() {
       const phone = yield* paired("ntf-1")
-      expect(yield* Effect.flip(phone.devices.testNotification())).toMatchObject({ _tag: "NotificationRefused" })
+      const error = yield* Effect.flip(phone.devices.testNotification())
+      expect(error).toMatchObject({
+        _tag: "NotificationRefused",
+        message: expect.stringMatching(/^Quai Cloud didn't send it: /)
+      })
+      // Quai Cloud's refusal, journaled as its own: not Apple's.
+      const [entry] = (yield* (yield* Journal).history({ limit: 1 })).entries
+      expect(entry).toMatchObject({ source: "cloud", kind: "push.refused" })
+      expect(entry?.text).toMatch(/^Quai Cloud didn't send the notification for iPhone de Mathieu: /)
     }).pipe(Effect.provide(TestApp)))
 })

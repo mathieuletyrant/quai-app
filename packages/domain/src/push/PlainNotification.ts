@@ -34,14 +34,26 @@ interface PlainServices {
   readonly journal: Journal["Service"]
 }
 
-/** A refusal is a journal line, and a token Apple says is gone is forgotten. */
+/**
+ * Who stopped a notification: Apple when it answered, else Quai Cloud (no APNs key, its rate limit,
+ * Apple out of reach) or the link to it, which carry no status.
+ */
+const refuser = (error: ApnsError) =>
+  error.status === null
+    ? { source: "cloud" as const, did: "Quai Cloud didn't send" }
+    : { source: "apple" as const, did: "Apple refused" }
+
+/** "Apple refused it: Unregistered", "Quai Cloud didn't send it: this Quai Cloud has no APNs key". */
+export const refusalText = (error: ApnsError) => `${refuser(error).did} it: ${error.reason}`
+
+/** A refusal is a journal line, in the name of who refused, and a token Apple says is gone is forgotten. */
 const refused = (services: PlainServices, recipient: AlertRecipient, error: ApnsError) =>
   Effect.andThen(
     services.journal.log({
       level: "error",
-      source: "apple",
+      source: refuser(error).source,
       kind: "push.refused",
-      text: `Apple refused the notification for ${recipient.name}: ${error.reason}`,
+      text: `${refuser(error).did} the notification for ${recipient.name}: ${error.reason}`,
       deviceName: recipient.name
     }),
     error.tokenGone ? services.devices.dropToken(recipient.token).pipe(Effect.ignore) : Effect.void

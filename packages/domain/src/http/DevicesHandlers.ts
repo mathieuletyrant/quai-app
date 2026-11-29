@@ -9,7 +9,7 @@ import { Devices } from "../home/Devices.ts"
 import { Journal } from "../journal/Journal.ts"
 import { Apns } from "../push/Apns.ts"
 import { Notifier } from "../push/Notifier.ts"
-import { sendTest } from "../push/PlainNotification.ts"
+import { refusalText, sendTest } from "../push/PlainNotification.ts"
 
 export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handlers) =>
   Effect.gen(function*() {
@@ -46,8 +46,7 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
           yield* sendTest(plain, recipient.value).pipe(
             Effect.catchTag(
               "ApnsError",
-              (error) =>
-                Effect.fail(new NotificationRefused({ message: `Apple or Quai Cloud refused it: ${error.reason}` }))
+              (error) => Effect.fail(new NotificationRefused({ message: refusalText(error) }))
             )
           )
         }))

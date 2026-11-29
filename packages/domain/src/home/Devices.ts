@@ -110,21 +110,23 @@ export const DeviceDocument = Schema.Struct({
 })
 export type DeviceDocument = typeof DeviceDocument.Type
 
+/** One iPhone as a notification's recipient, once it allowed notifications. */
+const recipientOf = (device: DeviceDocument): Option.Option<AlertRecipient> =>
+  device.notificationToken === undefined
+    ? Option.none()
+    : Option.some({
+      deviceId: device.id as DeviceId,
+      name: device.name,
+      apnsEnvironment: device.apnsEnvironment,
+      token: device.notificationToken
+    })
+
 /** The iPhones that allowed notifications and want this one, as the pushes and the journal name them. */
 const notified = (
   devices: ReadonlyArray<DeviceDocument>,
   wants: (device: DeviceDocument) => boolean
 ): ReadonlyArray<AlertRecipient> =>
-  devices.flatMap((device): ReadonlyArray<AlertRecipient> =>
-    device.notificationToken === undefined || !wants(device)
-      ? []
-      : [{
-        deviceId: device.id as DeviceId,
-        name: device.name,
-        apnsEnvironment: device.apnsEnvironment,
-        token: device.notificationToken
-      }]
-  )
+  devices.flatMap((device) => wants(device) ? Option.toArray(recipientOf(device)) : [])
 
 /** `pairing/<SHA-256 of the code>`: a code not used yet. Spending it deletes it. */
 export const PairingDocument = Schema.Struct({ expiresAt: Schema.Number })
@@ -451,8 +453,7 @@ export class Devices extends Context.Service<Devices, {
         goneRecipients: (kind) =>
           Effect.map(all, (devices) => notified(devices, (device) => (device.preferences.gone ?? []).includes(kind))),
 
-        notificationRecipient: (id) =>
-          Effect.map(one(id), (device) => Option.fromNullishOr(notified(Option.toArray(device), () => true)[0])),
+        notificationRecipient: (id) => Effect.map(one(id), Option.flatMap(recipientOf)),
 
         goneWanted: Effect.map(
           all,
