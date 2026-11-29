@@ -15,7 +15,6 @@ extension Components.Schemas.LibraryItem {
     var posterThumbnail: URL? { PosterSize.grid.url(posterUrl) }
 
     var serviceName: String { kind == .movie ? "Radarr" : "Sonarr" }
-
 }
 
 /// What the segmented control shows.
