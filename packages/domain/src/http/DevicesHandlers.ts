@@ -1,4 +1,4 @@
-import { CurrentDevice, InvalidPairingCode, QuaiApi } from "@quai/api"
+import { CurrentDevice, InvalidPairingCode, NoNotificationToken, NotificationRefused, QuaiApi } from "@quai/api"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { ActionRunner } from "../flows/ActionRunner.ts"
@@ -6,7 +6,10 @@ import { Activities } from "../flows/Activities.ts"
 import { FlowStore } from "../flows/FlowStore.ts"
 import { attributesFor, contentFor, preferenceFor, visibleSteps } from "../flows/Targeting.ts"
 import { Devices } from "../home/Devices.ts"
+import { Journal } from "../journal/Journal.ts"
+import { Apns } from "../push/Apns.ts"
 import { Notifier } from "../push/Notifier.ts"
+import { refusalText, sendTest } from "../push/PlainNotification.ts"
 
 export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handlers) =>
   Effect.gen(function*() {
@@ -15,6 +18,7 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
     const flowStore = yield* FlowStore
     const actions = yield* ActionRunner
     const notifier = yield* Notifier
+    const plain = { apns: yield* Apns, devices, journal: yield* Journal }
     return handlers
       .handle("pair", ({ payload }) =>
         Effect.flatMap(
@@ -28,6 +32,23 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
         Effect.gen(function*() {
           const device = yield* CurrentDevice
           yield* devices.update(device.id, payload)
+        }))
+      .handle("testNotification", () =>
+        Effect.gen(function*() {
+          const device = yield* CurrentDevice
+          const recipient = yield* devices.notificationRecipient(device.id)
+          if (Option.isNone(recipient)) {
+            return yield* new NoNotificationToken({
+              message:
+                "Quai Home has no notification token for this iPhone yet: allow notifications, then open Quai again."
+            })
+          }
+          yield* sendTest(plain, recipient.value).pipe(
+            Effect.catchTag(
+              "ApnsError",
+              (error) => Effect.fail(new NotificationRefused({ message: refusalText(error) }))
+            )
+          )
         }))
       .handle("activityToken", ({ payload }) =>
         Effect.gen(function*() {

@@ -79,6 +79,8 @@ export const PairDevice = Schema.Struct({
   pushToStartToken: Schema.optionalKey(Schema.String),
   /** The iPhone's time zone (IANA, "Europe/Paris"): the home's day and evening follow it. */
   timeZone: Schema.optionalKey(Schema.String),
+  /** The APNs device token for notifications (alerts), when the user already allowed them. */
+  notificationToken: Schema.optionalKey(Schema.String),
   /**
    * The iPhone's device key: its Ed25519 public key (the 32 raw bytes, base64). With it, the home
    * answers only the requests this iPhone signed. Left out by an app from before: its token alone.
@@ -174,6 +176,16 @@ export class InvalidAction extends Schema.TaggedError<InvalidAction>()("InvalidA
   message: Schema.String
 }, { httpApiStatus: 400 }) {}
 
+/** The test notification can't go: Quai Home holds no notification token for this iPhone. */
+export class NoNotificationToken extends Schema.TaggedError<NoNotificationToken>()("NoNotificationToken", {
+  message: Schema.String
+}, { httpApiStatus: 409 }) {}
+
+/** Apple or Quai Cloud refused the test notification: `message` says what they answered. */
+export class NotificationRefused extends Schema.TaggedError<NotificationRefused>()("NotificationRefused", {
+  message: Schema.String
+}, { httpApiStatus: 502 }) {}
+
 export const RunningActivity = Schema.Struct({
   attributes: ActivityAttributes,
   content: ActivityContent
@@ -202,6 +214,13 @@ export class DevicesGroup extends HttpApiGroup.make("devices")
   .add(
     HttpApiEndpoint.put("shownActivities", "/devices/me/activities/shown", { payload: ShownActivities })
       .annotate(OpenApi.Identifier, "reportShownActivities")
+      .middleware(DeviceAuth)
+  )
+  .add(
+    HttpApiEndpoint.post("testNotification", "/devices/me/test-notification", {
+      error: [NoNotificationToken, NotificationRefused]
+    })
+      .annotate(OpenApi.Identifier, "sendTestNotification")
       .middleware(DeviceAuth)
   )
   .add(
@@ -261,6 +280,8 @@ export const DeviceSummary = Schema.Struct({
   name: Schema.String,
   apnsEnvironment: ApnsEnvironment,
   canStartActivities: Schema.Boolean,
+  /** Quai Home holds its token for notifications: alerts and what is gone reach it. */
+  canNotify: Schema.optionalKey(Schema.Boolean),
   /** Paired with a device key: the home answers only what this iPhone signed. */
   signsRequests: Schema.optionalKey(Schema.Boolean),
   pairedAt: Schema.DateTimeUtcFromString,

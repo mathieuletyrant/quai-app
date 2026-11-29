@@ -90,6 +90,9 @@ final class Connection {
     private var retries = 0
     /// Arrives from ActivityKit at any time, before or after pairing.
     private var pushToStartToken: String?
+    /// The APNs token for notifications, from the last registration: sent at pairing, and again
+    /// each time the app comes to the front, so one failed send doesn't leave the iPhone without alerts.
+    private var notificationToken: String?
 
     /// How long every read waits before going out (DEBUG only), so the screenshot tests can
     /// photograph the loading states.
@@ -149,6 +152,7 @@ final class Connection {
             apnsEnvironment: Self.apnsEnvironment,
             pushToStartToken: pushToStartToken,
             timeZone: TimeZone.current.identifier,
+            notificationToken: notificationToken,
             deviceKey: deviceKey.publicKey
         )
         let paired = try await client.pairDevice(body: .json(body)).ok.body.json
@@ -431,11 +435,23 @@ final class Connection {
 
     private static let journalPageSize = 40
 
-    /// The home's evening follows the iPhones' time zone: told when the app comes to the front.
-    func reportTimeZone() async {
+    /// Sends this iPhone the test notification: Quai Home, Quai Cloud, Apple, then this iPhone. The
+    /// notification token goes first, so the test also mends an iPhone whose token never arrived.
+    func sendTestNotification() async throws {
+        let client = try await requiredClient()
+        if let notificationToken {
+            _ = try await client.updateDevice(body: .json(.init(notificationToken: notificationToken))).noContent
+        }
+        _ = try await client.sendTestNotification().noContent
+    }
+
+    /// Told each time the app comes to the front: the time zone (the home's evening follows it) and
+    /// the notification token, so a send that failed before is made good.
+    func reportDevice() async {
         let zone = TimeZone.current.identifier
+        let token = notificationToken
         await send { client in
-            _ = try await client.updateDevice(body: .json(.init(timeZone: zone)))
+            _ = try await client.updateDevice(body: .json(.init(timeZone: zone, notificationToken: token)))
         }
     }
 
@@ -532,9 +548,11 @@ final class Connection {
         }
     }
 
-    /// The notification token for alerts, each time APNs gives one.
+    /// The notification token for alerts, each time APNs gives one. A token already known is sent
+    /// with the app's report when it comes to the front (`reportDevice`).
     func watchNotificationTokens() async {
-        for await hex in AppDelegate.tokens.stream {
+        for await hex in AppDelegate.tokens.stream where hex != notificationToken {
+            notificationToken = hex
             await send { client in
                 _ = try await client.updateDevice(body: .json(.init(notificationToken: hex)))
             }

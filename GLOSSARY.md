@@ -181,6 +181,10 @@ Other flows are unchanged.
 download that ended ready on an iPhone whose Live Activity can't say so: quiet, never started there,
 or whose activity token never came. Not sent when it was swiped away, or the flow is off there.
 
+**Test notification** (`sendTestNotification`). The plain notification an iPhone asks for from the
+app's Settings → Notifications, to see the whole way work: Quai Home, Quai Cloud, Apple, the iPhone.
+It fails with why (`NoNotificationToken`, `NotificationRefused`) rather than going nowhere.
+
 **Stalled**. An activity whose progress hasn't moved for the flow's time, or whose import is
 blocked: drawn grey until it moves again.
 

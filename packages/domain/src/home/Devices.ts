@@ -39,6 +39,8 @@ export interface Device {
   readonly timeZone: string | null
   /** Its device key's public half: this iPhone signs its requests. Null: paired without one, its token alone. */
   readonly deviceKey: string | null
+  /** Quai Home holds its token for notifications. */
+  readonly canNotify: boolean
 }
 
 /** One iPhone as the notifier sees it for one activity. */
@@ -108,21 +110,23 @@ export const DeviceDocument = Schema.Struct({
 })
 export type DeviceDocument = typeof DeviceDocument.Type
 
+/** One iPhone as a notification's recipient, once it allowed notifications. */
+const recipientOf = (device: DeviceDocument): Option.Option<AlertRecipient> =>
+  device.notificationToken === undefined
+    ? Option.none()
+    : Option.some({
+      deviceId: device.id as DeviceId,
+      name: device.name,
+      apnsEnvironment: device.apnsEnvironment,
+      token: device.notificationToken
+    })
+
 /** The iPhones that allowed notifications and want this one, as the pushes and the journal name them. */
 const notified = (
   devices: ReadonlyArray<DeviceDocument>,
   wants: (device: DeviceDocument) => boolean
 ): ReadonlyArray<AlertRecipient> =>
-  devices.flatMap((device): ReadonlyArray<AlertRecipient> =>
-    device.notificationToken === undefined || !wants(device)
-      ? []
-      : [{
-        deviceId: device.id as DeviceId,
-        name: device.name,
-        apnsEnvironment: device.apnsEnvironment,
-        token: device.notificationToken
-      }]
-  )
+  devices.flatMap((device) => wants(device) ? Option.toArray(recipientOf(device)) : [])
 
 /** `pairing/<SHA-256 of the code>`: a code not used yet. Spending it deletes it. */
 export const PairingDocument = Schema.Struct({ expiresAt: Schema.Number })
@@ -158,7 +162,8 @@ const toDevice = (device: DeviceDocument): Device => ({
   pairedAt: device.pairedAt,
   lastSeenAt: device.lastSeenAt,
   timeZone: device.timeZone ?? null,
-  deviceKey: device.deviceKey ?? null
+  deviceKey: device.deviceKey ?? null,
+  canNotify: device.notificationToken !== undefined
 })
 
 export class Devices extends Context.Service<Devices, {
@@ -170,6 +175,7 @@ export class Devices extends Context.Service<Devices, {
     readonly apnsEnvironment: ApnsEnvironment
     readonly pushToStartToken?: string | undefined
     readonly timeZone?: string | undefined
+    readonly notificationToken?: string | undefined
     readonly deviceKey?: string | undefined
   }) => Effect.Effect<Option.Option<{ readonly deviceId: DeviceId; readonly token: string }>, HomeOffline>
   readonly authenticate: (token: string) => Effect.Effect<Option.Option<Device>, HomeOffline>
@@ -220,6 +226,8 @@ export class Devices extends Context.Service<Devices, {
   readonly alertRecipients: (kind: AlertKind) => Effect.Effect<ReadonlyArray<AlertRecipient>, HomeOffline>
   /** The iPhones that get this kind once gone: notifications allowed, the kind turned on. */
   readonly goneRecipients: (kind: GoneKind) => Effect.Effect<ReadonlyArray<AlertRecipient>, HomeOffline>
+  /** This iPhone as a notification's recipient; none until Quai Home holds its notification token. */
+  readonly notificationRecipient: (id: DeviceId) => Effect.Effect<Option.Option<AlertRecipient>, HomeOffline>
   /** The kinds of gone at least one iPhone turned on: what is worth watching. */
   readonly goneWanted: Effect.Effect<ReadonlyArray<GoneKind>, HomeOffline>
 }>()("quai/Devices") {
@@ -295,6 +303,7 @@ export class Devices extends Context.Service<Devices, {
               lastSeenAt: now,
               preferences: defaultPreferences,
               ...(input.timeZone !== undefined && isTimeZone(input.timeZone) ? { timeZone: input.timeZone } : {}),
+              ...(input.notificationToken === undefined ? {} : { notificationToken: input.notificationToken }),
               ...(input.deviceKey === undefined ? {} : { deviceKey: input.deviceKey }),
               activityTokens: {},
               dismissed: {}
@@ -443,6 +452,8 @@ export class Devices extends Context.Service<Devices, {
 
         goneRecipients: (kind) =>
           Effect.map(all, (devices) => notified(devices, (device) => (device.preferences.gone ?? []).includes(kind))),
+
+        notificationRecipient: (id) => Effect.map(one(id), Option.flatMap(recipientOf)),
 
         goneWanted: Effect.map(
           all,

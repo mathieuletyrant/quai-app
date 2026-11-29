@@ -21,7 +21,7 @@ import { IntegrationsLive } from "@quai/domain/integrations/All.ts"
 import { Seerr } from "@quai/domain/integrations/seerr.ts"
 import { Library } from "@quai/domain/library/Library.ts"
 import { PublicAccess } from "@quai/domain/PublicAccess.ts"
-import { Apns, type ApnsRequest } from "@quai/domain/push/Apns.ts"
+import { Apns, type ApnsError, type ApnsRequest } from "@quai/domain/push/Apns.ts"
 import { Requests } from "@quai/domain/requests/Requests.ts"
 import { Storage } from "@quai/domain/storage/Storage.ts"
 import { Upcoming } from "@quai/domain/upcoming/Upcoming.ts"
@@ -83,15 +83,26 @@ export const TestApp = testAppWith(noPublicAccess)
 export const testAppDroppingOn = (...routes: ReadonlyArray<string>) =>
   testAppWith(noPublicAccess, linkDroppingOn(...routes))
 
-/** The routes, with an APNs key whose pushes land in `sent` instead of Apple. */
-export const testAppPushingTo = (sent: Array<ApnsRequest>) =>
+/**
+ * The routes, with an APNs key whose pushes land in `sent` instead of Apple. `refuse` answers for
+ * APNs: a reason, and the push fails with it.
+ */
+export const testAppPushingTo = (
+  sent: Array<ApnsRequest>,
+  refuse: (request: ApnsRequest) => ApnsError | undefined = () => undefined
+) =>
   testAppWith(
     noPublicAccess,
     testLink,
     Layer.succeed(Apns, {
       configured: Effect.succeed(true),
       settings: { configured: true, topic: "com.mathieuletyrant.quai" },
-      send: (request) => Effect.sync(() => void sent.push(request))
+      send: (request) =>
+        Effect.suspend(() => {
+          sent.push(request)
+          const refusal = refuse(request)
+          return refusal === undefined ? Effect.void : Effect.fail(refusal)
+        })
     })
   )
 

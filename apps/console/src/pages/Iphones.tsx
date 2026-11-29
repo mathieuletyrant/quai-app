@@ -30,6 +30,8 @@ interface Device {
   readonly name: string
   readonly apnsEnvironment: "development" | "production"
   readonly canStartActivities: boolean
+  /** Quai Home holds its token for notifications. Absent from a Quai that doesn't say. */
+  readonly canNotify?: boolean | undefined
   /** Paired with a device key. Absent from a Quai that doesn't say. */
   readonly signsRequests?: boolean | undefined
   readonly lastSeenAt?: DateTime.Utc | undefined
@@ -251,6 +253,13 @@ const columns: ReadonlyArray<Column<Device>> = [
     header: "Live Activities",
     cell: (device) =>
       device.canStartActivities ? <Status tone="ok">Allowed</Status> : <Status tone="warn">Not allowed yet</Status>
+  },
+  {
+    header: "Notifications",
+    cell: (device) =>
+      device.canNotify === true
+        ? <Status tone="ok">Allowed</Status>
+        : <Status tone="warn">No token yet: open the app</Status>
   },
   {
     header: "Requests",

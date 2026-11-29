@@ -4,7 +4,8 @@ import { Activities } from "@quai/domain/flows/Activities.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import * as DeviceToken from "@quai/domain/home/DeviceToken.ts"
 import { HomeLink } from "@quai/domain/home/HomeLink.ts"
-import type { ApnsRequest } from "@quai/domain/push/Apns.ts"
+import { Journal } from "@quai/domain/journal/Journal.ts"
+import { ApnsError, type ApnsRequest } from "@quai/domain/push/Apns.ts"
 import { Effect, Exit, Option } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
@@ -77,6 +78,44 @@ describe("pairing", () => {
 
       yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.removeDevice({ params: { id: deviceId } })
       expect(Exit.isFailure(yield* Effect.exit(phone.devices.activities()))).toBe(true)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an iPhone that allowed notifications before pairing gets alerts from the start", () =>
+    Effect.gen(function*() {
+      yield* connectedHome
+      const console_ = (yield* HttpApiTest.groups(QuaiApi, ["console"])).console
+      const devices = (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices
+      const first = yield* console_.createPairingCode({ payload: { serverUrls: [] } })
+      const { deviceId } = yield* devices.pair({ payload: { ...iphone, code: first.code, notificationToken: "ntf-1" } })
+      const second = yield* console_.createPairingCode({ payload: { serverUrls: [] } })
+      yield* devices.pair({ payload: { ...iphone, name: "iPad", code: second.code } })
+
+      expect(yield* (yield* Devices).alertRecipients("serviceDown")).toEqual([
+        { deviceId, name: "iPhone de Mathieu", apnsEnvironment: "development", token: "ntf-1" }
+      ])
+      expect((yield* console_.devices()).map((device) => [device.name, device.canNotify]).sort()).toEqual([
+        ["iPad", false],
+        ["iPhone de Mathieu", true]
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an iPhone's notification token sent after pairing makes it notified, and the console says so", () =>
+    Effect.gen(function*() {
+      yield* connectedHome
+      const console_ = (yield* HttpApiTest.groups(QuaiApi, ["console"])).console
+      const qr = yield* console_.createPairingCode({ payload: { serverUrls: [] } })
+      const { deviceId, token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { ...iphone, code: qr.code }
+      })
+      expect(yield* (yield* Devices).alertRecipients("serviceDown")).toEqual([])
+      expect((yield* console_.devices()).map((device) => device.canNotify)).toEqual([false])
+
+      const phone = yield* signedIn(token)
+      yield* phone.devices.update({ payload: { timeZone: "Europe/Paris", notificationToken: "ntf-2" } })
+      expect(yield* (yield* Devices).alertRecipients("serviceDown")).toEqual([
+        { deviceId, name: "iPhone de Mathieu", apnsEnvironment: "development", token: "ntf-2" }
+      ])
+      expect((yield* console_.devices()).map((device) => device.canNotify)).toEqual([true])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("lists the running activities to the iPhone", () =>
@@ -297,4 +336,81 @@ describe("a Live Activity the engine forgot", () => {
       yield* phone.devices.shownActivities({ payload: { keys: ["download|movie:tmdb:2"] } })
       expect(ends()).toHaveLength(2)
     }).pipe(Effect.provide(testAppPushingTo(sent))))
+})
+
+describe("test notification", () => {
+  const paired = (notificationToken?: string) =>
+    Effect.gen(function*() {
+      yield* connectedHome
+      const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+        payload: { serverUrls: [] }
+      })
+      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { ...iphone, code: qr.code, ...(notificationToken === undefined ? {} : { notificationToken }) }
+      })
+      return yield* signedIn(token)
+    })
+
+  it.effect("reaches the iPhone that asked, as a plain notification", () => {
+    const sent: Array<ApnsRequest> = []
+    return Effect.gen(function*() {
+      const phone = yield* paired("ntf-1")
+      yield* phone.devices.testNotification()
+      expect(sent).toEqual([{
+        pushType: "alert",
+        environment: "development",
+        deviceToken: "ntf-1",
+        priority: 10,
+        body: {
+          aps: {
+            alert: { title: "Quai notifications work", body: "Alerts and what is gone will reach this iPhone." },
+            sound: "default",
+            "thread-id": "test"
+          }
+        }
+      }])
+    }).pipe(Effect.provide(testAppPushingTo(sent)))
+  })
+
+  it.effect("says Quai Home has no token for an iPhone that never sent one, and sends nothing", () => {
+    const sent: Array<ApnsRequest> = []
+    return Effect.gen(function*() {
+      const phone = yield* paired()
+      const error = yield* Effect.flip(phone.devices.testNotification())
+      expect(error).toMatchObject({ _tag: "NoNotificationToken" })
+      expect(sent).toEqual([])
+    }).pipe(Effect.provide(testAppPushingTo(sent)))
+  })
+
+  it.effect("says what Apple answered, journals it, and forgets a token Apple says is gone", () => {
+    const sent: Array<ApnsRequest> = []
+    const gone = new ApnsError({ status: 410, reason: "Unregistered", tokenGone: true })
+    return Effect.gen(function*() {
+      const phone = yield* paired("dead-1")
+      const error = yield* Effect.flip(phone.devices.testNotification())
+      expect(error).toMatchObject({
+        _tag: "NotificationRefused",
+        message: "Apple refused it: Unregistered"
+      })
+      const journal = yield* Journal
+      expect((yield* journal.history({ limit: 5 })).entries.map((entry) => entry.text)).toContain(
+        "Apple refused the notification for iPhone de Mathieu: Unregistered"
+      )
+      expect(yield* Effect.flip(phone.devices.testNotification())).toMatchObject({ _tag: "NoNotificationToken" })
+    }).pipe(Effect.provide(testAppPushingTo(sent, () => gone)))
+  })
+
+  it.effect("says Quai Cloud didn't send it when no APNs key is there, and journals it as the Cloud's", () =>
+    Effect.gen(function*() {
+      const phone = yield* paired("ntf-1")
+      const error = yield* Effect.flip(phone.devices.testNotification())
+      expect(error).toMatchObject({
+        _tag: "NotificationRefused",
+        message: expect.stringMatching(/^Quai Cloud didn't send it: /)
+      })
+      // Quai Cloud's refusal, journaled as its own: not Apple's.
+      const [entry] = (yield* (yield* Journal).history({ limit: 1 })).entries
+      expect(entry).toMatchObject({ source: "cloud", kind: "push.refused" })
+      expect(entry?.text).toMatch(/^Quai Cloud didn't send the notification for iPhone de Mathieu: /)
+    }).pipe(Effect.provide(TestApp)))
 })
