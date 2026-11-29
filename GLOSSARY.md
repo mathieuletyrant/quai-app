@@ -37,15 +37,6 @@ from an environment variable (`QUAI_RADARR_URL`…), which wins, or from the con
 page**, saved in `/data/services.json`. A change applies at once; the Cloud never hears of it. A key is write-only: the console shows
 that one is set, never its value.
 
-**Services screen**. The app's screen of the services Quai Home reaches: whether each one answers,
-a few figures no other screen shows, its service controls. Opened from the Home's Services tile.
-It repeats no alert, fix or list shown elsewhere. Not the console's Services page, where they are set up.
-
-**Service control**. A switch or a button on the app's Services screen that changes how one
-service runs, not what it does for one title. Not an action (a Live Activity's button) and not a
-fix's buttons.
-_Avoid_: action, command, task
-
 **Console** (`apps/console`). The web pages to set Quai up, served by Quai Home behind its
 password (`QUAI_HOME_PASSWORD`, a 30-day session cookie). Its own routes are Quai Home's
 (`/home-api`, `HomeConsoleApi`); the rest (`/console-api`) are the domain's, answered in place.
@@ -241,10 +232,6 @@ _Avoid_: torrent (when it isn't qBittorrent's side), queue item
 **Release**. What an indexer offers for a title, to grab: one torrent or NZB with its quality,
 size and seeders. "Search releases" lists them.
 _Avoid_: result, torrent. Not a release day.
-
-**Indexer**. A source of releases Prowlarr searches (a tracker, a Usenet indexer), which can be
-turned on or off. Prowlarr also pauses one on its own for a while after repeated failures: it is
-then on but not searching.
 
 **Release day**. The day a title comes out: an episode airing, a movie out digitally or on disc (a
 cinema release doesn't count). What Today's releases and Upcoming's *coming* rows are made of.

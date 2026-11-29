@@ -207,17 +207,11 @@ export const latestItemsParams = (lookup: MediaLookup, userId: string | null): R
 
 const query = (path: string, params: Record<string, string>) => `${path}?${new URLSearchParams(params).toString()}`
 
-/** The sessions seen in the last two minutes: what plays, for the playback flow and the Services screen. */
+/** The sessions seen in the last two minutes: what plays, for the playback flow and the Services tile. */
 export const sessionsRead: Read<typeof Sessions.Type> = {
   service: "jellyfin",
   path: query("/Sessions", { ActiveWithinSeconds: "120" }),
   schema: Sessions
-}
-
-/** The Services screen's figures: "2 playing", or "Nothing playing". */
-export const jellyfinSummary = (sessions: typeof Sessions.Type) => {
-  const count = playingFrom(sessions).length
-  return count === 0 ? "Nothing playing" : `${count} playing`
 }
 
 /**

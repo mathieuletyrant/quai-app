@@ -3017,7 +3017,7 @@
     "/api/services": {
       "get": {
         "tags": [
-          "servicesScreen"
+          "servicesTile"
         ],
         "operationId": "getServices",
         "parameters": [],
@@ -3067,94 +3067,6 @@
               }
             }
           }
-        }
-      }
-    },
-    "/api/services/controls/{id}": {
-      "put": {
-        "tags": [
-          "servicesScreen"
-        ],
-        "operationId": "setServiceControl",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "schema": {
-              "type": "string"
-            },
-            "required": true
-          }
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "<No Content>"
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "InvalidSignature",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "NotFound",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "ControlFailed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ControlFailedEncoded"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "HomeOffline",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetServiceControl"
-              }
-            }
-          },
-          "required": true
         }
       }
     }
@@ -3214,75 +3126,25 @@
         ],
         "additionalProperties": false
       },
-      "effect_HttpApiError_NotFoundEncoded": {
-        "type": "object",
-        "properties": {
-          "_tag": {
-            "type": "string",
-            "enum": [
-              "NotFound"
-            ]
-          }
-        },
-        "required": [
-          "_tag"
-        ],
-        "additionalProperties": false
-      },
-      "ControlFailedEncoded": {
-        "type": "object",
-        "properties": {
-          "_tag": {
-            "type": "string",
-            "enum": [
-              "ControlFailed"
-            ]
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "_tag",
-          "message"
-        ],
-        "additionalProperties": false
-      },
-      "SetServiceControl": {
-        "type": "object",
-        "properties": {
-          "on": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "on"
-        ],
-        "additionalProperties": false
-      },
       "ServicesOverview": {
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ServiceStatus"
+              "$ref": "#/components/schemas/ServiceState"
             }
           },
           "glance": {
             "type": "string"
-          },
-          "glanceAttention": {
-            "type": "boolean"
           }
         },
         "required": [
-          "items",
-          "glanceAttention"
+          "items"
         ],
         "additionalProperties": false
       },
-      "ServiceStatus": {
+      "ServiceState": {
         "type": "object",
         "properties": {
           "service": {
@@ -3293,64 +3155,11 @@
           },
           "notAnsweringSince": {
             "type": "number"
-          },
-          "summary": {
-            "type": "string"
-          },
-          "attention": {
-            "type": "boolean"
-          },
-          "alerts": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "controls": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ServiceControl"
-            }
-          },
-          "controlsTitle": {
-            "type": "string"
           }
         },
         "required": [
           "service",
-          "answers",
-          "attention",
-          "alerts",
-          "controls"
-        ],
-        "additionalProperties": false
-      },
-      "ServiceControl": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "label": {
-            "type": "string"
-          },
-          "on": {
-            "type": "boolean"
-          },
-          "note": {
-            "type": "string"
-          },
-          "noteUntil": {
-            "type": "number"
-          },
-          "onScreen": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "label",
-          "on",
-          "onScreen"
+          "answers"
         ],
         "additionalProperties": false
       },
@@ -3444,6 +3253,21 @@
           "diskLow",
           "arrHealth",
           "plannedDeletion"
+        ],
+        "additionalProperties": false
+      },
+      "effect_HttpApiError_NotFoundEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": {
+            "type": "string",
+            "enum": [
+              "NotFound"
+            ]
+          }
+        },
+        "required": [
+          "_tag"
         ],
         "additionalProperties": false
       },
@@ -5851,7 +5675,7 @@
       "name": "consoleAlerts"
     },
     {
-      "name": "servicesScreen"
+      "name": "servicesTile"
     }
   ]
 }

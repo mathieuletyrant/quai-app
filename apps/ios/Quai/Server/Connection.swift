@@ -76,7 +76,7 @@ final class Connection {
     private(set) var storageError: String?
     /// The Home's tiles as this iPhone ordered and hid them; the app's order until its preferences are read.
     private(set) var homeLayout = HomeLayout.standard
-    /// Each service Quai Home reaches, its figures and controls, once loaded (the Services tile and screen).
+    /// Whether each service Quai Home reaches answers, once loaded (the Home's Services tile).
     private(set) var services: Components.Schemas.ServicesOverview?
     private(set) var servicesError: String?
     /// The alerts going on, and the kinds turned on.
@@ -404,13 +404,6 @@ final class Connection {
 
     func loadServices() async {
         await read(\.services, failure: \.servicesError) { try await $0.getServices().ok.body.json }
-    }
-
-    /// Turns a service control on or off, then reads the services again: the screen shows what
-    /// the service now says.
-    func setControl(_ control: Components.Schemas.ServiceControl, on: Bool) async throws {
-        _ = try await requiredClient().setServiceControl(path: .init(id: control.id), body: .json(.init(on: on))).noContent
-        await loadServices()
     }
 
     // MARK: Alerts

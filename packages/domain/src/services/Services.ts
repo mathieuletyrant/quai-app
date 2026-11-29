@@ -1,65 +1,59 @@
-import {
-  type ActiveAlert,
-  ControlFailed,
-  HomeOffline,
-  type HomeProtocol,
-  type ServicesOverview,
-  type ServiceStatus
-} from "@quai/api"
-import { Clock, Context, Effect, Layer, Option } from "effect"
-import { HttpApiError } from "effect/http-api"
+import { type ActiveAlert, HomeOffline, type HomeProtocol, type ServicesOverview, type ServiceState } from "@quai/api"
+import { Context, Effect, Layer, Option } from "effect"
 import { Alerts } from "../alerts/Alerts.ts"
 import { HomeLink, offlineMessage } from "../home/HomeLink.ts"
-import { HomeReads } from "../home/HomeReads.ts"
-import { setIndexer } from "../integrations/prowlarr.ts"
-import { setDownloadsPaused } from "../integrations/qbittorrent.ts"
-import { Journal } from "../journal/Journal.ts"
-import * as ControlId from "./ControlId.ts"
-import { type Figures, figuresOf } from "./Figures.ts"
-
-/** One service on the screen: what it answered, and what the alerts say of it. */
-export const serviceStatus = (
-  service: HomeProtocol.HomeService,
-  figures: Option.Option<Figures>,
-  alerts: ReadonlyArray<ActiveAlert>
-): ServiceStatus => {
-  const own = alerts.filter((alert) => alert.source === service)
-  const down = own.find((alert) => alert.kind === "serviceDown")
-  const since = Option.isNone(figures) && down !== undefined ? { notAnsweringSince: down.since } : {}
-  if (Option.isNone(figures)) {
-    return { service, answers: false, ...since, attention: false, alerts: own.length, controls: [] }
-  }
-  const { summary, attention, controls, controlsTitle } = figures.value
-  return {
-    service,
-    answers: true,
-    ...(summary === undefined ? {} : { summary }),
-    attention,
-    alerts: own.length,
-    controls,
-    ...(controlsTitle === undefined ? {} : { controlsTitle })
-  }
-}
-
-/** The Home tile's line: qBittorrent's speeds (or its pause), then what Jellyfin plays. */
-export const glanceOf = (answered: ReadonlyArray<Figures>) => {
-  const parts = answered.flatMap((figures) => figures.glance === undefined ? [] : [figures.glance])
-  return {
-    ...(parts.length === 0 ? {} : { glance: parts.join(" · ") }),
-    glanceAttention: answered.some((figures) => figures.glance !== undefined && figures.attention)
-  }
-}
-
-type ControlError = HomeOffline | ControlFailed | HttpApiError.NotFound
+import { HomeReads, type Read } from "../home/HomeReads.ts"
+import { healthReads } from "../integrations/arrHealth.ts"
+import { strikesRead } from "../integrations/cleanuparr.ts"
+import { playingFrom, type Sessions, sessionsRead } from "../integrations/jellyfin.ts"
+import { speeds, type Transfer, transferRead } from "../integrations/qbittorrent.ts"
+import { radarrMoviesRead } from "../integrations/radarr.ts"
+import { candidatesRead } from "../integrations/reclaimerr.ts"
+import { pendingRead } from "../integrations/seerr.ts"
+import { sonarrSeriesRead } from "../integrations/sonarr.ts"
 
 /**
- * The Services screen (GLOSSARY, ADR 4): each service Quai Home reaches, read now, with its
- * figures, its controls and how many alerts go on about it. A control is a switch applied at once,
- * one journal line each.
+ * The read that says whether each service answers, in the tile's order. Each is one the Home
+ * already makes (the library, the requests, To fix, Upcoming) or the tile's own figures: within a
+ * minute, a kept answer serves it.
+ */
+export const answerReads: ReadonlyArray<Read<unknown>> = [
+  radarrMoviesRead,
+  sonarrSeriesRead,
+  healthReads.prowlarr,
+  transferRead,
+  sessionsRead,
+  pendingRead,
+  candidatesRead,
+  strikesRead
+]
+
+/** One service: whether it answered, and since when it doesn't while its service down alert is on. */
+export const serviceState = (
+  service: HomeProtocol.HomeService,
+  answers: boolean,
+  alerts: ReadonlyArray<ActiveAlert>
+): ServiceState => {
+  const down = alerts.find((alert) => alert.kind === "serviceDown" && alert.source === service)
+  return { service, answers, ...(answers || down === undefined ? {} : { notAnsweringSince: down.since }) }
+}
+
+/** The tile's line: qBittorrent's speeds, then what Jellyfin plays; nothing for what didn't answer. */
+export const glanceOf = (transfer: Option.Option<Transfer>, sessions: Option.Option<typeof Sessions.Type>) => {
+  const playing = Option.map(sessions, (all) => playingFrom(all).length)
+  const parts = [
+    ...Option.toArray(Option.map(transfer, speeds)),
+    ...Option.toArray(Option.flatMap(playing, (count) => count === 0 ? Option.none() : Option.some(`${count} playing`)))
+  ]
+  return parts.length === 0 ? {} : { glance: parts.join(" · ") }
+}
+
+/**
+ * The Home's Services tile (ADR 4): whether each service Quai Home reaches answers, read now, and a
+ * line of figures. It only shows: it acts on nothing.
  */
 export class Services extends Context.Service<Services, {
   readonly overview: Effect.Effect<ServicesOverview, HomeOffline>
-  readonly setControl: (id: string, on: boolean) => Effect.Effect<void, ControlError>
 }>()("quai/Services") {
   static readonly layer = Layer.effect(
     Services,
@@ -67,69 +61,30 @@ export class Services extends Context.Service<Services, {
       const reads = yield* HomeReads
       const link = yield* HomeLink
       const alerts = yield* Alerts
-      const journal = yield* Journal
-
-      /** What the last overview named each control, to name it in the journal. */
-      const labels = new Map<string, string>()
 
       const overview = Effect.gen(function*() {
         const home = yield* link.home
         if (Option.isNone(home)) return yield* Effect.fail(new HomeOffline({ message: offlineMessage }))
         const reached = home.value.services
-        const now = yield* Clock.currentTimeMillis
-        const read = yield* Effect.forEach(
-          figuresOf.filter(([service]) => reached.includes(service)),
-          ([service, figures]) => Effect.map(figures(reads, now), (found) => [service, found] as const),
-          { concurrency: "unbounded" }
-        )
+        const only = <A>(read: Read<A>) =>
+          reached.includes(read.service) ? reads.read(read) : Effect.succeed(Option.none<A>())
+        const [answered, transfer, sessions] = yield* Effect.all([
+          Effect.forEach(
+            answerReads.filter((read) => reached.includes(read.service)),
+            (read) => Effect.map(reads.read(read), (value) => [read.service, Option.isSome(value)] as const),
+            { concurrency: "unbounded" }
+          ),
+          only(transferRead),
+          only(sessionsRead)
+        ], { concurrency: "unbounded" })
         const going = (yield* alerts.active).items
-        const items = read.map(([service, figures]) => serviceStatus(service, figures, going))
-        for (const item of items) for (const control of item.controls) labels.set(control.id, control.label)
-        return { items, ...glanceOf(read.flatMap(([, figures]) => Option.toArray(figures))) }
+        return {
+          items: answered.map(([service, answers]) => serviceState(service, answers, going)),
+          ...glanceOf(transfer, sessions)
+        }
       })
 
-      const refused = (message: string) => new ControlFailed({ message })
-
-      /** The service a control acts on, when Quai Home reaches it. */
-      const reaching = (service: HomeProtocol.HomeService) =>
-        Effect.flatMap(
-          reads.services,
-          (services) => services.includes(service) ? Effect.void : Effect.fail(new HttpApiError.NotFound())
-        )
-
-      const setControl = (id: string, on: boolean): Effect.Effect<void, ControlError> => {
-        const control = ControlId.parse(id)
-        if (control === undefined) return Effect.fail(new HttpApiError.NotFound())
-        if (control._tag === "PauseDownloads") {
-          return Effect.andThen(
-            reaching("qbittorrent"),
-            journal.outcome(
-              {
-                level: "info",
-                source: "qbittorrent",
-                kind: on ? "control.downloadsPaused" : "control.downloadsStarted",
-                text: on ? "Paused every download" : "Started every download again"
-              },
-              setDownloadsPaused(reads, on, refused)
-            )
-          )
-        }
-        const name = labels.get(id) ?? `Indexer ${control.indexerId}`
-        return Effect.andThen(
-          reaching("prowlarr"),
-          journal.outcome(
-            {
-              level: "info",
-              source: "prowlarr",
-              kind: on ? "control.indexerOn" : "control.indexerOff",
-              text: `${name} turned ${on ? "on" : "off"}`
-            },
-            setIndexer(reads, control.indexerId, on, refused)
-          )
-        )
-      }
-
-      return { overview, setControl }
+      return { overview }
     })
   )
 }

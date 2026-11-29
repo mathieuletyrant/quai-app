@@ -183,8 +183,7 @@ struct HomeView: View {
     /// Always there once read (ADR 4): the one tile that says all is well.
     @ViewBuilder private var servicesTile: some View {
         if let services = connection.services, !services.items.isEmpty {
-            NavigationLink { ServicesView() } label: { ServicesTile(overview: services) }
-                .buttonStyle(.plain)
+            ServicesTile(overview: services)
         }
     }
 

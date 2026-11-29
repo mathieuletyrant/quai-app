@@ -60,7 +60,7 @@ describe("the demo home", () => {
         "requests",
         "storage",
         "alerts",
-        "servicesScreen"
+        "servicesTile"
       ]).pipe(
         Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
           next(HttpClientRequest.bearerToken(request, token))))
@@ -83,11 +83,8 @@ describe("the demo home", () => {
         "testAgain"
       ]]])
       yield* api.alerts.testAgain({ params: { id: prowlarr[0]!.id } })
-      const services = yield* api.servicesScreen.overview()
-      expect(
-        services.items.filter((item) => !item.answers).map((item) => item.service)
-      ).toEqual([])
+      const services = yield* api.servicesTile.overview()
+      expect(services.items.filter((item) => !item.answers).map((item) => item.service)).toEqual([])
       expect(services.items).toHaveLength(8)
-      yield* api.servicesScreen.setControl({ params: { id: "prowlarr-indexer-4" }, payload: { on: true } })
     }).pipe(Effect.provide(TestApp)))
 })
