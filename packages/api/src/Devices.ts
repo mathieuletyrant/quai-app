@@ -79,6 +79,8 @@ export const PairDevice = Schema.Struct({
   pushToStartToken: Schema.optionalKey(Schema.String),
   /** The iPhone's time zone (IANA, "Europe/Paris"): the home's day and evening follow it. */
   timeZone: Schema.optionalKey(Schema.String),
+  /** The APNs device token for notifications (alerts), when the user already allowed them. */
+  notificationToken: Schema.optionalKey(Schema.String),
   /**
    * The iPhone's device key: its Ed25519 public key (the 32 raw bytes, base64). With it, the home
    * answers only the requests this iPhone signed. Left out by an app from before: its token alone.
@@ -261,6 +263,8 @@ export const DeviceSummary = Schema.Struct({
   name: Schema.String,
   apnsEnvironment: ApnsEnvironment,
   canStartActivities: Schema.Boolean,
+  /** Quai Home holds its token for notifications: alerts and what is gone reach it. */
+  canNotify: Schema.optionalKey(Schema.Boolean),
   /** Paired with a device key: the home answers only what this iPhone signed. */
   signsRequests: Schema.optionalKey(Schema.Boolean),
   pairedAt: Schema.DateTimeUtcFromString,

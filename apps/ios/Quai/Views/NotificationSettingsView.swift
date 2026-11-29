@@ -101,6 +101,13 @@ struct NotificationSettingsView: View {
                         systemImage: "bell.slash.fill",
                         color: Palette.toFix
                     )
+                } else if let failure = Notifications.registrationFailure {
+                    MessageTile(
+                        title: "No alerts on this iPhone yet",
+                        message: "Apple gave Quai no notification token: \(failure)",
+                        systemImage: "bell.slash.fill",
+                        color: Palette.toFix
+                    )
                 }
                 if let preferences {
                     if !alertRows.isEmpty {

@@ -48,7 +48,8 @@ struct QuaiApp: App {
                     if phase == .active {
                         connection.didBecomeActive()
                         Task { await connection.reportShownActivities() }
-                        Task { await connection.reportTimeZone() }
+                        Task { await connection.reportDevice() }
+                        Task { if connection.isPaired { await Notifications.register() } }
                     }
                 }
         }

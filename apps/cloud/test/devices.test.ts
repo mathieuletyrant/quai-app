@@ -79,6 +79,44 @@ describe("pairing", () => {
       expect(Exit.isFailure(yield* Effect.exit(phone.devices.activities()))).toBe(true)
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("an iPhone that allowed notifications before pairing gets alerts from the start", () =>
+    Effect.gen(function*() {
+      yield* connectedHome
+      const console_ = (yield* HttpApiTest.groups(QuaiApi, ["console"])).console
+      const devices = (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices
+      const first = yield* console_.createPairingCode({ payload: { serverUrls: [] } })
+      const { deviceId } = yield* devices.pair({ payload: { ...iphone, code: first.code, notificationToken: "ntf-1" } })
+      const second = yield* console_.createPairingCode({ payload: { serverUrls: [] } })
+      yield* devices.pair({ payload: { ...iphone, name: "iPad", code: second.code } })
+
+      expect(yield* (yield* Devices).alertRecipients("serviceDown")).toEqual([
+        { deviceId, name: "iPhone de Mathieu", apnsEnvironment: "development", token: "ntf-1" }
+      ])
+      expect((yield* console_.devices()).map((device) => [device.name, device.canNotify]).sort()).toEqual([
+        ["iPad", false],
+        ["iPhone de Mathieu", true]
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an iPhone's notification token sent after pairing makes it notified, and the console says so", () =>
+    Effect.gen(function*() {
+      yield* connectedHome
+      const console_ = (yield* HttpApiTest.groups(QuaiApi, ["console"])).console
+      const qr = yield* console_.createPairingCode({ payload: { serverUrls: [] } })
+      const { deviceId, token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { ...iphone, code: qr.code }
+      })
+      expect(yield* (yield* Devices).alertRecipients("serviceDown")).toEqual([])
+      expect((yield* console_.devices()).map((device) => device.canNotify)).toEqual([false])
+
+      const phone = yield* signedIn(token)
+      yield* phone.devices.update({ payload: { timeZone: "Europe/Paris", notificationToken: "ntf-2" } })
+      expect(yield* (yield* Devices).alertRecipients("serviceDown")).toEqual([
+        { deviceId, name: "iPhone de Mathieu", apnsEnvironment: "development", token: "ntf-2" }
+      ])
+      expect((yield* console_.devices()).map((device) => device.canNotify)).toEqual([true])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("lists the running activities to the iPhone", () =>
     Effect.gen(function*() {
       yield* connectedHome

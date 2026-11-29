@@ -39,6 +39,8 @@ export interface Device {
   readonly timeZone: string | null
   /** Its device key's public half: this iPhone signs its requests. Null: paired without one, its token alone. */
   readonly deviceKey: string | null
+  /** Quai Home holds its token for notifications. */
+  readonly canNotify: boolean
 }
 
 /** One iPhone as the notifier sees it for one activity. */
@@ -158,7 +160,8 @@ const toDevice = (device: DeviceDocument): Device => ({
   pairedAt: device.pairedAt,
   lastSeenAt: device.lastSeenAt,
   timeZone: device.timeZone ?? null,
-  deviceKey: device.deviceKey ?? null
+  deviceKey: device.deviceKey ?? null,
+  canNotify: device.notificationToken !== undefined
 })
 
 export class Devices extends Context.Service<Devices, {
@@ -170,6 +173,7 @@ export class Devices extends Context.Service<Devices, {
     readonly apnsEnvironment: ApnsEnvironment
     readonly pushToStartToken?: string | undefined
     readonly timeZone?: string | undefined
+    readonly notificationToken?: string | undefined
     readonly deviceKey?: string | undefined
   }) => Effect.Effect<Option.Option<{ readonly deviceId: DeviceId; readonly token: string }>, HomeOffline>
   readonly authenticate: (token: string) => Effect.Effect<Option.Option<Device>, HomeOffline>
@@ -295,6 +299,7 @@ export class Devices extends Context.Service<Devices, {
               lastSeenAt: now,
               preferences: defaultPreferences,
               ...(input.timeZone !== undefined && isTimeZone(input.timeZone) ? { timeZone: input.timeZone } : {}),
+              ...(input.notificationToken === undefined ? {} : { notificationToken: input.notificationToken }),
               ...(input.deviceKey === undefined ? {} : { deviceKey: input.deviceKey }),
               activityTokens: {},
               dismissed: {}
