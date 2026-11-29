@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
+import { arrHealthWatchId } from "@quai/domain/integrations/arrHealth.ts"
 import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
@@ -7,6 +8,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { makeFakeHome, recordedHome } from "./fakeHome.ts"
+import { fixture } from "./fixtures.ts"
 import { previewRoutes } from "./previewHome.ts"
 import { TestApp } from "./testApp.ts"
 
@@ -40,20 +42,22 @@ describe("the demo home", () => {
   it.effect("fills the app's screens, every service read", () =>
     Effect.gen(function*() {
       const home = yield* makeFakeHome({
-        services: ["radarr", "sonarr", "qbittorrent", "jellyfin", "seerr", "reclaimerr", "cleanuparr"],
+        services: ["radarr", "sonarr", "prowlarr", "qbittorrent", "jellyfin", "seerr", "reclaimerr", "cleanuparr"],
         answer: recordedHome(previewRoutes(0))
       })
       yield* home.connect
+      yield* home.snapshot(arrHealthWatchId("prowlarr"), fixture("demo/prowlarr/health.json"))
       const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
         payload: { serverUrls: [] }
       })
       const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
         payload: { name: "App Review", apnsEnvironment: "production", code: qr.code }
       })
-      const api = yield* HttpApiTest.groups(QuaiApi, ["library", "upcoming", "fixes", "requests", "storage"]).pipe(
-        Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
-          next(HttpClientRequest.bearerToken(request, token))))
-      )
+      const api = yield* HttpApiTest.groups(QuaiApi, ["library", "upcoming", "fixes", "requests", "storage", "alerts"])
+        .pipe(
+          Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
+            next(HttpClientRequest.bearerToken(request, token))))
+        )
       const library = yield* api.library.library()
       expect([library.items.length > 0, library.unavailable]).toEqual([true, []])
       const upcoming = yield* api.upcoming.list()
@@ -64,5 +68,13 @@ describe("the demo home", () => {
       expect([requests.items.length > 0, requests.status]).toEqual([true, "ok"])
       const storage = yield* api.storage.storage({ query: {} })
       expect([storage.disks.length, storage.unavailable]).toEqual([1, []])
+      // Prowlarr's failing indexer, and its Test again, which passes.
+      const prowlarr = (yield* api.alerts.active()).items.filter((alert) =>
+        alert.source === "prowlarr"
+      )
+      expect(prowlarr.map((alert) => [alert.title, alert.actions])).toEqual([["Prowlarr reports a problem", [
+        "testAgain"
+      ]]])
+      yield* api.alerts.testAgain({ params: { id: prowlarr[0]!.id } })
     }).pipe(Effect.provide(TestApp)))
 })

@@ -55,6 +55,16 @@ describe("alerts", () => {
     expect(back.next).toEqual([])
   })
 
+  it("an alert going on before it had buttons gets them at the next reading, without a notification", () => {
+    const first = reconcile([], radarrDown, 1000)
+    const offering = alertState("serviceDown", "radarr", [{ ...radarrDown.raised[0]!, actions: ["testAgain"] }])
+    const again = reconcile(first.next, offering, 2000)
+    expect([again.started, again.over, again.changed]).toEqual([[], [], true])
+    expect(again.next[0]).toMatchObject({ since: 1000, actions: ["testAgain"] })
+    // No button any more: it goes from the alert too.
+    expect(reconcile(again.next, radarrDown, 3000).next[0]?.actions).toBeUndefined()
+  })
+
   it("the disk: low under the threshold, over 2 points above it, nothing in between", () => {
     const at = (percent: number) => ({ ...mediaDisk, freeBytes: percent * 1e10, totalBytes: 1e12 })
     expect(diskState(at(9), 10)?.raised.map((raised) => raised.detail)).toEqual(["90 GB free (9%)"])

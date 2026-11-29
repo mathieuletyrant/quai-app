@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
+import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
 import { AlertKind } from "./Activity.ts"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
 import { Service } from "./Service.ts"
@@ -56,6 +56,18 @@ export const diskBackAbovePoints = 2
 /** A service as the app names one: where an alert comes from, what Quai Home reaches. */
 export const AlertService = Service.annotate({ identifier: "Service" })
 
+/**
+ * A button an alert offers on the app's Home. `testAgain`: the *arr tests its indexers (or proxies,
+ * download clients) again, which clears their failure when they answer now.
+ */
+export const AlertAction = Schema.Literals(["testAgain"]).annotate({ identifier: "AlertAction" })
+export type AlertAction = typeof AlertAction.Type
+
+/** The service refused or failed an alert's action: its answer, in its words. */
+export class AlertActionFailed extends Schema.TaggedError<AlertActionFailed>()("AlertActionFailed", {
+  message: Schema.String
+}, { httpApiStatus: 502 }) {}
+
 /** One alert still going. */
 export const ActiveAlert = Schema.Struct({
   /** `<kind>:<scope>:<what>`: `serviceDown:radarr:down`. */
@@ -68,7 +80,9 @@ export const ActiveAlert = Schema.Struct({
   /** The service it's about; absent when it's about the home itself (the media disk). */
   source: Schema.optionalKey(AlertService),
   /** Epoch milliseconds. */
-  since: Schema.Finite
+  since: Schema.Finite,
+  /** Its buttons; absent when it has none, and from an older Cloud. */
+  actions: Schema.optionalKey(Schema.Array(AlertAction))
 }).annotate({ identifier: "ActiveAlert" })
 export type ActiveAlert = typeof ActiveAlert.Type
 
@@ -87,7 +101,14 @@ export type ActiveAlerts = typeof ActiveAlerts.Type
 
 /** The app's Home: the alerts still going. */
 export class AlertsGroup extends HttpApiGroup.make("alerts")
-  .add(HttpApiEndpoint.get("active", "/alerts", { success: ActiveAlerts }).annotate(OpenApi.Identifier, "listAlerts"))
+  .add(
+    HttpApiEndpoint.get("active", "/alerts", { success: ActiveAlerts }).annotate(OpenApi.Identifier, "listAlerts"),
+    // Not found: the alert is over, or doesn't offer it.
+    HttpApiEndpoint.post("testAgain", "/alerts/:id/test-again", {
+      params: { id: Schema.String },
+      error: [AlertActionFailed, HttpApiError.NotFound]
+    }).annotate(OpenApi.Identifier, "testAlertAgain")
+  )
   .middleware(DeviceAuth)
   .middleware(HomeRequired)
   .prefix("/api")

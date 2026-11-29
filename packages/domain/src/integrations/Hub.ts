@@ -1,4 +1,4 @@
-import { defaultAlertSettings, journalSourceNames, type ServiceName } from "@quai/api"
+import { defaultAlertSettings, journalSourceNames, type Service, type ServiceName } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schedule } from "effect"
 import { Alerts } from "../alerts/Alerts.ts"
 import { Activities } from "../flows/Activities.ts"
@@ -100,7 +100,7 @@ export class Hub extends Context.Service<Hub, {
   /** Sends Quai Home the watches needed now, if they changed. */
   readonly sync: Effect.Effect<void>
   /** Has Quai Home read a service's watches again now (after an action). */
-  readonly refresh: (service: ServiceName) => Effect.Effect<void>
+  readonly refresh: (service: ServiceName | Service) => Effect.Effect<void>
   /** One event from Quai Home. */
   readonly handle: (event: HomeEvent) => Effect.Effect<void>
 }>()("quai/Hub") {
@@ -327,7 +327,7 @@ export class Hub extends Context.Service<Hub, {
       beat,
       sync,
       // Quai Home reads every watch at once when it gets a list: sending it again is a refresh.
-      refresh: (_service: ServiceName) => send(true),
+      refresh: (_service: ServiceName | Service) => send(true),
       handle
     }
   })

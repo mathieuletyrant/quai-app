@@ -1,6 +1,7 @@
 import {
   type ActiveAlert,
   type ActiveAlerts,
+  AlertAction,
   type AlertKind,
   AlertKind as AlertKindSchema,
   alertKinds,
@@ -31,6 +32,8 @@ export interface Raised {
   readonly over: string
   /** Over without a notification: a planned deletion ends because it was handled, mostly by the user. */
   readonly silentOver?: boolean
+  /** Its buttons on the app's Home. */
+  readonly actions?: ReadonlyArray<AlertAction>
 }
 
 /**
@@ -63,9 +66,10 @@ const StoredAlert = Schema.Struct({
   detail: Schema.optionalKey(Schema.String),
   over: Schema.String,
   silentOver: Schema.optionalKey(Schema.Boolean),
+  actions: Schema.optionalKey(Schema.Array(AlertAction)),
   since: Schema.Number
 })
-type StoredAlert = typeof StoredAlert.Type
+export type StoredAlert = typeof StoredAlert.Type
 
 const renamedKeys = (doc: object): object =>
   Object.fromEntries(Object.entries(doc).map(([key, value]) => [String(currentKind(key)), value]))
@@ -87,17 +91,22 @@ const decodeActive = (doc: unknown) => decodeStoredAlerts(Array.isArray(doc) ? d
 
 export const alertId = (kind: AlertKind, scope: string, what: string) => `${kind}:${scope}:${what}`
 
+/** What tells an alert apart from the others of its kind and scope, as its reading raised it. */
+export const whatOf = (alert: Pick<StoredAlert, "id" | "kind" | "scope">) =>
+  alert.id.slice(`${alert.kind}:${alert.scope}:`.length)
+
 /** What a reading says of one alert: its texts, and whether it ends without a notification. */
 const textsOf = (raised: Raised) => ({
   title: raised.title,
   over: raised.over,
   ...(raised.detail === undefined ? {} : { detail: raised.detail }),
-  ...(raised.silentOver === true ? { silentOver: true } : {})
+  ...(raised.silentOver === true ? { silentOver: true } : {}),
+  ...(raised.actions === undefined || raised.actions.length === 0 ? {} : { actions: raised.actions })
 })
 
 /** An alert still going: its text follows the reading (the disk's free space), no new notification. */
 const stillGoing = (alert: StoredAlert, raised: Raised): StoredAlert => {
-  const { detail: _, silentOver: __, ...rest } = alert
+  const { actions: ___, detail: _, silentOver: __, ...rest } = alert
   return { ...rest, ...textsOf(raised) }
 }
 
@@ -133,7 +142,8 @@ export const toActive = (alert: StoredAlert): ActiveAlert => ({
   title: alert.title,
   since: alert.since,
   ...(alert.detail === undefined ? {} : { detail: alert.detail }),
-  ...(isService(alert.scope) ? { source: alert.scope } : {})
+  ...(isService(alert.scope) ? { source: alert.scope } : {}),
+  ...(alert.actions === undefined ? {} : { actions: alert.actions })
 })
 
 /**
@@ -146,6 +156,8 @@ export class Alerts extends Context.Service<Alerts, {
   /** Saves them; the alerts of a kind turned off end without a notification. */
   readonly saveSettings: (settings: AlertSettings) => Effect.Effect<AlertSettings, HomeOffline>
   readonly active: Effect.Effect<ActiveAlerts, HomeOffline>
+  /** One alert going on now, of a kind turned on. */
+  readonly going: (id: string) => Effect.Effect<Option.Option<StoredAlert>, HomeOffline>
   /** One reading. Never fails: an offline home or a refused push is logged. */
   readonly apply: (state: AlertState) => Effect.Effect<void>
 }>()("quai/Alerts") {
@@ -220,6 +232,13 @@ export class Alerts extends Context.Service<Alerts, {
             ...(Option.isSome(home) ? { services: [...home.value.services] } : {})
           }
         }),
+        going: (id) =>
+          Effect.gen(function*() {
+            const current = yield* settings
+            return Option.fromNullishOr(
+              (yield* stored).find((alert) => alert.id === id && current[alert.kind].enabled)
+            )
+          }),
         apply
       }
     })
