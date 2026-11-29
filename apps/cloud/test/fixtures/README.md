@@ -53,6 +53,13 @@ Movie already removed), `GET /api/configuration/queue_cleaner` (`queue-cleaner.j
 seeding, and a dry run), `GET /api/events?eventType=QueueItemDeleted` (`events-removed.json`, `PaginatedResult<EventListItem>`,
 one of them a dry run). Their download ids are the Radarr and Sonarr queue fixtures'.
 
+The Services screen's: `prowlarr/` follows Prowlarr 2's `GET /api/v1/indexer` (`indexers.json`:
+C411, The Old School and TR4KER on, Nyaa.si and The Pirate Bay off, keys masked),
+`GET /api/v1/indexer/{id}` (`indexer.json`, C411) and `GET /api/v1/indexerstatus`
+(`indexer-status.json`: The Old School paused after failures until 14:20 UTC on Nov 29, 2026,
+TR4KER's pause already over); `qbittorrent/transfer-info.json` qBittorrent 5's
+`GET /api/v2/transfer/info`.
+
 ## `demo/`
 
 What the demo home (GLOSSARY) and the preview server serve, for App Review and the app's

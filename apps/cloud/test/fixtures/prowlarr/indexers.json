@@ -1,0 +1,217 @@
+[
+  {
+    "id": 3,
+    "name": "TR4KER",
+    "sortName": "tr4ker",
+    "enable": true,
+    "redirect": false,
+    "supportsRss": true,
+    "supportsSearch": true,
+    "supportsRedirect": false,
+    "supportsPagination": false,
+    "appProfileId": 1,
+    "protocol": "torrent",
+    "privacy": "private",
+    "priority": 25,
+    "downloadClientId": 0,
+    "added": "2026-03-14T10:12:00Z",
+    "definitionName": "tr4ker",
+    "implementationName": "TR4KER",
+    "implementation": "Cardigann",
+    "configContract": "CardigannSettings",
+    "infoLink": "https://wiki.servarr.com/prowlarr/supported-indexers",
+    "fields": [
+      {
+        "order": 0,
+        "name": "definitionFile",
+        "value": "tr4ker",
+        "type": "textbox",
+        "advanced": false,
+        "privacy": "normal",
+        "isFloat": false
+      },
+      {
+        "order": 1,
+        "name": "apikey",
+        "value": "********",
+        "type": "textbox",
+        "advanced": false,
+        "privacy": "apiKey",
+        "isFloat": false
+      }
+    ],
+    "tags": []
+  },
+  {
+    "id": 1,
+    "name": "C411",
+    "sortName": "c411",
+    "enable": true,
+    "redirect": false,
+    "supportsRss": true,
+    "supportsSearch": true,
+    "supportsRedirect": false,
+    "supportsPagination": false,
+    "appProfileId": 1,
+    "protocol": "torrent",
+    "privacy": "private",
+    "priority": 25,
+    "downloadClientId": 0,
+    "added": "2026-03-14T10:12:00Z",
+    "definitionName": "c411",
+    "implementationName": "C411",
+    "implementation": "Cardigann",
+    "configContract": "CardigannSettings",
+    "infoLink": "https://wiki.servarr.com/prowlarr/supported-indexers",
+    "fields": [
+      {
+        "order": 0,
+        "name": "definitionFile",
+        "value": "c411",
+        "type": "textbox",
+        "advanced": false,
+        "privacy": "normal",
+        "isFloat": false
+      },
+      {
+        "order": 1,
+        "name": "apikey",
+        "value": "********",
+        "type": "textbox",
+        "advanced": false,
+        "privacy": "apiKey",
+        "isFloat": false
+      }
+    ],
+    "tags": []
+  },
+  {
+    "id": 2,
+    "name": "The Old School",
+    "sortName": "the old school",
+    "enable": true,
+    "redirect": false,
+    "supportsRss": true,
+    "supportsSearch": true,
+    "supportsRedirect": false,
+    "supportsPagination": false,
+    "appProfileId": 1,
+    "protocol": "torrent",
+    "privacy": "private",
+    "priority": 25,
+    "downloadClientId": 0,
+    "added": "2026-03-14T10:12:00Z",
+    "definitionName": "theoldschool",
+    "implementationName": "TheOldSchool",
+    "implementation": "Cardigann",
+    "configContract": "CardigannSettings",
+    "infoLink": "https://wiki.servarr.com/prowlarr/supported-indexers",
+    "fields": [
+      {
+        "order": 0,
+        "name": "definitionFile",
+        "value": "theoldschool",
+        "type": "textbox",
+        "advanced": false,
+        "privacy": "normal",
+        "isFloat": false
+      },
+      {
+        "order": 1,
+        "name": "apikey",
+        "value": "********",
+        "type": "textbox",
+        "advanced": false,
+        "privacy": "apiKey",
+        "isFloat": false
+      }
+    ],
+    "tags": []
+  },
+  {
+    "id": 4,
+    "name": "Nyaa.si",
+    "sortName": "nyaa.si",
+    "enable": false,
+    "redirect": false,
+    "supportsRss": true,
+    "supportsSearch": true,
+    "supportsRedirect": false,
+    "supportsPagination": false,
+    "appProfileId": 1,
+    "protocol": "torrent",
+    "privacy": "public",
+    "priority": 25,
+    "downloadClientId": 0,
+    "added": "2026-03-14T10:12:00Z",
+    "definitionName": "nyaa",
+    "implementationName": "Nyaa",
+    "implementation": "Cardigann",
+    "configContract": "CardigannSettings",
+    "infoLink": "https://wiki.servarr.com/prowlarr/supported-indexers",
+    "fields": [
+      {
+        "order": 0,
+        "name": "definitionFile",
+        "value": "nyaa",
+        "type": "textbox",
+        "advanced": false,
+        "privacy": "normal",
+        "isFloat": false
+      },
+      {
+        "order": 1,
+        "name": "apikey",
+        "value": "********",
+        "type": "textbox",
+        "advanced": false,
+        "privacy": "apiKey",
+        "isFloat": false
+      }
+    ],
+    "tags": []
+  },
+  {
+    "id": 5,
+    "name": "The Pirate Bay",
+    "sortName": "the pirate bay",
+    "enable": false,
+    "redirect": false,
+    "supportsRss": true,
+    "supportsSearch": true,
+    "supportsRedirect": false,
+    "supportsPagination": false,
+    "appProfileId": 1,
+    "protocol": "torrent",
+    "privacy": "public",
+    "priority": 25,
+    "downloadClientId": 0,
+    "added": "2026-03-14T10:12:00Z",
+    "definitionName": "thepiratebay",
+    "implementationName": "ThePirateBay",
+    "implementation": "Cardigann",
+    "configContract": "CardigannSettings",
+    "infoLink": "https://wiki.servarr.com/prowlarr/supported-indexers",
+    "fields": [
+      {
+        "order": 0,
+        "name": "definitionFile",
+        "value": "thepiratebay",
+        "type": "textbox",
+        "advanced": false,
+        "privacy": "normal",
+        "isFloat": false
+      },
+      {
+        "order": 1,
+        "name": "apikey",
+        "value": "********",
+        "type": "textbox",
+        "advanced": false,
+        "privacy": "apiKey",
+        "isFloat": false
+      }
+    ],
+    "tags": []
+  }
+]

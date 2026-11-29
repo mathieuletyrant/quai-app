@@ -2935,6 +2935,150 @@
           "required": true
         }
       }
+    },
+    "/api/services": {
+      "get": {
+        "tags": [
+          "servicesScreen"
+        ],
+        "operationId": "getServices",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ServicesOverview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServicesOverview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/services/controls/{id}": {
+      "put": {
+        "tags": [
+          "servicesScreen"
+        ],
+        "operationId": "setServiceControl",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "ControlFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetServiceControl"
+              }
+            }
+          },
+          "required": true
+        }
+      }
     }
   },
   "components": {
@@ -2957,6 +3101,193 @@
           "message"
         ],
         "additionalProperties": false
+      },
+      "InvalidSignatureEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": {
+            "type": "string",
+            "enum": [
+              "InvalidSignature"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "_tag",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "effect_HttpApiError_UnauthorizedEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": {
+            "type": "string",
+            "enum": [
+              "Unauthorized"
+            ]
+          }
+        },
+        "required": [
+          "_tag"
+        ],
+        "additionalProperties": false
+      },
+      "effect_HttpApiError_NotFoundEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": {
+            "type": "string",
+            "enum": [
+              "NotFound"
+            ]
+          }
+        },
+        "required": [
+          "_tag"
+        ],
+        "additionalProperties": false
+      },
+      "ControlFailedEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": {
+            "type": "string",
+            "enum": [
+              "ControlFailed"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "_tag",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "SetServiceControl": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "additionalProperties": false
+      },
+      "ServicesOverview": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceStatus"
+            }
+          },
+          "glance": {
+            "type": "string"
+          },
+          "glanceAttention": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "glanceAttention"
+        ],
+        "additionalProperties": false
+      },
+      "ServiceStatus": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "$ref": "#/components/schemas/Service"
+          },
+          "answers": {
+            "type": "boolean"
+          },
+          "notAnsweringSince": {
+            "type": "number"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "attention": {
+            "type": "boolean"
+          },
+          "alerts": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "controls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceControl"
+            }
+          },
+          "controlsTitle": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "answers",
+          "attention",
+          "alerts",
+          "controls"
+        ],
+        "additionalProperties": false
+      },
+      "ServiceControl": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          },
+          "noteUntil": {
+            "type": "number"
+          },
+          "onScreen": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "on",
+          "onScreen"
+        ],
+        "additionalProperties": false
+      },
+      "Service": {
+        "type": "string",
+        "enum": [
+          "radarr",
+          "sonarr",
+          "qbittorrent",
+          "jellyfin",
+          "reclaimerr",
+          "seerr",
+          "cleanuparr",
+          "prowlarr"
+        ]
       },
       "AlertSettings": {
         "type": "object",
@@ -3038,40 +3369,6 @@
         ],
         "additionalProperties": false
       },
-      "InvalidSignatureEncoded": {
-        "type": "object",
-        "properties": {
-          "_tag": {
-            "type": "string",
-            "enum": [
-              "InvalidSignature"
-            ]
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "_tag",
-          "message"
-        ],
-        "additionalProperties": false
-      },
-      "effect_HttpApiError_UnauthorizedEncoded": {
-        "type": "object",
-        "properties": {
-          "_tag": {
-            "type": "string",
-            "enum": [
-              "Unauthorized"
-            ]
-          }
-        },
-        "required": [
-          "_tag"
-        ],
-        "additionalProperties": false
-      },
       "ActiveAlerts": {
         "type": "object",
         "properties": {
@@ -3099,19 +3396,6 @@
           "enabled"
         ],
         "additionalProperties": false
-      },
-      "Service": {
-        "type": "string",
-        "enum": [
-          "radarr",
-          "sonarr",
-          "qbittorrent",
-          "jellyfin",
-          "reclaimerr",
-          "seerr",
-          "cleanuparr",
-          "prowlarr"
-        ]
       },
       "AlertKind": {
         "type": "string",
@@ -3266,21 +3550,6 @@
         "required": [
           "entries",
           "cursor"
-        ],
-        "additionalProperties": false
-      },
-      "effect_HttpApiError_NotFoundEncoded": {
-        "type": "object",
-        "properties": {
-          "_tag": {
-            "type": "string",
-            "enum": [
-              "NotFound"
-            ]
-          }
-        },
-        "required": [
-          "_tag"
         ],
         "additionalProperties": false
       },
@@ -5471,6 +5740,9 @@
     },
     {
       "name": "consoleAlerts"
+    },
+    {
+      "name": "servicesScreen"
     }
   ]
 }

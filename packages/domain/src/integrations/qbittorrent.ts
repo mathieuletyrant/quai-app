@@ -1,7 +1,7 @@
 import { Clock, Effect, Schema } from "effect"
 import type { Activity } from "../flows/Engine.ts"
 import type { FlowEvent } from "../flows/Events.ts"
-import type { Read } from "../home/HomeReads.ts"
+import type { HomeReads, Read } from "../home/HomeReads.ts"
 import { type Integration, readJson, runningWhere, type WatchContext } from "./Integration.ts"
 
 const Torrent = Schema.Struct({
@@ -38,6 +38,95 @@ export const finishedTorrentsRead: Read<ReadonlyArray<FinishedTorrent>> = {
   path: "/api/v2/torrents/info?filter=completed",
   schema: Schema.Array(FinishedTorrent)
 }
+
+// The Services screen: qBittorrent's speeds, its downloads, and "Pause every download".
+
+const Transfer = Schema.Struct({
+  /** Bytes per second. */
+  dl_info_speed: Schema.Number,
+  up_info_speed: Schema.Number
+})
+export type Transfer = typeof Transfer.Type
+
+export const transferRead: Read<Transfer> = {
+  service: "qbittorrent",
+  path: "/api/v2/transfer/info",
+  schema: Transfer
+}
+
+export const torrentsPath = "/api/v2/torrents/info"
+
+/** Every torrent: which downloads are left, and which of them are paused. */
+export const torrentsRead: Read<ReadonlyArray<Torrent>> = {
+  service: "qbittorrent",
+  path: torrentsPath,
+  schema: Torrents
+}
+
+/** A download stopped by hand: `stoppedDL` since qBittorrent 5, `pausedDL` before. */
+const isHeld = (torrent: Torrent) => torrent.state === "stoppedDL" || torrent.state === "pausedDL"
+
+/** Torrents not finished: what "Pause every download" holds. Seeding ones go on. */
+const unfinished = (torrents: ReadonlyArray<Torrent>) => torrents.filter((torrent) => torrent.progress < 1)
+
+/** Every download left is held: the switch is on. With none left, it is off. */
+export const downloadsPaused = (torrents: ReadonlyArray<Torrent>) => {
+  const left = unfinished(torrents)
+  return left.length > 0 && left.every(isHeld)
+}
+
+/** "12.4 MB/s", "850 KB/s": decimal units, as qBittorrent's own web UI rounds them. */
+export const speed = (bytesPerSecond: number) => {
+  if (bytesPerSecond >= 1e6) return `${(bytesPerSecond / 1e6).toFixed(1)} MB/s`
+  return `${Math.round(bytesPerSecond / 1e3)} KB/s`
+}
+
+const downloads = (count: number) => `${count} ${count === 1 ? "download" : "downloads"}`
+
+/**
+ * The Services screen's figures: the speeds and what downloads, or, while every download is
+ * paused, that they wait (drawn to be seen: someone left it on).
+ */
+export const qbittorrentSummary = (transfer: Transfer, torrents: ReadonlyArray<Torrent>) => {
+  const left = unfinished(torrents)
+  if (downloadsPaused(torrents)) return { text: `Paused · ${downloads(left.length)} waiting`, attention: true }
+  const active = left.filter((torrent) => !isHeld(torrent)).length
+  return {
+    text: `↓ ${speed(transfer.dl_info_speed)} · ↑ ${speed(transfer.up_info_speed)} · ${active} downloading`,
+    attention: false
+  }
+}
+
+/** The torrents a pause (or its end) changes: the downloads left that aren't, or are, held. */
+export const torrentsToSwitch = (torrents: ReadonlyArray<Torrent>, pause: boolean) =>
+  unfinished(torrents).filter((torrent) => isHeld(torrent) !== pause).map((torrent) => torrent.hash)
+
+/**
+ * Pauses every download left, or starts them again; finished torrents seed on. qBittorrent 5 calls
+ * it stop and start, 4 pause and resume: the second is tried when the first is refused. Its
+ * parameters go in the query, which qBittorrent reads for a POST as for a GET. Gives how many
+ * torrents it changed.
+ */
+export const setDownloadsPaused = <E>(
+  reads: HomeReads["Service"],
+  pause: boolean,
+  refused: (message: string) => E
+) =>
+  Effect.gen(function*() {
+    // Read again, not from a kept answer: the switch acts on what is there now.
+    const body = yield* reads.write({ service: "qbittorrent", method: "GET", path: torrentsPath }, refused)
+    const torrents = readJson(Torrents, body)
+    if (torrents._tag === "None") return yield* Effect.fail(refused("qBittorrent's torrents can't be read"))
+    const hashes = torrentsToSwitch(torrents.value, pause)
+    if (hashes.length === 0) return 0
+    const query = `?hashes=${encodeURIComponent(hashes.join("|"))}`
+    const call = (verb: string) =>
+      reads.write({ service: "qbittorrent", method: "POST", path: `/api/v2/torrents/${verb}${query}` }, refused)
+    yield* call(pause ? "stop" : "start").pipe(
+      Effect.catch((error) => Effect.mapError(call(pause ? "pause" : "resume"), () => error))
+    )
+    return hashes.length
+  })
 
 /** qBittorrent's "unknown" ETA (100 days). */
 const infiniteEta = 8_640_000

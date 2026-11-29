@@ -14,6 +14,7 @@ import { AppJournalHandlers, JournalHandlers } from "@quai/domain/http/JournalHa
 import { LibraryHandlers } from "@quai/domain/http/LibraryHandlers.ts"
 import { PushHandlers } from "@quai/domain/http/PushHandlers.ts"
 import { RequestsHandlers } from "@quai/domain/http/RequestsHandlers.ts"
+import { ServicesHandlers } from "@quai/domain/http/ServicesHandlers.ts"
 import { StorageHandlers } from "@quai/domain/http/StorageHandlers.ts"
 import { SystemHandlers } from "@quai/domain/http/SystemHandlers.ts"
 import { UpcomingHandlers } from "@quai/domain/http/UpcomingHandlers.ts"
@@ -23,6 +24,7 @@ import { Library } from "@quai/domain/library/Library.ts"
 import { PublicAccess } from "@quai/domain/PublicAccess.ts"
 import { Apns, type ApnsError, type ApnsRequest } from "@quai/domain/push/Apns.ts"
 import { Requests } from "@quai/domain/requests/Requests.ts"
+import { Services } from "@quai/domain/services/Services.ts"
 import { Storage } from "@quai/domain/storage/Storage.ts"
 import { Upcoming } from "@quai/domain/upcoming/Upcoming.ts"
 import { ServerInfo } from "@quai/domain/Version.ts"
@@ -52,7 +54,8 @@ export const testAppWith = <E>(
     JournalHandlers,
     AppJournalHandlers,
     AlertsHandlers,
-    ConsoleAlertsHandlers
+    ConsoleAlertsHandlers,
+    ServicesHandlers
   ).pipe(
     Layer.provideMerge(Layer.mergeAll(DeviceAuthLive, HomeRequiredLive)),
     Layer.provideMerge(
@@ -62,7 +65,8 @@ export const testAppWith = <E>(
         Storage.layer,
         Fixes.layer,
         Requests.layer.pipe(Layer.provide(Seerr.layer)),
-        Upcoming.layer
+        Upcoming.layer,
+        Services.layer
       )
     ),
     // Actions have their own tests (flows/actions.test.ts); the routes here don't need Jellyfin.

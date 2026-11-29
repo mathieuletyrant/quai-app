@@ -5,6 +5,7 @@ import { FixesGroup } from "./Fixes.ts"
 import { ConsoleJournalGroup, JournalGroup } from "./Journal.ts"
 import { LibraryGroup } from "./Library.ts"
 import { RequestsGroup } from "./Requests.ts"
+import { ServicesScreenGroup } from "./Services.ts"
 import { StorageGroup } from "./Storage.ts"
 import { SystemGroup } from "./System.ts"
 import { UpcomingGroup } from "./Upcoming.ts"
@@ -20,6 +21,7 @@ export * from "./Library.ts"
 export * from "./Requests.ts"
 export * as RequestSignature from "./RequestSignature.ts"
 export * from "./Service.ts"
+export * from "./Services.ts"
 export * from "./Storage.ts"
 export * from "./System.ts"
 export * from "./Title.ts"
@@ -30,6 +32,6 @@ export class QuaiApi
   extends HttpApi.make("quai").add(SystemGroup).add(DevicesGroup).add(LibraryGroup).add(StorageGroup).add(FixesGroup)
     .add(RequestsGroup)
     .add(UpcomingGroup).add(ConsoleGroup).add(PushGroup).add(ConnectionGroup).add(FlowsGroup).add(ConsoleJournalGroup)
-    .add(JournalGroup).add(AlertsGroup).add(ConsoleAlertsGroup)
+    .add(JournalGroup).add(AlertsGroup).add(ConsoleAlertsGroup).add(ServicesScreenGroup)
 {}
 export * from "./HomeConsole.ts"

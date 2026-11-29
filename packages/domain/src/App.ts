@@ -18,6 +18,7 @@ import { Journal } from "./journal/Journal.ts"
 import { Library } from "./library/Library.ts"
 import { Notifier } from "./push/Notifier.ts"
 import { Requests } from "./requests/Requests.ts"
+import { Services } from "./services/Services.ts"
 import { DiskReadings } from "./storage/DiskReadings.ts"
 import { Storage } from "./storage/Storage.ts"
 import { Upcoming } from "./upcoming/Upcoming.ts"
@@ -33,7 +34,15 @@ const HomeData = Layer.mergeAll(Devices.layer, FlowStore.layer).pipe(
  */
 export const HomeServices = Layer.mergeAll(ActionRunner.layer, Requests.layer).pipe(
   Layer.provideMerge(
-    Layer.mergeAll(Hub.layer, TestRunner.layer, Library.layer, Storage.layer, Fixes.layer, Upcoming.layer)
+    Layer.mergeAll(
+      Hub.layer,
+      TestRunner.layer,
+      Library.layer,
+      Storage.layer,
+      Fixes.layer,
+      Upcoming.layer,
+      Services.layer
+    )
   ),
   Layer.provideMerge(Layer.mergeAll(Notifier.layer, Alerts.layer, Gone.layer)),
   Layer.provideMerge(Activities.layer),
