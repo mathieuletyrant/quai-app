@@ -63,8 +63,10 @@ every hour, for the disk readings.
   - The indexer alerts are worked out only once every *arr reached has answered, its lists too:
     while one isn't (its *service down* alert says it, and Radarr marks every indexer of a
     Prowlarr down failing), or Quai Home has just started, they stay as they are rather than end
-    and start again. An *arr's health a step ahead of its statuses (an indexer just recovered)
-    raises nothing.
+    and start again. Until an *arr's lists are read, one reporting an indexer failing has its own
+    alerts kept as they are too: whether its check is its own alert or an indexer alert isn't
+    known yet. An *arr's health a step ahead of its statuses (an indexer just recovered) raises
+    nothing.
   - Lists an *arr doesn't answer (a 404, a shape Quai can't read) keep its own alert, as before; a
     5xx or no answer keeps what was read. With one *arr reached, it has its own alert.
 - A planned deletion is worked out again every minute from the candidates last read, even when

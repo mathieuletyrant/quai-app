@@ -264,7 +264,8 @@ _Avoid_: incident, warning
 **Indexer alert** (`indexerAlerts`, `packages/domain/src/integrations/indexerAlert.ts`). An *arr health
 alert about one indexer failing, whichever of Prowlarr, Radarr and Sonarr leave it out: one alert
 (`arrHealth:indexers:<what>`) instead of one per *arr. The same indexer across them is the Prowlarr
-indexer it is (synced ones have a `baseUrl` ending with its id), else the same `baseUrl`. It
+indexer it is (synced ones have a `baseUrl` ending with its id), else the same `baseUrl`, else the
+same kind and name (`implementation`, `name`) for one without a `baseUrl`. It
 lasts while one of them still leaves it out.
 
 **Test again** (`testAgain`, `AlertAction`). An alert's button, on an *arr health alert about

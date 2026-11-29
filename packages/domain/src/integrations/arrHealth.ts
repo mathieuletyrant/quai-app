@@ -156,15 +156,20 @@ export const arrHealthStates = (
   const read = reached.filter((service) => readings.health.has(service))
   let complete = read.length === reached.length
   const failures: Array<IndexerFailure> = []
-  const states = read.map((service) => {
+  const states = read.flatMap((service) => {
     const checks = checksAtLevel(readings.health.get(service) ?? [], context.level)
     const split = grouping
       ? splitIndexerChecks(service, checks.indexer, readings, { now: context.now, withProwlarr })
       : { _tag: "Kept" as const }
-    if (split._tag === "Unknown") complete = false
+    // Its lists not read yet: whether its indexer checks are its own alert or an indexer alert isn't
+    // known, so its alerts stay as they are (one kept from before the restart doesn't end and start again).
+    if (split._tag === "Unknown") {
+      complete = false
+      return []
+    }
     if (split._tag === "Read") failures.push(...split.failures)
     const kept = split._tag === "Kept" ? checks.indexer : []
-    return alertState("arrHealth", service, [...checks.other, ...kept].map((check) => raisedOf(service, check)))
+    return [alertState("arrHealth", service, [...checks.other, ...kept].map((check) => raisedOf(service, check)))]
   })
   return grouping && complete ? [...states, alertState("arrHealth", indexersScope, indexerAlerts(failures))] : states
 }

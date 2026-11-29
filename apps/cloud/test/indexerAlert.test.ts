@@ -216,7 +216,7 @@ describe("indexer alerts", () => {
     expect(states(readings).at(-1)).toEqual(["indexers", []])
   })
 
-  it("lists not read yet: the indexer alerts stay as they are, the other problems as ever", () => {
+  it("lists not read yet: an *arr reporting an indexer failing says nothing yet, the others as ever", () => {
     const readings: ArrReadings = {
       health: new Map([["radarr", [failing("radarr", "C411"), downloadClient]], ["prowlarr", [
         failing("prowlarr", "C411")
@@ -224,9 +224,12 @@ describe("indexer alerts", () => {
       statuses: new Map(),
       indexers: new Map()
     }
-    expect(states(readings)).toEqual([
+    expect(states(readings)).toEqual([])
+    const quiet: ArrReadings = { ...readings, health: new Map([["radarr", [downloadClient]], ["prowlarr", []]]) }
+    expect(states(quiet)).toEqual([
       ["radarr", [["DownloadClientCheck", "Radarr reports a problem", downloadClient.message]]],
-      ["prowlarr", []]
+      ["prowlarr", []],
+      ["indexers", []]
     ])
   })
 
@@ -420,6 +423,34 @@ describe("indexer alerts, watched", () => {
           "sonarr /api/v3/indexer/testall"
         ]
       )
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("after a restart, an *arr's own indexer alert doesn't end before its lists are read", () =>
+    Effect.gen(function*() {
+      const own = "arrHealth:radarr:IndexerLongTermStatusCheck"
+      const stored = [{
+        id: own,
+        kind: "arrHealth",
+        scope: "radarr",
+        title: "Radarr reports a problem",
+        detail: failing("radarr", "C411").message,
+        over: "Radarr: fixed",
+        actions: ["testAgain"],
+        since: 0
+      }]
+      // Quai Home restarted with an alert of Radarr's own going: Radarr's lists are read anew.
+      const restarted = yield* makeFakeHome({ services: ["radarr", "sonarr"] })
+      restarted.documents.set("alerts/active", stored)
+      yield* restarted.connect
+      yield* restarted.snapshot(arrHealthWatchId("sonarr"), [])
+      yield* restarted.snapshot(arrHealthWatchId("radarr"), [failing("radarr", "C411")])
+      expect((yield* titles).map(([id]) => id)).toEqual([own])
+      // Its statuses served nowhere (404): still its own alert, never ended.
+      yield* restarted.snapshot(arrIndexerStatusWatchId("radarr"), { message: "NotFound" }, 404)
+      yield* restarted.snapshot(arrIndexersWatchId("radarr"), arrIndexers)
+      expect((yield* titles).map(([id]) => id)).toEqual([own])
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.filter((entry) => entry.kind.startsWith("alert."))).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("turned off, nothing is watched", () =>
