@@ -242,6 +242,10 @@ _Avoid_: torrent (when it isn't qBittorrent's side), queue item
 size and seeders. "Search releases" lists them.
 _Avoid_: result, torrent. Not a release day.
 
+**Indexer**. A source of releases Prowlarr searches (a tracker, a Usenet indexer), which can be
+turned on or off. Prowlarr also pauses one on its own for a while after repeated failures: it is
+then on but not searching.
+
 **Release day**. The day a title comes out: an episode airing, a movie out digitally or on disc (a
 cinema release doesn't count). What Today's releases and Upcoming's *coming* rows are made of.
 _Avoid_: "release" alone, airing, calendar entry
