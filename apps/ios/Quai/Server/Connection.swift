@@ -435,6 +435,16 @@ final class Connection {
 
     private static let journalPageSize = 40
 
+    /// Sends this iPhone the test notification: Quai Home, Quai Cloud, Apple, then this iPhone. The
+    /// notification token goes first, so the test also mends an iPhone whose token never arrived.
+    func sendTestNotification() async throws {
+        let client = try await requiredClient()
+        if let notificationToken {
+            _ = try await client.updateDevice(body: .json(.init(notificationToken: notificationToken))).noContent
+        }
+        _ = try await client.sendTestNotification().noContent
+    }
+
     /// Told each time the app comes to the front: the time zone (the home's evening follows it) and
     /// the notification token, so a send that failed before is made good.
     func reportDevice() async {

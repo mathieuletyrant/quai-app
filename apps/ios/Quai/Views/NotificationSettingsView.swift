@@ -80,6 +80,7 @@ struct NotificationSettingsView: View {
     @State private var preferences: Components.Schemas.DevicePreferences?
     @State private var allowed = true
     @State private var status: String?
+    @State private var test = TestState.idle
 
     private var home: [String]? { connection.alerts?.services?.map(\.rawValue) }
     private var alertRows: [(kind: AlertKind, services: [String])] {
@@ -133,6 +134,15 @@ struct NotificationSettingsView: View {
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
                 }
+                GroupedSection(footer: test.footer) {
+                    Button { sendTest() } label: {
+                        ListRow(title: "Send a test notification", systemImage: "bell.badge.fill", iconColor: Palette.accent) {
+                            if test == .sending { ProgressView() }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(test == .sending)
+                }
                 if let status {
                     Text(status)
                         .font(QuaiFont.caption)
@@ -157,6 +167,18 @@ struct NotificationSettingsView: View {
             preferences = try await connection.preferences()
         } catch {
             status = error.message(replacing: status)
+        }
+    }
+
+    private func sendTest() {
+        test = .sending
+        Task {
+            do {
+                try await connection.sendTestNotification()
+                test = .sent
+            } catch {
+                test = .failed(error.quaiMessage)
+            }
         }
     }
 
@@ -209,5 +231,19 @@ private struct NotificationToggle: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(minHeight: 62)
+    }
+}
+
+/// Where the test notification stands, as its footer says it.
+enum TestState: Equatable {
+    case idle, sending, sent
+    case failed(String)
+
+    var footer: String {
+        switch self {
+        case .idle, .sending: "Goes from Quai Home through Quai Cloud and Apple to this iPhone."
+        case .sent: "Sent. It shows in a few seconds; if it doesn't, check Focus and the iPhone's Settings → Notifications → Quai."
+        case let .failed(reason): "Not sent: \(reason)"
+        }
     }
 }

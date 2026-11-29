@@ -224,6 +224,8 @@ export class Devices extends Context.Service<Devices, {
   readonly alertRecipients: (kind: AlertKind) => Effect.Effect<ReadonlyArray<AlertRecipient>, HomeOffline>
   /** The iPhones that get this kind once gone: notifications allowed, the kind turned on. */
   readonly goneRecipients: (kind: GoneKind) => Effect.Effect<ReadonlyArray<AlertRecipient>, HomeOffline>
+  /** This iPhone as a notification's recipient; none until Quai Home holds its notification token. */
+  readonly notificationRecipient: (id: DeviceId) => Effect.Effect<Option.Option<AlertRecipient>, HomeOffline>
   /** The kinds of gone at least one iPhone turned on: what is worth watching. */
   readonly goneWanted: Effect.Effect<ReadonlyArray<GoneKind>, HomeOffline>
 }>()("quai/Devices") {
@@ -448,6 +450,9 @@ export class Devices extends Context.Service<Devices, {
 
         goneRecipients: (kind) =>
           Effect.map(all, (devices) => notified(devices, (device) => (device.preferences.gone ?? []).includes(kind))),
+
+        notificationRecipient: (id) =>
+          Effect.map(one(id), (device) => Option.fromNullishOr(notified(Option.toArray(device), () => true)[0])),
 
         goneWanted: Effect.map(
           all,

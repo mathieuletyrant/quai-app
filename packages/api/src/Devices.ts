@@ -176,6 +176,16 @@ export class InvalidAction extends Schema.TaggedError<InvalidAction>()("InvalidA
   message: Schema.String
 }, { httpApiStatus: 400 }) {}
 
+/** The test notification can't go: Quai Home holds no notification token for this iPhone. */
+export class NoNotificationToken extends Schema.TaggedError<NoNotificationToken>()("NoNotificationToken", {
+  message: Schema.String
+}, { httpApiStatus: 409 }) {}
+
+/** Apple or Quai Cloud refused the test notification: `message` says what they answered. */
+export class NotificationRefused extends Schema.TaggedError<NotificationRefused>()("NotificationRefused", {
+  message: Schema.String
+}, { httpApiStatus: 502 }) {}
+
 export const RunningActivity = Schema.Struct({
   attributes: ActivityAttributes,
   content: ActivityContent
@@ -204,6 +214,13 @@ export class DevicesGroup extends HttpApiGroup.make("devices")
   .add(
     HttpApiEndpoint.put("shownActivities", "/devices/me/activities/shown", { payload: ShownActivities })
       .annotate(OpenApi.Identifier, "reportShownActivities")
+      .middleware(DeviceAuth)
+  )
+  .add(
+    HttpApiEndpoint.post("testNotification", "/devices/me/test-notification", {
+      error: [NoNotificationToken, NotificationRefused]
+    })
+      .annotate(OpenApi.Identifier, "sendTestNotification")
       .middleware(DeviceAuth)
   )
   .add(
