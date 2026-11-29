@@ -30,8 +30,9 @@ export class AlertActions extends Context.Service<AlertActions, {
             }
             const alert = going.value
             const service = alert.scope
-            const call = isArr(service) ? testAgainCall(service, whatOf(alert)) : undefined
-            if (!isArr(service) || call === undefined) return yield* Effect.fail(new HttpApiError.NotFound())
+            if (!isArr(service)) return yield* Effect.fail(new HttpApiError.NotFound())
+            const call = testAgainCall(service, whatOf(alert))
+            if (call === undefined) return yield* Effect.fail(new HttpApiError.NotFound())
             yield* journal.outcome(
               { level: "info", source: service, kind: "alert.testAgain", text: `Tested again: ${alert.title}` },
               reads.write(call, (message) => new AlertActionFailed({ message }))
