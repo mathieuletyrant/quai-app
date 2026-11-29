@@ -186,6 +186,8 @@ export const downloading = (home: FakeHome) =>
 /** An indexer failing in Prowlarr, left out for the next 6 hours: an indexer alert on the Home, with its Test again. */
 export const indexerFailing = (home: FakeHome, now: number) =>
   Effect.gen(function*() {
+    yield* home.snapshot(arrHealthWatchId("radarr"), [])
+    yield* home.snapshot(arrHealthWatchId("sonarr"), [])
     yield* home.snapshot(arrHealthWatchId("prowlarr"), fixture("demo/prowlarr/health.json"))
     yield* home.snapshot(arrIndexersWatchId("prowlarr"), fixture("demo/prowlarr/indexer.json"))
     yield* home.snapshot(arrIndexerStatusWatchId("prowlarr"), [{

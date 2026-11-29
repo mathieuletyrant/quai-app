@@ -80,7 +80,7 @@ describe("alert actions", () => {
       expect(items.map((alert) => [alert.id, alert.title, alert.actions])).toEqual([
         ["arrHealth:prowlarr:IndexerProxyStatusCheck", "Prowlarr reports a problem", ["testAgain"]],
         ["arrHealth:prowlarr:UpdateCheck", "Prowlarr reports a problem", undefined],
-        ["arrHealth:prowlarr:indexer:5", "TR4KER is failing", ["testAgain"]]
+        ["arrHealth:indexers:prowlarr-5", "TR4KER is failing", ["testAgain"]]
       ])
     }).pipe(Effect.provide(TestApp)))
 
@@ -90,7 +90,7 @@ describe("alert actions", () => {
       const before = watchesSent(home)
       yield* api.testAgain({ params: { id: "arrHealth:prowlarr:IndexerProxyStatusCheck" } })
       // An indexer alert: Prowlarr tests its indexers, then Radarr, which left it out on its own.
-      yield* api.testAgain({ params: { id: "arrHealth:prowlarr:indexer:5" } })
+      yield* api.testAgain({ params: { id: "arrHealth:indexers:prowlarr-5" } })
       expect(writes(home)).toEqual([
         "prowlarr POST /api/v1/indexerproxy/testall",
         "prowlarr POST /api/v1/indexer/testall",
@@ -126,7 +126,7 @@ describe("alert actions", () => {
           ]
         }
       })
-      const error = yield* Effect.flip(api.testAgain({ params: { id: "arrHealth:prowlarr:indexer:5" } }))
+      const error = yield* Effect.flip(api.testAgain({ params: { id: "arrHealth:indexers:prowlarr-5" } }))
       // Several *arrs to test: the reason says which, and the ones after it aren't tested.
       expect(error).toMatchObject({ _tag: "AlertActionFailed", message: "Prowlarr: Unable to connect to indexer" })
       expect(writes(home)).toEqual(["prowlarr POST /api/v1/indexer/testall"])
@@ -145,7 +145,7 @@ describe("alert actions", () => {
           }]
         }
       })
-      const error = yield* Effect.flip(api.testAgain({ params: { id: "arrHealth:prowlarr:indexer:5" } }))
+      const error = yield* Effect.flip(api.testAgain({ params: { id: "arrHealth:indexers:prowlarr-5" } }))
       expect(error).toMatchObject({ _tag: "AlertActionFailed", message: "Radarr: Unable to connect to indexer" })
     }).pipe(Effect.provide(TestApp)))
 

@@ -12,8 +12,8 @@ type AlertActionError = HomeOffline | HttpApiError.NotFound | AlertActionFailed
 /** The buttons of the alerts on the app's Home. */
 export class AlertActions extends Context.Service<AlertActions, {
   /**
-   * *Test again*: the *arr tests the providers its alert is about (on an indexer alert, Prowlarr then
-   * Radarr and Sonarr, stopping at the first still failing); not found when it's over or doesn't offer it.
+   * *Test again*: the *arr tests the providers its alert is about (on an indexer alert, each *arr
+   * reached, Prowlarr first, stopping at the first still failing); not found when it's over or doesn't offer it.
    */
   readonly testAgain: (id: string) => Effect.Effect<void, AlertActionError>
 }>()("quai/AlertActions") {
@@ -32,10 +32,9 @@ export class AlertActions extends Context.Service<AlertActions, {
               return yield* Effect.fail(new HttpApiError.NotFound())
             }
             const alert = going.value
-            const service = alert.scope
-            if (!isArr(service)) return yield* Effect.fail(new HttpApiError.NotFound())
-            const calls = testAgainCalls(service, whatOf(alert), yield* reads.services)
-            if (calls.length === 0) return yield* Effect.fail(new HttpApiError.NotFound())
+            const calls = testAgainCalls(alert.scope, whatOf(alert), yield* reads.services)
+            const service = calls[0]?.service
+            if (service === undefined || !isArr(service)) return yield* Effect.fail(new HttpApiError.NotFound())
             // Several *arrs tested: the reason says which one still fails.
             const refused = (arr: string) => (message: string) =>
               new AlertActionFailed({

@@ -14,7 +14,7 @@ What the stack has done on its own (a deletion carried out) is not an alert but 
 | --- | --- | --- | --- | --- |
 | Service down | each service Quai Home reaches, its status endpoint, every minute | no answer (or a 5xx) for N minutes | the first answer | N, 5 by default |
 | Disk low | each media disk (the disks holding Radarr's and Sonarr's root folders, `/api/v3/diskspace` and `/api/v3/rootfolder`), every 10 minutes | under N % free | N + 2 % free, so it doesn't flap | N, 10 by default |
-| *arr health | Radarr's and Sonarr's `/api/v3/health`, Prowlarr's `/api/v1/health` (with Prowlarr, their `/indexerstatus` and `/indexer` too), every 5 minutes | a check at the level or above appears | the check is gone | warnings and errors, or errors only (default) |
+| *arr health | Radarr's and Sonarr's `/api/v3/health`, Prowlarr's `/api/v1/health` (with two of them or more, their `/indexerstatus` and `/indexer` too), every 5 minutes | a check at the level or above appears | the check is gone | warnings and errors, or errors only (default) |
 | Planned deletion | Reclaimerr's `/api/v1/candidates`, every minute | Reclaimerr plans to delete (or move) a title on its own, and again on its last day | deleted, kept, or let go in Quai: without a notification | on or off |
 
 Each is on by default and turned off in the console's **Alerts** page. A kind turned off ends its
@@ -44,25 +44,29 @@ every hour, for the disk readings.
   `/downloadclient/testall`). An *arr leaves a failing provider out for hours; a test that passes
   clears it at once, and its health is read again right after. A provider still failing answers the
   *arr's reason (`AlertActionFailed`).
-- An indexer failing is reported by Prowlarr, and by Radarr and Sonarr, which reach it through
-  Prowlarr: with Prowlarr reached, it is one **indexer alert**, in Prowlarr's scope
-  (`arrHealth:prowlarr:indexer:<id>`), not three. Each *arr's `/indexerstatus` (the indexers it
-  leaves out, `disabledTill` still ahead) and `/indexer` are watched with its health, every 5
-  minutes; Radarr's and Sonarr's indexers synced from Prowlarr have a `baseUrl` ending with the
-  Prowlarr indexer's id (`http://prowlarr:9696/12/`). The health's indexer checks
-  (`IndexerStatusCheck`, `IndexerLongTermStatusCheck`) still say whether there is one, at the
-  alert's level; the health messages are translated, so names are never read from them. The alert
-  says where it fails ("Unavailable in Prowlarr, Radarr and Sonarr", or "Radarr can't reach it
-  through Prowlarr" once Prowlarr recovered) and lasts until the last one stops leaving it out:
-  Radarr and Sonarr keep their own backoff for hours. Its **Test again** has Prowlarr test its
-  indexers, then Radarr and Sonarr theirs, stopping at the first still failing, whose name starts
-  the reason ("Radarr: …").
-  - Until an *arr's lists are read, or while they disagree with its health (one read a step ahead
-    of the other), its indexer checks raise nothing, so the alert doesn't start, end and start again.
-  - An indexer of Radarr's or Sonarr's own keeps that *arr's alert, as do lists an *arr doesn't
-    answer (a 404, a shape Quai can't read). A 5xx or no answer keeps what was read.
-  - While Prowlarr's health can't be read, Radarr's and Sonarr's failures of its indexers add
-    nothing: its *service down* alert says it. Without Prowlarr reached, each *arr has its own alert.
+- An indexer is often in several *arrs: Prowlarr's, synced to Radarr and Sonarr, or the same
+  tracker (or Jackett feed) set up in Radarr and Sonarr. With two *arrs reached or more, an indexer
+  failing is one **indexer alert**, in the `indexers` scope, whichever of them leave it out, not
+  one per *arr. Each *arr's `/indexerstatus` (the indexers it leaves out, `disabledTill` still
+  ahead) and `/indexer` are watched with its health, every 5 minutes. An indexer is told apart
+  across them (`what`) by the Prowlarr indexer it is (`prowlarr-12`: Radarr's and Sonarr's synced
+  indexers have a `baseUrl` ending with its id, `http://prowlarr:9696/12/`), else by its `baseUrl`,
+  else by its kind and name (`shared-<hash>`). The health's indexer checks (`IndexerStatusCheck`,
+  `IndexerLongTermStatusCheck`) still say whether there is one, at the alert's level; the health
+  messages are translated, so names are never read from them.
+  - It's about (`source`, in the app and the journal) Prowlarr for one of Prowlarr's, else the
+    first *arr reporting it. It says where it fails ("Unavailable in Prowlarr, Radarr and Sonarr";
+    "Radarr can't reach it through Prowlarr" once Prowlarr recovered) and lasts until the last one
+    stops leaving it out: Radarr and Sonarr keep their own backoff for hours.
+  - Its **Test again** has each *arr reached test its indexers, Prowlarr first for one of its own,
+    stopping at the first still failing, whose name starts the reason ("Radarr: …").
+  - The indexer alerts are worked out only once every *arr reached has answered, its lists too:
+    while one isn't (its *service down* alert says it, and Radarr marks every indexer of a
+    Prowlarr down failing), or Quai Home has just started, they stay as they are rather than end
+    and start again. An *arr's health a step ahead of its statuses (an indexer just recovered)
+    raises nothing.
+  - Lists an *arr doesn't answer (a 404, a shape Quai can't read) keep its own alert, as before; a
+    5xx or no answer keeps what was read. With one *arr reached, it has its own alert.
 - A planned deletion is worked out again every minute from the candidates last read, even when
   Reclaimerr answers the same: a title let go in Quai ends its alert, and the days count down.
 - Settings live in `alerts/settings` at home. `GET /api/alerts` gives the app the alerts going on

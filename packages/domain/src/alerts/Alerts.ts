@@ -34,6 +34,8 @@ export interface Raised {
   readonly silentOver?: boolean
   /** Its buttons on the app's Home. */
   readonly actions?: ReadonlyArray<AlertAction>
+  /** The service it's about, when its scope isn't one (an indexer alert is about Prowlarr, or Radarr). */
+  readonly source?: typeof AlertService.Type
 }
 
 /**
@@ -67,6 +69,7 @@ const StoredAlert = Schema.Struct({
   over: Schema.String,
   silentOver: Schema.optionalKey(Schema.Boolean),
   actions: Schema.optionalKey(Schema.Array(AlertAction)),
+  source: Schema.optionalKey(AlertService),
   since: Schema.Number
 })
 export type StoredAlert = typeof StoredAlert.Type
@@ -101,12 +104,13 @@ const textsOf = (raised: Raised) => ({
   over: raised.over,
   ...(raised.detail === undefined ? {} : { detail: raised.detail }),
   ...(raised.silentOver === true ? { silentOver: true } : {}),
-  ...(raised.actions === undefined || raised.actions.length === 0 ? {} : { actions: raised.actions })
+  ...(raised.actions === undefined || raised.actions.length === 0 ? {} : { actions: raised.actions }),
+  ...(raised.source === undefined ? {} : { source: raised.source })
 })
 
 /** An alert still going: its text follows the reading (the disk's free space), no new notification. */
 const stillGoing = (alert: StoredAlert, raised: Raised): StoredAlert => {
-  const { actions: ___, detail: _, silentOver: __, ...rest } = alert
+  const { actions: ___, detail: _, silentOver: __, source: ____, ...rest } = alert
   return { ...rest, ...textsOf(raised) }
 }
 
@@ -135,16 +139,23 @@ const enabledKinds = (settings: AlertSettings): ReadonlyArray<AlertKind> =>
 
 const isService = Schema.is(AlertService)
 
-/** An alert as the app shows it: its scope says which service it's about, unless it's `disk`. */
-export const toActive = (alert: StoredAlert): ActiveAlert => ({
-  id: alert.id,
-  kind: alert.kind,
-  title: alert.title,
-  since: alert.since,
-  ...(alert.detail === undefined ? {} : { detail: alert.detail }),
-  ...(isService(alert.scope) ? { source: alert.scope } : {}),
-  ...(alert.actions === undefined ? {} : { actions: alert.actions })
-})
+/** The service an alert is about: its own say, else its scope, unless that is `disk`. */
+const serviceOf = (alert: Pick<StoredAlert, "scope" | "source">) =>
+  alert.source ?? (isService(alert.scope) ? alert.scope : undefined)
+
+/** An alert as the app shows it, with the service it's about. */
+export const toActive = (alert: StoredAlert): ActiveAlert => {
+  const source = serviceOf(alert)
+  return {
+    id: alert.id,
+    kind: alert.kind,
+    title: alert.title,
+    since: alert.since,
+    ...(alert.detail === undefined ? {} : { detail: alert.detail }),
+    ...(source === undefined ? {} : { source }),
+    ...(alert.actions === undefined ? {} : { actions: alert.actions })
+  }
+}
 
 /**
  * The alerts: their settings, the ones going on, and what a reading changes. An alert that starts
@@ -199,14 +210,19 @@ export class Alerts extends Context.Service<Alerts, {
           for (const alert of change.started) {
             yield* journal.log({
               level: "warn",
-              source: sourceOf(alert.scope),
+              source: sourceOf(serviceOf(alert) ?? alert.scope),
               kind: "alert.raised",
               text: alert.detail === undefined ? alert.title : `${alert.title}: ${alert.detail}`
             })
             yield* notify(alert, alert.title, alert.detail)
           }
           for (const alert of change.over) {
-            yield* journal.log({ level: "info", source: sourceOf(alert.scope), kind: "alert.over", text: alert.over })
+            yield* journal.log({
+              level: "info",
+              source: sourceOf(serviceOf(alert) ?? alert.scope),
+              kind: "alert.over",
+              text: alert.over
+            })
             if (alert.silentOver !== true) yield* notify(alert, alert.over, undefined)
           }
         })).pipe(
