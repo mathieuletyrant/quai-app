@@ -37,6 +37,10 @@ from an environment variable (`QUAI_RADARR_URL`…), which wins, or from the con
 page**, saved in `/data/services.json`. A change applies at once; the Cloud never hears of it. A key is write-only: the console shows
 that one is set, never its value.
 
+**Services screen**. The app's screen of the services Quai Home reaches: whether each one answers,
+a few figures no other screen shows, its service controls. Opened from the Home's Services tile.
+It repeats no alert, fix or list shown elsewhere. Not the console's Services page, where they are set up.
+
 **Service control**. A switch or a button on the app's Services screen that changes how one
 service runs, not what it does for one title. Not an action (a Live Activity's button) and not a
 fix's buttons.
@@ -137,8 +141,9 @@ paired.
 flows and steps it shows, the alerts it mutes, its requester.
 
 **Home tiles** (`homeTiles`). The tiles of the app's Home tab (To fix, Requests, Upcoming, Alerts,
-Recently added and Wanted side by side, Storage), in the order an iPhone chose, without the ones it
-hid. Part of its preferences. A tile with nothing to show stays out wherever it is placed.
+Recently added and Wanted side by side, Storage, Services), in the order an iPhone chose, without the ones it
+hid. Part of its preferences. A tile with nothing to show stays out wherever it is placed, but
+Services, which always has the services' state to show.
 _Avoid_: dashboard, widgets
 
 **Requester** (`seerrUserId`). The Seerr user an iPhone requests titles as; Seerr's admin (the
