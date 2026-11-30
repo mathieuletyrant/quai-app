@@ -526,7 +526,7 @@ final class Connection {
     func request(_ result: Components.Schemas.SearchResult, seasons: [Int] = []) async throws -> Components.Schemas.RequestCreated {
         let body = Components.Schemas.CreateRequest(kind: result.kind, tmdbId: result.tmdbId, seasons: result.kind == .series ? seasons : nil)
         let created = try await requiredClient().createRequest(body: .json(body)).ok.body.json
-        // A request left waiting shows on the Home's Requests tile.
+        // A request left waiting shows in the Home's requests count.
         if created.status == .pending { await loadRequests() }
         return created
     }

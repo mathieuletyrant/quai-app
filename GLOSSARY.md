@@ -140,11 +140,16 @@ paired.
 **iPhone preferences** (`DevicePreferences`). What one iPhone chooses for itself, in the app: which
 flows and steps it shows, the Jellyfin devices it follows, the alerts it mutes, its requester.
 
-**Home tiles** (`homeTiles`). The tiles of the app's Home tab (To fix, Requests, Upcoming, Alerts,
-Recently added and Wanted side by side, Storage, Services), in the order an iPhone chose, without the ones it
-hid. Part of its preferences. A tile with nothing to show stays out wherever it is placed, but
-Services, which always has the services' state to show.
+**Home tiles** (`homeTiles`). The tiles of the app's Home tab (Upcoming, Recently added and Wanted
+side by side, Storage, Services), in the order an iPhone chose, without the ones it hid. Part of its
+preferences. A tile with nothing to show stays out wherever it is placed, but Services, which always
+has the services' state to show. To fix, Requests and Alerts aren't tiles: they are the Home counts.
 _Avoid_: dashboard, widgets
+
+**Home counts** (`HomeCount`, `HomeCountsRow`). The row under the Home's title, only when something
+needs you: "2 to fix", "1 request", "1 alert", each a button to its screen (To fix, Requests,
+Alerts). A count at zero isn't shown; with nothing to count, there's no row.
+_Avoid_: badges, notifications
 
 **Jellyfin device** (`JellyfinDevice`). A TV, a player, a browser Jellyfin plays on, by the name
 Jellyfin gives it. A playback flow's filter lists the ones it follows for every iPhone; an iPhone's
