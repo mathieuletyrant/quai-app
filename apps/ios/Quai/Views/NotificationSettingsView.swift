@@ -60,6 +60,18 @@ extension GoneKind: NotificationTopic {
 /// The settings that can fire: the alerts turned on in the console (`enabled`, unknown: all), whose
 /// services Quai Home reaches, each with the services it shows.
 enum NotificationRows {
+    /// How many of a page's notifications are on for this iPhone, for its row in Settings.
+    static func onCount(_ page: NotificationPage, preferences: Components.Schemas.DevicePreferences, enabled: [AlertKind]?, home: [String]?) -> Int {
+        switch page {
+        case .alerts:
+            let muted = Set(preferences.mutedAlerts ?? [])
+            return alerts(enabled: enabled, home: home).filter { !muted.contains($0.kind) }.count
+        case .upcoming:
+            let wanted = Set(preferences.gone ?? [])
+            return gone(home: home).filter { wanted.contains($0.kind) }.count
+        }
+    }
+
     static func alerts(enabled: [AlertKind]?, home: [String]?) -> [(kind: AlertKind, services: [String])] {
         AlertKind.allCases.compactMap { kind in
             guard enabled?.contains(kind) ?? true, let services = kind.reached(by: home) else { return nil }
@@ -72,10 +84,45 @@ enum NotificationRows {
     }
 }
 
-/// Settings → Notifications: which alerts this iPhone is notified of, and what it hears once gone.
-/// Saved on the server, per iPhone. The alerts themselves are turned on and set up in the console;
-/// what is gone is off until turned on here.
+/// A page of this iPhone's notifications in Settings: its alerts (something wrong that lasts), or
+/// what Upcoming showed as going once it's gone (the stack did it on its own).
+enum NotificationPage: CaseIterable {
+    case alerts, upcoming
+
+    var title: String {
+        switch self {
+        case .alerts: "Alerts"
+        case .upcoming: "Upcoming"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .alerts: "exclamationmark.triangle.fill"
+        case .upcoming: "calendar"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .alerts: Palette.alert
+        case .upcoming: Palette.releases
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .alerts: "Something wrong that lasts: a notification when it starts, another when it's over."
+        case .upcoming: "What Upcoming showed as going, once the stack did it on its own: one notification each."
+        }
+    }
+}
+
+/// Settings → Alerts or Upcoming: which of them this iPhone is notified of. Saved on the server,
+/// per iPhone. The alerts themselves are turned on and set up in the console; what is gone is off
+/// until turned on here.
 struct NotificationSettingsView: View {
+    let page: NotificationPage
     @Environment(Connection.self) private var connection
     @State private var preferences: Components.Schemas.DevicePreferences?
     @State private var allowed = true
@@ -110,8 +157,12 @@ struct NotificationSettingsView: View {
                         color: Palette.toFix
                     )
                 }
+                Text(page.subtitle)
+                    .font(QuaiFont.subheadline)
+                    .foregroundStyle(Palette.secondaryText)
+                    .padding(.horizontal, 4)
                 if let preferences {
-                    if !alertRows.isEmpty {
+                    if page == .alerts, !alertRows.isEmpty {
                         GroupedSection(header: "Alerts", footer: alertsOffInConsole ? "Some are off in the console." : nil) {
                             ForEach(alertRows, id: \.kind) { row in
                                 NotificationToggle(label: row.kind.label, services: row.services, isOn: Binding(
@@ -121,7 +172,7 @@ struct NotificationSettingsView: View {
                             }
                         }
                     }
-                    if !goneRows.isEmpty {
+                    if page == .upcoming, !goneRows.isEmpty {
                         GroupedSection(header: "Gone") {
                             ForEach(goneRows, id: \.kind) { row in
                                 NotificationToggle(label: row.kind.label, services: row.services, isOn: Binding(
@@ -134,14 +185,16 @@ struct NotificationSettingsView: View {
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
                 }
-                GroupedSection(footer: test.footer) {
-                    Button { sendTest() } label: {
-                        ListRow(title: "Send a test notification", systemImage: "bell.badge.fill", iconColor: Palette.accent) {
-                            if test == .sending { ProgressView() }
+                if page == .alerts {
+                    GroupedSection(footer: test.footer) {
+                        Button { sendTest() } label: {
+                            ListRow(title: "Send a test notification", systemImage: "bell.badge.fill", iconColor: Palette.accent) {
+                                if test == .sending { ProgressView() }
+                            }
                         }
+                        .buttonStyle(.plain)
+                        .disabled(test == .sending)
                     }
-                    .buttonStyle(.plain)
-                    .disabled(test == .sending)
                 }
                 if let status {
                     Text(status)
@@ -154,7 +207,7 @@ struct NotificationSettingsView: View {
             .padding(.vertical, 8)
         }
         .background(Palette.background.ignoresSafeArea())
-        .navigationTitle("Notifications")
+        .navigationTitle(page.title)
         .navigationBarTitleDisplayMode(.large)
         .toolbar(.visible, for: .navigationBar)
         .task { await load() }

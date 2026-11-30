@@ -19,7 +19,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         Self.tokens.continuation.yield(deviceToken.hexString)
     }
 
-    /// No token from APNs: Settings → Notifications says why, rather than alerts that never come.
+    /// No token from APNs: Settings → Alerts and Upcoming say why, rather than alerts that never come.
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {
         Notifications.registrationFailure = error.localizedDescription
     }

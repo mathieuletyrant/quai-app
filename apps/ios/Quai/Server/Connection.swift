@@ -48,8 +48,8 @@ final class Connection {
     private(set) var homeLayout = HomeLayout.standard
     /// The flows the server runs, as last read; nil until read once.
     private(set) var flows: [Components.Schemas.FlowSummary]?
-    /// This iPhone's choices for each flow, by flow id, as last read.
-    private(set) var flowPreferences: [String: Components.Schemas.FlowPreference] = [:]
+    /// This iPhone's preferences as last read (flows, notifications, Home tiles); nil until read once.
+    private(set) var devicePreferences: Components.Schemas.DevicePreferences?
     /// Whether each service Quai Home reaches answers, once loaded (the Home's Services tile).
     private(set) var services: Components.Schemas.ServicesOverview?
     private(set) var servicesError: String?
@@ -189,7 +189,7 @@ final class Connection {
         alerts = nil
         homeLayout = .standard
         flows = nil
-        flowPreferences = [:]
+        devicePreferences = nil
         journal = []
         journalHasMore = false
         journalError = nil
@@ -204,8 +204,13 @@ final class Connection {
     func save(_ preferences: Components.Schemas.DevicePreferences) async throws {
         // The Home follows at once; a failed save is said where it was made.
         homeLayout = HomeLayout(preferences.homeTiles)
-        flowPreferences = preferences.flows.additionalProperties
+        devicePreferences = preferences
         _ = try await requiredClient().savePreferences(body: .json(preferences)).ok
+    }
+
+    /// This iPhone's choice for a flow; never chosen: on, every step.
+    func flowPreference(_ flowId: String) -> Components.Schemas.FlowPreference {
+        devicePreferences?.flows.additionalProperties[flowId] ?? .standard
     }
 
     func listFlows() async throws -> [Components.Schemas.FlowSummary] {
@@ -219,7 +224,7 @@ final class Connection {
         async let listed = try? await listFlows()
         if let read = try? await preferences() {
             homeLayout = HomeLayout(read.homeTiles)
-            flowPreferences = read.flows.additionalProperties
+            devicePreferences = read
         }
         if let read = await listed { flows = read }
     }

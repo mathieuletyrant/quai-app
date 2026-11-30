@@ -163,7 +163,7 @@ struct AppScreenshots {
         Self.screenshot(window, "04-settings")
 
         let notifications = try Self.show(
-            NavigationStack { NotificationSettingsView() }.tint(.quaiAccent).preferredColorScheme(.dark),
+            NavigationStack { NotificationSettingsView(page: .alerts) }.tint(.quaiAccent).preferredColorScheme(.dark),
             connection
         )
         // Its toggles show once the iPhone's notification settings and the preferences are read:
@@ -171,6 +171,21 @@ struct AppScreenshots {
         try await Self.until("the notification toggles") { Self.hasSwitch(in: notifications) }
         try await Self.settle()
         Self.screenshot(notifications, "05-settings-notifications")
+
+        let upcoming = try Self.show(
+            NavigationStack { NotificationSettingsView(page: .upcoming) }.tint(.quaiAccent).preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.until("Upcoming's toggles") { Self.hasSwitch(in: upcoming) }
+        try await Self.settle()
+        Self.screenshot(upcoming, "05-settings-upcoming")
+
+        let flows = try Self.show(
+            NavigationStack { FlowsView() }.tint(.quaiAccent).preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.settle()
+        Self.screenshot(flows, "05-settings-flows")
 
         // Storage and Wanted hidden, so both sections show; saved before the screen reads them.
         var preferences = try await connection.preferences()
