@@ -20,9 +20,9 @@ interface DiskNow extends MediaDisk {
   readonly current: boolean
 }
 
-/** Under the disk low alert's threshold, the alert on. */
+/** Under this iPhone's disk low threshold, whether it is notified of it or not. */
 export const isLow = (disk: MediaDisk, alerts: Pick<AlertSettings, "diskLow">) =>
-  alerts.diskLow.enabled && freeShare(disk) * 100 < alerts.diskLow.belowPercent
+  freeShare(disk) * 100 < alerts.diskLow.belowPercent
 
 /** One disk over the period: its readings at the period's resolution, its marks newest first. */
 export const storageDisk = (

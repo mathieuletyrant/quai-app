@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { builtInFlows, defaultAlertSettings, DeviceAuth, QuaiApi } from "@quai/api"
+import type { DeviceId } from "@quai/api"
 import { ActionRunner } from "@quai/domain/flows/ActionRunner.ts"
 import { Activities } from "@quai/domain/flows/Activities.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
@@ -24,6 +25,9 @@ import { makeApns } from "../../src/push/ApnsClient.ts"
 import { cloudLive, type FakeHomeOptions, makeFakeHome, recordedHome, settle } from "../fakeHome.ts"
 import { fixture } from "../fixtures.ts"
 import { TestApp, testAppDroppingOn } from "../testApp.ts"
+
+/** An iPhone: the flows here are no iPhone's, which any iPhone may act on. */
+const anyIphone = "iphone-1" as DeviceId
 
 const now = Date.parse("2026-11-20T10:00:00Z")
 const services = ["radarr", "sonarr", "qbittorrent", "jellyfin", "seerr"] as const
@@ -219,7 +223,7 @@ describe("Seerr requests", () => {
       yield* home.connect
       yield* home.webhook("seerr", fixture("seerr/webhook-pending.json"))
       const before = home.received.filter((message) => message._tag === "SetWatches").length
-      yield* (yield* ActionRunner).run("request|request:12", "request.approve")
+      yield* (yield* ActionRunner).run(anyIphone, "request|request:12", "request.approve")
       yield* settle
       expect(home.calls.filter((call) => call.method === "POST").map((call) => [call.path, call.body])).toEqual([[
         "/api/v1/request/12/approve",
@@ -228,7 +232,7 @@ describe("Seerr requests", () => {
       expect(home.received.filter((message) => message._tag === "SetWatches").length).toBe(before + 1)
       // Nothing to approve on an approved request.
       yield* home.webhook("seerr", fixture("seerr/webhook-approved.json"))
-      const refused = yield* Effect.exit((yield* ActionRunner).run("request|request:12", "request.decline"))
+      const refused = yield* Effect.exit((yield* ActionRunner).run(anyIphone, "request|request:12", "request.decline"))
       expect(Exit.isFailure(refused)).toBe(true)
     }).pipe(Effect.provide(ActionRunner.layer.pipe(Layer.provideMerge(engine)))))
 
@@ -240,10 +244,10 @@ describe("Seerr requests", () => {
       yield* home.webhook("seerr", fixture("seerr/webhook-pending.json"))
       // Approved on Seerr's own page, its notification not here yet: the activity still offers Approve.
       state.request12 = "approved"
-      const approved = yield* Effect.flip((yield* ActionRunner).run("request|request:12", "request.approve"))
+      const approved = yield* Effect.flip((yield* ActionRunner).run(anyIphone, "request|request:12", "request.approve"))
       expect(approved).toMatchObject({ _tag: "InvalidAction" })
       state.request12 = "gone"
-      const deleted = yield* Effect.flip((yield* ActionRunner).run("request|request:12", "request.decline"))
+      const deleted = yield* Effect.flip((yield* ActionRunner).run(anyIphone, "request|request:12", "request.decline"))
       expect(deleted).toMatchObject({ _tag: "InvalidAction" })
       expect(home.calls.filter((call) => call.method === "POST")).toEqual([])
     }).pipe(Effect.provide(ActionRunner.layer.pipe(Layer.provideMerge(engine)))))

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi } from "@quai/api"
+import { builtInFlows, DeviceAuth, type DeviceId, QuaiApi } from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
+import type { Activity } from "@quai/domain/flows/Engine.ts"
 import { libraryMovie, RadarrMovies } from "@quai/domain/integrations/radarr.ts"
 import { decodeSonarrWebhook, librarySeries, sonarrEvents, SonarrSeries } from "@quai/domain/integrations/sonarr.ts"
+import { downloadsOf } from "@quai/domain/library/Library.ts"
 import { Effect, Exit } from "effect"
 import { Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
@@ -273,4 +275,29 @@ describe("GET /api/library", () => {
       expect(Exit.isFailure(yield* Effect.exit(anonymous.library.library()))).toBe(true)
       expect(home.calls).toEqual([])
     }).pipe(Effect.provide(TestApp)))
+})
+
+describe("what downloads, as one iPhone sees it", () => {
+  const download = builtInFlows.find((flow) => flow.id === "download")!
+  const grabbed = download.steps.findIndex((step) => step.on === "media.grabbed")
+  const running = (flowId: string, progress: number) =>
+    ({
+      flowId,
+      subjectKey: "movie:tmdb:1",
+      stepIndex: grabbed,
+      values: { progress },
+      endedAt: null
+    }) as unknown as Activity
+  const mine = { ...download, id: "iphone-a:download" }
+  const theirs = { ...download, id: "iphone-b:download" }
+
+  it("follows its own flows' activities, and those of no iPhone's; never another iPhone's", () => {
+    const iphoneA = "iphone-a" as DeviceId
+    expect([...downloadsOf([running("iphone-b:download", 0.9)], [mine, theirs], iphoneA)]).toEqual([])
+    expect([...downloadsOf([running("iphone-a:download", 0.4)], [mine, theirs], iphoneA)]).toEqual([[
+      "movie:tmdb:1",
+      0.4
+    ]])
+    expect([...downloadsOf([running("download", 0.2)], [mine, theirs], iphoneA)]).toEqual([["movie:tmdb:1", 0.2]])
+  })
 })

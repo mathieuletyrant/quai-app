@@ -42,10 +42,15 @@ const reaches = (measure: Measure, settings: AlertSettings, wasOn: boolean, now:
   }
 }
 
-/** Whether a condition Quai Home watches is an alert for one iPhone, with its settings. */
+/**
+ * Whether a condition Quai Home watches is an alert for one iPhone: its thresholds decide. Whether
+ * the iPhone is notified of it is another matter (`notifies`): an alert shows in its app either way.
+ */
 export const isAlertFor = (condition: Condition, settings: AlertSettings, wasOn: boolean, now: number): boolean =>
-  settings[condition.kind].enabled &&
-  (condition.measure === undefined || reaches(condition.measure, settings, wasOn, now))
+  condition.measure === undefined || reaches(condition.measure, settings, wasOn, now)
+
+/** Whether one iPhone is notified when an alert of this kind starts and when it's over. */
+export const notifies = (kind: AlertKind, settings: AlertSettings): boolean => settings[kind].enabled
 
 const minutes = (count: number) => count === 1 ? "1 minute" : `${count} minutes`
 
@@ -68,19 +73,11 @@ export const alertSettingsOf = (preferences: DevicePreferences, home: AlertSetti
 }
 
 /**
- * What Quai Home watches for all the iPhones: a kind is on while one iPhone wants it (no iPhone:
- * nothing is watched). The readings measure and the iPhones decide, so the thresholds don't change
- * what is read: they stay the defaults here.
+ * What Quai Home watches: every kind, whoever is notified of it, since every alert shows in the app.
+ * The readings measure and the iPhones decide, so the thresholds don't change what is read.
  */
-export const watchedSettings = (iphones: ReadonlyArray<AlertSettings>): AlertSettings => {
-  const any = (kind: AlertKind) => iphones.some((settings) => settings[kind].enabled)
-  return {
-    serviceDown: { ...defaultAlertSettings.serviceDown, enabled: any("serviceDown") },
-    diskLow: { ...defaultAlertSettings.diskLow, enabled: any("diskLow") },
-    arrHealth: { ...defaultAlertSettings.arrHealth, enabled: any("arrHealth") }
-  }
+export const watchedSettings: AlertSettings = {
+  serviceDown: { ...defaultAlertSettings.serviceDown, enabled: true },
+  diskLow: { ...defaultAlertSettings.diskLow, enabled: true },
+  arrHealth: { ...defaultAlertSettings.arrHealth, enabled: true }
 }
-
-/** The kinds one iPhone turned on: its Home says "all good" only for what is watched for it. */
-export const enabledKinds = (settings: AlertSettings): ReadonlyArray<AlertKind> =>
-  alertKinds.filter((kind) => settings[kind].enabled)

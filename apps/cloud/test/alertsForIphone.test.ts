@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
-import { type AlertSettings, defaultAlertSettings } from "@quai/api"
-import { alertSettingsOf, detailFor, enabledKinds, isAlertFor, watchedSettings } from "@quai/domain/alerts/ForIphone.ts"
+import { alertKinds, type AlertSettings, defaultAlertSettings } from "@quai/api"
+import { alertSettingsOf, detailFor, isAlertFor, notifies, watchedSettings } from "@quai/domain/alerts/ForIphone.ts"
 
 const minute = 60_000
 const with_ = (changes: Partial<AlertSettings>): AlertSettings => ({ ...defaultAlertSettings, ...changes })
@@ -44,16 +44,20 @@ describe("an alert for one iPhone", () => {
     expect(isAlertFor(at("error"), warnings, false, 0)).toBe(true)
   })
 
-  it("nothing measured: an alert while its kind is on; any kind off: none", () => {
+  it("nothing measured: always an alert; a kind off only stops its notification", () => {
     expect(isAlertFor({ kind: "arrHealth" }, defaultAlertSettings, false, 0)).toBe(true)
     const off = with_({
       arrHealth: { enabled: false, level: "error" },
       serviceDown: { enabled: false, afterMinutes: 5 }
     })
-    expect(isAlertFor({ kind: "arrHealth" }, off, false, 0)).toBe(false)
+    expect(isAlertFor({ kind: "arrHealth" }, off, false, 0)).toBe(true)
     expect(isAlertFor({ kind: "serviceDown", measure: { _tag: "FailingSince", since: 0 } }, off, true, 60 * minute))
-      .toBe(false)
-    expect(enabledKinds(off)).toEqual(["diskLow"])
+      .toBe(true)
+    expect([notifies("arrHealth", off), notifies("serviceDown", off), notifies("diskLow", off)]).toEqual([
+      false,
+      false,
+      true
+    ])
   })
 })
 
@@ -73,15 +77,7 @@ describe("an iPhone's settings", () => {
 })
 
 describe("what is watched", () => {
-  it("a kind while one iPhone wants it", () => {
-    const off = with_({ diskLow: { enabled: false, belowPercent: 10 }, arrHealth: { enabled: false, level: "error" } })
-    const watched = watchedSettings([off, with_({ arrHealth: { enabled: true, level: "warning" } })])
-    expect([watched.diskLow.enabled, watched.arrHealth.enabled, watched.serviceDown.enabled]).toEqual([
-      true,
-      true,
-      true
-    ])
-    expect(watchedSettings([off]).diskLow.enabled).toBe(false)
-    expect(enabledKinds(watchedSettings([]))).toEqual([])
+  it("every kind, whoever is notified of it: every alert shows in the app", () => {
+    expect(alertKinds.map((kind) => watchedSettings[kind].enabled)).toEqual(alertKinds.map(() => true))
   })
 })

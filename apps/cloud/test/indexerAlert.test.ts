@@ -482,7 +482,7 @@ describe("indexer alerts, watched", () => {
       expect(entries.filter((entry) => entry.kind.startsWith("alert."))).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("turned off, nothing is watched", () =>
+  it.effect("notified to nobody, still watched: the alert shows in the app", () =>
     Effect.gen(function*() {
       const home = yield* failingEverywhere
       const devices = yield* Devices
@@ -492,6 +492,6 @@ describe("indexer alerts, watched", () => {
         })
       }
       yield* (yield* Hub).sync
-      expect(home.state.watches.map((watch) => watch.id).filter((id) => id.startsWith("arr-"))).toEqual([])
+      expect(home.state.watches.map((watch) => watch.id).filter((id) => id.startsWith("arr-"))).not.toEqual([])
     }).pipe(Effect.provide(TestApp)))
 })

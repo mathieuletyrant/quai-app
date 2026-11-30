@@ -137,7 +137,7 @@ describe("alerts", () => {
       expect(active.services).toEqual(["radarr", "reclaimerr"])
     }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.effect(Apns, makeApns(null)))))))
 
-  it.effect("no iPhone yet: watched as the first will start; once one wants none, nothing", () =>
+  it.effect("every kind is watched, iPhones or not; one not notified of a kind still sees its alerts", () =>
     Effect.gen(function*() {
       const home = yield* makeFakeHome({ services: ["radarr", "sonarr"] })
       yield* home.connect
@@ -150,10 +150,11 @@ describe("alerts", () => {
         ...defaultAlertSettings,
         serviceDown: { enabled: false, afterMinutes: 5 }
       })
-      expect((yield* alerts.active(iphone)).items).toEqual([])
+      // Not notified of it: it still shows, and it's still watched.
+      expect((yield* alerts.active(iphone)).items.map((alert) => alert.id)).toEqual(["serviceDown:radarr:down"])
       yield* (yield* Hub).sync
-      expect(health()).toEqual([])
-      expect((yield* alerts.watched).serviceDown.enabled).toBe(false)
+      expect(health()).toEqual(["health:radarr", "health:sonarr"])
+      expect((yield* alerts.watched).serviceDown.enabled).toBe(true)
     }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.effect(Apns, makeApns(null)))))))
 
   it.effect("an iPhone paired while an alert goes on sees it on its Home at once", () =>
@@ -306,20 +307,35 @@ describe("alerts", () => {
           ["/3/device/note-mathieu", "Radarr reports a problem"]
         ])
 
-        // Mathieu turns the *arr problems off: his end without a notification, Julie's go on.
+        // Mathieu stops the *arr problems' notifications: his alert still shows on his Home, nothing is sent.
         const current = yield* devices.preferences(mathieu)
         yield* devices.setPreferences(mathieu, {
           ...current,
           alerts: { ...defaultAlertSettings, arrHealth: { enabled: false, level: "error" } }
         })
         yield* alerts.decide
-        expect(yield* alerts.active(mathieu)).toEqual({
-          items: [],
-          enabled: ["serviceDown", "diskLow"],
-          services: ["radarr", "sonarr", "prowlarr"]
+        expect(yield* alerts.active(mathieu)).toMatchObject({
+          items: [{ id: "arrHealth:radarr:DownloadClientCheck" }],
+          enabled: ["serviceDown", "diskLow", "arrHealth"]
         })
         expect((yield* alerts.active(julie)).items).toHaveLength(2)
         expect(apple.hits).toHaveLength(7)
+
+        // A new error: shown to all, notified to Julie only; its end, the same.
+        yield* home.snapshot("arr-health:radarr", [
+          { source: "ImportListStatusCheck", type: "warning", message: "Lists unavailable due to failures" },
+          { source: "DownloadClientCheck", type: "error", message: "Unable to communicate with Transmission" },
+          { source: "IndexerRssCheck", type: "error", message: "No indexers with RSS sync" }
+        ])
+        expect(sentTo(7)).toEqual([["/3/device/note-julie", "Radarr reports a problem"]])
+        expect((yield* alerts.active(mathieu)).items).toHaveLength(2)
+        yield* home.snapshot("arr-health:radarr", [])
+        expect(sentTo(8).map(([path]) => path)).toEqual([
+          "/3/device/note-julie",
+          "/3/device/note-julie",
+          "/3/device/note-julie"
+        ])
+        expect((yield* alerts.active(mathieu)).items).toEqual([])
       }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.succeed(Apns, apns)))))
     }))
 

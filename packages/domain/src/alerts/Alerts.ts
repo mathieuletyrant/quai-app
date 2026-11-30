@@ -4,6 +4,7 @@ import {
   AlertAction,
   type AlertKind,
   AlertKind as AlertKindSchema,
+  alertKinds,
   AlertService,
   type AlertSettings,
   AlertSettings as AlertSettingsSchema,
@@ -20,7 +21,7 @@ import { HomeDocuments, HomeLink, toOffline } from "../home/HomeLink.ts"
 import { Journal } from "../journal/Journal.ts"
 import { Apns } from "../push/Apns.ts"
 import { sendPlain } from "../push/PlainNotification.ts"
-import { alertSettingsOf, detailFor, enabledKinds, isAlertFor, Measure, watchedSettings } from "./ForIphone.ts"
+import { alertSettingsOf, detailFor, isAlertFor, Measure, notifies, watchedSettings } from "./ForIphone.ts"
 
 /** One alert a reading found: `what` tells it apart from the others of its kind and scope. */
 export interface Raised {
@@ -186,17 +187,17 @@ export const forIphone = (
 
 /**
  * The alerts. Quai Home watches once: the readings are conditions (a service failing since, a disk's
- * free share, an *arr's problem at its level), kept in `alerts/active`. Each iPhone's own settings
- * decide which are alerts for it (`isAlertFor`); what it was told is kept in `alerts/iphones`, so it
- * gets one notification when an alert starts for it and one when it's over, and a restart tells
- * nothing again. The journal says when an alert starts for the first iPhone and ends for the last.
+ * free share, an *arr's problem at its level), kept in `alerts/active`. Each iPhone's thresholds
+ * decide which are alerts for it (`isAlertFor`), shown in its app; what it was told is kept in
+ * `alerts/iphones`, so an iPhone notified of that kind (`notifies`) gets one notification when an
+ * alert starts for it and one when it's over, and a restart tells nothing again. The journal says when an alert starts for the first iPhone and ends for the last.
  */
 export class Alerts extends Context.Service<Alerts, {
   /** One iPhone's settings: its own, else as the home had them before (`alertSettingsOf`). */
   readonly settingsOf: (deviceId: DeviceId) => Effect.Effect<AlertSettings, HomeOffline>
-  /** What Quai Home watches: each kind while one iPhone wants it. */
+  /** What Quai Home watches: every kind, since every alert shows in the app. */
   readonly watched: Effect.Effect<AlertSettings, HomeOffline>
-  /** The alerts going on for one iPhone, with the kinds it turned on. */
+  /** The alerts going on for one iPhone, by its thresholds, whether it is notified of them or not. */
   readonly active: (deviceId: DeviceId) => Effect.Effect<ActiveAlerts, HomeOffline>
   /** One condition going on now, whichever iPhone it is an alert for. */
   readonly going: (id: string) => Effect.Effect<Option.Option<StoredAlert>, HomeOffline>
@@ -204,7 +205,7 @@ export class Alerts extends Context.Service<Alerts, {
   readonly conditions: Effect.Effect<ReadonlyArray<ActiveAlert>, HomeOffline>
   /** One reading. Never fails: an offline home or a refused push is logged. */
   readonly apply: (state: AlertState) => Effect.Effect<void>
-  /** Decides again for each iPhone (its settings changed): a kind it turned off ends without a notification. */
+  /** Decides again for each iPhone (its thresholds changed): what starts or ends is notified if it wants that kind. */
   readonly decide: Effect.Effect<void>
 }>()("quai/Alerts") {
   static readonly layer = Layer.effect(
@@ -285,11 +286,11 @@ export class Alerts extends Context.Service<Alerts, {
           for (const alert of decided.started.flatMap((id) => Option.toArray(Option.fromNullishOr(known.get(id))))) {
             const detail = detailFor(alert, settings)
             details.set(alert.id, detail)
-            yield* notify(target, alert, alert.title, detail)
+            if (notifies(alert.kind, settings)) yield* notify(target, alert, alert.title, detail)
           }
           for (const alert of decided.over.flatMap((id) => Option.toArray(Option.fromNullishOr(known.get(id))))) {
-            // Turned off on this iPhone, or ended by the user: over without a notification.
-            if (alert.silentOver !== true && settings[alert.kind].enabled) {
+            // Not notified of its kind, or ended by the user: over without a notification.
+            if (alert.silentOver !== true && notifies(alert.kind, settings)) {
               yield* notify(target, alert, alert.over, undefined)
             }
           }
@@ -340,11 +341,8 @@ export class Alerts extends Context.Service<Alerts, {
           }
         })
 
-      // No iPhone yet: watched as the first one paired will start, so it finds what is going on.
-      const watched = Effect.gen(function*() {
-        const all = yield* targets
-        return all.length === 0 ? yield* homeSettings : watchedSettings(all.map(({ settings }) => settings))
-      })
+      // Every kind, iPhones or not: every alert shows in the app, whoever is notified of it.
+      const watched = Effect.succeed(watchedSettings)
 
       const apply = (state: AlertState) =>
         // Kept even while no iPhone wants its kind: an iPhone paired or turning it on later sees it.
@@ -378,7 +376,7 @@ export class Alerts extends Context.Service<Alerts, {
             const home = yield* link.home
             return {
               items,
-              enabled: enabledKinds(settings),
+              enabled: alertKinds,
               ...(Option.isSome(home) ? { services: [...home.value.services] } : {})
             }
           }),

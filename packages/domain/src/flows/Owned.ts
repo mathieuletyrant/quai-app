@@ -13,6 +13,15 @@ export const ownerOf = (ownedId: string): { readonly deviceId: DeviceId; readonl
   return colon <= 0 ? null : { deviceId: ownedId.slice(0, colon) as DeviceId, flowId: ownedId.slice(colon + 1) }
 }
 
+/**
+ * Whether an activity run by this engine id is this iPhone's: its own flow's, or one of no
+ * iPhone's (run before any was paired), which any iPhone may see and act on.
+ */
+export const isOwnedBy = (flowId: string, deviceId: string): boolean => {
+  const owner = ownerOf(flowId)
+  return owner === null || owner.deviceId === deviceId
+}
+
 /** A flow's id as its iPhone knows it: in its Live Activities, its notifications, the journal. */
 export const ownId = (flow: Pick<Flow, "id">) => ownerOf(flow.id)?.flowId ?? flow.id
 

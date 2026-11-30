@@ -18,15 +18,18 @@ notified](#to-fix-notified).
 | Disk low | each media disk (the disks holding Radarr's and Sonarr's root folders, `/api/v3/diskspace` and `/api/v3/rootfolder`), every 10 minutes | under N % free | N + 2 % free, so it doesn't flap | N, 10 by default |
 | *arr health | Radarr's and Sonarr's `/api/v3/health`, Prowlarr's `/api/v1/health` (with two of them or more, their `/indexerstatus` and `/indexer` too), every 5 minutes | a check at the level or above appears | the check is gone | warnings and errors, or errors only (default) |
 
-Each iPhone sets its own, in the app (Settings → Alerts): each kind on or off, and its setting. Two
-iPhones can differ: Radarr down for 5 minutes is an alert on one, after 15 on the other. Each is on
-by default, at the defaults above; an iPhone that never saved its own starts from the home's settings
-of before alerts were per iPhone (the console's old Alerts page, `alerts/settings`), with the kinds it
-had muted (`mutedAlerts`) off. A kind turned off on an iPhone ends its alerts there without a
-notification. A kind no iPhone wants is not read, but the disk's: the media disks are still read
-every hour, for the disk readings. With no iPhone paired yet, what is watched follows the home's
-settings from before alerts were per iPhone (`alerts/settings`), else the defaults, so the first one
-finds what is going on.
+Each iPhone sets its own, in the app (Settings → Alerts), in two parts that don't mean the same:
+
+- **Notify me when**: for each kind, whether this iPhone is notified (`enabled`). Off, it gets no
+  notification, but the alert still shows in its app: the Home's count, the Alerts screen.
+- **When it's an alert**: the thresholds above. They decide what is an alert on this iPhone, for
+  what it sees and for what notifies it. Two iPhones can differ: Radarr down for 5 minutes is an
+  alert on one, after 15 on the other.
+
+Each kind notifies by default, at the defaults above; an iPhone that never saved its own starts from
+the home's settings of before alerts were per iPhone (the console's old Alerts page,
+`alerts/settings`), with the kinds it had muted (`mutedAlerts`) not notified. Every kind is watched,
+whoever is notified of it, since every alert shows in the app.
 
 ## How it works
 
@@ -86,9 +89,9 @@ finds what is going on.
     5xx or no answer keeps what was read. With one *arr reached, it has its own alert.
 - An iPhone's settings live in its preferences (`alerts`, `GET`/`PUT /api/devices/me/preferences`,
   answered with the settings as they stand even before it saved its own); saving them decides again
-  at once. `GET /api/alerts` gives the asking iPhone its alerts going on and the kinds it turned on,
-  for the Home's alerts count and the Alerts screen it opens; the Storage screen's low disk follows
-  its disk setting too. The Services tile's "not answering since" is the condition's, whatever any
+  at once. `GET /api/alerts` gives the asking iPhone its alerts going on by its thresholds, notified
+  or not, for the Home's alerts count and the Alerts screen it opens (`enabled`: every kind, all
+  watched); the Storage screen's low disk follows its disk threshold too. The Services tile's "not answering since" is the condition's, whatever any
   iPhone's minutes.
 
 ## To fix, notified

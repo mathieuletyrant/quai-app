@@ -118,7 +118,8 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
           yield* alerts.decide
           return saved
         }))
-      .handle("action", ({ payload }) => actions.run(payload.key, payload.action))
+      .handle("action", ({ payload }) =>
+        Effect.flatMap(CurrentDevice, (device) => actions.run(device.id, payload.key, payload.action)))
       // This iPhone's activities: those of its own flows.
       .handle("activities", () =>
         Effect.gen(function*() {
@@ -127,7 +128,9 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
           const { activities: running } = yield* activities.snapshot
           return [...running.values()].flatMap((activity) => {
             const flow = flows.get(activity.flowId)
-            if (flow === undefined || ownerOf(flow.id)?.deviceId !== device.id) return []
+            if (flow === undefined || ownerOf(flow.id)?.deviceId !== device.id) {
+              return []
+            }
             const content = contentFor(flow, activity)
             return content === null ? [] : [{ attributes: attributesFor(flow, activity), content }]
           })

@@ -55,7 +55,7 @@ export type ActiveAlert = typeof ActiveAlert.Type
 export const ActiveAlerts = Schema.Struct({
   /** Oldest first. */
   items: Schema.Array(ActiveAlert),
-  /** The alerts this iPhone turned on: the app says "all good" only for what is watched. */
+  /** The kinds watched: every one, since every alert shows in the app (notified or not). */
   enabled: Schema.Array(AlertKind),
   /**
    * The services Quai Home reaches: the app offers only the notifications that can happen. Absent
