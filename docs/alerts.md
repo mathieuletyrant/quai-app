@@ -72,4 +72,4 @@ every hour, for the disk readings.
 - A planned deletion is worked out again every minute from the candidates last read, even when
   Reclaimerr answers the same: a title let go in Quai ends its alert, and the days count down.
 - Settings live in `alerts/settings` at home. `GET /api/alerts` gives the app the alerts going on
-  and the kinds turned on, for the Home's Alerts tile.
+  and the kinds turned on, for the Home's alerts count and the Alerts screen it opens.

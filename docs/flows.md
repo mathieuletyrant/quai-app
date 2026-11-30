@@ -145,7 +145,7 @@ safety net for a notification missed while Quai Home was down. A request that le
 list is read once (`GET /api/v1/request/{id}`) to tell approved from declined. The webhook settings
 are Quai Home's own write, like the Radarr and Sonarr webhooks.
 
-The app's Home tab shows a Requests tile (count, first posters) opening a Requests screen with
+The app's Home tab counts the requests under its title ("2 requests"), opening a Requests screen with
 Approve and Decline (Decline asks first). It reads `GET /api/requests` when shown: titles and posters come from Seerr's
 `/api/v1/movie/{tmdbId}` and `/api/v1/tv/{tmdbId}`, kept in memory only.
 

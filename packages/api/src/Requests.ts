@@ -142,7 +142,7 @@ export type SeerrUsers = typeof SeerrUsers.Type
 const id = { id: Schema.String }
 
 /**
- * Seerr for the app: the requests waiting for approval (the Requests tile and screen), and the
+ * Seerr for the app: the requests waiting for approval (the Home's requests count and the Requests screen), and the
  * search that requests a title.
  */
 export class RequestsGroup extends HttpApiGroup.make("requests")
