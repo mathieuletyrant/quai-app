@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import type { DeviceId } from "@quai/api"
 import { ActionRunner } from "@quai/domain/flows/ActionRunner.ts"
 import { Activities } from "@quai/domain/flows/Activities.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
@@ -7,6 +8,9 @@ import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Effect, Layer } from "effect"
 import { testLink } from "../fakeHome.ts"
 import { download, engineWith, ev, fixedFlows, playback } from "./helpers.ts"
+
+/** An iPhone: the flows here are no iPhone's, which any iPhone may act on. */
+const anyIphone = "iphone-1" as DeviceId
 
 describe("Live Activity buttons", () => {
   const ran: Array<string> = []
@@ -37,7 +41,7 @@ describe("Live Activity buttons", () => {
   it.effect("goes to the integration of the action's service, then refreshes that service", () =>
     Effect.gen(function*() {
       yield* (yield* Activities).handle({ type: "playback.started", subject: tv })
-      yield* (yield* ActionRunner).run("playback|playback:s1:i1", "playback.playPause")
+      yield* (yield* ActionRunner).run(anyIphone, "playback|playback:s1:i1", "playback.playPause")
       expect(ran).toEqual(["playPause playback:s1:i1"])
       expect(refreshed).toEqual(["jellyfin"])
     }).pipe(Effect.provide(layer)))
@@ -48,8 +52,44 @@ describe("Live Activity buttons", () => {
       yield* engine.handle(ev.added())
       yield* engine.handle({ type: "playback.started", subject: tv })
       const runner = yield* ActionRunner
-      expect((yield* Effect.flip(runner.run("download|movie:tmdb:1", "playback.stop")))._tag).toBe("InvalidAction")
-      expect((yield* Effect.flip(runner.run("playback|playback:s1:i1", "playback.stop")))._tag).toBe("InvalidAction")
-      expect((yield* Effect.flip(runner.run("nope", "playback.stop")))._tag).toBe("NotFound")
+      expect((yield* Effect.flip(runner.run(anyIphone, "download|movie:tmdb:1", "playback.stop")))._tag).toBe(
+        "InvalidAction"
+      )
+      expect((yield* Effect.flip(runner.run(anyIphone, "playback|playback:s1:i1", "playback.stop")))._tag).toBe(
+        "InvalidAction"
+      )
+      expect((yield* Effect.flip(runner.run(anyIphone, "nope", "playback.stop")))._tag).toBe("NotFound")
     }).pipe(Effect.provide(layer)))
+
+  describe("an iPhone's own activities", () => {
+    const mine = { ...playback, id: "iphone-a:playback" }
+    const ownedLayer = ActionRunner.layer.pipe(
+      Layer.provideMerge(engineWith([mine])),
+      Layer.provide([
+        fixedFlows([mine]),
+        Layer.succeed(Integrations, [jellyfin]),
+        Journal.layer.pipe(Layer.provide(testLink)),
+        Layer.succeed(Hub, {
+          apply: () => Effect.void,
+          beat: Effect.void,
+          sync: Effect.void,
+          handle: () => Effect.void,
+          refresh: () => Effect.void
+        })
+      ])
+    )
+
+    it.effect("its buttons run for it; another iPhone's press finds nothing", () =>
+      Effect.gen(function*() {
+        ran.length = 0
+        yield* (yield* Activities).handle({ type: "playback.started", subject: tv })
+        const runner = yield* ActionRunner
+        const key = "iphone-a:playback|playback:s1:i1"
+        const other = yield* Effect.flip(runner.run("iphone-b" as DeviceId, key, "playback.playPause"))
+        expect(other._tag).toBe("NotFound")
+        expect(ran).toEqual([])
+        yield* runner.run("iphone-a" as DeviceId, key, "playback.playPause")
+        expect(ran).toEqual(["playPause playback:s1:i1"])
+      }).pipe(Effect.provide(ownedLayer)))
+  })
 })

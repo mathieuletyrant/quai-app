@@ -114,7 +114,7 @@ describe("search and request routes", () => {
     Effect.gen(function*() {
       const { api, devices, posts } = yield* setUp({ services, answer: seerrAnswers() })
       expect(yield* api.create({ payload: { kind: "movie", tmdbId: 841 } })).toEqual({ status: "approved" })
-      yield* devices.savePreferences({ payload: { flows: {}, seerrUserId: 2 } })
+      yield* devices.savePreferences({ payload: { seerrUserId: 2 } })
       yield* api.create({ payload: { kind: "movie", tmdbId: 841 } })
       expect(posts().map((call) => [call.path, call.body])).toEqual([
         ["/api/v1/request", { mediaType: "movie", mediaId: 841 }],

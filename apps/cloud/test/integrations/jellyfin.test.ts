@@ -102,9 +102,14 @@ describe("Jellyfin devices a playback flow can follow", () => {
     })
   })
 
-  it("only the flow's filter, in its order, a name Jellyfin doesn't know included", () => {
+  it("the flow's filter first, in its order, a name Jellyfin doesn't know included; then the others to add", () => {
     expect(followedDevices(withFilter(["Chrome", "Chambre TV"]), known)).toEqual({
-      devices: [{ name: "Chrome", lastUser: "Admin" }, { name: "Chambre TV" }]
+      devices: [
+        { name: "Chrome", lastUser: "Admin" },
+        { name: "Chambre TV" },
+        { name: "iPad de Tania", lastUser: "Guest" },
+        { name: "Salon TV", lastUser: "Admin" }
+      ]
     })
   })
 

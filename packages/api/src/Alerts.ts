@@ -1,6 +1,6 @@
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
-import { AlertKind } from "./Activity.ts"
+import { AlertKind, AlertSettings } from "./Activity.ts"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
 import { Service } from "./Service.ts"
 
@@ -55,7 +55,7 @@ export type ActiveAlert = typeof ActiveAlert.Type
 export const ActiveAlerts = Schema.Struct({
   /** Oldest first. */
   items: Schema.Array(ActiveAlert),
-  /** The alerts this iPhone turned on: the app says "all good" only for what is watched. */
+  /** The kinds the home watches (`AlertSettings`). */
   enabled: Schema.Array(AlertKind),
   /**
    * The services Quai Home reaches: the app offers only the notifications that can happen. Absent
@@ -65,10 +65,15 @@ export const ActiveAlerts = Schema.Struct({
 }).annotate({ identifier: "ActiveAlerts" })
 export type ActiveAlerts = typeof ActiveAlerts.Type
 
-/** The app's Home: the alerts still going, for the iPhone that asks. */
+/** The app's Home: the alerts still going, the same on every iPhone; and the home's alert settings. */
 export class AlertsGroup extends HttpApiGroup.make("alerts")
   .add(
     HttpApiEndpoint.get("active", "/alerts", { success: ActiveAlerts }).annotate(OpenApi.Identifier, "listAlerts"),
+    HttpApiEndpoint.get("settings", "/alerts/settings", { success: AlertSettings })
+      .annotate(OpenApi.Identifier, "getAlertSettings"),
+    // For every iPhone: a kind turned off ends its alerts without a notification.
+    HttpApiEndpoint.put("saveSettings", "/alerts/settings", { payload: AlertSettings, success: AlertSettings })
+      .annotate(OpenApi.Identifier, "saveAlertSettings"),
     // Not found: the alert is over, or doesn't offer it.
     HttpApiEndpoint.post("testAgain", "/alerts/:id/test-again", {
       params: { id: Schema.String },

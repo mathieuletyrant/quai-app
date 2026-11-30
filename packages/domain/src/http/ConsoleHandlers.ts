@@ -1,6 +1,7 @@
 import { QuaiApi } from "@quai/api"
 import { DateTime, Effect, Option, Redacted } from "effect"
 import { HttpApiBuilder, HttpApiError } from "effect/http-api"
+import { FlowStore } from "../flows/FlowStore.ts"
 import { Devices } from "../home/Devices.ts"
 import { type AccessHeader, PublicAccess } from "../PublicAccess.ts"
 
@@ -25,6 +26,7 @@ export const pairingLink = (
 export const ConsoleHandlers = HttpApiBuilder.group(QuaiApi, "console", (handlers) =>
   Effect.gen(function*() {
     const devices = yield* Devices
+    const flows = yield* FlowStore
     // The address from outside (behind a reverse proxy, say), on top of the one the console uses.
     const publicAccess = yield* PublicAccess
     return handlers
@@ -50,7 +52,10 @@ export const ConsoleHandlers = HttpApiBuilder.group(QuaiApi, "console", (handler
             pairedAt: DateTime.makeUnsafe(device.pairedAt),
             ...(device.lastSeenAt === null ? {} : { lastSeenAt: DateTime.makeUnsafe(device.lastSeenAt) })
           }))))
+      // Its flows go with it.
       .handle("removeDevice", ({ params }) =>
-        Effect.flatMap(devices.remove(params.id), (removed) =>
-          removed ? Effect.void : Effect.fail(new HttpApiError.NotFound())))
+        Effect.gen(function*() {
+          if (!(yield* devices.remove(params.id))) return yield* new HttpApiError.NotFound()
+          yield* flows.forget(params.id)
+        }))
   }))

@@ -11,13 +11,12 @@ import {
   ActionType,
   ActivityAttributes,
   ActivityContent,
-  ActivityStep,
+  AlertKind,
   AlertSettings,
   CatalogAction,
   CatalogEvent,
   FixKind,
   Flow,
-  FlowSubject,
   GoneKind
 } from "./Activity.ts"
 
@@ -121,18 +120,6 @@ export const ShownActivities = Schema.Struct({
   keys: Schema.Array(Schema.String)
 }).annotate({ identifier: "ShownActivities" })
 
-/** One flow on one iPhone: on or off, the steps it hides (never the last), the Jellyfin devices it follows. */
-export const FlowPreference = Schema.Struct({
-  enabled: Schema.Boolean,
-  hiddenSteps: Schema.Array(Schema.String),
-  /**
-   * Playback flows: the Jellyfin devices, by name, whose playbacks this iPhone shows, among those
-   * the flow follows. Absent: every one of them.
-   */
-  devices: Schema.optionalKey(Schema.Array(Schema.String))
-}).annotate({ identifier: "FlowPreference" })
-export type FlowPreference = typeof FlowPreference.Type
-
 /**
  * The Home tab's tiles as this iPhone set them (GLOSSARY: Home tiles), by name: `toFix`, `requests`,
  * `upcoming`, `alerts`, `recentlyAdded`, `wanted`, `storage`, `services`. Names, not a closed list: an app that
@@ -145,17 +132,22 @@ export const HomeTiles = Schema.Struct({
 }).annotate({ identifier: "HomeTiles" })
 export type HomeTiles = typeof HomeTiles.Type
 
-/** What this iPhone wants to receive, per flow id. A flow left out: on, every step. */
+/** What this iPhone set for itself. Its flows are its own documents (`FlowsGroup`), not preferences. */
 export const DevicePreferences = Schema.Struct({
-  flows: Schema.Record(Schema.String, FlowPreference),
   /**
-   * The alerts this iPhone wants, and their thresholds. Absent: as the home was set before alerts
-   * were per iPhone (its console's settings, the muted kinds off), else the defaults.
+   * The kinds of alert this iPhone is notified of, when one starts and when it's over. Absent: as
+   * it chose before (`alerts`, else every kind but those in `mutedAlerts`). An alert it isn't
+   * notified of still shows on its Home: what is an alert is the home's (`AlertSettings`).
+   */
+  notifiedAlerts: Schema.optionalKey(Schema.Array(AlertKind)),
+  /**
+   * Its alert settings while they were per iPhone (app 3.8): read only, for `notifiedAlerts` (each
+   * kind's `enabled`). Answered with the home's thresholds and this iPhone's notifications, for that app.
    */
   alerts: Schema.optionalKey(AlertSettings),
   /**
-   * Alerts this iPhone muted before it had its own settings: read once, to make `alerts`. Kinds as
-   * they were then: those no longer an alert's (`plannedDeletion`) are ignored.
+   * Alerts this iPhone muted before it had its own settings: read only, for `notifiedAlerts`. Kinds
+   * as they were then: those no longer an alert's (`plannedDeletion`) are ignored.
    */
   mutedAlerts: Schema.optionalKey(Schema.Array(Schema.String)),
   /** What this iPhone wants notified once gone. Absent: nothing, Gone is off until turned on. */
@@ -181,23 +173,16 @@ export const JellyfinDevice = Schema.Struct({
 }).annotate({ identifier: "JellyfinDevice" })
 export type JellyfinDevice = typeof JellyfinDevice.Type
 
-/** A flow as the iPhone lists it in its settings. */
-export const FlowSummary = Schema.Struct({
-  id: Schema.String,
-  name: Schema.String,
-  enabled: Schema.Boolean,
-  /** What its activities follow: the app's Home groups them by it. */
-  subject: FlowSubject,
-  color: Schema.String,
-  icon: Schema.String,
-  steps: Schema.Array(ActivityStep),
-  /**
-   * Playback flows: the Jellyfin devices it can follow, most recently used first, for an iPhone to
-   * choose from. Its filter's devices when it has some, else every device Jellyfin knows. Absent
-   * when Jellyfin couldn't be read.
-   */
+/**
+ * One of this iPhone's flows, as its settings list and edit it. A playback flow also says which
+ * Jellyfin devices it can follow, most recently used first: those of its filter, then every one
+ * Jellyfin knows. Absent when Jellyfin couldn't be read.
+ */
+export const IphoneFlow = Schema.Struct({
+  ...Flow.fields,
   devices: Schema.optionalKey(Schema.Array(JellyfinDevice))
-}).annotate({ identifier: "FlowSummary" })
+}).annotate({ identifier: "IphoneFlow" })
+export type IphoneFlow = typeof IphoneFlow.Type
 
 /** A button pressed on a Live Activity. */
 export const ActivityAction = Schema.Struct({
@@ -268,11 +253,6 @@ export class DevicesGroup extends HttpApiGroup.make("devices")
       success: DevicePreferences
     })
       .annotate(OpenApi.Identifier, "savePreferences")
-      .middleware(DeviceAuth)
-  )
-  .add(
-    HttpApiEndpoint.get("flows", "/flows", { success: Schema.Array(FlowSummary) })
-      .annotate(OpenApi.Identifier, "listFlows")
       .middleware(DeviceAuth)
   )
   .add(
@@ -389,15 +369,17 @@ export class InvalidFlow extends Schema.TaggedError<InvalidFlow>()("InvalidFlow"
   message: Schema.String
 }, { httpApiStatus: 400 }) {}
 
-/** Which paired iPhones a flow's test plays on. */
-export const TestFlow = Schema.Struct({
-  deviceIds: Schema.Array(DeviceId).check(Schema.isMinLength(1))
-}).annotate({ identifier: "TestFlow" })
-
-/** Flows, from the console's Flows page. */
+/**
+ * This iPhone's flows (GLOSSARY: Flow), edited in the app: the list, the catalog to build them
+ * from, and saving, deleting, resetting and testing one. Each iPhone has its own, kept by Quai Home
+ * and run for it alone: another iPhone's flow is not found.
+ */
 export class FlowsGroup extends HttpApiGroup.make("flows")
   .add(
-    HttpApiEndpoint.get("list", "/flows", { success: Schema.Array(Flow) }).annotate(OpenApi.Identifier, "listAllFlows")
+    HttpApiEndpoint.get("list", "/flows", { success: Schema.Array(IphoneFlow) }).annotate(
+      OpenApi.Identifier,
+      "listFlows"
+    )
   )
   .add(
     HttpApiEndpoint.get("catalog", "/flows/catalog", { success: Schema.Array(CatalogEvent) }).annotate(
@@ -426,6 +408,7 @@ export class FlowsGroup extends HttpApiGroup.make("flows")
       .annotate(OpenApi.Identifier, "removeFlow")
   )
   .add(
+    /** A built-in flow back as shipped, also one this iPhone deleted. */
     HttpApiEndpoint.post("reset", "/flows/:id/reset", {
       params: { id: Schema.String },
       success: Flow,
@@ -434,13 +417,14 @@ export class FlowsGroup extends HttpApiGroup.make("flows")
       .annotate(OpenApi.Identifier, "resetFlow")
   )
   .add(
+    /** Plays the flow's steps on the iPhone that asks: one of its own flows. */
     HttpApiEndpoint.post("test", "/flows/:id/test", {
       params: { id: Schema.String },
-      payload: TestFlow,
       error: HttpApiError.NotFound
     })
       .annotate(OpenApi.Identifier, "testFlow")
   )
+  .middleware(DeviceAuth)
   .middleware(HomeRequired)
-  .prefix("/console-api")
+  .prefix("/api")
 {}

@@ -254,7 +254,7 @@ describe("the Storage screen's disks", () => {
   const disk = { id: "d1", name: "Movies", holds: ["movies" as const], freeBytes: 50, totalBytes: 1000 }
   const settings = (enabled: boolean) => ({ diskLow: { enabled, belowPercent: 10 } })
 
-  it("low under the alert's threshold, only while the alert is on", () => {
+  it("low under the home's threshold, only while the home watches it", () => {
     expect(isLow(disk, settings(true))).toBe(true)
     expect(isLow(disk, settings(false))).toBe(false)
     expect(isLow({ ...disk, freeBytes: 100 }, settings(true))).toBe(false)
@@ -406,7 +406,7 @@ describe("GET /api/storage", () => {
       expect(storage.disks.map((disk) => disk.id)).toEqual(["d2000000000000", "d4000000000000"])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("the disks are read every hour while the disk low alert is off", () =>
+  it.effect("the disks are read every hour while the home doesn't watch disk low", () =>
     Effect.gen(function*() {
       const { home } = yield* phoneOn({ answer: routes })
       const documents = yield* HomeDocuments

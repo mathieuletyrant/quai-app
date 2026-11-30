@@ -1,4 +1,4 @@
-import { QuaiApi } from "@quai/api"
+import { CurrentDevice, QuaiApi } from "@quai/api"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { Library } from "../library/Library.ts"
@@ -6,5 +6,5 @@ import { Library } from "../library/Library.ts"
 export const LibraryHandlers = HttpApiBuilder.group(QuaiApi, "library", (handlers) =>
   Effect.gen(function*() {
     const library = yield* Library
-    return handlers.handle("library", () => library.list)
+    return handlers.handle("library", () => Effect.flatMap(CurrentDevice, (device) => library.list(device.id)))
   }))

@@ -235,8 +235,9 @@ export const CatalogEvent = Schema.Struct({
 export type CatalogEvent = typeof CatalogEvent.Type
 
 /**
- * Which alerts one iPhone wants, and their thresholds: set in the app (Settings → Alerts), kept in
- * the iPhone's preferences. Quai Home watches once and decides for each iPhone.
+ * The home's alerts, set in the app (Settings → Alerts → This home), the same for every iPhone: for
+ * each kind whether Quai watches it (`enabled`), and its threshold, which decide what is an alert.
+ * Which of them an iPhone is notified of is its own (`DevicePreferences.notifiedAlerts`).
  */
 export const AlertSettings = Schema.Struct({
   serviceDown: Schema.Struct({

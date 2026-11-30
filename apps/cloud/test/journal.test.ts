@@ -8,6 +8,7 @@ import {
   journalId,
   QuaiApi
 } from "@quai/api"
+import { ownedFlowId } from "@quai/domain/flows/Owned.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
 import { Integrations } from "@quai/domain/integrations/Integration.ts"
@@ -227,7 +228,7 @@ describe("what the Cloud logs", () => {
 
         yield* home.webhook("radarr", { nope: true })
         yield* home.webhook("radarr", fixture("radarr/movie-added.json"))
-        yield* devices.setActivityToken(paired[0]!, "download|movie:tmdb:693134", "act")
+        yield* devices.setActivityToken(paired[0]!, `${ownedFlowId(paired[0]!, "download")}|movie:tmdb:693134`, "act")
         yield* TestClock.adjust("3 minutes")
         yield* home.webhook("radarr", fixture("radarr/grab.json"))
         // The same grab again (a retried webhook) says nothing new.
@@ -244,19 +245,28 @@ describe("what the Cloud logs", () => {
         yield* TestClock.adjust("10 seconds")
 
         const lines = (yield* journal.since(undefined)).entries
-        expect(texts(lines)).toEqual([
-          "info home Quai Home linked (Radarr, qBittorrent, Jellyfin)",
-          "warn radarr Radarr sent a webhook Quai can't read",
-          "info radarr Dune: Part Two added to Radarr",
-          "warn apple Apple refused the push to Julie's iPhone: Unregistered (its token is gone: dropped)",
-          "info cloud Download: Dune: Part Two started, “Searching” · pushed to 1 iPhone",
-          "info radarr Radarr grabbed a release of Dune: Part Two",
-          "info cloud Download: Dune: Part Two is now “Downloading” · pushed to 1 iPhone",
-          "warn home Quai Home went offline: nothing can be read or pushed until it's back"
-        ])
+        // Each iPhone's flow is its own activity, journaled on its own line: Julie's, its token
+        // dropped, reaches no iPhone. The two iPhones' lines of a step come in either order.
+        const text = texts(lines)
+        expect([...text.slice(0, 3), ...text.slice(3, 6).sort(), text[6], ...text.slice(7, 9).sort(), ...text.slice(9)])
+          .toEqual([
+            "info home Quai Home linked (Radarr, qBittorrent, Jellyfin)",
+            "warn radarr Radarr sent a webhook Quai can't read",
+            "info radarr Dune: Part Two added to Radarr",
+            "info cloud Download: Dune: Part Two started, “Searching” · no iPhone to push to",
+            "info cloud Download: Dune: Part Two started, “Searching” · pushed to 1 iPhone",
+            "warn apple Apple refused the push to Julie's iPhone: Unregistered (its token is gone: dropped)",
+            "info radarr Radarr grabbed a release of Dune: Part Two",
+            "info cloud Download: Dune: Part Two is now “Downloading” · no iPhone to push to",
+            "info cloud Download: Dune: Part Two is now “Downloading” · pushed to 1 iPhone",
+            "warn home Quai Home went offline: nothing can be read or pushed until it's back"
+          ])
         const added = lines[2]!
         expect(added).toMatchObject({ kind: "media.added", subject: "movie:tmdb:693134", title: "Dune: Part Two" })
-        expect(lines[3]).toMatchObject({ kind: "push.refused", deviceName: "Julie's iPhone", flowId: "download" })
+        expect(lines.find((line) => line.kind === "push.refused")).toMatchObject({
+          deviceName: "Julie's iPhone",
+          flowId: "download"
+        })
         // Never a token.
         expect(JSON.stringify(lines)).not.toMatch(/dead-julie|"pts"/)
 

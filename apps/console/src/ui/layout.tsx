@@ -110,35 +110,6 @@ export function Code({ children }: { children: ReactNode }) {
   return <code className="rounded-md bg-white/6 px-1.5 py-0.5 font-mono text-caption text-text-2">{children}</code>
 }
 
-/** A builder's work area, on a faint dot grid, next to its inspector. */
-export function Workspace({ canvas, inspector }: { canvas: ReactNode; inspector: ReactNode }) {
-  return (
-    <div className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_400px]">
-      <div className="min-w-0 bg-canvas bg-dots px-4 py-8 md:px-10 md:py-10">
-        {canvas}
-      </div>
-      <aside className="flex flex-col border-t border-line bg-panel lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)] lg:overflow-y-auto lg:border-t-0 lg:border-l">
-        {inspector}
-      </aside>
-    </div>
-  )
-}
-
-/** One part of an inspector: a heading with its tools, then its controls. */
-export function InspectorSection(
-  { title, actions, children }: { title: ReactNode; actions?: ReactNode; children: ReactNode }
-) {
-  return (
-    <section className="flex flex-col gap-4 border-b border-line px-5 py-5 last:border-b-0">
-      <div className="-my-1 flex min-h-8 items-center gap-1">
-        <h3 className={cx("flex-1", overline)}>{title}</h3>
-        {actions}
-      </div>
-      {children}
-    </section>
-  )
-}
-
 /** A page with nothing but one card in the middle: the sign-in, and the locked console. */
 export function CenteredCard({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (

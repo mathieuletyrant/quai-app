@@ -1,0 +1,83 @@
+import { type AlertKind, type AlertSettings, diskBackAbovePoints } from "@quai/api"
+import { Schema } from "effect"
+
+/**
+ * What the home's threshold is compared with, as a reading found it: since when a service fails,
+ * how much of a media disk is free, at which level an *arr reports a problem. Absent: the condition
+ * is an alert as soon as it is raised.
+ */
+export const Measure = Schema.Union([
+  Schema.TaggedStruct("FailingSince", { since: Schema.Number }),
+  Schema.TaggedStruct("FreePercent", { percent: Schema.Number }),
+  Schema.TaggedStruct("Level", { level: Schema.Literals(["warning", "error"]) })
+])
+export type Measure = typeof Measure.Type
+
+/** A condition as the decision reads it: its kind and what its reading measured. */
+export interface Condition {
+  readonly kind: AlertKind
+  readonly measure?: Measure | undefined
+  readonly detail?: string | undefined
+}
+
+const levelRank = { warning: 0, error: 1 } as const
+
+/** Whether a measured condition reaches the home's threshold; `wasOn`: it was already an alert. */
+const reaches = (measure: Measure, settings: AlertSettings, wasOn: boolean, now: number) => {
+  switch (measure._tag) {
+    case "FailingSince":
+      return now - measure.since >= settings.serviceDown.afterMinutes * 60_000
+    case "FreePercent":
+      // Low under its threshold, and over only once `diskBackAbovePoints` above it: it doesn't flap.
+      return measure.percent < settings.diskLow.belowPercent + (wasOn ? diskBackAbovePoints : 0)
+    case "Level":
+      return levelRank[measure.level] >= levelRank[settings.arrHealth.level]
+  }
+}
+
+/** Whether a condition Quai Home watches is an alert: its kind watched, its threshold reached. */
+export const isAlert = (condition: Condition, settings: AlertSettings, wasOn: boolean, now: number): boolean =>
+  settings[condition.kind].enabled &&
+  (condition.measure === undefined || reaches(condition.measure, settings, wasOn, now))
+
+const minutes = (count: number) => count === 1 ? "1 minute" : `${count} minutes`
+
+/** An alert's text: a service down says the home's minutes. */
+export const detailFor = (condition: Condition, settings: AlertSettings): string | undefined =>
+  condition.measure?._tag === "FailingSince"
+    ? `No answer for ${minutes(settings.serviceDown.afterMinutes)}`
+    : condition.detail
+
+/**
+ * Which alerts start and which are over, the home's settings deciding. `wasOn`: the alerts as they
+ * were; undefined, never decided (before this record was kept), and only what this reading raised
+ * starts (not `going` before it), so nothing already going on is notified again.
+ */
+export const decideAlerts = (
+  conditions: ReadonlyArray<Condition & { readonly id: string }>,
+  settings: AlertSettings,
+  wasOn: ReadonlyArray<string> | undefined,
+  context: { readonly going: ReadonlySet<string>; readonly now: number }
+) => {
+  const before = new Set(wasOn ?? [])
+  const on = conditions.filter((alert) => isAlert(alert, settings, before.has(alert.id), context.now)).map((
+    alert
+  ) => alert.id)
+  const isOn = new Set(on)
+  const started = on.filter((id) => !before.has(id))
+  return {
+    on,
+    started: wasOn === undefined ? started.filter((id) => !context.going.has(id)) : started,
+    over: [...before].filter((id) => !isOn.has(id))
+  }
+}
+
+/**
+ * The settings an app from when alerts were per iPhone (3.8) reads in its preferences: the home's
+ * thresholds, each kind on while this iPhone is notified of it.
+ */
+export const olderAppSettings = (home: AlertSettings, notified: ReadonlyArray<AlertKind>): AlertSettings => ({
+  serviceDown: { ...home.serviceDown, enabled: notified.includes("serviceDown") },
+  diskLow: { ...home.diskLow, enabled: notified.includes("diskLow") },
+  arrHealth: { ...home.arrHealth, enabled: notified.includes("arrHealth") }
+})

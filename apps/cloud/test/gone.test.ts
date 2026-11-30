@@ -138,11 +138,11 @@ describe("gone: who wants it", () => {
       expect(yield* devices.goneWanted).toEqual([])
       expect(yield* devices.goneRecipients("plannedDeletion")).toEqual([])
 
-      yield* devices.setPreferences(mathieu, { flows: {}, gone: ["plannedDeletion"] })
+      yield* devices.setPreferences(mathieu, { gone: ["plannedDeletion"] })
       // No notification token yet: nothing to send to.
       expect(yield* devices.goneWanted).toEqual([])
 
-      yield* devices.setPreferences(julie, { flows: {}, gone: ["seedCleanup", "plannedDeletion"] })
+      yield* devices.setPreferences(julie, { gone: ["seedCleanup", "plannedDeletion"] })
       expect(yield* devices.goneWanted).toEqual(["plannedDeletion", "seedCleanup"])
       expect((yield* devices.goneRecipients("plannedDeletion")).map((recipient) => recipient.name)).toEqual(["Julie"])
       expect(yield* devices.goneRecipients("stuckRemoval")).toEqual([])
@@ -157,7 +157,7 @@ const paired = (name: string, notificationToken: string | undefined, gone?: Read
     if (pairedDevice._tag === "None") return yield* Effect.die("pairing failed")
     const id: DeviceId = pairedDevice.value.deviceId
     if (notificationToken !== undefined) yield* devices.update(id, { notificationToken })
-    if (gone !== undefined) yield* devices.setPreferences(id, { flows: {}, gone })
+    if (gone !== undefined) yield* devices.setPreferences(id, { gone })
     return id
   })
 

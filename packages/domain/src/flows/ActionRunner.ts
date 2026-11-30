@@ -1,4 +1,4 @@
-import { actionCatalog, type ActionType, type HomeOffline, InvalidAction } from "@quai/api"
+import { actionCatalog, type ActionType, type DeviceId, type HomeOffline, InvalidAction } from "@quai/api"
 import { Context, Effect, Layer } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { Hub } from "../integrations/Hub.ts"
@@ -7,14 +7,17 @@ import { sourceOf } from "../journal/describe.ts"
 import { Journal } from "../journal/Journal.ts"
 import { Activities } from "./Activities.ts"
 import { FlowStore } from "./FlowStore.ts"
+import { isOwnedBy, runningFlow } from "./Owned.ts"
 
 /**
- * Runs a button pressed on a Live Activity: checks the activity's current step offers it, hands
+ * Runs a button pressed on a Live Activity of the iPhone that pressed it (another iPhone's activity
+ * is not found): checks the activity's current step offers it, hands
  * it to the service's integration, then has Quai Home read that service again so the new state
  * reaches the iPhone in a second.
  */
 export class ActionRunner extends Context.Service<ActionRunner, {
   readonly run: (
+    deviceId: DeviceId,
     key: string,
     action: ActionType
   ) => Effect.Effect<void, InvalidAction | HttpApiError.NotFound | HomeOffline>
@@ -28,13 +31,13 @@ export class ActionRunner extends Context.Service<ActionRunner, {
       const hub = yield* Hub
       const journal = yield* Journal
       return {
-        run: (key, action) =>
+        run: (deviceId, key, action) =>
           Effect.gen(function*() {
             const activity = (yield* activities.snapshot).activities.get(key)
-            if (activity === undefined || activity.endedAt !== null) {
+            if (activity === undefined || activity.endedAt !== null || !isOwnedBy(activity.flowId, deviceId)) {
               return yield* Effect.fail(new HttpApiError.NotFound())
             }
-            const flow = (yield* flows.all).find((candidate) => candidate.id === activity.flowId)
+            const flow = runningFlow(yield* flows.all, activity.flowId)
             if (!(flow?.steps[activity.stepIndex]?.actions ?? []).includes(action)) {
               return yield* Effect.fail(new InvalidAction({ message: "This activity doesn't offer that button now." }))
             }

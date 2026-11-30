@@ -316,7 +316,7 @@ export const cloud = <E, R>(
     Layer.provideMerge(Layer.mergeAll(Activities.layer, integrations)),
     Layer.provideMerge(Layer.mergeAll(DiskReadings.layer, ShownSpaceBack.layer)),
     Layer.provideMerge(HomeTime.layer),
-    Layer.provideMerge(Layer.mergeAll(Devices.layer, FlowStore.layer)),
+    Layer.provideMerge(FlowStore.layer.pipe(Layer.provideMerge(Devices.layer))),
     Layer.provideMerge(Layer.mergeAll(HomeLink.documents, HomeReads.layer)),
     Layer.provideMerge(Journal.layer),
     Layer.provideMerge(link)

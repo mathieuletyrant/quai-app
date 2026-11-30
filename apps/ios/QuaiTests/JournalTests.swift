@@ -51,7 +51,7 @@ struct AlertTests {
 
     @Test func namesWhatEachNotificationIsAbout() {
         #expect(FixKind.plannedDeletion.services == ["reclaimerr"])
-        #expect(FixKind.plannedDeletion.label == "A deletion is planned")
+        #expect(FixKind.plannedDeletion.label == "Planned deletion")
         #expect(GoneKind.seedCleanup.services == ["cleanuparr"])
     }
 }
@@ -74,23 +74,55 @@ struct NotificationRowsTests {
         #expect(NotificationRows.fixes(home: home).map(\.kind) == [.importBlocked, .stuckRemoval, .noSource, .notMonitored])
     }
 
-    /// Settings' rows for Alerts and Upcoming say how many are on, among those that can happen.
-    @Test func countsWhatIsOnPerPage() {
-        let home = ["radarr", "reclaimerr", "cleanuparr"]
-        let preferences = Components.Schemas.DevicePreferences(
-            flows: .init(additionalProperties: [:]),
-            alerts: Components.Schemas.AlertSettings.standard.turning(.diskLow, on: false),
-            gone: [.stuckRemoval]
-        )
-        #expect(NotificationRows.onCount(.alerts, preferences: preferences, home: home) == 2)
-        #expect(NotificationRows.onCount(.upcoming, preferences: preferences, home: home) == 1)
+    /// Settings' rows for Alerts, To fix and Upcoming say how many notify, among those that can.
+    @Test func countsWhatNotifiesPerPage() {
+        let services = ["radarr", "reclaimerr", "cleanuparr"]
+        let preferences = Components.Schemas.DevicePreferences(notifiedAlerts: [.serviceDown, .arrHealth], gone: [.stuckRemoval])
+        // As arrays: a tuple isn't Equatable, and #expect compares Equatable values.
+        let count = { (page: NotificationPage, preferences: Components.Schemas.DevicePreferences, home: Components.Schemas.AlertSettings?) -> [Int] in
+            let counted = NotificationRows.count(page, preferences: preferences, services: services, home: home)
+            return [counted.on, counted.of]
+        }
+        #expect(count(.alerts, preferences, .standard) == [2, 3])
+        // A kind the home doesn't watch can't notify: out of the count.
+        #expect(count(.alerts, preferences, Components.Schemas.AlertSettings.standard.watching(.arrHealth, false)) == [1, 2])
+        #expect(count(.upcoming, preferences, nil) == [1, 3])
         // Nothing chosen: a planned deletion, an import blocked and a stuck removal.
-        #expect(NotificationRows.onCount(.toFix, preferences: preferences, home: home) == 3)
+        #expect(count(.toFix, preferences, nil) == [3, 5])
         var chosen = preferences
-        chosen.fixes = [.noSource]
-        #expect(NotificationRows.onCount(.toFix, preferences: chosen, home: home) == 1)
-        #expect(SettingsView.onSummary(3) == "3 on")
-        #expect(SettingsView.onSummary(0) == "Off")
+        chosen.fixes = []
+        #expect(count(.toFix, chosen, nil) == [0, 5])
+        // Nothing chosen for alerts: every kind.
+        #expect(count(.alerts, .init(), nil) == [3, 3])
+        #expect(NotificationRows.summary((2, 3)) == "2 of 3")
+        #expect(NotificationRows.summary((0, 5)) == "None")
+    }
+
+    /// This iPhone's alert switch: greyed and off while the home doesn't watch the kind, its
+    /// choice kept for when it does again.
+    @Test func anAlertTheHomeDoesntWatchCantNotify() {
+        let home = Components.Schemas.AlertSettings.standard.watching(.diskLow, false)
+        let wanted: [AlertKind] = [.serviceDown, .diskLow]
+        let notifies = { (kind: AlertKind, home: Components.Schemas.AlertSettings?) -> [Bool] in
+            let state = NotificationRows.notifies(kind, wanted: wanted, home: home)
+            return [state.isOn, state.enabled]
+        }
+        #expect(notifies(.diskLow, home) == [false, false])
+        #expect(notifies(.diskLow, .standard) == [true, true])
+        #expect(notifies(.arrHealth, home) == [false, true])
+        // The home's settings not read yet: as watched.
+        #expect(notifies(.diskLow, nil) == [true, true])
+    }
+
+    @Test func aChoiceKeepsTheKindsOrder() {
+        #expect(NotificationRows.choosing(AlertKind.serviceDown, true, in: [.arrHealth]) == [.serviceDown, .arrHealth])
+        #expect(NotificationRows.choosing(FixKind.importBlocked, false, in: [.plannedDeletion, .importBlocked]) == [.plannedDeletion])
+    }
+
+    @Test func eachKindHasOneName() {
+        #expect(AlertKind.allCases.map(\.label) == ["Service down", "Disk low", "*arr health"])
+        #expect(FixKind.plannedDeletion.label == GoneKind.plannedDeletion.label)
+        #expect(GoneKind.seedCleanup.label == "Seed cleanup")
     }
 
     @Test func offersEverythingWhileTheServicesAreUnknown() {

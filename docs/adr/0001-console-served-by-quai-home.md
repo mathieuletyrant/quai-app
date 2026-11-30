@@ -17,9 +17,9 @@ That left no good place to set the services up:
 - a separate page on Quai Home gives the user **two interfaces** for one product;
 - environment variables only work for whoever is at ease with Docker, and are the only way today.
 
-The console's pages are setup pages (Settings, Services, Flows, iPhones, Journal), used at
+The console's pages are setup pages (Settings, Services, iPhones, Journal), used at
 home: the day-to-day lives in the iOS app. Their data is the home's documents, which Quai Home
-already keeps; their logic (flows, pairing, the journal's live view, testing a flow) runs
+already keeps; their logic (pairing, the journal's live view) runs
 in the Cloud, on its engine and its APNs key.
 
 ## Decision
@@ -49,8 +49,8 @@ runs the Cloud (ours, the user's, or none yet).
 
 - The keys never reach the Cloud, not even encrypted: Quai Home only tells it which services it
   reaches (`Hello`, then `ServicesChanged`).
-- The console works without a Cloud, for the services. The pages that need it (iPhones, flows,
-  alerts, journal) say "Quai Cloud isn't reachable".
+- The console works without a Cloud, for the services. The pages that need it (iPhones,
+  journal) say "Quai Cloud isn't reachable".
 - The console is reachable at home only, or through a tunnel to Quai Home. Fine for setup pages.
 - A console change ships with the `quai-home` image, not the Cloud: the Home updates a little more
   often than the spec hoped. Its data and logic still come from the Cloud.

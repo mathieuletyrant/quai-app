@@ -148,9 +148,9 @@ describe("which fixes are notified", () => {
   })
 
   it("an iPhone that chose nothing hears of what goes away or stays stuck on its own", () => {
-    expect(notifiedFixKinds({ flows: {} })).toEqual(defaultNotifiedFixKinds)
+    expect(notifiedFixKinds({})).toEqual(defaultNotifiedFixKinds)
     expect(defaultNotifiedFixKinds).toEqual(["plannedDeletion", "importBlocked", "stuckRemoval"])
-    expect(notifiedFixKinds({ flows: {}, fixes: [] })).toEqual([])
+    expect(notifiedFixKinds({ fixes: [] })).toEqual([])
   })
 })
 
@@ -184,7 +184,7 @@ describe("the fixes notified, on a home", () => {
       if (paired._tag === "None") return yield* Effect.die("pairing failed")
       const id = paired.value.deviceId as DeviceId
       yield* devices.update(id, { notificationToken: token })
-      if (fixes !== undefined) yield* devices.setPreferences(id, { flows: {}, fixes })
+      if (fixes !== undefined) yield* devices.setPreferences(id, { fixes })
       return id
     })
 
@@ -277,7 +277,7 @@ describe("the fixes notified, on a home", () => {
       yield* notices.check
       expect(sent).toEqual([])
 
-      yield* (yield* Devices).setPreferences(iphone, { flows: {}, fixes: [] })
+      yield* (yield* Devices).setPreferences(iphone, { fixes: [] })
       const before = reads
       yield* TestClock.adjust(checkEveryMs)
       yield* notices.check

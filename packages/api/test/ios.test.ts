@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { readFileSync } from "node:fs"
+import { builtInFlows } from "../src/index.ts"
 import { openApiJson } from "../src/openapi.ts"
 
 /**
@@ -131,6 +132,16 @@ describe("the iPhone's generated client", () => {
       ...[...names].sort().flatMap((name) => wrapped(schemas[name], name))
     ]
     expect(found).toEqual([])
+  })
+})
+
+describe("the iPhone's flows", () => {
+  it("offers back, by kind, the built-in flows Quai ships (FlowEditing.builtIns)", () => {
+    const swift = readFileSync(new URL("../../../apps/ios/Quai/Views/FlowEditing.swift", import.meta.url), "utf8")
+    const listed = [...swift.matchAll(/BuiltIn\(subject: \.(\w+), id: "([^"]+)"\)/g)].map((
+      match
+    ) => [match[2], match[1]])
+    expect(listed).toEqual(builtInFlows.map((flow) => [flow.id, flow.subject]))
   })
 })
 

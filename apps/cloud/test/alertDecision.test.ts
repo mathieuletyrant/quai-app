@@ -1,0 +1,129 @@
+import { describe, expect, it } from "@effect/vitest"
+import { type AlertSettings, defaultAlertSettings } from "@quai/api"
+import { decideAlerts, detailFor, isAlert, olderAppSettings } from "@quai/domain/alerts/Decision.ts"
+import { notifiedAlertKinds } from "@quai/domain/home/Devices.ts"
+
+const minute = 60_000
+const with_ = (changes: Partial<AlertSettings>): AlertSettings => ({ ...defaultAlertSettings, ...changes })
+
+describe("an alert, the home's thresholds deciding", () => {
+  it("a service down: failing for the home's minutes or more", () => {
+    const down = { kind: "serviceDown" as const, measure: { _tag: "FailingSince" as const, since: 0 } }
+    expect(isAlert(down, defaultAlertSettings, false, 5 * minute - 1)).toBe(false)
+    expect(isAlert(down, defaultAlertSettings, false, 5 * minute)).toBe(true)
+    const fifteen = with_({ serviceDown: { enabled: true, afterMinutes: 15 } })
+    expect(isAlert(down, fifteen, false, 10 * minute)).toBe(false)
+    expect(isAlert(down, fifteen, false, 15 * minute)).toBe(true)
+    expect(detailFor(down, fifteen)).toBe("No answer for 15 minutes")
+    expect(detailFor(down, with_({ serviceDown: { enabled: true, afterMinutes: 1 } }))).toBe("No answer for 1 minute")
+  })
+
+  it("a disk: low under its percent, over only 2 points above it", () => {
+    const at = (percent: number) => ({
+      kind: "diskLow" as const,
+      measure: { _tag: "FreePercent" as const, percent },
+      detail: `${percent}%`
+    })
+    expect(isAlert(at(9.9), defaultAlertSettings, false, 0)).toBe(true)
+    expect(isAlert(at(10), defaultAlertSettings, false, 0)).toBe(false)
+    // Already low: it stays until 12.
+    expect(isAlert(at(11.9), defaultAlertSettings, true, 0)).toBe(true)
+    expect(isAlert(at(12), defaultAlertSettings, true, 0)).toBe(false)
+    expect(isAlert(at(15), with_({ diskLow: { enabled: true, belowPercent: 20 } }), false, 0)).toBe(true)
+    expect(detailFor(at(9), defaultAlertSettings)).toBe("9%")
+  })
+
+  it("an *arr's problem: at its level or above", () => {
+    const at = (level: "warning" | "error") => ({
+      kind: "arrHealth" as const,
+      measure: { _tag: "Level" as const, level }
+    })
+    expect(isAlert(at("warning"), defaultAlertSettings, false, 0)).toBe(false)
+    expect(isAlert(at("error"), defaultAlertSettings, false, 0)).toBe(true)
+    const warnings = with_({ arrHealth: { enabled: true, level: "warning" } })
+    expect(isAlert(at("warning"), warnings, false, 0)).toBe(true)
+    expect(isAlert(at("error"), warnings, false, 0)).toBe(true)
+  })
+
+  it("nothing measured: an alert at once; a kind the home doesn't watch: never one", () => {
+    expect(isAlert({ kind: "arrHealth" }, defaultAlertSettings, false, 0)).toBe(true)
+    const off = with_({
+      arrHealth: { enabled: false, level: "error" },
+      serviceDown: { enabled: false, afterMinutes: 5 }
+    })
+    expect(isAlert({ kind: "arrHealth" }, off, false, 0)).toBe(false)
+    expect(isAlert({ kind: "serviceDown", measure: { _tag: "FailingSince", since: 0 } }, off, true, 60 * minute))
+      .toBe(false)
+  })
+})
+
+describe("what starts and what is over", () => {
+  const error = {
+    id: "arrHealth:radarr:A",
+    kind: "arrHealth" as const,
+    measure: { _tag: "Level" as const, level: "error" as const }
+  }
+  const warning = {
+    id: "arrHealth:radarr:B",
+    kind: "arrHealth" as const,
+    measure: { _tag: "Level" as const, level: "warning" as const }
+  }
+  const context = { going: new Set<string>(), now: 0 }
+
+  it("what reaches the threshold starts, what no longer does is over, the rest stays", () => {
+    expect(decideAlerts([error, warning], defaultAlertSettings, [], context)).toEqual({
+      on: [error.id],
+      started: [error.id],
+      over: []
+    })
+    expect(decideAlerts([error], defaultAlertSettings, [error.id], context)).toEqual({
+      on: [error.id],
+      started: [],
+      over: []
+    })
+    expect(decideAlerts([warning], defaultAlertSettings, [error.id], context)).toEqual({
+      on: [],
+      started: [],
+      over: [error.id]
+    })
+  })
+
+  it("never decided: only what this reading raised starts, not what was already going on", () => {
+    const going = { going: new Set([error.id]), now: 0 }
+    const warnings = with_({ arrHealth: { enabled: true, level: "warning" } })
+    expect(decideAlerts([error, warning], warnings, undefined, going)).toEqual({
+      on: [error.id, warning.id],
+      started: [warning.id],
+      over: []
+    })
+  })
+})
+
+describe("an iPhone's notifications", () => {
+  it("its choice once made", () => {
+    expect(notifiedAlertKinds({ notifiedAlerts: ["diskLow"], mutedAlerts: ["diskLow"] })).toEqual(["diskLow"])
+    expect(notifiedAlertKinds({ notifiedAlerts: [] })).toEqual([])
+  })
+
+  it("before: each kind it had on while alerts were per iPhone", () => {
+    const own = with_({ serviceDown: { enabled: false, afterMinutes: 30 } })
+    expect(notifiedAlertKinds({ alerts: own, mutedAlerts: ["diskLow"] })).toEqual(["diskLow", "arrHealth"])
+  })
+
+  it("before that: every kind but those it muted; a kind no longer an alert's is ignored", () => {
+    expect(notifiedAlertKinds({})).toEqual(["serviceDown", "diskLow", "arrHealth"])
+    expect(notifiedAlertKinds({ mutedAlerts: ["diskLow", "plannedDeletion", "deletionPlanned"] })).toEqual([
+      "serviceDown",
+      "arrHealth"
+    ])
+  })
+
+  it("the app of when alerts were per iPhone reads the home's thresholds, its kinds on as notified", () => {
+    const home = with_({ diskLow: { enabled: false, belowPercent: 7 } })
+    expect(olderAppSettings(home, ["diskLow"])).toEqual({
+      serviceDown: { enabled: false, afterMinutes: 5 },
+      diskLow: { enabled: true, belowPercent: 7 },
+      arrHealth: { enabled: false, level: "error" }
+    })
+  })
+})

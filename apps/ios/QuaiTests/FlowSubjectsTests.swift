@@ -5,14 +5,14 @@ import Testing
 @MainActor
 struct FlowSubjectsTests {
     private let requestActivity = ##"{"attributes":{"key":"requests|request:1","flowId":"requests","title":"Send Help","color":"#8B8CF8","icon":"person.badge.clock","steps":[{"id":"pending","label":"To approve","icon":"person.badge.clock"}]},"content":{"step":0,"tone":"active"}}"##
-    private let requestsFlow = ##"{"id":"requests","name":"Requests","enabled":true,"subject":"request","color":"#8B8CF8","icon":"person.badge.clock","steps":[{"id":"pending","label":"To approve","icon":"person.badge.clock"}]}"##
+    private let requestsFlow = ##"{"id":"requests","name":"Requests","builtIn":false,"enabled":true,"subject":"request","color":"#8B8CF8","icon":"person.badge.clock","filter":{},"steps":[{"id":"pending","label":"To approve","icon":"person.badge.clock","on":"request.pending","show":{}}],"lingerMinutes":0}"##
 
     private func activities(_ json: String) throws -> [RunningActivity] {
         try JSONDecoder().decode([RunningActivity].self, from: Data("[\(json)]".utf8))
     }
 
-    private func flows(_ json: String) throws -> [Components.Schemas.FlowSummary] {
-        try JSONDecoder().decode([Components.Schemas.FlowSummary].self, from: Data("[\(json)]".utf8))
+    private func flows(_ json: String) throws -> [Components.Schemas.IphoneFlow] {
+        try JSONDecoder().decode([Components.Schemas.IphoneFlow].self, from: Data("[\(json)]".utf8))
     }
 
     @Test func learnsANewFlowsSubjectBeforeItsActivityShows() async throws {

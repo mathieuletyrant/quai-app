@@ -1,4 +1,6 @@
 import {
+  type AlertKind,
+  alertKinds,
   type ApnsEnvironment,
   ApnsEnvironment as ApnsEnvironmentSchema,
   defaultNotifiedFixKinds,
@@ -9,7 +11,8 @@ import {
   fixKinds,
   type GoneKind,
   goneKinds,
-  type HomeOffline
+  type HomeOffline,
+  isAlertKind
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
 import { createHash, randomBytes, randomUUID } from "node:crypto"
@@ -57,7 +60,6 @@ export interface PushTarget {
   readonly notificationToken: string | null
   /** A Focus with Quai's filter is on: no new download Live Activity, a notification once ready. */
   readonly quiet: boolean
-  readonly preferences: DevicePreferences
   /** Where the activity was when this iPhone's user swiped it away, if they did. */
   readonly dismissed: Dismissed | null
 }
@@ -68,7 +70,7 @@ export interface Dismissed {
   readonly paused: boolean | null
 }
 
-export const defaultPreferences: DevicePreferences = { flows: {} }
+export const defaultPreferences: DevicePreferences = {}
 
 /** Where a push for one activity goes: one row per iPhone that can receive it. */
 export interface Recipient {
@@ -81,16 +83,6 @@ export interface Recipient {
 export interface AlertRecipient extends Recipient {
   /** As its owner named it: for the journal. */
   readonly name: string
-}
-
-/** One iPhone as the alerts see it: its own settings decide which are alerts for it. */
-export interface AlertTarget {
-  readonly deviceId: DeviceId
-  /** As its owner named it: for the journal. */
-  readonly name: string
-  readonly preferences: DevicePreferences
-  /** None until it allowed notifications: its alerts still show on its Home. */
-  readonly recipient: Option.Option<AlertRecipient>
 }
 
 /** `devices/<id>`: one paired iPhone. Its bearer token is kept as a SHA-256 hash only. */
@@ -134,6 +126,18 @@ const recipientOf = (device: DeviceDocument): Option.Option<AlertRecipient> =>
 
 /** The iPhones that allowed notifications and want this one, as the pushes and the journal name them. */
 /** The fixes an iPhone wants notified when a new one appears: its choice, else the defaults. */
+/**
+ * The kinds of alert one iPhone is notified of: its choice; before it made one, each kind it had on
+ * while alerts were per iPhone, else every kind but those it muted.
+ */
+export const notifiedAlertKinds = (preferences: DevicePreferences): ReadonlyArray<AlertKind> => {
+  if (preferences.notifiedAlerts !== undefined) return preferences.notifiedAlerts
+  const own = preferences.alerts
+  if (own !== undefined) return alertKinds.filter((kind) => own[kind].enabled)
+  const muted = new Set((preferences.mutedAlerts ?? []).filter(isAlertKind))
+  return alertKinds.filter((kind) => !muted.has(kind))
+}
+
 export const notifiedFixKinds = (preferences: DevicePreferences): ReadonlyArray<FixKind> =>
   preferences.fixes ?? defaultNotifiedFixKinds
 
@@ -218,7 +222,7 @@ export class Devices extends Context.Service<Devices, {
     id: DeviceId,
     preferences: DevicePreferences
   ) => Effect.Effect<DevicePreferences, HomeOffline>
-  /** Every iPhone, with its tokens for this activity and its preferences. */
+  /** Every iPhone, with its tokens for this activity (the notifier keeps the one whose flow it is). */
   readonly targets: (activityKey: string) => Effect.Effect<ReadonlyArray<PushTarget>, HomeOffline>
   /**
    * The iPhone reports the activities still on its screen: the others were swiped away, so their
@@ -233,8 +237,8 @@ export class Devices extends Context.Service<Devices, {
   readonly clearDismissed: (id: DeviceId, activityKey: string) => Effect.Effect<void, HomeOffline>
   /** APNs said this token is dead: forget it. */
   readonly dropToken: (token: string) => Effect.Effect<void, HomeOffline>
-  /** Every paired iPhone, with its preferences (its alert settings) and where its notifications go. */
-  readonly alertTargets: Effect.Effect<ReadonlyArray<AlertTarget>, HomeOffline>
+  /** The iPhones notified of an alert of this kind: notifications allowed, the kind wanted. */
+  readonly alertRecipients: (kind: AlertKind) => Effect.Effect<ReadonlyArray<AlertRecipient>, HomeOffline>
   /** The iPhones that get this kind once gone: notifications allowed, the kind turned on. */
   readonly goneRecipients: (kind: GoneKind) => Effect.Effect<ReadonlyArray<AlertRecipient>, HomeOffline>
   /** This iPhone as a notification's recipient; none until Quai Home holds its notification token. */
@@ -418,7 +422,6 @@ export class Devices extends Context.Service<Devices, {
               activityToken: device.activityTokens[activityKey] ?? null,
               notificationToken: device.notificationToken ?? null,
               quiet: device.quiet === true,
-              preferences: device.preferences,
               dismissed: device.dismissed[activityKey] ?? null
             }))),
 
@@ -466,13 +469,11 @@ export class Devices extends Context.Service<Devices, {
             }
           }),
 
-        alertTargets: Effect.map(all, (devices) =>
-          devices.map((device): AlertTarget => ({
-            deviceId: device.id as DeviceId,
-            name: device.name,
-            preferences: device.preferences,
-            recipient: recipientOf(device)
-          }))),
+        alertRecipients: (kind) =>
+          Effect.map(
+            all,
+            (devices) => notified(devices, (device) => notifiedAlertKinds(device.preferences).includes(kind))
+          ),
 
         goneRecipients: (kind) =>
           Effect.map(all, (devices) => notified(devices, (device) => (device.preferences.gone ?? []).includes(kind))),

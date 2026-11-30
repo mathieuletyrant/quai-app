@@ -445,65 +445,6 @@
         }
       }
     },
-    "/api/flows": {
-      "get": {
-        "tags": [
-          "devices"
-        ],
-        "operationId": "listFlows",
-        "parameters": [],
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/FlowSummary"
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "InvalidSignature",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "HomeOffline",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/activities/actions": {
       "post": {
         "tags": [
@@ -2496,14 +2437,18 @@
         }
       }
     },
-    "/console-api/flows": {
+    "/api/flows": {
       "get": {
         "tags": [
           "flows"
         ],
-        "operationId": "listAllFlows",
+        "operationId": "listFlows",
         "parameters": [],
-        "security": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -2512,8 +2457,28 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/Flow"
+                    "$ref": "#/components/schemas/IphoneFlow"
                   }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
                 }
               }
             }
@@ -2531,14 +2496,18 @@
         }
       }
     },
-    "/console-api/flows/catalog": {
+    "/api/flows/catalog": {
       "get": {
         "tags": [
           "flows"
         ],
         "operationId": "getCatalog",
         "parameters": [],
-        "security": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -2553,37 +2522,22 @@
               }
             }
           },
-          "503": {
-            "description": "HomeOffline",
+          "401": {
+            "description": "Unauthorized",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "/console-api/flows/actions": {
-      "get": {
-        "tags": [
-          "flows"
-        ],
-        "operationId": "getActionCatalog",
-        "parameters": [],
-        "security": [],
-        "responses": {
-          "200": {
-            "description": "Success",
+          },
+          "403": {
+            "description": "InvalidSignature",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/CatalogAction"
-                  }
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
                 }
               }
             }
@@ -2601,7 +2555,66 @@
         }
       }
     },
-    "/console-api/flows/{id}": {
+    "/api/flows/actions": {
+      "get": {
+        "tags": [
+          "flows"
+        ],
+        "operationId": "getActionCatalog",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CatalogAction"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flows/{id}": {
       "put": {
         "tags": [
           "flows"
@@ -2617,7 +2630,11 @@
             "required": true
           }
         ],
-        "security": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Flow",
@@ -2635,6 +2652,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InvalidFlowEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
                 }
               }
             }
@@ -2676,7 +2713,11 @@
             "required": true
           }
         ],
-        "security": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "responses": {
           "204": {
             "description": "<No Content>"
@@ -2687,6 +2728,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InvalidFlowEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
                 }
               }
             }
@@ -2714,7 +2775,7 @@
         }
       }
     },
-    "/console-api/flows/{id}/reset": {
+    "/api/flows/{id}/reset": {
       "post": {
         "tags": [
           "flows"
@@ -2730,7 +2791,11 @@
             "required": true
           }
         ],
-        "security": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Flow",
@@ -2738,6 +2803,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Flow"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
                 }
               }
             }
@@ -2765,7 +2850,7 @@
         }
       }
     },
-    "/console-api/flows/{id}/test": {
+    "/api/flows/{id}/test": {
       "post": {
         "tags": [
           "flows"
@@ -2781,10 +2866,34 @@
             "required": true
           }
         ],
-        "security": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "responses": {
           "204": {
             "description": "<No Content>"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
           },
           "404": {
             "description": "NotFound",
@@ -2806,16 +2915,6 @@
               }
             }
           }
-        },
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TestFlow"
-              }
-            }
-          },
-          "required": true
         }
       }
     },
@@ -3047,6 +3146,126 @@
               }
             }
           }
+        }
+      }
+    },
+    "/api/alerts/settings": {
+      "get": {
+        "tags": [
+          "alerts"
+        ],
+        "operationId": "getAlertSettings",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AlertSettings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "alerts"
+        ],
+        "operationId": "saveAlertSettings",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AlertSettings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertSettings"
+              }
+            }
+          },
+          "required": true
         }
       }
     },
@@ -3330,6 +3549,73 @@
         ],
         "additionalProperties": false
       },
+      "AlertSettings": {
+        "type": "object",
+        "properties": {
+          "serviceDown": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "afterMinutes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 240
+              }
+            },
+            "required": [
+              "enabled",
+              "afterMinutes"
+            ],
+            "additionalProperties": false
+          },
+          "diskLow": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "belowPercent": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50
+              }
+            },
+            "required": [
+              "enabled",
+              "belowPercent"
+            ],
+            "additionalProperties": false
+          },
+          "arrHealth": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "level": {
+                "type": "string",
+                "enum": [
+                  "warning",
+                  "error"
+                ]
+              }
+            },
+            "required": [
+              "enabled",
+              "level"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "serviceDown",
+          "diskLow",
+          "arrHealth"
+        ],
+        "additionalProperties": false
+      },
       "ActiveAlerts": {
         "type": "object",
         "properties": {
@@ -3522,22 +3808,6 @@
         "required": [
           "entries",
           "cursor"
-        ],
-        "additionalProperties": false
-      },
-      "TestFlow": {
-        "type": "object",
-        "properties": {
-          "deviceIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "minItems": 1
-          }
-        },
-        "required": [
-          "deviceIds"
         ],
         "additionalProperties": false
       },
@@ -3816,6 +4086,97 @@
           "label",
           "data",
           "services"
+        ],
+        "additionalProperties": false
+      },
+      "IphoneFlow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "builtIn": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "color": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/FlowSubject"
+          },
+          "filter": {
+            "$ref": "#/components/schemas/FlowFilter"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlowStep"
+            },
+            "minItems": 1,
+            "maxItems": 6
+          },
+          "endOn": {
+            "$ref": "#/components/schemas/EventType"
+          },
+          "lingerMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60
+          },
+          "stalledAfterMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "expireAfterMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JellyfinDevice"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "builtIn",
+          "enabled",
+          "color",
+          "icon",
+          "subject",
+          "filter",
+          "steps",
+          "lingerMinutes"
+        ],
+        "additionalProperties": false
+      },
+      "JellyfinDevice": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "lastUser": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
         ],
         "additionalProperties": false
       },
@@ -5401,73 +5762,13 @@
         ],
         "additionalProperties": false
       },
-      "FlowSummary": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "subject": {
-            "$ref": "#/components/schemas/FlowSubject"
-          },
-          "color": {
-            "type": "string"
-          },
-          "icon": {
-            "type": "string"
-          },
-          "steps": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ActivityStep"
-            }
-          },
-          "devices": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/JellyfinDevice"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "enabled",
-          "subject",
-          "color",
-          "icon",
-          "steps"
-        ],
-        "additionalProperties": false
-      },
-      "JellyfinDevice": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "lastUser": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "additionalProperties": false
-      },
       "DevicePreferences": {
         "type": "object",
         "properties": {
-          "flows": {
-            "type": "object",
-            "additionalProperties": {
-              "$ref": "#/components/schemas/FlowPreference"
+          "notifiedAlerts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertKind"
             }
           },
           "alerts": {
@@ -5500,9 +5801,6 @@
             "$ref": "#/components/schemas/HomeTiles"
           }
         },
-        "required": [
-          "flows"
-        ],
         "additionalProperties": false
       },
       "HomeTiles": {
@@ -5534,98 +5832,6 @@
           "stuckRemoval",
           "seedCleanup"
         ]
-      },
-      "AlertSettings": {
-        "type": "object",
-        "properties": {
-          "serviceDown": {
-            "type": "object",
-            "properties": {
-              "enabled": {
-                "type": "boolean"
-              },
-              "afterMinutes": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 240
-              }
-            },
-            "required": [
-              "enabled",
-              "afterMinutes"
-            ],
-            "additionalProperties": false
-          },
-          "diskLow": {
-            "type": "object",
-            "properties": {
-              "enabled": {
-                "type": "boolean"
-              },
-              "belowPercent": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 50
-              }
-            },
-            "required": [
-              "enabled",
-              "belowPercent"
-            ],
-            "additionalProperties": false
-          },
-          "arrHealth": {
-            "type": "object",
-            "properties": {
-              "enabled": {
-                "type": "boolean"
-              },
-              "level": {
-                "type": "string",
-                "enum": [
-                  "warning",
-                  "error"
-                ]
-              }
-            },
-            "required": [
-              "enabled",
-              "level"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "required": [
-          "serviceDown",
-          "diskLow",
-          "arrHealth"
-        ],
-        "additionalProperties": false
-      },
-      "FlowPreference": {
-        "type": "object",
-        "properties": {
-          "enabled": {
-            "type": "boolean"
-          },
-          "hiddenSteps": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "devices": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "enabled",
-          "hiddenSteps"
-        ],
-        "additionalProperties": false
       },
       "NotificationRefusedEncoded": {
         "type": "object",

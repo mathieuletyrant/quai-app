@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
-import { defaultAlertSettings, DeviceAuth, QuaiApi } from "@quai/api"
+import { defaultAlertSettings, DeviceAuth, type Flow, QuaiApi } from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
+import { ownedFlowId } from "@quai/domain/flows/Owned.ts"
 import { Devices, quietTurned } from "@quai/domain/home/Devices.ts"
 import * as DeviceToken from "@quai/domain/home/DeviceToken.ts"
 import { HomeLink } from "@quai/domain/home/HomeLink.ts"
@@ -14,11 +15,19 @@ import { makeFakeHome, recordedHome, testHomeId } from "./fakeHome.ts"
 import { connectedHome, TestApp, testAppPushingTo } from "./testApp.ts"
 
 /** The iPhone's side of DeviceAuth: send the token the pairing returned. */
-const signedIn = (token: string) =>
-  HttpApiTest.groups(QuaiApi, ["devices"]).pipe(
-    Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
-      next(HttpClientRequest.bearerToken(request, token))))
+const signedInTo = <const Groups extends ReadonlyArray<"devices" | "flows" | "alerts">>(
+  groups: Groups,
+  token: string
+) =>
+  HttpApiTest.groups(QuaiApi, groups).pipe(
+    Effect.provide(
+      HttpApiMiddleware.layerClient(
+        DeviceAuth,
+        ({ request, next }) => next(HttpClientRequest.bearerToken(request, token))
+      )
+    )
   )
+const signedIn = (token: string) => signedInTo(["devices"], token)
 
 const iphone = { name: "iPhone de Mathieu", apnsEnvironment: "development" as const, pushToStartToken: "pts-1" }
 
@@ -80,6 +89,25 @@ describe("pairing", () => {
       expect(Exit.isFailure(yield* Effect.exit(phone.devices.activities()))).toBe(true)
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("an iPhone paired while a title downloads finds it at its first read", () =>
+    Effect.gen(function*() {
+      yield* connectedHome
+      yield* (yield* Activities).handle({
+        type: "media.added",
+        subject: { kind: "media", key: "movie:tmdb:1", title: "Dune", mediaType: "movie" }
+      })
+      const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+        payload: { serverUrls: [] }
+      })
+      const { deviceId, token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { ...iphone, code: qr.code }
+      })
+      const shown = yield* (yield* signedIn(token)).devices.activities()
+      expect(shown.map((activity) => [activity.attributes.key, activity.attributes.flowId])).toEqual([
+        [`${deviceId}:download|movie:tmdb:1`, "download"]
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("an iPhone that allowed notifications before pairing gets alerts from the start", () =>
     Effect.gen(function*() {
       yield* connectedHome
@@ -92,8 +120,8 @@ describe("pairing", () => {
 
       expect(
         yield* Effect.map(
-          (yield* Devices).alertTargets,
-          (targets) => targets.flatMap((target) => Option.toArray(target.recipient))
+          (yield* Devices).alertRecipients("serviceDown"),
+          (recipients) => recipients
         )
       ).toEqual([
         { deviceId, name: "iPhone de Mathieu", apnsEnvironment: "development", token: "ntf-1" }
@@ -114,8 +142,8 @@ describe("pairing", () => {
       })
       expect(
         yield* Effect.map(
-          (yield* Devices).alertTargets,
-          (targets) => targets.flatMap((target) => Option.toArray(target.recipient))
+          (yield* Devices).alertRecipients("serviceDown"),
+          (recipients) => recipients
         )
       ).toEqual([])
       expect((yield* console_.devices()).map((device) => device.canNotify)).toEqual([false])
@@ -124,8 +152,8 @@ describe("pairing", () => {
       yield* phone.devices.update({ payload: { timeZone: "Europe/Paris", notificationToken: "ntf-2" } })
       expect(
         yield* Effect.map(
-          (yield* Devices).alertTargets,
-          (targets) => targets.flatMap((target) => Option.toArray(target.recipient))
+          (yield* Devices).alertRecipients("serviceDown"),
+          (recipients) => recipients
         )
       ).toEqual([
         { deviceId, name: "iPhone de Mathieu", apnsEnvironment: "development", token: "ntf-2" }
@@ -136,10 +164,6 @@ describe("pairing", () => {
   it.effect("lists the running activities to the iPhone", () =>
     Effect.gen(function*() {
       yield* connectedHome
-      yield* (yield* Activities).handle({
-        type: "media.added",
-        subject: { kind: "media", key: "movie:tmdb:1", title: "Dune", mediaType: "movie" }
-      })
       const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
         payload: { serverUrls: [] }
       })
@@ -147,6 +171,10 @@ describe("pairing", () => {
         payload: { ...iphone, code: qr.code }
       })
       const api = yield* signedIn(token)
+      yield* (yield* Activities).handle({
+        type: "media.added",
+        subject: { kind: "media", key: "movie:tmdb:1", title: "Dune", mediaType: "movie" }
+      })
       const list = yield* api.devices.activities()
       expect(list.map((activity) => [activity.attributes.title, activity.attributes.steps[activity.content.step]?.id]))
         .toEqual([["Dune", "searching"]])
@@ -154,7 +182,7 @@ describe("pairing", () => {
 })
 
 describe("preferences", () => {
-  it.effect("each iPhone keeps its own per flow, and sees every flow", () =>
+  it.effect("an iPhone's preferences hold no flow: its flows are its own, the built-in ones to start with", () =>
     Effect.gen(function*() {
       yield* connectedHome
       const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
@@ -163,25 +191,13 @@ describe("preferences", () => {
       const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
         payload: { ...iphone, code: qr.code }
       })
-      const phone = yield* signedIn(token)
-      // Its alert settings as they stand, the defaults until it saves its own.
-      expect(yield* phone.devices.preferences()).toEqual({ flows: {}, alerts: defaultAlertSettings })
-      const saved = yield* phone.devices.savePreferences({
-        payload: {
-          flows: {
-            download: { enabled: true, hiddenSteps: ["searching"] },
-            incident: { enabled: false, hiddenSteps: [] }
-          }
-        }
+      const phone = yield* signedInTo(["devices", "flows"], token)
+      // Its notifications as they stand, every kind until it chooses; and for the app of 3.8, its alert settings.
+      expect(yield* phone.devices.preferences()).toEqual({
+        notifiedAlerts: ["serviceDown", "diskLow", "arrHealth"],
+        alerts: defaultAlertSettings
       })
-      expect(saved.flows["incident"]?.enabled).toBe(false)
-      expect((yield* phone.devices.preferences()).flows["download"]?.hiddenSteps).toEqual(["searching"])
-      expect((yield* phone.devices.flows()).map((flow) => flow.id)).toEqual([
-        "download",
-        "playback",
-        "request",
-        "today"
-      ])
+      expect((yield* phone.flows.list()).map((flow) => flow.id)).toEqual(["download", "playback", "request", "today"])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("keeps the Home tiles as the iPhone set them, names it doesn't know included", () =>
@@ -196,8 +212,74 @@ describe("preferences", () => {
       const phone = yield* signedIn(token)
       // A newer app may name a tile this Cloud never heard of: kept as it came.
       const homeTiles = { order: ["storage", "toFix", "aNewTile"], hidden: ["wanted"] }
-      yield* phone.devices.savePreferences({ payload: { flows: {}, homeTiles } })
+      yield* phone.devices.savePreferences({ payload: { homeTiles } })
       expect((yield* phone.devices.preferences()).homeTiles).toEqual(homeTiles)
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("alerts: the home's settings, each iPhone's notifications", () => {
+  const pairedPhone = (name: string) =>
+    Effect.gen(function*() {
+      const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+        payload: { serverUrls: [] }
+      })
+      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { ...iphone, name, code: qr.code }
+      })
+      return yield* signedInTo(["devices", "alerts"], token)
+    })
+
+  it.effect("one iPhone sets the home's alerts, every iPhone reads them", () =>
+    Effect.gen(function*() {
+      yield* connectedHome
+      const mathieu = yield* pairedPhone("Mathieu")
+      const julie = yield* pairedPhone("Julie")
+      expect(yield* julie.alerts.settings()).toEqual(defaultAlertSettings)
+      const home = {
+        serviceDown: { enabled: true, afterMinutes: 15 },
+        diskLow: { enabled: false, belowPercent: 10 },
+        arrHealth: { enabled: true, level: "warning" as const }
+      }
+      expect(yield* mathieu.alerts.saveSettings({ payload: home })).toEqual(home)
+      expect(yield* julie.alerts.settings()).toEqual(home)
+      expect((yield* julie.alerts.active()).enabled).toEqual(["serviceDown", "arrHealth"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("each iPhone chooses its own notifications; the home's thresholds stay the home's", () =>
+    Effect.gen(function*() {
+      yield* connectedHome
+      const mathieu = yield* pairedPhone("Mathieu")
+      const julie = yield* pairedPhone("Julie")
+      yield* mathieu.devices.savePreferences({ payload: { notifiedAlerts: ["diskLow"] } })
+      expect((yield* mathieu.devices.preferences()).notifiedAlerts).toEqual(["diskLow"])
+      expect((yield* julie.devices.preferences()).notifiedAlerts).toEqual(["serviceDown", "diskLow", "arrHealth"])
+      // Saving something else keeps its choice.
+      yield* mathieu.devices.savePreferences({ payload: { seerrUserId: 3 } })
+      expect((yield* mathieu.devices.preferences()).notifiedAlerts).toEqual(["diskLow"])
+      expect(yield* (yield* Devices).alertRecipients("diskLow")).toHaveLength(0)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the app of when alerts were per iPhone: its switches become its notifications, its thresholds are ignored", () =>
+    Effect.gen(function*() {
+      yield* connectedHome
+      const older = yield* pairedPhone("Mathieu")
+      yield* older.devices.savePreferences({
+        payload: {
+          alerts: {
+            serviceDown: { enabled: false, afterMinutes: 60 },
+            diskLow: { enabled: true, belowPercent: 40 },
+            arrHealth: { enabled: true, level: "warning" }
+          }
+        }
+      })
+      const read = yield* older.devices.preferences()
+      expect(read.notifiedAlerts).toEqual(["diskLow", "arrHealth"])
+      expect(read.alerts).toEqual({
+        serviceDown: { enabled: false, afterMinutes: 5 },
+        diskLow: { enabled: true, belowPercent: 10 },
+        arrHealth: { enabled: true, level: "error" }
+      })
+      expect(yield* older.alerts.settings()).toEqual(defaultAlertSettings)
     }).pipe(Effect.provide(TestApp)))
 })
 
@@ -211,7 +293,7 @@ describe("Jellyfin devices to choose from", () => {
       const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
         payload: { ...iphone, code: qr.code }
       })
-      return yield* signedIn(token)
+      return yield* signedInTo(["devices", "flows"], token)
     })
   const playbackOf = (flows: ReadonlyArray<{ readonly id: string; readonly devices?: unknown }>) =>
     flows.find((flow) => flow.id === "playback")
@@ -219,7 +301,7 @@ describe("Jellyfin devices to choose from", () => {
   it.effect("the playback flow lists Jellyfin's devices; the other flows none", () =>
     Effect.gen(function*() {
       const phone = yield* pairedTo({ answer: recordedHome({ "jellyfin GET /Devices": "jellyfin/devices.json" }) })
-      const flows = yield* phone.devices.flows()
+      const flows = yield* phone.flows.list()
       expect(playbackOf(flows)?.devices).toEqual([
         { name: "iPad de Tania", lastUser: "Guest" },
         { name: "Salon TV", lastUser: "Admin" },
@@ -231,26 +313,37 @@ describe("Jellyfin devices to choose from", () => {
   it.effect("Jellyfin not answering, or not reached: the flows list all the same, without devices", () =>
     Effect.gen(function*() {
       const unanswered = yield* pairedTo({ answer: recordedHome({}) })
-      expect(playbackOf(yield* unanswered.devices.flows())?.devices).toBeUndefined()
+      expect(playbackOf(yield* unanswered.flows.list())?.devices).toBeUndefined()
       const without = yield* pairedTo({
         services: ["radarr"],
         answer: recordedHome({ "jellyfin GET /Devices": "jellyfin/devices.json" })
       })
-      expect(playbackOf(yield* without.devices.flows())?.devices).toBeUndefined()
+      expect(playbackOf(yield* without.flows.list())?.devices).toBeUndefined()
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("an iPhone that unchecks a device lists none of its playbacks; another iPhone still does", () =>
+  it.effect("the devices a playback flow follows come first, then the others Jellyfin knows", () =>
+    Effect.gen(function*() {
+      const phone = yield* pairedTo({ answer: recordedHome({ "jellyfin GET /Devices": "jellyfin/devices.json" }) })
+      const playback = playbackOf(yield* phone.flows.list()) as Flow
+      const { devices: _devices, ...flow } = playback as Flow & { readonly devices?: unknown }
+      yield* phone.flows.save({
+        params: { id: "playback" },
+        payload: { ...flow, filter: { devices: ["Chrome", "Old TV"] } }
+      })
+      expect(playbackOf(yield* phone.flows.list())?.devices).toEqual([
+        { name: "Chrome", lastUser: "Admin" },
+        { name: "Old TV" },
+        { name: "iPad de Tania", lastUser: "Guest" },
+        { name: "Salon TV", lastUser: "Admin" }
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a playback on a device one iPhone's flow doesn't follow is its own: another iPhone still has it", () =>
     Effect.gen(function*() {
       const mine = yield* pairedTo({})
-      yield* mine.devices.savePreferences({
-        payload: { flows: { playback: { enabled: true, hiddenSteps: [], devices: ["Salon TV"] } } }
-      })
-      const activities = yield* Activities
-      yield* activities.handle({
-        type: "playback.started",
-        subject: { kind: "playback", key: "playback:s1:i1", title: "Outlander", device: "iPad de Tania" }
-      })
-      expect(yield* mine.devices.activities()).toEqual([])
+      const playback = playbackOf(yield* mine.flows.list()) as Flow
+      const { devices: _devices, ...flow } = playback as Flow & { readonly devices?: unknown }
+      yield* mine.flows.save({ params: { id: "playback" }, payload: { ...flow, filter: { devices: ["Salon TV"] } } })
       const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
         payload: { serverUrls: [] }
       })
@@ -258,15 +351,29 @@ describe("Jellyfin devices to choose from", () => {
         payload: { ...iphone, name: "iPhone de Julie", code: qr.code }
       })
       const julie = yield* signedIn(token)
+      yield* (yield* Activities).handle({
+        type: "playback.started",
+        subject: { kind: "playback", key: "playback:s1:i1", title: "Outlander", device: "iPad de Tania" }
+      })
+      expect(yield* mine.devices.activities()).toEqual([])
       expect((yield* julie.devices.activities()).map((activity) => activity.attributes.title)).toEqual(["Outlander"])
     }).pipe(Effect.provide(TestApp)))
 })
 
-describe("flows from the console", () => {
-  it.effect("create, edit and delete a custom flow; built-in ones can be reset, not deleted", () =>
+describe("an iPhone's own flows", () => {
+  it.effect("create, edit and delete a flow; a built-in one deleted comes back by its reset", () =>
     Effect.gen(function*() {
       yield* connectedHome
-      const api = yield* HttpApiTest.groups(QuaiApi, ["flows"])
+      // The app edits the flows, as a paired iPhone: without its token, nothing.
+      const anonymous = yield* HttpApiTest.groups(QuaiApi, ["flows"])
+      expect(Exit.isFailure(yield* Effect.exit(anonymous.flows.list()))).toBe(true)
+      const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+        payload: { serverUrls: [] }
+      })
+      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { ...iphone, code: qr.code }
+      })
+      const api = yield* signedInTo(["flows"], token)
       const download = (yield* api.flows.list()).find((flow) => flow.id === "download")!
       const anime = yield* api.flows.save({
         params: { id: "anime" },
@@ -303,14 +410,27 @@ describe("flows from the console", () => {
         api.flows.save({ params: { id: "bad" }, payload: { ...download, id: "bad", steps: [download.steps[1]!] } })
       )
       expect(Exit.isFailure(oneStepNoEnd)).toBe(true)
+      // A name of spaces alone: refused by Quai, not only by the editor.
+      const blank = yield* Effect.exit(
+        api.flows.save({ params: { id: "bad" }, payload: { ...download, id: "bad", name: "  " } })
+      )
+      expect(Exit.isFailure(blank)).toBe(true)
 
       yield* api.flows.save({ params: { id: "download" }, payload: { ...download, color: "#123456" } })
       expect((yield* api.flows.list()).find((flow) => flow.id === "download")?.color).toBe("#123456")
       expect((yield* api.flows.reset({ params: { id: "download" } })).color).toBe("#FFC230")
 
-      expect(Exit.isFailure(yield* Effect.exit(api.flows.remove({ params: { id: "download" } })))).toBe(true)
       yield* api.flows.remove({ params: { id: "anime" } })
+      // A built-in flow is this iPhone's to delete too, and stays deleted: an iPhone may want no flow.
+      yield* api.flows.remove({ params: { id: "today" } })
+      expect((yield* api.flows.list()).map((flow) => flow.id)).toEqual(["download", "playback", "request"])
+      expect(Exit.isFailure(yield* Effect.exit(api.flows.remove({ params: { id: "today" } })))).toBe(true)
+      expect((yield* api.flows.reset({ params: { id: "today" } })).id).toBe("today")
       expect((yield* api.flows.list()).map((flow) => flow.id)).toEqual(["download", "playback", "request", "today"])
+      expect(Exit.isFailure(yield* Effect.exit(api.flows.reset({ params: { id: "anime" } })))).toBe(true)
+      // A test plays on the iPhone that asks; a flow that doesn't exist is not found.
+      yield* api.flows.test({ params: { id: "download" } })
+      expect(Exit.isFailure(yield* Effect.exit(api.flows.test({ params: { id: "nope" } })))).toBe(true)
       expect((yield* api.flows.catalog()).length).toBeGreaterThan(5)
       expect((yield* api.flows.actions()).map((activity) => activity.type)).toEqual([
         "playback.playPause",
@@ -318,6 +438,41 @@ describe("flows from the console", () => {
         "request.approve",
         "request.decline"
       ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("one iPhone's flows are its own: another neither sees, changes, deletes nor tests them", () =>
+    Effect.gen(function*() {
+      const home = yield* connectedHome
+      const console = (yield* HttpApiTest.groups(QuaiApi, ["console"])).console
+      const pair = (name: string) =>
+        Effect.gen(function*() {
+          const qr = yield* console.createPairingCode({ payload: { serverUrls: [] } })
+          const paired = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+            payload: { ...iphone, name, code: qr.code }
+          })
+          return { deviceId: paired.deviceId, api: yield* signedInTo(["flows"], paired.token) }
+        })
+      const mathieu = yield* pair("Mathieu")
+      const julie = yield* pair("Julie")
+      const ids = (api: typeof mathieu.api) => Effect.map(api.flows.list(), (flows) => flows.map((flow) => flow.id))
+
+      const download = (yield* mathieu.api.flows.list()).find((flow) => flow.id === "download")!
+      yield* mathieu.api.flows.save({ params: { id: "anime" }, payload: { ...download, id: "anime", name: "Anime" } })
+      yield* mathieu.api.flows.save({ params: { id: "download" }, payload: { ...download, color: "#123456" } })
+      expect(yield* ids(julie.api)).toEqual(["download", "playback", "request", "today"])
+      expect((yield* julie.api.flows.list()).find((flow) => flow.id === "download")?.color).toBe("#FFC230")
+      expect(Exit.isFailure(yield* Effect.exit(julie.api.flows.remove({ params: { id: "anime" } })))).toBe(true)
+      expect(Exit.isFailure(yield* Effect.exit(julie.api.flows.test({ params: { id: "anime" } })))).toBe(true)
+
+      // Julie wants no download flow: Mathieu's stays.
+      yield* julie.api.flows.remove({ params: { id: "download" } })
+      expect(yield* ids(julie.api)).toEqual(["playback", "request", "today"])
+      expect(yield* ids(mathieu.api)).toEqual(["download", "playback", "request", "today", "anime"])
+
+      // An iPhone removed from the console: its flows go with it.
+      yield* console.removeDevice({ params: { id: mathieu.deviceId } })
+      expect([...home.documents.keys()].filter((key) => key.includes(mathieu.deviceId))).toEqual([])
+      expect(yield* ids(julie.api)).toEqual(["playback", "request", "today"])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("an activity swiped away is forgotten with where it was, until the iPhone shows it again", () =>
@@ -332,7 +487,7 @@ describe("flows from the console", () => {
       const phone = yield* signedIn(token)
       const tv = { kind: "playback" as const, key: "playback:s1:i1", title: "Dune", device: "TV Salon" }
       yield* (yield* Activities).handle({ type: "playback.started", subject: tv, values: { paused: true } })
-      const key = "playback|playback:s1:i1"
+      const key = `${deviceId}:playback|playback:s1:i1`
       yield* phone.devices.activityToken({ payload: { mediaKey: key, pushToken: "act-1" } })
       const store = yield* Devices
       const target = () =>
@@ -419,16 +574,17 @@ describe("quietTurned", () => {
 
 describe("a Live Activity the engine forgot", () => {
   const sent: Array<ApnsRequest> = []
-  const key = "download|movie:tmdb:1"
   const pairedPhone = Effect.gen(function*() {
     yield* connectedHome
     const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
       payload: { serverUrls: [] }
     })
-    const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+    const { deviceId, token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
       payload: { ...iphone, code: qr.code }
     })
-    return yield* signedIn(token)
+    // An activity's key names its iPhone's flow, as the start push gave it.
+    const keyOf = (subjectKey: string) => `${ownedFlowId(deviceId, "download")}|${subjectKey}`
+    return { ...(yield* signedIn(token)), keyOf }
   })
   const ends = () => sent.filter((request) => (request.body as any).aps.event === "end")
 
@@ -436,6 +592,7 @@ describe("a Live Activity the engine forgot", () => {
     Effect.gen(function*() {
       sent.length = 0
       const phone = yield* pairedPhone
+      const key = phone.keyOf("movie:tmdb:1")
 
       // Its token comes long after the engine forgot it: it ends at once.
       yield* phone.devices.activityToken({ payload: { mediaKey: key, pushToken: "act-1" } })
@@ -450,8 +607,8 @@ describe("a Live Activity the engine forgot", () => {
         type: "media.added",
         subject: { kind: "media", key: "movie:tmdb:2", title: "Heat", mediaType: "movie" }
       })
-      yield* phone.devices.activityToken({ payload: { mediaKey: "download|movie:tmdb:2", pushToken: "act-2" } })
-      yield* phone.devices.shownActivities({ payload: { keys: ["download|movie:tmdb:2"] } })
+      yield* phone.devices.activityToken({ payload: { mediaKey: phone.keyOf("movie:tmdb:2"), pushToken: "act-2" } })
+      yield* phone.devices.shownActivities({ payload: { keys: [phone.keyOf("movie:tmdb:2")] } })
       expect(ends()).toHaveLength(2)
     }).pipe(Effect.provide(testAppPushingTo(sent))))
 })

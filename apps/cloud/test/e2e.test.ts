@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Activities } from "@quai/domain/flows/Activities.ts"
+import { ownedFlowId } from "@quai/domain/flows/Owned.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
 import { watchIds } from "@quai/domain/integrations/jellyfin.ts"
@@ -48,7 +49,7 @@ describe("end to end", () => {
         yield* radarr("movie-added")
         expect(steps()).toEqual(["start:0"])
         // The iPhone started the activity and reports its token.
-        yield* devices.setActivityToken(deviceId, "download|movie:tmdb:693134", "act")
+        yield* devices.setActivityToken(deviceId, `${ownedFlowId(deviceId, "download")}|movie:tmdb:693134`, "act")
 
         yield* TestClock.adjust("3 minutes")
         yield* radarr("grab")

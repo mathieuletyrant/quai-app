@@ -26,7 +26,8 @@ import { Storage } from "./storage/Storage.ts"
 import { ShownSpaceBack } from "./upcoming/ShownSpaceBack.ts"
 import { Upcoming } from "./upcoming/Upcoming.ts"
 
-const HomeData = Layer.mergeAll(Devices.layer, FlowStore.layer).pipe(
+const HomeData = FlowStore.layer.pipe(
+  Layer.provideMerge(Devices.layer),
   Layer.provideMerge(Layer.mergeAll(HomeLink.documents, HomeReads.layer)),
   Layer.provideMerge(Journal.layer)
 )

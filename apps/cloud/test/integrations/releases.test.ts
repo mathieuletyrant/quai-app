@@ -3,6 +3,7 @@ import { builtInFlows, defaultAlertSettings } from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
 import type { Activity } from "@quai/domain/flows/Engine.ts"
 import { FlowStore } from "@quai/domain/flows/FlowStore.ts"
+import { ownId } from "@quai/domain/flows/Owned.ts"
 import { attributesFor, contentFor } from "@quai/domain/flows/Targeting.ts"
 import { dayOf, dayRange, instantOf, minuteOfDay } from "@quai/domain/home/Day.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
@@ -148,7 +149,7 @@ describe("today's releases", () => {
     expect(start!.values?.items).toHaveLength(4)
     expect([start!.values?.here, start!.values?.total, start!.values?.detail]).toEqual([2, 8, "2 of 8 here"])
     const activity = { ...emptyActivity, values: start!.values! }
-    expect(contentFor(today, activity, { enabled: true, hiddenSteps: [] })).toMatchObject({ here: 2, total: 8 })
+    expect(contentFor(today, activity)).toMatchObject({ here: 2, total: 8 })
   })
 
   it("fits a Live Activity push well under APNs' 4 KB", () => {
@@ -173,13 +174,12 @@ describe("today's releases", () => {
       pushedAt: 0,
       pushedFingerprint: null
     }
-    const preference = { enabled: true, hiddenSteps: [] }
-    const content = contentFor(today, activity, preference)!
+    const content = contentFor(today, activity)!
     expect(content.items).toHaveLength(4)
     const body = apnsBody({
       _tag: "Start",
       token: "t",
-      attributes: attributesFor(today, activity, preference),
+      attributes: attributesFor(today, activity),
       content
     }, 0)
     expect(JSON.stringify(body).length).toBeLessThan(2048)
@@ -192,13 +192,14 @@ describe("Today's releases flow", () => {
   const engine = cloudLive.pipe(Layer.provide(Layer.effect(Apns, makeApns(null))))
   const day = Effect.gen(function*() {
     return [...(yield* (yield* Activities).snapshot).activities.values()].filter((activity) =>
-      activity.flowId === "today"
+      ownId({ id: activity.flowId }) === "today"
     )
   })
   const pairParis = Effect.gen(function*() {
     const devices = yield* Devices
     const { code } = yield* devices.createPairingCode
-    yield* devices.pair({ code, name: "iPhone", apnsEnvironment: "development", timeZone: paris })
+    const paired = yield* devices.pair({ code, name: "iPhone", apnsEnvironment: "development", timeZone: paris })
+    return Option.getOrThrow(paired).deviceId
   })
 
   it("the Today tile and the day flows read the same GETs: the watches are the day's reads", () => {
@@ -273,8 +274,8 @@ describe("Today's releases flow", () => {
       yield* TestClock.setTime(Date.parse("2026-11-20T18:30:00Z"))
       const home = yield* makeFakeHome({ services, answer: answer() })
       yield* home.connect
-      yield* pairParis
-      yield* (yield* FlowStore).save({ ...today, filter: { startsAt: "21:30" } })
+      const iphone = yield* pairParis
+      yield* (yield* FlowStore).save(iphone, { ...today, filter: { startsAt: "21:30" } })
       const hub = yield* Hub
       yield* hub.beat
       for (const id of Object.values(calendarWatchIds)) {

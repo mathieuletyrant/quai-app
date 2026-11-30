@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect } from "react"
+import type { ReactNode } from "react"
 import { isNotReady } from "../client.ts"
 import { cx } from "./cx.ts"
 import { Icon, type IconName } from "./icons.tsx"
@@ -85,44 +85,5 @@ export function NotReadyState({ what }: { what: string }) {
     <EmptyState icon="refresh" title="Quai Home is starting">
       {what} will be here in a moment.
     </EmptyState>
-  )
-}
-
-export interface Notice {
-  readonly ok: boolean
-  readonly text: string
-}
-
-/** A short-lived message in the corner; errors stay until dismissed. */
-export function Toast({ notice, onDone }: { notice: Notice | null; onDone: () => void }) {
-  useEffect(() => {
-    if (notice === null || !notice.ok) return
-    const timer = setTimeout(onDone, 4000)
-    return () => clearTimeout(timer)
-  }, [notice, onDone])
-  if (notice === null) return null
-  return (
-    <div
-      role={notice.ok ? "status" : "alert"}
-      className="fixed right-4 bottom-4 left-4 z-50 flex animate-pop items-start gap-3 rounded-card bg-raised px-4 py-3 text-body shadow-pop sm:left-auto sm:max-w-sm"
-    >
-      <span
-        className={cx(
-          "mt-0.5 grid size-5 shrink-0 place-items-center rounded-full",
-          notice.ok ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger-text"
-        )}
-      >
-        <Icon name={notice.ok ? "check" : "alert"} size={12} strokeWidth={2.4} />
-      </span>
-      <p className="flex-1 leading-relaxed">{notice.text}</p>
-      <button
-        type="button"
-        className="-m-1 grid size-7 place-items-center rounded-md text-muted transition-colors hover:bg-white/8 hover:text-text"
-        aria-label="Dismiss"
-        onClick={onDone}
-      >
-        <Icon name="x" size={14} />
-      </button>
-    </div>
   )
 }

@@ -158,6 +158,8 @@ struct AppScreenshots {
         // never an empty section that fills a moment later.
         await connection.loadPreferences()
         #expect(connection.flows?.isEmpty == false)
+        // The home's alert settings too: Alerts opens on This home, then This iPhone, at once.
+        try await connection.loadAlertSettings()
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .settings), connection)
         try await Self.settle(5)
         Self.screenshot(window, "04-settings")
@@ -206,18 +208,30 @@ struct AppScreenshots {
         try await Self.settle()
         Self.screenshot(tiles, "05-settings-home-tiles")
 
-        // The playback flow, the kids' iPad unchecked: its Jellyfin devices, each with who last played there.
+        // This iPhone's playback flow, the kids' iPad unchecked: its Jellyfin devices, each with who
+        // last played there.
         let playback = try #require(try await connection.listFlows().first { $0.subject == .playback }, "No playback flow in the preview")
-        var chosen = try await connection.preferences()
-        chosen.flows.additionalProperties[playback.id] = .init(enabled: true, hiddenSteps: [], devices: ["Living Room TV", "Firefox"])
-        try await connection.save(chosen)
+        var chosen = playback.flow
+        chosen.filter.devices = ["Living Room TV", "Firefox"]
+        _ = try await connection.saveFlow(chosen)
         let flow = try Self.show(
-            NavigationStack { FlowSettingsView(flow: playback) }.tint(.quaiAccent).preferredColorScheme(.dark),
+            NavigationStack { FlowEditorView(start: .existing(playback.id)) }.tint(.quaiAccent).preferredColorScheme(.dark),
             connection
         )
         try await Self.until("the flow's toggles") { Self.hasSwitch(in: flow) }
         try await Self.settle()
         Self.screenshot(flow, "05-settings-flow-playback")
+
+        // The Download flow in the editor: its name, the preview of its Live Activity, its
+        // colour and symbol, what it follows, then its steps.
+        #expect(try await connection.listFlows().contains { $0.id == "download" })
+        let editor = try Self.show(
+            NavigationStack { FlowEditorView(start: .existing("download")) }.tint(.quaiAccent).preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.until("the editor's switch") { Self.hasSwitch(in: editor) }
+        try await Self.settle()
+        Self.screenshot(editor, "05-settings-flow-editor")
     }
 
     /// The search with "sintel" typed: Seerr's results, each with where it stands.

@@ -189,7 +189,10 @@ describe("Quai, run by Quai Home", () => {
         expect((yield* app(connection, "GET", "/api/devices/me/preferences", { token: `${token}x` })).status).toBe(401)
         const preferences = yield* app(connection, "GET", "/api/devices/me/preferences", { token })
         expect(preferences.status).toBe(200)
-        expect(preferences.json).toHaveProperty("flows")
+        expect(preferences.json).toHaveProperty("alerts")
+        // The iPhone's own flows: the built-in ones, its copies since it paired.
+        const flows = yield* app(connection, "GET", "/api/flows", { token })
+        expect(flows.json.map((flow: { id: string }) => flow.id)).toEqual(["download", "playback", "request", "today"])
         expect((yield* app(connection, "GET", "/api/health")).json).toMatchObject({ status: "ok" })
       })
     ))
@@ -263,8 +266,10 @@ describe("Quai, run by Quai Home", () => {
   it.effect("builds its pushes itself and has the Cloud send them: a flow's test starts on the iPhone", () =>
     linkedHome((connection) =>
       Effect.gen(function*() {
-        const { deviceId } = yield* pair(connection)
-        const played = yield* console_("POST", "/console-api/flows/download/test", { deviceIds: [deviceId] })
+        const { token } = yield* pair(connection)
+        // The app tests a flow on the iPhone that asks, which must sign in.
+        expect((yield* app(connection, "POST", "/api/flows/download/test")).status).toBe(401)
+        const played = yield* app(connection, "POST", "/api/flows/download/test", { token })
         expect(played.status).toBe(204)
         yield* TestClock.adjust("1 second")
         const push = yield* nextOf(connection, "PushRequest")

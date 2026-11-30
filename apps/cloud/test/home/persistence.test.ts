@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
+import { ownedFlowId } from "@quai/domain/flows/Owned.ts"
 import { Effect, Exit } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
@@ -9,8 +10,9 @@ import { createHash } from "node:crypto"
 import { makeFakeHome } from "../fakeHome.ts"
 import { TestApp } from "../testApp.ts"
 
+/** The app's routes, signed in as a paired iPhone: its own, and the flows it edits. */
 const signedIn = (token: string) =>
-  HttpApiTest.groups(QuaiApi, ["devices"]).pipe(
+  HttpApiTest.groups(QuaiApi, ["devices", "flows"]).pipe(
     Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
       next(HttpClientRequest.bearerToken(request, token))))
   )
@@ -57,18 +59,20 @@ describe("everything lives at home", () => {
       // First Cloud: pair, set preferences, edit a flow, start an activity.
       const { deviceId, token, code } = yield* Effect.gen(function*() {
         yield* home.connect
-        const api = yield* HttpApiTest.groups(QuaiApi, ["console", "devices", "flows"])
+        const api = yield* HttpApiTest.groups(QuaiApi, ["console", "devices"])
         const qr = yield* api.console.createPairingCode({ payload: { serverUrls: [] } })
         const unused = yield* api.console.createPairingCode({ payload: { serverUrls: [] } })
         const paired = yield* api.devices.pair({ payload: { ...iphone, code: qr.code } })
         const phone = yield* signedIn(paired.token)
         yield* phone.devices.savePreferences({
-          payload: { flows: { download: { enabled: true, hiddenSteps: ["searching"] } } }
+          payload: { seerrUserId: 7 }
         })
-        yield* phone.devices.activityToken({ payload: { mediaKey: "download|movie:tmdb:1", pushToken: "act-1" } })
-        const download = (yield* api.flows.list()).find((flow) => flow.id === "download")!
-        yield* api.flows.save({ params: { id: "download" }, payload: { ...download, color: "#123456" } })
-        yield* api.flows.save({
+        yield* phone.devices.activityToken({
+          payload: { mediaKey: `${ownedFlowId(paired.deviceId, "download")}|movie:tmdb:1`, pushToken: "act-1" }
+        })
+        const download = (yield* phone.flows.list()).find((flow) => flow.id === "download")!
+        yield* phone.flows.save({ params: { id: "download" }, payload: { ...download, color: "#123456" } })
+        yield* phone.flows.save({
           params: { id: "anime" },
           payload: { ...download, id: "anime", name: "Anime", filter: { mediaType: "series" } }
         })
@@ -84,10 +88,10 @@ describe("everything lives at home", () => {
       expect(device["tokenHash"]).toBe(createHash("sha256").update(token).digest("hex"))
       expect(JSON.stringify([...home.documents])).not.toContain(token)
       expect([...home.documents.keys()].sort()).toEqual([
-        "alerts/iphones",
         `devices/${deviceId}`,
-        "flows/anime",
-        "flows/download",
+        // Its own flows: the built-in ones it got at pairing, and the one it added.
+        `flows-seeded/${deviceId}`,
+        ...["anime", "download", "playback", "request", "today"].map((id) => `flows/${deviceId}/${id}`),
         `pairing/${createHash("sha256").update(code).digest("hex")}`,
         "state/activities"
       ])
@@ -95,11 +99,11 @@ describe("everything lives at home", () => {
       // A new Cloud, nothing carried over but the home.
       yield* Effect.gen(function*() {
         yield* home.connect
-        const api = yield* HttpApiTest.groups(QuaiApi, ["console", "devices", "flows"])
+        const api = yield* HttpApiTest.groups(QuaiApi, ["console", "devices"])
         const phone = yield* signedIn(token)
-        expect((yield* phone.devices.preferences()).flows["download"]?.hiddenSteps).toEqual(["searching"])
+        expect((yield* phone.devices.preferences()).seerrUserId).toBe(7)
         expect((yield* api.console.devices()).map((paired) => paired.id)).toEqual([deviceId])
-        const flows = yield* api.flows.list()
+        const flows = yield* phone.flows.list()
         expect(flows.find((flow) => flow.id === "download")?.color).toBe("#123456")
         expect(flows.map((flow) => flow.id)).toEqual(["download", "playback", "request", "today", "anime"])
         const { activities } = yield* (yield* Activities).snapshot
