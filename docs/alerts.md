@@ -36,7 +36,7 @@ every hour, for the disk readings.
   disk's free space), without a notification.
 - Notifications are APNs `alert` pushes on the app's own topic, with the same key as the Live
   Activities, to every iPhone that sent a notification token and didn't mute that kind
-  (`mutedAlerts` in its preferences, Settings → Notifications in the app).
+  (`mutedAlerts` in its preferences, Settings → Alerts in the app).
 - An alert may offer buttons (`actions`, on the app's Home). An *arr health alert about providers
   failing (`IndexerStatusCheck`, `IndexerLongTermStatusCheck`, `IndexerProxyStatusCheck`,
   `DownloadClientStatusCheck`) offers **Test again**: `POST /api/alerts/{id}/test-again` has the *arr

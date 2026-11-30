@@ -5,7 +5,8 @@ enum Palette {
     static let accent = Color(hex: "#6FD3C2")
     /// Text and symbols drawn on the accent.
     static let onAccent = Color(hex: "#04201B")
-    static let ready = Color(hex: "#30D158")
+    /// A Live Activity that reached its end: Quai's own green, like every "all good" in the app.
+    static let ready = accent
     static let stalled = Color(white: 0.55)
     static let track = Color.white.opacity(0.14)
 
@@ -33,7 +34,9 @@ enum Palette {
     static let toFix = Color(hex: "#FF8A3D")
     static let playback = Color(hex: "#B57EDC")
     static let alert = Color(hex: "#FF6B5B")
-    static let ok = Color(hex: "#30D158")
+    /// All good (services that answer, connected, space freed, in the library): Quai's own
+    /// green, one green for the whole app rather than a second, system one beside it.
+    static let ok = accent
 
     /// The "wanted" badge on a poster.
     static let wantedFill = Color(hex: "#3A2A1E")

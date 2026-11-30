@@ -46,6 +46,10 @@ final class Connection {
     private(set) var storageError: String?
     /// The Home's tiles as this iPhone ordered and hid them; the app's order until its preferences are read.
     private(set) var homeLayout = HomeLayout.standard
+    /// The flows the server runs, as last read; nil until read once.
+    private(set) var flows: [Components.Schemas.FlowSummary]?
+    /// This iPhone's preferences as last read (flows, notifications, Home tiles); nil until read once.
+    private(set) var devicePreferences: Components.Schemas.DevicePreferences?
     /// Whether each service Quai Home reaches answers, once loaded (the Home's Services tile).
     private(set) var services: Components.Schemas.ServicesOverview?
     private(set) var servicesError: String?
@@ -184,6 +188,8 @@ final class Connection {
         servicesError = nil
         alerts = nil
         homeLayout = .standard
+        flows = nil
+        devicePreferences = nil
         journal = []
         journalHasMore = false
         journalError = nil
@@ -198,16 +204,29 @@ final class Connection {
     func save(_ preferences: Components.Schemas.DevicePreferences) async throws {
         // The Home follows at once; a failed save is said where it was made.
         homeLayout = HomeLayout(preferences.homeTiles)
+        devicePreferences = preferences
         _ = try await requiredClient().savePreferences(body: .json(preferences)).ok
     }
 
-    /// The Home's tiles from this iPhone's preferences; a failure keeps what was shown.
-    func loadHomeLayout() async {
-        if let read = try? await preferences() { homeLayout = HomeLayout(read.homeTiles) }
+    /// This iPhone's choice for a flow; never chosen: on, every step.
+    func flowPreference(_ flowId: String) -> Components.Schemas.FlowPreference {
+        devicePreferences?.flows.additionalProperties[flowId] ?? .standard
     }
 
-    func flows() async throws -> [Components.Schemas.FlowSummary] {
+    func listFlows() async throws -> [Components.Schemas.FlowSummary] {
         try await reading { try await $0.listFlows().ok.body.json }
+    }
+
+    /// This iPhone's preferences (the Home's tiles, its flows) and the server's flows; a failure
+    /// keeps what was shown. Read with the Home, so Settings shows its Flows at once instead of
+    /// an empty list that fills a moment later.
+    func loadPreferences() async {
+        async let listed = try? await listFlows()
+        if let read = try? await preferences() {
+            homeLayout = HomeLayout(read.homeTiles)
+            devicePreferences = read
+        }
+        if let read = await listed { flows = read }
     }
 
     // MARK: Activities
@@ -223,7 +242,7 @@ final class Connection {
 
     private func readActivities() async throws {
         let read = try await pendingPlayback.apply(to: reading { try await $0.listActivities().ok.body.json })
-        let shown = await Self.shown(read, known: flowSubjects) { try? await self.flows() }
+        let shown = await Self.shown(read, known: flowSubjects) { try? await self.listFlows() }
         flowSubjects = shown.subjects
         activities = shown.activities
         lastError = nil
@@ -283,7 +302,7 @@ final class Connection {
     private func load(_ read: TabRead) async {
         switch read {
         case .fixes: await loadFixes()
-        case .homeTiles: await loadHomeLayout()
+        case .homeTiles: await loadPreferences()
         case .requests: await loadRequests()
         case .upcoming: await loadUpcoming()
         case .library: await loadLibrary()

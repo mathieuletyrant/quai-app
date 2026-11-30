@@ -154,15 +154,16 @@ struct AppScreenshots {
 
     @Test func settings() async throws {
         let connection = try await Self.pairedConnection()
-        // Its Flows section lists once the flows and the preferences are read: asked first, so the
-        // screen's own reads find the server's address known.
-        #expect(try await !connection.flows().isEmpty)
+        // The Home reads the flows and the preferences: Settings then lists its Flows as it opens,
+        // never an empty section that fills a moment later.
+        await connection.loadPreferences()
+        #expect(connection.flows?.isEmpty == false)
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .settings), connection)
         try await Self.settle(5)
         Self.screenshot(window, "04-settings")
 
         let notifications = try Self.show(
-            NavigationStack { NotificationSettingsView() }.tint(.quaiAccent).preferredColorScheme(.dark),
+            NavigationStack { NotificationSettingsView(page: .alerts) }.tint(.quaiAccent).preferredColorScheme(.dark),
             connection
         )
         // Its toggles show once the iPhone's notification settings and the preferences are read:
@@ -170,6 +171,21 @@ struct AppScreenshots {
         try await Self.until("the notification toggles") { Self.hasSwitch(in: notifications) }
         try await Self.settle()
         Self.screenshot(notifications, "05-settings-notifications")
+
+        let upcoming = try Self.show(
+            NavigationStack { NotificationSettingsView(page: .upcoming) }.tint(.quaiAccent).preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.until("Upcoming's toggles") { Self.hasSwitch(in: upcoming) }
+        try await Self.settle()
+        Self.screenshot(upcoming, "05-settings-upcoming")
+
+        let flows = try Self.show(
+            NavigationStack { FlowsView() }.tint(.quaiAccent).preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.settle()
+        Self.screenshot(flows, "05-settings-flows")
 
         // Storage and Wanted hidden, so both sections show; saved before the screen reads them.
         var preferences = try await connection.preferences()
@@ -183,7 +199,7 @@ struct AppScreenshots {
         Self.screenshot(tiles, "05-settings-home-tiles")
 
         // The playback flow, the kids' iPad unchecked: its Jellyfin devices, each with who last played there.
-        let playback = try #require(try await connection.flows().first { $0.subject == .playback }, "No playback flow in the preview")
+        let playback = try #require(try await connection.listFlows().first { $0.subject == .playback }, "No playback flow in the preview")
         var chosen = try await connection.preferences()
         chosen.flows.additionalProperties[playback.id] = .init(enabled: true, hiddenSteps: [], devices: ["Living Room TV", "Firefox"])
         try await connection.save(chosen)

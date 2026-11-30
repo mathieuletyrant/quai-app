@@ -81,6 +81,21 @@ struct NotificationRowsTests {
         #expect(alerts.map(\.kind) == [.serviceDown])
     }
 
+    /// Settings' rows for Alerts and Upcoming say how many are on, among those that can happen.
+    @Test func countsWhatIsOnPerPage() {
+        let home = ["radarr", "reclaimerr", "cleanuparr"]
+        let preferences = Components.Schemas.DevicePreferences(
+            flows: .init(additionalProperties: [:]),
+            mutedAlerts: [.diskLow],
+            gone: [.stuckRemoval]
+        )
+        #expect(NotificationRows.onCount(.alerts, preferences: preferences, enabled: nil, home: home) == 3)
+        #expect(NotificationRows.onCount(.alerts, preferences: preferences, enabled: [.diskLow], home: home) == 0)
+        #expect(NotificationRows.onCount(.upcoming, preferences: preferences, enabled: nil, home: home) == 1)
+        #expect(SettingsView.onSummary(3) == "3 on")
+        #expect(SettingsView.onSummary(0) == "Off")
+    }
+
     @Test func offersEverythingWhileTheServicesAreUnknown() {
         #expect(NotificationRows.alerts(enabled: nil, home: nil).count == AlertKind.allCases.count)
         #expect(NotificationRows.gone(home: nil).count == GoneKind.allCases.count)
