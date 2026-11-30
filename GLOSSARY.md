@@ -311,8 +311,9 @@ interaction, or a pending import with a warning.
 **No source**. A monitored title out for 2 hours, with no file, nothing in the queue and no grab.
 
 **Not monitored** (`notMonitored`). What nothing will ever download: a movie Radarr doesn't
-monitor, with no file and nothing in the queue; a series with aired episodes missing (specials
-aside) and none of its seasons monitored, or the series itself not.
+monitor, with no file and nothing in the queue; a series Sonarr doesn't monitor, with aired
+episodes missing (specials aside). A monitored series is followed, even with no season monitored:
+it isn't one.
 
 **Monitor** (`monitor`). Monitoring a not monitored movie, or the seasons chosen of a series, and
 searching for them.
