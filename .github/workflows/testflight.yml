@@ -61,8 +61,9 @@ jobs:
             -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO
           # An unsigned archive carries no entitlements, and the export signs with those it finds
           # in the app: without aps-environment, iOS gives the app no notification token. Signed
-          # ad hoc (no certificate) with the app's entitlements, the export keeps them.
-          scripts/sign-archive.sh "$RUNNER_TEMP/Quai.xcarchive" Quai/Quai.entitlements
+          # ad hoc (no certificate) with the app's entitlements, and the App Intents extension
+          # with its own (the app's Keychain), the export keeps them.
+          scripts/sign-archive.sh "$RUNNER_TEMP/Quai.xcarchive" Quai/Quai.entitlements QuaiIntents/QuaiIntents.entitlements
           # Exported once to look inside before anything reaches App Store Connect.
           cp ExportOptions.plist "$RUNNER_TEMP/ExportLocal.plist"
           /usr/libexec/PlistBuddy -c "Set :destination export" "$RUNNER_TEMP/ExportLocal.plist"

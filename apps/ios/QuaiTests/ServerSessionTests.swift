@@ -77,3 +77,17 @@ struct AddressToOpenTests {
         #expect(url == nil)
     }
 }
+
+struct StoredURLsTests {
+    /// The addresses as the Keychain keeps them, shared with the App Intents extension.
+    @Test func readsTheAddressesBackInOrder() throws {
+        let urls = try [#require(URL(string: "http://umbrel.local:3078")), #require(URL(string: "https://cloud.quai.stream"))]
+        let json = try String(decoding: JSONEncoder().encode(urls.map(\.absoluteString)), as: UTF8.self)
+        #expect(ServerSession.urls(fromJSON: json) == urls)
+    }
+
+    @Test func nothingFromWhatIsNotAList() {
+        #expect(ServerSession.urls(fromJSON: "").isEmpty)
+        #expect(ServerSession.urls(fromJSON: "{\"a\":1}").isEmpty)
+    }
+}

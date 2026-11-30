@@ -1,4 +1,6 @@
+#if !INTENTS_EXTENSION
 import BackgroundTasks
+#endif
 import Foundation
 
 /// One thing this iPhone tells Quai Home without a screen: quiet as its Focus filter said, or the
@@ -48,10 +50,11 @@ struct ReportQueue: Codable, Equatable, Sendable {
     }
 }
 
-/// What this iPhone must tell Quai Home, kept on disk until Quai Home got it. A report is first
-/// written here, then sent; one that doesn't get through (no network, Quai Home restarting, iOS
-/// suspending the app) is sent again whenever the app runs: at launch, each time it comes to the
-/// front, and at a background refresh, asked again later and later while it keeps failing.
+/// What this iPhone must tell Quai Home, kept in the Keychain until Quai Home got it, where the app
+/// and its App Intents extension both read it. A report is first written there, then sent; one
+/// that doesn't get through (no network, Quai Home restarting, iOS suspending the app) is sent
+/// again whenever the app runs: at launch, each time it comes to the front, and at a background
+/// refresh, asked again later and later while it keeps failing.
 @MainActor
 enum PendingReports {
     static let refreshIdentifier = "com.mathieuletyrant.quai.reports"
@@ -61,10 +64,13 @@ enum PendingReports {
 
     private static var queue: ReportQueue {
         get {
-            UserDefaults.standard.data(forKey: queueKey)
-                .flatMap { try? JSONDecoder().decode(ReportQueue.self, from: $0) } ?? ReportQueue()
+            Keychain.read(queueKey)
+                .flatMap { try? JSONDecoder().decode(ReportQueue.self, from: Data($0.utf8)) } ?? ReportQueue()
         }
-        set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: queueKey) }
+        set {
+            guard let data = try? JSONEncoder().encode(newValue) else { return }
+            Keychain.write(String(decoding: data, as: UTF8.self), for: queueKey)
+        }
     }
 
     static func report(_ report: Report) async {
@@ -92,17 +98,22 @@ enum PendingReports {
 
     /// Unpaired: nothing pending is for the next server.
     static func clear() {
-        UserDefaults.standard.removeObject(forKey: queueKey)
+        Keychain.delete(queueKey)
         UserDefaults.standard.removeObject(forKey: failuresKey)
+        #if !INTENTS_EXTENSION
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: refreshIdentifier)
+        #endif
     }
 
+    /// The app asks iOS for a refresh; the extension can't, and leaves what failed to the app.
     private static func scheduleRefresh() {
+        #if !INTENTS_EXTENSION
         let failures = UserDefaults.standard.integer(forKey: failuresKey) + 1
         UserDefaults.standard.set(failures, forKey: failuresKey)
         let request = BGAppRefreshTaskRequest(identifier: refreshIdentifier)
         request.earliestBeginDate = Date(timeIntervalSinceNow: refreshDelay(afterFailures: failures))
         try? BGTaskScheduler.shared.submit(request)
+        #endif
     }
 
     /// 15 minutes after the first failure, doubling each time, at most 4 hours.
