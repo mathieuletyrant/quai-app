@@ -17,6 +17,12 @@ struct QuietFilter: SetFocusFilterIntent {
         DisplayRepresentation(title: quiet ? "Downloads: notify when ready" : "Downloads: Live Activities")
     }
 
+    /// Quiet as the Focus filter is now: off while no Focus with the filter is on. Nil when iOS
+    /// can't say.
+    static func isQuiet() async -> Bool? {
+        try? await current.quiet
+    }
+
     func perform() async throws -> some IntentResult {
         let quiet = quiet
         await BackgroundCall.send { client in

@@ -189,7 +189,9 @@ the engine has already forgotten it.
 
 **Quiet** (`quiet`, `QuietFilter.swift`). An iPhone on which a Focus with Quai's Focus filter is on
 (Sleep, say). A download starts no Live Activity on it; one already on screen goes on to its end.
-Other flows are unchanged.
+Other flows are unchanged. The filter tells Quai Home when a Focus starts or ends, and the app tells
+it again each time it opens; the journal says each time an iPhone turns quiet on or off
+(`quiet.on`, `quiet.off`).
 
 **Ready notification** (`notifiesReady`). The plain notification "<title> · Ready to watch" for a
 download that ended ready on an iPhone whose Live Activity can't say so: quiet, never started there,

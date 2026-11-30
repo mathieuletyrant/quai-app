@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
-import { Devices } from "@quai/domain/home/Devices.ts"
+import { Devices, quietTurned } from "@quai/domain/home/Devices.ts"
 import * as DeviceToken from "@quai/domain/home/DeviceToken.ts"
 import { HomeLink } from "@quai/domain/home/HomeLink.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
@@ -358,6 +358,47 @@ describe("quiet", () => {
       yield* phone.devices.update({ payload: { quiet: false } })
       expect(yield* quiet).toBe(false)
     }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the journal says when an iPhone turns quiet on or off, once per change", () =>
+    Effect.gen(function*() {
+      yield* connectedHome
+      const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+        payload: { serverUrls: [] }
+      })
+      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { ...iphone, code: qr.code }
+      })
+      const phone = yield* signedIn(token)
+      const journal = yield* Journal
+      const quietLines = Effect.map(
+        journal.history({ limit: 20 }),
+        (page) => page.entries.filter((entry) => entry.kind.startsWith("quiet.")).map((entry) => entry.kind)
+      )
+
+      // Not quiet, said again (the app's report each time it opens): nothing to journal.
+      yield* phone.devices.update({ payload: { quiet: false } })
+      expect(yield* quietLines).toEqual([])
+      yield* phone.devices.update({ payload: { quiet: true } })
+      yield* phone.devices.update({ payload: { quiet: true } })
+      yield* phone.devices.update({ payload: { timeZone: "Europe/Paris" } })
+      yield* phone.devices.update({ payload: { quiet: false } })
+      expect([...(yield* quietLines)].sort()).toEqual(["quiet.off", "quiet.on"])
+      const page = yield* journal.history({ limit: 20 })
+      expect(page.entries.find((entry) => entry.kind === "quiet.on")).toMatchObject({
+        deviceName: "iPhone de Mathieu",
+        text: "iPhone de Mathieu is quiet: downloads notify once ready, without a Live Activity"
+      })
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("quietTurned", () => {
+  it("turns on or off only when the report differs from what was known", () => {
+    expect(quietTurned(false, true)).toEqual(Option.some(true))
+    expect(quietTurned(true, false)).toEqual(Option.some(false))
+    expect(quietTurned(true, true)).toEqual(Option.none())
+    expect(quietTurned(false, false)).toEqual(Option.none())
+    expect(quietTurned(true, undefined)).toEqual(Option.none())
+  })
 })
 
 describe("a Live Activity the engine forgot", () => {

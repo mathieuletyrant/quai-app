@@ -1,4 +1,11 @@
-import { CurrentDevice, InvalidPairingCode, NoNotificationToken, NotificationRefused, QuaiApi } from "@quai/api"
+import {
+  CurrentDevice,
+  InvalidPairingCode,
+  type JournalNote,
+  NoNotificationToken,
+  NotificationRefused,
+  QuaiApi
+} from "@quai/api"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { ActionRunner } from "../flows/ActionRunner.ts"
@@ -13,6 +20,20 @@ import { Apns } from "../push/Apns.ts"
 import { Notifier } from "../push/Notifier.ts"
 import { refusalText, sendTest } from "../push/PlainNotification.ts"
 
+/**
+ * The journal's line for an iPhone turning quiet on or off: when a download skipped its Live
+ * Activity, the journal says whether this iPhone was quiet then.
+ */
+export const quietNote = (deviceName: string, quiet: boolean): JournalNote => ({
+  level: "info",
+  source: "home",
+  kind: quiet ? "quiet.on" : "quiet.off",
+  text: quiet
+    ? `${deviceName} is quiet: downloads notify once ready, without a Live Activity`
+    : `${deviceName} is no longer quiet: downloads show their Live Activity`,
+  deviceName
+})
+
 export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handlers) =>
   Effect.gen(function*() {
     const devices = yield* Devices
@@ -20,7 +41,8 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
     const flowStore = yield* FlowStore
     const actions = yield* ActionRunner
     const notifier = yield* Notifier
-    const plain = { apns: yield* Apns, devices, journal: yield* Journal }
+    const journal = yield* Journal
+    const plain = { apns: yield* Apns, devices, journal }
     const reads = yield* HomeReads
     // The flows still list offline, or without Jellyfin: only the devices to choose from are missing.
     const jellyfinDevices = Effect.gen(function*() {
@@ -39,7 +61,8 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
       .handle("update", ({ payload }) =>
         Effect.gen(function*() {
           const device = yield* CurrentDevice
-          yield* devices.update(device.id, payload)
+          const turned = yield* devices.update(device.id, payload)
+          if (Option.isSome(turned)) yield* journal.log(quietNote(device.name, turned.value))
         }))
       .handle("testNotification", () =>
         Effect.gen(function*() {

@@ -471,13 +471,16 @@ final class Connection {
         _ = try await client.sendTestNotification().noContent
     }
 
-    /// Told each time the app comes to the front: the time zone (the home's evening follows it) and
-    /// the notification token, so a send that failed before is made good.
+    /// Told each time the app comes to the front: the time zone (the home's evening follows it), the
+    /// notification token and quiet, so a send that failed before is made good. Quiet matters most:
+    /// the Focus filter tells it only when a Focus starts or ends, and a report lost then left the
+    /// iPhone quiet, with no download Live Activity, until the next Focus.
     func reportDevice() async {
         let zone = TimeZone.current.identifier
         let token = notificationToken
+        let quiet = await QuietFilter.isQuiet()
         await send { client in
-            _ = try await client.updateDevice(body: .json(.init(timeZone: zone, notificationToken: token)))
+            _ = try await client.updateDevice(body: .json(.init(timeZone: zone, notificationToken: token, quiet: quiet)))
         }
     }
 

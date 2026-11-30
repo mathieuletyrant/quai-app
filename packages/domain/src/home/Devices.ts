@@ -166,6 +166,13 @@ const toDevice = (device: DeviceDocument): Device => ({
   canNotify: device.notificationToken !== undefined
 })
 
+/** Quiet as an update turned it, on or off; none when the update left it as it was. */
+export type QuietTurned = Option.Option<boolean>
+
+/** Whether reporting `reported` turns an iPhone that was `wasQuiet` on or off. */
+export const quietTurned = (wasQuiet: boolean, reported: boolean | undefined): QuietTurned =>
+  reported === undefined || reported === wasQuiet ? Option.none() : Option.some(reported)
+
 export class Devices extends Context.Service<Devices, {
   readonly createPairingCode: Effect.Effect<{ readonly code: string; readonly expiresAt: number }, HomeOffline>
   /** Spends a pairing code; `None` when it is unknown, used or expired. */
@@ -192,7 +199,7 @@ export class Devices extends Context.Service<Devices, {
       readonly notificationToken?: string | undefined
       readonly quiet?: boolean | undefined
     }
-  ) => Effect.Effect<void, HomeOffline>
+  ) => Effect.Effect<QuietTurned, HomeOffline>
   /** The time zone of the most recently seen iPhone that reported a valid one. */
   readonly timeZone: Effect.Effect<Option.Option<string>, HomeOffline>
   readonly setActivityToken: (id: DeviceId, activityKey: string, pushToken: string) => Effect.Effect<void, HomeOffline>
@@ -337,14 +344,21 @@ export class Devices extends Context.Service<Devices, {
           }).pipe(Effect.orElseSucceed(() => false)),
 
         update: (id, patch) =>
-          change(id, (device) => ({
-            ...device,
-            ...(patch.name === undefined ? {} : { name: patch.name }),
-            ...(patch.pushToStartToken === undefined ? {} : { pushToStartToken: patch.pushToStartToken }),
-            ...(patch.timeZone === undefined || !isTimeZone(patch.timeZone) ? {} : { timeZone: patch.timeZone }),
-            ...(patch.notificationToken === undefined ? {} : { notificationToken: patch.notificationToken }),
-            ...(patch.quiet === undefined ? {} : { quiet: patch.quiet })
-          })),
+          Effect.gen(function*() {
+            let turned: QuietTurned = Option.none()
+            yield* change(id, (device) => {
+              turned = quietTurned(device.quiet === true, patch.quiet)
+              return {
+                ...device,
+                ...(patch.name === undefined ? {} : { name: patch.name }),
+                ...(patch.pushToStartToken === undefined ? {} : { pushToStartToken: patch.pushToStartToken }),
+                ...(patch.timeZone === undefined || !isTimeZone(patch.timeZone) ? {} : { timeZone: patch.timeZone }),
+                ...(patch.notificationToken === undefined ? {} : { notificationToken: patch.notificationToken }),
+                ...(patch.quiet === undefined ? {} : { quiet: patch.quiet })
+              }
+            })
+            return turned
+          }),
 
         timeZone: Effect.map(all, (devices) =>
           Option.fromNullishOr(
