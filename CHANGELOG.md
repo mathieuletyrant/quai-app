@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.9.0](https://github.com/mathieuletyrant/quai-app/compare/v3.8.0...v3.9.0) (2026-11-30)
+
+
+### ✨ Features
+
+* flows per iPhone, edited in the app; alerts are the home's, notifications each iPhone's ([#220](https://github.com/mathieuletyrant/quai-app/issues/220)) ([980df07](https://github.com/mathieuletyrant/quai-app/commit/980df07f932ebb6c6823b7580b3c3af7c84707c1))
+
 ## [3.8.0](https://github.com/mathieuletyrant/quai-app/compare/v3.7.2...v3.8.0) (2026-11-30)
 
 
