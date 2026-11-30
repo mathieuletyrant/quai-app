@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi, type UpcomingItem } from "@quai/api"
 import { screenAnswerKeptMs } from "@quai/domain/home/HomeReads.ts"
+import { ShownSpaceBack } from "@quai/domain/upcoming/ShownSpaceBack.ts"
 import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
@@ -88,6 +89,35 @@ describe("upcoming route", () => {
       expect(deletion.fixId).toBe("deletion-9")
       // Its delay ends on the 30th at 10:00, after that day's run: the next one, at 02:00, takes it.
       expect(deletion).toMatchObject({ at: Date.parse("2026-12-01T02:00:00Z") / 1000, timed: true, earliest: false })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the space back it shows for each planned deletion is remembered, for when it is carried out", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(now)
+      // Vampire Diaries in Sonarr and no torrent left: its season surely gives its space back.
+      const vampireHome = recordedHome({
+        "sonarr GET /api/v3/series": {
+          json: [{ id: 300, title: "The Vampire Diaries", year: 2009, tvdbId: 95491, tmdbId: 18165 }]
+        },
+        "sonarr GET /api/v3/history/since": { json: [] },
+        "sonarr GET /api/v3/config/mediamanagement": "radarr/mediamanagement.json",
+        "sonarr GET /api/v3/calendar": { json: [] },
+        "qbittorrent GET /api/v2/torrents/info": { json: [] },
+        "reclaimerr GET /api/v1/candidates": "real/reclaimerr/candidates.json",
+        "reclaimerr GET /api/v1/tasks/delete_cleanup_candidates": realHome[
+          "reclaimerr GET /api/v1/tasks/delete_cleanup_candidates"
+        ]!
+      })
+      const home = yield* makeFakeHome({ services: ["sonarr", "qbittorrent", "reclaimerr"], answer: vampireHome })
+      yield* home.connect
+      const api = yield* pairedApi
+      const upcoming = yield* api.upcoming.list()
+      const deletion = upcoming.items.find((item) => item.title === "Vampire Diaries S06")!
+      expect(deletion.freesBytes).toBe(24_491_050_987)
+      const shown = yield* ShownSpaceBack
+      expect(yield* shown.of(7)).toBe(24_491_050_987)
+      // Runner, a movie Radarr isn't reached for: Upcoming wasn't sure, nothing is remembered.
+      expect(yield* shown.of(9)).toBeUndefined()
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("opened again within the minute, reads nothing again; a service's webhook has its lists read again", () =>

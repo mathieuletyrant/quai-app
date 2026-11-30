@@ -22,6 +22,7 @@ import { Requests } from "./requests/Requests.ts"
 import { Services } from "./services/Services.ts"
 import { DiskReadings } from "./storage/DiskReadings.ts"
 import { Storage } from "./storage/Storage.ts"
+import { ShownSpaceBack } from "./upcoming/ShownSpaceBack.ts"
 import { Upcoming } from "./upcoming/Upcoming.ts"
 
 const HomeData = Layer.mergeAll(Devices.layer, FlowStore.layer).pipe(
@@ -48,7 +49,7 @@ export const HomeServices = Layer.mergeAll(ActionRunner.layer, Requests.layer, A
   Layer.provideMerge(Layer.mergeAll(Notifier.layer, Alerts.layer, Gone.layer)),
   Layer.provideMerge(Activities.layer),
   Layer.provideMerge(IntegrationsLive),
-  Layer.provideMerge(DiskReadings.layer),
+  Layer.provideMerge(Layer.mergeAll(DiskReadings.layer, ShownSpaceBack.layer)),
   Layer.provideMerge(HomeTime.layer),
   Layer.provideMerge(HomeData)
 )
