@@ -53,6 +53,10 @@ struct QuaiApp: App {
                     }
                 }
         }
+        // What Quai Home didn't get yet, sent again when iOS grants the app a refresh.
+        .backgroundTask(.appRefresh(PendingReports.refreshIdentifier)) {
+            await PendingReports.flush()
+        }
     }
 }
 

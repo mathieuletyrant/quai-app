@@ -50,6 +50,9 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSSupportsLiveActivities: true
         NSSupportsLiveActivitiesFrequentUpdates: true
+        # A background refresh sends the reports Quai Home didn't get yet (PendingReports).
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.mathieuletyrant.quai.reports]
         UILaunchScreen: {}
         # Quai is dark only.
         UIUserInterfaceStyle: Dark
