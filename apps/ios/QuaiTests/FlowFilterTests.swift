@@ -3,6 +3,9 @@ import Testing
 
 @MainActor
 struct FlowFilterTests {
+    // By their raw values: the generated client's case names for "playback.started" aren't the camel case they look like.
+    private static let started = Components.Schemas.EventType(rawValue: "playback.started") ?? .allCases[0]
+    private static let stopped = Components.Schemas.EventType(rawValue: "playback.stopped") ?? .allCases[0]
     private let offered = ["Living Room TV", "Kids' iPad", "Firefox"]
     private let playback = Components.Schemas.IphoneFlow(
         id: "playback",
@@ -13,8 +16,8 @@ struct FlowFilterTests {
         icon: "play.fill",
         subject: .playback,
         filter: .init(),
-        steps: [.init(id: "playing", label: "Playing", icon: "play.fill", on: .playbackStarted, show: .init())],
-        endOn: .playbackStopped,
+        steps: [.init(id: "playing", label: "Playing", icon: "play.fill", on: Self.started, show: .init())],
+        endOn: Self.stopped,
         lingerMinutes: 0
     )
 
@@ -45,7 +48,8 @@ struct FlowFilterTests {
 
     @Test func theEditorSavesTheFlowItself() {
         let flow = playback.flow
-        #expect(flow.id == "playback" && flow.builtIn && flow.endOn == .playbackStopped)
+        #expect(flow.id == "playback" && flow.builtIn && flow.endOn == Self.stopped)
+        #expect(Self.stopped.rawValue == "playback.stopped" && Self.started.rawValue == "playback.started")
         #expect(flow.steps == playback.steps)
     }
 
