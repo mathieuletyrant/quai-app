@@ -7,6 +7,7 @@ import { goneItem, spaceBackText } from "../gone/Gone.ts"
 import { HomeDocuments } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { Journal } from "../journal/Journal.ts"
+import { ShownSpaceBack } from "../upcoming/ShownSpaceBack.ts"
 import { reachOf, spaceBackOfCarriedOut } from "../upcoming/Upcoming.ts"
 import { eventFeed, type FeedEvent } from "./EventFeed.ts"
 import { type Integration, readSnapshot, type WatchContext, watchOf } from "./Integration.ts"
@@ -128,6 +129,7 @@ export const plannedDeletionAlert = Effect.gen(function*() {
   const documents = yield* HomeDocuments
   const reads = yield* HomeReads
   const journal = yield* Journal
+  const shown = yield* ShownSpaceBack
   const feed = eventFeed(journal, { source: "reclaimerr", kinds: ["reclaimerr.deleted", "reclaimerr.moved"] })
   const known = new Map<number, Candidate>()
   const carriedOutIds = new Set<number>()
@@ -181,7 +183,7 @@ export const plannedDeletionAlert = Effect.gen(function*() {
     Effect.gen(function*() {
       const candidateId = event.payload.candidate_id ?? undefined
       const planned = carriedOut(event, candidateId === undefined ? undefined : known.get(candidateId), context.now)
-      const spaceBack = yield* spaceBackOfCarriedOut(
+      const read = yield* spaceBackOfCarriedOut(
         reads,
         reachOf({ services: context.services }),
         planned,
@@ -189,6 +191,9 @@ export const plannedDeletionAlert = Effect.gen(function*() {
       ).pipe(
         Effect.orElseSucceed(() => undefined)
       )
+      // Read now when the stack says it, else as Upcoming last showed it: a service busy with the
+      // deletion may not answer right then, and the space it was sure of still comes back.
+      const spaceBack = read !== undefined && read > 0 ? read : yield* shown.of(planned.candidate.id)
       const title = planned.candidate.title
       yield* journal.log(carriedOutNote(title, event, spaceBack))
       return goneItem({

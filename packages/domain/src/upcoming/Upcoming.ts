@@ -31,6 +31,7 @@ import {
 import { sonarrGrabsRead, sonarrSeriesRead } from "../integrations/sonarr.ts"
 import { type DayReads, rangeReads, rangeReleases } from "../releases/ReleaseDays.ts"
 import { byDate, plannedDeletionItems, releaseItems, seedItems, stuckRemovalItems } from "./Rows.ts"
+import { ShownSpaceBack } from "./ShownSpaceBack.ts"
 import { type SpaceBack, spaceBack } from "./SpaceBack.ts"
 import { spaceInputs } from "./SpaceInputs.ts"
 
@@ -190,10 +191,9 @@ export const unavailableOf = ({ reach, stack }: Pick<Gathered, "reach" | "stack"
   return down.flatMap(([service, isDown]) => isDown ? [service] : [])
 }
 
-/** Upcoming's rows, by date, from what was read. Pure. */
-export const upcomingOf = (gathered: Gathered): UpcomingList => {
+/** Upcoming's rows, by date, from what was read and the space back worked out from it. Pure. */
+export const upcomingOf = (gathered: Gathered, frees: SpaceBack = spaceFreed(gathered)): UpcomingList => {
   const { library, now, plans, stack, today, zone } = gathered
-  const frees = spaceFreed(gathered)
   const releases = rangeReleases(today, upcomingReleaseDays, zone, {
     episodes: Option.getOrUndefined(stack.calendars.values.episodes),
     movies: Option.getOrUndefined(stack.calendars.values.movies)
@@ -248,6 +248,7 @@ export class Upcoming extends Context.Service<Upcoming, {
       const reads = yield* HomeReads
       const link = yield* HomeLink
       const time = yield* HomeTime
+      const shown = yield* ShownSpaceBack
 
       const list = Effect.gen(function*(): Effect.fn.Return<UpcomingList, HomeOffline> {
         const home = yield* link.home
@@ -261,7 +262,10 @@ export class Upcoming extends Context.Service<Upcoming, {
         const library = freesSpace(plans)
           ? yield* readLibrary(reads, reach, grabsSince(addedOnOf(stack.finished), now))
           : undefined
-        return upcomingOf({ reach, zone, today, now, stack, plans, library })
+        const gathered = { reach, zone, today, now, stack, plans, library }
+        const frees = spaceFreed(gathered)
+        yield* shown.remember(frees.deletions)
+        return upcomingOf(gathered, frees)
       })
 
       return { list }

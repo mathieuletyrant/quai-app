@@ -25,6 +25,7 @@ import { carriedOut, type FileEvent, fileEventsRead, fileEventTitle } from "@qua
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Apns } from "@quai/domain/push/Apns.ts"
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
+import { ShownSpaceBack } from "@quai/domain/upcoming/ShownSpaceBack.ts"
 import { Effect, Layer, Redacted, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { generateKeyPairSync } from "node:crypto"
@@ -435,6 +436,106 @@ describe("gone: a planned deletion Reclaimerr carried out", () => {
           "Deleted by Reclaimerr",
           "gone.plannedDeletion"
         ]])
+      })
+    ))
+
+  it.effect("the stack can't say it when the deletion is carried out: the space back Upcoming last showed", () =>
+    withApple((apple) =>
+      Effect.gen(function*() {
+        yield* TestClock.setTime(now)
+        // Sonarr busy with the deletion: its series don't answer, so the read now can't place the season.
+        const { "sonarr GET /api/v3/series": _busy, ...busy } = vampireHome()
+        const home = yield* makeFakeHome({
+          services: ["sonarr", "qbittorrent", "reclaimerr"],
+          answer: recordedHome(busy)
+        })
+        yield* home.connect
+        yield* paired("Mathieu", "note-mathieu", ["plannedDeletion"])
+        yield* (yield* Hub).sync
+        yield* (yield* ShownSpaceBack).remember(new Map([[7, 24_490_000_000]]))
+        yield* home.snapshot(deletionsWatchId, fixture("real/reclaimerr/candidates.json"))
+        yield* home.snapshot(deletedWatch, vampireDeleted)
+        expect(pushed(apple)).toEqual([
+          ["Vampire Diaries S06 is gone", "Deleted by Reclaimerr · 24 GB back", "gone.plannedDeletion"]
+        ])
+        const marks = (yield* (yield* DiskReadings).marks).map((mark) => [mark.title, mark.bytes])
+        expect(marks).toEqual([["Vampire Diaries S06", 24_490_000_000]])
+      })
+    ))
+
+  it.effect("a movie version deleted can't be told from Radarr anymore: the space back Upcoming last showed", () =>
+    withApple((apple) =>
+      Effect.gen(function*() {
+        yield* TestClock.setTime(now)
+        // What the real home's Radarr listed once Reclaimerr deleted Chainsaw Man's only version:
+        // the movie is still there, without a file to match the version to.
+        const home = yield* makeFakeHome({
+          services: ["radarr", "qbittorrent", "reclaimerr"],
+          answer: recordedHome({
+            "radarr GET /api/v3/movie": {
+              json: [{
+                id: 192,
+                title: "Chainsaw Man – Le Film : L'arc de Reze",
+                year: 2025,
+                tmdbId: 1218925,
+                hasFile: false
+              }]
+            },
+            "radarr GET /api/v3/history/since": { json: [] },
+            "radarr GET /api/v3/config/mediamanagement": "radarr/mediamanagement.json",
+            "qbittorrent GET /api/v2/torrents/info": { json: [] },
+            "reclaimerr GET /api/v1/candidates": "real/reclaimerr/candidates.json"
+          })
+        })
+        yield* home.connect
+        yield* paired("Mathieu", "note-mathieu", ["plannedDeletion"])
+        yield* (yield* Hub).sync
+        yield* home.snapshot(deletionsWatchId, fixture("real/reclaimerr/candidates.json"))
+        // Upcoming showed it the day before, while the version was Radarr's file.
+        yield* (yield* ShownSpaceBack).remember(new Map([[8, 5_451_136_556]]))
+        const unmonitoredWatch = fileEventsWatchId("candidate.unmonitored")
+        yield* home.snapshot(unmonitoredWatch, {
+          items: [{
+            id: "c8",
+            type: "candidate.unmonitored",
+            occurred_at: "2026-11-25T10:00:06Z",
+            candidate_id: null,
+            actor: { type: "system", id: null },
+            payload: {
+              action: "unmonitored",
+              media_type: "movie",
+              title: "Chainsaw Man – Le Film : L'arc de Reze",
+              tmdb_id: 1218925,
+              candidate_id: 8
+            }
+          }]
+        })
+        expect(pushed(apple)).toEqual([[
+          "Chainsaw Man – Le Film : L'arc de Reze is gone",
+          "Deleted by Reclaimerr · 5 GB back",
+          "gone.plannedDeletion"
+        ]])
+      })
+    ))
+
+  it.effect("the stack read when the deletion is carried out wins over what Upcoming showed before", () =>
+    withApple((apple) =>
+      Effect.gen(function*() {
+        yield* TestClock.setTime(now)
+        const home = yield* makeFakeHome({
+          services: ["sonarr", "qbittorrent", "reclaimerr"],
+          answer: recordedHome(vampireHome())
+        })
+        yield* home.connect
+        yield* paired("Mathieu", "note-mathieu", ["plannedDeletion"])
+        yield* (yield* Hub).sync
+        // Upcoming showed less while a torrent still held part of it: the torrent has gone since.
+        yield* (yield* ShownSpaceBack).remember(new Map([[7, 1_000_000_000]]))
+        yield* home.snapshot(deletionsWatchId, fixture("real/reclaimerr/candidates.json"))
+        yield* home.snapshot(deletedWatch, vampireDeleted)
+        expect(pushed(apple)).toEqual([
+          ["Vampire Diaries S06 is gone", "Deleted by Reclaimerr · 24 GB back", "gone.plannedDeletion"]
+        ])
       })
     ))
 

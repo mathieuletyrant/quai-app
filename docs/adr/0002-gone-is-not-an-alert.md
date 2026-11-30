@@ -33,7 +33,10 @@ user let go has no alert at all, so its deletion would go unseen.
   not notified: it would come too late to be worth a sound.
 - The space that came back is said only when it surely did (*space back*). Reclaimerr's event
   doesn't carry the size: Quai remembers each candidate's size from its last read, and says
-  nothing when it never read it.
+  nothing when it never read it. The stack is read again when the deletion is carried out; when
+  that read can't say it (a service busy with the deletion doesn't answer, a movie version no
+  longer matches a Radarr file once deleted), Quai says the space back Upcoming last showed for
+  that deletion, kept in memory.
 
 ## Consequences
 
