@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.6.0](https://github.com/mathieuletyrant/quai-app/compare/v3.5.0...v3.6.0) (2026-11-30)
+
+
+### ✨ Features
+
+* **ios:** remove the Home's All quiet tile ([#202](https://github.com/mathieuletyrant/quai-app/issues/202)) ([4b232c2](https://github.com/mathieuletyrant/quai-app/commit/4b232c2071386e7deb25e95d74ef6a1308e2368a))
+* show a movie's release day in its title sheet and the Library grid ([#203](https://github.com/mathieuletyrant/quai-app/issues/203)) ([43e3c5a](https://github.com/mathieuletyrant/quai-app/commit/43e3c5afa635f203971670157de931c35dab32da))
+
+
+### 🐛 Fixes
+
+* a deletion Reclaimerr carried out keeps the space back Upcoming showed ([#205](https://github.com/mathieuletyrant/quai-app/issues/205)) ([f21a48f](https://github.com/mathieuletyrant/quai-app/commit/f21a48f7b37498d9fa86dd627dcd28de0356c54c))
+
 ## [3.5.0](https://github.com/mathieuletyrant/quai-app/compare/v3.4.0...v3.5.0) (2026-11-29)
 
 
