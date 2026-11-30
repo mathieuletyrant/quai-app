@@ -20,66 +20,45 @@ export const probes: Record<HomeProtocol.HomeService, { readonly title: string; 
 
 export const healthWatchId = (service: HomeProtocol.HomeService) => `health:${service}`
 
-const minutes = (ms: number) => {
-  const count = Math.round(ms / 60_000)
-  return count === 1 ? "1 minute" : `${count} minutes`
-}
-
-const down = (service: HomeProtocol.HomeService, afterMs: number): AlertState =>
+/** A service failing since `since`: an alert for each iPhone once it fails for that iPhone's minutes. */
+const down = (service: HomeProtocol.HomeService, since: number): AlertState =>
   alertState("serviceDown", service, [{
     what: "down",
     title: `${probes[service].title} isn't answering`,
-    detail: `No answer for ${minutes(afterMs)}`,
-    over: `${probes[service].title} answers again`
+    over: `${probes[service].title} answers again`,
+    measure: { _tag: "FailingSince", since }
   }])
 
 const up = (service: HomeProtocol.HomeService): AlertState => alertState("serviceDown", service, [])
 
 /**
- * Turns answers into alert states: down after `afterMs` of failures (once per streak), up on the
- * first answer after a streak, and on the first answer at all, which ends an alert left from
+ * Turns answers into conditions: a service failing since its first failure of the streak (said at
+ * each failure, and at each tick, so an iPhone's minutes are reached as time passes), and up on
+ * the first answer after a streak, and on the first answer at all, which ends one left from
  * before a restart.
  */
 export const makeHealthState = () => {
   const failingSince = new Map<HomeProtocol.HomeService, number>()
-  const reported = new Set<HomeProtocol.HomeService>()
   const seen = new Set<HomeProtocol.HomeService>()
-  const due = (now: number, afterMs: number): ReadonlyArray<AlertState> => {
-    const states: Array<AlertState> = []
-    for (const [service, since] of failingSince) {
-      if (reported.has(service) || now - since < afterMs) continue
-      reported.add(service)
-      states.push(down(service, afterMs))
-    }
-    return states
-  }
+  const failing = (): ReadonlyArray<AlertState> => [...failingSince].map(([service, since]) => down(service, since))
   return {
-    observe: (
-      service: HomeProtocol.HomeService,
-      isUp: boolean,
-      now: number,
-      afterMs: number
-    ): ReadonlyArray<AlertState> => {
+    observe: (service: HomeProtocol.HomeService, isUp: boolean, now: number): ReadonlyArray<AlertState> => {
       const first = !seen.has(service)
       seen.add(service)
-      if (isUp) {
-        failingSince.delete(service)
-        return reported.delete(service) || first ? [up(service)] : []
-      }
+      if (isUp) return failingSince.delete(service) || first ? [up(service)] : []
       if (!failingSince.has(service)) failingSince.set(service, now)
-      return due(now, afterMs)
+      return [down(service, failingSince.get(service) ?? now)]
     },
-    due
+    failing
   }
 }
 
 /**
- * Quai's own checks of the services Quai Home reaches, every minute while the Service down alert
- * is on. A 5xx or a failed read counts as down. While no home is connected, nothing is checked.
+ * Quai's own checks of the services Quai Home reaches, every minute while an iPhone has the Service
+ * down alert on. A 5xx or a failed read counts as down. While no home is connected, nothing is checked.
  */
 export const health = Effect.sync((): Integration => {
   const state = makeHealthState()
-  const afterMs = (minutesSetting: number) => minutesSetting * 60_000
   return {
     service: "quai",
     alertWatcher: {
@@ -93,18 +72,10 @@ export const health = Effect.sync((): Integration => {
           }))
           : [],
       // Answers 403 without a session (qBittorrent) still prove it's up.
-      read: ({ watch, status }, context) =>
-        Effect.map(
-          Clock.currentTimeMillis,
-          (now) => state.observe(watch.service, status < 500, now, afterMs(context.alerts.serviceDown.afterMinutes))
-        ),
-      failed: (watch, _reason, context) =>
-        Effect.map(
-          Clock.currentTimeMillis,
-          (now) => state.observe(watch.service, false, now, afterMs(context.alerts.serviceDown.afterMinutes))
-        ),
-      tick: (context) =>
-        Effect.map(Clock.currentTimeMillis, (now) => state.due(now, afterMs(context.alerts.serviceDown.afterMinutes)))
+      read: ({ watch, status }) =>
+        Effect.map(Clock.currentTimeMillis, (now) => state.observe(watch.service, status < 500, now)),
+      failed: (watch) => Effect.map(Clock.currentTimeMillis, (now) => state.observe(watch.service, false, now)),
+      tick: () => Effect.sync(state.failing)
     },
     actions: {}
   }

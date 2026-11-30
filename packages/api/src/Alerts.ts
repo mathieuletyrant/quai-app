@@ -19,40 +19,6 @@ const renamedAlertKinds: Readonly<Record<string, AlertKind>> = { deletionPlanned
 export const currentAlertKind = (kind: unknown): unknown =>
   typeof kind === "string" ? renamedAlertKinds[kind] ?? kind : kind
 
-/** Which alerts are on, and their thresholds. Set in the console's Alerts page, kept by Quai Home. */
-export const AlertSettings = Schema.Struct({
-  serviceDown: Schema.Struct({
-    enabled: Schema.Boolean,
-    /** A service that hasn't answered for this long is down. */
-    afterMinutes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 240 }))
-  }),
-  diskLow: Schema.Struct({
-    enabled: Schema.Boolean,
-    /** Under this share of the media disk free, in percent. Over by 2 points again: over. */
-    belowPercent: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))
-  }),
-  arrHealth: Schema.Struct({
-    enabled: Schema.Boolean,
-    /** What Radarr, Sonarr and Prowlarr report on their System > Status page, from this level up. */
-    level: Schema.Literals(["warning", "error"])
-  }),
-  /** A title Reclaimerr is going to delete (or move) on its own: when it's planned, and the day before. */
-  plannedDeletion: Schema.Struct({
-    enabled: Schema.Boolean
-  })
-}).annotate({ identifier: "AlertSettings" })
-export type AlertSettings = typeof AlertSettings.Type
-
-export const defaultAlertSettings: AlertSettings = {
-  serviceDown: { enabled: true, afterMinutes: 5 },
-  diskLow: { enabled: true, belowPercent: 10 },
-  arrHealth: { enabled: true, level: "error" },
-  plannedDeletion: { enabled: true }
-}
-
-/** The free space, in points above the threshold, at which a low disk is over: it doesn't flap around it. */
-export const diskBackAbovePoints = 2
-
 /** A service as the app names one: where an alert comes from, what Quai Home reaches. */
 export const AlertService = Service.annotate({ identifier: "Service" })
 
@@ -89,7 +55,7 @@ export type ActiveAlert = typeof ActiveAlert.Type
 export const ActiveAlerts = Schema.Struct({
   /** Oldest first. */
   items: Schema.Array(ActiveAlert),
-  /** The alerts turned on: the app says "all good" only for what is watched. */
+  /** The alerts this iPhone turned on: the app says "all good" only for what is watched. */
   enabled: Schema.Array(AlertKind),
   /**
    * The services Quai Home reaches: the app offers only the notifications that can happen. Absent
@@ -99,7 +65,7 @@ export const ActiveAlerts = Schema.Struct({
 }).annotate({ identifier: "ActiveAlerts" })
 export type ActiveAlerts = typeof ActiveAlerts.Type
 
-/** The app's Home: the alerts still going. */
+/** The app's Home: the alerts still going, for the iPhone that asks. */
 export class AlertsGroup extends HttpApiGroup.make("alerts")
   .add(
     HttpApiEndpoint.get("active", "/alerts", { success: ActiveAlerts }).annotate(OpenApi.Identifier, "listAlerts"),
@@ -112,20 +78,4 @@ export class AlertsGroup extends HttpApiGroup.make("alerts")
   .middleware(DeviceAuth)
   .middleware(HomeRequired)
   .prefix("/api")
-{}
-
-/** The console's Alerts page. */
-export class ConsoleAlertsGroup extends HttpApiGroup.make("consoleAlerts")
-  .add(
-    HttpApiEndpoint.get("settings", "/alerts", { success: AlertSettings }).annotate(
-      OpenApi.Identifier,
-      "getAlertSettings"
-    ),
-    HttpApiEndpoint.put("save", "/alerts", { payload: AlertSettings, success: AlertSettings }).annotate(
-      OpenApi.Identifier,
-      "saveAlertSettings"
-    )
-  )
-  .middleware(HomeRequired)
-  .prefix("/console-api")
 {}

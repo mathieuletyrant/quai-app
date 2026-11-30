@@ -4,6 +4,7 @@ import { goneItem } from "@quai/domain/gone/Gone.ts"
 import { HomeDocuments } from "@quai/domain/home/HomeLink.ts"
 import { HomeTime } from "@quai/domain/home/HomeTime.ts"
 import { mountsWatchId, rootsWatchId } from "@quai/domain/integrations/disk.ts"
+import { Hub } from "@quai/domain/integrations/Hub.ts"
 import { radarrArrival } from "@quai/domain/integrations/radarr.ts"
 import { sonarrArrival } from "@quai/domain/integrations/sonarr.ts"
 import {
@@ -304,6 +305,8 @@ const phoneOn = (options: FakeHomeOptions) =>
       Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
         next(HttpClientRequest.bearerToken(request, token))))
     )
+    // Paired: the disk is watched for its disk low alert.
+    yield* (yield* Hub).sync
     return { home, api }
   })
 

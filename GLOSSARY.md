@@ -282,8 +282,9 @@ _Avoid_: log, history (that is the *arr's)
 may last: a service that stopped answering (*service down*), the media disk under a share of free
 space (*disk low*), a problem Radarr, Sonarr or Prowlarr report on their System > Status page (*arr
 health*), a planned deletion. Not a Live Activity: one notification when it starts, one when it's
-over. Set up in the console's Alerts page, muted per iPhone in the app; the ones going on show on
-the app's Home. See [docs/alerts.md](docs/alerts.md).
+over. Watched once by Quai Home, set per iPhone in the app (Settings → Alerts: each kind on or off, and
+its threshold), so the same problem can be an alert on one iPhone and not yet on another; the ones
+going on for an iPhone show on its Home. See [docs/alerts.md](docs/alerts.md).
 _Avoid_: incident, warning
 
 **Indexer alert** (`indexerAlerts`, `packages/domain/src/integrations/indexerAlert.ts`). An *arr health

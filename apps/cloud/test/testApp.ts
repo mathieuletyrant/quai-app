@@ -4,7 +4,7 @@ import { Fixes } from "@quai/domain/fixes/Fixes.ts"
 import { ActionRunner } from "@quai/domain/flows/ActionRunner.ts"
 import { TestRunner } from "@quai/domain/flows/TestRunner.ts"
 import { type HomeLink, HomeRequiredLive } from "@quai/domain/home/HomeLink.ts"
-import { AlertsHandlers, ConsoleAlertsHandlers } from "@quai/domain/http/AlertsHandlers.ts"
+import { AlertsHandlers } from "@quai/domain/http/AlertsHandlers.ts"
 import { ConnectionHandlers } from "@quai/domain/http/ConnectionHandlers.ts"
 import { ConsoleHandlers } from "@quai/domain/http/ConsoleHandlers.ts"
 import { DeviceAuthLive } from "@quai/domain/http/DeviceAuth.ts"
@@ -55,7 +55,6 @@ export const testAppWith = <E>(
     JournalHandlers,
     AppJournalHandlers,
     AlertsHandlers,
-    ConsoleAlertsHandlers,
     ServicesHandlers
   ).pipe(
     Layer.provideMerge(Layer.mergeAll(DeviceAuthLive, HomeRequiredLive)),

@@ -1,5 +1,6 @@
 import {
   type AlertSettings,
+  type DeviceId,
   HomeOffline,
   type Storage as StorageAnswer,
   type StorageDisk,
@@ -52,7 +53,8 @@ export const storageDisk = (
  * their kept readings and marks. A disk its service didn't answer for shows its last reading.
  */
 export class Storage extends Context.Service<Storage, {
-  readonly read: (period: StoragePeriod) => Effect.Effect<StorageAnswer, HomeOffline>
+  /** A disk is low by the asking iPhone's disk low setting. */
+  readonly read: (period: StoragePeriod, deviceId: DeviceId) => Effect.Effect<StorageAnswer, HomeOffline>
 }>()("quai/Storage") {
   static readonly layer = Layer.effect(
     Storage,
@@ -80,14 +82,14 @@ export class Storage extends Context.Service<Storage, {
           return [...now.map((disk): DiskNow => ({ ...disk, current: true })), ...last.flat()]
         })
 
-      const read = (period: StoragePeriod) =>
+      const read = (period: StoragePeriod, deviceId: DeviceId) =>
         Effect.gen(function*() {
           const home = yield* link.home
           if (Option.isNone(home)) return yield* Effect.fail(new HomeOffline({ message: offlineMessage }))
           const { disks: read, unavailable } = yield* readMediaDisks(reads, home.value)
           const now = yield* Clock.currentTimeMillis
           const from = periodStart(period, now)
-          const settings = yield* alerts.settings
+          const settings = yield* alerts.settingsOf(deviceId)
           const timeZone = yield* time.zone
           const marks = yield* kept.marks
           const disks = yield* disksNow(read, unavailable.length > 0)

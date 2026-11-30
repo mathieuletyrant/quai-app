@@ -57,15 +57,15 @@ extension GoneKind: NotificationTopic {
     }
 }
 
-/// The settings that can fire: the alerts turned on in the console (`enabled`, unknown: all), whose
+/// The settings that can fire: the alerts among `enabled` (unknown: all), whose
 /// services Quai Home reaches, each with the services it shows.
 enum NotificationRows {
     /// How many of a page's notifications are on for this iPhone, for its row in Settings.
-    static func onCount(_ page: NotificationPage, preferences: Components.Schemas.DevicePreferences, enabled: [AlertKind]?, home: [String]?) -> Int {
+    static func onCount(_ page: NotificationPage, preferences: Components.Schemas.DevicePreferences, home: [String]?) -> Int {
         switch page {
         case .alerts:
-            let muted = Set(preferences.mutedAlerts ?? [])
-            return alerts(enabled: enabled, home: home).filter { !muted.contains($0.kind) }.count
+            let settings = preferences.alerts ?? .standard
+            return alerts(enabled: nil, home: home).filter { settings.isOn($0.kind) }.count
         case .upcoming:
             let wanted = Set(preferences.gone ?? [])
             return gone(home: home).filter { wanted.contains($0.kind) }.count
@@ -118,9 +118,9 @@ enum NotificationPage: CaseIterable {
     }
 }
 
-/// Settings → Alerts or Upcoming: which of them this iPhone is notified of. Saved on the server,
-/// per iPhone. The alerts themselves are turned on and set up in the console; what is gone is off
-/// until turned on here.
+/// Settings → Alerts or Upcoming: this iPhone's alerts (each kind on or off, with its threshold:
+/// Quai Home decides each iPhone's alerts with its own settings), or what it hears once gone (off
+/// until turned on here). Saved on the server, per iPhone.
 struct NotificationSettingsView: View {
     let page: NotificationPage
     @Environment(Connection.self) private var connection
@@ -130,13 +130,23 @@ struct NotificationSettingsView: View {
     @State private var test = TestState.idle
 
     private var home: [String]? { connection.alerts?.services?.map(\.rawValue) }
+    /// Every kind that can happen here: turned off, it is still this iPhone's to turn on.
     private var alertRows: [(kind: AlertKind, services: [String])] {
-        NotificationRows.alerts(enabled: connection.alerts?.enabled, home: home)
+        NotificationRows.alerts(enabled: nil, home: home)
     }
 
     private var goneRows: [(kind: GoneKind, services: [String])] { NotificationRows.gone(home: home) }
-    private var alertsOffInConsole: Bool {
-        connection.alerts.map { $0.enabled.count < AlertKind.allCases.count } ?? false
+
+    /// This iPhone's alert settings, saved as they change.
+    private var alertSettings: Binding<Components.Schemas.AlertSettings> {
+        Binding(
+            get: { preferences?.alerts ?? .standard },
+            set: { settings in
+                guard var next = preferences else { return }
+                next.alerts = settings
+                save(next)
+            }
+        )
     }
 
     var body: some View {
@@ -163,13 +173,8 @@ struct NotificationSettingsView: View {
                     .padding(.horizontal, 4)
                 if let preferences {
                     if page == .alerts, !alertRows.isEmpty {
-                        GroupedSection(header: "Alerts", footer: alertsOffInConsole ? "Some are off in the console." : nil) {
-                            ForEach(alertRows, id: \.kind) { row in
-                                NotificationToggle(label: row.kind.label, services: row.services, isOn: Binding(
-                                    get: { !(preferences.mutedAlerts ?? []).contains(row.kind) },
-                                    set: { on in update(row.kind, on: on) }
-                                ))
-                            }
+                        GroupedSection(header: "Alerts", footer: "Set for this iPhone: another one keeps its own.") {
+                            AlertSettingsRows(rows: alertRows, settings: alertSettings)
                         }
                     }
                     if page == .upcoming, !goneRows.isEmpty {
@@ -233,14 +238,6 @@ struct NotificationSettingsView: View {
                 test = .failed(error.quaiMessage)
             }
         }
-    }
-
-    private func update(_ kind: AlertKind, on: Bool) {
-        guard var next = preferences else { return }
-        var muted = Set(next.mutedAlerts ?? [])
-        if on { muted.remove(kind) } else { muted.insert(kind) }
-        next.mutedAlerts = AlertKind.allCases.filter(muted.contains)
-        save(next)
     }
 
     private func update(_ kind: GoneKind, on: Bool) {

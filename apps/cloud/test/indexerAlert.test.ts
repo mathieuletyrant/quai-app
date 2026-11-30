@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { defaultAlertSettings } from "@quai/api"
 import { AlertActions } from "@quai/domain/alerts/AlertActions.ts"
 import { Alerts } from "@quai/domain/alerts/Alerts.ts"
+import { Devices } from "@quai/domain/home/Devices.ts"
 import {
   arrHealthStates,
   arrHealthWatchId,
@@ -24,6 +25,18 @@ import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Effect } from "effect"
 import { makeFakeHome, recordedHome } from "./fakeHome.ts"
 import { TestApp } from "./testApp.ts"
+
+/** An iPhone paired with the *arr health on, from warnings up: what is raised is its alert, and watched. */
+const anIphone = (arrHealth: { enabled: boolean; level: "warning" | "error" } = { enabled: true, level: "warning" }) =>
+  Effect.gen(function*() {
+    const devices = yield* Devices
+    const { code } = yield* devices.createPairingCode
+    const paired = yield* devices.pair({ code, name: "Mathieu", apnsEnvironment: "development" })
+    if (paired._tag === "None") return yield* Effect.die("pairing failed")
+    yield* devices.setPreferences(paired.value.deviceId, { flows: {}, alerts: { ...defaultAlertSettings, arrHealth } })
+    yield* (yield* Hub).sync
+    return paired.value.deviceId
+  })
 
 const now = Date.parse("2026-11-29T12:00:00Z")
 const later = "2026-11-29T18:00:00Z"
@@ -82,12 +95,8 @@ const readingsOf = (
 })
 
 /** The states, the *arrs reached being those read unless said. */
-const states = (
-  readings: ArrReadings,
-  services: ReadonlyArray<string> = [...readings.health.keys()],
-  level: "error" | "warning" = "error"
-) =>
-  arrHealthStates(readings, { services, level, now }).map((state) => [
+const states = (readings: ArrReadings, services: ReadonlyArray<string> = [...readings.health.keys()]) =>
+  arrHealthStates(readings, { services, now }).map((state) => [
     state.scope,
     state.raised.map((raised) =>
       raised.source === undefined
@@ -255,16 +264,19 @@ describe("indexer alerts", () => {
     expect(states(readings, allThree)).toEqual([["radarr", []]])
   })
 
-  it("a warning under the alert's level raises nothing", () => {
+  it("an indexer alert has the highest level of the checks reporting it: each iPhone compares it with its own", () => {
     const warning = { ...failing("prowlarr", "C411"), type: "warning" }
-    const readings = readingsOf({ radarr: [], prowlarr: [warning] }, { prowlarr: statuses(5) })
-    expect(states(readings).at(-1)).toEqual(["indexers", []])
-    expect(states(readings, undefined, "warning").at(-1)).toEqual(["indexers", [[
-      "prowlarr-5",
-      "C411 is failing",
-      "Unavailable in Prowlarr",
-      "prowlarr"
-    ]]])
+    const levels = (readings: ArrReadings) =>
+      arrHealthStates(readings, { services: [...readings.health.keys()], now }).at(-1)?.raised.map((raised) =>
+        raised.measure
+      )
+    expect(levels(readingsOf({ radarr: [], prowlarr: [warning] }, { prowlarr: statuses(5) }))).toEqual([
+      { _tag: "Level", level: "warning" }
+    ])
+    expect(levels(readingsOf({ radarr: [failing("radarr", "C411")], prowlarr: [warning] }, {
+      radarr: statuses(1),
+      prowlarr: statuses(5)
+    }))).toEqual([{ _tag: "Level", level: "error" }])
   })
 
   it("Test again on an indexer alert: each *arr reached, Prowlarr first for its own; on any other, that one alone", () => {
@@ -288,14 +300,15 @@ describe("indexer alerts", () => {
 
 describe("indexer alerts, watched", () => {
   const titles = Effect.gen(function*() {
-    const active = yield* (yield* Alerts).active
-    return active.items.map((alert) => [alert.id, alert.title, alert.detail])
+    const going = yield* (yield* Alerts).conditions
+    return going.map((alert) => [alert.id, alert.title, alert.detail])
   })
   const indexerAlert = "arrHealth:indexers:prowlarr-5"
 
   const failingEverywhere = Effect.gen(function*() {
     const home = yield* makeFakeHome({ services: ["radarr", "sonarr", "prowlarr"] })
     yield* home.connect
+    yield* anIphone()
     for (const service of allThree) yield* home.snapshot(arrIndexersWatchId(service), indexersOf(service))
     return home
   })
@@ -310,6 +323,7 @@ describe("indexer alerts, watched", () => {
 
       const alone = yield* makeFakeHome({ services: ["radarr"] })
       yield* alone.connect
+      yield* anIphone()
       expect(alone.state.watches.map((watch) => watch.id).filter((id) => id.startsWith("arr-indexer"))).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
@@ -405,12 +419,13 @@ describe("indexer alerts, watched", () => {
         })
       })
       yield* home.connect
+      yield* anIphone()
       for (const service of ["radarr", "sonarr"] as const) {
         yield* home.snapshot(arrIndexersWatchId(service), nzbgeek)
         yield* home.snapshot(arrIndexerStatusWatchId(service), statuses(4))
         yield* home.snapshot(arrHealthWatchId(service), [failing(service, "NZBgeek")])
       }
-      const active = (yield* (yield* Alerts).active).items
+      const active = yield* (yield* Alerts).conditions
       expect(active.map((alert) => [alert.title, alert.detail, alert.source])).toEqual([[
         "NZBgeek is failing",
         "Unavailable in Radarr and Sonarr",
@@ -442,6 +457,7 @@ describe("indexer alerts, watched", () => {
       const restarted = yield* makeFakeHome({ services: ["radarr", "sonarr"] })
       restarted.documents.set("alerts/active", stored)
       yield* restarted.connect
+      yield* anIphone()
       yield* restarted.snapshot(arrHealthWatchId("sonarr"), [])
       yield* restarted.snapshot(arrHealthWatchId("radarr"), [failing("radarr", "C411")])
       expect((yield* titles).map(([id]) => id)).toEqual([own])
@@ -456,7 +472,13 @@ describe("indexer alerts, watched", () => {
   it.effect("turned off, nothing is watched", () =>
     Effect.gen(function*() {
       const home = yield* failingEverywhere
-      yield* (yield* Alerts).saveSettings({ ...defaultAlertSettings, arrHealth: { enabled: false, level: "error" } })
+      const devices = yield* Devices
+      for (const device of yield* devices.list) {
+        yield* devices.setPreferences(device.id, {
+          flows: {},
+          alerts: { ...defaultAlertSettings, arrHealth: { enabled: false, level: "error" } }
+        })
+      }
       yield* (yield* Hub).sync
       expect(home.state.watches.map((watch) => watch.id).filter((id) => id.startsWith("arr-"))).toEqual([])
     }).pipe(Effect.provide(TestApp)))

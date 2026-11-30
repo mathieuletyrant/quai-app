@@ -8,6 +8,7 @@ import {
 } from "@quai/api"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
+import { Alerts } from "../alerts/Alerts.ts"
 import { ActionRunner } from "../flows/ActionRunner.ts"
 import { Activities } from "../flows/Activities.ts"
 import { FlowStore } from "../flows/FlowStore.ts"
@@ -37,6 +38,7 @@ export const quietNote = (deviceName: string, quiet: boolean): JournalNote => ({
 export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handlers) =>
   Effect.gen(function*() {
     const devices = yield* Devices
+    const alerts = yield* Alerts
     const activities = yield* Activities
     const flowStore = yield* FlowStore
     const actions = yield* ActionRunner
@@ -105,12 +107,21 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
       .handle("preferences", () =>
         Effect.gen(function*() {
           const device = yield* CurrentDevice
-          return yield* devices.preferences(device.id)
+          // Its alert settings as they stand, even before it saved its own: the app shows them.
+          return { ...(yield* devices.preferences(device.id)), alerts: yield* alerts.settingsOf(device.id) }
         }))
       .handle("savePreferences", ({ payload }) =>
         Effect.gen(function*() {
           const device = yield* CurrentDevice
-          return yield* devices.setPreferences(device.id, payload)
+          // An app from before per-iPhone alerts sends none: what this iPhone had stays.
+          const kept = payload.alerts ?? (yield* devices.preferences(device.id)).alerts
+          const saved = yield* devices.setPreferences(device.id, {
+            ...payload,
+            ...(kept === undefined ? {} : { alerts: kept })
+          })
+          // A kind turned off ends its alerts on this iPhone, a threshold moved may start some.
+          yield* alerts.decide
+          return saved
         }))
       .handle("flows", () =>
         Effect.gen(function*() {

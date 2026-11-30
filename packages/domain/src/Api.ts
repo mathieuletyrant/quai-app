@@ -2,7 +2,7 @@ import { QuaiApi } from "@quai/api"
 import { Layer } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { HomeRequiredLive } from "./home/HomeLink.ts"
-import { AlertsHandlers, ConsoleAlertsHandlers } from "./http/AlertsHandlers.ts"
+import { AlertsHandlers } from "./http/AlertsHandlers.ts"
 import { ConnectionHandlers } from "./http/ConnectionHandlers.ts"
 import { ConsoleHandlers } from "./http/ConsoleHandlers.ts"
 import { DeviceAuthLive } from "./http/DeviceAuth.ts"
@@ -35,7 +35,6 @@ export const ApiLive = HttpApiBuilder.layer(QuaiApi, { openapiPath: "/api/openap
     JournalHandlers,
     AppJournalHandlers,
     AlertsHandlers,
-    ConsoleAlertsHandlers,
     ServicesHandlers
   ]),
   Layer.provide([DeviceAuthLive, HomeRequiredLive])

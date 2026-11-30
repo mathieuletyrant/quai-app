@@ -84,6 +84,7 @@ describe("everything lives at home", () => {
       expect(device["tokenHash"]).toBe(createHash("sha256").update(token).digest("hex"))
       expect(JSON.stringify([...home.documents])).not.toContain(token)
       expect([...home.documents.keys()].sort()).toEqual([
+        "alerts/iphones",
         `devices/${deviceId}`,
         "flows/anime",
         "flows/download",

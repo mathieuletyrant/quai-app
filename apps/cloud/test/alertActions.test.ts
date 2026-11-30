@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
 import { arrHealthWatchId, arrIndexerStatusWatchId, arrIndexersWatchId } from "@quai/domain/integrations/arrHealth.ts"
+import { Hub } from "@quai/domain/integrations/Hub.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
@@ -49,17 +50,19 @@ const setUp = (overrides: Readonly<Record<string, Recording>> = {}) =>
       }, overrides)
     })
     yield* home.connect
+    // An iPhone first: the alerts are watched for it.
+    const console = yield* HttpApiTest.groups(QuaiApi, ["console"])
+    const qr = yield* console.console.createPairingCode({ payload: { serverUrls: [] } })
+    const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+      payload: { ...iphone, code: qr.code }
+    })
+    yield* (yield* Hub).sync
     yield* home.snapshot(arrIndexersWatchId("prowlarr"), prowlarrIndexers)
     yield* home.snapshot(arrIndexersWatchId("radarr"), radarrIndexers)
     yield* home.snapshot(arrIndexerStatusWatchId("prowlarr"), leftOut(5))
     yield* home.snapshot(arrIndexerStatusWatchId("radarr"), leftOut(1))
     yield* home.snapshot(arrHealthWatchId("prowlarr"), prowlarrHealth)
     yield* home.snapshot(arrHealthWatchId("radarr"), radarrHealth)
-    const console = yield* HttpApiTest.groups(QuaiApi, ["console"])
-    const qr = yield* console.console.createPairingCode({ payload: { serverUrls: [] } })
-    const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
-      payload: { ...iphone, code: qr.code }
-    })
     const api = yield* HttpApiTest.groups(QuaiApi, ["alerts"]).pipe(
       Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
         next(HttpClientRequest.bearerToken(request, token))))

@@ -180,7 +180,7 @@ export class Hub extends Context.Service<Hub, {
         services: home.value.services,
         now: yield* Clock.currentTimeMillis,
         timeZone: yield* time.zone,
-        alerts: yield* alerts.settings.pipe(Effect.orElseSucceed(() => defaultAlertSettings)),
+        alerts: yield* alerts.watched.pipe(Effect.orElseSucceed(() => defaultAlertSettings)),
         gone: yield* goneNotes.wanted.pipe(Effect.orElseSucceed(() => []))
       })
     }).pipe(Effect.orElseSucceed(() => Option.none()))

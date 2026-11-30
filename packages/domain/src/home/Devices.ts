@@ -1,5 +1,4 @@
 import {
-  type AlertKind,
   type ApnsEnvironment,
   ApnsEnvironment as ApnsEnvironmentSchema,
   currentAlertKind,
@@ -80,6 +79,16 @@ export interface Recipient {
 export interface AlertRecipient extends Recipient {
   /** As its owner named it: for the journal. */
   readonly name: string
+}
+
+/** One iPhone as the alerts see it: its own settings decide which are alerts for it. */
+export interface AlertTarget {
+  readonly deviceId: DeviceId
+  /** As its owner named it: for the journal. */
+  readonly name: string
+  readonly preferences: DevicePreferences
+  /** None until it allowed notifications: its alerts still show on its Home. */
+  readonly recipient: Option.Option<AlertRecipient>
 }
 
 /** `devices/<id>`: one paired iPhone. Its bearer token is kept as a SHA-256 hash only. */
@@ -229,8 +238,8 @@ export class Devices extends Context.Service<Devices, {
   readonly clearDismissed: (id: DeviceId, activityKey: string) => Effect.Effect<void, HomeOffline>
   /** APNs said this token is dead: forget it. */
   readonly dropToken: (token: string) => Effect.Effect<void, HomeOffline>
-  /** The iPhones that get an alert of this kind: notifications allowed, the alert not muted. */
-  readonly alertRecipients: (kind: AlertKind) => Effect.Effect<ReadonlyArray<AlertRecipient>, HomeOffline>
+  /** Every paired iPhone, with its preferences (its alert settings) and where its notifications go. */
+  readonly alertTargets: Effect.Effect<ReadonlyArray<AlertTarget>, HomeOffline>
   /** The iPhones that get this kind once gone: notifications allowed, the kind turned on. */
   readonly goneRecipients: (kind: GoneKind) => Effect.Effect<ReadonlyArray<AlertRecipient>, HomeOffline>
   /** This iPhone as a notification's recipient; none until Quai Home holds its notification token. */
@@ -458,11 +467,13 @@ export class Devices extends Context.Service<Devices, {
             }
           }),
 
-        alertRecipients: (kind) =>
-          Effect.map(
-            all,
-            (devices) => notified(devices, (device) => !(device.preferences.mutedAlerts ?? []).includes(kind))
-          ),
+        alertTargets: Effect.map(all, (devices) =>
+          devices.map((device): AlertTarget => ({
+            deviceId: device.id as DeviceId,
+            name: device.name,
+            preferences: device.preferences,
+            recipient: recipientOf(device)
+          }))),
 
         goneRecipients: (kind) =>
           Effect.map(all, (devices) => notified(devices, (device) => (device.preferences.gone ?? []).includes(kind))),

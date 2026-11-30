@@ -208,3 +208,40 @@ export const CatalogEvent = Schema.Struct({
   services: Schema.Array(ServiceName)
 }).annotate({ identifier: "CatalogEvent" })
 export type CatalogEvent = typeof CatalogEvent.Type
+
+/**
+ * Which alerts one iPhone wants, and their thresholds: set in the app (Settings → Alerts), kept in
+ * the iPhone's preferences. Quai Home watches once and decides for each iPhone.
+ */
+export const AlertSettings = Schema.Struct({
+  serviceDown: Schema.Struct({
+    enabled: Schema.Boolean,
+    /** A service that hasn't answered for this long is down. */
+    afterMinutes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 240 }))
+  }),
+  diskLow: Schema.Struct({
+    enabled: Schema.Boolean,
+    /** Under this share of the media disk free, in percent. Over by 2 points again: over. */
+    belowPercent: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))
+  }),
+  arrHealth: Schema.Struct({
+    enabled: Schema.Boolean,
+    /** What Radarr, Sonarr and Prowlarr report on their System > Status page, from this level up. */
+    level: Schema.Literals(["warning", "error"])
+  }),
+  /** A title Reclaimerr is going to delete (or move) on its own: when it's planned, and the day before. */
+  plannedDeletion: Schema.Struct({
+    enabled: Schema.Boolean
+  })
+}).annotate({ identifier: "AlertSettings" })
+export type AlertSettings = typeof AlertSettings.Type
+
+export const defaultAlertSettings: AlertSettings = {
+  serviceDown: { enabled: true, afterMinutes: 5 },
+  diskLow: { enabled: true, belowPercent: 10 },
+  arrHealth: { enabled: true, level: "error" },
+  plannedDeletion: { enabled: true }
+}
+
+/** The free space, in points above the threshold, at which a low disk is over: it doesn't flap around it. */
+export const diskBackAbovePoints = 2

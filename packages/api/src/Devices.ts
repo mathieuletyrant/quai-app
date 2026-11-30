@@ -13,6 +13,7 @@ import {
   ActivityContent,
   ActivityStep,
   AlertKind,
+  AlertSettings,
   CatalogAction,
   CatalogEvent,
   Flow,
@@ -147,7 +148,12 @@ export type HomeTiles = typeof HomeTiles.Type
 /** What this iPhone wants to receive, per flow id. A flow left out: on, every step. */
 export const DevicePreferences = Schema.Struct({
   flows: Schema.Record(Schema.String, FlowPreference),
-  /** Alerts this iPhone doesn't want notified. Absent: every alert. */
+  /**
+   * The alerts this iPhone wants, and their thresholds. Absent: as the home was set before alerts
+   * were per iPhone (its console's settings, the muted kinds off), else the defaults.
+   */
+  alerts: Schema.optionalKey(AlertSettings),
+  /** Alerts this iPhone muted before it had its own settings: read once, to make `alerts`. */
   mutedAlerts: Schema.optionalKey(Schema.Array(AlertKind)),
   /** What this iPhone wants notified once gone. Absent: nothing, Gone is off until turned on. */
   gone: Schema.optionalKey(Schema.Array(GoneKind)),

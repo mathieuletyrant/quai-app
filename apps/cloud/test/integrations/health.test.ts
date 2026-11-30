@@ -14,13 +14,18 @@ const context = (alerts = defaultAlertSettings): WatchContext => ({
   alerts,
   gone: []
 })
-const fiveMinutes = 5 * 60_000
 const off = { ...defaultAlertSettings, serviceDown: { enabled: false, afterMinutes: 5 } }
-const raised = (states: ReadonlyArray<{ readonly scope: string; readonly raised: ReadonlyArray<unknown> }>) =>
-  states.map((state) => `${state.scope}:${state.raised.length === 0 ? "up" : "down"}`)
+/** Each state as `scope:up`, or `scope:since` for a service failing since then. */
+const said = (
+  states: ReadonlyArray<{ readonly scope: string; readonly raised: ReadonlyArray<{ readonly measure?: unknown }> }>
+) =>
+  states.map((state) => {
+    const measure = state.raised[0]?.measure as { readonly since: number } | undefined
+    return `${state.scope}:${measure === undefined ? "up" : measure.since}`
+  })
 
 describe("health", () => {
-  it.effect("one watch per service Quai Home reaches, on its status endpoint, while the Service down alert is on", () =>
+  it.effect("one watch per service Quai Home reaches, on its status endpoint, while an iPhone has Service down on", () =>
     Effect.gen(function*() {
       const watcher = (yield* health).alertWatcher!
       expect(watcher.watches(context())).toEqual([
@@ -30,38 +35,37 @@ describe("health", () => {
       expect(watcher.watches(context(off))).toEqual([])
     }))
 
-  it("up on the first answer (an alert left from before a restart ends), down after the setting's minutes, once; up again on the next answer", () => {
+  it("up on the first answer (one left from before a restart ends); failing since its first failure, said at each; up again on the next answer", () => {
     const state = makeHealthState()
-    expect(raised(state.observe("radarr", true, 0, fiveMinutes))).toEqual(["radarr:up"])
-    expect(state.observe("radarr", true, 1, fiveMinutes)).toEqual([])
-    expect(state.observe("radarr", false, 0, fiveMinutes)).toEqual([])
-    expect(state.due(fiveMinutes - 1, fiveMinutes)).toEqual([])
-    const [down] = state.due(fiveMinutes, fiveMinutes)
-    expect(down?.raised.map((alert) => [alert.title, alert.detail])).toEqual([[
+    expect(said(state.observe("radarr", true, 0))).toEqual(["radarr:up"])
+    expect(state.observe("radarr", true, 1)).toEqual([])
+    expect(said(state.observe("radarr", false, 1000))).toEqual(["radarr:1000"])
+    // The streak keeps its first failure: each iPhone counts its minutes from it.
+    expect(said(state.observe("radarr", false, 61_000))).toEqual(["radarr:1000"])
+    expect(state.observe("radarr", false, 61_000)[0]?.raised.map((alert) => [alert.title, alert.detail])).toEqual([[
       "Radarr isn't answering",
-      "No answer for 5 minutes"
+      undefined
     ]])
-    expect(state.due(fiveMinutes + 60_000, fiveMinutes)).toEqual([])
-    expect(raised(state.observe("radarr", true, fiveMinutes + 120_000, fiveMinutes))).toEqual(["radarr:up"])
-    expect(state.observe("radarr", true, fiveMinutes + 180_000, fiveMinutes)).toEqual([])
+    expect(said(state.failing())).toEqual(["radarr:1000"])
+    expect(said(state.observe("radarr", true, 120_000))).toEqual(["radarr:up"])
+    expect(state.failing()).toEqual([])
+    expect(state.observe("radarr", true, 180_000)).toEqual([])
   })
 
-  it.effect("a 5xx snapshot or a failed watch counts as down; the heartbeat reports it after the setting's minutes", () =>
+  it.effect("a 5xx snapshot or a failed watch counts as failing; the heartbeat says again what fails, as time passes", () =>
     Effect.gen(function*() {
       const watcher = (yield* health).alertWatcher!
-      const ten = context({ ...defaultAlertSettings, serviceDown: { enabled: true, afterMinutes: 10 } })
-      const [radarr, qbittorrent] = watcher.watches(ten)
+      const [radarr, qbittorrent] = watcher.watches(context())
       // qBittorrent's 403 without a session still proves it's up.
-      expect(raised(yield* watcher.read({ watch: qbittorrent!, status: 403, body: "Forbidden" }, ten))).toEqual([
+      expect(said(yield* watcher.read({ watch: qbittorrent!, status: 403, body: "Forbidden" }, context()))).toEqual([
         "qbittorrent:up"
       ])
-      expect(yield* watcher.read({ watch: radarr!, status: 503, body: "" }, ten)).toEqual([])
-      expect(yield* watcher.failed!(qbittorrent!, "unreachable", ten)).toEqual([])
-      yield* TestClock.adjust("9 minutes")
-      expect(yield* watcher.tick!(ten)).toEqual([])
+      expect(said(yield* watcher.read({ watch: radarr!, status: 503, body: "" }, context()))).toEqual(["radarr:0"])
       yield* TestClock.adjust("1 minute")
-      expect(raised(yield* watcher.tick!(ten))).toEqual(["radarr:down", "qbittorrent:down"])
-      expect(yield* watcher.tick!(ten)).toEqual([])
-      expect(raised(yield* watcher.read({ watch: radarr!, status: 200, body: "{}" }, ten))).toEqual(["radarr:up"])
+      expect(said(yield* watcher.failed!(qbittorrent!, "unreachable", context()))).toEqual(["qbittorrent:60000"])
+      yield* TestClock.adjust("9 minutes")
+      expect(said(yield* watcher.tick!(context()))).toEqual(["radarr:0", "qbittorrent:60000"])
+      expect(said(yield* watcher.read({ watch: radarr!, status: 200, body: "{}" }, context()))).toEqual(["radarr:up"])
+      expect(said(yield* watcher.tick!(context()))).toEqual(["qbittorrent:60000"])
     }))
 })

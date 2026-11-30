@@ -86,12 +86,11 @@ struct NotificationRowsTests {
         let home = ["radarr", "reclaimerr", "cleanuparr"]
         let preferences = Components.Schemas.DevicePreferences(
             flows: .init(additionalProperties: [:]),
-            mutedAlerts: [.diskLow],
+            alerts: Components.Schemas.AlertSettings.standard.turning(.diskLow, on: false),
             gone: [.stuckRemoval]
         )
-        #expect(NotificationRows.onCount(.alerts, preferences: preferences, enabled: nil, home: home) == 3)
-        #expect(NotificationRows.onCount(.alerts, preferences: preferences, enabled: [.diskLow], home: home) == 0)
-        #expect(NotificationRows.onCount(.upcoming, preferences: preferences, enabled: nil, home: home) == 1)
+        #expect(NotificationRows.onCount(.alerts, preferences: preferences, home: home) == 3)
+        #expect(NotificationRows.onCount(.upcoming, preferences: preferences, home: home) == 1)
         #expect(SettingsView.onSummary(3) == "3 on")
         #expect(SettingsView.onSummary(0) == "Off")
     }

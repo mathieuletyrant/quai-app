@@ -79,7 +79,19 @@ const indexerChecks: ReadonlySet<string> = new Set(["IndexerStatusCheck", "Index
 
 const isIndexerCheck = (check: HealthCheck) => check.source !== undefined && indexerChecks.has(check.source)
 
-/** One check as its *arr's alert. A check is told apart by its `source` (`IndexerStatusCheck`), else by its message. */
+type Level = AlertSettings["arrHealth"]["level"]
+
+/** A check's level as an iPhone's threshold reads it: an error, else a warning. */
+const levelOf = (check: HealthCheck): Level => check.type.toLowerCase() === "error" ? "error" : "warning"
+
+/** The highest of some checks' levels; none: a warning. */
+const highest = (checks: ReadonlyArray<HealthCheck>): Level =>
+  checks.some((check) => levelOf(check) === "error") ? "error" : "warning"
+
+/**
+ * One check as its *arr's condition, with its level: an alert for the iPhones whose level it
+ * reaches. A check is told apart by its `source` (`IndexerStatusCheck`), else by its message.
+ */
 const raisedOf = (service: ArrService, check: HealthCheck): Raised => {
   const name = journalSourceNames[service]
   return {
@@ -87,20 +99,17 @@ const raisedOf = (service: ArrService, check: HealthCheck): Raised => {
     title: `${name} reports a problem`,
     detail: check.message,
     over: `${name}: fixed — ${check.message}`,
-    actions: actionsOf(service, check)
+    actions: actionsOf(service, check),
+    measure: { _tag: "Level", level: levelOf(check) }
   }
 }
 
-/** Every problem one *arr reports at the alert's level or above, each its own alert. */
-export const arrHealthState = (
-  service: ArrService,
-  checks: ReadonlyArray<HealthCheck>,
-  level: AlertSettings["arrHealth"]["level"]
-): AlertState =>
+/** Every problem one *arr reports, from warnings up, each its own condition. */
+export const arrHealthState = (service: ArrService, checks: ReadonlyArray<HealthCheck>): AlertState =>
   alertState(
     "arrHealth",
     service,
-    checks.filter((check) => reaches(check, level)).map((check) => raisedOf(service, check))
+    checks.filter((check) => reaches(check, "warning")).map((check) => raisedOf(service, check))
   )
 
 /** What Quai read last of each *arr: its health, and its indexers with their statuses. */
@@ -108,9 +117,9 @@ export interface ArrReadings extends IndexerReadings {
   readonly health: ReadonlyMap<ArrService, ReadonlyArray<HealthCheck>>
 }
 
-/** Each check of one *arr at the level, the indexer checks told apart from the rest. */
-const checksAtLevel = (checks: ReadonlyArray<HealthCheck>, level: AlertSettings["arrHealth"]["level"]) => {
-  const reached = checks.filter((check) => reaches(check, level))
+/** Each check of one *arr from warnings up, the indexer checks told apart from the rest. */
+const checksFromWarnings = (checks: ReadonlyArray<HealthCheck>) => {
+  const reached = checks.filter((check) => reaches(check, "warning"))
   return { indexer: reached.filter(isIndexerCheck), other: reached.filter((check) => !isIndexerCheck(check)) }
 }
 
@@ -146,7 +155,6 @@ export const arrHealthStates = (
   readings: ArrReadings,
   context: {
     readonly services: ReadonlyArray<string>
-    readonly level: AlertSettings["arrHealth"]["level"]
     readonly now: number
   }
 ): ReadonlyArray<AlertState> => {
@@ -156,8 +164,11 @@ export const arrHealthStates = (
   const read = reached.filter((service) => readings.health.has(service))
   let complete = read.length === reached.length
   const failures: Array<IndexerFailure> = []
+  // An indexer alert's level: the highest of the indexer checks that report it.
+  const indexerChecks: Array<HealthCheck> = []
   const states = read.flatMap((service) => {
-    const checks = checksAtLevel(readings.health.get(service) ?? [], context.level)
+    const checks = checksFromWarnings(readings.health.get(service) ?? [])
+    indexerChecks.push(...checks.indexer)
     const split = grouping
       ? splitIndexerChecks(service, checks.indexer, readings, { now: context.now, withProwlarr })
       : { _tag: "Kept" as const }
@@ -171,7 +182,10 @@ export const arrHealthStates = (
     const kept = split._tag === "Kept" ? checks.indexer : []
     return [alertState("arrHealth", service, [...checks.other, ...kept].map((check) => raisedOf(service, check)))]
   })
-  return grouping && complete ? [...states, alertState("arrHealth", indexersScope, indexerAlerts(failures))] : states
+  if (!grouping || !complete) return states
+  const level = highest(indexerChecks)
+  const indexers = indexerAlerts(failures).map((raised): Raised => ({ ...raised, measure: { _tag: "Level", level } }))
+  return [...states, alertState("arrHealth", indexersScope, indexers)]
 }
 
 export const isArr = (service: string): service is ArrService =>
@@ -275,7 +289,6 @@ export const arrHealth = Effect.sync(() => {
           known
             ? arrHealthStates(readings, {
               services: context.services,
-              level: context.alerts.arrHealth.level,
               now: context.now
             })
             : []),
