@@ -16,13 +16,15 @@ extension Components.Schemas.Fix {
         case .plannedDeletion: ("trash", Palette.toFix)
         case .stuckRemoval: ("xmark.bin", Palette.downloads)
         case .noSource: ("magnifyingglass", Palette.downloads)
+        case .notMonitored: ("eye.slash", Palette.downloads)
         case .importBlocked: ("exclamationmark.triangle", Palette.alert)
         }
     }
 
     var serviceName: String { service.name }
 
-    /// "Up will be deleted in 5 days", "The Wild Robot may leave the queue in 4 min", "Runner, still without a file", "Import blocked · Mouse"
+    /// "Up will be deleted in 5 days", "The Wild Robot may leave the queue in 4 min", "Runner, still without a file",
+    /// "Spring isn't monitored", "Import blocked · Mouse"
     var headline: String {
         switch kind {
         case .plannedDeletion:
@@ -32,6 +34,8 @@ extension Components.Schemas.Fix {
             return "\(title) may leave the queue \(Fix.soon(removal?.removesAt))"
         case .noSource:
             return "\(title), still without a file"
+        case .notMonitored:
+            return "\(title) isn't monitored"
         case .importBlocked:
             return "Import blocked · \(title)"
         }
@@ -92,11 +96,13 @@ extension Components.Schemas.FixService {
 private enum FixSheet: Identifiable {
     case releases(Fix)
     case importing(Fix)
+    case monitoring(Fix)
 
     var id: String {
         switch self {
         case let .releases(fix): "releases-\(fix.id)"
         case let .importing(fix): "import-\(fix.id)"
+        case let .monitoring(fix): "monitor-\(fix.id)"
         }
     }
 }
@@ -160,6 +166,10 @@ struct FixesView: View {
                 ImportSheet(fix: fix)
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
+            case let .monitoring(fix):
+                MonitorSheet(fix: fix)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
             }
         }
         .alert("Couldn't fix it", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
@@ -172,6 +182,14 @@ struct FixesView: View {
     private func perform(_ action: FixCardAction, on fix: Fix) {
         switch action {
         case .keep: run(fix) { try await connection.keep(fix) }
+        case .monitor:
+            // A series asks which seasons; a movie is monitored at once.
+            if let seasons = fix.seasons, !seasons.isEmpty {
+                sheet = .monitoring(fix)
+            } else {
+                run(fix) { try await connection.monitor(fix, seasons: nil) }
+            }
+        case .delete: run(fix) { try await connection.deleteTitle(fix) }
         case .letGo: run(fix) { try await connection.letGo(fix) }
         case let .ignoreAndWait(days): run(fix) { try await connection.ignoreAndWait(fix, days: days) }
         case .searchReleases: sheet = .releases(fix)
@@ -195,7 +213,9 @@ struct FixesView: View {
 }
 
 enum FixCardAction {
-    case keep, letGo, searchReleases, importAnyway
+    case keep, letGo, searchReleases, importAnyway, monitor
+    /// Confirmed on the card, like Remove.
+    case delete
     /// Confirmed on the card: the dialog points at its Remove button.
     case remove(blocklist: Bool)
     /// `nil`: until a release is grabbed.
@@ -227,6 +247,7 @@ private struct FixCard: View {
     let busy: Bool
     let act: (FixCardAction) -> Void
     @State private var confirmingRemove = false
+    @State private var confirmingDelete = false
 
     var body: some View {
         Card(spacing: 12) {
@@ -267,6 +288,10 @@ private struct FixCard: View {
                     Text("Ignore and wait").modifier(FixButtonLabel(prominent: false))
                 }
             }
+        case .notMonitored:
+            if fix.offers(.monitor) { Button("Monitor") { act(.monitor) }.buttonStyle(FixButtonStyle()) }
+            if fix.offers(.delete) { deleteButton }
+            if fix.offers(.letGo) { Button("Let it go") { act(.letGo) }.buttonStyle(FixButtonStyle(prominent: false)) }
         case .importBlocked:
             if fix.offers(.importAnyway) { Button("Import anyway") { act(.importAnyway) }.buttonStyle(FixButtonStyle()) }
             if fix.offers(.remove) { removeButton }
@@ -275,6 +300,18 @@ private struct FixCard: View {
 }
 
 extension FixCard {
+    /// Like Remove, confirmed in a dialog hung on the button.
+    private var deleteButton: some View {
+        Button("Delete") { confirmingDelete = true }
+            .buttonStyle(FixButtonStyle(prominent: false))
+            .confirmationDialog("Delete from \(fix.serviceName)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                Button("Delete", role: .destructive) { act(.delete) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Its files, if any, stay on the disk. It can be requested again later.")
+            }
+    }
+
     /// Attached to the button itself: on iOS 26 the dialog is a popover pointing at the view it hangs on.
     private var removeButton: some View {
         Button("Remove") { confirmingRemove = true }
@@ -452,6 +489,87 @@ private struct ReleaseRow: View {
                 if grabbing { ProgressView().tint(Palette.onAccent) } else { Text("Grab") }
             }
             .buttonStyle(FixButtonStyle(prominent: !release.rejected))
+        }
+    }
+}
+
+/// Monitor a series: its seasons with aired episodes missing, all checked; Sonarr monitors those left checked and searches them.
+private struct MonitorSheet: View {
+    let fix: Fix
+    @Environment(Connection.self) private var connection
+    @Environment(\.dismiss) private var dismiss
+    @State private var chosen: Set<Int>
+    @State private var failure: String?
+    @State private var monitoring = false
+
+    init(fix: Fix) {
+        self.fix = fix
+        _chosen = State(initialValue: Set((fix.seasons ?? []).map(\.seasonNumber)))
+    }
+
+    private var seasons: [Components.Schemas.UnmonitoredSeason] { fix.seasons ?? [] }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                SheetHeader(title: "Monitor", subtitle: fix.title)
+                if let failure {
+                    MessageTile(title: "Couldn't monitor", message: failure, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
+                }
+                if seasons.count > 1 {
+                    Button(chosen.count == seasons.count ? "None" : "All") {
+                        chosen = chosen.count == seasons.count ? [] : Set(seasons.map(\.seasonNumber))
+                    }
+                    .font(QuaiFont.subheadline)
+                    .tint(.quaiAccent)
+                }
+                GroupedSection {
+                    ForEach(seasons, id: \.seasonNumber) { season in
+                        Toggle(isOn: Binding(
+                            get: { chosen.contains(season.seasonNumber) },
+                            set: { on in if on { chosen.insert(season.seasonNumber) } else { chosen.remove(season.seasonNumber) } }
+                        )) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Season \(season.seasonNumber)").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
+                                Text(season.missingEpisodes == 1 ? "1 episode missing" : "\(season.missingEpisodes) episodes missing")
+                                    .font(QuaiFont.caption)
+                                    .foregroundStyle(Palette.secondaryText)
+                            }
+                        }
+                        .tint(.quaiAccent)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 56)
+                    }
+                }
+                Button {
+                    runMonitor()
+                } label: {
+                    if monitoring {
+                        ProgressView().tint(Palette.onAccent)
+                    } else {
+                        Text(chosen.count == 1 ? "Monitor 1 season" : "Monitor \(chosen.count) seasons")
+                    }
+                }
+                .buttonStyle(PillButtonStyle())
+                .disabled(chosen.isEmpty || monitoring)
+                .opacity(chosen.isEmpty ? 0.5 : 1)
+            }
+            .padding(Metrics.gutter)
+        }
+        .scrollIndicators(.hidden)
+        .background(Palette.background.ignoresSafeArea())
+    }
+
+    private func runMonitor() {
+        monitoring = true
+        Task {
+            do {
+                try await connection.monitor(fix, seasons: chosen.sorted())
+                dismiss()
+            } catch {
+                failure = error.message(replacing: failure)
+            }
+            monitoring = false
         }
     }
 }

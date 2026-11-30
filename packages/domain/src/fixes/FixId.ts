@@ -2,7 +2,7 @@ import type { FixService } from "@quai/api"
 
 /**
  * How a fix id is written, and read back: the only code that knows. A fix id names its problem
- * (`blocked-radarr-41`, `missing-movie-48`, `missing-season-3-2`, `deletion-42`,
+ * (`blocked-radarr-41`, `missing-movie-48`, `unmonitored-movie-51`, `missing-season-3-2`, `unmonitored-series-3`, `deletion-42`,
  * `removal-0195f0e2-7c1a-7d3e-9a10-2f5e8b3c4d01`), stays the same
  * while the problem lasts (what the user hid is kept under it) and tells which service to read
  * again to act on it.
@@ -12,7 +12,9 @@ import type { FixService } from "@quai/api"
 export type FixRef =
   | { readonly _tag: "Blocked"; readonly service: "radarr" | "sonarr"; readonly queueId: number }
   | { readonly _tag: "MissingMovie"; readonly movieId: number }
+  | { readonly _tag: "NotMonitoredMovie"; readonly movieId: number }
   | { readonly _tag: "MissingSeason"; readonly seriesId: number; readonly seasonNumber: number }
+  | { readonly _tag: "NotMonitoredSeries"; readonly seriesId: number }
   | { readonly _tag: "Deletion"; readonly candidateId: number }
   | { readonly _tag: "Removal"; readonly downloadItemId: string }
 
@@ -22,8 +24,14 @@ export const blocked = (service: "radarr" | "sonarr", queueId: number) => `block
 /** A movie without a source. */
 export const missingMovie = (movieId: number) => `missing-movie-${movieId}`
 
+/** A movie Radarr doesn't monitor, without a file. */
+export const notMonitoredMovie = (movieId: number) => `unmonitored-movie-${movieId}`
+
 /** A season's episodes without a source. */
 export const missingSeason = (seriesId: number, seasonNumber: number) => `missing-season-${seriesId}-${seasonNumber}`
+
+/** A series with aired episodes missing that Sonarr monitors none of. */
+export const notMonitoredSeries = (seriesId: number) => `unmonitored-series-${seriesId}`
 
 /** A title Reclaimerr is going to delete. */
 export const deletion = (candidateId: number) => `deletion-${candidateId}`
@@ -42,8 +50,12 @@ export const parse = (id: string): FixRef | undefined => {
   }
   const movie = /^missing-movie-(\d+)$/.exec(id)
   if (movie !== null) return { _tag: "MissingMovie", movieId: Number(movie[1]) }
+  const unmonitored = /^unmonitored-movie-(\d+)$/.exec(id)
+  if (unmonitored !== null) return { _tag: "NotMonitoredMovie", movieId: Number(unmonitored[1]) }
   const season = /^missing-season-(\d+)-(\d+)$/.exec(id)
   if (season !== null) return { _tag: "MissingSeason", seriesId: Number(season[1]), seasonNumber: Number(season[2]) }
+  const unmonitoredSeries = /^unmonitored-series-(\d+)$/.exec(id)
+  if (unmonitoredSeries !== null) return { _tag: "NotMonitoredSeries", seriesId: Number(unmonitoredSeries[1]) }
   const candidate = /^deletion-(\d+)$/.exec(id)
   if (candidate !== null) return { _tag: "Deletion", candidateId: Number(candidate[1]) }
   const removed = /^removal-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.exec(id)
@@ -59,8 +71,10 @@ export const serviceOf = (id: string): FixService | undefined => {
     case "Blocked":
       return ref.service
     case "MissingMovie":
+    case "NotMonitoredMovie":
       return "radarr"
     case "MissingSeason":
+    case "NotMonitoredSeries":
       return "sonarr"
     case "Deletion":
       return "reclaimerr"

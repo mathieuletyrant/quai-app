@@ -15,6 +15,8 @@ export const FixesHandlers = HttpApiBuilder.group(QuaiApi, "fixes", (handlers) =
       .handle("keep", ({ params }) => fixes.keep(params.id))
       .handle("letGo", ({ params }) => fixes.letGo(params.id))
       .handle("ignoreAndWait", ({ params, payload }) => fixes.ignoreAndWait(params.id, payload.days))
+      .handle("monitor", ({ params, payload }) => fixes.monitor(params.id, payload.seasons ?? []))
+      .handle("delete", ({ params }) => fixes.deleteTitle(params.id))
       .handle("releases", ({ params }) => fixes.releases(params.id))
       .handle("grab", ({ params, payload }) => fixes.grab(params.id, payload))
   }))

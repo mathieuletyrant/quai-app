@@ -368,7 +368,19 @@ final class Connection {
         await didFix(fix)
     }
 
-    /// Lets the deletion or the removal happen: Quai stops showing it.
+    /// Monitors the movie, or the series' seasons chosen, and searches for them.
+    func monitor(_ fix: Components.Schemas.Fix, seasons: [Int]?) async throws {
+        _ = try await requiredClient().monitorTitle(path: .init(id: fix.id), body: .json(.init(seasons: seasons))).noContent
+        await didFix(fix)
+    }
+
+    /// Deletes the movie or the series from Radarr or Sonarr; its files stay on disk.
+    func deleteTitle(_ fix: Components.Schemas.Fix) async throws {
+        _ = try await requiredClient().deleteTitle(path: .init(id: fix.id)).noContent
+        await didFix(fix)
+    }
+
+    /// Lets the deletion or the removal happen, or the movie stay not monitored: Quai stops showing it.
     func letGo(_ fix: Components.Schemas.Fix) async throws {
         _ = try await requiredClient().letGoFix(path: .init(id: fix.id)).noContent
         await didFix(fix)

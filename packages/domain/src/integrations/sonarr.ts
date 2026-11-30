@@ -151,7 +151,17 @@ const LibrarySeries = Schema.Struct({
     /** Monitored episodes that aired, plus every episode with a file. */
     episodeCount: Schema.optional(Schema.Number),
     sizeOnDisk: Schema.optional(Schema.Number)
-  }))
+  })),
+  /** Each season, specials (0) included: whether Sonarr monitors it, and its episodes. */
+  seasons: Schema.optional(Schema.Array(Schema.Struct({
+    seasonNumber: Schema.Number,
+    monitored: Schema.optional(Schema.Boolean),
+    statistics: Schema.optional(Schema.Struct({
+      episodeFileCount: Schema.optional(Schema.Number),
+      /** Every episode, aired or not. */
+      totalEpisodeCount: Schema.optional(Schema.Number)
+    }))
+  })))
 })
 export const SonarrSeries = Schema.Array(LibrarySeries)
 export type SonarrSeries = typeof LibrarySeries.Type
@@ -265,8 +275,17 @@ export const SonarrEpisodes = Schema.Array(Schema.Struct({
   seasonNumber: Schema.Number,
   episodeNumber: Schema.Number,
   title: Schema.optional(Schema.String),
-  hasFile: Schema.optional(Schema.Boolean)
+  hasFile: Schema.optional(Schema.Boolean),
+  airDateUtc: Schema.optional(Schema.String)
 }))
+export type SonarrEpisode = (typeof SonarrEpisodes.Type)[number]
+
+/** Every episode of a series. */
+export const episodesRead = (seriesId: number): Read<typeof SonarrEpisodes.Type> & { readonly service: "sonarr" } => ({
+  service: "sonarr",
+  path: episodesPath(seriesId),
+  schema: SonarrEpisodes
+})
 
 /** "S02E03" */
 export const episodeCode = (season: number, episode: number) => `S${pad(season)}E${pad(episode)}`

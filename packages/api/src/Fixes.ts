@@ -13,10 +13,13 @@ import { Service } from "./Service.ts"
  * - `stuckRemoval`: a download Cleanuparr removes from the queue at its next strike.
  * - `noSource`: a monitored title still without a file, and no release grabbed for it, 2 hours
  *   after it was added or became available (aired, for an episode).
+ * - `notMonitored`: a movie Radarr doesn't monitor, without a file; a series with aired episodes
+ *   missing and no season Sonarr monitors (specials aside). Nothing will ever download them.
  */
-export const FixKind = Schema.Literals(["importBlocked", "plannedDeletion", "stuckRemoval", "noSource"]).annotate({
-  identifier: "FixKind"
-})
+export const FixKind = Schema.Literals(["importBlocked", "plannedDeletion", "stuckRemoval", "noSource", "notMonitored"])
+  .annotate({
+    identifier: "FixKind"
+  })
 export type FixKind = typeof FixKind.Type
 
 export const FixService = Service.pick(["radarr", "sonarr", "reclaimerr", "cleanuparr"]).annotate({
@@ -30,11 +33,22 @@ export type FixService = typeof FixService.Type
  * - `importAnyway`: import its files as Radarr or Sonarr matched them (or to the episodes chosen);
  * - `keep`: protect the title in Reclaimerr, for good; or exclude the download from Cleanuparr's
  *   queue cleaner, for good;
- * - `letGo`: let the deletion or the removal happen, and stop showing it;
+ * - `letGo`: let the deletion or the removal happen, or leave the movie not monitored, and stop showing it;
  * - `searchReleases`: list the releases the indexers have, to grab one;
- * - `ignoreAndWait`: hide it until a release is grabbed, or for some days.
+ * - `ignoreAndWait`: hide it until a release is grabbed, or for some days;
+ * - `monitor`: monitor the movie, or the series and the seasons chosen, and search for them;
+ * - `delete`: delete the movie or the series from Radarr or Sonarr (its files stay on disk).
  */
-export const FixAction = Schema.Literals(["remove", "importAnyway", "keep", "letGo", "searchReleases", "ignoreAndWait"])
+export const FixAction = Schema.Literals([
+  "remove",
+  "importAnyway",
+  "keep",
+  "letGo",
+  "searchReleases",
+  "ignoreAndWait",
+  "monitor",
+  "delete"
+])
   .annotate({
     identifier: "FixAction"
   })
@@ -88,10 +102,19 @@ export const MissingMedia = Schema.Struct({
   episodes: Schema.Array(Schema.String)
 }).annotate({ identifier: "MissingMedia" })
 
+/** `notMonitored` on a series: a season with aired episodes missing, one Monitor can take. */
+export const UnmonitoredSeason = Schema.Struct({
+  seasonNumber: Schema.Int,
+  /** Its aired episodes without a file. */
+  missingEpisodes: Schema.Int
+}).annotate({ identifier: "UnmonitoredSeason" })
+export type UnmonitoredSeason = typeof UnmonitoredSeason.Type
+
 export const Fix = Schema.Struct({
   /**
    * Stable while the problem lasts: `blocked-radarr-<queue id>`, `deletion-<candidate id>`,
-   * `removal-<Cleanuparr download item id>`, `missing-movie-<id>`, `missing-season-<series>-<season>`.
+   * `removal-<Cleanuparr download item id>`, `missing-movie-<id>`, `unmonitored-movie-<id>`,
+   * `missing-season-<series>-<season>`, `unmonitored-series-<id>`.
    */
   id: Schema.String,
   kind: FixKind,
@@ -110,7 +133,9 @@ export const Fix = Schema.Struct({
   download: Schema.optionalKey(BlockedDownload),
   deletion: Schema.optionalKey(PlannedDeletion),
   removal: Schema.optionalKey(StuckRemoval),
-  missing: Schema.optionalKey(MissingMedia)
+  missing: Schema.optionalKey(MissingMedia),
+  /** `notMonitored` on a series: its seasons with aired episodes missing, by number. */
+  seasons: Schema.optionalKey(Schema.Array(UnmonitoredSeason))
 }).annotate({ identifier: "Fix" })
 export type Fix = typeof Fix.Type
 
@@ -167,6 +192,12 @@ export const IgnoreAndWait = Schema.Struct({
   days: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 365 })))
 }).annotate({ identifier: "IgnoreAndWait" })
 export type IgnoreAndWait = typeof IgnoreAndWait.Type
+
+export const MonitorTitle = Schema.Struct({
+  /** A series' seasons to monitor, among the fix's `seasons`: at least one. Left out for a movie. */
+  seasons: Schema.optionalKey(Schema.Array(Schema.Int))
+}).annotate({ identifier: "MonitorTitle" })
+export type MonitorTitle = typeof MonitorTitle.Type
 
 /** One file of a blocked download, as Radarr or Sonarr's manual import sees it. */
 export const ImportFile = Schema.Struct({
@@ -258,6 +289,17 @@ export class FixesGroup extends HttpApiGroup.make("fixes")
       error: [InvalidFix, FixFailed, HttpApiError.NotFound]
     })
       .annotate(OpenApi.Identifier, "ignoreAndWaitFix"),
+    HttpApiEndpoint.post("monitor", "/fixes/:id/monitor", {
+      params: id,
+      payload: MonitorTitle,
+      error: [InvalidFix, FixFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "monitorTitle"),
+    HttpApiEndpoint.post("delete", "/fixes/:id/delete", {
+      params: id,
+      error: [InvalidFix, FixFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "deleteTitle"),
     HttpApiEndpoint.get("releases", "/fixes/:id/releases", {
       params: id,
       success: Releases,

@@ -69,14 +69,18 @@ describe("the demo home", () => {
       expect(upcoming.unavailable).toEqual([])
       const fixes = yield* api.fixes.list()
       expect([fixes.items.length > 0, fixes.unavailable]).toEqual([true, []])
+      // The screenshot's Not monitored card.
+      expect(
+        fixes.items.filter((fix) =>
+          fix.kind === "notMonitored"
+        ).map((fix) => fix.title)
+      ).toEqual(["Spring"])
       const requests = yield* api.requests.list()
       expect([requests.items.length > 0, requests.status]).toEqual([true, "ok"])
       const storage = yield* api.storage.storage({ query: {} })
       expect([storage.disks.length, storage.unavailable]).toEqual([1, []])
       // Prowlarr's failing indexer, and its Test again, which passes.
-      const prowlarr = (yield* api.alerts.active()).items.filter((alert) =>
-        alert.source === "prowlarr"
-      )
+      const prowlarr = (yield* api.alerts.active()).items.filter((alert) => alert.source === "prowlarr")
       expect(prowlarr.map((alert) => [alert.title, alert.detail, alert.actions])).toEqual([[
         "TorrentLeech is failing",
         "Unavailable in Prowlarr",

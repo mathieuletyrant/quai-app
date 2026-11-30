@@ -7,6 +7,7 @@ import {
   type TitleKind
 } from "@quai/api"
 import { type Effect, type Option, Result } from "effect"
+import type { CallRequest } from "../home/HomeLink.ts"
 import type { HomeReads, Read } from "../home/HomeReads.ts"
 import {
   fileOf,
@@ -21,7 +22,7 @@ import type { Detected } from "./Detected.ts"
 
 /**
  * What a To fix problem on a movie or a series acts on: a finished download the *arr won't import
- * (its queue row), or titles without a source (to search releases for).
+ * (its queue row), titles without a source (to search releases for), or a title not monitored.
  */
 export type MediaTarget =
   | {
@@ -31,12 +32,16 @@ export type MediaTarget =
     readonly downloadId: string | undefined
   }
   | { readonly kind: TitleKind; readonly _tag: "Missing" }
+  | { readonly kind: TitleKind; readonly _tag: "NotMonitored" }
 
 export type QueuedOf<T extends MediaTarget> = Extract<T, { readonly _tag: "Queue" }>
 export type MissingOf<T extends MediaTarget> = Extract<T, { readonly _tag: "Missing" }>
+export type NotMonitoredOf<T extends MediaTarget> = Extract<T, { readonly _tag: "NotMonitored" }>
 
 export const isQueued = <T extends MediaTarget>(target: T): target is QueuedOf<T> => target._tag === "Queue"
 export const isMissing = <T extends MediaTarget>(target: T): target is MissingOf<T> => target._tag === "Missing"
+export const isNotMonitored = <T extends MediaTarget>(target: T): target is NotMonitoredOf<T> =>
+  target._tag === "NotMonitored"
 
 /** The file and the episodes the user chose for it (none for a movie, or a file the *arr matched). */
 export type ImportAssignments = ReadonlyArray<{ readonly file: string; readonly episodeIds: ReadonlyArray<number> }>
@@ -103,6 +108,16 @@ export interface MediaFixes<T extends MediaTarget> {
   readonly releaseSearch: (target: MissingOf<T>) => string
   /** A release grabbing it would never replace a file. */
   readonly usable: (target: MissingOf<T>, release: ReleaseRecord) => boolean
+  /**
+   * Monitoring the title (a series: the seasons chosen) and searching for it: the calls, in order,
+   * or why the seasons chosen can't be.
+   */
+  readonly monitor: (
+    target: NotMonitoredOf<T>,
+    seasons: ReadonlyArray<number>
+  ) => Result.Result<ReadonlyArray<CallRequest>, InvalidFix>
+  /** Deleting the title from the *arr, its files left on disk: the calls. */
+  readonly delete: (target: NotMonitoredOf<T>) => ReadonlyArray<CallRequest>
 }
 
 /** A manual import row as the app shows it; `episodes` are the codes of those it matched. */
