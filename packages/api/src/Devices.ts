@@ -389,15 +389,16 @@ export class InvalidFlow extends Schema.TaggedError<InvalidFlow>()("InvalidFlow"
   message: Schema.String
 }, { httpApiStatus: 400 }) {}
 
-/** Which paired iPhones a flow's test plays on. */
-export const TestFlow = Schema.Struct({
-  deviceIds: Schema.Array(DeviceId).check(Schema.isMinLength(1))
-}).annotate({ identifier: "TestFlow" })
-
-/** Flows, from the console's Flows page. */
+/**
+ * Flows, edited in the app: the full flows, the catalog to build them from, and saving, deleting,
+ * resetting and testing one. Every paired iPhone edits the same flows, kept by Quai Home.
+ */
 export class FlowsGroup extends HttpApiGroup.make("flows")
   .add(
-    HttpApiEndpoint.get("list", "/flows", { success: Schema.Array(Flow) }).annotate(OpenApi.Identifier, "listAllFlows")
+    HttpApiEndpoint.get("list", "/flows/all", { success: Schema.Array(Flow) }).annotate(
+      OpenApi.Identifier,
+      "listAllFlows"
+    )
   )
   .add(
     HttpApiEndpoint.get("catalog", "/flows/catalog", { success: Schema.Array(CatalogEvent) }).annotate(
@@ -434,13 +435,14 @@ export class FlowsGroup extends HttpApiGroup.make("flows")
       .annotate(OpenApi.Identifier, "resetFlow")
   )
   .add(
+    /** Plays the flow's steps on the iPhone that asks, with its own choices for the flow. */
     HttpApiEndpoint.post("test", "/flows/:id/test", {
       params: { id: Schema.String },
-      payload: TestFlow,
       error: HttpApiError.NotFound
     })
       .annotate(OpenApi.Identifier, "testFlow")
   )
+  .middleware(DeviceAuth)
   .middleware(HomeRequired)
-  .prefix("/console-api")
+  .prefix("/api")
 {}

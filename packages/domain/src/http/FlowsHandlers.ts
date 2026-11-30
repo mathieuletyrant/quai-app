@@ -1,4 +1,4 @@
-import { actionCatalog, catalog, QuaiApi } from "@quai/api"
+import { actionCatalog, catalog, CurrentDevice, QuaiApi } from "@quai/api"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder, HttpApiError } from "effect/http-api"
 import { FlowStore } from "../flows/FlowStore.ts"
@@ -24,7 +24,10 @@ export const FlowsHandlers = HttpApiBuilder.group(QuaiApi, "flows", (handlers) =
           removed ? Effect.void : Effect.fail(new HttpApiError.NotFound())))
       .handle("reset", ({ params }) =>
         Effect.flatMap(synced(store.reset(params.id)), orNotFound))
-      // Every paired iPhone, each with its own preferences for this flow.
-      .handle("test", ({ params, payload }) =>
-        Effect.flatMap(tests.play(params.id, payload.deviceIds), orNotFound))
+      // On the iPhone that asks, with its own preferences for this flow.
+      .handle("test", ({ params }) =>
+        Effect.gen(function*() {
+          const device = yield* CurrentDevice
+          return yield* Effect.flatMap(tests.play(params.id, [device.id]), orNotFound)
+        }))
   }))

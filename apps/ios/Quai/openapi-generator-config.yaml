@@ -16,3 +16,4 @@ filter:
     - journal
     - alerts
     - servicesTile
+    - flows

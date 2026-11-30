@@ -14,11 +14,16 @@ import { makeFakeHome, recordedHome, testHomeId } from "./fakeHome.ts"
 import { connectedHome, TestApp, testAppPushingTo } from "./testApp.ts"
 
 /** The iPhone's side of DeviceAuth: send the token the pairing returned. */
-const signedIn = (token: string) =>
-  HttpApiTest.groups(QuaiApi, ["devices"]).pipe(
-    Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
-      next(HttpClientRequest.bearerToken(request, token))))
+const signedInTo = <const Groups extends ReadonlyArray<"devices" | "flows">>(groups: Groups, token: string) =>
+  HttpApiTest.groups(QuaiApi, groups).pipe(
+    Effect.provide(
+      HttpApiMiddleware.layerClient(
+        DeviceAuth,
+        ({ request, next }) => next(HttpClientRequest.bearerToken(request, token))
+      )
+    )
   )
+const signedIn = (token: string) => signedInTo(["devices"], token)
 
 const iphone = { name: "iPhone de Mathieu", apnsEnvironment: "development" as const, pushToStartToken: "pts-1" }
 
@@ -266,7 +271,16 @@ describe("flows from the console", () => {
   it.effect("create, edit and delete a custom flow; built-in ones can be reset, not deleted", () =>
     Effect.gen(function*() {
       yield* connectedHome
-      const api = yield* HttpApiTest.groups(QuaiApi, ["flows"])
+      // The app edits the flows, as a paired iPhone: without its token, nothing.
+      const anonymous = yield* HttpApiTest.groups(QuaiApi, ["flows"])
+      expect(Exit.isFailure(yield* Effect.exit(anonymous.flows.list()))).toBe(true)
+      const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+        payload: { serverUrls: [] }
+      })
+      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { ...iphone, code: qr.code }
+      })
+      const api = yield* signedInTo(["flows"], token)
       const download = (yield* api.flows.list()).find((flow) => flow.id === "download")!
       const anime = yield* api.flows.save({
         params: { id: "anime" },
@@ -303,6 +317,11 @@ describe("flows from the console", () => {
         api.flows.save({ params: { id: "bad" }, payload: { ...download, id: "bad", steps: [download.steps[1]!] } })
       )
       expect(Exit.isFailure(oneStepNoEnd)).toBe(true)
+      // A name of spaces alone: refused by Quai, not only by the editor.
+      const blank = yield* Effect.exit(
+        api.flows.save({ params: { id: "bad" }, payload: { ...download, id: "bad", name: "  " } })
+      )
+      expect(Exit.isFailure(blank)).toBe(true)
 
       yield* api.flows.save({ params: { id: "download" }, payload: { ...download, color: "#123456" } })
       expect((yield* api.flows.list()).find((flow) => flow.id === "download")?.color).toBe("#123456")
@@ -311,6 +330,9 @@ describe("flows from the console", () => {
       expect(Exit.isFailure(yield* Effect.exit(api.flows.remove({ params: { id: "download" } })))).toBe(true)
       yield* api.flows.remove({ params: { id: "anime" } })
       expect((yield* api.flows.list()).map((flow) => flow.id)).toEqual(["download", "playback", "request", "today"])
+      // A test plays on the iPhone that asks; a flow that doesn't exist is not found.
+      yield* api.flows.test({ params: { id: "download" } })
+      expect(Exit.isFailure(yield* Effect.exit(api.flows.test({ params: { id: "nope" } })))).toBe(true)
       expect((yield* api.flows.catalog()).length).toBeGreaterThan(5)
       expect((yield* api.flows.actions()).map((activity) => activity.type)).toEqual([
         "playback.playPause",
