@@ -42,19 +42,19 @@ enum Keychain {
         SecItemDelete(query as CFDictionary)
     }
 
-    /// The value at `account`. One the app kept in UserDefaults before (`legacyValue` reads it
-    /// there, under the same key) moves here the first time it's read: the Keychain is what the
-    /// App Intents extension shares with the app.
-    static func readMoving(
+    /// The value at `account`. One the app kept in UserDefaults up to 3.7.1 (`keptThere` reads it,
+    /// under the same key) moves here the first time it's read: the Keychain is what the App
+    /// Intents extension shares with the app. To remove once every iPhone runs a later version.
+    static func read(
         _ account: String,
-        from legacy: UserDefaults = .standard,
+        movingFrom defaults: UserDefaults,
         service: String = defaultService,
-        legacyValue: (UserDefaults) -> String?
+        keptThere: (UserDefaults) -> String?
     ) -> String? {
         if let value = read(account, service: service) { return value }
-        guard let value = legacyValue(legacy) else { return nil }
+        guard let value = keptThere(defaults) else { return nil }
         write(value, for: account, service: service)
-        legacy.removeObject(forKey: account)
+        defaults.removeObject(forKey: account)
         return value
     }
 }

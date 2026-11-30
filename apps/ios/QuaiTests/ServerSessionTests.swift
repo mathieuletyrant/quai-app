@@ -85,36 +85,36 @@ struct StoredURLsTests {
     private let key = "serverURLs"
     private let urls = [URL(string: "http://umbrel.local:3078")!, URL(string: "https://cloud.quai.stream")!]
 
-    private func legacyDefaults() throws -> UserDefaults {
+    private func userDefaults() throws -> UserDefaults {
         let defaults = try #require(UserDefaults(suiteName: "StoredURLsTests"))
         defaults.removePersistentDomain(forName: "StoredURLsTests")
         Keychain.delete(key, service: service)
         return defaults
     }
 
-    /// An iPhone paired with 3.7 or before has its addresses in UserDefaults only.
-    @Test func addressesFromBeforeMoveToTheKeychainOnce() throws {
-        let legacy = try legacyDefaults()
-        legacy.set(urls.map(\.absoluteString), forKey: key)
-        #expect(ServerSession.storedURLs(key, legacy: legacy, service: service) == urls)
-        #expect(legacy.stringArray(forKey: key) == nil)
+    /// An iPhone paired up to 3.7.1 has its addresses in UserDefaults only.
+    @Test func addressesInUserDefaultsMoveToTheKeychainOnce() throws {
+        let defaults = try userDefaults()
+        defaults.set(urls.map(\.absoluteString), forKey: key)
+        #expect(ServerSession.storedURLs(key, defaults: defaults, service: service) == urls)
+        #expect(defaults.stringArray(forKey: key) == nil)
         #expect(Keychain.read(key, service: service) != nil)
         // Read again: from the Keychain, where the extension finds them too.
-        #expect(ServerSession.storedURLs(key, legacy: legacy, service: service) == urls)
+        #expect(ServerSession.storedURLs(key, defaults: defaults, service: service) == urls)
         Keychain.delete(key, service: service)
     }
 
     @Test func theKeychainWinsOverWhatIsLeftInUserDefaults() throws {
-        let legacy = try legacyDefaults()
-        legacy.set(["http://old.example"], forKey: key)
+        let defaults = try userDefaults()
+        defaults.set(["http://old.example"], forKey: key)
         Keychain.write(#"["https://cloud.quai.stream"]"#, for: key, service: service)
-        #expect(ServerSession.storedURLs(key, legacy: legacy, service: service) == [urls[1]])
+        #expect(ServerSession.storedURLs(key, defaults: defaults, service: service) == [urls[1]])
         Keychain.delete(key, service: service)
     }
 
     @Test func noAddressesAnywhereIsNone() throws {
-        let legacy = try legacyDefaults()
-        #expect(ServerSession.storedURLs(key, legacy: legacy, service: service).isEmpty)
+        let defaults = try userDefaults()
+        #expect(ServerSession.storedURLs(key, defaults: defaults, service: service).isEmpty)
     }
 
     /// The addresses as the Keychain keeps them, shared with the App Intents extension.

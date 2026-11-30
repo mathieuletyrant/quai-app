@@ -64,8 +64,8 @@ enum PendingReports {
 
     private static var queue: ReportQueue {
         get {
-            // 3.7 kept it in UserDefaults, as JSON data.
-            Keychain.readMoving(queueKey) { defaults in
+            // Up to 3.7.1, in UserDefaults, as JSON data.
+            Keychain.read(queueKey, movingFrom: .standard) { defaults in
                 defaults.data(forKey: queueKey).map { String(decoding: $0, as: UTF8.self) }
             }
             .flatMap { try? JSONDecoder().decode(ReportQueue.self, from: Data($0.utf8)) } ?? ReportQueue()
