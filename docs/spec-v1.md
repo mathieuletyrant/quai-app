@@ -89,7 +89,7 @@ In v1 the app does three things: link to the server, show running activities, ch
 | Connect | Scan the console's QR code, or type the address; local connection on Wi-Fi, otherwise the public address behind Cloudflare Access; Live Activity and notification permissions | App · Connect to server |
 | Activity | Running activities first, then today's event feed (adds, grabs, imports, incidents) | App · Activity |
 | Settings | Server and connection, flows, notifications, accent colour | App · Settings |
-| Settings · Flows | One row per flow with its state on this iPhone, opening its settings: shown or not, its steps, for a playback flow the Jellyfin devices it follows; flows turned off by the admin greyed out | App · Settings · Flows |
+| Settings · Flows | This iPhone's own flows, one row each, opening its editor: its look, what it follows, its steps, for a playback flow the Jellyfin devices it follows. Swipe left to delete one; + adds one, or brings a built-in back | App · Settings · Flows |
 
 Navigation: two tabs (Activity, Settings) in iOS's floating tab bar. Dark by default, accent colour of your choice.
 

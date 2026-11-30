@@ -87,13 +87,11 @@ struct FlowEditorView: View {
         }
         .padding(.horizontal, 4)
         FlowPreview(flow: flow)
-        GroupedSection(header: "This iPhone", footer: FlowEditing.problem(flow) ?? quietFooter(flow)) {
-            Toggle(isOn: binding(\.enabled)) {
-                Text("Show on this iPhone").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
-            }
-            .tint(.quaiAccent)
-            .padding(.horizontal, 14)
-            .frame(minHeight: 48)
+        if let note = FlowEditing.problem(flow) ?? quietFooter(flow) {
+            Text(note)
+                .font(QuaiFont.caption)
+                .foregroundStyle(FlowEditing.problem(flow) == nil ? Palette.secondaryText : Palette.toFix)
+                .padding(.horizontal, 8)
         }
         GroupedSection(header: "Look") {
             ColourRow(selection: binding(\.color))

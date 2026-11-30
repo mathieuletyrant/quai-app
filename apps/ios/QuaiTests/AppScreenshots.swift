@@ -222,7 +222,7 @@ struct AppScreenshots {
         try await Self.settle()
         Self.screenshot(flow, "05-settings-flow-playback")
 
-        // The Download flow in the editor: its name, the preview of its Live Activity, its switch,
+        // The Download flow in the editor: its name, the preview of its Live Activity, its
         // colour and symbol, what it follows, then its steps.
         #expect(try await connection.listFlows().contains { $0.id == "download" })
         let editor = try Self.show(

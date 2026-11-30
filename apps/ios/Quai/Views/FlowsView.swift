@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Settings → Flows: this iPhone's own flows, the Live Activities it shows, each opening its
-/// editor; a new flow starts from one of its kind, and a built-in flow deleted comes back as Quai
-/// ships it. Another iPhone has its own.
+/// editor, swiped left to delete; a new flow starts from one of its kind, and a built-in flow
+/// deleted comes back as Quai ships it. Another iPhone has its own.
 struct FlowsView: View {
     @Environment(Connection.self) private var connection
     @State private var newFlow: Flow?
@@ -13,42 +13,50 @@ struct FlowsView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                if let flows = connection.flows {
-                    if flows.isEmpty {
-                        Text("No flow: this iPhone shows no Live Activity. Add one with +.")
-                            .font(QuaiFont.subheadline)
-                            .foregroundStyle(Palette.secondaryText)
-                            .padding(.horizontal, 4)
-                    } else {
-                        GroupedSection(header: "This iPhone", footer: "The Live Activities this iPhone shows: another iPhone has its own flows.") {
-                            ForEach(flows, id: \.id) { flow in
-                                NavigationLink {
-                                    FlowEditorView(start: .existing(flow.id))
-                                } label: {
-                                    ListRow(
-                                        title: flow.name,
-                                        systemImage: flow.icon,
-                                        iconColor: Color(hex: flow.color),
-                                        value: SettingsView.state(of: flow),
-                                        chevron: true
-                                    )
-                                }
-                                .buttonStyle(.plain)
+        List {
+            if let flows = connection.flows {
+                if flows.isEmpty {
+                    Text("No flow: this iPhone shows no Live Activity. Add one with +.")
+                        .font(QuaiFont.subheadline)
+                        .foregroundStyle(Palette.secondaryText)
+                        .listRowBackground(Color.clear)
+                } else {
+                    Section {
+                        ForEach(flows, id: \.id) { flow in
+                            NavigationLink {
+                                FlowEditorView(start: .existing(flow.id))
+                            } label: {
+                                ListRow(
+                                    title: flow.name,
+                                    systemImage: flow.icon,
+                                    iconColor: Color(hex: flow.color),
+                                    value: SettingsView.state(of: flow)
+                                )
+                            }
+                            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 14))
+                            .listRowBackground(Palette.tile)
+                            .swipeActions(edge: .trailing) {
+                                Button("Delete", systemImage: "trash", role: .destructive) { delete(flow.id) }
                             }
                         }
+                    } header: {
+                        Text("This iPhone")
+                    } footer: {
+                        Text("The Live Activities this iPhone shows. Swipe left to delete one; + brings a built-in flow back.")
                     }
-                } else {
-                    ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
                 }
-                if let status {
-                    Text(status).font(QuaiFont.caption).foregroundStyle(Palette.toFix).padding(.horizontal, 8)
-                }
+            } else {
+                ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
             }
-            .padding(.horizontal, Metrics.gutter)
-            .padding(.vertical, 8)
+            if let status {
+                Text(status)
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.toFix)
+                    .listRowBackground(Color.clear)
+            }
         }
+        .environment(\.defaultMinListRowHeight, 48)
+        .scrollContentBackground(.hidden)
         .background(Palette.background.ignoresSafeArea())
         .navigationTitle("Flows")
         .navigationBarTitleDisplayMode(.large)
@@ -84,6 +92,18 @@ struct FlowsView: View {
         // Again on coming back from a flow, to say what it changed there.
         .onAppear {
             Task { await connection.loadPreferences() }
+        }
+    }
+
+    /// A flow this iPhone no longer wants: deleted, its running activities ended.
+    private func delete(_ id: String) {
+        Task {
+            do {
+                try await connection.removeFlow(id)
+                status = nil
+            } catch {
+                status = error.message(replacing: status)
+            }
         }
     }
 

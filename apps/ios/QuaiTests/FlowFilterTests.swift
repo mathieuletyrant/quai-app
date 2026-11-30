@@ -62,9 +62,6 @@ struct FlowFilterTests {
         #expect(SettingsView.state(of: flow) == "2 devices")
         flow.filter.devices = []
         #expect(SettingsView.state(of: flow) == "On")
-        flow.enabled = false
-        #expect(SettingsView.state(of: flow) == "Off")
-        #expect(!SettingsView.isOn(flow))
     }
 
     @Test func aNewFlowStartsFromOneOfItsKindAndADeletedBuiltInComesBack() {
