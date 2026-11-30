@@ -13,8 +13,9 @@ import { Service } from "./Service.ts"
  * - `stuckRemoval`: a download Cleanuparr removes from the queue at its next strike.
  * - `noSource`: a monitored title still without a file, and no release grabbed for it, 2 hours
  *   after it was added or became available (aired, for an episode).
- * - `notMonitored`: a movie Radarr doesn't monitor, without a file; a series with aired episodes
- *   missing and no season Sonarr monitors (specials aside). Nothing will ever download them.
+ * - `notMonitored`: a movie Radarr doesn't monitor, without a file; a series Sonarr doesn't
+ *   monitor, with aired episodes missing (specials aside). Nothing will ever download them. A
+ *   monitored series with no season monitored is followed: not one.
  */
 export const FixKind = Schema.Literals(["importBlocked", "plannedDeletion", "stuckRemoval", "noSource", "notMonitored"])
   .annotate({

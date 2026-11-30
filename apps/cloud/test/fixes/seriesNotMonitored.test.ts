@@ -54,18 +54,21 @@ const episodes = [
 ]
 
 describe("series Not monitored", () => {
-  it("a candidate: nothing monitored, a season with fewer files than episodes", () => {
+  it("a candidate: the series not monitored, a season with fewer files than episodes", () => {
     expect(unmonitoredCandidate(show())).toBe(true)
-    // The series monitored, none of its seasons: Sonarr downloads nothing either.
-    expect(unmonitoredCandidate(show({ monitored: true }))).toBe(true)
+    // A season monitored doesn't matter: the series itself isn't.
+    expect(unmonitoredCandidate(show({
+      seasons: show().seasons!.map((season) => season.seasonNumber === 1 ? { ...season, monitored: true } : season)
+    }))).toBe(true)
   })
 
-  it("not a candidate: a season monitored, every file there, or only specials missing", () => {
+  it("not a candidate: a series monitored with no season monitored is followed (Neagley)", () => {
+    // Season 1 watched and let go, "Future Episodes": waiting for the next season.
+    expect(unmonitoredCandidate(show({ monitored: true }))).toBe(false)
+  })
+
+  it("not a candidate: every file there, only specials missing, or no season", () => {
     const seasons = show().seasons!
-    expect(unmonitoredCandidate(show({
-      monitored: true,
-      seasons: seasons.map((season) => season.seasonNumber === 2 ? { ...season, monitored: true } : season)
-    }))).toBe(false)
     expect(unmonitoredCandidate(show({
       seasons: seasons.map((season) => ({
         ...season,

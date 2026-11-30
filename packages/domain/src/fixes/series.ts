@@ -181,15 +181,16 @@ export const episodesWithoutSource = (
 }
 
 /**
- * A series nothing downloads: not monitored, or none of its seasons (specials aside) is, with a
- * season that has fewer files than episodes. Its episodes are read next, to count the aired ones.
+ * A series nothing downloads: not monitored itself, with a season (specials aside) that has fewer
+ * files than episodes. Its episodes are read next, to count the aired ones. A monitored series is
+ * followed, even with no season monitored (watched ones let go, waiting for the next).
  */
-export const unmonitoredCandidate = (show: SonarrSeries): boolean => {
-  const seasons = (show.seasons ?? []).filter((season) => season.seasonNumber > 0)
-  const nothingMonitored = show.monitored === false || seasons.every((season) => season.monitored !== true)
-  return nothingMonitored &&
-    seasons.some((season) => (season.statistics?.episodeFileCount ?? 0) < (season.statistics?.totalEpisodeCount ?? 0))
-}
+export const unmonitoredCandidate = (show: SonarrSeries): boolean =>
+  show.monitored === false &&
+  (show.seasons ?? []).some((season) =>
+    season.seasonNumber > 0 &&
+    (season.statistics?.episodeFileCount ?? 0) < (season.statistics?.totalEpisodeCount ?? 0)
+  )
 
 /** Its seasons with aired episodes without a file nor in the queue, specials aside: how many each. */
 export const unmonitoredSeasons = (
