@@ -133,6 +133,15 @@ struct LibraryItemTests {
         #expect(items.filter(LibraryScope.series.includes).map(\.id) == ["series:2"])
         #expect(items.filter(LibraryFilter.wanted.includes).map(\.id) == ["movie:1"])
     }
+    @Test func aMovieStillToComeSaysItsReleaseDayInTheGrid() throws {
+        let json = #"[{"id":"movie:1","kind":"movie","title":"A","year":2026,"status":"wanted","releaseDay":"2026-11-17","sizeBytes":0},{"id":"movie:2","kind":"movie","title":"B","year":2027,"status":"notAvailable","releaseDay":"2027-01-12","sizeBytes":0},{"id":"movie:3","kind":"movie","title":"C","year":2024,"status":"available","releaseDay":"2024-04-16","sizeBytes":1},{"id":"movie:4","kind":"movie","title":"D","year":2026,"status":"wanted","sizeBytes":0},{"id":"movie:5","kind":"movie","title":"E","year":2026,"status":"wanted","releaseDay":"2026-10-02","sizeBytes":0}]"#
+        let items = try JSONDecoder().decode([LibraryItem].self, from: Data(json.utf8))
+        let british = Locale(identifier: "en_GB")
+        #expect(items.map { $0.gridCaption(locale: british) } == [
+            "Movie · 17 Nov 2026", "Movie · 12 Jan 2027", "Movie · 2024", "Movie · 2026", "Movie · 2 Oct 2026",
+        ])
+    }
+
     @Test func aTitleKeepsItsPagesInRadarrAndSonarrAtHomeFirst() throws {
         let json = #"[{"id":"movie:12","kind":"movie","title":"Dune","status":"available","sizeBytes":1,"webUrls":["http://umbrel.local:7878/movie/693134","https://radarr.example.com/movie/693134"]},{"id":"series:3","kind":"series","title":"Severance","status":"wanted","sizeBytes":0,"webUrls":["https://sonarr.example.com/series/severance"]},{"id":"movie:1","kind":"movie","title":"A","status":"wanted","sizeBytes":0}]"#
         let items = try JSONDecoder().decode([LibraryItem].self, from: Data(json.utf8))

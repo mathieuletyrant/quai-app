@@ -87,6 +87,9 @@ struct TitleDetailView: View {
                         ListRow(title: "Episodes", value: episodesLine)
                     }
                     ListRow(title: "On disk", value: item.sizeBytes > 0 ? Format.bytes(item.sizeBytes) : (item.status == .notMonitored ? "Nothing" : "Nothing yet"))
+                    if let releaseDay = item.releaseDay.flatMap({ Format.day($0) }) {
+                        ListRow(title: "Release day", value: releaseDay)
+                    }
                     if let addedAt = item.addedAt {
                         ListRow(title: "Added", value: Date(timeIntervalSince1970: addedAt).formatted(date: .abbreviated, time: .omitted))
                     }

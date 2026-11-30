@@ -10,6 +10,14 @@ extension Components.Schemas.LibraryItem {
     /// "Movie · 2024"
     var caption: String { [kindLabel, year.map { String($0) }].compactMap(\.self).joined(separator: " · ") }
 
+    /// The grid's caption: a movie without its file that Radarr waits for (wanted, or not out yet)
+    /// says its release day, past or to come, "Movie · 17 Nov 2026"; every other title, its year.
+    func gridCaption(locale: Locale = .current) -> String {
+        guard status == .wanted || status == .notAvailable,
+              let day = releaseDay.flatMap({ Format.day($0, locale: locale) }) else { return caption }
+        return "\(kindLabel) · \(day)"
+    }
+
     /// The poster of the grid and of the title's detail: one size, so opening a title shows the
     /// image the grid already loaded instead of loading another.
     var posterThumbnail: URL? { PosterSize.grid.url(posterUrl) }
@@ -156,7 +164,7 @@ struct PosterCell: View {
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Palette.primaryText)
                 .lineLimit(1)
-            Text(item.caption)
+            Text(item.gridCaption())
                 .font(.system(size: 11))
                 .foregroundStyle(Palette.tertiaryText)
                 .lineLimit(1)

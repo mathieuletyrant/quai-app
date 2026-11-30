@@ -55,6 +55,7 @@ describe("library adapters", () => {
           posterUrl: "https://image.tmdb.org/t/p/original/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg",
           status: "available",
           addedAt: 1717357267,
+          releaseDay: "2024-04-16",
           sizeBytes: 18734029312,
           overview: expect.stringContaining("Paul Atreides")
         },
@@ -67,6 +68,7 @@ describe("library adapters", () => {
           posterUrl: "https://image.tmdb.org/t/p/original/8cdWjvZQUExUUTzyp4t6EDMubfO.jpg",
           status: "wanted",
           addedAt: 1795035524,
+          releaseDay: "2026-11-17",
           sizeBytes: 0,
           overview: "A young runner chases one last race across the desert."
         },
@@ -142,6 +144,25 @@ describe("library adapters", () => {
         episodes: { have: 0, total: 0 },
         sizeBytes: 0
       })
+    }))
+
+  it.effect("a movie's release day is its first home release, digital or on disc, never the cinema", () =>
+    Effect.gen(function*() {
+      const [dune] = yield* Schema.decodeUnknownEffect(RadarrMovies)(fixture("radarr/movies.json"))
+      const dated = (dates: { digitalRelease?: string; physicalRelease?: string }) =>
+        libraryMovie({ ...dune!, digitalRelease: undefined, physicalRelease: undefined, ...dates }).releaseDay
+      expect(dated({ digitalRelease: "2026-12-09T00:00:00Z", physicalRelease: "2026-11-25T00:00:00Z" })).toBe(
+        "2026-11-25"
+      )
+      expect(dated({ physicalRelease: "2027-01-12T00:00:00Z" })).toBe("2027-01-12")
+      expect(dated({ digitalRelease: "" })).toBeUndefined()
+      // Radarr's unknown date is year 1: never a release day, nor before the real one.
+      expect(dated({ digitalRelease: "0001-01-01T00:00:00Z" })).toBeUndefined()
+      expect(dated({ digitalRelease: "0001-01-01T00:00:00Z", physicalRelease: "2026-11-25T00:00:00Z" })).toBe(
+        "2026-11-25"
+      )
+      // Only in cinemas so far: no release day yet.
+      expect(dated({})).toBeUndefined()
     }))
 
   it.effect("a movie without its file and unmonitored isn't wanted", () =>
