@@ -88,7 +88,6 @@ describe("everything lives at home", () => {
       expect(device["tokenHash"]).toBe(createHash("sha256").update(token).digest("hex"))
       expect(JSON.stringify([...home.documents])).not.toContain(token)
       expect([...home.documents.keys()].sort()).toEqual([
-        "alerts/iphones",
         `devices/${deviceId}`,
         // Its own flows: the built-in ones it got at pairing, and the one it added.
         `flows-seeded/${deviceId}`,

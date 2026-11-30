@@ -9,19 +9,18 @@ import {
   type AlertSettings,
   AlertSettings as AlertSettingsSchema,
   defaultAlertSettings,
-  type DeviceId,
   type HomeOffline,
   isAlertKind,
   type JournalSource,
   journalSources
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
-import { type AlertTarget, Devices } from "../home/Devices.ts"
+import { Devices } from "../home/Devices.ts"
 import { HomeDocuments, HomeLink, toOffline } from "../home/HomeLink.ts"
 import { Journal } from "../journal/Journal.ts"
 import { Apns } from "../push/Apns.ts"
 import { sendPlain } from "../push/PlainNotification.ts"
-import { alertSettingsOf, detailFor, isAlertFor, Measure, notifies, watchedSettings } from "./ForIphone.ts"
+import { decideAlerts, detailFor, Measure } from "./Decision.ts"
 
 /** One alert a reading found: `what` tells it apart from the others of its kind and scope. */
 export interface Raised {
@@ -38,7 +37,7 @@ export interface Raised {
   readonly actions?: ReadonlyArray<AlertAction>
   /** The service it's about, when its scope isn't one (an indexer alert is about Prowlarr, or Radarr). */
   readonly source?: typeof AlertService.Type
-  /** What each iPhone's threshold is compared with; absent: an alert for every iPhone that has its kind on. */
+  /** What the home's threshold is compared with; absent: an alert as soon as it is raised. */
   readonly measure?: Measure
 }
 
@@ -62,8 +61,7 @@ export const alertState = (kind: AlertKind, scope: string, raised: ReadonlyArray
 
 /**
  * `alerts/active`: the conditions going on, a home document, so a restart doesn't notify again.
- * `alerts/settings`: the home's settings from before alerts were per iPhone, read only, as the start
- * of an iPhone that saved none.
+ * `alerts/settings`: the home's settings (`AlertSettings`), the defaults until saved.
  */
 export const settingsKey = "alerts/settings"
 export const activeKey = "alerts/active"
@@ -157,56 +155,37 @@ export const toActive = (alert: StoredAlert): ActiveAlert => {
   }
 }
 
-/** `alerts/iphones`: for each iPhone, the alerts it was told of (started, not over yet). */
+/**
+ * `alerts/on`: the conditions that are alerts, as last decided, so a restart notifies nothing again.
+ * `alerts/iphones`: what each iPhone was told while alerts were per iPhone, read once when `alerts/on`
+ * isn't there yet.
+ */
+export const onKey = "alerts/on"
 export const iphonesKey = "alerts/iphones"
+const decodeOn = Schema.decodeUnknownOption(Schema.Array(Schema.String))
 const decodeIphones = Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Array(Schema.String)))
 
 /**
- * One iPhone's alerts going on, with its settings: what started for it and what is over. `told`:
- * what it was told; undefined, it was never decided for (just paired, or before alerts were per
- * iPhone), and it hears only of what this reading raised (not `going` before it), and of no end.
- */
-export const forIphone = (
-  conditions: ReadonlyArray<StoredAlert>,
-  settings: AlertSettings,
-  told: ReadonlyArray<string> | undefined,
-  context: { readonly going: ReadonlySet<string>; readonly now: number }
-) => {
-  const wasOn = new Set(told ?? [])
-  const on = conditions.filter((alert) => isAlertFor(alert, settings, wasOn.has(alert.id), context.now)).map((alert) =>
-    alert.id
-  )
-  const isOn = new Set(on)
-  const started = on.filter((id) => !wasOn.has(id))
-  return {
-    on,
-    started: told === undefined ? started.filter((id) => !context.going.has(id)) : started,
-    over: [...wasOn].filter((id) => !isOn.has(id))
-  }
-}
-
-/**
- * The alerts. Quai Home watches once: the readings are conditions (a service failing since, a disk's
- * free share, an *arr's problem at its level), kept in `alerts/active`. Each iPhone's thresholds
- * decide which are alerts for it (`isAlertFor`), shown in its app; what it was told is kept in
- * `alerts/iphones`, so an iPhone notified of that kind (`notifies`) gets one notification when an
- * alert starts for it and one when it's over, and a restart tells nothing again. The journal says when an alert starts for the first iPhone and ends for the last.
+ * The alerts, the home's: Quai Home watches the kinds the home turned on, the readings are
+ * conditions (a service failing since, a disk's free share, an *arr's problem at its level), kept in
+ * `alerts/active`, and the home's thresholds decide which are alerts (`isAlert`), the same on every
+ * iPhone. Those decided are kept in `alerts/on`: each iPhone notified of that kind gets one
+ * notification when an alert starts and one when it's over, the journal one line each, and a
+ * restart tells nothing again.
  */
 export class Alerts extends Context.Service<Alerts, {
-  /** One iPhone's settings: its own, else as the home had them before (`alertSettingsOf`). */
-  readonly settingsOf: (deviceId: DeviceId) => Effect.Effect<AlertSettings, HomeOffline>
-  /** What Quai Home watches: every kind, since every alert shows in the app. */
-  readonly watched: Effect.Effect<AlertSettings, HomeOffline>
-  /** The alerts going on for one iPhone, by its thresholds, whether it is notified of them or not. */
-  readonly active: (deviceId: DeviceId) => Effect.Effect<ActiveAlerts, HomeOffline>
-  /** One condition going on now, whichever iPhone it is an alert for. */
+  /** The home's settings: the kinds watched and their thresholds. */
+  readonly settings: Effect.Effect<AlertSettings, HomeOffline>
+  /** Saves the home's settings: a kind turned off ends its alerts without a notification, a threshold moved decides again. */
+  readonly saveSettings: (settings: AlertSettings) => Effect.Effect<AlertSettings, HomeOffline>
+  /** The alerts going on, the same for every iPhone, whether it is notified of them or not. */
+  readonly active: Effect.Effect<ActiveAlerts, HomeOffline>
+  /** One condition going on now, an alert or not yet. */
   readonly going: (id: string) => Effect.Effect<Option.Option<StoredAlert>, HomeOffline>
-  /** Every condition going on, as the app shows an alert: a service failing since when, whatever any iPhone's threshold. */
+  /** Every condition going on, as the app shows an alert: a service failing since when, before its minutes. */
   readonly conditions: Effect.Effect<ReadonlyArray<ActiveAlert>, HomeOffline>
   /** One reading. Never fails: an offline home or a refused push is logged. */
   readonly apply: (state: AlertState) => Effect.Effect<void>
-  /** Decides again for each iPhone (its thresholds changed): what starts or ends is notified if it wants that kind. */
-  readonly decide: Effect.Effect<void>
 }>()("quai/Alerts") {
   static readonly layer = Layer.effect(
     Alerts,
@@ -219,40 +198,29 @@ export class Alerts extends Context.Service<Alerts, {
       // Readings of different services arrive together: one read-change-write at a time.
       const lock = yield* Semaphore.make(1)
 
-      /** The home's settings from before alerts were per iPhone: what an iPhone that saved none starts from. */
-      const homeSettings = Effect.map(
+      const settings = Effect.map(
         Effect.mapError(store.get(settingsKey), toOffline),
         (doc) => Option.getOrElse(Option.flatMap(doc, decodeSettings), () => defaultAlertSettings)
       )
-      const settingsOf = (deviceId: DeviceId) =>
-        Effect.zipWith(devices.preferences(deviceId), homeSettings, alertSettingsOf)
       const stored = Effect.map(
         Effect.mapError(store.get(activeKey), toOffline),
         (doc) => Option.getOrElse(Option.flatMap(doc, decodeActive), (): ReadonlyArray<StoredAlert> => [])
       )
       const saveStored = (alerts: ReadonlyArray<StoredAlert>) =>
         Effect.mapError(store.put(activeKey, alerts), toOffline)
-      const told = Effect.map(
-        Effect.mapError(store.get(iphonesKey), toOffline),
-        (doc) =>
-          Option.getOrElse(
-            Option.flatMap(doc, decodeIphones),
-            (): Readonly<Record<string, ReadonlyArray<string>>> => ({})
-          )
-      )
-      const targets = Effect.gen(function*() {
-        const home = yield* homeSettings
-        return (yield* devices.alertTargets).map((target) => ({
-          target,
-          settings: alertSettingsOf(target.preferences, home)
-        }))
+      /** The alerts as last decided; undefined, never decided (the iPhones' record from before, if any, stands in). */
+      const decided = Effect.gen(function*() {
+        const on = Option.flatMap(yield* Effect.mapError(store.get(onKey), toOffline), decodeOn)
+        if (Option.isSome(on)) return on.value
+        const iphones = Option.flatMap(yield* Effect.mapError(store.get(iphonesKey), toOffline), decodeIphones)
+        return Option.isSome(iphones) ? [...new Set(Object.values(iphones.value).flat())] : undefined
       })
 
-      const notify = (target: AlertTarget, alert: StoredAlert, title: string, body: string | undefined) =>
-        Option.match(target.recipient, {
-          onNone: () => Effect.void,
-          onSome: (recipient) => sendPlain({ apns, devices, journal }, [recipient], { title, body, thread: alert.kind })
-        })
+      const notify = (alert: StoredAlert, title: string, body: string | undefined) =>
+        Effect.flatMap(
+          devices.alertRecipients(alert.kind),
+          (recipients) => sendPlain({ apns, devices, journal }, recipients, { title, body, thread: alert.kind })
+        )
 
       const logRaised = (alert: StoredAlert, detail: string | undefined) =>
         journal.log({
@@ -269,84 +237,44 @@ export class Alerts extends Context.Service<Alerts, {
           text: alert.over
         })
 
+      const byIds = (ids: ReadonlyArray<string>, known: ReadonlyMap<string, StoredAlert>) =>
+        ids.flatMap((id) => Option.toArray(Option.fromNullishOr(known.get(id))))
+
       /**
-       * Decides for each iPhone which conditions are alerts for it, and tells it what started and
-       * what is over. `before`: the conditions as they were, for the texts of those just over. An
-       * iPhone Quai Home never decided for (just paired, or before alerts were per iPhone) is told
-       * only of what this reading raised, not of what was already going on.
+       * Decides which conditions are alerts and tells what started and what is over. `before`: the
+       * conditions as they were, for the texts of those just over. An alert of a kind the home no
+       * longer watches ends without a word: it isn't over, nobody looks any more.
        */
-      /** Tells one iPhone what started and what is over for it; the texts of what started, by id. */
-      const tell = (
-        { settings, target }: { readonly settings: AlertSettings; readonly target: AlertTarget },
-        decided: ReturnType<typeof forIphone>,
-        known: ReadonlyMap<string, StoredAlert>
-      ) =>
-        Effect.gen(function*() {
-          const details = new Map<string, string | undefined>()
-          for (const alert of decided.started.flatMap((id) => Option.toArray(Option.fromNullishOr(known.get(id))))) {
-            const detail = detailFor(alert, settings)
-            details.set(alert.id, detail)
-            if (notifies(alert.kind, settings)) yield* notify(target, alert, alert.title, detail)
-          }
-          for (const alert of decided.over.flatMap((id) => Option.toArray(Option.fromNullishOr(known.get(id))))) {
-            // Not notified of its kind, or ended by the user: over without a notification.
-            if (alert.silentOver !== true && notifies(alert.kind, settings)) {
-              yield* notify(target, alert, alert.over, undefined)
-            }
-          }
-          return details
-        })
-
-      /** The journal: what starts for its first iPhone, what ends for its last. */
-      const logChanges = (
-        wasOn: ReadonlySet<string>,
-        isOn: ReadonlySet<string>,
-        details: ReadonlyMap<string, string | undefined>,
-        known: ReadonlyMap<string, StoredAlert>
-      ) =>
-        Effect.gen(function*() {
-          for (const [id, detail] of details) {
-            const alert = known.get(id)
-            if (alert !== undefined && !wasOn.has(id)) yield* logRaised(alert, detail)
-          }
-          for (const id of wasOn) {
-            const alert = known.get(id)
-            if (alert !== undefined && !isOn.has(id)) yield* logOver(alert)
-          }
-        })
-
       const decideFor = (before: ReadonlyArray<StoredAlert>, conditions: ReadonlyArray<StoredAlert>) =>
         Effect.gen(function*() {
           const now = yield* Clock.currentTimeMillis
+          const current = yield* settings
           const known = new Map([...before, ...conditions].map((alert) => [alert.id, alert]))
-          const going = new Set(before.map((alert) => alert.id))
-          const previous = yield* told
-          const next: Record<string, ReadonlyArray<string>> = {}
-          const details = new Map<string, string | undefined>()
-          for (const iphone of yield* targets) {
-            const decided = forIphone(conditions, iphone.settings, previous[iphone.target.deviceId], { going, now })
-            next[iphone.target.deviceId] = decided.on
-            for (const [id, detail] of yield* tell(iphone, decided, known)) {
-              if (!details.has(id)) details.set(id, detail)
-            }
+          const previous = yield* decided
+          const decision = decideAlerts(conditions, current, previous, {
+            going: new Set(before.map((alert) => alert.id)),
+            now
+          })
+          for (const alert of byIds(decision.started, known)) {
+            const detail = detailFor(alert, current)
+            yield* logRaised(alert, detail)
+            yield* notify(alert, alert.title, detail)
           }
-          yield* logChanges(
-            new Set(Object.values(previous).flat()),
-            new Set(Object.values(next).flat()),
-            details,
-            known
-          )
-          if (JSON.stringify(next) !== JSON.stringify(previous)) {
-            yield* Effect.mapError(store.put(iphonesKey, next), toOffline)
+          for (const alert of byIds(decision.over, known)) {
+            if (!current[alert.kind].enabled) continue
+            yield* logOver(alert)
+            // Ended by the user (a let-go deletion): over without a notification.
+            if (alert.silentOver !== true) yield* notify(alert, alert.over, undefined)
+          }
+          if (JSON.stringify(decision.on) !== JSON.stringify(previous)) {
+            yield* Effect.mapError(store.put(onKey, decision.on), toOffline)
           }
         })
 
-      // Every kind, iPhones or not: every alert shows in the app, whoever is notified of it.
-      const watched = Effect.succeed(watchedSettings)
-
       const apply = (state: AlertState) =>
-        // Kept even while no iPhone wants its kind: an iPhone paired or turning it on later sees it.
         Semaphore.withPermits(lock, 1)(Effect.gen(function*() {
+          // A kind the home doesn't watch: nothing to keep (a reading already on its way).
+          if (!(yield* settings)[state.kind].enabled) return
           const now = yield* Clock.currentTimeMillis
           const before = yield* stored
           const change = reconcile(before, state, now)
@@ -357,38 +285,42 @@ export class Alerts extends Context.Service<Alerts, {
           Effect.catchTag("HomeOffline", (error) => Effect.logWarning(`alert not applied: ${error.message}`))
         )
 
+      const saveSettings = (next: AlertSettings) =>
+        Semaphore.withPermits(lock, 1)(Effect.gen(function*() {
+          yield* Effect.mapError(store.put(settingsKey, next), toOffline)
+          const before = yield* stored
+          // A kind turned off: its conditions go, read again from scratch once it's back on.
+          const kept = before.filter((alert) => next[alert.kind].enabled)
+          if (kept.length !== before.length) yield* saveStored(kept)
+          yield* decideFor(before, kept)
+          return next
+        }))
+
       return {
-        settingsOf,
-        watched,
-        active: (deviceId) =>
-          Effect.gen(function*() {
-            const target = (yield* targets).find(({ target }) => target.deviceId === deviceId)
-            const settings = target?.settings ?? defaultAlertSettings
-            const conditions = yield* stored
-            // Never decided for (just paired): what is going on now, as it would be decided.
-            const toldIt = (yield* told)[deviceId] ??
-              forIphone(conditions, settings, [], { going: new Set(), now: yield* Clock.currentTimeMillis }).on
-            const on = new Set(toldIt)
-            const items = conditions.filter((alert) => on.has(alert.id)).map((alert) => {
-              const detail = detailFor(alert, settings)
-              return toActive({ ...alert, ...(detail === undefined ? {} : { detail }) })
-            })
-            const home = yield* link.home
-            return {
-              items,
-              enabled: alertKinds,
-              ...(Option.isSome(home) ? { services: [...home.value.services] } : {})
-            }
-          }),
+        settings,
+        saveSettings,
+        active: Effect.gen(function*() {
+          const current = yield* settings
+          const conditions = yield* stored
+          // Never decided yet: what is going on now, as it would be decided.
+          const on = new Set(
+            (yield* decided) ??
+              decideAlerts(conditions, current, [], { going: new Set(), now: yield* Clock.currentTimeMillis }).on
+          )
+          const items = conditions.filter((alert) => on.has(alert.id)).map((alert) => {
+            const detail = detailFor(alert, current)
+            return toActive({ ...alert, ...(detail === undefined ? {} : { detail }) })
+          })
+          const home = yield* link.home
+          return {
+            items,
+            enabled: alertKinds.filter((kind) => current[kind].enabled),
+            ...(Option.isSome(home) ? { services: [...home.value.services] } : {})
+          }
+        }),
         going: (id) => Effect.map(stored, (all) => Option.fromNullishOr(all.find((alert) => alert.id === id))),
         conditions: Effect.map(stored, (all) => all.map(toActive)),
-        apply,
-        decide: Semaphore.withPermits(lock, 1)(Effect.gen(function*() {
-          const conditions = yield* stored
-          yield* decideFor(conditions, conditions)
-        })).pipe(
-          Effect.catchTag("HomeOffline", (error) => Effect.logWarning(`alerts not decided: ${error.message}`))
-        )
+        apply
       }
     })
   )

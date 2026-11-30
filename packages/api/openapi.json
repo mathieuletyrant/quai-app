@@ -3149,6 +3149,126 @@
         }
       }
     },
+    "/api/alerts/settings": {
+      "get": {
+        "tags": [
+          "alerts"
+        ],
+        "operationId": "getAlertSettings",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AlertSettings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "alerts"
+        ],
+        "operationId": "saveAlertSettings",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AlertSettings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertSettings"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/api/alerts/{id}/test-again": {
       "post": {
         "tags": [
@@ -3426,6 +3546,73 @@
         "required": [
           "_tag",
           "message"
+        ],
+        "additionalProperties": false
+      },
+      "AlertSettings": {
+        "type": "object",
+        "properties": {
+          "serviceDown": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "afterMinutes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 240
+              }
+            },
+            "required": [
+              "enabled",
+              "afterMinutes"
+            ],
+            "additionalProperties": false
+          },
+          "diskLow": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "belowPercent": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50
+              }
+            },
+            "required": [
+              "enabled",
+              "belowPercent"
+            ],
+            "additionalProperties": false
+          },
+          "arrHealth": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "level": {
+                "type": "string",
+                "enum": [
+                  "warning",
+                  "error"
+                ]
+              }
+            },
+            "required": [
+              "enabled",
+              "level"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "serviceDown",
+          "diskLow",
+          "arrHealth"
         ],
         "additionalProperties": false
       },
@@ -5578,6 +5765,12 @@
       "DevicePreferences": {
         "type": "object",
         "properties": {
+          "notifiedAlerts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertKind"
+            }
+          },
           "alerts": {
             "$ref": "#/components/schemas/AlertSettings"
           },
@@ -5639,73 +5832,6 @@
           "stuckRemoval",
           "seedCleanup"
         ]
-      },
-      "AlertSettings": {
-        "type": "object",
-        "properties": {
-          "serviceDown": {
-            "type": "object",
-            "properties": {
-              "enabled": {
-                "type": "boolean"
-              },
-              "afterMinutes": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 240
-              }
-            },
-            "required": [
-              "enabled",
-              "afterMinutes"
-            ],
-            "additionalProperties": false
-          },
-          "diskLow": {
-            "type": "object",
-            "properties": {
-              "enabled": {
-                "type": "boolean"
-              },
-              "belowPercent": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 50
-              }
-            },
-            "required": [
-              "enabled",
-              "belowPercent"
-            ],
-            "additionalProperties": false
-          },
-          "arrHealth": {
-            "type": "object",
-            "properties": {
-              "enabled": {
-                "type": "boolean"
-              },
-              "level": {
-                "type": "string",
-                "enum": [
-                  "warning",
-                  "error"
-                ]
-              }
-            },
-            "required": [
-              "enabled",
-              "level"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "required": [
-          "serviceDown",
-          "diskLow",
-          "arrHealth"
-        ],
-        "additionalProperties": false
       },
       "NotificationRefusedEncoded": {
         "type": "object",

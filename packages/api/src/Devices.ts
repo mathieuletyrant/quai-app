@@ -11,6 +11,7 @@ import {
   ActionType,
   ActivityAttributes,
   ActivityContent,
+  AlertKind,
   AlertSettings,
   CatalogAction,
   CatalogEvent,
@@ -134,13 +135,19 @@ export type HomeTiles = typeof HomeTiles.Type
 /** What this iPhone set for itself. Its flows are its own documents (`FlowsGroup`), not preferences. */
 export const DevicePreferences = Schema.Struct({
   /**
-   * The alerts this iPhone wants, and their thresholds. Absent: as the home was set before alerts
-   * were per iPhone (its console's settings, the muted kinds off), else the defaults.
+   * The kinds of alert this iPhone is notified of, when one starts and when it's over. Absent: as
+   * it chose before (`alerts`, else every kind but those in `mutedAlerts`). An alert it isn't
+   * notified of still shows on its Home: what is an alert is the home's (`AlertSettings`).
+   */
+  notifiedAlerts: Schema.optionalKey(Schema.Array(AlertKind)),
+  /**
+   * Its alert settings while they were per iPhone (app 3.8): read only, for `notifiedAlerts` (each
+   * kind's `enabled`). Answered with the home's thresholds and this iPhone's notifications, for that app.
    */
   alerts: Schema.optionalKey(AlertSettings),
   /**
-   * Alerts this iPhone muted before it had its own settings: read once, to make `alerts`. Kinds as
-   * they were then: those no longer an alert's (`plannedDeletion`) are ignored.
+   * Alerts this iPhone muted before it had its own settings: read only, for `notifiedAlerts`. Kinds
+   * as they were then: those no longer an alert's (`plannedDeletion`) are ignored.
    */
   mutedAlerts: Schema.optionalKey(Schema.Array(Schema.String)),
   /** What this iPhone wants notified once gone. Absent: nothing, Gone is off until turned on. */

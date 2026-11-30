@@ -137,8 +137,19 @@ own clock: Quai Cloud, which carries the requests, can't make one or play one ag
 that fails is `InvalidSignature`, with what to do, never `Unauthorized`: the iPhone is still
 paired.
 
-**iPhone preferences** (`DevicePreferences`). What one iPhone chooses for itself, in the app: the
-alerts it mutes, its Home tiles, its requester. Its flows are its own, not preferences.
+**iPhone preferences** (`DevicePreferences`). What one iPhone chooses for itself, in the app: what
+it is notified of (alerts, fixes, gone), its Home tiles, its requester. Its flows are its own, not
+preferences.
+
+**This home / This iPhone**. The app's words for whose a setting is. *This home*: the same for every
+iPhone, set from any of them (which alerts Quai watches and their thresholds). *This iPhone*: its
+own (its notifications, its flows, its Home tiles, its requester).
+
+**Notify me when**. The section of Settings → Alerts, To fix and Upcoming where this iPhone chooses,
+kind by kind, what notifies it. Off: no notification on this iPhone; what it is about still shows
+in the app. Each kind has one name, the same on every screen: *Service down*, *Disk low*, *\*arr
+health*; *Planned deletion*, *Import blocked*, *Stuck removal*, *No source*, *Not monitored*;
+*Planned deletion*, *Stuck removal*, *Seed cleanup* (gone).
 
 **Home tiles** (`homeTiles`). The tiles of the app's Home tab (Upcoming, Recently added and Wanted
 side by side, Storage, Services), in the order an iPhone chose, without the ones it hid. Part of its
@@ -283,9 +294,9 @@ _Avoid_: log, history (that is the *arr's)
 may last: a service that stopped answering (*service down*), the media disk under a share of free
 space (*disk low*), a problem Radarr, Sonarr or Prowlarr report on their System > Status page (*arr
 health*). Not a Live Activity: one notification when it starts, one when it's
-over. Watched once by Quai Home, set per iPhone in the app (Settings → Alerts): its thresholds say
-what is an alert on it (the same problem can be one on one iPhone and not yet on another), and for
-each kind whether it notifies. An alert not notified still shows on that iPhone's Home. See [docs/alerts.md](docs/alerts.md).
+over. What is an alert is the home's (Settings → Alerts → This home): which kinds Quai watches and
+their thresholds, the same on every iPhone. Each iPhone only chooses which kinds notify it (This
+iPhone · Notify me when); an alert not notified still shows on its Home. See [docs/alerts.md](docs/alerts.md).
 _Avoid_: incident, warning
 
 **Indexer alert** (`indexerAlerts`, `packages/domain/src/integrations/indexerAlert.ts`). An *arr health

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
-import { type AlertSettings, defaultAlertSettings, type DeviceId } from "@quai/api"
+import { type AlertKind, defaultAlertSettings, type DeviceId } from "@quai/api"
 import { Alerts, alertState, reconcile } from "@quai/domain/alerts/Alerts.ts"
-import { deviceKey, Devices } from "@quai/domain/home/Devices.ts"
+import { Devices } from "@quai/domain/home/Devices.ts"
 import { HomeDocuments } from "@quai/domain/home/HomeLink.ts"
 import { IntegrationsLive } from "@quai/domain/integrations/All.ts"
 import { arrHealthState, HealthChecks } from "@quai/domain/integrations/arrHealth.ts"
@@ -21,7 +21,7 @@ import { fakeApns } from "./push/fakeApns.ts"
 const keyPem = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).privateKey
   .export({ type: "pkcs8", format: "pem" }).toString()
 
-/** Radarr failing for 10 minutes already at the test clock's 0: an alert for an iPhone with the default 5. */
+/** Radarr failing for 10 minutes already at the test clock's 0: an alert with the default 5. */
 const radarrDown = alertState("serviceDown", "radarr", [{
   what: "down",
   title: "Radarr isn't answering",
@@ -29,8 +29,8 @@ const radarrDown = alertState("serviceDown", "radarr", [{
   measure: { _tag: "FailingSince", since: -600_000 }
 }])
 
-/** Pairs an iPhone: its notification token, unless null, and its own alert settings when given. */
-const pairIphone = (name: string, notificationToken: string | null = null, alerts?: AlertSettings) =>
+/** Pairs an iPhone: its notification token, unless null, and the kinds it is notified of when given. */
+const pairIphone = (name: string, notificationToken: string | null = null, notifiedAlerts?: ReadonlyArray<AlertKind>) =>
   Effect.gen(function*() {
     const devices = yield* Devices
     const { code } = yield* devices.createPairingCode
@@ -38,7 +38,7 @@ const pairIphone = (name: string, notificationToken: string | null = null, alert
     if (paired._tag === "None") return yield* Effect.die("pairing failed")
     const id = paired.value.deviceId as DeviceId
     if (notificationToken !== null) yield* devices.update(id, { notificationToken })
-    if (alerts !== undefined) yield* devices.setPreferences(id, { alerts })
+    if (notifiedAlerts !== undefined) yield* devices.setPreferences(id, { notifiedAlerts })
     return id
   })
 const tera = 1e12
@@ -77,7 +77,7 @@ describe("alerts", () => {
     expect(reconcile(again.next, radarrDown, 3000).next[0]?.actions).toBeUndefined()
   })
 
-  it("the disk: its free share, measured, whatever any iPhone's threshold", () => {
+  it("the disk: its free share, measured, whatever the home's threshold", () => {
     const at = (percent: number) => ({ ...mediaDisk, freeBytes: percent * 1e10, totalBytes: 1e12 })
     expect(diskState(at(9)).raised.map((raised) => [raised.detail, raised.measure])).toEqual([[
       "90 GB free (9%)",
@@ -126,10 +126,9 @@ describe("alerts", () => {
       const home = yield* makeFakeHome({ services: ["radarr", "reclaimerr"] })
       yield* home.connect
       const alerts = yield* Alerts
-      const iphone = yield* pairIphone("Mathieu")
       yield* alerts.apply(radarrDown)
       yield* alerts.apply(diskState({ ...mediaDisk, freeBytes: 4e10, totalBytes: 2e12 }))
-      const active = yield* alerts.active(iphone)
+      const active = yield* alerts.active
       expect(active.items.map((alert) => [alert.kind, alert.source, alert.detail])).toEqual([
         ["serviceDown", "radarr", "No answer for 5 minutes"],
         ["diskLow", undefined, "40 GB free (2%)"]
@@ -137,24 +136,60 @@ describe("alerts", () => {
       expect(active.services).toEqual(["radarr", "reclaimerr"])
     }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.effect(Apns, makeApns(null)))))))
 
-  it.effect("every kind is watched, iPhones or not; one not notified of a kind still sees its alerts", () =>
+  it.effect("a kind the home turns off isn't watched: its alerts end without a word; back on, it's read again", () =>
     Effect.gen(function*() {
-      const home = yield* makeFakeHome({ services: ["radarr", "sonarr"] })
+      const apple = yield* fakeApns
+      const apns = yield* makeApns({
+        keyPem: Redacted.make(keyPem),
+        keyId: "KEY123",
+        teamId: "TEAM456",
+        topic: "com.mathieuletyrant.quai"
+      }, { development: apple.url, production: apple.url })
+      yield* Effect.gen(function*() {
+        const home = yield* makeFakeHome({ services: ["radarr", "sonarr"] })
+        yield* home.connect
+        yield* pairIphone("Mathieu", "note-mathieu")
+        const alerts = yield* Alerts
+        const hub = yield* Hub
+        yield* hub.sync
+        const health = () =>
+          home.state.watches.filter((watch) => watch.id.startsWith("health:")).map((watch) => watch.id)
+        expect(health()).toEqual(["health:radarr", "health:sonarr"])
+        yield* alerts.apply(radarrDown)
+        expect(apple.hits).toHaveLength(1)
+
+        const off = { ...defaultAlertSettings, serviceDown: { enabled: false, afterMinutes: 5 } }
+        yield* alerts.saveSettings(off)
+        yield* hub.sync
+        expect(health()).toEqual([])
+        expect(yield* alerts.active).toMatchObject({ items: [], enabled: ["diskLow", "arrHealth"] })
+        expect(home.documents.get("alerts/active")).toEqual([])
+        // Not over, only no longer looked at: no notification, no journal line.
+        expect(apple.hits).toHaveLength(1)
+        const lines = (yield* (yield* Journal).history({ limit: 50 })).entries.map((entry) => entry.kind)
+        expect(lines.filter((kind) => kind === "alert.over")).toEqual([])
+        // A reading on its way when it was turned off: nothing kept.
+        yield* alerts.apply(radarrDown)
+        expect((yield* alerts.active).items).toEqual([])
+
+        yield* alerts.saveSettings(defaultAlertSettings)
+        yield* hub.sync
+        expect(health()).toEqual(["health:radarr", "health:sonarr"])
+        expect((yield* alerts.settings).serviceDown.enabled).toBe(true)
+      }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.succeed(Apns, apns)))))
+    }))
+
+  it.effect("a threshold the home moves decides again at once: what reaches it starts, what doesn't ends", () =>
+    Effect.gen(function*() {
+      const home = yield* makeFakeHome({ services: ["radarr"] })
       yield* home.connect
       const alerts = yield* Alerts
-      const health = () => home.state.watches.filter((watch) => watch.id.startsWith("health:")).map((watch) => watch.id)
-      expect(health()).toEqual(["health:radarr", "health:sonarr"])
       yield* alerts.apply(radarrDown)
-      // Paired then: it sees what is going on, without a notification.
-      const iphone = yield* pairIphone("Mathieu", null, {
-        ...defaultAlertSettings,
-        serviceDown: { enabled: false, afterMinutes: 5 }
-      })
-      // Not notified of it: it still shows, and it's still watched.
-      expect((yield* alerts.active(iphone)).items.map((alert) => alert.id)).toEqual(["serviceDown:radarr:down"])
-      yield* (yield* Hub).sync
-      expect(health()).toEqual(["health:radarr", "health:sonarr"])
-      expect((yield* alerts.watched).serviceDown.enabled).toBe(true)
+      expect((yield* alerts.active).items).toHaveLength(1)
+      yield* alerts.saveSettings({ ...defaultAlertSettings, serviceDown: { enabled: true, afterMinutes: 30 } })
+      expect((yield* alerts.active).items).toEqual([])
+      yield* alerts.saveSettings({ ...defaultAlertSettings, serviceDown: { enabled: true, afterMinutes: 10 } })
+      expect((yield* alerts.active).items.map((alert) => alert.detail)).toEqual(["No answer for 10 minutes"])
     }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.effect(Apns, makeApns(null)))))))
 
   it.effect("an iPhone paired while an alert goes on sees it on its Home at once", () =>
@@ -163,24 +198,22 @@ describe("alerts", () => {
       yield* home.connect
       const alerts = yield* Alerts
       yield* alerts.apply(radarrDown)
-      const iphone = yield* pairIphone("Mathieu")
-      expect((yield* alerts.active(iphone)).items.map((alert) => alert.id)).toEqual(["serviceDown:radarr:down"])
+      yield* pairIphone("Mathieu")
+      expect((yield* alerts.active).items.map((alert) => alert.id)).toEqual(["serviceDown:radarr:down"])
     }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.effect(Apns, makeApns(null)))))))
 
-  it.effect("an iPhone that saved none starts from the home's old settings, a kind added since at its defaults", () =>
+  it.effect("the home's settings: as saved before, a kind added since at its defaults; else the defaults", () =>
     Effect.gen(function*() {
       const home = yield* makeFakeHome()
       yield* home.connect
+      const alerts = yield* Alerts
+      expect(yield* alerts.settings).toEqual(defaultAlertSettings)
       const { arrHealth: _, ...older } = { ...defaultAlertSettings, diskLow: { enabled: false, belowPercent: 7 } }
       yield* (yield* HomeDocuments).put("alerts/settings", older)
-      const iphone = yield* pairIphone("Mathieu")
-      expect(yield* (yield* Alerts).settingsOf(iphone)).toEqual({
-        ...defaultAlertSettings,
-        diskLow: { enabled: false, belowPercent: 7 }
-      })
+      expect(yield* alerts.settings).toEqual({ ...defaultAlertSettings, diskLow: { enabled: false, belowPercent: 7 } })
     }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.effect(Apns, makeApns(null)))))))
 
-  it.effect("a planned deletion a home stored as an alert (now a fix notified) is left out, muted or going on", () =>
+  it.effect("a planned deletion a home stored as an alert (now a fix notified) is left out, set or going on", () =>
     Effect.gen(function*() {
       const home = yield* makeFakeHome()
       yield* home.connect
@@ -203,34 +236,11 @@ describe("alerts", () => {
         since: 1
       }])
       const alerts = yield* Alerts
-      const iphone = yield* pairIphone("iPhone")
-      expect(yield* alerts.settingsOf(iphone)).toEqual(defaultAlertSettings)
-      expect((yield* alerts.active(iphone)).items.map((alert) => alert.id)).toEqual(["serviceDown:radarr:down"])
-
-      const devices = yield* Devices
-      const key = deviceKey(iphone)
-      const stored = (yield* documents.get(key)).pipe((doc) =>
-        doc._tag === "Some" ? doc.value as Record<string, unknown> : {}
-      )
-      yield* documents.put(key, {
-        ...stored,
-        preferences: { mutedAlerts: ["deletionPlanned", "plannedDeletion", "diskLow"] }
-      })
-      // Muted before alerts were per iPhone: off in its settings; a kind no longer an alert's, ignored.
-      const settings = yield* alerts.settingsOf(iphone)
-      expect([settings.diskLow.enabled, settings.serviceDown.enabled, settings.arrHealth.enabled]).toEqual([
-        false,
-        true,
-        true
-      ])
-      expect((yield* devices.preferences(iphone)).mutedAlerts).toEqual([
-        "deletionPlanned",
-        "plannedDeletion",
-        "diskLow"
-      ])
+      expect(yield* alerts.settings).toEqual(defaultAlertSettings)
+      expect((yield* alerts.active).items.map((alert) => alert.id)).toEqual(["serviceDown:radarr:down"])
     }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.effect(Apns, makeApns(null)))))))
 
-  it.effect("watched once, decided per iPhone: each told once when its alert starts and once when it's over", () =>
+  it.effect("decided once for the home; each iPhone notified of the kinds it wants, the others see them all the same", () =>
     Effect.gen(function*() {
       const apple = yield* fakeApns
       const apns = yield* makeApns({
@@ -242,16 +252,11 @@ describe("alerts", () => {
       yield* Effect.gen(function*() {
         const home = yield* makeFakeHome({ services: ["radarr", "sonarr", "prowlarr"] })
         yield* home.connect
-        const devices = yield* Devices
-        const mathieu = yield* pairIphone("Mathieu", "note-mathieu")
-        // Julie: warned earlier about the disk, and of the *arr warnings too.
-        const julie = yield* pairIphone("Julie", "note-julie", {
-          ...defaultAlertSettings,
-          diskLow: { enabled: true, belowPercent: 20 },
-          arrHealth: { enabled: true, level: "warning" }
-        })
+        yield* pairIphone("Mathieu", "note-mathieu")
+        // Julie: not notified of the *arr problems.
+        yield* pairIphone("Julie", "note-julie", ["serviceDown", "diskLow"])
         // The iPad never allowed notifications: its alerts show on its Home only.
-        const ipad = yield* pairIphone("iPad")
+        yield* pairIphone("iPad")
         yield* (yield* Hub).sync
         const sentTo = (from: number) =>
           apple.hits.slice(from).map((delivered) => [delivered.path, delivered.body.aps.alert.title]).sort()
@@ -261,85 +266,60 @@ describe("alerts", () => {
         expect(watched).toContain("arr-health:prowlarr prowlarr /api/v1/health")
         expect(watched).toContain("health:prowlarr prowlarr /api/v1/system/status")
 
-        // 15% free: under Julie's 20, over the others' 10.
+        // 15% free: over the home's 10, no alert.
         yield* home.snapshot(mountsWatchId("radarr"), diskAt(15))
-        expect(sentTo(0)).toEqual([["/3/device/note-julie", "The media disk is running low"]])
-        const hit = apple.hits[0]!
-        expect(hit.headers["apns-push-type"]).toBe("alert")
-        expect(hit.headers["apns-topic"]).toBe("com.mathieuletyrant.quai")
-        expect(hit.body.aps).toMatchObject({
-          alert: { title: "The media disk is running low", body: "300 GB free (15%)" },
+        expect(apple.hits).toEqual([])
+        const alerts = yield* Alerts
+        expect((yield* alerts.active).items).toEqual([])
+
+        // 4%: an alert, for both iPhones that can be notified.
+        yield* home.snapshot(mountsWatchId("radarr"), diskAt(4))
+        expect(sentTo(0)).toEqual([
+          ["/3/device/note-julie", "The media disk is running low"],
+          ["/3/device/note-mathieu", "The media disk is running low"]
+        ])
+        expect(apple.hits[0]!.body.aps).toMatchObject({
+          alert: { title: "The media disk is running low", body: "80 GB free (4%)" },
           "thread-id": "diskLow"
         })
-        const alerts = yield* Alerts
-        expect((yield* alerts.active(mathieu)).items).toEqual([])
-
-        // 4%: now for everyone, but Julie already knows.
-        yield* home.snapshot(mountsWatchId("radarr"), diskAt(4))
-        expect(sentTo(1)).toEqual([["/3/device/note-mathieu", "The media disk is running low"]])
-        expect((yield* alerts.active(ipad)).items.map((alert) => [alert.title, alert.detail])).toEqual([[
-          "The media disk is running low",
-          "80 GB free (4%)"
-        ]])
-        expect(home.documents.has("alerts/active")).toBe(true)
+        expect(apple.hits[0]!.headers["apns-push-type"]).toBe("alert")
 
         // Still low: the text follows, nobody is told again; 11% is between 10 and 12, it stays.
         yield* home.snapshot(mountsWatchId("radarr"), diskAt(3))
         yield* home.snapshot(mountsWatchId("radarr"), diskAt(11))
         expect(apple.hits).toHaveLength(2)
-        expect((yield* alerts.active(mathieu)).items[0]?.detail).toBe("220 GB free (11%)")
-        // 12%: over for Mathieu (10 + 2), still low for Julie (20).
+        expect((yield* alerts.active).items[0]?.detail).toBe("220 GB free (11%)")
         yield* home.snapshot(mountsWatchId("radarr"), diskAt(12))
-        expect(sentTo(2)).toEqual([["/3/device/note-mathieu", "The media disk has room again"]])
-        yield* home.snapshot(mountsWatchId("radarr"), diskAt(22))
-        expect(sentTo(3)).toEqual([["/3/device/note-julie", "The media disk has room again"]])
-        expect((yield* alerts.active(julie)).items).toEqual([])
+        expect(sentTo(2)).toEqual([
+          ["/3/device/note-julie", "The media disk has room again"],
+          ["/3/device/note-mathieu", "The media disk has room again"]
+        ])
 
-        // Radarr's warning is Julie's only; its error is everyone's; a notice is nobody's.
-        yield* home.snapshot("arr-health:radarr", [
+        // Radarr's error: an alert on every Home, notified to Mathieu only; its warning: none yet.
+        const problems = [
           { source: "ImportListStatusCheck", type: "warning", message: "Lists unavailable due to failures" },
           { source: "DownloadClientCheck", type: "error", message: "Unable to communicate with Transmission" },
           { source: "UpdateCheck", type: "notice", message: "New update is available" }
-        ])
-        expect(sentTo(4)).toEqual([
-          ["/3/device/note-julie", "Radarr reports a problem"],
-          ["/3/device/note-julie", "Radarr reports a problem"],
-          ["/3/device/note-mathieu", "Radarr reports a problem"]
-        ])
+        ]
+        yield* home.snapshot("arr-health:radarr", problems)
+        expect(sentTo(4)).toEqual([["/3/device/note-mathieu", "Radarr reports a problem"]])
+        expect((yield* alerts.active).items.map((alert) => alert.id)).toEqual(["arrHealth:radarr:DownloadClientCheck"])
 
-        // Mathieu stops the *arr problems' notifications: his alert still shows on his Home, nothing is sent.
-        const current = yield* devices.preferences(mathieu)
-        yield* devices.setPreferences(mathieu, {
-          ...current,
-          alerts: { ...defaultAlertSettings, arrHealth: { enabled: false, level: "error" } }
-        })
-        yield* alerts.decide
-        expect(yield* alerts.active(mathieu)).toMatchObject({
-          items: [{ id: "arrHealth:radarr:DownloadClientCheck" }],
-          enabled: ["serviceDown", "diskLow", "arrHealth"]
-        })
-        expect((yield* alerts.active(julie)).items).toHaveLength(2)
-        expect(apple.hits).toHaveLength(7)
+        // The home hears of warnings too: the warning starts now.
+        yield* alerts.saveSettings({ ...defaultAlertSettings, arrHealth: { enabled: true, level: "warning" } })
+        expect(sentTo(5)).toEqual([["/3/device/note-mathieu", "Radarr reports a problem"]])
+        expect((yield* alerts.active).items).toHaveLength(2)
 
-        // A new error: shown to all, notified to Julie only; its end, the same.
-        yield* home.snapshot("arr-health:radarr", [
-          { source: "ImportListStatusCheck", type: "warning", message: "Lists unavailable due to failures" },
-          { source: "DownloadClientCheck", type: "error", message: "Unable to communicate with Transmission" },
-          { source: "IndexerRssCheck", type: "error", message: "No indexers with RSS sync" }
-        ])
-        expect(sentTo(7)).toEqual([["/3/device/note-julie", "Radarr reports a problem"]])
-        expect((yield* alerts.active(mathieu)).items).toHaveLength(2)
         yield* home.snapshot("arr-health:radarr", [])
-        expect(sentTo(8).map(([path]) => path)).toEqual([
-          "/3/device/note-julie",
-          "/3/device/note-julie",
-          "/3/device/note-julie"
+        expect(sentTo(6)).toEqual([
+          ["/3/device/note-mathieu", "Radarr: fixed — Lists unavailable due to failures"],
+          ["/3/device/note-mathieu", "Radarr: fixed — Unable to communicate with Transmission"]
         ])
-        expect((yield* alerts.active(mathieu)).items).toEqual([])
+        expect((yield* alerts.active).items).toEqual([])
       }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.succeed(Apns, apns)))))
     }))
 
-  it.effect("a service down: after each iPhone's own minutes, saying them; told once, even read again", () =>
+  it.effect("a service down: after the home's minutes, saying them; told once, even read again", () =>
     Effect.gen(function*() {
       const apple = yield* fakeApns
       const apns = yield* makeApns({
@@ -352,7 +332,8 @@ describe("alerts", () => {
         const home = yield* makeFakeHome({ services: ["radarr"] })
         yield* home.connect
         yield* pairIphone("Mathieu", "note-mathieu")
-        yield* pairIphone("Julie", "note-julie", {
+        yield* pairIphone("Julie", "note-julie")
+        yield* (yield* Alerts).saveSettings({
           ...defaultAlertSettings,
           serviceDown: { enabled: true, afterMinutes: 15 }
         })
@@ -366,38 +347,56 @@ describe("alerts", () => {
         const sent = () => apple.hits.map((hit) => [hit.path, hit.body.aps.alert.title, hit.body.aps.alert.body])
 
         yield* home.failWatch("health:radarr")
-        expect(apple.hits).toEqual([])
-        for (let minute = 1; minute <= 5; minute++) {
+        for (let minute = 1; minute <= 14; minute++) {
           yield* TestClock.adjust("1 minute")
           yield* home.failWatch("health:radarr")
         }
-        expect(sent()).toEqual([["/3/device/note-mathieu", "Radarr isn't answering", "No answer for 5 minutes"]])
-        expect(yield* raised).toEqual(["Radarr isn't answering: No answer for 5 minutes"])
-        for (let minute = 6; minute <= 15; minute++) {
-          yield* TestClock.adjust("1 minute")
-          yield* hub.beat
-        }
-        expect(sent().slice(1)).toEqual([[
-          "/3/device/note-julie",
-          "Radarr isn't answering",
-          "No answer for 15 minutes"
-        ]])
-        // Already told the first: the journal says it once.
-        expect(yield* raised).toEqual(["Radarr isn't answering: No answer for 5 minutes"])
+        expect(apple.hits).toEqual([])
+        yield* TestClock.adjust("1 minute")
+        yield* hub.beat
+        expect(sent().sort()).toEqual([
+          ["/3/device/note-julie", "Radarr isn't answering", "No answer for 15 minutes"],
+          ["/3/device/note-mathieu", "Radarr isn't answering", "No answer for 15 minutes"]
+        ])
+        expect(yield* raised).toEqual(["Radarr isn't answering: No answer for 15 minutes"])
+        yield* TestClock.adjust("1 minute")
+        yield* hub.beat
+        expect(apple.hits).toHaveLength(2)
 
         yield* home.snapshot("health:radarr", {}, 200)
         expect(sent().slice(2).map(([path, title]) => [path, title]).sort()).toEqual([
           ["/3/device/note-julie", "Radarr answers again"],
           ["/3/device/note-mathieu", "Radarr answers again"]
         ])
-        // Over for the last iPhone: one line.
-        expect(yield* raised).toEqual(["Radarr answers again", "Radarr isn't answering: No answer for 5 minutes"])
-        const told = home.documents.get("alerts/iphones") as Record<string, ReadonlyArray<string>>
-        expect(Object.values(told).flat()).toEqual([])
+        expect(yield* raised).toEqual(["Radarr answers again", "Radarr isn't answering: No answer for 15 minutes"])
+        expect(home.documents.get("alerts/on")).toEqual([])
       }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.succeed(Apns, apns)))))
     }))
 
-  it.effect("what each iPhone was told is kept at home: read again after a restart, nothing is told twice", () =>
+  it.effect("what is an alert is kept at home: read again after a restart, nothing is told twice", () =>
+    Effect.gen(function*() {
+      const apple = yield* fakeApns
+      const apns = yield* makeApns({
+        keyPem: Redacted.make(keyPem),
+        keyId: "KEY123",
+        teamId: "TEAM456",
+        topic: "com.mathieuletyrant.quai"
+      }, { development: apple.url, production: apple.url })
+      yield* Effect.gen(function*() {
+        const home = yield* makeFakeHome({ services: ["radarr"] })
+        yield* home.connect
+        yield* pairIphone("Mathieu", "note-mathieu")
+        const alerts = yield* Alerts
+        yield* alerts.apply(radarrDown)
+        expect(apple.hits).toHaveLength(1)
+        expect(home.documents.get("alerts/on")).toEqual(["serviceDown:radarr:down"])
+        // What a restarted Quai Home reads back: the same condition again tells nothing.
+        yield* alerts.apply(radarrDown)
+        expect(apple.hits).toHaveLength(1)
+      }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.succeed(Apns, apns)))))
+    }))
+
+  it.effect("a home from when alerts were per iPhone: what the iPhones were told stands in, nothing is told again", () =>
     Effect.gen(function*() {
       const apple = yield* fakeApns
       const apns = yield* makeApns({
@@ -410,14 +409,39 @@ describe("alerts", () => {
         const home = yield* makeFakeHome({ services: ["radarr"] })
         yield* home.connect
         const iphone = yield* pairIphone("Mathieu", "note-mathieu")
+        const documents = yield* HomeDocuments
+        const first = reconcile([], radarrDown, -600_000)
+        yield* documents.put("alerts/active", first.next)
+        yield* documents.put("alerts/iphones", { [iphone]: ["serviceDown:radarr:down"] })
         const alerts = yield* Alerts
         yield* alerts.apply(radarrDown)
-        expect(apple.hits).toHaveLength(1)
-        expect(home.documents.get("alerts/iphones")).toEqual({ [iphone]: ["serviceDown:radarr:down"] })
-        // What a restarted Quai Home reads back: the same condition again tells nothing.
-        yield* alerts.apply(radarrDown)
-        yield* alerts.decide
-        expect(apple.hits).toHaveLength(1)
+        expect(apple.hits).toEqual([])
+      }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.succeed(Apns, apns)))))
+    }))
+
+  it.effect("a home that never decided: what was already going on isn't told, what a reading raises is", () =>
+    Effect.gen(function*() {
+      const apple = yield* fakeApns
+      const apns = yield* makeApns({
+        keyPem: Redacted.make(keyPem),
+        keyId: "KEY123",
+        teamId: "TEAM456",
+        topic: "com.mathieuletyrant.quai"
+      }, { development: apple.url, production: apple.url })
+      yield* Effect.gen(function*() {
+        const home = yield* makeFakeHome({ services: ["radarr", "sonarr"] })
+        yield* home.connect
+        yield* pairIphone("Mathieu", "note-mathieu")
+        yield* (yield* HomeDocuments).put("alerts/active", reconcile([], radarrDown, -600_000).next)
+        const alerts = yield* Alerts
+        yield* alerts.apply(alertState("serviceDown", "sonarr", [{
+          what: "down",
+          title: "Sonarr isn't answering",
+          over: "Sonarr answers again",
+          measure: { _tag: "FailingSince", since: -600_000 }
+        }]))
+        expect(apple.hits.map((hit) => hit.body.aps.alert.title)).toEqual(["Sonarr isn't answering"])
+        expect((yield* alerts.active).items).toHaveLength(2)
       }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.succeed(Apns, apns)))))
     }))
 })

@@ -15,7 +15,10 @@ import { makeFakeHome, recordedHome, testHomeId } from "./fakeHome.ts"
 import { connectedHome, TestApp, testAppPushingTo } from "./testApp.ts"
 
 /** The iPhone's side of DeviceAuth: send the token the pairing returned. */
-const signedInTo = <const Groups extends ReadonlyArray<"devices" | "flows">>(groups: Groups, token: string) =>
+const signedInTo = <const Groups extends ReadonlyArray<"devices" | "flows" | "alerts">>(
+  groups: Groups,
+  token: string
+) =>
   HttpApiTest.groups(QuaiApi, groups).pipe(
     Effect.provide(
       HttpApiMiddleware.layerClient(
@@ -117,8 +120,8 @@ describe("pairing", () => {
 
       expect(
         yield* Effect.map(
-          (yield* Devices).alertTargets,
-          (targets) => targets.flatMap((target) => Option.toArray(target.recipient))
+          (yield* Devices).alertRecipients("serviceDown"),
+          (recipients) => recipients
         )
       ).toEqual([
         { deviceId, name: "iPhone de Mathieu", apnsEnvironment: "development", token: "ntf-1" }
@@ -139,8 +142,8 @@ describe("pairing", () => {
       })
       expect(
         yield* Effect.map(
-          (yield* Devices).alertTargets,
-          (targets) => targets.flatMap((target) => Option.toArray(target.recipient))
+          (yield* Devices).alertRecipients("serviceDown"),
+          (recipients) => recipients
         )
       ).toEqual([])
       expect((yield* console_.devices()).map((device) => device.canNotify)).toEqual([false])
@@ -149,8 +152,8 @@ describe("pairing", () => {
       yield* phone.devices.update({ payload: { timeZone: "Europe/Paris", notificationToken: "ntf-2" } })
       expect(
         yield* Effect.map(
-          (yield* Devices).alertTargets,
-          (targets) => targets.flatMap((target) => Option.toArray(target.recipient))
+          (yield* Devices).alertRecipients("serviceDown"),
+          (recipients) => recipients
         )
       ).toEqual([
         { deviceId, name: "iPhone de Mathieu", apnsEnvironment: "development", token: "ntf-2" }
@@ -189,8 +192,11 @@ describe("preferences", () => {
         payload: { ...iphone, code: qr.code }
       })
       const phone = yield* signedInTo(["devices", "flows"], token)
-      // Its alert settings as they stand, the defaults until it saves its own.
-      expect(yield* phone.devices.preferences()).toEqual({ alerts: defaultAlertSettings })
+      // Its notifications as they stand, every kind until it chooses; and for the app of 3.8, its alert settings.
+      expect(yield* phone.devices.preferences()).toEqual({
+        notifiedAlerts: ["serviceDown", "diskLow", "arrHealth"],
+        alerts: defaultAlertSettings
+      })
       expect((yield* phone.flows.list()).map((flow) => flow.id)).toEqual(["download", "playback", "request", "today"])
     }).pipe(Effect.provide(TestApp)))
 
@@ -208,6 +214,72 @@ describe("preferences", () => {
       const homeTiles = { order: ["storage", "toFix", "aNewTile"], hidden: ["wanted"] }
       yield* phone.devices.savePreferences({ payload: { homeTiles } })
       expect((yield* phone.devices.preferences()).homeTiles).toEqual(homeTiles)
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("alerts: the home's settings, each iPhone's notifications", () => {
+  const pairedPhone = (name: string) =>
+    Effect.gen(function*() {
+      const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+        payload: { serverUrls: [] }
+      })
+      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { ...iphone, name, code: qr.code }
+      })
+      return yield* signedInTo(["devices", "alerts"], token)
+    })
+
+  it.effect("one iPhone sets the home's alerts, every iPhone reads them", () =>
+    Effect.gen(function*() {
+      yield* connectedHome
+      const mathieu = yield* pairedPhone("Mathieu")
+      const julie = yield* pairedPhone("Julie")
+      expect(yield* julie.alerts.settings()).toEqual(defaultAlertSettings)
+      const home = {
+        serviceDown: { enabled: true, afterMinutes: 15 },
+        diskLow: { enabled: false, belowPercent: 10 },
+        arrHealth: { enabled: true, level: "warning" as const }
+      }
+      expect(yield* mathieu.alerts.saveSettings({ payload: home })).toEqual(home)
+      expect(yield* julie.alerts.settings()).toEqual(home)
+      expect((yield* julie.alerts.active()).enabled).toEqual(["serviceDown", "arrHealth"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("each iPhone chooses its own notifications; the home's thresholds stay the home's", () =>
+    Effect.gen(function*() {
+      yield* connectedHome
+      const mathieu = yield* pairedPhone("Mathieu")
+      const julie = yield* pairedPhone("Julie")
+      yield* mathieu.devices.savePreferences({ payload: { notifiedAlerts: ["diskLow"] } })
+      expect((yield* mathieu.devices.preferences()).notifiedAlerts).toEqual(["diskLow"])
+      expect((yield* julie.devices.preferences()).notifiedAlerts).toEqual(["serviceDown", "diskLow", "arrHealth"])
+      // Saving something else keeps its choice.
+      yield* mathieu.devices.savePreferences({ payload: { seerrUserId: 3 } })
+      expect((yield* mathieu.devices.preferences()).notifiedAlerts).toEqual(["diskLow"])
+      expect(yield* (yield* Devices).alertRecipients("diskLow")).toHaveLength(0)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the app of when alerts were per iPhone: its switches become its notifications, its thresholds are ignored", () =>
+    Effect.gen(function*() {
+      yield* connectedHome
+      const older = yield* pairedPhone("Mathieu")
+      yield* older.devices.savePreferences({
+        payload: {
+          alerts: {
+            serviceDown: { enabled: false, afterMinutes: 60 },
+            diskLow: { enabled: true, belowPercent: 40 },
+            arrHealth: { enabled: true, level: "warning" }
+          }
+        }
+      })
+      const read = yield* older.devices.preferences()
+      expect(read.notifiedAlerts).toEqual(["diskLow", "arrHealth"])
+      expect(read.alerts).toEqual({
+        serviceDown: { enabled: false, afterMinutes: 5 },
+        diskLow: { enabled: true, belowPercent: 10 },
+        arrHealth: { enabled: true, level: "error" }
+      })
+      expect(yield* older.alerts.settings()).toEqual(defaultAlertSettings)
     }).pipe(Effect.provide(TestApp)))
 })
 

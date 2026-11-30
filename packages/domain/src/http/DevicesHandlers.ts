@@ -1,4 +1,5 @@
 import {
+  alertKinds,
   CurrentDevice,
   InvalidPairingCode,
   type JournalNote,
@@ -9,12 +10,13 @@ import {
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { Alerts } from "../alerts/Alerts.ts"
+import { olderAppSettings } from "../alerts/Decision.ts"
 import { ActionRunner } from "../flows/ActionRunner.ts"
 import { Activities } from "../flows/Activities.ts"
 import { FlowStore } from "../flows/FlowStore.ts"
 import { ownerOf } from "../flows/Owned.ts"
 import { attributesFor, contentFor } from "../flows/Targeting.ts"
-import { Devices } from "../home/Devices.ts"
+import { Devices, notifiedAlertKinds } from "../home/Devices.ts"
 import { Journal } from "../journal/Journal.ts"
 import { Apns } from "../push/Apns.ts"
 import { Notifier } from "../push/Notifier.ts"
@@ -102,21 +104,23 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
       .handle("preferences", () =>
         Effect.gen(function*() {
           const device = yield* CurrentDevice
-          // Its alert settings as they stand, even before it saved its own: the app shows them.
-          return { ...(yield* devices.preferences(device.id)), alerts: yield* alerts.settingsOf(device.id) }
+          // Its notifications as they stand, even before it chose; and for the app of when alerts were
+          // per iPhone (3.8), its settings as that app reads them.
+          const preferences = yield* devices.preferences(device.id)
+          const notifiedAlerts = notifiedAlertKinds(preferences)
+          return { ...preferences, notifiedAlerts, alerts: olderAppSettings(yield* alerts.settings, notifiedAlerts) }
         }))
       .handle("savePreferences", ({ payload }) =>
         Effect.gen(function*() {
           const device = yield* CurrentDevice
-          // An app from before per-iPhone alerts sends none: what this iPhone had stays.
-          const kept = payload.alerts ?? (yield* devices.preferences(device.id)).alerts
-          const saved = yield* devices.setPreferences(device.id, {
-            ...payload,
-            ...(kept === undefined ? {} : { alerts: kept })
-          })
-          // A kind turned off ends its alerts on this iPhone, a threshold moved may start some.
-          yield* alerts.decide
-          return saved
+          // An older app sends its alert settings (3.8: each kind's switch) or nothing: what this
+          // iPhone chose stays, else that app's switches become its notifications.
+          const { alerts: older, mutedAlerts: _, ...chosen } = payload
+          const notifiedAlerts = chosen.notifiedAlerts ??
+            (older === undefined
+              ? notifiedAlertKinds(yield* devices.preferences(device.id))
+              : alertKinds.filter((kind) => older[kind].enabled))
+          return yield* devices.setPreferences(device.id, { ...chosen, notifiedAlerts })
         }))
       .handle("action", ({ payload }) =>
         Effect.flatMap(CurrentDevice, (device) => actions.run(device.id, payload.key, payload.action)))

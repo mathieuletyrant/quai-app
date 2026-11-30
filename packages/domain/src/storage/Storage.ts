@@ -1,6 +1,5 @@
 import {
   type AlertSettings,
-  type DeviceId,
   HomeOffline,
   type Storage as StorageAnswer,
   type StorageDisk,
@@ -20,9 +19,9 @@ interface DiskNow extends MediaDisk {
   readonly current: boolean
 }
 
-/** Under this iPhone's disk low threshold, whether it is notified of it or not. */
+/** Under the home's disk low threshold, while the home watches it. */
 export const isLow = (disk: MediaDisk, alerts: Pick<AlertSettings, "diskLow">) =>
-  freeShare(disk) * 100 < alerts.diskLow.belowPercent
+  alerts.diskLow.enabled && freeShare(disk) * 100 < alerts.diskLow.belowPercent
 
 /** One disk over the period: its readings at the period's resolution, its marks newest first. */
 export const storageDisk = (
@@ -54,7 +53,7 @@ export const storageDisk = (
  */
 export class Storage extends Context.Service<Storage, {
   /** A disk is low by the asking iPhone's disk low setting. */
-  readonly read: (period: StoragePeriod, deviceId: DeviceId) => Effect.Effect<StorageAnswer, HomeOffline>
+  readonly read: (period: StoragePeriod) => Effect.Effect<StorageAnswer, HomeOffline>
 }>()("quai/Storage") {
   static readonly layer = Layer.effect(
     Storage,
@@ -82,14 +81,14 @@ export class Storage extends Context.Service<Storage, {
           return [...now.map((disk): DiskNow => ({ ...disk, current: true })), ...last.flat()]
         })
 
-      const read = (period: StoragePeriod, deviceId: DeviceId) =>
+      const read = (period: StoragePeriod) =>
         Effect.gen(function*() {
           const home = yield* link.home
           if (Option.isNone(home)) return yield* Effect.fail(new HomeOffline({ message: offlineMessage }))
           const { disks: read, unavailable } = yield* readMediaDisks(reads, home.value)
           const now = yield* Clock.currentTimeMillis
           const from = periodStart(period, now)
-          const settings = yield* alerts.settingsOf(deviceId)
+          const settings = yield* alerts.settings
           const timeZone = yield* time.zone
           const marks = yield* kept.marks
           const disks = yield* disksNow(read, unavailable.length > 0)

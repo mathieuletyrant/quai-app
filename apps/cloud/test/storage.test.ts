@@ -3,7 +3,7 @@ import { DeviceAuth, QuaiApi } from "@quai/api"
 import { goneItem } from "@quai/domain/gone/Gone.ts"
 import { HomeDocuments } from "@quai/domain/home/HomeLink.ts"
 import { HomeTime } from "@quai/domain/home/HomeTime.ts"
-import { diskEverySeconds, mountsWatchId, rootsWatchId } from "@quai/domain/integrations/disk.ts"
+import { mountsWatchId, rootsWatchId } from "@quai/domain/integrations/disk.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
 import { radarrArrival } from "@quai/domain/integrations/radarr.ts"
 import { sonarrArrival } from "@quai/domain/integrations/sonarr.ts"
@@ -254,9 +254,9 @@ describe("the Storage screen's disks", () => {
   const disk = { id: "d1", name: "Movies", holds: ["movies" as const], freeBytes: 50, totalBytes: 1000 }
   const settings = (enabled: boolean) => ({ diskLow: { enabled, belowPercent: 10 } })
 
-  it("low under the alert's threshold, notified or not", () => {
+  it("low under the home's threshold, only while the home watches it", () => {
     expect(isLow(disk, settings(true))).toBe(true)
-    expect(isLow(disk, settings(false))).toBe(true)
+    expect(isLow(disk, settings(false))).toBe(false)
     expect(isLow({ ...disk, freeBytes: 100 }, settings(true))).toBe(false)
   })
 
@@ -406,13 +406,13 @@ describe("GET /api/storage", () => {
       expect(storage.disks.map((disk) => disk.id)).toEqual(["d2000000000000", "d4000000000000"])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("the disks are read every 10 minutes, even with the disk low notification off everywhere", () =>
+  it.effect("the disks are read every hour while the home doesn't watch disk low", () =>
     Effect.gen(function*() {
       const { home } = yield* phoneOn({ answer: routes })
       const documents = yield* HomeDocuments
       yield* documents.put("alerts/settings", { diskLow: { enabled: false, belowPercent: 10 } })
       yield* home.servicesChanged(["radarr", "sonarr"])
-      expect(home.watch(mountsWatchId("radarr"))?.everySeconds).toBe(diskEverySeconds)
+      expect(home.watch(mountsWatchId("radarr"))?.everySeconds).toBe(3600)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Quai Home offline: 503, nothing partial", () =>
