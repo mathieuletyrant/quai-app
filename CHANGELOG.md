@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.8.0](https://github.com/mathieuletyrant/quai-app/compare/v3.7.2...v3.8.0) (2026-11-30)
+
+
+### ✨ Features
+
+* each iPhone sets its own alerts and the fixes it hears of; planned deletion becomes a fix ([#219](https://github.com/mathieuletyrant/quai-app/issues/219)) ([354d1ff](https://github.com/mathieuletyrant/quai-app/commit/354d1ff9f7b632d9bb22170b80ee8222eae9802f))
+
+
+### 🐛 Fixes
+
+* **ios:** one green, Settings keeps what is set on this iPhone together ([#215](https://github.com/mathieuletyrant/quai-app/issues/215)) ([5461cbe](https://github.com/mathieuletyrant/quai-app/commit/5461cbedd12720bab676dd1f504aa468399382e0))
+
 ## [3.7.2](https://github.com/mathieuletyrant/quai-app/compare/v3.7.1...v3.7.2) (2026-11-30)
 
 
