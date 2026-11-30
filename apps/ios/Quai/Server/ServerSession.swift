@@ -50,20 +50,21 @@ struct ServerSession: Sendable, Equatable {
         Self.saveURLs(consoleURLs, for: Self.consoleKey)
     }
 
-    /// The addresses live in the Keychain, where the App Intents extension reads them too. Before,
-    /// they were in the app's UserDefaults: found there, they move to the Keychain.
-    private static func storedURLs(_ key: String) -> [URL] {
-        if let stored = Keychain.read(key) { return urls(fromJSON: stored) }
-        guard let legacy = UserDefaults.standard.stringArray(forKey: key) else { return [] }
-        let urls = legacy.compactMap(URL.init(string:))
-        saveURLs(urls, for: key)
-        UserDefaults.standard.removeObject(forKey: key)
-        return urls
+    /// The addresses live in the Keychain, where the App Intents extension reads them too; before,
+    /// in the app's UserDefaults, as a list of strings.
+    static func storedURLs(_ key: String, legacy: UserDefaults = .standard, service: String = Keychain.defaultService) -> [URL] {
+        let stored = Keychain.readMoving(key, from: legacy, service: service) { defaults in
+            defaults.stringArray(forKey: key).flatMap(Self.json(of:))
+        }
+        return stored.map(urls(fromJSON:)) ?? []
     }
 
     private static func saveURLs(_ urls: [URL], for key: String) {
-        guard let data = try? JSONEncoder().encode(urls.map(\.absoluteString)) else { return }
-        Keychain.write(String(decoding: data, as: UTF8.self), for: key)
+        if let encoded = json(of: urls.map(\.absoluteString)) { Keychain.write(encoded, for: key) }
+    }
+
+    private static func json(of strings: [String]) -> String? {
+        (try? JSONEncoder().encode(strings)).map { String(decoding: $0, as: UTF8.self) }
     }
 
     static func urls(fromJSON json: String) -> [URL] {
