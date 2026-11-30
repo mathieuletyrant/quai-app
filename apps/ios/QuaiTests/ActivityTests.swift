@@ -138,7 +138,7 @@ struct LibraryItemTests {
         let items = try JSONDecoder().decode([LibraryItem].self, from: Data(json.utf8))
         let british = Locale(identifier: "en_GB")
         #expect(items.map { $0.gridCaption(locale: british) } == [
-            "Movie · 17 Nov 2026", "Movie · 12 Jan 2027", "Movie · 2024", "Movie · 2026",
+            "Movie · 17 Nov 2026", "Movie · 12 Jan 2027", "Movie · 2024", "Movie · 2026", "Movie · 2 Oct 2026",
         ])
     }
 
