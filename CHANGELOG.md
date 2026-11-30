@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.7.0](https://github.com/mathieuletyrant/quai-app/compare/v3.6.0...v3.7.0) (2026-11-30)
+
+
+### ✨ Features
+
+* **ios:** To fix, Requests and Alerts become counts under the Home's title ([#206](https://github.com/mathieuletyrant/quai-app/issues/206)) ([7c0c81b](https://github.com/mathieuletyrant/quai-app/commit/7c0c81bb584f5929ccf86d84261b0cd2481f230b))
+* show movies Radarr doesn't monitor on To fix ([#209](https://github.com/mathieuletyrant/quai-app/issues/209)) ([b1b95e0](https://github.com/mathieuletyrant/quai-app/commit/b1b95e0d0d96b815dc9d926dfdecba0209902ee1))
+
+
+### 🐛 Fixes
+
+* the Quiet Focus filter reaches Quai Home with Quai closed, and reports wait until they arrive ([#207](https://github.com/mathieuletyrant/quai-app/issues/207)) ([4ab3ee1](https://github.com/mathieuletyrant/quai-app/commit/4ab3ee1526ccbc08121348fe8349a5dc90dc6ef9))
+
 ## [3.6.0](https://github.com/mathieuletyrant/quai-app/compare/v3.5.0...v3.6.0) (2026-11-30)
 
 
