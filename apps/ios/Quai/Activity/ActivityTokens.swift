@@ -23,14 +23,8 @@ enum ActivityTokens {
         let key = activity.attributes.key
         Task {
             for await data in activity.pushTokenUpdates {
-                await report(data.hexString, for: key)
+                await PendingReports.report(.activityToken(key: key, token: data.hexString))
             }
-        }
-    }
-
-    private static func report(_ token: String, for key: String) async {
-        await BackgroundCall.send { client in
-            _ = try await client.reportActivityToken(body: .json(.init(mediaKey: key, pushToken: token))).noContent
         }
     }
 }

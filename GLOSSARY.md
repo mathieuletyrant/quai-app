@@ -193,6 +193,10 @@ Other flows are unchanged. The filter tells Quai Home when a Focus starts or end
 it again each time it opens; the journal says each time an iPhone turns quiet on or off
 (`quiet.on`, `quiet.off`).
 
+**Pending report** (`PendingReports`, `ReportQueue`). What an iPhone tells Quai Home with no screen
+(quiet, an activity token), kept on the iPhone until Quai Home got it and sent again whenever the
+app runs: at launch, each time it opens, at a background refresh.
+
 **Ready notification** (`notifiesReady`). The plain notification "<title> · Ready to watch" for a
 download that ended ready on an iPhone whose Live Activity can't say so: quiet, never started there,
 or whose activity token never came. Not sent when it was swiped away, or the flow is off there.
