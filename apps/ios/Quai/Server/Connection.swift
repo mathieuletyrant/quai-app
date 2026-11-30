@@ -367,7 +367,13 @@ final class Connection {
         await didFix(fix)
     }
 
-    /// Lets the deletion or the removal happen: Quai stops showing it.
+    /// Monitors the movie in Radarr and searches for it.
+    func monitor(_ fix: Components.Schemas.Fix) async throws {
+        _ = try await requiredClient().monitorTitle(path: .init(id: fix.id)).noContent
+        await didFix(fix)
+    }
+
+    /// Lets the deletion or the removal happen, or the movie stay not monitored: Quai stops showing it.
     func letGo(_ fix: Components.Schemas.Fix) async throws {
         _ = try await requiredClient().letGoFix(path: .init(id: fix.id)).noContent
         await didFix(fix)

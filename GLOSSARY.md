@@ -290,8 +290,8 @@ is no longer failing, and the alert ends at the next read.
 **To fix** (`Fixes`). The app's list of what needs a decision from someone, worked out each time
 it is read, from fixed rules. Nothing is kept but what the user hid.
 
-**Fix** (`Fix`, `FixKind`). One entry on the To fix list: *import blocked*, *no source*, *planned
-deletion*, *stuck removal*. Its buttons are its actions (`FixAction`).
+**Fix** (`Fix`, `FixKind`). One entry on the To fix list: *import blocked*, *no source*, *not
+monitored*, *planned deletion*, *stuck removal*. Its buttons are its actions (`FixAction`).
 _Avoid_: problem, issue
 
 **Import blocked**. A download Radarr or Sonarr won't import without someone: a manual
@@ -299,10 +299,17 @@ interaction, or a pending import with a warning.
 
 **No source**. A monitored title out for 2 hours, with no file, nothing in the queue and no grab.
 
+**Not monitored** (`notMonitored`). A movie Radarr doesn't monitor, with no file and nothing in the
+queue, whose file was never deleted: Radarr will never download it. One whose file was deleted
+(a cleanup's "unmonitor and delete") was let go on purpose and isn't one.
+
+**Monitor** (`monitor`). Monitoring a not monitored movie in Radarr, and searching for it.
+
 **Ignore and wait** (`ignoreAndWait`). Hiding a fix until a release is grabbed for it, or for some days.
 _Avoid_: snooze
 
-**Let it go** (`letGo`). Letting a planned deletion or a stuck removal happen, and hiding its fix.
+**Let it go** (`letGo`). Letting a planned deletion or a stuck removal happen, or a movie stay not
+monitored, and hiding its fix for good.
 _Avoid_: dismiss
 
 **Keep**. Stopping a planned deletion (Reclaimerr protects the title) or a stuck removal (Cleanuparr

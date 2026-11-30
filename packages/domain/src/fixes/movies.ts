@@ -17,10 +17,14 @@ import {
 } from "../integrations/arr.ts"
 import {
   type MissingMovie,
+  type RadarrDeletions,
+  radarrDeletionsRead,
   RadarrGrabs,
   radarrGrabsRead,
   RadarrMissing,
   radarrMissingPath,
+  type RadarrMovie,
+  radarrMoviesRead,
   radarrQueuePath
 } from "../integrations/radarr.ts"
 import { type Detected, noSourceAfterMs } from "./Detected.ts"
@@ -33,7 +37,7 @@ import {
   type QueuedMedia
 } from "./MediaFixes.ts"
 
-/** What a movie's problem acts on: its blocked download, or the movie without a source. */
+/** What a movie's problem acts on: its blocked download, the movie without a source, or not monitored. */
 export type MovieTarget =
   | {
     readonly kind: "movie"
@@ -43,6 +47,7 @@ export type MovieTarget =
     readonly movieId: number | undefined
   }
   | { readonly kind: "movie"; readonly _tag: "Missing"; readonly movieId: number }
+  | { readonly kind: "movie"; readonly _tag: "NotMonitored"; readonly movieId: number }
 
 /** When the movie became something Radarr searches for: its minimum availability, never before it was added. */
 export const availableSince = (movie: MissingMovie): number | undefined => {
@@ -145,6 +150,46 @@ export const moviesWithoutSource = (
   })
 }
 
+/**
+ * Movies Radarr doesn't monitor, without a file, that nothing downloads: Radarr will never get
+ * them. A movie whose file was deleted is left out: a cleanup let it go on purpose.
+ */
+export const moviesNotMonitored = (
+  movies: ReadonlyArray<RadarrMovie>,
+  queue: ReadonlyArray<QueueRecord>,
+  deletions: typeof RadarrDeletions.Type
+): ReadonlyArray<Detected<MovieTarget>> => {
+  const queued = new Set(
+    queue.flatMap((record) => record.movieId === undefined || record.movieId === null ? [] : [record.movieId])
+  )
+  // The read asks for deletions only; the event type is checked all the same.
+  const deleted = new Set(
+    deletions.flatMap((event) => (event.eventType ?? "movieFileDeleted") === "movieFileDeleted" ? [event.movieId] : [])
+  )
+  return movies.flatMap((movie): ReadonlyArray<Detected<MovieTarget>> => {
+    if (movie.monitored !== false || movie.hasFile === true || queued.has(movie.id) || deleted.has(movie.id)) {
+      return []
+    }
+    const year = knownYear(movie.year)
+    const posterUrl = posterOf(movie.images)
+    const since = epochSeconds(movie.added)
+    return [{
+      fix: {
+        id: FixId.notMonitoredMovie(movie.id),
+        kind: "notMonitored",
+        service: "radarr",
+        title: movie.title,
+        ...(year === undefined ? {} : { year }),
+        ...(posterUrl === undefined ? {} : { posterUrl }),
+        reason: "Not monitored: Radarr won't download it",
+        ...(since === undefined ? {} : { since }),
+        actions: ["monitor", "letGo"]
+      },
+      target: { kind: "movie", _tag: "NotMonitored", movieId: movie.id }
+    }]
+  })
+}
+
 /** Each file is the movie Radarr matched it to, or the download's; never over a file already there. */
 export const movieImportFiles = (
   { downloadId, rows, target }: ImportInput<MovieTarget>
@@ -173,19 +218,40 @@ export const movies: MediaFixes<MovieTarget> = {
       reads.all({
         queue: radarrQueue,
         missing: { service: "radarr", path: radarrMissingPath, schema: RadarrMissing },
-        grabs: radarrGrabsRead(nowMs - grabLookbackMs)
+        grabs: radarrGrabsRead(nowMs - grabLookbackMs),
+        movies: radarrMoviesRead,
+        deletions: radarrDeletionsRead
       }),
       ({ values }) =>
-        // The rules need all three reads.
-        Option.map(Option.all([values.queue, values.missing, values.grabs]), ([queue, missing, grabs]) => [
-          ...queue.records.filter(isImportBlocked).map(blockedMovie),
-          ...moviesWithoutSource(missing.records, queue.records, grabs, nowMs)
-        ])
+        // The rules need every read.
+        Option.map(
+          Option.all([values.queue, values.missing, values.grabs, values.movies, values.deletions]),
+          ([queue, missing, grabs, movies, deletions]) => [
+            ...queue.records.filter(isImportBlocked).map(blockedMovie),
+            ...moviesWithoutSource(missing.records, queue.records, grabs, nowMs),
+            ...moviesNotMonitored(movies, queue.records, deletions)
+          ]
+        )
     ),
   importHints: () => "",
   importFile: (row) => importFileOf(row, [], false),
   choices: () => Effect.succeed([]),
   importFiles: movieImportFiles,
   releaseSearch: (target) => `/api/v3/release?movieId=${target.movieId}`,
-  usable: () => true
+  usable: () => true,
+  // Monitored, Radarr only grabs what its RSS brings next: the search finds what is already out.
+  monitor: (target) => [
+    {
+      service: "radarr",
+      method: "PUT",
+      path: "/api/v3/movie/editor",
+      body: { movieIds: [target.movieId], monitored: true }
+    },
+    {
+      service: "radarr",
+      method: "POST",
+      path: "/api/v3/command",
+      body: { name: "MoviesSearch", movieIds: [target.movieId] }
+    }
+  ]
 }

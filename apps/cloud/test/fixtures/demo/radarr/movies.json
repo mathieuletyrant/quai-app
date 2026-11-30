@@ -162,5 +162,64 @@
       "releaseGroups": []
     },
     "id": 51
+  },
+  {
+    "title": "Spring",
+    "originalTitle": "Spring",
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "alternateTitles": [],
+    "secondaryYearSourceId": 0,
+    "sortTitle": "spring",
+    "sizeOnDisk": 0,
+    "status": "released",
+    "overview": "Demo content for Quai: an open movie by the Blender Foundation, or a made-up series.",
+    "inCinemas": "2019-04-04T00:00:00Z",
+    "digitalRelease": "2019-04-04T00:00:00Z",
+    "releaseDate": "2019-04-04T00:00:00Z",
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "https://quai.stream/posters/spring.jpg",
+        "remoteUrl": "https://quai.stream/posters/spring.jpg"
+      }
+    ],
+    "year": 2019,
+    "studio": "Blender Studio",
+    "path": "/downloads/movies/Spring (2019)",
+    "qualityProfileId": 4,
+    "hasFile": false,
+    "movieFileId": 0,
+    "monitored": false,
+    "minimumAvailability": "released",
+    "isAvailable": true,
+    "folderName": "/downloads/movies/Spring (2019)",
+    "runtime": 8,
+    "cleanTitle": "spring",
+    "imdbId": "tt9858054",
+    "tmdbId": 587807,
+    "titleSlug": "587807",
+    "rootFolderPath": "/downloads/movies/",
+    "genres": [
+      "Animation"
+    ],
+    "tags": [],
+    "added": "2026-11-12T18:20:00Z",
+    "ratings": {
+      "tmdb": {
+        "votes": 41,
+        "value": 7.2,
+        "type": "user"
+      }
+    },
+    "popularity": 38.9,
+    "statistics": {
+      "movieFileCount": 0,
+      "sizeOnDisk": 0,
+      "releaseGroups": []
+    },
+    "id": 55
   }
 ]

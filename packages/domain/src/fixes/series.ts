@@ -287,5 +287,7 @@ export const series: MediaFixes<SeriesTarget> = {
   usable: (target, release) => {
     const ids = (release.mappedEpisodeInfo ?? []).map((info) => info.id)
     return ids.length > 0 && ids.every((episodeId) => episodeId !== undefined && target.episodeIds.includes(episodeId))
-  }
+  },
+  // Sonarr's titles have no Not monitored rule yet: nothing to monitor.
+  monitor: () => []
 }

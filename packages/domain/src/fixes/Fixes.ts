@@ -30,6 +30,7 @@ import {
   type ImportAssignments,
   importFiles,
   isMissing,
+  isNotMonitored,
   isQueued,
   type MediaFixes,
   type MediaTarget,
@@ -57,7 +58,13 @@ const releaseSearchTimeoutMs = 55_000
 
 type FixError = HomeOffline | HttpApiError.NotFound | InvalidFix | FixFailed
 
-const order: Record<Fix["kind"], number> = { plannedDeletion: 0, stuckRemoval: 1, noSource: 2, importBlocked: 3 }
+const order: Record<Fix["kind"], number> = {
+  plannedDeletion: 0,
+  stuckRemoval: 1,
+  noSource: 2,
+  notMonitored: 3,
+  importBlocked: 4
+}
 const goesAt = (fix: Fix) => fix.deletion?.deletesAt ?? fix.removal?.removesAt ?? 0
 const byUrgency = (left: Detected, right: Detected) =>
   order[left.fix.kind] - order[right.fix.kind] ||
@@ -95,6 +102,7 @@ export class Fixes extends Context.Service<Fixes, {
   readonly keep: (id: string) => Effect.Effect<void, FixError>
   readonly letGo: (id: string) => Effect.Effect<void, FixError>
   readonly ignoreAndWait: (id: string, days: number | undefined) => Effect.Effect<void, FixError>
+  readonly monitor: (id: string) => Effect.Effect<void, FixError>
   readonly releases: (id: string) => Effect.Effect<Releases, FixError>
   readonly grab: (
     id: string,
@@ -396,6 +404,22 @@ export class Fixes extends Context.Service<Fixes, {
               )
             )
           }),
+
+        monitor: (id) =>
+          Effect.flatMap(
+            offering(id, "monitor"),
+            (found) =>
+              acted(
+                "monitor",
+                "Monitored and searched for",
+                found,
+                onMedia(found, "nothing to monitor", (adapter, target) =>
+                  isNotMonitored(target)
+                    // One after the other: the search only looks for monitored titles.
+                    ? Effect.forEach(adapter.monitor(target), (call) => write(call), { discard: true })
+                    : undefined)
+              )
+          ),
 
         releases: (id) =>
           Effect.flatMap(

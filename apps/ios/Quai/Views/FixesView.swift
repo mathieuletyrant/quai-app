@@ -16,13 +16,15 @@ extension Components.Schemas.Fix {
         case .plannedDeletion: ("trash", Palette.toFix)
         case .stuckRemoval: ("xmark.bin", Palette.downloads)
         case .noSource: ("magnifyingglass", Palette.downloads)
+        case .notMonitored: ("eye.slash", Palette.downloads)
         case .importBlocked: ("exclamationmark.triangle", Palette.alert)
         }
     }
 
     var serviceName: String { service.name }
 
-    /// "Up will be deleted in 5 days", "The Wild Robot may leave the queue in 4 min", "Runner, still without a file", "Import blocked · Mouse"
+    /// "Up will be deleted in 5 days", "The Wild Robot may leave the queue in 4 min", "Runner, still without a file",
+    /// "Spring isn't monitored", "Import blocked · Mouse"
     var headline: String {
         switch kind {
         case .plannedDeletion:
@@ -32,6 +34,8 @@ extension Components.Schemas.Fix {
             return "\(title) may leave the queue \(Fix.soon(removal?.removesAt))"
         case .noSource:
             return "\(title), still without a file"
+        case .notMonitored:
+            return "\(title) isn't monitored"
         case .importBlocked:
             return "Import blocked · \(title)"
         }
@@ -172,6 +176,7 @@ struct FixesView: View {
     private func perform(_ action: FixCardAction, on fix: Fix) {
         switch action {
         case .keep: run(fix) { try await connection.keep(fix) }
+        case .monitor: run(fix) { try await connection.monitor(fix) }
         case .letGo: run(fix) { try await connection.letGo(fix) }
         case let .ignoreAndWait(days): run(fix) { try await connection.ignoreAndWait(fix, days: days) }
         case .searchReleases: sheet = .releases(fix)
@@ -195,7 +200,7 @@ struct FixesView: View {
 }
 
 enum FixCardAction {
-    case keep, letGo, searchReleases, importAnyway
+    case keep, letGo, searchReleases, importAnyway, monitor
     /// Confirmed on the card: the dialog points at its Remove button.
     case remove(blocklist: Bool)
     /// `nil`: until a release is grabbed.
@@ -267,6 +272,9 @@ private struct FixCard: View {
                     Text("Ignore and wait").modifier(FixButtonLabel(prominent: false))
                 }
             }
+        case .notMonitored:
+            if fix.offers(.monitor) { Button("Monitor") { act(.monitor) }.buttonStyle(FixButtonStyle()) }
+            if fix.offers(.letGo) { Button("Let it go") { act(.letGo) }.buttonStyle(FixButtonStyle(prominent: false)) }
         case .importBlocked:
             if fix.offers(.importAnyway) { Button("Import anyway") { act(.importAnyway) }.buttonStyle(FixButtonStyle()) }
             if fix.offers(.remove) { removeButton }
