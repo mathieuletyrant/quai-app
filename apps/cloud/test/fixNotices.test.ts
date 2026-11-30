@@ -4,10 +4,10 @@ import { Fixes, letGoKey } from "@quai/domain/fixes/Fixes.ts"
 import {
   checkEveryMs,
   FixNotices,
+  noticePlain,
   type Notices,
   noticesKey,
   noticesOf as noticesOfReading,
-  noticePlain,
   noticeText
 } from "@quai/domain/fixes/FixNotices.ts"
 import { Devices, notifiedFixKinds } from "@quai/domain/home/Devices.ts"
