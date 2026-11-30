@@ -134,6 +134,8 @@ const LibraryMovie = Schema.Struct({
   monitored: Schema.optional(Schema.Boolean),
   /** Radarr's own verdict: past its minimum availability. False is its "Not Available". */
   isAvailable: Schema.optional(Schema.Boolean),
+  digitalRelease: Schema.optional(Schema.String),
+  physicalRelease: Schema.optional(Schema.String),
   sizeOnDisk: Schema.optional(Schema.Number),
   overview: Schema.optional(Schema.String),
   images: Schema.optional(Schema.Array(ArrImage))
@@ -164,11 +166,18 @@ const movieStatus = (movie: RadarrMovie): LibraryItem["status"] => {
   return "wanted"
 }
 
+/** The movie's release day ("2026-11-17"): its first home release, digital or on disc. Cinemas don't count. */
+export const movieReleaseDay = (movie: Pick<RadarrMovie, "digitalRelease" | "physicalRelease">) =>
+  [movie.digitalRelease, movie.physicalRelease]
+    .flatMap((date) => date === undefined || date === "" ? [] : [date.slice(0, 10)])
+    .sort()[0]
+
 export const libraryMovie = (movie: RadarrMovie, webBases: ReadonlyArray<string> = []): LibraryItem => {
   const webUrls = movieWebUrls(movie, webBases)
   const year = knownYear(movie.year)
   const posterUrl = posterOf(movie.images)
   const addedAt = epochSeconds(movie.added)
+  const releaseDay = movieReleaseDay(movie)
   return {
     id: LibraryId.movie(movie.id),
     kind: "movie",
@@ -178,6 +187,7 @@ export const libraryMovie = (movie: RadarrMovie, webBases: ReadonlyArray<string>
     ...(posterUrl === undefined ? {} : { posterUrl }),
     status: movieStatus(movie),
     ...(addedAt === undefined ? {} : { addedAt }),
+    ...(releaseDay === undefined ? {} : { releaseDay }),
     sizeBytes: movie.sizeOnDisk ?? 0,
     ...(movie.overview === undefined || movie.overview === "" ? {} : { overview: movie.overview }),
     ...(webUrls.length === 0 ? {} : { webUrls })

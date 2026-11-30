@@ -727,6 +727,17 @@ enum Format {
         return hours > 0 ? String(format: "%d:%02d:%02d", hours, minutes, rest) : String(format: "%d:%02d", minutes, rest)
     }
 
+    /// "17 Nov 2026", from a day as the server sends it ("2026-11-17"); nil when it isn't one. A day,
+    /// not an instant: read and shown in UTC so it never slips to the day before.
+    static func day(_ day: String, locale: Locale = .current) -> String? {
+        var strategy = Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day()
+        strategy.dateSeparator = .dash
+        guard let date = try? strategy.parse(day) else { return nil }
+        var style = Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale)
+        style.timeZone = .gmt
+        return date.formatted(style)
+    }
+
     static func percent(_ value: Double) -> String {
         value.formatted(.percent.precision(.fractionLength(0)))
     }

@@ -46,6 +46,8 @@ export const LibraryItem = Schema.Struct({
   progress: Schema.optionalKey(Schema.Finite),
   /** Epoch seconds the title was added to Radarr or Sonarr. */
   addedAt: Schema.optionalKey(Schema.Finite),
+  /** A movie's release day ("2026-11-17"): its first home release, digital or on disc, as Radarr dates it. */
+  releaseDay: Schema.optionalKey(Schema.String),
   sizeBytes: Schema.Finite,
   overview: Schema.optionalKey(Schema.String),
   episodes: Schema.optionalKey(EpisodeCount),

@@ -5062,6 +5062,9 @@
           "addedAt": {
             "type": "number"
           },
+          "releaseDay": {
+            "type": "string"
+          },
           "sizeBytes": {
             "type": "number"
           },
