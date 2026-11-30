@@ -55,13 +55,13 @@ struct FlowFilterTests {
 
     @Test func aFlowsRowSaysWhatThisIPhoneShows() {
         var flow = playback
-        #expect(SettingsView.state(of: flow) == "On")
+        #expect(SettingsView.state(of: flow).isEmpty)
         flow.filter.devices = ["Firefox"]
         #expect(SettingsView.state(of: flow) == "1 device")
         flow.filter.devices = ["Firefox", "Living Room TV"]
         #expect(SettingsView.state(of: flow) == "2 devices")
         flow.filter.devices = []
-        #expect(SettingsView.state(of: flow) == "On")
+        #expect(SettingsView.state(of: flow).isEmpty)
     }
 
     @Test func aNewFlowStartsFromOneOfItsKindAndADeletedBuiltInComesBack() {

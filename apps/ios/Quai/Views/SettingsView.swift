@@ -32,10 +32,10 @@ struct SettingsView: View {
         return names.isEmpty ? "None" : names.joined(separator: ", ")
     }
 
-    /// A flow's row: "On", or how many Jellyfin devices a playback flow follows. A flow this
-    /// iPhone doesn't want is deleted, not turned off.
+    /// A flow's row: how many Jellyfin devices a playback flow follows, else nothing (a flow
+    /// listed is shown; one this iPhone doesn't want is deleted).
     static func state(of flow: Components.Schemas.IphoneFlow) -> String {
-        guard flow.subject == .playback, let devices = flow.filter.devices, !devices.isEmpty else { return "On" }
+        guard flow.subject == .playback, let devices = flow.filter.devices, !devices.isEmpty else { return "" }
         return devices.count == 1 ? "1 device" : "\(devices.count) devices"
     }
 
