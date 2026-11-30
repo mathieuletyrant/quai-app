@@ -74,7 +74,9 @@ A service Quai Home doesn't reach is never mentioned. One that didn't answer get
   Radarr's and Sonarr's `GET /api/v3/config/mediamanagement`, and Reclaimerr's
   `GET /api/v1/tasks/delete_cleanup_candidates`, when its deletion task runs (`readDeletionTask`).
 - Code: `upcoming/Rows.ts` (the rows), `reclaimerr.ts` `plannedDeletions` (the planned deletions, read once), `upcoming/SpaceInputs.ts` and `upcoming/SpaceBack.ts` (the space),
-  `seedCleanups` in `integrations/cleanuparr.ts`, all pure and tested; `upcoming/Upcoming.ts` only reads.
+  `seedCleanups` in `integrations/cleanuparr.ts`, all pure and tested; `upcoming/Upcoming.ts` reads, and
+  keeps in memory the space back it showed for each planned deletion (`upcoming/ShownSpaceBack.ts`): when
+  Reclaimerr carries it out and the stack, read again then, can't say it, Gone says that one.
 
 ## Later
 
