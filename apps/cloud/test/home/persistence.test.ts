@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
+import { ownedFlowId } from "@quai/domain/flows/Owned.ts"
 import { Effect, Exit } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
@@ -64,9 +65,11 @@ describe("everything lives at home", () => {
         const paired = yield* api.devices.pair({ payload: { ...iphone, code: qr.code } })
         const phone = yield* signedIn(paired.token)
         yield* phone.devices.savePreferences({
-          payload: { flows: { download: { enabled: true, hiddenSteps: ["searching"] } } }
+          payload: { seerrUserId: 7 }
         })
-        yield* phone.devices.activityToken({ payload: { mediaKey: "download|movie:tmdb:1", pushToken: "act-1" } })
+        yield* phone.devices.activityToken({
+          payload: { mediaKey: `${ownedFlowId(paired.deviceId, "download")}|movie:tmdb:1`, pushToken: "act-1" }
+        })
         const download = (yield* phone.flows.list()).find((flow) => flow.id === "download")!
         yield* phone.flows.save({ params: { id: "download" }, payload: { ...download, color: "#123456" } })
         yield* phone.flows.save({
@@ -87,8 +90,9 @@ describe("everything lives at home", () => {
       expect([...home.documents.keys()].sort()).toEqual([
         "alerts/iphones",
         `devices/${deviceId}`,
-        "flows/anime",
-        "flows/download",
+        // Its own flows: the built-in ones it got at pairing, and the one it added.
+        `flows-seeded/${deviceId}`,
+        ...["anime", "download", "playback", "request", "today"].map((id) => `flows/${deviceId}/${id}`),
         `pairing/${createHash("sha256").update(code).digest("hex")}`,
         "state/activities"
       ])
@@ -98,7 +102,7 @@ describe("everything lives at home", () => {
         yield* home.connect
         const api = yield* HttpApiTest.groups(QuaiApi, ["console", "devices"])
         const phone = yield* signedIn(token)
-        expect((yield* phone.devices.preferences()).flows["download"]?.hiddenSteps).toEqual(["searching"])
+        expect((yield* phone.devices.preferences()).seerrUserId).toBe(7)
         expect((yield* api.console.devices()).map((paired) => paired.id)).toEqual([deviceId])
         const flows = yield* phone.flows.list()
         expect(flows.find((flow) => flow.id === "download")?.color).toBe("#123456")

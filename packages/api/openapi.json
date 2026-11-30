@@ -445,65 +445,6 @@
         }
       }
     },
-    "/api/flows": {
-      "get": {
-        "tags": [
-          "devices"
-        ],
-        "operationId": "listFlows",
-        "parameters": [],
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/FlowSummary"
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "InvalidSignature",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "HomeOffline",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/activities/actions": {
       "post": {
         "tags": [
@@ -2496,12 +2437,12 @@
         }
       }
     },
-    "/api/flows/all": {
+    "/api/flows": {
       "get": {
         "tags": [
           "flows"
         ],
-        "operationId": "listAllFlows",
+        "operationId": "listFlows",
         "parameters": [],
         "security": [
           {
@@ -2516,7 +2457,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/Flow"
+                    "$ref": "#/components/schemas/IphoneFlow"
                   }
                 }
               }
@@ -3958,6 +3899,97 @@
           "label",
           "data",
           "services"
+        ],
+        "additionalProperties": false
+      },
+      "IphoneFlow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "builtIn": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "color": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/FlowSubject"
+          },
+          "filter": {
+            "$ref": "#/components/schemas/FlowFilter"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlowStep"
+            },
+            "minItems": 1,
+            "maxItems": 6
+          },
+          "endOn": {
+            "$ref": "#/components/schemas/EventType"
+          },
+          "lingerMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60
+          },
+          "stalledAfterMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "expireAfterMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JellyfinDevice"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "builtIn",
+          "enabled",
+          "color",
+          "icon",
+          "subject",
+          "filter",
+          "steps",
+          "lingerMinutes"
+        ],
+        "additionalProperties": false
+      },
+      "JellyfinDevice": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "lastUser": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
         ],
         "additionalProperties": false
       },
@@ -5543,75 +5575,9 @@
         ],
         "additionalProperties": false
       },
-      "FlowSummary": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "subject": {
-            "$ref": "#/components/schemas/FlowSubject"
-          },
-          "color": {
-            "type": "string"
-          },
-          "icon": {
-            "type": "string"
-          },
-          "steps": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ActivityStep"
-            }
-          },
-          "devices": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/JellyfinDevice"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "enabled",
-          "subject",
-          "color",
-          "icon",
-          "steps"
-        ],
-        "additionalProperties": false
-      },
-      "JellyfinDevice": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "lastUser": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "additionalProperties": false
-      },
       "DevicePreferences": {
         "type": "object",
         "properties": {
-          "flows": {
-            "type": "object",
-            "additionalProperties": {
-              "$ref": "#/components/schemas/FlowPreference"
-            }
-          },
           "alerts": {
             "$ref": "#/components/schemas/AlertSettings"
           },
@@ -5642,9 +5608,6 @@
             "$ref": "#/components/schemas/HomeTiles"
           }
         },
-        "required": [
-          "flows"
-        ],
         "additionalProperties": false
       },
       "HomeTiles": {
@@ -5741,31 +5704,6 @@
           "serviceDown",
           "diskLow",
           "arrHealth"
-        ],
-        "additionalProperties": false
-      },
-      "FlowPreference": {
-        "type": "object",
-        "properties": {
-          "enabled": {
-            "type": "boolean"
-          },
-          "hiddenSteps": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "devices": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "enabled",
-          "hiddenSteps"
         ],
         "additionalProperties": false
       },

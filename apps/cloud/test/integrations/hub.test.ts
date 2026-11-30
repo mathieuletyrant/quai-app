@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Activities } from "@quai/domain/flows/Activities.ts"
 import { FlowStore } from "@quai/domain/flows/FlowStore.ts"
+import { Devices } from "@quai/domain/home/Devices.ts"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
 import { type Integration, Integrations } from "@quai/domain/integrations/Integration.ts"
@@ -8,7 +9,7 @@ import { qbittorrent } from "@quai/domain/integrations/qbittorrent.ts"
 import { radarr } from "@quai/domain/integrations/radarr.ts"
 import { Apns } from "@quai/domain/push/Apns.ts"
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
-import { Effect, Layer } from "effect"
+import { Effect, Layer, Option } from "effect"
 import { makeApns } from "../../src/push/ApnsClient.ts"
 import { cloud, makeFakeHome, settle } from "../fakeHome.ts"
 import { fixture } from "../fixtures.ts"
@@ -81,10 +82,40 @@ describe("hub", () => {
       expect(setWatches(home)).toBe(4)
     }).pipe(Effect.provide(layer([radarr, qbittorrent]))))
 
+  it.effect("watches what any iPhone's flows need, once: the union of their activities' watches", () =>
+    Effect.gen(function*() {
+      const home = yield* makeFakeHome()
+      yield* home.connect
+      const devices = yield* Devices
+      const pair = Effect.gen(function*() {
+        const { code } = yield* devices.createPairingCode
+        return Option.getOrThrow(yield* devices.pair({ code, name: "iPhone", apnsEnvironment: "development" })).deviceId
+      })
+      const mathieu = yield* pair
+      const julie = yield* pair
+      const store = yield* FlowStore
+      // Julie's download flow shows no progress; Mathieu's does: the torrent is watched, once.
+      const download = (yield* store.of(julie)).find((flow) => flow.id === "download")!
+      yield* store.save(julie, { ...download, steps: download.steps.map((step) => ({ ...step, show: {} })) })
+      yield* home.webhook("radarr", fixture("radarr/grab.json"))
+      expect((yield* (yield* Activities).snapshot).activities.size).toBe(2)
+      expect(home.state.watches.map((watch) => watch.id)).toEqual(["qbittorrent:torrents"])
+
+      // Mathieu wants no download flow anymore: nothing needs the torrent.
+      yield* store.remove(mathieu, "download")
+      yield* (yield* Hub).beat
+      expect(home.state.watches).toEqual([])
+    }).pipe(Effect.provide(layer([radarr, qbittorrent]))))
+
   it.effect("follows flow edits, sends the watches again to a home that reconnects, and only those it reaches", () =>
     Effect.gen(function*() {
       const home = yield* makeFakeHome({ services: ["qbittorrent"] })
       yield* home.connect
+      // An iPhone with its own flows: the one edited below.
+      const devices = yield* Devices
+      const { code } = yield* devices.createPairingCode
+      const paired = yield* devices.pair({ code, name: "iPhone", apnsEnvironment: "development" })
+      const iphone = Option.getOrThrow(paired).deviceId
       yield* home.webhook("radarr", fixture("radarr/grab.json"))
       // The probe watches Radarr, which this Quai Home doesn't reach.
       expect(home.state.watches.map((watch) => watch.id)).toEqual(["qbittorrent:torrents"])
@@ -97,8 +128,8 @@ describe("hub", () => {
 
       // A flow whose downloading step no longer shows progress: no torrent watch.
       const store = yield* FlowStore
-      const download = (yield* store.all).find((flow) => flow.id === "download")!
-      yield* store.save({ ...download, steps: download.steps.map((step) => ({ ...step, show: {} })) })
+      const download = (yield* store.of(iphone)).find((flow) => flow.id === "download")!
+      yield* store.save(iphone, { ...download, steps: download.steps.map((step) => ({ ...step, show: {} })) })
       yield* (yield* Hub).sync
       expect(home.state.watches).toEqual([])
     }).pipe(Effect.provide(layer([radarr, qbittorrent, probe]))))

@@ -14,6 +14,6 @@ export const withFreshCode = <A extends PairRequest>(body: A, fresh: string): A 
 
 /**
  * Where a request may go. The demo's console routes answer only the Worker (`/console-api`, a fresh
- * pairing code): from outside, nobody pairs other iPhones' codes or changes the demo's flows.
+ * pairing code): from outside, nobody pairs other iPhones' codes or removes the demo's iPhones.
  */
 export const isPublic = (path: string) => !path.startsWith("/console-api")

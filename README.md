@@ -33,14 +33,14 @@ ready to watch.
 - 🙋 **Requests**: a Seerr request waiting for your approval, with Approve and Decline buttons.
 - 🗓️ **Upcoming**: what your stack will do on its own, by date: the releases Radarr and Sonarr will grab, the deletions Reclaimerr plans, what Cleanuparr will remove, and the space that really comes back.
 - 📅 **Today**: one activity for the day, ticking off today's episodes and movies as they arrive.
-
+Each iPhone has its own flows: it chooses which ones run, and what each step shows, in a small flow editor in the app.
 You choose which ones run, and what each step shows, in a small flow editor in the app.
 
 **Alerts**
 - 🚨 **Notifications** for what may last: a service that stops answering, the media disk running low, a problem Radarr, Sonarr or Prowlarr report. One when it starts, one when it's over; each iPhone sets its own in the app (which kinds, after how long, under how much space).
 - 🧹 **Gone**: a notification once Reclaimerr deleted a title (with the space that came back, when it surely did), or Cleanuparr removed a stuck download or cleaned a torrent after seeding. Off until turned on, per iPhone.
 
-The app is for living with Quai and shaping it (flows, each iPhone's alerts), the console for setting it up: services and iPhones, plus the journal of what Quai did.
+The app is for living with Quai and shaping it (each iPhone's own flows and alerts), the console for setting it up: services and iPhones, plus the journal of what Quai did.
 
 **The app**
 - 🏠 **Home**: what to fix, requests waiting for you, what's coming, the alerts and how full the disk is (tap it for each disk's free space over time, and what freed or filled it). What plays and downloads follows you in a bar above the tabs, like Music's mini player.

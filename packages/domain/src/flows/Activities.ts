@@ -4,6 +4,7 @@ import type { Activity, EngineState, Push, Result } from "./Engine.ts"
 import { emptyState, onEvent, onTick } from "./Engine.ts"
 import type { FlowEvent } from "./Events.ts"
 import { FlowStore } from "./FlowStore.ts"
+import { withNewcomers } from "./Newcomers.ts"
 
 /** `state/activities`: the running activities, an array of the engine's `Activity`. */
 export const activitiesKey = "state/activities"
@@ -51,12 +52,16 @@ export class Activities extends Context.Service<Activities, {
         Semaphore.withPermits(lock, 1)(Effect.gen(function*() {
           const now = yield* Clock.currentTimeMillis
           const flows = yield* flowStore.all
-          const before = yield* load
+          // A newly paired iPhone's flows take over what already runs, before anything forgets it.
+          const newcomers = yield* flowStore.newcomers
+          const stored = yield* load
+          const before = withNewcomers(stored, flows, newcomers)
           const result = transition(before, flows, now)
           const after = [...result.state.activities.values()]
-          if (result.state !== before && JSON.stringify(after) !== JSON.stringify([...before.activities.values()])) {
+          if (result.state !== stored && JSON.stringify(after) !== JSON.stringify([...stored.activities.values()])) {
             yield* store.put(activitiesKey, after)
           }
+          if (newcomers.size > 0) yield* flowStore.tookOver(newcomers)
           yield* send(result.pushes)
           return result.pushes
         })).pipe(

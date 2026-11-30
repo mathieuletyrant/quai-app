@@ -12,10 +12,9 @@ import { Alerts } from "../alerts/Alerts.ts"
 import { ActionRunner } from "../flows/ActionRunner.ts"
 import { Activities } from "../flows/Activities.ts"
 import { FlowStore } from "../flows/FlowStore.ts"
-import { attributesFor, contentFor, preferenceFor, showsActivity, visibleSteps } from "../flows/Targeting.ts"
+import { ownerOf } from "../flows/Owned.ts"
+import { attributesFor, contentFor } from "../flows/Targeting.ts"
 import { Devices } from "../home/Devices.ts"
-import { HomeReads } from "../home/HomeReads.ts"
-import { devicesRead, followedDevices } from "../integrations/jellyfin.ts"
 import { Journal } from "../journal/Journal.ts"
 import { Apns } from "../push/Apns.ts"
 import { Notifier } from "../push/Notifier.ts"
@@ -45,19 +44,15 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
     const notifier = yield* Notifier
     const journal = yield* Journal
     const plain = { apns: yield* Apns, devices, journal }
-    const reads = yield* HomeReads
-    // The flows still list offline, or without Jellyfin: only the devices to choose from are missing.
-    const jellyfinDevices = Effect.gen(function*() {
-      const services = yield* reads.services
-      return services.includes("jellyfin") ? yield* reads.read(devicesRead) : Option.none()
-    }).pipe(Effect.catchTag("HomeOffline", () => Effect.succeedNone))
     return handlers
       .handle("pair", ({ payload }) =>
         Effect.flatMap(
           devices.pair(payload),
           Option.match({
             onNone: () => Effect.fail(new InvalidPairingCode({ message: "This code is unknown, used or expired." })),
-            onSome: Effect.succeed
+            // Its flows take over what already runs now, not at the next heartbeat: the app's
+            // first read shows the title downloading.
+            onSome: (paired) => Effect.as(activities.tick(notifier.send), paired)
           })
         ))
       .handle("update", ({ payload }) =>
@@ -123,35 +118,18 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
           yield* alerts.decide
           return saved
         }))
-      .handle("flows", () =>
-        Effect.gen(function*() {
-          const flows = yield* flowStore.all
-          const known = flows.some((flow) => flow.subject === "playback") ? yield* jellyfinDevices : Option.none()
-          return flows.map((flow) => ({
-            id: flow.id,
-            name: flow.name,
-            enabled: flow.enabled,
-            subject: flow.subject,
-            color: flow.color,
-            icon: flow.icon,
-            steps: flow.steps.map((step) => ({ id: step.id, label: step.label, icon: step.icon })),
-            ...followedDevices(flow, known)
-          }))
-        }))
       .handle("action", ({ payload }) => actions.run(payload.key, payload.action))
+      // This iPhone's activities: those of its own flows.
       .handle("activities", () =>
         Effect.gen(function*() {
           const device = yield* CurrentDevice
-          const preferences = yield* devices.preferences(device.id)
-          const flows = yield* flowStore.all
+          const flows = new Map((yield* flowStore.all).map((flow) => [flow.id, flow]))
           const { activities: running } = yield* activities.snapshot
           return [...running.values()].flatMap((activity) => {
-            const flow = flows.find((candidate) => candidate.id === activity.flowId)
-            if (flow === undefined) return []
-            const preference = preferenceFor(preferences, flow.id)
-            if (!showsActivity(preference, activity) || visibleSteps(flow, preference).length === 0) return []
-            const content = contentFor(flow, activity, preference)
-            return content === null ? [] : [{ attributes: attributesFor(flow, activity, preference), content }]
+            const flow = flows.get(activity.flowId)
+            if (flow === undefined || ownerOf(flow.id)?.deviceId !== device.id) return []
+            const content = contentFor(flow, activity)
+            return content === null ? [] : [{ attributes: attributesFor(flow, activity), content }]
           })
         }))
   }))

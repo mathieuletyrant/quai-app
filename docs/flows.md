@@ -7,7 +7,9 @@ describes, so a new flow never needs an app update.
 The Live Activities of the v1 spec become built-in flows (Download, Jellyfin playback, Today's
 releases), plus Requests (Seerr requests to approve). The v1 spec's Server incident is no Live
 Activity anymore: something wrong that may last is an [alert](alerts.md), a plain notification.
-Built-in flows can be edited and duplicated in the app; custom flows are made from the same pieces.
+Flows are each iPhone's own: a paired iPhone starts with its copies of the built-in flows, edits,
+deletes and makes its own in the app, and its activities go to it alone (below, [Each iPhone's
+flows](#each-iphones-flows)).
 
 ## Model
 
@@ -15,12 +17,12 @@ Built-in flows can be edited and duplicated in the app; custom flows are made fr
 Flow
   id            slug, unique ("download", "anime-downloads")
   name          "Download"
-  builtIn       true for the presets (can't be deleted, can be edited and reset)
-  enabled       off: no activity starts for anyone, and those running end at the next heartbeat
+  builtIn       true for the presets (can be edited, deleted and reset)
+  enabled       off: no activity starts for this iPhone, and those running end at the next heartbeat
   color         hex, the activity's tint ("#FFC230")
   icon          SF Symbol name, the flow's glyph ("arrow.down")
   subject       what one activity follows: media | playback | request | day
-  filter        media, request: movies, series or both · playback: Jellyfin device names (empty: all); each iPhone can follow fewer of them
+  filter        media, request: movies, series or both · playback: Jellyfin device names (empty: all)
                 · day: the local time it starts at (`startsAt`, default 18:00)
   steps         1 to 6, in order (below)
   endOn         optional: an event that ends the activity where it is, without being a step
@@ -185,7 +187,9 @@ actions to the catalog in `packages/api`.
 
 ## Engine rules
 
-1. One activity per flow and subject (`flowId|subjectKey`). Several flows can follow the same
+1. One activity per flow and subject (`flowId|subjectKey`), a flow being one iPhone's: the engine
+   runs every iPhone's flows together, each by its owned id (`<deviceId>:<flowId>`), so two iPhones
+   following the same title each have their own activity. Several flows can follow the same
    subject (a "Download" and an "Anime downloads" flow filtered to series).
 2. A step event for a subject with no activity starts one **at that step**, whichever it is: a
    missed webhook doesn't lose the title.
@@ -218,11 +222,33 @@ iPhone draws the timeline on its own (no push per second); `paused` holds it at 
 ```
 ```
 
-## Per iPhone
+## Each iPhone's flows
 
-Each iPhone chooses, per flow: on or off, and which steps it shows (the last step always shows:
-it ends the activity). The server filters per iPhone: an iPhone that hides a step gets no push
-for it, its activity starts at its first shown step, and `attributes.steps` lists only its steps.
+Flows belong to each paired iPhone, not to the home. Quai Home keeps them as home documents
+(`flows/<deviceId>/<flowId>`, `FlowStore`), runs them all, and sends an activity's pushes to the
+iPhone whose flow made it, and to no other.
+
+- **Pairing**: a new iPhone gets its own copies of the built-in flows (Download, Jellyfin
+  playback, Requests, Today's releases), once (`flows-seeded/<deviceId>`). After that a flow it
+  deletes stays deleted, a built-in one too: an iPhone that wants no flow has none. Reset brings a
+  built-in flow back as Quai ships it, also one it deleted. Its flows take over what already runs
+  on a flow of the same id (another iPhone's copy, the built-in flow run with no iPhone, the
+  home's from before), at the same step (`withNewcomers`): a title downloading shows in its app
+  at once, and on its Lock Screen from the next title on.
+- **Its own only**: the app's routes (`/api/flows`) list, save, delete, reset and test the
+  calling iPhone's flows; another iPhone's flow id is not found. `GET /api/flows` gives them in
+  full, a playback flow with the Jellyfin devices it can follow (those it names first).
+- **What it changes is the flow**: no choice is kept beside it. Which steps show is the flow's
+  steps; which Jellyfin devices it follows is its filter; on or off is its `enabled`.
+- **Watches**: Quai Home polls what any iPhone's flows need, once (their union).
+- **Removed**: an iPhone removed from the console takes its flows with it.
+- **No iPhone paired**: the built-in flows run for none, so the journal and the Library still
+  follow the titles; the first iPhone paired takes over with its own.
+- **From before**: flows used to be the home's, with per-iPhone choices beside them. They are not
+  carried over: Quai Home drops the home's flows (`flows/<flowId>`) and every iPhone starts again
+  from the built-in flows; the choices it had made (on or off, hidden steps, Jellyfin devices) are
+  gone too. A Live Activity that was running ends; its title goes on in the app, on the iPhone's
+  own flow.
 
 ## Swiped away
 
@@ -247,13 +273,12 @@ only known once the app opens.
 
 ## In the app
 
-Settings → Flows lists the flows; each opens this iPhone's own choices (whether it shows the flow,
-which steps, and for a playback flow which Jellyfin devices) and **Edit flow**, the flow itself,
-the same for every iPhone: name, on or off, color, symbol, filter, steps picked from the catalog for
-the flow's subject and what each shows and which buttons it offers, the end event, linger, stall
-and expiry; duplicate, delete (custom flows), reset (built-in flows), and test (plays the flow's
-steps on this iPhone, with its own choices). **+** starts a new flow from the built-in one of its
-kind. The routes are the app's (`/api/flows/…`, signed in as a paired iPhone); Quai Home checks a
+Settings → Flows lists this iPhone's flows; each opens its editor: name, on or off on this iPhone,
+color, symbol, filter (for a playback flow, the Jellyfin devices it follows, each with who last
+played there), steps picked from the catalog for the flow's subject and what each shows and which
+buttons it offers, the end event, linger, stall and expiry; duplicate, delete, reset (built-in
+flows), and test (plays the flow's steps on this iPhone). **+** starts a new flow from one of its
+kind, or adds back a built-in flow this iPhone deleted. The routes are the app's (`/api/flows/…`, signed in as a paired iPhone); Quai Home checks a
 flow when it's saved (`flowProblem`) and says what's wrong. The console has no Flows page.
 
 ## What people can build

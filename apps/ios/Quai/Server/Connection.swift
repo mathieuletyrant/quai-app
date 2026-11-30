@@ -46,9 +46,9 @@ final class Connection {
     private(set) var storageError: String?
     /// The Home's tiles as this iPhone ordered and hid them; the app's order until its preferences are read.
     private(set) var homeLayout = HomeLayout.standard
-    /// The flows the server runs, as last read; nil until read once.
-    private(set) var flows: [Components.Schemas.FlowSummary]?
-    /// This iPhone's preferences as last read (flows, notifications, Home tiles); nil until read once.
+    /// This iPhone's own flows, as last read; nil until read once.
+    private(set) var flows: [Components.Schemas.IphoneFlow]?
+    /// This iPhone's preferences as last read (notifications, Home tiles); nil until read once.
     private(set) var devicePreferences: Components.Schemas.DevicePreferences?
     /// Whether each service Quai Home reaches answers, once loaded (the Home's Services tile).
     private(set) var services: Components.Schemas.ServicesOverview?
@@ -208,16 +208,12 @@ final class Connection {
         _ = try await requiredClient().savePreferences(body: .json(preferences)).ok
     }
 
-    /// This iPhone's choice for a flow; never chosen: on, every step.
-    func flowPreference(_ flowId: String) -> Components.Schemas.FlowPreference {
-        devicePreferences?.flows.additionalProperties[flowId] ?? .standard
-    }
+    // MARK: Flows, this iPhone's own
 
-    // MARK: Flows, edited
-
-    /// Every flow in full, as the editor changes them: the same for every iPhone.
-    func listAllFlows() async throws -> [Components.Schemas.Flow] {
-        try await reading { try await $0.listAllFlows().ok.body.json }
+    /// This iPhone's flows in full, as the editor changes them; a playback flow with the Jellyfin
+    /// devices it can follow. Another iPhone has its own.
+    func listFlows() async throws -> [Components.Schemas.IphoneFlow] {
+        try await reading { try await $0.listFlows().ok.body.json }
     }
 
     /// The events and buttons a flow is built from.
@@ -234,29 +230,25 @@ final class Connection {
         return saved
     }
 
-    /// Deletes a flow made here; its running activities end.
+    /// Deletes one of this iPhone's flows, a built-in one too; its running activities end.
     func removeFlow(_ id: String) async throws {
         _ = try await requiredClient().removeFlow(path: .init(id: id)).noContent
         await loadPreferences()
     }
 
-    /// A built-in flow back to how Quai ships it.
+    /// A built-in flow back to how Quai ships it, also one this iPhone deleted.
     func resetFlow(_ id: String) async throws -> Components.Schemas.Flow {
         let shipped = try await requiredClient().resetFlow(path: .init(id: id)).ok.body.json
         await loadPreferences()
         return shipped
     }
 
-    /// Plays the flow's steps on this iPhone, with its own choices for the flow: about half a minute.
+    /// Plays the flow's steps on this iPhone: about half a minute.
     func testFlow(_ id: String) async throws {
         _ = try await requiredClient().testFlow(path: .init(id: id)).noContent
     }
 
-    func listFlows() async throws -> [Components.Schemas.FlowSummary] {
-        try await reading { try await $0.listFlows().ok.body.json }
-    }
-
-    /// This iPhone's preferences (the Home's tiles, its flows) and the server's flows; a failure
+    /// This iPhone's preferences (the Home's tiles, its notifications) and its flows; a failure
     /// keeps what was shown. Read with the Home, so Settings shows its Flows at once instead of
     /// an empty list that fills a moment later.
     func loadPreferences() async {
@@ -309,7 +301,7 @@ final class Connection {
     static func shown(
         _ activities: [RunningActivity],
         known: [String: Components.Schemas.FlowSubject],
-        load: () async -> [Components.Schemas.FlowSummary]?
+        load: () async -> [Components.Schemas.IphoneFlow]?
     ) async -> (activities: [RunningActivity], subjects: [String: Components.Schemas.FlowSubject]) {
         await (activities, subjects(for: activities, known: known, load: load))
     }
@@ -319,7 +311,7 @@ final class Connection {
     static func subjects(
         for activities: [RunningActivity],
         known: [String: Components.Schemas.FlowSubject],
-        load: () async -> [Components.Schemas.FlowSummary]?
+        load: () async -> [Components.Schemas.IphoneFlow]?
     ) async -> [String: Components.Schemas.FlowSubject] {
         guard activities.contains(where: { known[$0.attributes.flowId] == nil }), let all = await load() else { return known }
         return Dictionary(all.map { ($0.id, $0.subject) }, uniquingKeysWith: { first, _ in first })

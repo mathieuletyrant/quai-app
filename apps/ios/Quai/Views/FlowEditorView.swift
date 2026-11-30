@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Settings → Flows → a flow → Edit flow, or Flows → New flow: the flow itself, the same for every
-/// iPhone (each keeps its own choices in the flow's settings). Quai Home checks it when it's saved
-/// and says what's wrong.
+/// Settings → Flows → a flow, or Flows → New flow: one of this iPhone's own flows, edited here and
+/// for this iPhone only (another iPhone has its own). Quai Home checks it when it's saved and says
+/// what's wrong.
 struct FlowEditorView: View {
     enum Start: Hashable {
         case existing(String)
@@ -16,11 +16,15 @@ struct FlowEditorView: View {
     /// The flow as Quai Home has it; nil while a new one isn't saved.
     @State private var saved: Flow?
     @State private var takenIds: Set<String> = []
+    /// The Jellyfin devices a playback flow can follow, as Quai Home last saw them; nil when it
+    /// couldn't ask Jellyfin.
+    @State private var offeredDevices: [Components.Schemas.JellyfinDevice]?
     @State private var catalog: FlowCatalog?
     @State private var status: String?
     @State private var notice: String?
     @State private var busy = false
-    @State private var confirmsRemoval = false
+    @State private var confirmsReset = false
+    @State private var confirmsDelete = false
     @State private var duplicate: Flow?
 
     private var isNew: Bool { saved == nil }
@@ -56,8 +60,11 @@ struct FlowEditorView: View {
         .navigationDestination(item: $duplicate) { copy in
             FlowEditorView(start: .new(copy))
         }
-        .confirmationDialog(removalQuestion, isPresented: $confirmsRemoval, titleVisibility: .visible) {
-            Button(saved?.builtIn == true ? "Reset" : "Delete", role: .destructive) { remove() }
+        .confirmationDialog("Reset “\(saved?.name ?? "")” to how Quai ships it?", isPresented: $confirmsReset, titleVisibility: .visible) {
+            Button("Reset", role: .destructive) { reset() }
+        }
+        .confirmationDialog("Delete “\(saved?.name ?? "")” from this iPhone? Its running activities end.", isPresented: $confirmsDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { delete() }
         }
         .task { await load() }
     }
@@ -67,19 +74,14 @@ struct FlowEditorView: View {
         return FlowEditing.problem(draft) == nil && draft != saved
     }
 
-    private var removalQuestion: String {
-        guard let saved else { return "" }
-        return saved.builtIn ? "Reset “\(saved.name)” to how Quai ships it?" : "Delete “\(saved.name)”? Its running activities end."
-    }
-
     @ViewBuilder private func form(_ flow: Flow, _ catalog: FlowCatalog) -> some View {
-        GroupedSection(footer: FlowEditing.problem(flow)) {
+        GroupedSection(footer: FlowEditing.problem(flow) ?? quietFooter(flow)) {
             TextField("Name", text: binding(\.name, limit: FlowEditing.maxName))
                 .font(QuaiFont.body)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 48)
             Toggle(isOn: binding(\.enabled)) {
-                Text("On for every iPhone").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
+                Text("Show on this iPhone").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
             }
             .tint(.quaiAccent)
             .padding(.horizontal, 14)
@@ -113,12 +115,16 @@ struct FlowEditorView: View {
                 .padding(14)
             }
         case .playback:
-            GroupedSection(header: "Jellyfin devices", footer: "Comma-separated, as Jellyfin names them. Empty: every device.") {
-                TextField("Every device", text: devicesText)
-                    .font(QuaiFont.body)
-                    .textInputAutocapitalization(.never)
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 48)
+            if let offered = offeredDevices, !offered.isEmpty {
+                deviceToggles(offered)
+            } else {
+                GroupedSection(header: "Jellyfin devices", footer: "Jellyfin lists no device: comma-separated, as it names them. Empty: every device.") {
+                    TextField("Every device", text: devicesText)
+                        .font(QuaiFont.body)
+                        .textInputAutocapitalization(.never)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 48)
+                }
             }
         case .day:
             GroupedSection(header: "Starts at", footer: "In the home's time, as HH:MM. Earlier when a release airs before.") {
@@ -130,6 +136,42 @@ struct FlowEditorView: View {
             }
         case .request:
             EmptyView()
+        }
+    }
+
+    /// Downloads go quiet at night on this iPhone: said where it's turned on.
+    private func quietFooter(_ flow: Flow) -> String? {
+        flow.subject == .media ? "Quiet at night: add Quai's filter to your Sleep Focus." : nil
+    }
+
+    /// The Jellyfin devices a playback flow follows, each with who last played there: every one
+    /// while all are on; the last one on stays on.
+    private func deviceToggles(_ offered: [Components.Schemas.JellyfinDevice]) -> some View {
+        let names = offered.map(\.name)
+        let filter = draft?.filter ?? .init()
+        let followedCount = names.filter(filter.follows).count
+        return GroupedSection(header: "Jellyfin devices", footer: "Every device while all are on.") {
+            ForEach(offered, id: \.name) { device in
+                Toggle(isOn: Binding(
+                    get: { filter.follows(device.name) },
+                    set: { followed in
+                        guard let current = draft?.filter else { return }
+                        draft?.filter = current.following(device.name, followed, among: names)
+                    }
+                )) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(device.name).font(QuaiFont.body).foregroundStyle(Palette.primaryText)
+                        if let user = device.lastUser {
+                            Text(user).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
+                        }
+                    }
+                }
+                .tint(.quaiAccent)
+                .disabled(filter.follows(device.name) && followedCount == 1)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .frame(minHeight: 48)
+            }
         }
     }
 
@@ -194,8 +236,13 @@ struct FlowEditorView: View {
                 actionRow("Duplicate", systemImage: "plus.square.on.square") {
                     duplicate = FlowEditing.newFlow(from: flow, named: FlowEditing.copyName(of: flow))
                 }
-                actionRow(saved.builtIn ? "Reset to how Quai ships it" : "Delete this flow", systemImage: saved.builtIn ? "arrow.counterclockwise" : "trash", colour: Palette.alert) {
-                    confirmsRemoval = true
+                if saved.builtIn {
+                    actionRow("Reset to how Quai ships it", systemImage: "arrow.counterclockwise", colour: Palette.alert) {
+                        confirmsReset = true
+                    }
+                }
+                actionRow("Delete this flow", systemImage: "trash", colour: Palette.alert) {
+                    confirmsDelete = true
                 }
             }
         }
@@ -296,7 +343,7 @@ struct FlowEditorView: View {
 
     private func load() async {
         do {
-            let all = try await connection.listAllFlows()
+            let all = try await connection.listFlows()
             takenIds = Set(all.map(\.id))
             switch start {
             case let .existing(id):
@@ -304,9 +351,12 @@ struct FlowEditorView: View {
                     status = "This flow is gone."
                     return
                 }
-                saved = flow
-                if draft == nil { draft = flow }
+                saved = flow.flow
+                offeredDevices = flow.devices
+                if draft == nil { draft = flow.flow }
             case let .new(flow):
+                // A new playback flow offers the devices Quai Home listed with another one.
+                offeredDevices = all.first { $0.subject == .playback && $0.devices != nil }?.devices
                 if draft == nil { draft = flow }
             }
             catalog = try await connection.flowCatalog()
@@ -349,22 +399,32 @@ struct FlowEditorView: View {
         }
     }
 
-    private func remove() {
+    private func reset() {
         guard let flow = saved else { return }
         busy = true
         Task {
             defer { busy = false }
             do {
-                if flow.builtIn {
-                    let shipped = try await connection.resetFlow(flow.id)
-                    saved = shipped
-                    draft = shipped
-                    notice = "Back to how Quai ships it."
-                } else {
-                    try await connection.removeFlow(flow.id)
-                    dismiss()
-                }
+                let shipped = try await connection.resetFlow(flow.id)
+                saved = shipped
+                draft = shipped
+                notice = "Back to how Quai ships it."
                 status = nil
+            } catch {
+                status = error.message(replacing: status)
+            }
+        }
+    }
+
+    private func delete() {
+        guard let flow = saved else { return }
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                try await connection.removeFlow(flow.id)
+                status = nil
+                dismiss()
             } catch {
                 status = error.message(replacing: status)
             }

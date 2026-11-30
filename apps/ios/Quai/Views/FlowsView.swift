@@ -1,39 +1,53 @@
 import SwiftUI
 
-/// Settings → Flows: the Live Activities this iPhone shows, each opening its own settings and its
-/// editor; a new flow starts from the built-in one of its kind.
+/// Settings → Flows: this iPhone's own flows, the Live Activities it shows, each opening its
+/// editor; a new flow starts from one of its kind, and a built-in flow deleted comes back as Quai
+/// ships it. Another iPhone has its own.
 struct FlowsView: View {
     @Environment(Connection.self) private var connection
-    /// The flows in full, for the bases a new flow starts from.
-    @State private var all: [Flow] = []
     @State private var newFlow: Flow?
+    @State private var status: String?
+
+    private var all: [Flow] {
+        connection.flows?.map(\.flow) ?? []
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("The Live Activities this iPhone shows.")
+                Text("The Live Activities this iPhone shows, its own: another iPhone has its own flows.")
                     .font(QuaiFont.subheadline)
                     .foregroundStyle(Palette.secondaryText)
                     .padding(.horizontal, 4)
                 if let flows = connection.flows {
-                    GroupedSection {
-                        ForEach(flows, id: \.id) { flow in
-                            NavigationLink {
-                                FlowSettingsView(flow: flow)
-                            } label: {
-                                ListRow(
-                                    title: flow.name,
-                                    systemImage: flow.icon,
-                                    iconColor: Color(hex: flow.color),
-                                    value: SettingsView.state(of: flow, connection.flowPreference(flow.id)),
-                                    chevron: true
-                                )
+                    if flows.isEmpty {
+                        Text("No flow: this iPhone shows no Live Activity. Add one with +.")
+                            .font(QuaiFont.subheadline)
+                            .foregroundStyle(Palette.secondaryText)
+                            .padding(.horizontal, 4)
+                    } else {
+                        GroupedSection {
+                            ForEach(flows, id: \.id) { flow in
+                                NavigationLink {
+                                    FlowEditorView(start: .existing(flow.id))
+                                } label: {
+                                    ListRow(
+                                        title: flow.name,
+                                        systemImage: flow.icon,
+                                        iconColor: Color(hex: flow.color),
+                                        value: SettingsView.state(of: flow),
+                                        chevron: true
+                                    )
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
+                }
+                if let status {
+                    Text(status).font(QuaiFont.caption).foregroundStyle(Palette.toFix).padding(.horizontal, 8)
                 }
             }
             .padding(.horizontal, Metrics.gutter)
@@ -51,11 +65,21 @@ struct FlowsView: View {
                             newFlow = FlowEditing.newFlow(from: base, named: FlowEditing.newName(for: base.subject))
                         }
                     }
+                    let deleted = FlowEditing.deletedBuiltIns(in: all)
+                    if !deleted.isEmpty {
+                        Section("As Quai ships it") {
+                            ForEach(deleted, id: \.id) { builtIn in
+                                Button(FlowEditing.subjectLabel(builtIn.subject), systemImage: "arrow.counterclockwise") {
+                                    addBack(builtIn.id)
+                                }
+                            }
+                        }
+                    }
                 } label: {
                     Image(systemName: "plus")
                 }
                 .accessibilityLabel("New flow")
-                .disabled(all.isEmpty)
+                .disabled(connection.flows == nil)
             }
         }
         .navigationDestination(item: $newFlow) { flow in
@@ -63,9 +87,18 @@ struct FlowsView: View {
         }
         // Again on coming back from a flow, to say what it changed there.
         .onAppear {
-            Task {
-                await connection.loadPreferences()
-                if let read = try? await connection.listAllFlows() { all = read }
+            Task { await connection.loadPreferences() }
+        }
+    }
+
+    /// A built-in flow this iPhone deleted, back as Quai ships it; the list follows.
+    private func addBack(_ id: String) {
+        Task {
+            do {
+                _ = try await connection.resetFlow(id)
+                status = nil
+            } catch {
+                status = error.message(replacing: status)
             }
         }
     }

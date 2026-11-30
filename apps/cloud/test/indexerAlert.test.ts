@@ -33,7 +33,7 @@ const anIphone = (arrHealth: { enabled: boolean; level: "warning" | "error" } = 
     const { code } = yield* devices.createPairingCode
     const paired = yield* devices.pair({ code, name: "Mathieu", apnsEnvironment: "development" })
     if (paired._tag === "None") return yield* Effect.die("pairing failed")
-    yield* devices.setPreferences(paired.value.deviceId, { flows: {}, alerts: { ...defaultAlertSettings, arrHealth } })
+    yield* devices.setPreferences(paired.value.deviceId, { alerts: { ...defaultAlertSettings, arrHealth } })
     yield* (yield* Hub).sync
     return paired.value.deviceId
   })
@@ -488,7 +488,6 @@ describe("indexer alerts, watched", () => {
       const devices = yield* Devices
       for (const device of yield* devices.list) {
         yield* devices.setPreferences(device.id, {
-          flows: {},
           alerts: { ...defaultAlertSettings, arrHealth: { enabled: false, level: "error" } }
         })
       }

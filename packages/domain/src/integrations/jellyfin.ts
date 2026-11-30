@@ -81,9 +81,9 @@ const recentFirst = (result: typeof DevicesResult.Type): ReadonlyArray<JellyfinD
 }
 
 /**
- * What a playback flow offers an iPhone to choose from: its filter's devices when it has some (in
- * its order, known to Jellyfin or not), else every device Jellyfin knows, most recently used first.
- * Nothing for another flow, or when there is nothing to list (Jellyfin unread).
+ * What a playback flow offers its iPhone to choose from: its filter's devices first (in its order,
+ * known to Jellyfin or not), then every other device Jellyfin knows, most recently used first.
+ * Nothing for another flow, or when there is nothing to list (Jellyfin unread, no filter).
  */
 export const followedDevices = (
   flow: Flow,
@@ -93,8 +93,16 @@ export const followedDevices = (
   const filter = flow.filter.devices ?? []
   const devices = Option.map(known, recentFirst)
   if (filter.length === 0) return Option.match(devices, { onNone: () => ({}), onSome: (all) => ({ devices: all }) })
-  const byName = new Map(Option.getOrElse(devices, () => []).map((device) => [device.name, device]))
-  return { devices: filter.map((name) => byName.get(name) ?? { name }) }
+  // Those it follows first, even one Jellyfin no longer lists; then the others, to add.
+  const all = Option.getOrElse(devices, () => [])
+  const byName = new Map(all.map((device) => [device.name, device]))
+  const followed = new Set(filter)
+  return {
+    devices: [
+      ...filter.map((name) => byName.get(name) ?? { name }),
+      ...all.filter((device) => !followed.has(device.name))
+    ]
+  }
 }
 
 const Session = Schema.Struct({

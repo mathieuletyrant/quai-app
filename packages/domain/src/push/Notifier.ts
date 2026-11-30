@@ -2,13 +2,21 @@ import type { DeviceId, Flow } from "@quai/api"
 import { Clock, Context, Effect, Layer } from "effect"
 import { type Activity, parseActivityKey, type Push } from "../flows/Engine.ts"
 import { FlowStore } from "../flows/FlowStore.ts"
-import { type Delivery, deliveryFor, lastStepDone, notifiesReady, preferenceFor } from "../flows/Targeting.ts"
+import { ownerOf, ownId, runningFlow } from "../flows/Owned.ts"
+import { type Delivery, deliveryFor, lastStepDone, notifiesReady } from "../flows/Targeting.ts"
 import { isTestSubject } from "../flows/TestScript.ts"
 import { Devices, type PushTarget } from "../home/Devices.ts"
 import { Journal } from "../journal/Journal.ts"
 import { Apns } from "./Apns.ts"
 import { apnsBody } from "./ApnsPayload.ts"
 import { sendPlain } from "./PlainNotification.ts"
+
+/**
+ * Whether a push reaches an iPhone: its flow's iPhone only. An activity of no iPhone's reaches only
+ * an iPhone that shows it from before (holds its activity token): it never starts one.
+ */
+const reaches = (owner: string | null, target: PushTarget) =>
+  owner === null ? target.activityToken !== null : target.deviceId === owner
 
 const iphones = (count: number) => `${count} iPhone${count === 1 ? "" : "s"}`
 
@@ -96,11 +104,11 @@ export const activityNote = (
     text: what.text + reach(reached),
     subject: activity.subjectKey,
     title: activity.title,
-    flowId: flow.id
+    flowId: ownId(flow)
   }
 }
 
-/** Sends the engine's pushes to the paired iPhones, each according to its own preferences. */
+/** Sends the engine's pushes, each to the iPhone whose flow made it, and to no other. */
 export class Notifier extends Context.Service<Notifier, {
   readonly send: (pushes: ReadonlyArray<Push>) => Effect.Effect<void>
   /** Sends to one iPhone only, or every iPhone with `null` (test buttons). */
@@ -169,7 +177,7 @@ export class Notifier extends Context.Service<Notifier, {
                 }`,
                 subject: push.activity.subjectKey,
                 title: push.activity.title,
-                flowId: flow.id,
+                flowId: ownId(flow),
                 deviceName: target.name
               })
               if (error.tokenGone) yield* devices.dropToken(delivery.token)
@@ -191,7 +199,7 @@ export class Notifier extends Context.Service<Notifier, {
             }], {
               title: push.activity.title,
               body: flow.steps[push.activity.stepIndex]?.label ?? "Ready",
-              thread: `ready.${flow.id}`
+              thread: `ready.${ownId(flow)}`
             }),
             "notified" as const
           )
@@ -216,7 +224,6 @@ export class Notifier extends Context.Service<Notifier, {
           const now = sending.now
           const isShown = shown.has(key(target.deviceId, push.activity.key)) || target.activityToken !== null
           const facts = {
-            preferences: target.preferences,
             pushToStartToken: target.pushToStartToken,
             activityToken: target.activityToken,
             shown: isShown,
@@ -239,15 +246,17 @@ export class Notifier extends Context.Service<Notifier, {
 
       const one = (push: Push, sending: Sending) =>
         Effect.gen(function*() {
-          const flow = (yield* flowStore.all).find((candidate) => candidate.id === push.activity.flowId)
+          // An activity of no iPhone's still has its flow: its end closes a Live Activity from before.
+          const flow = runningFlow(yield* flowStore.all, push.activity.flowId)
           if (flow === undefined) return
           if (!(yield* apns.configured)) {
             if (sending.journaled) yield* logged(push, flow, { pushed: 0, configured: false })
             return
           }
           const now = yield* Clock.currentTimeMillis
+          const owner = ownerOf(push.activity.flowId)
           const targets = (yield* devices.targets(push.activity.key)).filter((target) =>
-            sending.only === null || target.deviceId === sending.only
+            reaches(owner?.deviceId ?? null, target) && (sending.only === null || target.deviceId === sending.only)
           )
           const outcomes = yield* Effect.forEach(
             targets,
@@ -273,7 +282,7 @@ export class Notifier extends Context.Service<Notifier, {
           const target = (yield* devices.targets(activityKey)).find((each) => each.deviceId === deviceId)
           if (target === undefined || target.activityToken === null) return
           const now = yield* Clock.currentTimeMillis
-          const content = lastStepDone(flow, preferenceFor(target.preferences, flow.id))
+          const content = lastStepDone(flow)
           const ended = yield* apns.send({
             environment: target.apnsEnvironment,
             deviceToken: target.activityToken,
@@ -288,7 +297,7 @@ export class Notifier extends Context.Service<Notifier, {
               ended ? "ended" : "could not be ended"
             } on ${target.name}, its token came late`,
             subject: parsed.subjectKey,
-            flowId: flow.id,
+            flowId: ownId(flow),
             deviceName: target.name
           })
         }).pipe(Effect.catchTag("HomeOffline", (error) => Effect.logDebug(`catch-up skipped: ${error.message}`)))

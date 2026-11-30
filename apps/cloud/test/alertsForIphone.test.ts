@@ -62,12 +62,12 @@ describe("an iPhone's settings", () => {
 
   it("its own once it saved them", () => {
     const own = with_({ serviceDown: { enabled: true, afterMinutes: 30 } })
-    expect(alertSettingsOf({ flows: {}, alerts: own, mutedAlerts: ["serviceDown"] }, home)).toEqual(own)
+    expect(alertSettingsOf({ alerts: own, mutedAlerts: ["serviceDown"] }, home)).toEqual(own)
   })
 
   it("before: the home's, with the kinds it muted off; a kind no longer an alert's is ignored", () => {
-    expect(alertSettingsOf({ flows: {} }, home)).toEqual(home)
-    const muted = alertSettingsOf({ flows: {}, mutedAlerts: ["diskLow", "plannedDeletion", "deletionPlanned"] }, home)
+    expect(alertSettingsOf({}, home)).toEqual(home)
+    const muted = alertSettingsOf({ mutedAlerts: ["diskLow", "plannedDeletion", "deletionPlanned"] }, home)
     expect(muted).toEqual({ ...home, diskLow: { enabled: false, belowPercent: 7 } })
   })
 })

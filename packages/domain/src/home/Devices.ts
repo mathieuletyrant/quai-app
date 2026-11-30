@@ -57,7 +57,6 @@ export interface PushTarget {
   readonly notificationToken: string | null
   /** A Focus with Quai's filter is on: no new download Live Activity, a notification once ready. */
   readonly quiet: boolean
-  readonly preferences: DevicePreferences
   /** Where the activity was when this iPhone's user swiped it away, if they did. */
   readonly dismissed: Dismissed | null
 }
@@ -68,7 +67,7 @@ export interface Dismissed {
   readonly paused: boolean | null
 }
 
-export const defaultPreferences: DevicePreferences = { flows: {} }
+export const defaultPreferences: DevicePreferences = {}
 
 /** Where a push for one activity goes: one row per iPhone that can receive it. */
 export interface Recipient {
@@ -218,7 +217,7 @@ export class Devices extends Context.Service<Devices, {
     id: DeviceId,
     preferences: DevicePreferences
   ) => Effect.Effect<DevicePreferences, HomeOffline>
-  /** Every iPhone, with its tokens for this activity and its preferences. */
+  /** Every iPhone, with its tokens for this activity (the notifier keeps the one whose flow it is). */
   readonly targets: (activityKey: string) => Effect.Effect<ReadonlyArray<PushTarget>, HomeOffline>
   /**
    * The iPhone reports the activities still on its screen: the others were swiped away, so their
@@ -418,7 +417,6 @@ export class Devices extends Context.Service<Devices, {
               activityToken: device.activityTokens[activityKey] ?? null,
               notificationToken: device.notificationToken ?? null,
               quiet: device.quiet === true,
-              preferences: device.preferences,
               dismissed: device.dismissed[activityKey] ?? null
             }))),
 

@@ -1,38 +1,22 @@
 import {
   type ActivityAttributes,
   type ActivityContent,
-  type DevicePreferences,
   type Flow,
-  type FlowPreference,
   type FlowStep,
   type StepShow,
   stepShows
 } from "@quai/api"
 import type { Activity, Push } from "./Engine.ts"
 import type { Values } from "./Events.ts"
+import { ownId } from "./Owned.ts"
 
-export const preferenceFor = (preferences: DevicePreferences, flowId: string): FlowPreference =>
-  preferences.flows[flowId] ?? { enabled: true, hiddenSteps: [] }
-
-/**
- * Whether this iPhone shows an activity of a flow: the flow is on there and, for a playback, it
- * follows the Jellyfin device it plays on.
- */
-export const showsActivity = (preference: FlowPreference, activity: Activity): boolean =>
-  preference.enabled &&
-  (preference.devices === undefined || activity.device === undefined || preference.devices.includes(activity.device))
-
-/** The steps this iPhone shows for a flow, in order. The last one always: it ends the activity. */
-export const visibleSteps = (flow: Flow, preference: FlowPreference) =>
-  flow.steps.filter((step, index) => index === flow.steps.length - 1 || !preference.hiddenSteps.includes(step.id))
-
-export const attributesFor = (flow: Flow, activity: Activity, preference: FlowPreference): ActivityAttributes => ({
+export const attributesFor = (flow: Flow, activity: Activity): ActivityAttributes => ({
   key: activity.key,
-  flowId: flow.id,
+  flowId: ownId(flow),
   title: activity.title,
   color: flow.color,
   icon: flow.icon,
-  steps: visibleSteps(flow, preference).map((step) => ({
+  steps: flow.steps.map((step) => ({
     id: step.id,
     label: step.label,
     icon: step.icon,
@@ -74,16 +58,14 @@ const listContent = (show: StepShow, values: Values) => ({
   ...(show.list && values.total !== undefined ? { total: values.total } : {})
 })
 
-/** What the iPhone draws now: only the values the current step shows. Null when the step is hidden. */
-export const contentFor = (flow: Flow, activity: Activity, preference: FlowPreference): ActivityContent | null => {
+/** What the iPhone draws now: only the values the current step shows. Null when the flow has no such step. */
+export const contentFor = (flow: Flow, activity: Activity): ActivityContent | null => {
   const step = flow.steps[activity.stepIndex]
   if (step === undefined) return null
-  const index = visibleSteps(flow, preference).indexOf(step)
-  if (index < 0) return null
   const values = activity.values
   const show = showableFor(flow, step)
   return {
-    step: index,
+    step: activity.stepIndex,
     tone: activity.endedAt !== null ? "done" : activity.tone,
     ...downloadContent(show, values),
     ...timelineContent(show, values),
@@ -111,9 +93,8 @@ interface Dismissed {
   readonly paused: boolean | null
 }
 
-/** One iPhone, as a push reaches it. */
+/** The iPhone whose flow it is, as a push reaches it. */
 interface Target {
-  readonly preferences: DevicePreferences
   readonly pushToStartToken: string | null
   readonly activityToken: string | null
   readonly shown: boolean
@@ -148,36 +129,27 @@ const endDelivery = (target: Target, content: ActivityContent, dismissAt: number
     ? none
     : { _tag: "End", token: target.activityToken, content, dismissAt }
 
-/** An ended activity on a step this iPhone hides shows as its last shown step, done. */
-export const lastStepDone = (flow: Flow, preference: FlowPreference): ActivityContent => ({
-  step: visibleSteps(flow, preference).length - 1,
-  tone: "done"
-})
+/** An activity ended on a step its flow no longer has (edited meanwhile) shows as its last step, done. */
+export const lastStepDone = (flow: Flow): ActivityContent => ({ step: flow.steps.length - 1, tone: "done" })
 
 /**
- * Decides, for one iPhone, what an engine push becomes: nothing for a hidden step, a flow it
- * turned off or a Jellyfin device it doesn't follow, a start at its first shown step, updates while shown, the end with the flow's linger.
+ * Decides what an engine push becomes on the iPhone whose flow it is: a start, updates while
+ * shown, the end with the flow's linger; nothing while it stays swiped away, or quiet for a start.
  */
 export const deliveryFor = (push: Push, flow: Flow, target: Target, now: number): Delivery => {
-  const preference = preferenceFor(target.preferences, flow.id)
-  // One it stopped following (a device unchecked, the flow turned off) still ends where it shows,
-  // at once: nothing to linger for.
-  if (!showsActivity(preference, push.activity)) {
-    return push._tag === "End" ? endDelivery(target, lastStepDone(flow, preference), now) : none
-  }
-  const content = contentFor(flow, push.activity, preference)
+  const content = contentFor(flow, push.activity)
   const dismissed = target.dismissed ?? null
   const startToken = startsQuietly(flow, target) ? null : target.pushToStartToken
   if (dismissed !== null) {
     if (staysSwipedAway(push, dismissed)) return none
-    return startDelivery(startToken, attributesFor(flow, push.activity, preference), content)
+    return startDelivery(startToken, attributesFor(flow, push.activity), content)
   }
   if (push._tag === "End") {
-    return endDelivery(target, content ?? lastStepDone(flow, preference), now + flow.lingerMinutes * 60_000)
+    return endDelivery(target, content ?? lastStepDone(flow), now + flow.lingerMinutes * 60_000)
   }
   if (content === null) return none
   if (target.shown) return updateDelivery(target.activityToken, content)
-  return startDelivery(startToken, attributesFor(flow, push.activity, preference), content)
+  return startDelivery(startToken, attributesFor(flow, push.activity), content)
 }
 
 /**
@@ -193,4 +165,4 @@ const startsQuietly = (flow: Flow, target: Target) => target.quiet === true && f
 export const notifiesReady = (push: Push, flow: Flow, target: Target, delivery: Delivery): boolean =>
   push._tag === "End" && delivery._tag === "None" && flow.subject === "media" &&
   push.activity.tone === "done" && push.activity.stepIndex === flow.steps.length - 1 &&
-  (target.dismissed ?? null) === null && showsActivity(preferenceFor(target.preferences, flow.id), push.activity)
+  (target.dismissed ?? null) === null

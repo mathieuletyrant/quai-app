@@ -3,6 +3,46 @@ import Foundation
 typealias Flow = Components.Schemas.Flow
 typealias FlowStep = Components.Schemas.FlowStep
 
+extension Components.Schemas.IphoneFlow {
+    /// The flow itself, as the editor changes and saves it; `devices` stays with the list.
+    var flow: Flow {
+        Flow(
+            id: id,
+            name: name,
+            builtIn: builtIn,
+            enabled: enabled,
+            color: color,
+            icon: icon,
+            subject: subject,
+            filter: filter,
+            steps: steps,
+            endOn: endOn,
+            lingerMinutes: lingerMinutes,
+            stalledAfterMinutes: stalledAfterMinutes,
+            expireAfterMinutes: expireAfterMinutes
+        )
+    }
+}
+
+extension Components.Schemas.FlowFilter {
+    /// Whether a playback flow follows a Jellyfin device: every one while it names none.
+    func follows(_ device: String) -> Bool {
+        guard let devices, !devices.isEmpty else { return true }
+        return devices.contains(device)
+    }
+
+    /// One device checked or unchecked among those offered. Back to every device once all are
+    /// checked, so a device Jellyfin sees later is followed too; none checked is every device too,
+    /// as Quai reads it (the editor keeps the last one on).
+    func following(_ device: String, _ followed: Bool, among offered: [String]) -> Self {
+        var chosen = Set(offered.filter(follows))
+        if followed { chosen.insert(device) } else { chosen.remove(device) }
+        var next = self
+        next.devices = chosen.isEmpty || chosen.isSuperset(of: offered) ? nil : offered.filter(chosen.contains)
+        return next
+    }
+}
+
 /// The events and buttons a flow is built from, as Quai Home lists them.
 struct FlowCatalog: Sendable {
     let events: [Components.Schemas.CatalogEvent]
@@ -133,11 +173,30 @@ enum FlowEditing {
         return flow
     }
 
-    /// The flows a new one can start from: the built-in one of each kind.
+    /// The flows a new one can start from: the built-in one of each kind, else the first of that
+    /// kind this iPhone has (it may have deleted the built-in one).
     static func bases(in flows: [Flow]) -> [Flow] {
         Components.Schemas.FlowSubject.allCases.compactMap { subject in
-            flows.first { $0.builtIn && $0.subject == subject }
+            flows.first { $0.builtIn && $0.subject == subject } ?? flows.first { $0.subject == subject }
         }
+    }
+
+    /// A flow Quai ships (`builtInFlows`): one this iPhone deleted comes back by its reset.
+    struct BuiltIn: Hashable, Sendable {
+        let subject: Components.Schemas.FlowSubject
+        let id: String
+    }
+
+    static let builtIns = [
+        BuiltIn(subject: .media, id: "download"),
+        BuiltIn(subject: .playback, id: "playback"),
+        BuiltIn(subject: .request, id: "request"),
+        BuiltIn(subject: .day, id: "today"),
+    ]
+
+    /// The built-in flows this iPhone deleted, to add back as Quai ships them.
+    static func deletedBuiltIns(in flows: [Flow]) -> [BuiltIn] {
+        builtIns.filter { builtIn in !flows.contains { $0.id == builtIn.id } }
     }
 
     /// "My downloads": a new flow's name, before its user gives it one.

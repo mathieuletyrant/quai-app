@@ -137,8 +137,8 @@ own clock: Quai Cloud, which carries the requests, can't make one or play one ag
 that fails is `InvalidSignature`, with what to do, never `Unauthorized`: the iPhone is still
 paired.
 
-**iPhone preferences** (`DevicePreferences`). What one iPhone chooses for itself, in the app: which
-flows and steps it shows, the Jellyfin devices it follows, the alerts it mutes, its requester.
+**iPhone preferences** (`DevicePreferences`). What one iPhone chooses for itself, in the app: the
+alerts it mutes, its Home tiles, its requester. Its flows are its own, not preferences.
 
 **Home tiles** (`homeTiles`). The tiles of the app's Home tab (Upcoming, Recently added and Wanted
 side by side, Storage, Services), in the order an iPhone chose, without the ones it hid. Part of its
@@ -152,17 +152,18 @@ Alerts). A count at zero isn't shown; with nothing to count, there's no row.
 _Avoid_: badges, notifications
 
 **Jellyfin device** (`JellyfinDevice`). A TV, a player, a browser Jellyfin plays on, by the name
-Jellyfin gives it. A playback flow's filter lists the ones it follows for every iPhone; an iPhone's
-preferences, the ones it follows itself. Never an iPhone of Quai's.
+Jellyfin gives it. A playback flow's filter lists the ones it follows. Never an iPhone of Quai's.
 
 **Requester** (`seerrUserId`). The Seerr user an iPhone requests titles as; Seerr's admin (the
 owner of Quai Home's key) when it chose none.
 
 ## Flows and Live Activities
 
-**Flow** (`Flow`). The description of one kind of Live Activity: its subject and filter, its steps,
-and when it ends. Built-in flows (Download, Jellyfin playback, Requests, Today's releases) can be edited and
-reset; custom flows are made from the same pieces.
+**Flow** (`Flow`, `IphoneFlow`). The description of one kind of Live Activity: its subject and
+filter, its steps, and when it ends. Each paired iPhone's own: it starts with its copies of the
+built-in flows (Download, Jellyfin playback, Requests, Today's releases), edits, deletes and resets
+them, makes its own from the same pieces, and its activities go to it alone. The engine runs every
+iPhone's flows, each by its owned id (`<deviceId>:<flowId>`).
 _Avoid_: automation, rule, workflow
 
 **Subject** (`FlowSubject`). What one activity follows: a title's download (*media*), a Jellyfin
@@ -181,11 +182,11 @@ Decline), run by the service through Quai Home. Not a fix's buttons.
 _Avoid_: intent, command
 
 **Activity** (`Activity`, `RunningActivity`). One run of a flow for one subject, kept by the Cloud:
-its step, its values, its tone (*active*, *stalled*, *done*). At most one per flow and subject.
+its step, its values, its tone (*active*, *stalled*, *done*). At most one per flow and subject,
+so one per iPhone whose flow follows it.
 
-**Live Activity**. An activity as one iPhone shows it, on the Lock Screen and in the Dynamic
-Island, kept up to date by pushes. One activity can be several Live Activities, one per iPhone, each
-with only the steps that iPhone shows.
+**Live Activity**. An activity as its iPhone shows it, on the Lock Screen and in the Dynamic
+Island, kept up to date by pushes.
 
 **Activity token** (`activityTokens`, `catchUp`). The push token of one Live Activity on one iPhone,
 which the app reports once iOS gives it. Until then the activity's updates and end can't reach that

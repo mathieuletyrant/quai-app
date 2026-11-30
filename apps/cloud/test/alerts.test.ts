@@ -38,7 +38,7 @@ const pairIphone = (name: string, notificationToken: string | null = null, alert
     if (paired._tag === "None") return yield* Effect.die("pairing failed")
     const id = paired.value.deviceId as DeviceId
     if (notificationToken !== null) yield* devices.update(id, { notificationToken })
-    if (alerts !== undefined) yield* devices.setPreferences(id, { flows: {}, alerts })
+    if (alerts !== undefined) yield* devices.setPreferences(id, { alerts })
     return id
   })
 const tera = 1e12
@@ -213,7 +213,7 @@ describe("alerts", () => {
       )
       yield* documents.put(key, {
         ...stored,
-        preferences: { flows: {}, mutedAlerts: ["deletionPlanned", "plannedDeletion", "diskLow"] }
+        preferences: { mutedAlerts: ["deletionPlanned", "plannedDeletion", "diskLow"] }
       })
       // Muted before alerts were per iPhone: off in its settings; a kind no longer an alert's, ignored.
       const settings = yield* alerts.settingsOf(iphone)

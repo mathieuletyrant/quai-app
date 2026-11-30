@@ -71,7 +71,7 @@ describe("an iPhone paired with a device key", () => {
     Effect.gen(function*() {
       const { api, withKey } = yield* paired
       const iPhone = yield* iPhoneApi(withKey.token, { privateKey: key.privateKey })
-      expect(yield* iPhone.devices.preferences()).toHaveProperty("flows")
+      expect(yield* iPhone.devices.preferences()).toHaveProperty("alerts")
       yield* iPhone.devices.update({ payload: { name: "Renamed", timeZone: "Europe/Paris" } })
       expect(yield* iPhone.devices.activities()).toEqual([])
       const devices = yield* api.console.devices()
@@ -95,7 +95,7 @@ describe("an iPhone paired with a device key", () => {
     Effect.gen(function*() {
       const { withKey } = yield* paired
       const iPhone = yield* iPhoneApi(withKey.token, { privateKey: key.privateKey, nonce: "once" })
-      expect(yield* iPhone.devices.preferences()).toHaveProperty("flows")
+      expect(yield* iPhone.devices.preferences()).toHaveProperty("alerts")
       expect(yield* Effect.flip(iPhone.devices.preferences())).toMatchObject(refused("replayed"))
     }).pipe(Effect.provide(TestApp)))
 
@@ -127,7 +127,7 @@ describe("an iPhone paired with a device key", () => {
       // Not Unauthorized, which the app reads as "this iPhone was removed".
       expect(answer._tag).not.toBe("Unauthorized")
       const onTime = yield* iPhoneApi(withKey.token, { privateKey: key.privateKey })
-      expect(yield* onTime.devices.preferences()).toHaveProperty("flows")
+      expect(yield* onTime.devices.preferences()).toHaveProperty("alerts")
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a wrong token is Unauthorized whatever it signs", () =>
@@ -143,7 +143,7 @@ describe("an iPhone paired without a device key", () => {
     Effect.gen(function*() {
       const { without } = yield* paired
       const iPhone = yield* iPhoneApi(without.token)
-      expect(yield* iPhone.devices.preferences()).toHaveProperty("flows")
+      expect(yield* iPhone.devices.preferences()).toHaveProperty("alerts")
       yield* iPhone.devices.update({ payload: { name: "Still here" } })
     }).pipe(Effect.provide(TestApp)))
 

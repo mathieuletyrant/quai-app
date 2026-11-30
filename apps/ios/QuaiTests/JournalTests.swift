@@ -78,7 +78,6 @@ struct NotificationRowsTests {
     @Test func countsWhatIsOnPerPage() {
         let home = ["radarr", "reclaimerr", "cleanuparr"]
         let preferences = Components.Schemas.DevicePreferences(
-            flows: .init(additionalProperties: [:]),
             alerts: Components.Schemas.AlertSettings.standard.turning(.diskLow, on: false),
             gone: [.stuckRemoval]
         )

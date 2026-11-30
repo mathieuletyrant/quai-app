@@ -31,16 +31,11 @@ struct SettingsView: View {
         return names.isEmpty ? "None" : names.joined(separator: ", ")
     }
 
-    /// A flow's row: "On", "Off", "Off for everyone", or how many Jellyfin devices it follows.
-    static func state(of flow: Components.Schemas.FlowSummary, _ preference: Components.Schemas.FlowPreference) -> String {
-        if !flow.enabled { return "Off for everyone" }
-        if !preference.enabled { return "Off" }
-        guard flow.subject == .playback, let devices = preference.devices else { return "On" }
-        switch devices.count {
-        case 0: return "No device"
-        case 1: return "1 device"
-        default: return "\(devices.count) devices"
-        }
+    /// A flow's row: "On", "Off", or how many Jellyfin devices a playback flow follows.
+    static func state(of flow: Components.Schemas.IphoneFlow) -> String {
+        if !flow.enabled { return "Off" }
+        guard flow.subject == .playback, let devices = flow.filter.devices, !devices.isEmpty else { return "On" }
+        return devices.count == 1 ? "1 device" : "\(devices.count) devices"
     }
 
     /// "3 on", "Off": a row's summary of what is on behind it.
@@ -48,9 +43,9 @@ struct SettingsView: View {
         count == 0 ? "Off" : "\(count) on"
     }
 
-    /// A flow this iPhone shows: on for everyone and here.
-    nonisolated static func isOn(_ flow: Components.Schemas.FlowSummary, _ preference: Components.Schemas.FlowPreference) -> Bool {
-        flow.enabled && preference.enabled
+    /// A flow this iPhone shows: one of its own, turned on.
+    nonisolated static func isOn(_ flow: Components.Schemas.IphoneFlow) -> Bool {
+        flow.enabled
     }
 
     /// Nil until the preferences are read: the row then shows no value rather than a wrong one.
@@ -105,7 +100,7 @@ struct SettingsView: View {
                                     title: "Flows",
                                     systemImage: "bolt.horizontal.fill",
                                     iconColor: Palette.downloads,
-                                    value: Self.onSummary(flows.filter { Self.isOn($0, connection.flowPreference($0.id)) }.count),
+                                    value: Self.onSummary(flows.filter(Self.isOn).count),
                                     chevron: true
                                 )
                             }

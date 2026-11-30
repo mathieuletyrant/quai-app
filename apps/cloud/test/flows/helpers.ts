@@ -23,14 +23,17 @@ export const ev = {
   available: (subject: Subject = dune): FlowEvent => ({ type: "media.available", subject })
 }
 
-/** A FlowStore that serves fixed flows, for engine tests without a home. */
+/** A FlowStore that serves fixed flows, for engine tests without a home: they are run as given. */
 export const fixedFlows = (flows: ReadonlyArray<Flow> = builtInFlows) =>
   Layer.succeed(FlowStore, {
     all: Effect.succeed(flows),
-    get: (id) => Effect.succeed(Option.fromNullishOr(flows.find((flow) => flow.id === id))),
-    save: (flow) => Effect.succeed(flow),
+    of: () => Effect.succeed(flows),
+    save: (_deviceId, flow) => Effect.succeed(flow),
     remove: () => Effect.succeed(false),
-    reset: () => Effect.succeed(Option.none())
+    reset: () => Effect.succeed(Option.none()),
+    forget: () => Effect.void,
+    newcomers: Effect.succeed(new Set<string>()),
+    tookOver: () => Effect.void
   })
 
 /** The engine on fixed flows, its state in in-memory home documents. */
