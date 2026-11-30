@@ -86,6 +86,9 @@ describe("each iPhone's flows", () => {
       const download = builtInFlows.find((flow) => flow.id === "download")!
       const anime = yield* store.save(mathieu, { ...download, id: "anime", name: "Anime", builtIn: true })
       expect(anime.builtIn).toBe(false)
+      // A built-in flow changed stays built in, whatever the app sends: reset brings it back.
+      const changed = yield* store.save(mathieu, { ...download, name: "Downloads", builtIn: false })
+      expect(changed.builtIn).toBe(true)
       expect(ids(yield* store.of(julie))).not.toContain("anime")
       expect(yield* store.remove(julie, "anime")).toBe(false)
       expect(Option.isNone(yield* store.reset(julie, "anime"))).toBe(true)
