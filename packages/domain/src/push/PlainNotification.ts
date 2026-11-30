@@ -9,6 +9,8 @@ export interface Plain {
   readonly body?: string | undefined
   /** iOS groups the notifications of one thread: `diskLow`, `gone.plannedDeletion`. */
   readonly thread: string
+  /** What the app opens when it's tapped: `fixes`, the To fix list. None: the app as it was. */
+  readonly open?: "fixes" | undefined
 }
 
 /** The APNs request of a plain notification to one recipient. */
@@ -24,7 +26,8 @@ const plainRequest = (recipient: AlertRecipient, notification: Plain): ApnsReque
         : { title: notification.title, body: notification.body },
       sound: "default",
       "thread-id": notification.thread
-    }
+    },
+    ...(notification.open === undefined ? {} : { open: notification.open })
   }
 })
 

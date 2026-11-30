@@ -28,6 +28,24 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .list, .sound]
     }
+
+    /// A notification tapped: one that names a screen (`open`) opens it.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let open = response.notification.request.content.userInfo["open"] as? String
+        await MainActor.run { NotificationTaps.shared.didTap(open: open) }
+    }
+}
+
+/// What a tapped notification opens. `opensFixes`: the To fix list, over the Home (a fix notified).
+@MainActor @Observable
+final class NotificationTaps {
+    static let shared = NotificationTaps()
+
+    var opensFixes = false
+
+    func didTap(open: String?) {
+        if open == "fixes" { opensFixes = true }
+    }
 }
 
 @MainActor

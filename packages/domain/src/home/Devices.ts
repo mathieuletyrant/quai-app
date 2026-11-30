@@ -1,10 +1,12 @@
 import {
   type ApnsEnvironment,
   ApnsEnvironment as ApnsEnvironmentSchema,
-  currentAlertKind,
+  defaultNotifiedFixKinds,
   type DeviceId,
   type DevicePreferences,
   DevicePreferences as DevicePreferencesSchema,
+  type FixKind,
+  fixKinds,
   type GoneKind,
   goneKinds,
   type HomeOffline
@@ -131,6 +133,10 @@ const recipientOf = (device: DeviceDocument): Option.Option<AlertRecipient> =>
     })
 
 /** The iPhones that allowed notifications and want this one, as the pushes and the journal name them. */
+/** The fixes an iPhone wants notified when a new one appears: its choice, else the defaults. */
+export const notifiedFixKinds = (preferences: DevicePreferences): ReadonlyArray<FixKind> =>
+  preferences.fixes ?? defaultNotifiedFixKinds
+
 const notified = (
   devices: ReadonlyArray<DeviceDocument>,
   wants: (device: DeviceDocument) => boolean
@@ -149,18 +155,7 @@ export const pairingHash = (code: string) => sha256(normalizedCode(code))
 
 const decodeDeviceDocument = Schema.decodeUnknownOption(DeviceDocument)
 
-/** An iPhone stored with alerts muted under an older kind's name: read under the current one. */
-const withCurrentAlertKinds = (doc: unknown): unknown => {
-  if (typeof doc !== "object" || doc === null || !("preferences" in doc)) return doc
-  const preferences = doc.preferences
-  if (
-    typeof preferences !== "object" || preferences === null || !("mutedAlerts" in preferences) ||
-    !Array.isArray(preferences.mutedAlerts)
-  ) return doc
-  return { ...doc, preferences: { ...preferences, mutedAlerts: preferences.mutedAlerts.map(currentAlertKind) } }
-}
-
-const decodeDevice = (doc: unknown) => decodeDeviceDocument(withCurrentAlertKinds(doc))
+const decodeDevice = decodeDeviceDocument
 const decodePairing = Schema.decodeUnknownOption(PairingDocument)
 
 const toDevice = (device: DeviceDocument): Device => ({
@@ -246,6 +241,10 @@ export class Devices extends Context.Service<Devices, {
   readonly notificationRecipient: (id: DeviceId) => Effect.Effect<Option.Option<AlertRecipient>, HomeOffline>
   /** The kinds of gone at least one iPhone turned on: what is worth watching. */
   readonly goneWanted: Effect.Effect<ReadonlyArray<GoneKind>, HomeOffline>
+  /** The iPhones notified of a new fix of this kind: notifications allowed, the kind wanted. */
+  readonly fixRecipients: (kind: FixKind) => Effect.Effect<ReadonlyArray<AlertRecipient>, HomeOffline>
+  /** The kinds of fix at least one iPhone that can be notified wants: what is worth working out. */
+  readonly fixesWanted: Effect.Effect<ReadonlyArray<FixKind>, HomeOffline>
 }>()("quai/Devices") {
   /** The paired iPhones, as home documents. */
   static readonly layer = Layer.effect(
@@ -479,6 +478,22 @@ export class Devices extends Context.Service<Devices, {
           Effect.map(all, (devices) => notified(devices, (device) => (device.preferences.gone ?? []).includes(kind))),
 
         notificationRecipient: (id) => Effect.map(one(id), Option.flatMap(recipientOf)),
+
+        fixRecipients: (kind) =>
+          Effect.map(
+            all,
+            (devices) => notified(devices, (device) => notifiedFixKinds(device.preferences).includes(kind))
+          ),
+
+        fixesWanted: Effect.map(
+          all,
+          (devices) =>
+            fixKinds.filter((kind) =>
+              devices.some((device) =>
+                device.notificationToken !== undefined && notifiedFixKinds(device.preferences).includes(kind)
+              )
+            )
+        ),
 
         goneWanted: Effect.map(
           all,

@@ -48,6 +48,8 @@ import { series } from "./series.ts"
 export const hiddenPrefix = "fixes/"
 const ignoredKey = (id: string) => `fixes/snoozed/${id}`
 export const letGoKey = (id: string) => `fixes/dismissed/${id}`
+/** The fix a hidden document is about, from its key. */
+export const hiddenIdOf = (key: string): string | undefined => key.split("/")[2]
 
 /** Ignored for now: until a date, or (no `until`) until the problem goes away, a release grabbed. */
 const Hidden = Schema.Struct({ at: Schema.Number, until: Schema.optional(Schema.Number) })
@@ -210,7 +212,7 @@ export class Fixes extends Context.Service<Fixes, {
         const hiddenIds = new Set<string>()
         const stale: Array<string> = []
         for (const document of hidden) {
-          const id = document.key.split("/")[2] ?? ""
+          const id = hiddenIdOf(document.key) ?? ""
           const value = decodeHidden(document.value)
           const service = FixId.serviceOf(id)
           const expired = Option.isSome(value) && value.value.until !== undefined && value.value.until <= nowMs

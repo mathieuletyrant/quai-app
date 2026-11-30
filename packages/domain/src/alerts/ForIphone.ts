@@ -2,7 +2,6 @@ import {
   type AlertKind,
   alertKinds,
   type AlertSettings,
-  currentAlertKind,
   defaultAlertSettings,
   type DevicePreferences,
   diskBackAbovePoints
@@ -62,7 +61,7 @@ export const detailFor = (condition: Condition, settings: AlertSettings): string
  */
 export const alertSettingsOf = (preferences: DevicePreferences, home: AlertSettings): AlertSettings => {
   if (preferences.alerts !== undefined) return preferences.alerts
-  const muted = new Set((preferences.mutedAlerts ?? []).map((kind) => currentAlertKind(kind)))
+  const muted = new Set(preferences.mutedAlerts ?? [])
   return Object.fromEntries(
     alertKinds.map((kind) => [kind, muted.has(kind) ? { ...home[kind], enabled: false } : home[kind]])
   ) as unknown as AlertSettings
@@ -78,8 +77,7 @@ export const watchedSettings = (iphones: ReadonlyArray<AlertSettings>): AlertSet
   return {
     serviceDown: { ...defaultAlertSettings.serviceDown, enabled: any("serviceDown") },
     diskLow: { ...defaultAlertSettings.diskLow, enabled: any("diskLow") },
-    arrHealth: { ...defaultAlertSettings.arrHealth, enabled: any("arrHealth") },
-    plannedDeletion: { enabled: any("plannedDeletion") }
+    arrHealth: { ...defaultAlertSettings.arrHealth, enabled: any("arrHealth") }
   }
 }
 

@@ -1,16 +1,13 @@
 import { describe, expect, it } from "@effect/vitest"
 import { type AlertSettings, defaultAlertSettings, type DeviceId } from "@quai/api"
 import { Alerts, alertState, reconcile } from "@quai/domain/alerts/Alerts.ts"
-import { letGoKey } from "@quai/domain/fixes/Fixes.ts"
-import * as FixId from "@quai/domain/fixes/FixId.ts"
 import { deviceKey, Devices } from "@quai/domain/home/Devices.ts"
 import { HomeDocuments } from "@quai/domain/home/HomeLink.ts"
 import { IntegrationsLive } from "@quai/domain/integrations/All.ts"
 import { arrHealthState, HealthChecks } from "@quai/domain/integrations/arrHealth.ts"
 import { diskDetail, diskState, diskStates, mountsWatchId } from "@quai/domain/integrations/disk.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
-import { deletionsState, deletionsWatchId } from "@quai/domain/integrations/plannedDeletionAlert.ts"
-import { CandidatePage, reasonSummary } from "@quai/domain/integrations/reclaimerr.ts"
+import { reasonSummary } from "@quai/domain/integrations/reclaimerr.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Apns } from "@quai/domain/push/Apns.ts"
 import { Effect, Layer, Redacted, Schema } from "effect"
@@ -124,130 +121,6 @@ describe("alerts", () => {
     expect(reasonSummary("Low rated: Rating < 6.5 (5.9)")).toBe("Low rated · Rating: 5.9")
   })
 
-  it.effect("a planned deletion: one alert per title, again on its last day; protected, let go or not planned starts nothing", () =>
-    Effect.gen(function*() {
-      const { items } = yield* Schema.decodeUnknownEffect(CandidatePage)(fixture("reclaimerr/candidates.json"))
-      const fiveDaysBefore = Date.parse("2026-11-19T03:00:00Z")
-      const planned = deletionsState(items, undefined, new Set(), fiveDaysBefore).raised
-      // Soonest first. Cars 2 is eligible (its date passed: today); Up is scheduled; Coco is protected, Lost and Brave aren't deleting.
-      expect(planned.map((raised) => [raised.what, raised.title])).toEqual([
-        ["43:last-day", "Cars 2 will be moved today"],
-        ["42", "Up will be deleted in 5 days"]
-      ])
-      expect(planned[1]).toMatchObject({
-        detail: "Unwatched for a year · Last watched more than 365 days ago",
-        silentOver: true
-      })
-      const lastDay = deletionsState(items, undefined, new Set(), Date.parse("2026-11-23T05:00:00Z")).raised
-      expect(lastDay.map((raised) => [raised.what, raised.title])[1]).toEqual([
-        "42:last-day",
-        "Up will be deleted tomorrow"
-      ])
-      expect(deletionsState(items, undefined, new Set([42, 43]), fiveDaysBefore).raised).toEqual([])
-      // Reclaimerr's deletion task runs at 02:00: Up's delay ends on the 24th at 03:00, the run of the 25th takes it.
-      const daily = {
-        enabled: true,
-        schedule_type: "cron",
-        schedule_value: "0 2 * * *",
-        next_run_at: "2026-11-20T02:00:00Z"
-      }
-      expect(deletionsState(items, daily, new Set(), fiveDaysBefore).raised.map((raised) => raised.title)).toEqual([
-        "Cars 2 will be moved tomorrow",
-        "Up will be deleted in 6 days"
-      ])
-      expect(deletionsState(items, { ...daily, enabled: false }, new Set(), fiveDaysBefore).raised).toEqual([])
-    }))
-
-  it.effect("a planned deletion is notified when planned and on its last day; kept, it ends without a word", () =>
-    Effect.gen(function*() {
-      const apple = yield* fakeApns
-      const apns = yield* makeApns({
-        keyPem: Redacted.make(keyPem),
-        keyId: "KEY123",
-        teamId: "TEAM456",
-        topic: "com.mathieuletyrant.quai"
-      }, { development: apple.url, production: apple.url })
-      yield* Effect.gen(function*() {
-        const home = yield* makeFakeHome({ services: ["radarr", "reclaimerr"] })
-        yield* home.connect
-        const mathieu = yield* pairIphone("Mathieu", "note-mathieu")
-        yield* (yield* Hub).sync
-
-        expect(home.state.watches.find((watch) => watch.id === deletionsWatchId)?.path).toBe(
-          "/api/v1/candidates?page=1&per_page=200"
-        )
-        // Every minute: a title Reclaimerr plans at its scan is notified before it can be let go unseen.
-        expect(home.state.watches.find((watch) => watch.id === deletionsWatchId)?.everySeconds).toBe(60)
-        // The test clock stays at 0: each reading moves Up's date closer instead.
-        const up = (fixture("reclaimerr/candidates.json") as { items: Array<{ id: number }> }).items.find((candidate) =>
-          candidate.id === 42
-        )!
-        const upIn = (hours: number) => ({
-          items: [{ ...up, auto_delete_eligible_at: new Date(hours * 3600_000).toISOString() }]
-        })
-
-        yield* home.snapshot(deletionsWatchId, upIn(5 * 24))
-        expect(apple.hits.map((hit) => [hit.body.aps.alert.title, hit.body.aps["thread-id"]])).toEqual([[
-          "Up will be deleted in 5 days",
-          "plannedDeletion"
-        ]])
-
-        // The next days: the text follows, no new notification.
-        yield* home.snapshot(deletionsWatchId, upIn(4 * 24))
-        expect(apple.hits).toHaveLength(1)
-        expect((yield* (yield* Alerts).active(mathieu)).items.map((alert) => alert.title)).toEqual([
-          "Up will be deleted in 4 days"
-        ])
-
-        // Its last day: one more notification, the first days' alert ends without one.
-        yield* home.snapshot(deletionsWatchId, upIn(20))
-        expect(apple.hits.map((hit) => hit.body.aps.alert.title)).toEqual([
-          "Up will be deleted in 5 days",
-          "Up will be deleted tomorrow"
-        ])
-
-        // Kept: it leaves the list, nobody is notified.
-        yield* home.snapshot(deletionsWatchId, { items: [] })
-        expect(apple.hits).toHaveLength(2)
-        expect((yield* (yield* Alerts).active(mathieu)).items).toEqual([])
-      }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.succeed(Apns, apns)))))
-    }))
-
-  it.effect("a planned deletion follows the days and what is let go in Quai, though Reclaimerr's answer stays the same", () =>
-    Effect.gen(function*() {
-      const home = yield* makeFakeHome({ services: ["radarr", "reclaimerr"] })
-      yield* home.connect
-      const hub = yield* Hub
-      const alerts = yield* Alerts
-      const iphone = yield* pairIphone("Mathieu")
-      yield* hub.sync
-      const up = (fixture("reclaimerr/candidates.json") as { items: Array<{ id: number }> }).items.find((candidate) =>
-        candidate.id === 42
-      )!
-      const day = 24 * 3600_000
-      // Quai Home sends this one snapshot: Reclaimerr answers the same from then on.
-      yield* home.snapshot(deletionsWatchId, {
-        items: [{ ...up, auto_delete_eligible_at: new Date(5 * day).toISOString() }]
-      })
-      const titles = Effect.map(alerts.active(iphone), (active) => active.items.map((alert) => alert.title))
-      expect(yield* titles).toEqual(["Up will be deleted in 5 days"])
-
-      // Within the minute, nothing is read again.
-      yield* TestClock.adjust("30 seconds")
-      yield* hub.beat
-      expect(yield* titles).toEqual(["Up will be deleted in 5 days"])
-
-      yield* TestClock.adjust(day)
-      yield* hub.beat
-      expect(yield* titles).toEqual(["Up will be deleted in 4 days"])
-
-      // Let go from To fix: Reclaimerr still plans it, the alert ends at the next minute.
-      yield* (yield* HomeDocuments).put(letGoKey(FixId.deletion(42)), { at: day })
-      yield* TestClock.adjust("1 minute")
-      yield* hub.beat
-      expect(yield* titles).toEqual([])
-    }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.effect(Apns, makeApns(null)))))))
-
   it.effect("the app hears where each alert comes from, and which services Quai Home reaches", () =>
     Effect.gen(function*() {
       const home = yield* makeFakeHome({ services: ["radarr", "reclaimerr"] })
@@ -297,7 +170,7 @@ describe("alerts", () => {
     Effect.gen(function*() {
       const home = yield* makeFakeHome()
       yield* home.connect
-      const { plannedDeletion: _, ...older } = { ...defaultAlertSettings, diskLow: { enabled: false, belowPercent: 7 } }
+      const { arrHealth: _, ...older } = { ...defaultAlertSettings, diskLow: { enabled: false, belowPercent: 7 } }
       yield* (yield* HomeDocuments).put("alerts/settings", older)
       const iphone = yield* pairIphone("Mathieu")
       expect(yield* (yield* Alerts).settingsOf(iphone)).toEqual({
@@ -306,47 +179,53 @@ describe("alerts", () => {
       })
     }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.effect(Apns, makeApns(null)))))))
 
-  it.effect("what a home stored under an alert kind's older name reads under the new one", () =>
+  it.effect("a planned deletion a home stored as an alert (now a fix notified) is left out, muted or going on", () =>
     Effect.gen(function*() {
       const home = yield* makeFakeHome()
       yield* home.connect
       const documents = yield* HomeDocuments
-      const { plannedDeletion: _, ...rest } = defaultAlertSettings
-      yield* documents.put("alerts/settings", { ...rest, deletionPlanned: { enabled: false } })
-      yield* documents.put("alerts/active", [
-        {
-          id: "deletionPlanned:reclaimerr:42",
-          kind: "deletionPlanned",
-          scope: "reclaimerr",
-          title: "Up will be deleted in 5 days",
-          over: "Up: no deletion planned anymore",
-          since: 1
-        }
-      ])
+      yield* documents.put("alerts/settings", { ...defaultAlertSettings, plannedDeletion: { enabled: false } })
+      const planned = (kind: string) => ({
+        id: `${kind}:reclaimerr:42`,
+        kind,
+        scope: "reclaimerr",
+        title: "Up will be deleted in 5 days",
+        over: "Up: no deletion planned anymore",
+        since: 1
+      })
+      yield* documents.put("alerts/active", [planned("deletionPlanned"), planned("plannedDeletion"), {
+        id: "serviceDown:radarr:down",
+        kind: "serviceDown",
+        scope: "radarr",
+        title: "Radarr isn't answering",
+        over: "Radarr answers again",
+        since: 1
+      }])
       const alerts = yield* Alerts
       const iphone = yield* pairIphone("iPhone")
-      expect((yield* alerts.settingsOf(iphone)).plannedDeletion).toEqual({ enabled: false })
-      yield* documents.put("alerts/settings", defaultAlertSettings)
-      // Decided for the first time: what was already going on is its alert, without a notification.
-      yield* alerts.decide
-      expect((yield* alerts.active(iphone)).items.map((alert) => [alert.id, alert.kind])).toEqual([[
-        "plannedDeletion:reclaimerr:42",
-        "plannedDeletion"
-      ]])
+      expect(yield* alerts.settingsOf(iphone)).toEqual(defaultAlertSettings)
+      expect((yield* alerts.active(iphone)).items.map((alert) => alert.id)).toEqual(["serviceDown:radarr:down"])
 
       const devices = yield* Devices
       const key = deviceKey(iphone)
       const stored = (yield* documents.get(key)).pipe((doc) =>
         doc._tag === "Some" ? doc.value as Record<string, unknown> : {}
       )
-      yield* documents.put(key, { ...stored, preferences: { flows: {}, mutedAlerts: ["deletionPlanned", "diskLow"] } })
-      expect((yield* devices.preferences(iphone)).mutedAlerts).toEqual(["plannedDeletion", "diskLow"])
-      // Muted before alerts were per iPhone: off in its settings.
+      yield* documents.put(key, {
+        ...stored,
+        preferences: { flows: {}, mutedAlerts: ["deletionPlanned", "plannedDeletion", "diskLow"] }
+      })
+      // Muted before alerts were per iPhone: off in its settings; a kind no longer an alert's, ignored.
       const settings = yield* alerts.settingsOf(iphone)
-      expect([settings.plannedDeletion.enabled, settings.diskLow.enabled, settings.serviceDown.enabled]).toEqual([
+      expect([settings.diskLow.enabled, settings.serviceDown.enabled, settings.arrHealth.enabled]).toEqual([
         false,
-        false,
+        true,
         true
+      ])
+      expect((yield* devices.preferences(iphone)).mutedAlerts).toEqual([
+        "deletionPlanned",
+        "plannedDeletion",
+        "diskLow"
       ])
     }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.effect(Apns, makeApns(null)))))))
 
@@ -436,7 +315,7 @@ describe("alerts", () => {
         yield* alerts.decide
         expect(yield* alerts.active(mathieu)).toEqual({
           items: [],
-          enabled: ["serviceDown", "diskLow", "plannedDeletion"],
+          enabled: ["serviceDown", "diskLow"],
           services: ["radarr", "sonarr", "prowlarr"]
         })
         expect((yield* alerts.active(julie)).items).toHaveLength(2)

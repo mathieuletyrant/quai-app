@@ -5,8 +5,7 @@ extension Components.Schemas.AlertSettings {
     static let standard = Self(
         serviceDown: .init(enabled: true, afterMinutes: 5),
         diskLow: .init(enabled: true, belowPercent: 10),
-        arrHealth: .init(enabled: true, level: .error),
-        plannedDeletion: .init(enabled: true)
+        arrHealth: .init(enabled: true, level: .error)
     )
 
     func isOn(_ kind: AlertKind) -> Bool {
@@ -14,7 +13,6 @@ extension Components.Schemas.AlertSettings {
         case .serviceDown: serviceDown.enabled
         case .diskLow: diskLow.enabled
         case .arrHealth: arrHealth.enabled
-        case .plannedDeletion: plannedDeletion.enabled
         }
     }
 
@@ -25,7 +23,6 @@ extension Components.Schemas.AlertSettings {
         case .serviceDown: next.serviceDown.enabled = on
         case .diskLow: next.diskLow.enabled = on
         case .arrHealth: next.arrHealth.enabled = on
-        case .plannedDeletion: next.plannedDeletion.enabled = on
         }
         return next
     }
@@ -88,8 +85,6 @@ struct AlertSettingsRows: View {
                 Text("Warnings too").tag(true)
             }
             .pickerStyle(.segmented)
-        case .plannedDeletion:
-            EmptyView()
         }
     }
 }

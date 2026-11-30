@@ -44,13 +44,16 @@ describe("an alert for one iPhone", () => {
     expect(isAlertFor(at("error"), warnings, false, 0)).toBe(true)
   })
 
-  it("nothing measured (a planned deletion): an alert while its kind is on; any kind off: none", () => {
-    expect(isAlertFor({ kind: "plannedDeletion" }, defaultAlertSettings, false, 0)).toBe(true)
-    const off = with_({ plannedDeletion: { enabled: false }, serviceDown: { enabled: false, afterMinutes: 5 } })
-    expect(isAlertFor({ kind: "plannedDeletion" }, off, false, 0)).toBe(false)
+  it("nothing measured: an alert while its kind is on; any kind off: none", () => {
+    expect(isAlertFor({ kind: "arrHealth" }, defaultAlertSettings, false, 0)).toBe(true)
+    const off = with_({
+      arrHealth: { enabled: false, level: "error" },
+      serviceDown: { enabled: false, afterMinutes: 5 }
+    })
+    expect(isAlertFor({ kind: "arrHealth" }, off, false, 0)).toBe(false)
     expect(isAlertFor({ kind: "serviceDown", measure: { _tag: "FailingSince", since: 0 } }, off, true, 60 * minute))
       .toBe(false)
-    expect(enabledKinds(off)).toEqual(["diskLow", "arrHealth"])
+    expect(enabledKinds(off)).toEqual(["diskLow"])
   })
 })
 
@@ -62,12 +65,10 @@ describe("an iPhone's settings", () => {
     expect(alertSettingsOf({ flows: {}, alerts: own, mutedAlerts: ["serviceDown"] }, home)).toEqual(own)
   })
 
-  it("before: the home's, with the kinds it muted off (under their current name)", () => {
+  it("before: the home's, with the kinds it muted off; a kind no longer an alert's is ignored", () => {
     expect(alertSettingsOf({ flows: {} }, home)).toEqual(home)
-    const muted = alertSettingsOf({ flows: {}, mutedAlerts: ["diskLow", "plannedDeletion"] }, home)
-    expect(muted.diskLow).toEqual({ enabled: false, belowPercent: 7 })
-    expect(muted.plannedDeletion).toEqual({ enabled: false })
-    expect(muted.arrHealth).toEqual({ enabled: true, level: "warning" })
+    const muted = alertSettingsOf({ flows: {}, mutedAlerts: ["diskLow", "plannedDeletion", "deletionPlanned"] }, home)
+    expect(muted).toEqual({ ...home, diskLow: { enabled: false, belowPercent: 7 } })
   })
 })
 

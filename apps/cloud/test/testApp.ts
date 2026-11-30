@@ -1,6 +1,7 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { AlertActions } from "@quai/domain/alerts/AlertActions.ts"
 import { Fixes } from "@quai/domain/fixes/Fixes.ts"
+import { FixNotices } from "@quai/domain/fixes/FixNotices.ts"
 import { ActionRunner } from "@quai/domain/flows/ActionRunner.ts"
 import { TestRunner } from "@quai/domain/flows/TestRunner.ts"
 import { type HomeLink, HomeRequiredLive } from "@quai/domain/home/HomeLink.ts"
@@ -57,7 +58,7 @@ export const testAppWith = <E>(
     AlertsHandlers,
     ServicesHandlers
   ).pipe(
-    Layer.provideMerge(Layer.mergeAll(DeviceAuthLive, HomeRequiredLive)),
+    Layer.provideMerge(Layer.mergeAll(DeviceAuthLive, HomeRequiredLive, FixNotices.layerWithoutLoop)),
     Layer.provideMerge(
       Layer.mergeAll(
         TestRunner.layer,

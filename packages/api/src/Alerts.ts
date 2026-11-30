@@ -12,12 +12,12 @@ import { Service } from "./Service.ts"
 
 export const alertKinds: ReadonlyArray<AlertKind> = AlertKind.literals
 
-/** Alert kinds a home may have stored under an older name (settings, alerts going on, muted alerts). */
-const renamedAlertKinds: Readonly<Record<string, AlertKind>> = { deletionPlanned: "plannedDeletion" }
-
-/** A kind as a home stored it, under its current name: `deletionPlanned` is `plannedDeletion`. */
-export const currentAlertKind = (kind: unknown): unknown =>
-  typeof kind === "string" ? renamedAlertKinds[kind] ?? kind : kind
+/**
+ * Whether a kind a home stored (an alert going on, a muted kind) is still an alert's: a planned
+ * deletion was one (also as `deletionPlanned`) before it became a fix notified (`FixKind`), and the
+ * stored ones are left out.
+ */
+export const isAlertKind = Schema.is(AlertKind)
 
 /** A service as the app names one: where an alert comes from, what Quai Home reaches. */
 export const AlertService = Service.annotate({ identifier: "Service" })

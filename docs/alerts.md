@@ -6,7 +6,9 @@ something that moves and ends soon (a download, a playback): a Live Activity lef
 Screen for days says nothing new, and iOS ends it after 8 hours anyway. An alert is a plain
 notification when it starts, another when it's over, and a line on the app's Home while it lasts.
 What the stack has done on its own (a deletion carried out) is not an alert but *gone*: see
-[ADR 2](adr/0002-gone-is-not-an-alert.md).
+[ADR 2](adr/0002-gone-is-not-an-alert.md). What waits for a decision (a deletion Reclaimerr plans, an
+import blocked) is not an alert either but a fix, which can be notified too: see [To fix,
+notified](#to-fix-notified).
 
 ## The alerts
 
@@ -15,7 +17,6 @@ What the stack has done on its own (a deletion carried out) is not an alert but 
 | Service down | each service Quai Home reaches, its status endpoint, every minute | no answer (or a 5xx) for N minutes | the first answer | N, 5 by default |
 | Disk low | each media disk (the disks holding Radarr's and Sonarr's root folders, `/api/v3/diskspace` and `/api/v3/rootfolder`), every 10 minutes | under N % free | N + 2 % free, so it doesn't flap | N, 10 by default |
 | *arr health | Radarr's and Sonarr's `/api/v3/health`, Prowlarr's `/api/v1/health` (with two of them or more, their `/indexerstatus` and `/indexer` too), every 5 minutes | a check at the level or above appears | the check is gone | warnings and errors, or errors only (default) |
-| Planned deletion | Reclaimerr's `/api/v1/candidates`, every minute | Reclaimerr plans to delete (or move) a title on its own, and again on its last day | deleted, kept, or let go in Quai: without a notification | on or off |
 
 Each iPhone sets its own, in the app (Settings → Alerts): each kind on or off, and its setting. Two
 iPhones can differ: Radarr down for 5 minutes is an alert on one, after 15 on the other. Each is on
@@ -30,15 +31,15 @@ finds what is going on.
 ## How it works
 
 - Quai Home watches once and each iPhone decides. Each source is an integration's `alertWatcher`
-  (`health.ts`, `disk.ts`, `arrHealth.ts`, `plannedDeletionAlert.ts`): its reading is an
+  (`health.ts`, `disk.ts`, `arrHealth.ts`): its reading is an
   `AlertState`, *every condition of this kind and scope going on now* (scope: a service, or `disk`;
   with several media disks, `disk:<id>` each, named by what they hold: "The Shows disk is running
   low"). Those not listed are over. A reading applies no threshold: it says what it measured
   (`Measure`): a service failing since its first failure of the streak (said at each failure, and at
   each heartbeat), each media disk's free share, each *arr problem from warnings up with its level
-  (an indexer alert: the highest of the checks reporting it). A planned deletion measures nothing:
-  it is one alert per title, its id changing on the last day: the first days' alert ends silently
-  (`silentOver`) and the last day's starts with its own notification.
+  (an indexer alert: the highest of the checks reporting it). A planned deletion was an alert
+  until it became a fix notified: what a home stored of it (an alert going on, a muted kind) is
+  left out.
 - `isAlertFor` (`alerts/ForIphone.ts`) decides for one iPhone: its kind on, and its measure past
   that iPhone's setting (failing for its minutes or more; under its percent, until its percent + 2;
   at its level or above). A service down says that iPhone's minutes ("No answer for 15 minutes").
@@ -83,11 +84,32 @@ finds what is going on.
     nothing.
   - Lists an *arr doesn't answer (a 404, a shape Quai can't read) keep its own alert, as before; a
     5xx or no answer keeps what was read. With one *arr reached, it has its own alert.
-- A planned deletion is worked out again every minute from the candidates last read, even when
-  Reclaimerr answers the same: a title let go in Quai ends its alert, and the days count down.
 - An iPhone's settings live in its preferences (`alerts`, `GET`/`PUT /api/devices/me/preferences`,
   answered with the settings as they stand even before it saved its own); saving them decides again
   at once. `GET /api/alerts` gives the asking iPhone its alerts going on and the kinds it turned on,
   for the Home's alerts count and the Alerts screen it opens; the Storage screen's low disk follows
   its disk setting too. The Services tile's "not answering since" is the condition's, whatever any
   iPhone's minutes.
+
+## To fix, notified
+
+A fix (the To fix list, [docs/flows.md](flows.md#the-to-fix-list)) waits for someone's decision. Each
+iPhone chooses, kind by kind, whether it hears of a new one (Settings → To fix; `fixes` in its
+preferences): by default a planned deletion, an import blocked and a stuck removal, what goes away
+or stays stuck on its own; no source and not monitored wait as long as they need, off until turned
+on. A planned deletion is notified when Reclaimerr plans it ("Up will be deleted in 5 days") and once
+more on its last day ("tomorrow"), while it's still planned.
+
+- `FixNotices` (`fixes/FixNotices.ts`) works the To fix list out (`Fixes.list`, the same reads as the
+  app's) every 10 minutes while an iPhone that can be notified wants a kind; none: nothing is read.
+  One cadence for every kind: the list is one computation, and none needs the minute.
+- What it knows lives in `notices/fixes` at home (not under `fixes/`, where what the user hid
+  is): the kinds wanted, the fixes on the list, the planned deletions whose last day was notified.
+  A fix not there last time, of a kind wanted then, is new: one notification to each iPhone that
+  wants its kind, and a journal line (`fix.found`, in the app's journal). A kind wanted since (or
+  the first reading) starts from what is there, without a word; a restart notifies nothing again.
+  What the user hid stays known: it says nothing when it shows again. A fix not listed again is
+  forgotten (back later, it's a new one), unless its service couldn't be read this time.
+- The notification's thread is `fix.<kind>`, and it carries `open: "fixes"`: tapping it opens the
+  To fix list.
+

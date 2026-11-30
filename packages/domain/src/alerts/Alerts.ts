@@ -7,10 +7,10 @@ import {
   AlertService,
   type AlertSettings,
   AlertSettings as AlertSettingsSchema,
-  currentAlertKind as currentKind,
   defaultAlertSettings,
   type DeviceId,
   type HomeOffline,
+  isAlertKind,
   type JournalSource,
   journalSources
 } from "@quai/api"
@@ -82,23 +82,16 @@ const StoredAlert = Schema.Struct({
 })
 export type StoredAlert = typeof StoredAlert.Type
 
-const renamedKeys = (doc: object): object =>
-  Object.fromEntries(Object.entries(doc).map(([key, value]) => [String(currentKind(key)), value]))
-
-/** An alert stored under an older kind: its kind and the start of its id follow. */
-const renamedAlert = (alert: unknown): unknown => {
-  if (typeof alert !== "object" || alert === null || !("kind" in alert) || !("id" in alert)) return alert
-  const kind = currentKind(alert.kind)
-  if (kind === alert.kind || typeof alert.id !== "string") return alert
-  return { ...alert, kind, id: `${String(kind)}${alert.id.slice(String(alert.kind).length)}` }
-}
+/** An alert stored of a kind that is still an alert's: a planned deletion stored as one is left out. */
+const ofAlertKind = (alert: unknown) =>
+  typeof alert !== "object" || alert === null || !("kind" in alert) || isAlertKind(alert.kind)
 
 const decodeAlertSettings = Schema.decodeUnknownOption(AlertSettingsSchema)
 /** Saved before a kind existed, the settings get its defaults; the others are kept. */
 const decodeSettings = (doc: unknown) =>
-  decodeAlertSettings(typeof doc === "object" && doc !== null ? { ...defaultAlertSettings, ...renamedKeys(doc) } : doc)
+  decodeAlertSettings(typeof doc === "object" && doc !== null ? { ...defaultAlertSettings, ...doc } : doc)
 const decodeStoredAlerts = Schema.decodeUnknownOption(Schema.Array(StoredAlert))
-const decodeActive = (doc: unknown) => decodeStoredAlerts(Array.isArray(doc) ? doc.map(renamedAlert) : doc)
+const decodeActive = (doc: unknown) => decodeStoredAlerts(Array.isArray(doc) ? doc.filter(ofAlertKind) : doc)
 
 export const alertId = (kind: AlertKind, scope: string, what: string) => `${kind}:${scope}:${what}`
 

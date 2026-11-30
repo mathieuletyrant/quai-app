@@ -9,7 +9,7 @@ struct AlertSettingsTests {
         #expect(!off.isOn(.serviceDown))
         #expect(off.serviceDown.afterMinutes == 15)
         #expect(off.turning(.serviceDown, on: true).isOn(.serviceDown))
-        #expect(off.isOn(.diskLow) && off.isOn(.arrHealth) && off.isOn(.plannedDeletion))
+        #expect(off.isOn(.diskLow) && off.isOn(.arrHealth))
     }
 
     @Test func warningsTooOrErrorsOnly() {

@@ -71,6 +71,7 @@ struct RootView: View {
     @State private var showsLive: Bool
     /// The Library's filter, also set by the Home's tiles that open it.
     @State private var libraryFilter = LibraryFilter.recent
+    @State private var taps = NotificationTaps.shared
 
     init(pendingLink: Binding<PairingLink?>, searchLink: Binding<SearchLink?> = .constant(nil), tab: AppTab = .home, showsLive: Bool = false) {
         _pendingLink = pendingLink
@@ -98,6 +99,13 @@ struct RootView: View {
                 // The server answers again: what the tab showed while it didn't is read again.
                 .onChange(of: connection.lastError == nil) { _, reached in
                     if reached { Task { await connection.reload(tab) } }
+                }
+                // A fix notified, tapped: the Home opens To fix (`HomeView`).
+                .onChange(of: taps.opensFixes) { _, opens in
+                    if opens {
+                        showsLive = false
+                        tab = .home
+                    }
                 }
                 .onChange(of: searchLink, initial: true) { _, link in
                     if link != nil {

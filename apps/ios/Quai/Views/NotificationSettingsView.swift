@@ -3,6 +3,7 @@ import UserNotifications
 
 typealias AlertKind = Components.Schemas.AlertKind
 typealias GoneKind = Components.Schemas.GoneKind
+typealias FixKind = Components.Schemas.FixKind
 
 /// What a notification setting is about: what happens, and the services it comes from (by the
 /// name the API gives them; none: any service).
@@ -26,7 +27,6 @@ extension AlertKind: NotificationTopic {
         case .serviceDown: []
         case .diskLow: ["radarr", "sonarr"]
         case .arrHealth: ["radarr", "sonarr", "prowlarr"]
-        case .plannedDeletion: ["reclaimerr"]
         }
     }
 
@@ -35,9 +35,37 @@ extension AlertKind: NotificationTopic {
         case .serviceDown: "A service stops answering"
         case .diskLow: "The media disk runs low"
         case .arrHealth: "A service reports a problem"
-        case .plannedDeletion: "A deletion is planned"
         }
     }
+}
+
+extension FixKind: NotificationTopic {
+    var services: [String] {
+        switch self {
+        case .plannedDeletion: ["reclaimerr"]
+        case .stuckRemoval: ["cleanuparr"]
+        case .importBlocked, .noSource, .notMonitored: ["radarr", "sonarr"]
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .plannedDeletion: "A deletion is planned"
+        case .importBlocked: "An import is blocked"
+        case .stuckRemoval: "A stuck download is about to be removed"
+        case .noSource: "A title has no source"
+        case .notMonitored: "A title isn't monitored"
+        }
+    }
+
+    /// What an iPhone that chose nothing hears of, as Quai Home has it: what goes away or stays
+    /// stuck on its own.
+    static let notifiedByDefault: [Self] = [.plannedDeletion, .importBlocked, .stuckRemoval]
+}
+
+extension Components.Schemas.DevicePreferences {
+    /// The fixes this iPhone hears of when a new one appears: its choice, else the defaults.
+    var notifiedFixes: [FixKind] { fixes ?? FixKind.notifiedByDefault }
 }
 
 extension GoneKind: NotificationTopic {
@@ -66,10 +94,17 @@ enum NotificationRows {
         case .alerts:
             let settings = preferences.alerts ?? .standard
             return alerts(home: home).filter { settings.isOn($0.kind) }.count
+        case .toFix:
+            let wanted = Set(preferences.notifiedFixes)
+            return fixes(home: home).filter { wanted.contains($0.kind) }.count
         case .upcoming:
             let wanted = Set(preferences.gone ?? [])
             return gone(home: home).filter { wanted.contains($0.kind) }.count
         }
+    }
+
+    static func fixes(home: [String]?) -> [(kind: FixKind, services: [String])] {
+        FixKind.allCases.compactMap { kind in kind.reached(by: home).map { (kind, $0) } }
     }
 
     static func alerts(home: [String]?) -> [(kind: AlertKind, services: [String])] {
@@ -81,14 +116,16 @@ enum NotificationRows {
     }
 }
 
-/// A page of this iPhone's notifications in Settings: its alerts (something wrong that lasts), or
-/// what Upcoming showed as going once it's gone (the stack did it on its own).
+/// A page of this iPhone's notifications in Settings: its alerts (something wrong that lasts), the
+/// fixes it hears of (a decision waits), or what Upcoming showed as going once it's gone (the stack
+/// did it on its own).
 enum NotificationPage: CaseIterable {
-    case alerts, upcoming
+    case alerts, toFix, upcoming
 
     var title: String {
         switch self {
         case .alerts: "Alerts"
+        case .toFix: "To fix"
         case .upcoming: "Upcoming"
         }
     }
@@ -96,6 +133,7 @@ enum NotificationPage: CaseIterable {
     var systemImage: String {
         switch self {
         case .alerts: "exclamationmark.triangle.fill"
+        case .toFix: "wrench.and.screwdriver.fill"
         case .upcoming: "calendar"
         }
     }
@@ -103,6 +141,7 @@ enum NotificationPage: CaseIterable {
     var color: Color {
         switch self {
         case .alerts: Palette.alert
+        case .toFix: Palette.toFix
         case .upcoming: Palette.releases
         }
     }
@@ -110,14 +149,15 @@ enum NotificationPage: CaseIterable {
     var subtitle: String {
         switch self {
         case .alerts: "Something wrong that lasts: a notification when it starts, another when it's over."
+        case .toFix: "Waiting for your decision: a notification when a new one appears. A planned deletion again the day before."
         case .upcoming: "What Upcoming showed as going, once the stack did it on its own: one notification each."
         }
     }
 }
 
-/// Settings → Alerts or Upcoming: this iPhone's alerts (each kind on or off, with its threshold:
-/// Quai Home decides each iPhone's alerts with its own settings), or what it hears once gone (off
-/// until turned on here). Saved on the server, per iPhone.
+/// Settings → Alerts, To fix or Upcoming: this iPhone's alerts (each kind on or off, with its
+/// threshold: Quai Home decides each iPhone's alerts with its own settings), the fixes it hears of,
+/// or what it hears once gone (off until turned on here). Saved on the server, per iPhone.
 struct NotificationSettingsView: View {
     let page: NotificationPage
     @Environment(Connection.self) private var connection
@@ -133,6 +173,7 @@ struct NotificationSettingsView: View {
     }
 
     private var goneRows: [(kind: GoneKind, services: [String])] { NotificationRows.gone(home: home) }
+    private var fixRows: [(kind: FixKind, services: [String])] { NotificationRows.fixes(home: home) }
 
     /// This iPhone's alert settings, saved as they change.
     private var alertSettings: Binding<Components.Schemas.AlertSettings> {
@@ -172,6 +213,16 @@ struct NotificationSettingsView: View {
                     if page == .alerts, !alertRows.isEmpty {
                         GroupedSection(header: "Alerts", footer: "Set for this iPhone: another one keeps its own.") {
                             AlertSettingsRows(rows: alertRows, settings: alertSettings)
+                        }
+                    }
+                    if page == .toFix, !fixRows.isEmpty {
+                        GroupedSection(header: "New on the list", footer: "Tapping one opens To fix.") {
+                            ForEach(fixRows, id: \.kind) { row in
+                                NotificationToggle(label: row.kind.label, services: row.services, isOn: Binding(
+                                    get: { preferences.notifiedFixes.contains(row.kind) },
+                                    set: { on in update(row.kind, on: on) }
+                                ))
+                            }
                         }
                     }
                     if page == .upcoming, !goneRows.isEmpty {
@@ -242,6 +293,14 @@ struct NotificationSettingsView: View {
         var wanted = Set(next.gone ?? [])
         if on { wanted.insert(kind) } else { wanted.remove(kind) }
         next.gone = GoneKind.allCases.filter(wanted.contains)
+        save(next)
+    }
+
+    private func update(_ kind: FixKind, on: Bool) {
+        guard var next = preferences else { return }
+        var wanted = Set(next.notifiedFixes)
+        if on { wanted.insert(kind) } else { wanted.remove(kind) }
+        next.fixes = FixKind.allCases.filter(wanted.contains)
         save(next)
     }
 

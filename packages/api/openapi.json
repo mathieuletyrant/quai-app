@@ -3363,8 +3363,7 @@
         "enum": [
           "serviceDown",
           "diskLow",
-          "arrHealth",
-          "plannedDeletion"
+          "arrHealth"
         ]
       },
       "ActiveAlert": {
@@ -5477,13 +5476,19 @@
           "mutedAlerts": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/AlertKind"
+              "type": "string"
             }
           },
           "gone": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/GoneKind"
+            }
+          },
+          "fixes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FixKind"
             }
           },
           "seerrUserId": {
@@ -5588,25 +5593,12 @@
               "level"
             ],
             "additionalProperties": false
-          },
-          "plannedDeletion": {
-            "type": "object",
-            "properties": {
-              "enabled": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "enabled"
-            ],
-            "additionalProperties": false
           }
         },
         "required": [
           "serviceDown",
           "diskLow",
-          "arrHealth",
-          "plannedDeletion"
+          "arrHealth"
         ],
         "additionalProperties": false
       },

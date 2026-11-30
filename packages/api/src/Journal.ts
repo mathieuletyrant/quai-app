@@ -182,6 +182,7 @@ export const appJournalKinds: ReadonlyArray<string> = [
   "playback.stopped",
   "alert.raised",
   "alert.over",
+  "fix.found",
   "quiet.on",
   "quiet.off",
   "reclaimerr.deleted",
