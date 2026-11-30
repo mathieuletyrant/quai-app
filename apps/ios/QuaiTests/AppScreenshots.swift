@@ -28,8 +28,9 @@ struct AppScreenshots {
     @Test func home() async throws {
         let connection = try await Self.pairedConnection()
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
-        try await Self.until("the Home's tiles") {
-            connection.fixes != nil && connection.requests != nil && connection.upcoming != nil
+        // The alerts too: the Home counts read them in their own loop.
+        try await Self.until("the Home's tiles and counts") {
+            connection.fixes != nil && connection.requests != nil && connection.upcoming != nil && connection.alerts != nil
         }
         try await Self.settle()
         Self.screenshot(window, "01-home")
@@ -85,6 +86,18 @@ struct AppScreenshots {
         try await Self.until("the services") { connection.services != nil }
         try await Self.settle()
         Self.screenshot(window, "01-home-services")
+    }
+
+    /// The Alerts screen behind the Home's alerts count: each alert going on, Test again where it applies.
+    @Test func alerts() async throws {
+        let connection = try await Self.pairedConnection()
+        let window = try Self.show(
+            NavigationStack { AlertsView() }.tint(.quaiAccent).preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.until("the alerts") { connection.alerts != nil }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-alerts")
     }
 
     @Test func library() async throws {
@@ -158,9 +171,9 @@ struct AppScreenshots {
         try await Self.settle()
         Self.screenshot(notifications, "05-settings-notifications")
 
-        // Alerts and Wanted hidden, so both sections show; saved before the screen reads them.
+        // Storage and Wanted hidden, so both sections show; saved before the screen reads them.
         var preferences = try await connection.preferences()
-        preferences.homeTiles = HomeLayout(rows: HomeLayout.standard.rows, hidden: [.alerts, .wanted]).preferences
+        preferences.homeTiles = HomeLayout(rows: HomeLayout.standard.rows, hidden: [.storage, .wanted]).preferences
         try await connection.save(preferences)
         let tiles = try Self.show(
             NavigationStack { HomeTilesView() }.tint(.quaiAccent).preferredColorScheme(.dark),
