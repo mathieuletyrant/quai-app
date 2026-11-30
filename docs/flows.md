@@ -7,7 +7,7 @@ describes, so a new flow never needs an app update.
 The Live Activities of the v1 spec become built-in flows (Download, Jellyfin playback, Today's
 releases), plus Requests (Seerr requests to approve). The v1 spec's Server incident is no Live
 Activity anymore: something wrong that may last is an [alert](alerts.md), a plain notification.
-Built-in flows can be edited and duplicated in the console; custom flows are made from the same pieces.
+Built-in flows can be edited and duplicated in the app; custom flows are made from the same pieces.
 
 ## Model
 
@@ -245,11 +245,16 @@ only known once the app opens.
   Seerr's pending requests (every 60 s) while a request
   flow is on, the calendars and queues while a day flow is on.
 
-## Console
+## In the app
 
-Flows page: list with on/off, edit (name, color, icon, filter, steps picked from the catalog for
-the flow's subject, what each step shows, linger, stall and expiry), duplicate, delete (custom
-flows), reset (built-in flows), and test (plays the flow's steps on the paired iPhones you pick). Each iPhone's own choices (which flows it shows, which steps, and for a playback flow which Jellyfin devices) are in the app, under Settings → Flows.
+Settings → Flows lists the flows; each opens this iPhone's own choices (whether it shows the flow,
+which steps, and for a playback flow which Jellyfin devices) and **Edit flow**, the flow itself,
+the same for every iPhone: name, on or off, color, symbol, filter, steps picked from the catalog for
+the flow's subject and what each shows and which buttons it offers, the end event, linger, stall
+and expiry; duplicate, delete (custom flows), reset (built-in flows), and test (plays the flow's
+steps on this iPhone, with its own choices). **+** starts a new flow from the built-in one of its
+kind. The routes are the app's (`/api/flows/…`, signed in as a paired iPhone); Quai Home checks a
+flow when it's saved (`flowProblem`) and says what's wrong. The console has no Flows page.
 
 ## What people can build
 

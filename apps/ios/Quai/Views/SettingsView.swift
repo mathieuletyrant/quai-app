@@ -31,9 +31,9 @@ struct SettingsView: View {
         return names.isEmpty ? "None" : names.joined(separator: ", ")
     }
 
-    /// A flow's row: "On", "Off", "Off in the console", or how many Jellyfin devices it follows.
+    /// A flow's row: "On", "Off", "Off for everyone", or how many Jellyfin devices it follows.
     static func state(of flow: Components.Schemas.FlowSummary, _ preference: Components.Schemas.FlowPreference) -> String {
-        if !flow.enabled { return "Off in the console" }
+        if !flow.enabled { return "Off for everyone" }
         if !preference.enabled { return "Off" }
         guard flow.subject == .playback, let devices = preference.devices else { return "On" }
         switch devices.count {
@@ -48,7 +48,7 @@ struct SettingsView: View {
         count == 0 ? "Off" : "\(count) on"
     }
 
-    /// A flow this iPhone shows: on in the console and here.
+    /// A flow this iPhone shows: on for everyone and here.
     nonisolated static func isOn(_ flow: Components.Schemas.FlowSummary, _ preference: Components.Schemas.FlowPreference) -> Bool {
         flow.enabled && preference.enabled
     }

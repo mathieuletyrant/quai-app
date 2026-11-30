@@ -29,8 +29,8 @@ extension Components.Schemas.FlowPreference {
 }
 
 /// Settings → Flows → one flow: whether this iPhone shows its Live Activities, which steps and, for
-/// a playback flow, which Jellyfin devices. Saved on the server, for this iPhone only; the flow
-/// itself is made, and tested, in the console.
+/// a playback flow, which Jellyfin devices, saved for this iPhone only; then the flow itself, the
+/// same for every iPhone, edited and tested from here (`FlowEditorView`).
 struct FlowSettingsView: View {
     let flow: Components.Schemas.FlowSummary
     @Environment(Connection.self) private var connection
@@ -62,6 +62,14 @@ struct FlowSettingsView: View {
                         if flow.subject == .playback { devices }
                     }
                 }
+                GroupedSection(header: "The flow", footer: "The same for every iPhone: its steps, colour, symbol and timings.") {
+                    NavigationLink {
+                        FlowEditorView(start: .existing(flow.id))
+                    } label: {
+                        ListRow(title: "Edit flow", systemImage: "slider.horizontal.3", iconColor: Color(hex: flow.color), chevron: true)
+                    }
+                    .buttonStyle(.plain)
+                }
                 if let status {
                     Text(status)
                         .font(QuaiFont.caption)
@@ -82,7 +90,7 @@ struct FlowSettingsView: View {
 
     /// Only what can't be seen: off for everyone, or where downloads go quiet at night.
     private var toggleFooter: String? {
-        if !flow.enabled { return "Off in the console." }
+        if !flow.enabled { return "Off for every iPhone: turn it on in Edit flow." }
         return flow.subject == .media ? "Quiet at night: add Quai's filter to your Sleep Focus." : nil
     }
 

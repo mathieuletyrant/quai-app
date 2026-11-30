@@ -213,6 +213,45 @@ final class Connection {
         devicePreferences?.flows.additionalProperties[flowId] ?? .standard
     }
 
+    // MARK: Flows, edited
+
+    /// Every flow in full, as the editor changes them: the same for every iPhone.
+    func listAllFlows() async throws -> [Components.Schemas.Flow] {
+        try await reading { try await $0.listAllFlows().ok.body.json }
+    }
+
+    /// The events and buttons a flow is built from.
+    func flowCatalog() async throws -> FlowCatalog {
+        let events = try await reading { try await $0.getCatalog().ok.body.json }
+        let actions = try await reading { try await $0.getActionCatalog().ok.body.json }
+        return FlowCatalog(events: events, actions: actions)
+    }
+
+    /// Saves a flow under its id (a new one: from its name); the list follows.
+    func saveFlow(_ flow: Components.Schemas.Flow) async throws -> Components.Schemas.Flow {
+        let saved = try await requiredClient().saveFlow(path: .init(id: flow.id), body: .json(flow)).ok.body.json
+        await loadPreferences()
+        return saved
+    }
+
+    /// Deletes a flow made here; its running activities end.
+    func removeFlow(_ id: String) async throws {
+        _ = try await requiredClient().removeFlow(path: .init(id: id)).noContent
+        await loadPreferences()
+    }
+
+    /// A built-in flow back to how Quai ships it.
+    func resetFlow(_ id: String) async throws -> Components.Schemas.Flow {
+        let shipped = try await requiredClient().resetFlow(path: .init(id: id)).ok.body.json
+        await loadPreferences()
+        return shipped
+    }
+
+    /// Plays the flow's steps on this iPhone, with its own choices for the flow: about half a minute.
+    func testFlow(_ id: String) async throws {
+        _ = try await requiredClient().testFlow(path: .init(id: id)).noContent
+    }
+
     func listFlows() async throws -> [Components.Schemas.FlowSummary] {
         try await reading { try await $0.listFlows().ok.body.json }
     }

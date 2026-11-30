@@ -1,7 +1,7 @@
 import type { ActionType, EventType, Flow, FlowSubject, ServiceName, StepShow } from "./Activity.ts"
 
 /**
- * Every event a flow can use, with its subject, the services that produce it, and how the console
+ * Every event a flow can use, with its subject, the services that produce it, and how the app
  * names it. On the server, each service's integration (packages/domain/src/integrations) emits them.
  */
 export const catalog: ReadonlyArray<{
@@ -171,7 +171,7 @@ const endProblem = (flow: Flow) => {
 
 /**
  * The rules the schema alone can't check (docs/flows.md, Model), or null when the flow is valid.
- * The server refuses a flow that breaks one; the console shows it before saving. The first broken
+ * The server refuses a flow that breaks one, and the app says it on save. The first broken
  * rule is the one told.
  */
 /** A name of spaces alone shows as nothing on the iPhone. */

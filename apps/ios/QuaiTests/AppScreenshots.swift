@@ -218,6 +218,16 @@ struct AppScreenshots {
         try await Self.until("the flow's toggles") { Self.hasSwitch(in: flow) }
         try await Self.settle()
         Self.screenshot(flow, "05-settings-flow-playback")
+
+        // The Download flow in the editor: its name and switch, colour, symbol, then its steps.
+        #expect(try await connection.listAllFlows().contains { $0.id == "download" })
+        let editor = try Self.show(
+            NavigationStack { FlowEditorView(start: .existing("download")) }.tint(.quaiAccent).preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.until("the editor's switch") { Self.hasSwitch(in: editor) }
+        try await Self.settle()
+        Self.screenshot(editor, "05-settings-flow-editor")
     }
 
     /// The search with "sintel" typed: Seerr's results, each with where it stands.

@@ -17,7 +17,7 @@
 - **Quiet**: add Quai's filter to a Focus (iPhone Settings → Focus → Sleep, say → Add Filter → Quai) and turn on **Notify only when ready**. While that Focus is on, a download starts no Live Activity on that iPhone, and a notification says when it's ready to watch instead; one already on the Lock Screen goes on to its end. Playback, requests and Today are unchanged. The journal (the app's Activity tab) says when an iPhone turns quiet on or off; if a download got only the ready notification while no Focus was on, open Quai once: it tells Quai Home the filter's state again.
 - **Ready notification**: a download that's ready to watch on an iPhone whose Live Activity couldn't say so (quiet, never started there, or iOS didn't give Quai its token in time) is a notification instead. A Live Activity whose token reaches Quai after the download ended is ended at once rather than left on its last step.
 - **Request Live Activity**: a Seerr request waiting for approval, with Approve and Decline buttons on the Lock Screen.
-- **Playback Live Activity**: what plays on Jellyfin, time left, Play/Pause from the Lock Screen. Each iPhone chooses, in Settings → Flows → its playback flow, the Jellyfin devices it follows (a TV, a tablet, a browser, listed with who last played there); the console's Jellyfin devices filter limits them for every iPhone.
+- **Playback Live Activity**: what plays on Jellyfin, time left, Play/Pause from the Lock Screen. Each iPhone chooses, in Settings → Flows → its playback flow, the Jellyfin devices it follows (a TV, a tablet, a browser, listed with who last played there); the flow's Jellyfin devices filter (Edit flow) limits them for every iPhone.
 - **Today Live Activity**: today's episodes and movies with their air time, ticked off as they arrive.
 - **Alerts**: one notification when a problem starts and one when it's over: a service that stops answering, a media disk running low (each disk on its own when the media is on several), a health problem Radarr, Sonarr or Prowlarr report. An indexer failing in several *arrs (Prowlarr's, synced to Radarr and Sonarr, or the same tracker set up in Radarr and Sonarr) is one alert, not one per *arr (Quai reads which indexers each leaves out, `/indexerstatus` and `/indexer`), and lasts until the last of them uses it again. Each iPhone sets its own alerts in the app (Settings → Alerts): each kind on or off, how long a service may not answer (5 minutes by default), under how much free space a disk is low (10 %), and errors only or warnings too; the same problem can be an alert on one iPhone and not yet on another. On the app's Home, an indexer, proxy or download client failing offers **Test again**: the *arr tests them again (on an indexer alert, each of them, Prowlarr first), and one that answers now is no longer left out for hours.
 - **To fix, notified**: one notification when something new needs a decision, kind by kind, chosen per iPhone in the app's Settings → To fix: a deletion Reclaimerr plans (and once more on its last day), an import blocked and a download Cleanuparr is about to remove by default; a title with no source and one Radarr or Sonarr don't monitor when turned on. Quai Home works the To fix list out every 10 minutes while an iPhone wants one; tapping the notification opens To fix, and a planned deletion's has **Keep** and **Let it go** buttons that decide without opening the app.
@@ -27,7 +27,8 @@
 - **Several media disks**: Quai reads Radarr's and Sonarr's root folders, so it knows which disks hold the media (a disk holding a root folder of either; the same disk seen by both is one).
 - **Upcoming's seed cleanups and freed space**: Quai reads Cleanuparr's download cleaner rules and whether Radarr and Sonarr import with hardlinks.
 - **Request as**: in the app's Settings, each iPhone picks the Seerr user its requests are made for (Seerr's admin by default), so that person's auto-approval and quotas apply.
-- **The web console** (served by Quai Home): set the services, shape each Live Activity as a flow (its steps and what each shows, with a preview and a Test button), pair and remove iPhones, read the Journal of what Quai did.
+- **The web console** (served by Quai Home): set the services, pair and remove iPhones, read the Journal of what Quai did.
+- **Flows, in the app**: Settings → Flows shapes each Live Activity as a flow, the same for every iPhone (Edit flow: its steps and what each shows, its buttons, its timings), makes new ones from the built-in one of their kind, duplicates, deletes or resets them, and tests one on this iPhone.
 
 Live Activities run even with the app closed: they are started and updated by pushes from Quai Cloud.
 
@@ -101,7 +102,7 @@ Requirements: a server that runs Docker (or Umbrel), your media apps on it, an i
 4. **Services**: for each service you use, enter its address as Quai Home reaches it and its API key. Each key is checked as you save it, and each service should read "Connected".
 5. Install the app from the App Store: https://apps.apple.com/app/id6836390669
 6. **iPhones → Pair an iPhone** in the console shows a QR code. Scan it with the iPhone's Camera app: it opens Quai and pairs. Allow Live Activities and notifications when asked.
-7. **Flows**: check that the Live Activities you want are enabled, and use a flow's **Test** button to send one to your iPhone.
+7. **Flows**, in the app (Settings → Flows): check that the Live Activities you want are on, and use a flow's **Test on this iPhone** (in Edit flow) to see one.
 
 Away from home there is nothing more to do: the app reaches the hosted Quai Cloud at `https://cloud.quai.stream`, which relays to your Quai Home over its link.
 
@@ -208,7 +209,7 @@ Every service can be set in the console's **Services** page instead of the envir
 
 ## Troubleshooting
 
-- **No Live Activity shows up**: check iPhone Settings → Quai → Live Activities, that the flow is enabled in the console under Flows, and that Quai Cloud shows a green dot at the foot of the console's sidebar. Then use the flow's Test button. With a self-hosted Cloud, check that the Apple push key reads "Ready" in Settings.
+- **No Live Activity shows up**: check iPhone Settings → Quai → Live Activities, that the flow is on in the app (Settings → Flows → the flow → Edit flow), and that Quai Cloud shows a green dot at the foot of the console's sidebar. Then use the flow's Test on this iPhone. With a self-hosted Cloud, check that the Apple push key reads "Ready" in Settings.
 - **The app doesn't connect away from home**: with the hosted Cloud, check that Quai Home is linked (a green dot by Quai Cloud, at the foot of the console's sidebar). With your own Cloud, set `QUAI_CLOUD_PUBLIC_URL` (and `QUAI_CLOUD_PUBLIC_HEADERS`) and pair the iPhone again.
 - **A service isn't connected**: check its address (as Quai Home reaches it, inside Docker) and its API key under Services. A service marked "Env" is set in Quai Home's environment, which wins over the page.
 - **Seerr requests arrive late**: if Seerr's webhook already posts somewhere else, Quai leaves it and checks requests regularly instead. The Journal says so.

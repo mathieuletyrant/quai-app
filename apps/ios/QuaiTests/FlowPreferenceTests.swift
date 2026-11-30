@@ -57,6 +57,6 @@ struct FlowPreferenceTests {
         #expect(SettingsView.state(of: playback, .init(enabled: true, hiddenSteps: [], devices: ["Firefox"])) == "1 device")
         #expect(SettingsView.state(of: playback, .init(enabled: true, hiddenSteps: [], devices: [])) == "No device")
         playback.enabled = false
-        #expect(SettingsView.state(of: playback, .standard) == "Off in the console")
+        #expect(SettingsView.state(of: playback, .standard) == "Off for everyone")
     }
 }
