@@ -177,6 +177,7 @@ struct FixesView: View {
         switch action {
         case .keep: run(fix) { try await connection.keep(fix) }
         case .monitor: run(fix) { try await connection.monitor(fix) }
+        case .delete: run(fix) { try await connection.deleteTitle(fix) }
         case .letGo: run(fix) { try await connection.letGo(fix) }
         case let .ignoreAndWait(days): run(fix) { try await connection.ignoreAndWait(fix, days: days) }
         case .searchReleases: sheet = .releases(fix)
@@ -201,6 +202,8 @@ struct FixesView: View {
 
 enum FixCardAction {
     case keep, letGo, searchReleases, importAnyway, monitor
+    /// Confirmed on the card, like Remove.
+    case delete
     /// Confirmed on the card: the dialog points at its Remove button.
     case remove(blocklist: Bool)
     /// `nil`: until a release is grabbed.
@@ -232,6 +235,7 @@ private struct FixCard: View {
     let busy: Bool
     let act: (FixCardAction) -> Void
     @State private var confirmingRemove = false
+    @State private var confirmingDelete = false
 
     var body: some View {
         Card(spacing: 12) {
@@ -274,6 +278,7 @@ private struct FixCard: View {
             }
         case .notMonitored:
             if fix.offers(.monitor) { Button("Monitor") { act(.monitor) }.buttonStyle(FixButtonStyle()) }
+            if fix.offers(.delete) { deleteButton }
             if fix.offers(.letGo) { Button("Let it go") { act(.letGo) }.buttonStyle(FixButtonStyle(prominent: false)) }
         case .importBlocked:
             if fix.offers(.importAnyway) { Button("Import anyway") { act(.importAnyway) }.buttonStyle(FixButtonStyle()) }
@@ -283,6 +288,18 @@ private struct FixCard: View {
 }
 
 extension FixCard {
+    /// Like Remove, confirmed in a dialog hung on the button.
+    private var deleteButton: some View {
+        Button("Delete") { confirmingDelete = true }
+            .buttonStyle(FixButtonStyle(prominent: false))
+            .confirmationDialog("Delete from \(fix.serviceName)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                Button("Delete", role: .destructive) { act(.delete) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("\(fix.title) has no file: nothing is deleted from the disk.")
+            }
+    }
+
     /// Attached to the button itself: on iOS 26 the dialog is a popover pointing at the view it hangs on.
     private var removeButton: some View {
         Button("Remove") { confirmingRemove = true }

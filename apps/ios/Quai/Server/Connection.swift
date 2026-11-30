@@ -373,6 +373,12 @@ final class Connection {
         await didFix(fix)
     }
 
+    /// Deletes the movie from Radarr; it has no file.
+    func deleteTitle(_ fix: Components.Schemas.Fix) async throws {
+        _ = try await requiredClient().deleteTitle(path: .init(id: fix.id)).noContent
+        await didFix(fix)
+    }
+
     /// Lets the deletion or the removal happen, or the movie stay not monitored: Quai stops showing it.
     func letGo(_ fix: Components.Schemas.Fix) async throws {
         _ = try await requiredClient().letGoFix(path: .init(id: fix.id)).noContent

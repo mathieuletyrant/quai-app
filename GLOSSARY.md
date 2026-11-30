@@ -300,10 +300,11 @@ interaction, or a pending import with a warning.
 **No source**. A monitored title out for 2 hours, with no file, nothing in the queue and no grab.
 
 **Not monitored** (`notMonitored`). A movie Radarr doesn't monitor, with no file and nothing in the
-queue, whose file was never deleted: Radarr will never download it. One whose file was deleted
-(a cleanup's "unmonitor and delete") was let go on purpose and isn't one.
+queue: Radarr will never download it.
 
 **Monitor** (`monitor`). Monitoring a not monitored movie in Radarr, and searching for it.
+
+**Delete** (`delete`). Deleting a not monitored movie from Radarr. It has no file: none is deleted.
 
 **Ignore and wait** (`ignoreAndWait`). Hiding a fix until a release is grabbed for it, or for some days.
 _Avoid_: snooze

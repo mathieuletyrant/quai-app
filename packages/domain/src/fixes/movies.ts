@@ -17,8 +17,6 @@ import {
 } from "../integrations/arr.ts"
 import {
   type MissingMovie,
-  type RadarrDeletions,
-  radarrDeletionsRead,
   RadarrGrabs,
   radarrGrabsRead,
   RadarrMissing,
@@ -152,24 +150,17 @@ export const moviesWithoutSource = (
 
 /**
  * Movies Radarr doesn't monitor, without a file, that nothing downloads: Radarr will never get
- * them. A movie whose file was deleted is left out: a cleanup let it go on purpose.
+ * them. One a cleanup unmonitored after deleting its file is one too: what Radarr lists it keeps.
  */
 export const moviesNotMonitored = (
   movies: ReadonlyArray<RadarrMovie>,
-  queue: ReadonlyArray<QueueRecord>,
-  deletions: typeof RadarrDeletions.Type
+  queue: ReadonlyArray<QueueRecord>
 ): ReadonlyArray<Detected<MovieTarget>> => {
   const queued = new Set(
     queue.flatMap((record) => record.movieId === undefined || record.movieId === null ? [] : [record.movieId])
   )
-  // The read asks for deletions only; the event type is checked all the same.
-  const deleted = new Set(
-    deletions.flatMap((event) => (event.eventType ?? "movieFileDeleted") === "movieFileDeleted" ? [event.movieId] : [])
-  )
   return movies.flatMap((movie): ReadonlyArray<Detected<MovieTarget>> => {
-    if (movie.monitored !== false || movie.hasFile === true || queued.has(movie.id) || deleted.has(movie.id)) {
-      return []
-    }
+    if (movie.monitored !== false || movie.hasFile === true || queued.has(movie.id)) return []
     const year = knownYear(movie.year)
     const posterUrl = posterOf(movie.images)
     const since = epochSeconds(movie.added)
@@ -183,7 +174,7 @@ export const moviesNotMonitored = (
         ...(posterUrl === undefined ? {} : { posterUrl }),
         reason: "Not monitored: Radarr won't download it",
         ...(since === undefined ? {} : { since }),
-        actions: ["monitor", "letGo"]
+        actions: ["monitor", "delete", "letGo"]
       },
       target: { kind: "movie", _tag: "NotMonitored", movieId: movie.id }
     }]
@@ -219,17 +210,16 @@ export const movies: MediaFixes<MovieTarget> = {
         queue: radarrQueue,
         missing: { service: "radarr", path: radarrMissingPath, schema: RadarrMissing },
         grabs: radarrGrabsRead(nowMs - grabLookbackMs),
-        movies: radarrMoviesRead,
-        deletions: radarrDeletionsRead
+        movies: radarrMoviesRead
       }),
       ({ values }) =>
         // The rules need every read.
         Option.map(
-          Option.all([values.queue, values.missing, values.grabs, values.movies, values.deletions]),
-          ([queue, missing, grabs, movies, deletions]) => [
+          Option.all([values.queue, values.missing, values.grabs, values.movies]),
+          ([queue, missing, grabs, movies]) => [
             ...queue.records.filter(isImportBlocked).map(blockedMovie),
             ...moviesWithoutSource(missing.records, queue.records, grabs, nowMs),
-            ...moviesNotMonitored(movies, queue.records, deletions)
+            ...moviesNotMonitored(movies, queue.records)
           ]
         )
     ),
@@ -239,6 +229,12 @@ export const movies: MediaFixes<MovieTarget> = {
   importFiles: movieImportFiles,
   releaseSearch: (target) => `/api/v3/release?movieId=${target.movieId}`,
   usable: () => true,
+  // It has no file: none is deleted, and Radarr may add it again later (no import exclusion).
+  delete: (target) => [{
+    service: "radarr",
+    method: "DELETE",
+    path: `/api/v3/movie/${target.movieId}?deleteFiles=false&addImportExclusion=false`
+  }],
   // Monitored, Radarr only grabs what its RSS brings next: the search finds what is already out.
   monitor: (target) => [
     {

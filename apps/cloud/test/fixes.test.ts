@@ -5,7 +5,7 @@ import { blockedMovie, moviesNotMonitored, moviesWithoutSource } from "@quai/dom
 import { blockedEpisodes, episodesWithoutSource } from "@quai/domain/fixes/series.ts"
 import { screenAnswerKeptMs } from "@quai/domain/home/HomeReads.ts"
 import { isImportBlocked, QueuePage } from "@quai/domain/integrations/arr.ts"
-import { RadarrDeletions, RadarrGrabs, RadarrMissing, RadarrMovies } from "@quai/domain/integrations/radarr.ts"
+import { RadarrGrabs, RadarrMissing, RadarrMovies } from "@quai/domain/integrations/radarr.ts"
 import {
   CandidatePage,
   candidatePoster,
@@ -72,11 +72,10 @@ const moviesNotMonitoredRecorded = (): Array<Record<string, unknown>> => {
   return [
     ...movies,
     notMonitored(60, "Arrival", "2026-11-01T10:00:00Z"),
-    // Reclaimerr deleted its file after it was watched.
+    // A cleanup unmonitored it and deleted its file after it was watched: Radarr still lists it.
     notMonitored(61, "Up", "2026-10-01T10:00:00Z")
   ]
 }
-const deletedUp = [{ movieId: 61, date: "2026-11-17T02:00:00Z", eventType: "movieFileDeleted" }]
 
 /** The To fix reads, and every write accepted. */
 const routes: Readonly<Record<string, Recording>> = {
@@ -174,7 +173,7 @@ describe("To fix rules", () => {
     })
   })
 
-  it("not monitored: without a file, not queued, its file never deleted", () => {
+  it("not monitored: without a file, not queued", () => {
     const library = moviesNotMonitoredRecorded()
     const arrival = library[3]
     const movies = Schema.decodeUnknownSync(RadarrMovies)([
@@ -189,30 +188,29 @@ describe("To fix rules", () => {
     const queue = decode(QueuePage, "radarr/queue.json").records.map((record, index) =>
       index === 0 ? { ...record, movieId: 62 } : record
     )
-    const deletions = Schema.decodeUnknownSync(RadarrDeletions)([
-      ...deletedUp,
-      // Another event of the same movie never counts as a deletion.
-      { movieId: 64, eventType: "grabbed" }
+    const found = moviesNotMonitored(movies, queue)
+    expect(found.map((detected) => detected.fix.id)).toEqual([
+      "unmonitored-movie-60",
+      "unmonitored-movie-61",
+      "unmonitored-movie-64"
     ])
-    const found = moviesNotMonitored(movies, queue, deletions)
-    expect(found.map((detected) => detected.fix.id)).toEqual(["unmonitored-movie-60", "unmonitored-movie-64"])
     expect(found[0]!.fix).toMatchObject({
       kind: "notMonitored",
       service: "radarr",
       title: "Arrival",
       reason: "Not monitored: Radarr won't download it",
       since: Date.parse("2026-11-01T10:00:00Z") / 1000,
-      actions: ["monitor", "letGo"]
+      actions: ["monitor", "delete", "letGo"]
     })
     expect(found[0]!.fix.missing).toBeUndefined()
     expect(found[0]!.target).toEqual({ kind: "movie", _tag: "NotMonitored", movieId: 60 })
-    expect(found[1]!.fix.since).toBeUndefined()
+    expect(found[2]!.fix.since).toBeUndefined()
   })
 
   it("not monitored: an empty library, or only monitored movies, finds nothing", () => {
-    expect(moviesNotMonitored([], [], [])).toEqual([])
+    expect(moviesNotMonitored([], [])).toEqual([])
     const monitored = decode(RadarrMovies, "radarr/movies.json")
-    expect(moviesNotMonitored(monitored, [], [])).toEqual([])
+    expect(moviesNotMonitored(monitored, [])).toEqual([])
   })
 
   it("no source: available, monitored, without a file, not queued, not grabbed, for over 2 hours", () => {
@@ -516,21 +514,21 @@ describe("not monitored", () => {
   const withNotMonitored = (overrides: Readonly<Record<string, Recording>> = {}) =>
     recorded({
       "radarr GET /api/v3/movie": () => ({ json: moviesNotMonitoredRecorded() }),
-      "radarr GET /api/v3/history/since": (call) =>
-        call.path.includes("eventType=movieFileDeleted")
-          ? { json: deletedUp }
-          : { json: fixture("radarr/history-since.json") },
       "radarr PUT /api/v3/movie/editor": { status: 202, json: {} },
+      "radarr DELETE /api/v3/movie/60": { json: {} },
+      "radarr DELETE /api/v3/movie/61": { json: {} },
       ...overrides
     })
 
-  it.effect("listed with Monitor and Let it go; a movie whose file was deleted isn't", () =>
+  it.effect("listed with Monitor, Delete and Let it go", () =>
     Effect.gen(function*() {
       const { api } = yield* setUp({ answer: withNotMonitored() })
       const list = yield* api.list()
       const notMonitored = list.items.filter((fix) => fix.kind === "notMonitored")
       expect(notMonitored.map((fix) => [fix.id, fix.title, fix.actions])).toEqual([
-        ["unmonitored-movie-60", "Arrival", ["monitor", "letGo"]]
+        // The oldest first.
+        ["unmonitored-movie-61", "Up", ["monitor", "delete", "letGo"]],
+        ["unmonitored-movie-60", "Arrival", ["monitor", "delete", "letGo"]]
       ])
       // After titles without a source, before blocked imports.
       const kinds = list.items.map((fix) => fix.kind)
@@ -565,14 +563,45 @@ describe("not monitored", () => {
       expect(writes(home).map((write) => write.path)).toEqual(["/api/v3/movie/editor"])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("monitor is only a not monitored movie's; one monitored since is a 404", () =>
+  it.effect("monitor is only a not monitored movie's; a monitored one is a 404", () =>
     Effect.gen(function*() {
       const { home, api } = yield* setUp({ answer: withNotMonitored() })
       const refused = yield* Effect.flip(api.monitor({ params: { id: "missing-movie-48" } }))
       expect(refused._tag).toBe("InvalidFix")
-      const gone = yield* Effect.flip(api.monitor({ params: { id: "unmonitored-movie-61" } }))
+      const gone = yield* Effect.flip(api.monitor({ params: { id: "unmonitored-movie-48" } }))
       expect(gone._tag).toBe("NotFound")
       expect(writes(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("delete: out of Radarr, no file deleted, no import exclusion, in the journal", () =>
+    Effect.gen(function*() {
+      const { home, api } = yield* setUp({ answer: withNotMonitored() })
+      yield* api.delete({ params: { id: "unmonitored-movie-61" } })
+      expect(writes(home)).toEqual([{
+        service: "radarr",
+        method: "DELETE",
+        path: "/api/v3/movie/61?deleteFiles=false&addImportExclusion=false",
+        body: undefined
+      }])
+      const journal = yield* Journal
+      const { entries } = yield* journal.since(undefined)
+      expect(entries.at(-1)).toMatchObject({
+        source: "radarr",
+        kind: "fix.delete",
+        text: "Deleted, it had no file: Up"
+      })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("delete: only a not monitored movie's; Radarr refusing it fails", () =>
+    Effect.gen(function*() {
+      const { home, api } = yield* setUp({
+        answer: withNotMonitored({ "radarr DELETE /api/v3/movie/60": { status: 500, json: { message: "Boom" } } })
+      })
+      const refused = yield* Effect.flip(api.delete({ params: { id: "missing-movie-48" } }))
+      expect(refused._tag).toBe("InvalidFix")
+      expect(writes(home)).toEqual([])
+      const failed = yield* Effect.flip(api.delete({ params: { id: "unmonitored-movie-60" } }))
+      expect(failed._tag).toBe("FixFailed")
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("let it go: hidden for good, while it stays not monitored", () =>

@@ -103,6 +103,7 @@ export class Fixes extends Context.Service<Fixes, {
   readonly letGo: (id: string) => Effect.Effect<void, FixError>
   readonly ignoreAndWait: (id: string, days: number | undefined) => Effect.Effect<void, FixError>
   readonly monitor: (id: string) => Effect.Effect<void, FixError>
+  readonly deleteTitle: (id: string) => Effect.Effect<void, FixError>
   readonly releases: (id: string) => Effect.Effect<Releases, FixError>
   readonly grab: (
     id: string,
@@ -417,6 +418,21 @@ export class Fixes extends Context.Service<Fixes, {
                   isNotMonitored(target)
                     // One after the other: the search only looks for monitored titles.
                     ? Effect.forEach(adapter.monitor(target), (call) => write(call), { discard: true })
+                    : undefined)
+              )
+          ),
+
+        deleteTitle: (id) =>
+          Effect.flatMap(
+            offering(id, "delete"),
+            (found) =>
+              acted(
+                "delete",
+                "Deleted, it had no file",
+                found,
+                onMedia(found, "nothing to delete", (adapter, target) =>
+                  isNotMonitored(target)
+                    ? Effect.forEach(adapter.delete(target), (call) => write(call), { discard: true })
                     : undefined)
               )
           ),

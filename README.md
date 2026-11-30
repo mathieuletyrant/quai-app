@@ -46,7 +46,7 @@ The app is for living with Quai, the console for setting it up: services, flows 
 - 🏠 **Home**: what to fix, requests waiting for you, what's coming, the alerts and how full the disk is (tap it for each disk's free space over time, and what freed or filled it). What plays and downloads follows you in a bar above the tabs, like Music's mini player.
 - 🎞️ **Library**: your movies and series with their posters, and what's still missing.
 - 🛠️ **To fix**: blocked imports (remove or import anyway), titles with no release (search and pick
-  one), movies Radarr doesn't monitor and so never downloads (monitor it, or let it go), what Reclaimerr is about to delete and what Cleanuparr is about to take out of the queue
+  one), movies Radarr doesn't monitor and so never downloads (monitor it, delete it, or let it go), what Reclaimerr is about to delete and what Cleanuparr is about to take out of the queue
   (keep it, or let it go).
 - 🔎 **Search**: type or say a title, pick it among Seerr's results, request it (a series asks
   which seasons). A Lock Screen control opens it already listening, a Lock Screen widget with the

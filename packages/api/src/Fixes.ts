@@ -13,8 +13,7 @@ import { Service } from "./Service.ts"
  * - `stuckRemoval`: a download Cleanuparr removes from the queue at its next strike.
  * - `noSource`: a monitored title still without a file, and no release grabbed for it, 2 hours
  *   after it was added or became available (aired, for an episode).
- * - `notMonitored`: a movie Radarr doesn't monitor, without a file, that never had one deleted:
- *   Radarr will never download it.
+ * - `notMonitored`: a movie Radarr doesn't monitor, without a file: Radarr will never download it.
  */
 export const FixKind = Schema.Literals(["importBlocked", "plannedDeletion", "stuckRemoval", "noSource", "notMonitored"])
   .annotate({
@@ -36,7 +35,8 @@ export type FixService = typeof FixService.Type
  * - `letGo`: let the deletion or the removal happen, or leave the movie not monitored, and stop showing it;
  * - `searchReleases`: list the releases the indexers have, to grab one;
  * - `ignoreAndWait`: hide it until a release is grabbed, or for some days;
- * - `monitor`: monitor the movie in Radarr, and search for it.
+ * - `monitor`: monitor the movie in Radarr, and search for it;
+ * - `delete`: delete the movie from Radarr (it has no file).
  */
 export const FixAction = Schema.Literals([
   "remove",
@@ -45,7 +45,8 @@ export const FixAction = Schema.Literals([
   "letGo",
   "searchReleases",
   "ignoreAndWait",
-  "monitor"
+  "monitor",
+  "delete"
 ])
   .annotate({
     identifier: "FixAction"
@@ -276,6 +277,11 @@ export class FixesGroup extends HttpApiGroup.make("fixes")
       error: [InvalidFix, FixFailed, HttpApiError.NotFound]
     })
       .annotate(OpenApi.Identifier, "monitorTitle"),
+    HttpApiEndpoint.post("delete", "/fixes/:id/delete", {
+      params: id,
+      error: [InvalidFix, FixFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "deleteTitle"),
     HttpApiEndpoint.get("releases", "/fixes/:id/releases", {
       params: id,
       success: Releases,

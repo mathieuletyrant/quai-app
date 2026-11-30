@@ -246,21 +246,6 @@ export const radarrGrabsRead = (ms: number): Read<typeof RadarrGrabs.Type> & { r
   schema: RadarrGrabs
 })
 
-/** Radarr's history of deleted files: the movie of each. */
-export const RadarrDeletions = Schema.Array(
-  Schema.Struct({ movieId: Schema.Number, eventType: Schema.optional(Schema.String) })
-)
-
-/**
- * The files Radarr deleted, since its history began: a movie let go on purpose (a cleanup unmonitors
- * it, then deletes its file) isn't one someone waits for. The path never changes, so its answer is kept.
- */
-export const radarrDeletionsRead: Read<typeof RadarrDeletions.Type> & { readonly service: "radarr" } = {
-  service: "radarr",
-  path: `/api/v3/history/since?date=${encodeURIComponent(new Date(0).toISOString())}&eventType=movieFileDeleted`,
-  schema: RadarrDeletions
-}
-
 // Today's releases: the movies out today, `GET /api/v3/calendar`.
 
 /**

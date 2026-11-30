@@ -110,6 +110,8 @@ export interface MediaFixes<T extends MediaTarget> {
   readonly usable: (target: MissingOf<T>, release: ReleaseRecord) => boolean
   /** Monitoring the title and searching for it: the calls, in order. */
   readonly monitor: (target: NotMonitoredOf<T>) => ReadonlyArray<CallRequest>
+  /** Deleting the title from the *arr, which has no file of it: the calls. */
+  readonly delete: (target: NotMonitoredOf<T>) => ReadonlyArray<CallRequest>
 }
 
 /** A manual import row as the app shows it; `episodes` are the codes of those it matched. */
