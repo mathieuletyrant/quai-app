@@ -78,20 +78,22 @@ struct NotificationRowsTests {
     @Test func countsWhatNotifiesPerPage() {
         let services = ["radarr", "reclaimerr", "cleanuparr"]
         let preferences = Components.Schemas.DevicePreferences(notifiedAlerts: [.serviceDown, .arrHealth], gone: [.stuckRemoval])
-        let count = { (page: NotificationPage, preferences: Components.Schemas.DevicePreferences, home: Components.Schemas.AlertSettings?) in
-            NotificationRows.count(page, preferences: preferences, services: services, home: home)
+        // As arrays: a tuple isn't Equatable, and #expect compares Equatable values.
+        let count = { (page: NotificationPage, preferences: Components.Schemas.DevicePreferences, home: Components.Schemas.AlertSettings?) -> [Int] in
+            let counted = NotificationRows.count(page, preferences: preferences, services: services, home: home)
+            return [counted.on, counted.of]
         }
-        #expect(count(.alerts, preferences, .standard) == (2, 3))
+        #expect(count(.alerts, preferences, .standard) == [2, 3])
         // A kind the home doesn't watch can't notify: out of the count.
-        #expect(count(.alerts, preferences, Components.Schemas.AlertSettings.standard.watching(.arrHealth, false)) == (1, 2))
-        #expect(count(.upcoming, preferences, nil) == (1, 3))
+        #expect(count(.alerts, preferences, Components.Schemas.AlertSettings.standard.watching(.arrHealth, false)) == [1, 2])
+        #expect(count(.upcoming, preferences, nil) == [1, 3])
         // Nothing chosen: a planned deletion, an import blocked and a stuck removal.
-        #expect(count(.toFix, preferences, nil) == (3, 5))
+        #expect(count(.toFix, preferences, nil) == [3, 5])
         var chosen = preferences
         chosen.fixes = []
-        #expect(count(.toFix, chosen, nil) == (0, 5))
+        #expect(count(.toFix, chosen, nil) == [0, 5])
         // Nothing chosen for alerts: every kind.
-        #expect(count(.alerts, .init(), nil) == (3, 3))
+        #expect(count(.alerts, .init(), nil) == [3, 3])
         #expect(NotificationRows.summary((2, 3)) == "2 of 3")
         #expect(NotificationRows.summary((0, 5)) == "None")
     }
@@ -101,11 +103,15 @@ struct NotificationRowsTests {
     @Test func anAlertTheHomeDoesntWatchCantNotify() {
         let home = Components.Schemas.AlertSettings.standard.watching(.diskLow, false)
         let wanted: [AlertKind] = [.serviceDown, .diskLow]
-        #expect(NotificationRows.notifies(.diskLow, wanted: wanted, home: home) == (false, false))
-        #expect(NotificationRows.notifies(.diskLow, wanted: wanted, home: .standard) == (true, true))
-        #expect(NotificationRows.notifies(.arrHealth, wanted: wanted, home: home) == (false, true))
+        let notifies = { (kind: AlertKind, home: Components.Schemas.AlertSettings?) -> [Bool] in
+            let state = NotificationRows.notifies(kind, wanted: wanted, home: home)
+            return [state.isOn, state.enabled]
+        }
+        #expect(notifies(.diskLow, home) == [false, false])
+        #expect(notifies(.diskLow, .standard) == [true, true])
+        #expect(notifies(.arrHealth, home) == [false, true])
         // The home's settings not read yet: as watched.
-        #expect(NotificationRows.notifies(.diskLow, wanted: wanted, home: nil) == (true, true))
+        #expect(notifies(.diskLow, nil) == [true, true])
     }
 
     @Test func aChoiceKeepsTheKindsOrder() {
