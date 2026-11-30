@@ -730,12 +730,12 @@ enum Format {
     /// "17 Nov 2026", from a day as the server sends it ("2026-11-17"); nil when it isn't one. A day,
     /// not an instant: read and shown in UTC so it never slips to the day before.
     static func day(_ day: String, locale: Locale = .current) -> String? {
-        var strategy = Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day()
-        strategy.dateSeparator = .dash
-        guard let date = try? strategy.parse(day) else { return nil }
-        var style = Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale)
-        style.timeZone = .gmt
-        return date.formatted(style)
+        let parts = day.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3, (1...12).contains(parts[1]), (1...31).contains(parts[2]) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        guard let date = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else { return nil }
+        return date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, calendar: calendar, timeZone: .gmt))
     }
 
     static func percent(_ value: Double) -> String {

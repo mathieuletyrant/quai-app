@@ -14,5 +14,6 @@ struct FormatDayTests {
     @Test func isNilWhenItIsNotADay() {
         #expect(Format.day("", locale: british) == nil)
         #expect(Format.day("soon", locale: british) == nil)
+        #expect(Format.day("2026-13-01", locale: british) == nil)
     }
 }
