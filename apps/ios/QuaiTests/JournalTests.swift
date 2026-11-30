@@ -70,15 +70,10 @@ struct ServiceLookTests {
 struct NotificationRowsTests {
     @Test func offersOnlyWhatCanHappen() {
         let home = ["radarr", "prowlarr", "cleanuparr"]
-        let alerts = NotificationRows.alerts(enabled: [.serviceDown, .diskLow, .arrHealth, .plannedDeletion], home: home)
+        let alerts = NotificationRows.alerts(home: home)
         #expect(alerts.map(\.kind) == [.serviceDown, .diskLow, .arrHealth])
         #expect(alerts.map(\.services) == [[], ["radarr"], ["radarr", "prowlarr"]])
         #expect(NotificationRows.gone(home: home).map(\.kind) == [.stuckRemoval, .seedCleanup])
-    }
-
-    @Test func leavesOutTheAlertsTurnedOffInTheConsole() {
-        let alerts = NotificationRows.alerts(enabled: [.serviceDown], home: ["radarr", "reclaimerr"])
-        #expect(alerts.map(\.kind) == [.serviceDown])
     }
 
     /// Settings' rows for Alerts and Upcoming say how many are on, among those that can happen.
@@ -96,7 +91,7 @@ struct NotificationRowsTests {
     }
 
     @Test func offersEverythingWhileTheServicesAreUnknown() {
-        #expect(NotificationRows.alerts(enabled: nil, home: nil).count == AlertKind.allCases.count)
+        #expect(NotificationRows.alerts(home: nil).count == AlertKind.allCases.count)
         #expect(NotificationRows.gone(home: nil).count == GoneKind.allCases.count)
         #expect(NotificationRows.gone(home: []).isEmpty)
     }

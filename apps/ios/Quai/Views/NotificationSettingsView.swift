@@ -57,26 +57,23 @@ extension GoneKind: NotificationTopic {
     }
 }
 
-/// The settings that can fire: the alerts among `enabled` (unknown: all), whose
-/// services Quai Home reaches, each with the services it shows.
+/// The settings that can fire: those whose services Quai Home reaches, each with the services it
+/// shows.
 enum NotificationRows {
     /// How many of a page's notifications are on for this iPhone, for its row in Settings.
     static func onCount(_ page: NotificationPage, preferences: Components.Schemas.DevicePreferences, home: [String]?) -> Int {
         switch page {
         case .alerts:
             let settings = preferences.alerts ?? .standard
-            return alerts(enabled: nil, home: home).filter { settings.isOn($0.kind) }.count
+            return alerts(home: home).filter { settings.isOn($0.kind) }.count
         case .upcoming:
             let wanted = Set(preferences.gone ?? [])
             return gone(home: home).filter { wanted.contains($0.kind) }.count
         }
     }
 
-    static func alerts(enabled: [AlertKind]?, home: [String]?) -> [(kind: AlertKind, services: [String])] {
-        AlertKind.allCases.compactMap { kind in
-            guard enabled?.contains(kind) ?? true, let services = kind.reached(by: home) else { return nil }
-            return (kind, services)
-        }
+    static func alerts(home: [String]?) -> [(kind: AlertKind, services: [String])] {
+        AlertKind.allCases.compactMap { kind in kind.reached(by: home).map { (kind, $0) } }
     }
 
     static func gone(home: [String]?) -> [(kind: GoneKind, services: [String])] {
@@ -132,7 +129,7 @@ struct NotificationSettingsView: View {
     private var home: [String]? { connection.alerts?.services?.map(\.rawValue) }
     /// Every kind that can happen here: turned off, it is still this iPhone's to turn on.
     private var alertRows: [(kind: AlertKind, services: [String])] {
-        NotificationRows.alerts(enabled: nil, home: home)
+        NotificationRows.alerts(home: home)
     }
 
     private var goneRows: [(kind: GoneKind, services: [String])] { NotificationRows.gone(home: home) }

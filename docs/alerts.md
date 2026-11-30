@@ -23,8 +23,9 @@ by default, at the defaults above; an iPhone that never saved its own starts fro
 of before alerts were per iPhone (the console's old Alerts page, `alerts/settings`), with the kinds it
 had muted (`mutedAlerts`) off. A kind turned off on an iPhone ends its alerts there without a
 notification. A kind no iPhone wants is not read, but the disk's: the media disks are still read
-every hour, for the disk readings. With no iPhone paired yet, everything is watched at the defaults,
-so the first one finds what is going on.
+every hour, for the disk readings. With no iPhone paired yet, what is watched follows the home's
+settings from before alerts were per iPhone (`alerts/settings`), else the defaults, so the first one
+finds what is going on.
 
 ## How it works
 

@@ -279,6 +279,19 @@ describe("indexer alerts", () => {
     }))).toEqual([{ _tag: "Level", level: "error" }])
   })
 
+  it("each indexer alert's level comes from the *arrs where that indexer fails, not from another's checks", () => {
+    const warning = { ...failing("sonarr", "TR4KER"), type: "warning" }
+    const readings = readingsOf(
+      { radarr: [failing("radarr", "C411")], sonarr: [warning], prowlarr: [] },
+      { radarr: statuses(1), sonarr: statuses(2) }
+    )
+    const indexers = arrHealthStates(readings, { services: allThree, now }).at(-1)?.raised
+    expect(indexers?.map((raised) => [raised.what, raised.measure])).toEqual([
+      ["prowlarr-5", { _tag: "Level", level: "error" }],
+      ["prowlarr-6", { _tag: "Level", level: "warning" }]
+    ])
+  })
+
   it("Test again on an indexer alert: each *arr reached, Prowlarr first for its own; on any other, that one alone", () => {
     const paths = (scope: string, what: string, services: ReadonlyArray<string>) =>
       testAgainCalls(scope, what, services).map((call) => `${call.service} ${call.path}`)
