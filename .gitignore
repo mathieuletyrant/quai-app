@@ -14,3 +14,6 @@ xcuserdata/
 apps/ios/Tools/.build/
 apps/ios/Quai/Generated/
 apps/ios/.tools/
+
+# Claude Code worktrees: copies of this repository, not its code
+.claude/worktrees/

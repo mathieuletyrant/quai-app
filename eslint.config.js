@@ -8,7 +8,7 @@ import tseslint from "typescript-eslint"
 // typescript-eslint parses with the root's TypeScript 5 (`typescript` in the root package.json): the packages build
 // with TypeScript 7, which has no JavaScript API.
 export default tseslint.config(
-  { ignores: ["**/node_modules/", "**/dist/", "apps/ios/", "apps/site/public/", "**/*.json"] },
+  { ignores: ["**/node_modules/", "**/dist/", ".claude/worktrees/", "apps/ios/", "apps/site/public/", "**/*.json"] },
   js.configs.recommended,
   tseslint.configs.recommended,
   {
