@@ -20,7 +20,7 @@ struct FlowCatalog: Sendable {
 
     /// An event as the editor lists it: its name, without the services in brackets.
     func label(of type: Components.Schemas.EventType) -> String {
-        events.first { $0.type == type }.map { FlowEditing.eventName($0.label) } ?? type.rawValue
+        events.first(where: { $0._type == type }).map { FlowEditing.eventName($0.label) } ?? type.rawValue
     }
 }
 
@@ -153,13 +153,13 @@ enum FlowEditing {
     /// A step added at the end: the first event of this kind no step uses yet, an id not taken.
     static func newStep(for flow: Flow, events: [Components.Schemas.CatalogEvent]) -> FlowStep? {
         guard flow.steps.count < maxSteps,
-              let event = events.first(where: { event in !flow.steps.contains { $0.on == event.type } }) ?? events.first
+              let event = events.first(where: { event in !flow.steps.contains { $0.on == event._type } }) ?? events.first
         else { return nil }
         var number = flow.steps.count + 1
         while flow.steps.contains(where: { $0.id == "step-\(number)" }) {
             number += 1
         }
-        return FlowStep(id: "step-\(number)", label: String(eventName(event.label).prefix(maxLabel)), icon: "sparkles", on: event.type, show: .init())
+        return FlowStep(id: "step-\(number)", label: String(eventName(event.label).prefix(maxLabel)), icon: "sparkles", on: event._type, show: .init())
     }
 
     /// Why the flow can't be saved as it is, before asking Quai Home (which checks the rest).

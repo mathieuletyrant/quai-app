@@ -170,8 +170,8 @@ struct FlowEditorView: View {
         GroupedSection(header: "End", footer: "A Live Activity left without news ends where it is after the expiry.") {
             Picker(selection: endOn) {
                 Text("At the last step").tag(String?.none)
-                ForEach(catalog.stepEvents(flow.subject).filter { event in !flow.steps.contains { $0.on == event.type } }, id: \.type) { event in
-                    Text(FlowEditing.eventName(event.label)).tag(String?.some(event.type.rawValue))
+                ForEach(catalog.stepEvents(flow.subject).filter { event in !flow.steps.contains { $0.on == event._type } }, id: \._type) { event in
+                    Text(FlowEditing.eventName(event.label)).tag(String?.some(event._type.rawValue))
                 }
             } label: {
                 Text("Ends on").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
@@ -392,8 +392,8 @@ struct StepEditorView: View {
                         .padding(.horizontal, 14)
                         .frame(minHeight: 48)
                     Picker(selection: $step.on) {
-                        ForEach(catalog.stepEvents(subject), id: \.type) { event in
-                            Text(FlowEditing.eventName(event.label)).tag(event.type)
+                        ForEach(catalog.stepEvents(subject), id: \._type) { event in
+                            Text(FlowEditing.eventName(event.label)).tag(event._type)
                         }
                     } label: {
                         Text("Starts on").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
@@ -445,12 +445,12 @@ struct StepEditorView: View {
         let offered = catalog.stepActions(subject)
         if !offered.isEmpty {
             GroupedSection(header: "Buttons", footer: "On the Live Activity, while this step shows.") {
-                ForEach(offered, id: \.type) { action in
+                ForEach(offered, id: \._type) { action in
                     Toggle(isOn: Binding(
-                        get: { step.actions?.contains(action.type) ?? false },
+                        get: { step.actions?.contains(action._type) ?? false },
                         set: { on in
-                            let kept = (step.actions ?? []).filter { $0 != action.type }
-                            let next = on ? kept + [action.type] : kept
+                            let kept = (step.actions ?? []).filter { $0 != action._type }
+                            let next = on ? kept + [action._type] : kept
                             step.actions = next.isEmpty ? nil : next
                         }
                     )) {

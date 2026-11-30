@@ -4,7 +4,7 @@ import Testing
 
 struct FlowEditingTests {
     private func event(_ type: String, _ label: String, data: Bool = false) throws -> Components.Schemas.CatalogEvent {
-        try Components.Schemas.CatalogEvent(type: #require(Components.Schemas.EventType(rawValue: type)), subject: .media, label: label, data: data, services: [.radarr])
+        try Components.Schemas.CatalogEvent(_type: #require(Components.Schemas.EventType(rawValue: type)), subject: .media, label: label, data: data, services: [.radarr])
     }
 
     private func step(_ id: String, on type: String) throws -> FlowStep {
@@ -86,7 +86,7 @@ struct FlowEditingTests {
             events: [event("media.added", "Title added (Radarr)"), event("download.progress", "Progress", data: true)],
             actions: []
         )
-        #expect(catalog.stepEvents(.media).map(\.type.rawValue) == ["media.added"])
+        #expect(catalog.stepEvents(.media).map(\._type.rawValue) == ["media.added"])
         #expect(catalog.stepEvents(.playback).isEmpty)
         #expect(try catalog.label(of: #require(Components.Schemas.EventType(rawValue: "media.added"))) == "Title added")
     }
