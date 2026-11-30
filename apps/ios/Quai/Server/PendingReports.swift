@@ -64,11 +64,8 @@ enum PendingReports {
 
     private static var queue: ReportQueue {
         get {
-            // Up to 3.7.1, in UserDefaults, as JSON data.
-            KeychainStore().read(queueKey, movingFrom: .standard) { defaults in
-                defaults.data(forKey: queueKey).map { String(decoding: $0, as: UTF8.self) }
-            }
-            .flatMap { try? JSONDecoder().decode(ReportQueue.self, from: Data($0.utf8)) } ?? ReportQueue()
+            Keychain.read(queueKey)
+                .flatMap { try? JSONDecoder().decode(ReportQueue.self, from: Data($0.utf8)) } ?? ReportQueue()
         }
         set {
             guard let data = try? JSONEncoder().encode(newValue) else { return }
@@ -102,7 +99,6 @@ enum PendingReports {
     /// Unpaired: nothing pending is for the next server.
     static func clear() {
         Keychain.delete(queueKey)
-        UserDefaults.standard.removeObject(forKey: queueKey)
         UserDefaults.standard.removeObject(forKey: failuresKey)
         #if !INTENTS_EXTENSION
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: refreshIdentifier)

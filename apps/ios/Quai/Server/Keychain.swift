@@ -44,29 +44,3 @@ enum Keychain {
         SecItemDelete(query as CFDictionary)
     }
 }
-
-/// What keeps a value by account: the Keychain in the app, memory in the tests.
-protocol AccountStore {
-    func read(_ account: String) -> String?
-    /// False when it wasn't kept.
-    func write(_ value: String, for account: String) -> Bool
-}
-
-/// The Keychain the app shares with its App Intents extension.
-struct KeychainStore: AccountStore {
-    func read(_ account: String) -> String? { Keychain.read(account) }
-    func write(_ value: String, for account: String) -> Bool { Keychain.write(value, for: account) }
-}
-
-extension AccountStore {
-    /// The value at `account`. One the app kept in UserDefaults up to 3.7.1 (`keptThere` reads it,
-    /// under the same key) moves here the first time it's read; it leaves UserDefaults only once
-    /// kept here, so a failed write loses nothing. To remove once every iPhone runs a later
-    /// version (issue #213).
-    func read(_ account: String, movingFrom defaults: UserDefaults, keptThere: (UserDefaults) -> String?) -> String? {
-        if let value = read(account) { return value }
-        guard let value = keptThere(defaults) else { return nil }
-        if write(value, for: account) { defaults.removeObject(forKey: account) }
-        return value
-    }
-}
