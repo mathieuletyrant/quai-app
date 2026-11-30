@@ -1467,6 +1467,16 @@
               }
             }
           }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonitorTitle"
+              }
+            }
+          },
+          "required": true
         }
       }
     },
@@ -4625,6 +4635,20 @@
         ],
         "additionalProperties": false
       },
+      "MonitorTitle": {
+        "type": "object",
+        "properties": {
+          "seasons": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "IgnoreAndWait": {
         "type": "object",
         "properties": {
@@ -4855,6 +4879,12 @@
           },
           "missing": {
             "$ref": "#/components/schemas/MissingMedia"
+          },
+          "seasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnmonitoredSeason"
+            }
           }
         },
         "required": [
@@ -4864,6 +4894,26 @@
           "title",
           "reason",
           "actions"
+        ],
+        "additionalProperties": false
+      },
+      "UnmonitoredSeason": {
+        "type": "object",
+        "properties": {
+          "seasonNumber": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "missingEpisodes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "seasonNumber",
+          "missingEpisodes"
         ],
         "additionalProperties": false
       },

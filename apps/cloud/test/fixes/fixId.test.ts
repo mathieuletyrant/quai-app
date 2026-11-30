@@ -7,6 +7,7 @@ describe("fix ids", () => {
     expect(FixId.parse(FixId.blocked("sonarr", 7))).toEqual({ _tag: "Blocked", service: "sonarr", queueId: 7 })
     expect(FixId.parse(FixId.missingMovie(48))).toEqual({ _tag: "MissingMovie", movieId: 48 })
     expect(FixId.parse(FixId.notMonitoredMovie(51))).toEqual({ _tag: "NotMonitoredMovie", movieId: 51 })
+    expect(FixId.parse(FixId.notMonitoredSeries(3))).toEqual({ _tag: "NotMonitoredSeries", seriesId: 3 })
     expect(FixId.parse(FixId.missingSeason(3, 0))).toEqual({ _tag: "MissingSeason", seriesId: 3, seasonNumber: 0 })
     expect(FixId.parse(FixId.deletion(42))).toEqual({ _tag: "Deletion", candidateId: 42 })
     expect(FixId.parse(FixId.removal("0195F0E2-7C1A-7D3E-9A10-2F5E8B3C4D01"))).toEqual({
@@ -22,11 +23,12 @@ describe("fix ids", () => {
         FixId.missingMovie(48),
         FixId.notMonitoredMovie(51),
         FixId.missingSeason(3, 2),
+        FixId.notMonitoredSeries(3),
         FixId.deletion(42),
         FixId.removal("0195f0e2-7c1a-7d3e-9a10-2f5e8b3c4d01")
       ].map(FixId.serviceOf)
     )
-      .toEqual(["sonarr", "radarr", "radarr", "sonarr", "reclaimerr", "cleanuparr"])
+      .toEqual(["sonarr", "radarr", "radarr", "sonarr", "sonarr", "reclaimerr", "cleanuparr"])
   })
 
   it("an id Quai never made names nothing", () => {
@@ -38,7 +40,7 @@ describe("fix ids", () => {
         "blocked-lidarr-1",
         "missing-movie-1-2",
         "unmonitored-movie-",
-        "unmonitored-series-3",
+        "unmonitored-series-x",
         "missing-season-3",
         "removal-",
         "removal-a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",

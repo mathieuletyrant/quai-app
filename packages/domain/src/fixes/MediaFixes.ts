@@ -108,9 +108,15 @@ export interface MediaFixes<T extends MediaTarget> {
   readonly releaseSearch: (target: MissingOf<T>) => string
   /** A release grabbing it would never replace a file. */
   readonly usable: (target: MissingOf<T>, release: ReleaseRecord) => boolean
-  /** Monitoring the title and searching for it: the calls, in order. */
-  readonly monitor: (target: NotMonitoredOf<T>) => ReadonlyArray<CallRequest>
-  /** Deleting the title from the *arr, which has no file of it: the calls. */
+  /**
+   * Monitoring the title (a series: the seasons chosen) and searching for it: the calls, in order,
+   * or why the seasons chosen can't be.
+   */
+  readonly monitor: (
+    target: NotMonitoredOf<T>,
+    seasons: ReadonlyArray<number>
+  ) => Result.Result<ReadonlyArray<CallRequest>, InvalidFix>
+  /** Deleting the title from the *arr, its files left on disk: the calls. */
   readonly delete: (target: NotMonitoredOf<T>) => ReadonlyArray<CallRequest>
 }
 

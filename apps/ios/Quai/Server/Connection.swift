@@ -367,13 +367,13 @@ final class Connection {
         await didFix(fix)
     }
 
-    /// Monitors the movie in Radarr and searches for it.
-    func monitor(_ fix: Components.Schemas.Fix) async throws {
-        _ = try await requiredClient().monitorTitle(path: .init(id: fix.id)).noContent
+    /// Monitors the movie, or the series' seasons chosen, and searches for them.
+    func monitor(_ fix: Components.Schemas.Fix, seasons: [Int]?) async throws {
+        _ = try await requiredClient().monitorTitle(path: .init(id: fix.id), body: .json(.init(seasons: seasons))).noContent
         await didFix(fix)
     }
 
-    /// Deletes the movie from Radarr; it has no file.
+    /// Deletes the movie or the series from Radarr or Sonarr; its files stay on disk.
     func deleteTitle(_ fix: Components.Schemas.Fix) async throws {
         _ = try await requiredClient().deleteTitle(path: .init(id: fix.id)).noContent
         await didFix(fix)

@@ -229,25 +229,26 @@ export const movies: MediaFixes<MovieTarget> = {
   importFiles: movieImportFiles,
   releaseSearch: (target) => `/api/v3/release?movieId=${target.movieId}`,
   usable: () => true,
-  // It has no file: none is deleted, and Radarr may add it again later (no import exclusion).
+  // It has no file to delete; Radarr may add it again later (no import exclusion).
   delete: (target) => [{
     service: "radarr",
     method: "DELETE",
     path: `/api/v3/movie/${target.movieId}?deleteFiles=false&addImportExclusion=false`
   }],
   // Monitored, Radarr only grabs what its RSS brings next: the search finds what is already out.
-  monitor: (target) => [
-    {
-      service: "radarr",
-      method: "PUT",
-      path: "/api/v3/movie/editor",
-      body: { movieIds: [target.movieId], monitored: true }
-    },
-    {
-      service: "radarr",
-      method: "POST",
-      path: "/api/v3/command",
-      body: { name: "MoviesSearch", movieIds: [target.movieId] }
-    }
-  ]
+  monitor: (target, seasons) =>
+    seasons.length > 0 ? Result.fail(new InvalidFix({ message: "A movie has no seasons" })) : Result.succeed([
+      {
+        service: "radarr",
+        method: "PUT",
+        path: "/api/v3/movie/editor",
+        body: { movieIds: [target.movieId], monitored: true }
+      },
+      {
+        service: "radarr",
+        method: "POST",
+        path: "/api/v3/command",
+        body: { name: "MoviesSearch", movieIds: [target.movieId] }
+      }
+    ])
 }

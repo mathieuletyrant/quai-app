@@ -1,6 +1,7 @@
-import { type EpisodeChoice, FixFailed, InvalidFix } from "@quai/api"
+import { type EpisodeChoice, FixFailed, InvalidFix, type UnmonitoredSeason } from "@quai/api"
 import { Effect, Option, Result } from "effect"
-import type { Read } from "../home/HomeReads.ts"
+import type { CallRequest } from "../home/HomeLink.ts"
+import type { HomeReads, Read } from "../home/HomeReads.ts"
 import {
   echoed,
   epochSeconds,
@@ -20,13 +21,17 @@ import {
   episodeCode,
   episodeLabel,
   episodesPath,
+  episodesRead,
   type MissingEpisode,
+  type SonarrEpisode,
   SonarrEpisodes,
   SonarrGrabs,
   sonarrGrabsRead,
   SonarrMissing,
   sonarrMissingPath,
-  sonarrQueuePath
+  sonarrQueuePath,
+  type SonarrSeries,
+  sonarrSeriesRead
 } from "../integrations/sonarr.ts"
 import { type Detected, noSourceAfterMs } from "./Detected.ts"
 import * as FixId from "./FixId.ts"
@@ -54,6 +59,13 @@ export type SeriesTarget =
     readonly seriesId: number
     readonly seasonNumber: number
     readonly episodeIds: ReadonlyArray<number>
+  }
+  | {
+    readonly kind: "series"
+    readonly _tag: "NotMonitored"
+    readonly seriesId: number
+    /** The seasons with aired episodes missing: those Monitor may take. */
+    readonly seasons: ReadonlyArray<number>
   }
 
 /** A download in Sonarr's queue (one row per episode): its series and episodes, or the release when Sonarr doesn't know them. */
@@ -169,6 +181,128 @@ export const episodesWithoutSource = (
 }
 
 /**
+ * A series nothing downloads: not monitored, or none of its seasons (specials aside) is, with a
+ * season that has fewer files than episodes. Its episodes are read next, to count the aired ones.
+ */
+export const unmonitoredCandidate = (show: SonarrSeries): boolean => {
+  const seasons = (show.seasons ?? []).filter((season) => season.seasonNumber > 0)
+  const nothingMonitored = show.monitored === false || seasons.every((season) => season.monitored !== true)
+  return nothingMonitored &&
+    seasons.some((season) => (season.statistics?.episodeFileCount ?? 0) < (season.statistics?.totalEpisodeCount ?? 0))
+}
+
+/** Its seasons with aired episodes without a file nor in the queue, specials aside: how many each. */
+export const unmonitoredSeasons = (
+  episodes: ReadonlyArray<SonarrEpisode>,
+  queued: ReadonlySet<number>,
+  nowMs: number
+): ReadonlyArray<UnmonitoredSeason> => {
+  const missing = new Map<number, number>()
+  for (const episode of episodes) {
+    const aired = epochSeconds(episode.airDateUtc)
+    if (episode.seasonNumber === 0 || episode.hasFile === true || queued.has(episode.id)) continue
+    if (aired === undefined || aired * 1000 > nowMs) continue
+    missing.set(episode.seasonNumber, (missing.get(episode.seasonNumber) ?? 0) + 1)
+  }
+  return [...missing.entries()]
+    .sort(([left], [right]) => left - right)
+    .map(([seasonNumber, missingEpisodes]) => ({ seasonNumber, missingEpisodes }))
+}
+
+/**
+ * Series with aired episodes missing that nothing downloads (`unmonitoredCandidate`): one problem
+ * per series, its seasons to choose from when monitoring it.
+ */
+export const seriesNotMonitored = (
+  shows: ReadonlyArray<SonarrSeries>,
+  episodesOf: ReadonlyMap<number, ReadonlyArray<SonarrEpisode>>,
+  queue: ReadonlyArray<QueueRecord>,
+  nowMs: number
+): ReadonlyArray<Detected<SeriesTarget>> => {
+  const queued = new Set(
+    queue.flatMap((record) => record.episodeId === undefined || record.episodeId === null ? [] : [record.episodeId])
+  )
+  return shows.flatMap((show): ReadonlyArray<Detected<SeriesTarget>> => {
+    const seasons = unmonitoredSeasons(episodesOf.get(show.id) ?? [], queued, nowMs)
+    if (seasons.length === 0) return []
+    const missing = seasons.reduce((total, season) => total + season.missingEpisodes, 0)
+    const year = knownYear(show.year)
+    const posterUrl = posterOf(show.images)
+    const since = epochSeconds(show.added)
+    return [{
+      fix: {
+        id: FixId.notMonitoredSeries(show.id),
+        kind: "notMonitored",
+        service: "sonarr",
+        title: show.title,
+        ...(year === undefined ? {} : { year }),
+        ...(posterUrl === undefined ? {} : { posterUrl }),
+        reason: `Not monitored: Sonarr won't download its ${missing} missing episode${missing === 1 ? "" : "s"}`,
+        ...(since === undefined ? {} : { since }),
+        actions: ["monitor", "delete", "letGo"],
+        seasons: [...seasons]
+      },
+      target: {
+        kind: "series",
+        _tag: "NotMonitored",
+        seriesId: show.id,
+        seasons: seasons.map((season) => season.seasonNumber)
+      }
+    }]
+  })
+}
+
+/** The series nothing downloads, with their episodes; None when one of the reads didn't answer. */
+const readNotMonitored = (reads: HomeReads["Service"], shows: ReadonlyArray<SonarrSeries>) =>
+  Effect.map(
+    Effect.forEach(
+      shows.filter(unmonitoredCandidate),
+      (show) => Effect.map(reads.read(episodesRead(show.id)), Option.map((episodes) => [show, episodes] as const)),
+      { concurrency: 4 }
+    ),
+    (found) =>
+      Option.map(Option.all(found), (pairs) => ({
+        shows: pairs.map(([show]) => show),
+        episodesOf: new Map(pairs.map(([show, episodes]) => [show.id, episodes]))
+      }))
+  )
+
+/** Monitoring a series' seasons chosen, among those with aired episodes missing, then searching each. */
+export const monitorSeasons = (
+  target: { readonly seriesId: number; readonly seasons: ReadonlyArray<number> },
+  seasons: ReadonlyArray<number>
+): Result.Result<ReadonlyArray<CallRequest>, InvalidFix> => {
+  if (seasons.length === 0) return Result.fail(new InvalidFix({ message: "Choose the seasons to monitor" }))
+  const offered = new Set(target.seasons)
+  const other = seasons.find((season) => !offered.has(season))
+  if (other !== undefined) {
+    return Result.fail(new InvalidFix({ message: `Season ${other} has no aired episode missing` }))
+  }
+  const chosen = [...new Set(seasons)].sort((left, right) => left - right)
+  return Result.succeed([
+    // Sonarr monitors a season's episodes when the season becomes monitored.
+    {
+      service: "sonarr",
+      method: "POST",
+      path: "/api/v3/seasonpass",
+      body: {
+        series: [{
+          id: target.seriesId,
+          monitored: true,
+          seasons: chosen.map((seasonNumber) => ({ seasonNumber, monitored: true }))
+        }]
+      }
+    },
+    ...chosen.map((seasonNumber): CallRequest => ({
+      service: "sonarr",
+      method: "POST",
+      path: "/api/v3/command",
+      body: { name: "SeasonSearch", seriesId: target.seriesId, seasonNumber }
+    }))
+  ])
+}
+
+/**
  * Each file is the episodes chosen for it, among those without a file and in one season; else the
  * episodes Sonarr matched, none of which has a file yet.
  */
@@ -230,19 +364,24 @@ export const series: MediaFixes<SeriesTarget> = {
   queue: sonarrQueue,
   queued: queuedEpisodes,
   detect: (reads, nowMs) =>
-    Effect.map(
-      reads.all({
+    Effect.gen(function*() {
+      const { values } = yield* reads.all({
         queue: sonarrQueue,
         missing: { service: "sonarr", path: sonarrMissingPath, schema: SonarrMissing },
-        grabs: sonarrGrabsRead(nowMs - grabLookbackMs)
-      }),
-      ({ values }) =>
-        // The rules need all three reads.
-        Option.map(Option.all([values.queue, values.missing, values.grabs]), ([queue, missing, grabs]) => [
-          ...queue.records.filter(isImportBlocked).map(blockedEpisodes),
-          ...episodesWithoutSource(missing.records, queue.records, grabs, nowMs)
-        ])
-    ),
+        grabs: sonarrGrabsRead(nowMs - grabLookbackMs),
+        series: sonarrSeriesRead
+      })
+      // The rules need every read, the episodes of the series nothing downloads too.
+      const read = Option.all([values.queue, values.missing, values.grabs, values.series])
+      if (Option.isNone(read)) return Option.none()
+      const [queue, missing, grabs, shows] = read.value
+      const notMonitored = yield* readNotMonitored(reads, shows)
+      return Option.map(notMonitored, ({ episodesOf, shows: candidates }) => [
+        ...queue.records.filter(isImportBlocked).map(blockedEpisodes),
+        ...episodesWithoutSource(missing.records, queue.records, grabs, nowMs),
+        ...seriesNotMonitored(candidates, episodesOf, queue.records, nowMs)
+      ])
+    }),
   importHints: (target) =>
     target.seriesId === undefined
       ? ""
@@ -288,7 +427,11 @@ export const series: MediaFixes<SeriesTarget> = {
     const ids = (release.mappedEpisodeInfo ?? []).map((info) => info.id)
     return ids.length > 0 && ids.every((episodeId) => episodeId !== undefined && target.episodeIds.includes(episodeId))
   },
-  // Sonarr's titles have no Not monitored rule yet: nothing to monitor or delete.
-  monitor: () => [],
-  delete: () => []
+  monitor: monitorSeasons,
+  // Its files, if any, stay on disk; Sonarr may add it again later (no import list exclusion).
+  delete: (target) => [{
+    service: "sonarr",
+    method: "DELETE",
+    path: `/api/v3/series/${target.seriesId}?deleteFiles=false&addImportListExclusion=false`
+  }]
 }
