@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.7.1](https://github.com/mathieuletyrant/quai-app/compare/v3.7.0...v3.7.1) (2026-11-30)
+
+
+### 🐛 Fixes
+
+* a monitored series with no season monitored is followed, not Not monitored ([#210](https://github.com/mathieuletyrant/quai-app/issues/210)) ([c02faeb](https://github.com/mathieuletyrant/quai-app/commit/c02faeb503bc9823ec59fbd1a263040e63cf9a62))
+
 ## [3.7.0](https://github.com/mathieuletyrant/quai-app/compare/v3.6.0...v3.7.0) (2026-11-30)
 
 
