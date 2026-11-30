@@ -50,6 +50,15 @@ final class Connection {
     private(set) var flows: [Components.Schemas.IphoneFlow]?
     /// This iPhone's preferences as last read (notifications, Home tiles); nil until read once.
     private(set) var devicePreferences: Components.Schemas.DevicePreferences?
+    /// The events and buttons flows are built from, as last read; nil until read once.
+    private(set) var flowCatalog: FlowCatalog?
+    /// The Seerr users this iPhone can request as, as last read; nil until read once.
+    private(set) var seerrUsers: Components.Schemas.SeerrUsers?
+    /// Bumped by each save: a read that started before one doesn't undo it.
+    private var preferencesSaves = 0
+    /// The home's alert settings (which kinds Quai watches, their thresholds), as last read; nil until read once.
+    private(set) var alertSettings: Components.Schemas.AlertSettings?
+    private var alertSettingsSaves = 0
     /// Whether each service Quai Home reaches answers, once loaded (the Home's Services tile).
     private(set) var services: Components.Schemas.ServicesOverview?
     private(set) var servicesError: String?
@@ -190,6 +199,9 @@ final class Connection {
         homeLayout = .standard
         flows = nil
         devicePreferences = nil
+        flowCatalog = nil
+        seerrUsers = nil
+        alertSettings = nil
         journal = []
         journalHasMore = false
         journalError = nil
@@ -205,6 +217,7 @@ final class Connection {
         // The Home follows at once; a failed save is said where it was made.
         homeLayout = HomeLayout(preferences.homeTiles)
         devicePreferences = preferences
+        preferencesSaves += 1
         _ = try await requiredClient().savePreferences(body: .json(preferences)).ok
     }
 
@@ -216,30 +229,33 @@ final class Connection {
         try await reading { try await $0.listFlows().ok.body.json }
     }
 
-    /// The events and buttons a flow is built from.
-    func flowCatalog() async throws -> FlowCatalog {
+    /// Reads the events and buttons a flow is built from again, kept in `flowCatalog`.
+    func loadFlowCatalog() async throws {
         let events = try await reading { try await $0.getCatalog().ok.body.json }
         let actions = try await reading { try await $0.getActionCatalog().ok.body.json }
-        return FlowCatalog(events: events, actions: actions)
+        flowCatalog = FlowCatalog(events: events, actions: actions)
     }
 
-    /// Saves a flow under its id (a new one: from its name); the list follows.
+    /// Saves a flow under its id (a new one: from its name); the list follows at once.
     func saveFlow(_ flow: Components.Schemas.Flow) async throws -> Components.Schemas.Flow {
         let saved = try await requiredClient().saveFlow(path: .init(id: flow.id), body: .json(flow)).ok.body.json
-        await loadPreferences()
+        flows = flows.map { FlowEditing.keeping(saved, in: $0) }
+        Task { await loadPreferences() }
         return saved
     }
 
     /// Deletes one of this iPhone's flows, a built-in one too; its running activities end.
     func removeFlow(_ id: String) async throws {
         _ = try await requiredClient().removeFlow(path: .init(id: id)).noContent
-        await loadPreferences()
+        flows = flows?.filter { $0.id != id }
+        Task { await loadPreferences() }
     }
 
     /// A built-in flow back to how Quai ships it, also one this iPhone deleted.
     func resetFlow(_ id: String) async throws -> Components.Schemas.Flow {
         let shipped = try await requiredClient().resetFlow(path: .init(id: id)).ok.body.json
-        await loadPreferences()
+        flows = flows.map { FlowEditing.keeping(shipped, in: $0) }
+        Task { await loadPreferences() }
         return shipped
     }
 
@@ -253,11 +269,18 @@ final class Connection {
     /// an empty list that fills a moment later.
     func loadPreferences() async {
         async let listed = try? await listFlows()
-        if let read = try? await preferences() {
-            homeLayout = HomeLayout(read.homeTiles)
-            devicePreferences = read
-        }
+        try? await readPreferences()
         if let read = await listed { flows = read }
+    }
+
+    /// Reads this iPhone's preferences again, kept in `devicePreferences`; a save made meanwhile
+    /// wins over what was read.
+    func readPreferences() async throws {
+        let saves = preferencesSaves
+        let read = try await preferences()
+        guard saves == preferencesSaves else { return }
+        homeLayout = HomeLayout(read.homeTiles)
+        devicePreferences = read
     }
 
     // MARK: Activities
@@ -453,6 +476,21 @@ final class Connection {
         if let read = try? await requiredClient().listAlerts().ok.body.json { alerts = read }
     }
 
+    /// Reads the home's alert settings again, kept in `alertSettings`; a save made meanwhile wins.
+    func loadAlertSettings() async throws {
+        let saves = alertSettingsSaves
+        let read = try await reading { try await $0.getAlertSettings().ok.body.json }
+        if saves == alertSettingsSaves { alertSettings = read }
+    }
+
+    /// Saves the home's alert settings, for every iPhone: shown at once, the alerts read again after.
+    func saveAlertSettings(_ settings: Components.Schemas.AlertSettings) async throws {
+        alertSettings = settings
+        alertSettingsSaves += 1
+        _ = try await requiredClient().saveAlertSettings(body: .json(settings)).ok
+        await loadAlerts()
+    }
+
     /// The *arr tests the indexers (proxies, download clients) its alert is about again; a test that
     /// passes clears the failure, and the alert goes at the next read.
     func testAgain(_ alert: Components.Schemas.ActiveAlert) async throws {
@@ -560,8 +598,9 @@ final class Connection {
     }
 
     /// Seerr's users, for Settings → Request as.
-    func seerrUsers() async throws -> Components.Schemas.SeerrUsers {
-        try await reading { try await $0.listSeerrUsers().ok.body.json }
+    /// Reads the Seerr users again, kept in `seerrUsers`.
+    func loadSeerrUsers() async throws {
+        seerrUsers = try await reading { try await $0.listSeerrUsers().ok.body.json }
     }
 
     /// Drops the decided request at once, then reads the list again.

@@ -199,6 +199,58 @@ enum FlowEditing {
         builtIns.filter { builtIn in !flows.contains { $0.id == builtIn.id } }
     }
 
+    /// "A download flow": what a flow is, under its name in the editor.
+    static func kindLine(_ subject: Components.Schemas.FlowSubject) -> String {
+        switch subject {
+        case .media: "A download flow"
+        case .playback: "A playback flow"
+        case .request: "A request flow"
+        case .day: "A today's releases flow"
+        }
+    }
+
+    /// What a download flow can follow, by the filter's raw value, as its Follows row says it.
+    static let follows: [(mediaType: String, label: String)] = [
+        ("any", "Movies and series"),
+        ("movie", "Movies only"),
+        ("series", "Series only"),
+    ]
+
+    /// "Movies only": what a download flow follows; absent, movies and series.
+    static func followsLabel(_ mediaType: String?) -> String {
+        follows.first { $0.mediaType == (mediaType ?? "any") }?.label ?? follows[0].label
+    }
+
+    /// The step the editor's preview shows: the second, a Live Activity under way, else the only one.
+    static func previewStep(of flow: Flow) -> Int {
+        min(1, flow.steps.count - 1)
+    }
+
+    /// The flows as Connection keeps them, with one just saved: in its place, its devices kept, or
+    /// added at the end.
+    static func keeping(_ flow: Flow, in flows: [Components.Schemas.IphoneFlow]) -> [Components.Schemas.IphoneFlow] {
+        let kept = Components.Schemas.IphoneFlow(
+            id: flow.id,
+            name: flow.name,
+            builtIn: flow.builtIn,
+            enabled: flow.enabled,
+            color: flow.color,
+            icon: flow.icon,
+            subject: flow.subject,
+            filter: flow.filter,
+            steps: flow.steps,
+            endOn: flow.endOn,
+            lingerMinutes: flow.lingerMinutes,
+            stalledAfterMinutes: flow.stalledAfterMinutes,
+            expireAfterMinutes: flow.expireAfterMinutes,
+            devices: flows.first { $0.id == flow.id }?.devices
+        )
+        guard let index = flows.firstIndex(where: { $0.id == flow.id }) else { return flows + [kept] }
+        var next = flows
+        next[index] = kept
+        return next
+    }
+
     /// "My downloads": a new flow's name, before its user gives it one.
     static func newName(for subject: Components.Schemas.FlowSubject) -> String {
         "My \(subjectLabel(subject).lowercased())"

@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Settings → Flows → a flow, or Flows → New flow: one of this iPhone's own flows, edited here and
-/// for this iPhone only (another iPhone has its own). Quai Home checks it when it's saved and says
+/// for this iPhone only (another iPhone has its own), under a preview of its Live Activity. Shown at
+/// once from the flows and catalog Connection keeps. Quai Home checks it when it's saved and says
 /// what's wrong.
 struct FlowEditorView: View {
     enum Start: Hashable {
@@ -19,7 +20,6 @@ struct FlowEditorView: View {
     /// The Jellyfin devices a playback flow can follow, as Quai Home last saw them; nil when it
     /// couldn't ask Jellyfin.
     @State private var offeredDevices: [Components.Schemas.JellyfinDevice]?
-    @State private var catalog: FlowCatalog?
     @State private var status: String?
     @State private var notice: String?
     @State private var busy = false
@@ -28,12 +28,13 @@ struct FlowEditorView: View {
     @State private var duplicate: Flow?
 
     private var isNew: Bool { saved == nil }
+    private var catalog: FlowCatalog? { connection.flowCatalog }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                if let draft, let catalog {
-                    form(draft, catalog)
+                if let draft {
+                    form(draft)
                 } else if status == nil {
                     ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
                 }
@@ -74,29 +75,44 @@ struct FlowEditorView: View {
         return FlowEditing.problem(draft) == nil && draft != saved
     }
 
-    @ViewBuilder private func form(_ flow: Flow, _ catalog: FlowCatalog) -> some View {
-        GroupedSection(footer: FlowEditing.problem(flow) ?? quietFooter(flow)) {
+    @ViewBuilder private func form(_ flow: Flow) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
             TextField("Name", text: binding(\.name, limit: FlowEditing.maxName))
-                .font(QuaiFont.body)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 48)
+                .font(.system(size: 28, weight: .bold))
+                .foregroundStyle(Palette.primaryText)
+                .accessibilityLabel("Name")
+            Text(FlowEditing.kindLine(flow.subject))
+                .font(QuaiFont.subheadline)
+                .foregroundStyle(Palette.secondaryText)
+        }
+        .padding(.horizontal, 4)
+        FlowPreview(flow: flow)
+        GroupedSection(header: "This iPhone", footer: FlowEditing.problem(flow) ?? quietFooter(flow)) {
             Toggle(isOn: binding(\.enabled)) {
                 Text("Show on this iPhone").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
             }
             .tint(.quaiAccent)
             .padding(.horizontal, 14)
             .frame(minHeight: 48)
-            ListRow(title: "Kind", value: FlowEditing.subjectLabel(flow.subject))
         }
-        GroupedSection(header: "Color") {
+        GroupedSection(header: "Look") {
             ColourRow(selection: binding(\.color))
-        }
-        GroupedSection(header: "Symbol") {
-            SymbolGrid(selection: binding(\.icon), colour: Color(hex: flow.color))
+            NavigationLink {
+                SymbolListView(selection: binding(\.icon), colour: Color(hex: flow.color))
+            } label: {
+                ListRow(title: "Symbol", chevron: true) {
+                    Image(systemName: flow.icon).foregroundStyle(Color(hex: flow.color))
+                }
+            }
+            .buttonStyle(.plain)
         }
         filter(flow)
-        steps(flow, catalog)
-        ending(flow, catalog)
+        if let catalog {
+            steps(flow, catalog)
+            ending(flow, catalog)
+        } else {
+            ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
+        }
         actions(flow)
     }
 
@@ -105,14 +121,20 @@ struct FlowEditorView: View {
     @ViewBuilder private func filter(_ flow: Flow) -> some View {
         switch flow.subject {
         case .media:
-            GroupedSection(header: "Follows") {
-                Picker("Follows", selection: mediaType) {
-                    Text("Movies and series").tag("any")
-                    Text("Movies").tag("movie")
-                    Text("Series").tag("series")
+            GroupedSection {
+                HStack {
+                    Text("Follows").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
+                    Spacer(minLength: 8)
+                    Picker("Follows", selection: mediaType) {
+                        ForEach(FlowEditing.follows, id: \.mediaType) { option in
+                            Text(option.label).tag(option.mediaType)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .tint(Palette.secondaryText)
                 }
-                .pickerStyle(.segmented)
-                .padding(14)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 48)
             }
         case .playback:
             if let offered = offeredDevices, !offered.isEmpty {
@@ -341,28 +363,41 @@ struct FlowEditorView: View {
         draft?.steps.remove(at: index)
     }
 
+    /// Starts from the flows and catalog Connection keeps, then reads them again behind.
     private func load() async {
+        if let flows = connection.flows { start(from: flows) }
+        if connection.flows == nil { await connection.loadPreferences() }
+        guard let flows = connection.flows else {
+            status = "Quai Home didn't answer: come back in a moment."
+            return
+        }
+        start(from: flows)
         do {
-            let all = try await connection.listFlows()
-            takenIds = Set(all.map(\.id))
-            switch start {
-            case let .existing(id):
-                guard let flow = all.first(where: { $0.id == id }) else {
-                    status = "This flow is gone."
-                    return
-                }
-                saved = flow.flow
-                offeredDevices = flow.devices
-                if draft == nil { draft = flow.flow }
-            case let .new(flow):
-                // A new playback flow offers the devices Quai Home listed with another one.
-                offeredDevices = all.first { $0.subject == .playback && $0.devices != nil }?.devices
-                if draft == nil { draft = flow }
-            }
-            catalog = try await connection.flowCatalog()
+            try await connection.loadFlowCatalog()
             status = nil
         } catch {
-            status = error.message(replacing: status)
+            if catalog == nil { status = error.message(replacing: status) }
+        }
+    }
+
+    /// The flow edited, from this iPhone's flows; what was already being edited stays.
+    private func start(from all: [Components.Schemas.IphoneFlow]) {
+        takenIds = Set(all.map(\.id))
+        switch start {
+        case let .existing(id):
+            guard let flow = all.first(where: { $0.id == id }) else {
+                if draft == nil { status = "This flow is gone." }
+                return
+            }
+            // Read again: what isn't being changed follows it.
+            let unchanged = draft == nil || draft == saved
+            saved = flow.flow
+            offeredDevices = flow.devices
+            if unchanged { draft = flow.flow }
+        case let .new(flow):
+            // A new playback flow offers the devices Quai Home listed with another one.
+            offeredDevices = all.first { $0.subject == .playback && $0.devices != nil }?.devices
+            if draft == nil { draft = flow }
         }
     }
 
@@ -557,7 +592,97 @@ private struct ColourRow: View {
     }
 }
 
-/// The SF Symbols a flow or a step can use; the chosen one on a tinted tile.
+/// Flow → Symbol: the SF Symbols a flow can use, one per row, the chosen one ticked.
+private struct SymbolListView: View {
+    @Binding var selection: String
+    let colour: Color
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            GroupedSection {
+                ForEach(FlowEditing.icons, id: \.self) { name in
+                    Button {
+                        selection = name
+                        dismiss()
+                    } label: {
+                        ListRow(title: name, systemImage: name, iconColor: colour) {
+                            if selection == name { Image(systemName: "checkmark").foregroundStyle(Palette.accent) }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selection == name ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, Metrics.gutter)
+            .padding(.vertical, 8)
+        }
+        .background(Palette.background.ignoresSafeArea())
+        .navigationTitle("Symbol")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+    }
+}
+
+/// The flow's Live Activity as the Lock Screen shows it, following its color, symbol and steps as
+/// they're edited: its name, a step under way, the steps' row.
+private struct FlowPreview: View {
+    let flow: Flow
+
+    private var tint: Color { Color(hex: flow.color) }
+    private var current: Int { FlowEditing.previewStep(of: flow) }
+    private var showsSteps: Bool {
+        flow.steps.count > 1 && !flow.steps.contains { !($0.actions ?? []).isEmpty }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.black)
+                    .overlay {
+                        Image(systemName: flow.steps[current].icon)
+                            .font(.system(size: 17, weight: .bold))
+                            .foregroundStyle(tint)
+                    }
+                    .frame(width: 40, height: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(flow.name.isEmpty ? "Name" : flow.name).font(.headline).lineLimit(1)
+                    Text(flow.steps[current].label).font(.subheadline).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: flow.icon).font(.title2.weight(.bold)).foregroundStyle(tint)
+            }
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.15))
+                    Capsule().fill(tint).frame(width: proxy.size.width * 0.6)
+                }
+            }
+            .frame(height: 6)
+            if showsSteps {
+                HStack(spacing: 6) {
+                    ForEach(Array(flow.steps.enumerated()), id: \.offset) { index, step in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Capsule().fill(index <= current ? tint : .white.opacity(0.15)).frame(height: 3)
+                            Text(step.label)
+                                .font(.caption2.weight(index == current ? .semibold : .regular))
+                                .foregroundStyle(.white.opacity(index == current ? 0.95 : 0.5))
+                                .lineLimit(1)
+                        }
+                    }
+                }
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(16)
+        .background(Color(white: 0.11), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Preview of the Live Activity")
+    }
+}
+
+/// The SF Symbols a step can use; the chosen one on a tinted tile.
 private struct SymbolGrid: View {
     @Binding var selection: String
     let colour: Color

@@ -158,6 +158,8 @@ struct AppScreenshots {
         // never an empty section that fills a moment later.
         await connection.loadPreferences()
         #expect(connection.flows?.isEmpty == false)
+        // The home's alert settings too: Alerts opens on This home, then This iPhone, at once.
+        try await connection.loadAlertSettings()
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .settings), connection)
         try await Self.settle(5)
         Self.screenshot(window, "04-settings")
@@ -220,7 +222,8 @@ struct AppScreenshots {
         try await Self.settle()
         Self.screenshot(flow, "05-settings-flow-playback")
 
-        // The Download flow in the editor: its name and switch, colour, symbol, then its steps.
+        // The Download flow in the editor: its name, the preview of its Live Activity, its switch,
+        // colour and symbol, what it follows, then its steps.
         #expect(try await connection.listFlows().contains { $0.id == "download" })
         let editor = try Self.show(
             NavigationStack { FlowEditorView(start: .existing("download")) }.tint(.quaiAccent).preferredColorScheme(.dark),

@@ -15,6 +15,29 @@ struct FlowEditingTests {
         Flow(id: "download", name: name, builtIn: builtIn, enabled: false, color: "#FFC230", icon: "arrow.down", subject: .media, filter: .init(), steps: steps, lingerMinutes: 15)
     }
 
+    @Test func theEditorSaysWhatAFlowIsAndWhatItFollows() throws {
+        #expect(FlowEditing.kindLine(.media) == "A download flow")
+        #expect(FlowEditing.followsLabel(nil) == "Movies and series")
+        #expect(FlowEditing.followsLabel("movie") == "Movies only")
+        #expect(FlowEditing.followsLabel("series") == "Series only")
+        #expect(try FlowEditing.previewStep(of: flow(steps: [step("a", on: "media.added")])) == 0)
+        #expect(try FlowEditing.previewStep(of: flow(steps: [step("a", on: "media.added"), step("b", on: "media.grabbed"), step("c", on: "media.imported")])) == 1)
+    }
+
+    @Test func aSavedFlowTakesItsPlaceInTheListKeptItsDevicesToo() throws {
+        let saved = try flow(steps: [step("a", on: "media.added")], name: "Renamed")
+        let listed = Components.Schemas.IphoneFlow(
+            id: "download", name: "Download", builtIn: true, enabled: true, color: "#FFC230", icon: "arrow.down",
+            subject: .media, filter: .init(), steps: saved.steps, lingerMinutes: 15, devices: [.init(name: "TV")]
+        )
+        let kept = FlowEditing.keeping(saved, in: [listed])
+        #expect(kept.map(\.name) == ["Renamed"])
+        #expect(kept.first?.devices?.map(\.name) == ["TV"])
+        var other = saved
+        other.id = "anime"
+        #expect(FlowEditing.keeping(other, in: kept).map(\.id) == ["download", "anime"])
+    }
+
     @Test func aNewFlowsIdComesFromItsNameAndIsNeverTaken() {
         #expect(FlowEditing.slug("Mes Séries d'été !") == "mes-series-d-ete")
         #expect(FlowEditing.slug("  ") == "flow")

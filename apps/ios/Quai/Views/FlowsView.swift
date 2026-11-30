@@ -15,10 +15,6 @@ struct FlowsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("The Live Activities this iPhone shows, its own: another iPhone has its own flows.")
-                    .font(QuaiFont.subheadline)
-                    .foregroundStyle(Palette.secondaryText)
-                    .padding(.horizontal, 4)
                 if let flows = connection.flows {
                     if flows.isEmpty {
                         Text("No flow: this iPhone shows no Live Activity. Add one with +.")
@@ -26,7 +22,7 @@ struct FlowsView: View {
                             .foregroundStyle(Palette.secondaryText)
                             .padding(.horizontal, 4)
                     } else {
-                        GroupedSection {
+                        GroupedSection(header: "This iPhone", footer: "The Live Activities this iPhone shows: another iPhone has its own flows.") {
                             ForEach(flows, id: \.id) { flow in
                                 NavigationLink {
                                     FlowEditorView(start: .existing(flow.id))

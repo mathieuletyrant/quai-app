@@ -4,9 +4,11 @@ import SwiftUI
 /// per iPhone, so each person of the house requests as themselves.
 struct RequesterSettingsView: View {
     @Environment(Connection.self) private var connection
-    @State private var preferences: Components.Schemas.DevicePreferences?
-    @State private var users: Components.Schemas.SeerrUsers?
     @State private var status: String?
+
+    /// As Connection keeps them: shown at once, read again behind.
+    private var preferences: Components.Schemas.DevicePreferences? { connection.devicePreferences }
+    private var users: Components.Schemas.SeerrUsers? { connection.seerrUsers }
 
     var body: some View {
         ScrollView {
@@ -46,29 +48,27 @@ struct RequesterSettingsView: View {
         .navigationTitle("Request as")
         .navigationBarTitleDisplayMode(.large)
         .toolbar(.visible, for: .navigationBar)
-        .task { await load() }
+        .task { await refresh() }
     }
 
     private var footer: String {
         "Their Seerr approvals and quotas apply."
     }
 
-    private func load() async {
+    /// Reads them again; a failure is said only when nothing was read.
+    private func refresh() async {
         do {
-            let read = try await connection.preferences()
-            let listed = try await connection.seerrUsers()
-            preferences = read
-            users = listed
+            try await connection.readPreferences()
+            try await connection.loadSeerrUsers()
             status = nil
         } catch {
-            status = error.message(replacing: status)
+            if preferences == nil || users == nil { status = error.message(replacing: status) }
         }
     }
 
     private func choose(_ userId: Int?) {
         guard var next = preferences, next.seerrUserId != userId else { return }
         next.seerrUserId = userId
-        preferences = next
         let saved = next
         Task {
             do {

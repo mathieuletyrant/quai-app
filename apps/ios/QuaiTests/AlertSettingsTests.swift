@@ -2,22 +2,22 @@ import Testing
 @testable import Quai
 
 struct AlertSettingsTests {
-    @Test func turningAKindKeepsItsThreshold() {
+    @Test func aKindTheHomeStopsWatchingKeepsItsThreshold() {
         var settings = Components.Schemas.AlertSettings.standard
         settings.serviceDown.afterMinutes = 15
-        let off = settings.turning(.serviceDown, on: false)
-        #expect(!off.isOn(.serviceDown))
+        let off = settings.watching(.serviceDown, false)
+        #expect(!off.isWatched(.serviceDown))
         #expect(off.serviceDown.afterMinutes == 15)
-        #expect(off.turning(.serviceDown, on: true).isOn(.serviceDown))
-        #expect(off.isOn(.diskLow) && off.isOn(.arrHealth))
+        #expect(off.watching(.serviceDown, true).isWatched(.serviceDown))
+        #expect(off.isWatched(.diskLow) && off.isWatched(.arrHealth))
     }
 
     @Test func warningsTooOrErrorsOnly() {
         var settings = Components.Schemas.AlertSettings.standard
-        #expect(!settings.hearsWarnings)
-        settings.hearsWarnings = true
+        #expect(!settings.countsWarnings)
+        settings.countsWarnings = true
         #expect(settings.arrHealth.level == .warning)
-        settings.hearsWarnings = false
+        settings.countsWarnings = false
         #expect(settings.arrHealth.level == .error)
     }
 }

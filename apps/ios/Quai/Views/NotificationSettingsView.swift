@@ -32,9 +32,9 @@ extension AlertKind: NotificationTopic {
 
     var label: String {
         switch self {
-        case .serviceDown: "A service stops answering"
-        case .diskLow: "The media disk runs low"
-        case .arrHealth: "A service reports a problem"
+        case .serviceDown: "Service down"
+        case .diskLow: "Disk low"
+        case .arrHealth: "*arr health"
         }
     }
 }
@@ -50,11 +50,11 @@ extension FixKind: NotificationTopic {
 
     var label: String {
         switch self {
-        case .plannedDeletion: "A deletion is planned"
-        case .importBlocked: "An import is blocked"
-        case .stuckRemoval: "A stuck download is about to be removed"
-        case .noSource: "A title has no source"
-        case .notMonitored: "A title isn't monitored"
+        case .plannedDeletion: "Planned deletion"
+        case .importBlocked: "Import blocked"
+        case .stuckRemoval: "Stuck removal"
+        case .noSource: "No source"
+        case .notMonitored: "Not monitored"
         }
     }
 
@@ -66,6 +66,9 @@ extension FixKind: NotificationTopic {
 extension Components.Schemas.DevicePreferences {
     /// The fixes this iPhone hears of when a new one appears: its choice, else the defaults.
     var notifiedFixes: [FixKind] { fixes ?? FixKind.notifiedByDefault }
+
+    /// The alerts this iPhone is notified of: its choice, else every kind (Quai Home answers it).
+    var notifiedAlertKinds: [AlertKind] { notifiedAlerts ?? AlertKind.allCases }
 }
 
 extension GoneKind: NotificationTopic {
@@ -78,9 +81,9 @@ extension GoneKind: NotificationTopic {
 
     var label: String {
         switch self {
-        case .plannedDeletion: "A title was deleted"
-        case .stuckRemoval: "A stuck download was removed"
-        case .seedCleanup: "A torrent was cleaned after seeding"
+        case .plannedDeletion: "Planned deletion"
+        case .stuckRemoval: "Stuck removal"
+        case .seedCleanup: "Seed cleanup"
         }
     }
 }
@@ -88,19 +91,40 @@ extension GoneKind: NotificationTopic {
 /// The settings that can fire: those whose services Quai Home reaches, each with the services it
 /// shows.
 enum NotificationRows {
-    /// How many of a page's notifications are on for this iPhone, for its row in Settings.
-    static func onCount(_ page: NotificationPage, preferences: Components.Schemas.DevicePreferences, home: [String]?) -> Int {
+    /// How many of a page's notifications are on for this iPhone, out of those it can turn on: an
+    /// alert the home doesn't watch can't notify (`home` unknown: all watched).
+    static func count(
+        _ page: NotificationPage,
+        preferences: Components.Schemas.DevicePreferences,
+        services: [String]?,
+        home: Components.Schemas.AlertSettings?
+    ) -> (on: Int, of: Int) {
         switch page {
         case .alerts:
-            let settings = preferences.alerts ?? .standard
-            return alerts(home: home).filter { settings.isOn($0.kind) }.count
+            let offered = alerts(home: services).map(\.kind).filter { home?.isWatched($0) ?? true }
+            let wanted = Set(preferences.notifiedAlertKinds)
+            return (offered.filter(wanted.contains).count, offered.count)
         case .toFix:
+            let offered = fixes(home: services).map(\.kind)
             let wanted = Set(preferences.notifiedFixes)
-            return fixes(home: home).filter { wanted.contains($0.kind) }.count
+            return (offered.filter(wanted.contains).count, offered.count)
         case .upcoming:
+            let offered = gone(home: services).map(\.kind)
             let wanted = Set(preferences.gone ?? [])
-            return gone(home: home).filter { wanted.contains($0.kind) }.count
+            return (offered.filter(wanted.contains).count, offered.count)
         }
+    }
+
+    /// "2 of 3", "None": a page's row in Settings.
+    static func summary(_ count: (on: Int, of: Int)) -> String {
+        count.on == 0 ? "None" : "\(count.on) of \(count.of)"
+    }
+
+    /// An alert's This iPhone switch: off and greyed while the home doesn't watch its kind; its
+    /// choice is kept for when the home watches it again.
+    static func notifies(_ kind: AlertKind, wanted: [AlertKind], home: Components.Schemas.AlertSettings?) -> (isOn: Bool, enabled: Bool) {
+        let watched = home?.isWatched(kind) ?? true
+        return (watched && wanted.contains(kind), watched)
     }
 
     static func fixes(home: [String]?) -> [(kind: FixKind, services: [String])] {
@@ -113,6 +137,13 @@ enum NotificationRows {
 
     static func gone(home: [String]?) -> [(kind: GoneKind, services: [String])] {
         GoneKind.allCases.compactMap { kind in kind.reached(by: home).map { (kind, $0) } }
+    }
+
+    /// Each kind of a page turned on or off, kept in the kinds' own order.
+    static func choosing<Kind: CaseIterable & Hashable>(_ kind: Kind, _ on: Bool, in chosen: [Kind]) -> [Kind] {
+        var wanted = Set(chosen)
+        if on { wanted.insert(kind) } else { wanted.remove(kind) }
+        return Kind.allCases.filter(wanted.contains)
     }
 }
 
@@ -153,38 +184,38 @@ enum NotificationPage: CaseIterable {
         case .upcoming: "What Upcoming showed as going, once the stack did it on its own: one notification each."
         }
     }
+
+    /// This iPhone's section: what its switches don't change.
+    var footer: String {
+        switch self {
+        case .alerts: "Off: no notification on this iPhone. The alert still shows on the Home."
+        case .toFix: "Off: no notification on this iPhone. It still shows on the To fix list."
+        case .upcoming: "Off: no notification on this iPhone. Upcoming still shows what's going."
+        }
+    }
 }
 
-/// Settings → Alerts, To fix or Upcoming: this iPhone's alerts (each kind on or off, with its
-/// threshold: Quai Home decides each iPhone's alerts with its own settings), the fixes it hears of,
-/// or what it hears once gone (off until turned on here). Saved on the server, per iPhone.
+/// Settings → Alerts, To fix or Upcoming. Alerts: This home (which kinds Quai watches and their
+/// thresholds, the same for every iPhone), then This iPhone (the kinds it is notified of). To fix
+/// and Upcoming: This iPhone only, the list being the home's. Shown at once from what Connection
+/// kept, read again behind; saved as they change.
 struct NotificationSettingsView: View {
     let page: NotificationPage
     @Environment(Connection.self) private var connection
-    @State private var preferences: Components.Schemas.DevicePreferences?
     @State private var allowed = true
     @State private var status: String?
     @State private var test = TestState.idle
 
-    private var home: [String]? { connection.alerts?.services?.map(\.rawValue) }
-    /// Every kind that can happen here: turned off, it is still this iPhone's to turn on.
-    private var alertRows: [(kind: AlertKind, services: [String])] {
-        NotificationRows.alerts(home: home)
-    }
+    private var preferences: Components.Schemas.DevicePreferences? { connection.devicePreferences }
+    private var home: Components.Schemas.AlertSettings? { connection.alertSettings }
+    private var services: [String]? { connection.alerts?.services?.map(\.rawValue) }
+    private var alertRows: [(kind: AlertKind, services: [String])] { NotificationRows.alerts(home: services) }
+    private var goneRows: [(kind: GoneKind, services: [String])] { NotificationRows.gone(home: services) }
+    private var fixRows: [(kind: FixKind, services: [String])] { NotificationRows.fixes(home: services) }
 
-    private var goneRows: [(kind: GoneKind, services: [String])] { NotificationRows.gone(home: home) }
-    private var fixRows: [(kind: FixKind, services: [String])] { NotificationRows.fixes(home: home) }
-
-    /// This iPhone's alert settings, saved as they change.
-    private var alertSettings: Binding<Components.Schemas.AlertSettings> {
-        Binding(
-            get: { preferences?.alerts ?? .standard },
-            set: { settings in
-                guard var next = preferences else { return }
-                next.alerts = settings
-                save(next)
-            }
-        )
+    /// The home's alert settings, saved as they change.
+    private var homeSettings: Binding<Components.Schemas.AlertSettings> {
+        Binding(get: { home ?? .standard }, set: { saveHome($0) })
     }
 
     var body: some View {
@@ -209,33 +240,14 @@ struct NotificationSettingsView: View {
                     .font(QuaiFont.subheadline)
                     .foregroundStyle(Palette.secondaryText)
                     .padding(.horizontal, 4)
+                if page == .alerts, home != nil, !alertRows.isEmpty {
+                    GroupedSection(header: "This home", footer: "For every iPhone: what Quai watches and when it's an alert.") {
+                        HomeAlertRows(rows: alertRows, settings: homeSettings)
+                    }
+                }
                 if let preferences {
-                    if page == .alerts, !alertRows.isEmpty {
-                        GroupedSection(header: "Alerts", footer: "Set for this iPhone: another one keeps its own.") {
-                            AlertSettingsRows(rows: alertRows, settings: alertSettings)
-                        }
-                    }
-                    if page == .toFix, !fixRows.isEmpty {
-                        GroupedSection(header: "New on the list", footer: "Tapping one opens To fix.") {
-                            ForEach(fixRows, id: \.kind) { row in
-                                NotificationToggle(label: row.kind.label, services: row.services, isOn: Binding(
-                                    get: { preferences.notifiedFixes.contains(row.kind) },
-                                    set: { on in update(row.kind, on: on) }
-                                ))
-                            }
-                        }
-                    }
-                    if page == .upcoming, !goneRows.isEmpty {
-                        GroupedSection(header: "Gone") {
-                            ForEach(goneRows, id: \.kind) { row in
-                                NotificationToggle(label: row.kind.label, services: row.services, isOn: Binding(
-                                    get: { (preferences.gone ?? []).contains(row.kind) },
-                                    set: { on in update(row.kind, on: on) }
-                                ))
-                            }
-                        }
-                    }
-                } else {
+                    iphoneSection(preferences)
+                } else if status == nil {
                     ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
                 }
                 if page == .alerts {
@@ -263,16 +275,60 @@ struct NotificationSettingsView: View {
         .navigationTitle(page.title)
         .navigationBarTitleDisplayMode(.large)
         .toolbar(.visible, for: .navigationBar)
-        .task { await load() }
+        .task { await refresh() }
     }
 
-    private func load() async {
+    /// This iPhone · Notify me when: its switches, each over the services it comes from.
+    @ViewBuilder private func iphoneSection(_ preferences: Components.Schemas.DevicePreferences) -> some View {
+        switch page {
+        case .alerts where !alertRows.isEmpty:
+            GroupedSection(header: "This iPhone · Notify me when", footer: page.footer) {
+                ForEach(alertRows, id: \.kind) { row in
+                    let notifies = NotificationRows.notifies(row.kind, wanted: preferences.notifiedAlertKinds, home: home)
+                    NotificationToggle(
+                        label: row.kind.label,
+                        services: row.services,
+                        isOn: Binding(get: { notifies.isOn }, set: { on in
+                            save(\.notifiedAlerts, NotificationRows.choosing(row.kind, on, in: preferences.notifiedAlertKinds))
+                        }),
+                        unavailable: notifies.enabled ? nil : "Not watched for this home"
+                    )
+                }
+            }
+        case .toFix where !fixRows.isEmpty:
+            GroupedSection(header: "This iPhone · Notify me when", footer: page.footer) {
+                ForEach(fixRows, id: \.kind) { row in
+                    NotificationToggle(label: row.kind.label, services: row.services, isOn: Binding(
+                        get: { preferences.notifiedFixes.contains(row.kind) },
+                        set: { on in save(\.fixes, NotificationRows.choosing(row.kind, on, in: preferences.notifiedFixes)) }
+                    ))
+                }
+            }
+        case .upcoming where !goneRows.isEmpty:
+            GroupedSection(header: "This iPhone · Notify me when", footer: page.footer) {
+                ForEach(goneRows, id: \.kind) { row in
+                    NotificationToggle(label: row.kind.label, services: row.services, isOn: Binding(
+                        get: { (preferences.gone ?? []).contains(row.kind) },
+                        set: { on in save(\.gone, NotificationRows.choosing(row.kind, on, in: preferences.gone ?? [])) }
+                    ))
+                }
+            }
+        default:
+            EmptyView()
+        }
+    }
+
+    /// Reads again what was shown from Connection's copy; a failure is said only when nothing was read.
+    private func refresh() async {
         allowed = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized
+        // Which services Quai Home reaches: the rows that can happen.
         await connection.loadAlerts()
         do {
-            preferences = try await connection.preferences()
+            try await connection.readPreferences()
+            if page == .alerts { try await connection.loadAlertSettings() }
+            status = nil
         } catch {
-            status = error.message(replacing: status)
+            if preferences == nil || (page == .alerts && home == nil) { status = error.message(replacing: status) }
         }
     }
 
@@ -288,24 +344,9 @@ struct NotificationSettingsView: View {
         }
     }
 
-    private func update(_ kind: GoneKind, on: Bool) {
+    private func save<Value>(_ path: WritableKeyPath<Components.Schemas.DevicePreferences, Value?>, _ value: Value) {
         guard var next = preferences else { return }
-        var wanted = Set(next.gone ?? [])
-        if on { wanted.insert(kind) } else { wanted.remove(kind) }
-        next.gone = GoneKind.allCases.filter(wanted.contains)
-        save(next)
-    }
-
-    private func update(_ kind: FixKind, on: Bool) {
-        guard var next = preferences else { return }
-        var wanted = Set(next.notifiedFixes)
-        if on { wanted.insert(kind) } else { wanted.remove(kind) }
-        next.fixes = FixKind.allCases.filter(wanted.contains)
-        save(next)
-    }
-
-    private func save(_ next: Components.Schemas.DevicePreferences) {
-        preferences = next
+        next[keyPath: path] = value
         let saved = next
         Task {
             do {
@@ -316,24 +357,44 @@ struct NotificationSettingsView: View {
             }
         }
     }
+
+    private func saveHome(_ settings: Components.Schemas.AlertSettings) {
+        Task {
+            do {
+                try await connection.saveAlertSettings(settings)
+                status = nil
+            } catch {
+                status = error.message(replacing: status)
+            }
+        }
+    }
 }
 
-/// A setting's toggle: what it notifies, over the services it comes from.
-private struct NotificationToggle: View {
+/// A setting's toggle: what it is about, over the services it comes from; greyed and off with why
+/// when it can't be turned on.
+struct NotificationToggle: View {
     let label: String
     let services: [String]
     @Binding var isOn: Bool
+    var unavailable: String?
 
     var body: some View {
         Toggle(isOn: $isOn) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
                     .font(QuaiFont.body)
-                    .foregroundStyle(Palette.primaryText)
-                ServiceLine(services: services)
+                    .foregroundStyle(unavailable == nil ? Palette.primaryText : Palette.secondaryText)
+                if let unavailable {
+                    Text(unavailable)
+                        .font(QuaiFont.caption)
+                        .foregroundStyle(Palette.secondaryText)
+                } else {
+                    ServiceLine(services: services)
+                }
             }
         }
         .tint(.quaiAccent)
+        .disabled(unavailable != nil)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(minHeight: 62)

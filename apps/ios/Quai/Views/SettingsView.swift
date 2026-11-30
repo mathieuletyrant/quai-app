@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The Settings tab: what is set on this iPhone (flows, Home tiles, alerts, Upcoming's notifications,
-/// requester), the posters, the connection, disconnecting.
+/// The Settings tab: this iPhone's Live Activities (its flows), its notifications (Alerts, To fix,
+/// Upcoming; Alerts also holds the home's), what else is set on this iPhone (Home tiles, requester),
+/// the posters, the connection, disconnecting.
 struct SettingsView: View {
     @Environment(Connection.self) private var connection
     @Environment(\.openURL) private var openURL
@@ -38,21 +39,17 @@ struct SettingsView: View {
         return devices.count == 1 ? "1 device" : "\(devices.count) devices"
     }
 
-    /// "3 on", "Off": a row's summary of what is on behind it.
-    nonisolated static func onSummary(_ count: Int) -> String {
-        count == 0 ? "Off" : "\(count) on"
-    }
-
     /// A flow this iPhone shows: one of its own, turned on.
     nonisolated static func isOn(_ flow: Components.Schemas.IphoneFlow) -> Bool {
         flow.enabled
     }
 
-    /// Nil until the preferences are read: the row then shows no value rather than a wrong one.
+    /// "2 of 3", "None"; nil until the preferences are read: the row then shows no value rather
+    /// than a wrong one.
     private func notificationSummary(_ page: NotificationPage) -> String? {
         guard let preferences = connection.devicePreferences else { return nil }
-        let home = connection.alerts?.services?.map(\.rawValue)
-        return Self.onSummary(NotificationRows.onCount(page, preferences: preferences, home: home))
+        let services = connection.alerts?.services?.map(\.rawValue)
+        return NotificationRows.summary(NotificationRows.count(page, preferences: preferences, services: services, home: connection.alertSettings))
     }
 
     var body: some View {
@@ -91,27 +88,22 @@ struct SettingsView: View {
                         }
                     }
 
-                    GroupedSection(header: "On this iPhone") {
-                        if let flows = connection.flows, !flows.isEmpty {
-                            NavigationLink {
-                                FlowsView()
-                            } label: {
-                                ListRow(
-                                    title: "Flows",
-                                    systemImage: "bolt.horizontal.fill",
-                                    iconColor: Palette.downloads,
-                                    value: Self.onSummary(flows.filter(Self.isOn).count),
-                                    chevron: true
-                                )
-                            }
-                            .buttonStyle(.plain)
-                        }
+                    GroupedSection(header: "Live Activities") {
                         NavigationLink {
-                            HomeTilesView()
+                            FlowsView()
                         } label: {
-                            ListRow(title: "Home tiles", systemImage: "square.grid.2x2.fill", iconColor: Palette.accent, chevron: true)
+                            ListRow(
+                                title: "Flows",
+                                systemImage: "bolt.horizontal.fill",
+                                iconColor: Palette.downloads,
+                                value: connection.flows.map { "\($0.count)" } ?? "",
+                                chevron: true
+                            )
                         }
                         .buttonStyle(.plain)
+                    }
+
+                    GroupedSection(header: "Notifications") {
                         ForEach(NotificationPage.allCases, id: \.self) { page in
                             NavigationLink {
                                 NotificationSettingsView(page: page)
@@ -120,6 +112,15 @@ struct SettingsView: View {
                             }
                             .buttonStyle(.plain)
                         }
+                    }
+
+                    GroupedSection(header: "On this iPhone") {
+                        NavigationLink {
+                            HomeTilesView()
+                        } label: {
+                            ListRow(title: "Home tiles", systemImage: "square.grid.2x2.fill", iconColor: Palette.accent, chevron: true)
+                        }
+                        .buttonStyle(.plain)
                         // Who requests in Seerr: nothing to choose without Seerr.
                         if connection.reaches(.seerr) {
                             NavigationLink {
@@ -197,6 +198,7 @@ struct SettingsView: View {
             }
             // Which services Quai Home reaches decides the settings worth offering.
             .task { await connection.loadAlerts() }
+            .task { try? await connection.loadAlertSettings() }
             .task { postersBytes = await Posters.shared.keptBytes() }
             // Again on coming back from a flow, to say what it changed there.
             .onAppear { Task { await connection.loadPreferences() } }

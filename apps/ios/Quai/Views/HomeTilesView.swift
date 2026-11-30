@@ -99,9 +99,11 @@ struct HomeLayout: Equatable {
 /// the hidden tiles, put back with +. Saved in the iPhone's preferences, on the server.
 struct HomeTilesView: View {
     @Environment(Connection.self) private var connection
-    @State private var preferences: Components.Schemas.DevicePreferences?
-    @State private var layout = HomeLayout.standard
     @State private var status: String?
+
+    private var preferences: Components.Schemas.DevicePreferences? { connection.devicePreferences }
+    /// As Connection keeps it: shown at once, the Home following every change.
+    private var layout: HomeLayout { connection.homeLayout }
 
     var body: some View {
         List {
@@ -148,7 +150,7 @@ struct HomeTilesView: View {
         .navigationTitle("Home tiles")
         .navigationBarTitleDisplayMode(.large)
         .toolbar(.visible, for: .navigationBar)
-        .task { await load() }
+        .task { await refresh() }
     }
 
     /// A row's name: its tiles shown, "Recently added · Wanted" for the pair.
@@ -156,21 +158,19 @@ struct HomeTilesView: View {
         layout.shown(row).map(\.title).joined(separator: " · ")
     }
 
-    private func load() async {
+    /// Reads the preferences again behind what is shown; a failure is said only when nothing was read.
+    private func refresh() async {
         do {
-            let read = try await connection.preferences()
-            preferences = read
-            layout = HomeLayout(read.homeTiles)
+            try await connection.readPreferences()
+            status = nil
         } catch {
-            status = error.message(replacing: status)
+            if preferences == nil { status = error.message(replacing: status) }
         }
     }
 
     private func save(_ next: HomeLayout) {
         guard var saved = preferences else { return }
-        layout = next
         saved.homeTiles = next == .standard ? nil : next.preferences
-        preferences = saved
         let sent = saved
         Task {
             do {
