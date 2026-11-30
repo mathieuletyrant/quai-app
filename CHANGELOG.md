@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.7.2](https://github.com/mathieuletyrant/quai-app/compare/v3.7.1...v3.7.2) (2026-11-30)
+
+
+### 🐛 Fixes
+
+* **ios:** the Focus filter runs in an App Intents extension when Quai isn't running ([#212](https://github.com/mathieuletyrant/quai-app/issues/212)) ([b4bea8d](https://github.com/mathieuletyrant/quai-app/commit/b4bea8dc5955be67148716ae5be3c7e218e06081))
+
 ## [3.7.1](https://github.com/mathieuletyrant/quai-app/compare/v3.7.0...v3.7.1) (2026-11-30)
 
 
