@@ -76,6 +76,7 @@ targets:
         aps-environment: development
     dependencies:
       - target: QuaiWidgets
+      - target: QuaiIntents
       - package: swift-openapi-runtime
         product: OpenAPIRuntime
       - package: swift-openapi-urlsession
@@ -102,6 +103,52 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  # The App Intents extension: iOS runs the Focus filter here when the app isn't running (a
+  # filter in the app alone was skipped then). It shares the app's Keychain (the session, the
+  # pending reports): its access group is the app's own, so nothing moves for an iPhone paired
+  # before. The literal team prefix, not $(AppIdentifierPrefix): scripts/sign-archive.sh signs
+  # with this file as it is.
+  QuaiIntents:
+    type: extensionkit-extension
+    platform: iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mathieuletyrant.quai.intents
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) INTENTS_EXTENSION
+    sources:
+      - QuaiIntents
+      - Quai/App/QuietFilter.swift
+      - Quai/Server/AccessHeaders.swift
+      - Quai/Server/BackgroundCall.swift
+      - Quai/Server/BearerMiddleware.swift
+      - Quai/Server/ConnectionError.swift
+      - Quai/Server/DeviceKey.swift
+      - Quai/Server/Keychain.swift
+      - Quai/Server/PendingReports.swift
+      - Quai/Server/QuaiErrors.swift
+      - Quai/Server/ServerSession.swift
+      - Quai/Server/SigningMiddleware.swift
+      - Quai/Generated
+    info:
+      path: QuaiIntents/Info.plist
+      properties:
+        CFBundleDisplayName: Quai
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        EXAppExtensionAttributes:
+          EXExtensionPointIdentifier: com.apple.appintents-extension
+    entitlements:
+      path: QuaiIntents/QuaiIntents.entitlements
+      properties:
+        keychain-access-groups: [FFGWB5G2PN.com.mathieuletyrant.quai]
+    dependencies:
+      - package: swift-openapi-runtime
+        product: OpenAPIRuntime
+      - package: swift-openapi-urlsession
+        product: OpenAPIURLSession
+      - package: swift-http-types
+        product: HTTPTypes
   # With the preview server, also the screenshots: see QuaiTests/AppScreenshots.swift.
   QuaiTests:
     type: bundle.unit-test

@@ -2,10 +2,11 @@ import AppIntents
 
 /// Quai's Focus filter (iPhone Settings → Focus → a Focus → Add Filter → Quai). While a Focus that
 /// has it on is on, this iPhone is quiet: a download starts no Live Activity, Quai notifies it once
-/// ready instead. Also a `LiveActivityIntent`: a plain Focus filter only runs reliably while the app
-/// is in front, iOS skips it when it would have to launch the app (FB14715113); this one runs in the
-/// app's process in the background, so a Focus that starts or ends with Quai closed still says so.
-struct QuietFilter: SetFocusFilterIntent, LiveActivityIntent {
+/// ready instead. Built into the app and into the App Intents extension (`QuaiIntents`): iOS runs it
+/// in the app while the app runs, in the extension otherwise, so a Focus that starts or ends with
+/// Quai closed still says so. A filter in the app alone was skipped whenever iOS would have had to
+/// launch the app for it.
+struct QuietFilter: SetFocusFilterIntent {
     static let title: LocalizedStringResource = "Quiet downloads"
     static let description: IntentDescription? = IntentDescription(
         "Downloads notify you once ready, without a Live Activity."

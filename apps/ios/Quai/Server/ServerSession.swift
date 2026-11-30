@@ -25,10 +25,10 @@ struct ServerSession: Sendable, Equatable {
 
     static func stored() -> ServerSession? {
         guard let token = Keychain.read(tokenAccount) else { return nil }
-        let urls = (UserDefaults.standard.stringArray(forKey: urlsKey) ?? []).compactMap(URL.init(string:))
+        let urls = storedURLs(urlsKey)
         let headers = Keychain.read(accessHeadersAccount)
             .flatMap { try? JSONDecoder().decode([AccessHeader].self, from: Data($0.utf8)) } ?? []
-        let console = (UserDefaults.standard.stringArray(forKey: consoleKey) ?? []).compactMap(URL.init(string:))
+        let console = storedURLs(consoleKey)
         let key = Keychain.read(deviceKeyAccount).flatMap { Data(base64Encoded: $0) }.flatMap(DeviceKey.init(seed:))
         guard !urls.isEmpty else { return nil }
         return ServerSession(token: token, urls: urls, accessHeaders: headers, consoleURLs: console, deviceKey: key)
@@ -46,14 +46,37 @@ struct ServerSession: Sendable, Equatable {
         } else {
             Keychain.delete(Self.deviceKeyAccount)
         }
-        UserDefaults.standard.set(urls.map(\.absoluteString), forKey: Self.urlsKey)
-        UserDefaults.standard.set(consoleURLs.map(\.absoluteString), forKey: Self.consoleKey)
+        Self.saveURLs(urls, for: Self.urlsKey)
+        Self.saveURLs(consoleURLs, for: Self.consoleKey)
+    }
+
+    /// The addresses live in the Keychain, where the App Intents extension reads them too. Up to
+    /// 3.7.1 they were in UserDefaults, as a list of strings.
+    static func storedURLs(_ key: String, defaults: UserDefaults = .standard, store: any AccountStore = KeychainStore()) -> [URL] {
+        let stored = store.read(key, movingFrom: defaults) { defaults in
+            defaults.stringArray(forKey: key).flatMap(Self.json(of:))
+        }
+        return stored.map(urls(fromJSON:)) ?? []
+    }
+
+    private static func saveURLs(_ urls: [URL], for key: String) {
+        if let encoded = json(of: urls.map(\.absoluteString)) { Keychain.write(encoded, for: key) }
+    }
+
+    private static func json(of strings: [String]) -> String? {
+        (try? JSONEncoder().encode(strings)).map { String(decoding: $0, as: UTF8.self) }
+    }
+
+    static func urls(fromJSON json: String) -> [URL] {
+        ((try? JSONDecoder().decode([String].self, from: Data(json.utf8))) ?? []).compactMap(URL.init(string:))
     }
 
     static func clear() {
         Keychain.delete(tokenAccount)
         Keychain.delete(accessHeadersAccount)
         Keychain.delete(deviceKeyAccount)
+        Keychain.delete(urlsKey)
+        Keychain.delete(consoleKey)
         UserDefaults.standard.removeObject(forKey: urlsKey)
         UserDefaults.standard.removeObject(forKey: consoleKey)
     }
