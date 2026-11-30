@@ -44,12 +44,12 @@ struct SettingsView: View {
     }
 
     /// "3 on", "Off": a row's summary of what is on behind it.
-    static func onSummary(_ count: Int) -> String {
+    nonisolated static func onSummary(_ count: Int) -> String {
         count == 0 ? "Off" : "\(count) on"
     }
 
     /// A flow this iPhone shows: on in the console and here.
-    static func isOn(_ flow: Components.Schemas.FlowSummary, _ preference: Components.Schemas.FlowPreference) -> Bool {
+    nonisolated static func isOn(_ flow: Components.Schemas.FlowSummary, _ preference: Components.Schemas.FlowPreference) -> Bool {
         flow.enabled && preference.enabled
     }
 
