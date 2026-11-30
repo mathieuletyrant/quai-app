@@ -219,6 +219,22 @@ jobs:
       - run: brew install xcodegen && (command -v xcbeautify || brew install xcbeautify)
       - working-directory: apps/ios
         run: xcodegen generate
+      # Each run fetched and compiled the Swift packages (OpenAPI, HTTPTypes) again before the app's
+      # first file, a few minutes before a compile error showed. DerivedData is kept per Xcode and
+      # project.yml (which lists the packages), the nearest one restored when either changed. The
+      # app's own sources come from a fresh checkout, newer than anything kept, so its targets
+      # always compile again: a cached build can't hide an error or a warning in them. Saved after a
+      # build that passed only (actions/cache's default), and on any branch: a PR pushed again
+      # finds its own.
+      - name: Xcode version
+        id: xcode
+        run: echo "version=$(xcodebuild -version | paste -sd- - | tr -c 'A-Za-z0-9.\n-' '_')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: apps/ios/build
+          key: ios-derived-data-${{ steps.xcode.outputs.version }}-${{ hashFiles('apps/ios/project.yml') }}
+          restore-keys: |
+            ios-derived-data-${{ steps.xcode.outputs.version }}-
       # Runner images don't always ship the same simulators (some had none): use any available
       # iPhone, else create one, downloading the iOS runtime if it's missing.
       - name: Pick a simulator
