@@ -3,7 +3,7 @@ import { Service } from "./Service.ts"
 
 /** What one activity follows. */
 /** What an alert is about (Alerts.ts): a service down, the media disk low, a problem an *arr reports. */
-export const AlertKind = Schema.Literals(["serviceDown", "diskLow", "arrHealth", "plannedDeletion"]).annotate({
+export const AlertKind = Schema.Literals(["serviceDown", "diskLow", "arrHealth"]).annotate({
   identifier: "AlertKind"
 })
 export type AlertKind = typeof AlertKind.Type
@@ -17,6 +17,31 @@ export const GoneKind = Schema.Literals(["plannedDeletion", "stuckRemoval", "see
 })
 export type GoneKind = typeof GoneKind.Type
 export const goneKinds: ReadonlyArray<GoneKind> = GoneKind.literals
+
+/**
+ * What a fix is about, on the To fix list (Fixes.ts):
+ *
+ * - `importBlocked`: a finished download Radarr or Sonarr won't import.
+ * - `plannedDeletion`: a title Reclaimerr is going to delete.
+ * - `stuckRemoval`: a download Cleanuparr removes from the queue at its next strike.
+ * - `noSource`: a monitored title still without a file, and no release grabbed for it, 2 hours
+ *   after it was added or became available (aired, for an episode).
+ * - `notMonitored`: a movie Radarr doesn't monitor, without a file; a series Sonarr doesn't
+ *   monitor, with aired episodes missing (specials aside). Nothing will ever download them. A
+ *   monitored series with no season monitored is followed: not one.
+ */
+export const FixKind = Schema.Literals(["importBlocked", "plannedDeletion", "stuckRemoval", "noSource", "notMonitored"])
+  .annotate({
+    identifier: "FixKind"
+  })
+export type FixKind = typeof FixKind.Type
+export const fixKinds: ReadonlyArray<FixKind> = FixKind.literals
+
+/**
+ * The fixes an iPhone that chose nothing is notified of: what goes away or stays stuck on its own
+ * if nobody acts. No source and not monitored wait as long as they need: off until turned on.
+ */
+export const defaultNotifiedFixKinds: ReadonlyArray<FixKind> = ["plannedDeletion", "importBlocked", "stuckRemoval"]
 
 export const FlowSubject = Schema.Literals(["media", "playback", "request", "day"]).annotate({
   identifier: "FlowSubject"
@@ -208,3 +233,35 @@ export const CatalogEvent = Schema.Struct({
   services: Schema.Array(ServiceName)
 }).annotate({ identifier: "CatalogEvent" })
 export type CatalogEvent = typeof CatalogEvent.Type
+
+/**
+ * Which alerts one iPhone wants, and their thresholds: set in the app (Settings → Alerts), kept in
+ * the iPhone's preferences. Quai Home watches once and decides for each iPhone.
+ */
+export const AlertSettings = Schema.Struct({
+  serviceDown: Schema.Struct({
+    enabled: Schema.Boolean,
+    /** A service that hasn't answered for this long is down. */
+    afterMinutes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 240 }))
+  }),
+  diskLow: Schema.Struct({
+    enabled: Schema.Boolean,
+    /** Under this share of the media disk free, in percent. Over by 2 points again: over. */
+    belowPercent: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))
+  }),
+  arrHealth: Schema.Struct({
+    enabled: Schema.Boolean,
+    /** What Radarr, Sonarr and Prowlarr report on their System > Status page, from this level up. */
+    level: Schema.Literals(["warning", "error"])
+  })
+}).annotate({ identifier: "AlertSettings" })
+export type AlertSettings = typeof AlertSettings.Type
+
+export const defaultAlertSettings: AlertSettings = {
+  serviceDown: { enabled: true, afterMinutes: 5 },
+  diskLow: { enabled: true, belowPercent: 10 },
+  arrHealth: { enabled: true, level: "error" }
+}
+
+/** The free space, in points above the threshold, at which a low disk is over: it doesn't flap around it. */
+export const diskBackAbovePoints = 2

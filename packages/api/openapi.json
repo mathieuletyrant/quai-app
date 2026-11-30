@@ -3128,78 +3128,6 @@
         }
       }
     },
-    "/console-api/alerts": {
-      "get": {
-        "tags": [
-          "consoleAlerts"
-        ],
-        "operationId": "getAlertSettings",
-        "parameters": [],
-        "security": [],
-        "responses": {
-          "200": {
-            "description": "AlertSettings",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AlertSettings"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "HomeOffline",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "consoleAlerts"
-        ],
-        "operationId": "saveAlertSettings",
-        "parameters": [],
-        "security": [],
-        "responses": {
-          "200": {
-            "description": "AlertSettings",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AlertSettings"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "HomeOffline",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AlertSettings"
-              }
-            }
-          },
-          "required": true
-        }
-      }
-    },
     "/api/services": {
       "get": {
         "tags": [
@@ -3368,86 +3296,6 @@
           "prowlarr"
         ]
       },
-      "AlertSettings": {
-        "type": "object",
-        "properties": {
-          "serviceDown": {
-            "type": "object",
-            "properties": {
-              "enabled": {
-                "type": "boolean"
-              },
-              "afterMinutes": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 240
-              }
-            },
-            "required": [
-              "enabled",
-              "afterMinutes"
-            ],
-            "additionalProperties": false
-          },
-          "diskLow": {
-            "type": "object",
-            "properties": {
-              "enabled": {
-                "type": "boolean"
-              },
-              "belowPercent": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 50
-              }
-            },
-            "required": [
-              "enabled",
-              "belowPercent"
-            ],
-            "additionalProperties": false
-          },
-          "arrHealth": {
-            "type": "object",
-            "properties": {
-              "enabled": {
-                "type": "boolean"
-              },
-              "level": {
-                "type": "string",
-                "enum": [
-                  "warning",
-                  "error"
-                ]
-              }
-            },
-            "required": [
-              "enabled",
-              "level"
-            ],
-            "additionalProperties": false
-          },
-          "plannedDeletion": {
-            "type": "object",
-            "properties": {
-              "enabled": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "enabled"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "required": [
-          "serviceDown",
-          "diskLow",
-          "arrHealth",
-          "plannedDeletion"
-        ],
-        "additionalProperties": false
-      },
       "effect_HttpApiError_NotFoundEncoded": {
         "type": "object",
         "properties": {
@@ -3515,8 +3363,7 @@
         "enum": [
           "serviceDown",
           "diskLow",
-          "arrHealth",
-          "plannedDeletion"
+          "arrHealth"
         ]
       },
       "ActiveAlert": {
@@ -5623,16 +5470,25 @@
               "$ref": "#/components/schemas/FlowPreference"
             }
           },
+          "alerts": {
+            "$ref": "#/components/schemas/AlertSettings"
+          },
           "mutedAlerts": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/AlertKind"
+              "type": "string"
             }
           },
           "gone": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/GoneKind"
+            }
+          },
+          "fixes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FixKind"
             }
           },
           "seerrUserId": {
@@ -5678,6 +5534,73 @@
           "stuckRemoval",
           "seedCleanup"
         ]
+      },
+      "AlertSettings": {
+        "type": "object",
+        "properties": {
+          "serviceDown": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "afterMinutes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 240
+              }
+            },
+            "required": [
+              "enabled",
+              "afterMinutes"
+            ],
+            "additionalProperties": false
+          },
+          "diskLow": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "belowPercent": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50
+              }
+            },
+            "required": [
+              "enabled",
+              "belowPercent"
+            ],
+            "additionalProperties": false
+          },
+          "arrHealth": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "level": {
+                "type": "string",
+                "enum": [
+                  "warning",
+                  "error"
+                ]
+              }
+            },
+            "required": [
+              "enabled",
+              "level"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "serviceDown",
+          "diskLow",
+          "arrHealth"
+        ],
+        "additionalProperties": false
       },
       "FlowPreference": {
         "type": "object",
@@ -5935,9 +5858,6 @@
     },
     {
       "name": "alerts"
-    },
-    {
-      "name": "consoleAlerts"
     },
     {
       "name": "servicesTile"

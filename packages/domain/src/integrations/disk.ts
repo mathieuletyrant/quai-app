@@ -1,4 +1,4 @@
-import { diskBackAbovePoints, type DiskSpace, type LibraryService } from "@quai/api"
+import { type DiskSpace, type LibraryService } from "@quai/api"
 import { Effect, Option } from "effect"
 import { type AlertState, alertState } from "../alerts/Alerts.ts"
 import type { Watch } from "../home/HomeLink.ts"
@@ -41,25 +41,22 @@ const alertOf = (disk: MediaDisk, alone: boolean) =>
     }
 
 /**
- * The alert's state for one disk's reading: low under the threshold, over once `diskBackAbovePoints`
- * above it, nothing in between, so it doesn't flap around the threshold.
+ * One disk's reading as a condition: its free share, which each iPhone compares with its own
+ * threshold (low under it, over once `diskBackAbovePoints` above it).
  */
-export const diskState = (disk: MediaDisk, belowPercent: number, alone = true): AlertState | null => {
-  const percent = freePercent(disk)
+export const diskState = (disk: MediaDisk, alone = true): AlertState => {
   const { over, scope, title } = alertOf(disk, alone)
-  if (percent < belowPercent) {
-    return alertState("diskLow", scope, [{ what: "low", title, detail: diskDetail(disk), over }])
-  }
-  if (percent >= belowPercent + diskBackAbovePoints) return alertState("diskLow", scope, [])
-  return null
+  return alertState("diskLow", scope, [{
+    what: "low",
+    title,
+    detail: diskDetail(disk),
+    over,
+    measure: { _tag: "FreePercent", percent: freePercent(disk) }
+  }])
 }
 
-/** The alert's states for the disks read now. */
-export const diskStates = (disks: ReadonlyArray<MediaDisk>, belowPercent: number) =>
-  disks.flatMap((disk) => {
-    const state = diskState(disk, belowPercent, disks.length === 1)
-    return state === null ? [] : [state]
-  })
+/** The conditions of the disks read now. */
+export const diskStates = (disks: ReadonlyArray<MediaDisk>) => disks.map((disk) => diskState(disk, disks.length === 1))
 
 /** The watches for one service: its disks, faster while the alert is on, and its root folders. */
 const watchesOf = (service: LibraryService, context: WatchContext): ReadonlyArray<Watch> => {
@@ -120,7 +117,7 @@ export const disk = Effect.gen(function*() {
           if (!(yield* remember(snapshot))) return []
           const disks = mediaDisks(views(context))
           yield* readings.record(disks)
-          return context.alerts.diskLow.enabled ? diskStates(disks, context.alerts.diskLow.belowPercent) : []
+          return context.alerts.diskLow.enabled ? diskStates(disks) : []
         })
     },
     actions: {}

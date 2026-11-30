@@ -4,7 +4,7 @@ document.documentElement.classList.add("js");
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const AMBER = "#FFC230";
-const GREEN = "#30D158";
+const GREEN = "#6FD3C2"; // Quai's one green, as in the app
 const PURPLE = "#B57EDC";
 
 // The story the Lock Screen tells, in seconds: a request on Seerr is approved from the Lock Screen,

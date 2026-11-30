@@ -3,6 +3,7 @@ import { AlertActions } from "./alerts/AlertActions.ts"
 import { Alerts } from "./alerts/Alerts.ts"
 import { ApiLive } from "./Api.ts"
 import { Fixes } from "./fixes/Fixes.ts"
+import { FixNotices } from "./fixes/FixNotices.ts"
 import { ActionRunner } from "./flows/ActionRunner.ts"
 import { Activities } from "./flows/Activities.ts"
 import { FlowStore } from "./flows/FlowStore.ts"
@@ -34,25 +35,26 @@ const HomeData = Layer.mergeAll(Devices.layer, FlowStore.layer).pipe(
  * One home's services, on its own link (`HomeLink`): its stores, its engine and Hub, its journal, its disk readings.
  * What all homes share comes from outside: the APNs key (`Apns`), the public access, the server's facts.
  */
-export const HomeServices = Layer.mergeAll(ActionRunner.layer, Requests.layer, AlertActions.layer).pipe(
-  Layer.provideMerge(
-    Layer.mergeAll(
-      Hub.layer,
-      TestRunner.layer,
-      Library.layer,
-      Storage.layer,
-      Fixes.layer,
-      Upcoming.layer,
-      Services.layer
-    )
-  ),
-  Layer.provideMerge(Layer.mergeAll(Notifier.layer, Alerts.layer, Gone.layer)),
-  Layer.provideMerge(Activities.layer),
-  Layer.provideMerge(IntegrationsLive),
-  Layer.provideMerge(Layer.mergeAll(DiskReadings.layer, ShownSpaceBack.layer)),
-  Layer.provideMerge(HomeTime.layer),
-  Layer.provideMerge(HomeData)
-)
+export const HomeServices = Layer.mergeAll(ActionRunner.layer, Requests.layer, AlertActions.layer, FixNotices.layer)
+  .pipe(
+    Layer.provideMerge(
+      Layer.mergeAll(
+        Hub.layer,
+        TestRunner.layer,
+        Library.layer,
+        Storage.layer,
+        Fixes.layer,
+        Upcoming.layer,
+        Services.layer
+      )
+    ),
+    Layer.provideMerge(Layer.mergeAll(Notifier.layer, Alerts.layer, Gone.layer)),
+    Layer.provideMerge(Activities.layer),
+    Layer.provideMerge(IntegrationsLive),
+    Layer.provideMerge(Layer.mergeAll(DiskReadings.layer, ShownSpaceBack.layer)),
+    Layer.provideMerge(HomeTime.layer),
+    Layer.provideMerge(HomeData)
+  )
 
 /** One home's routes: the whole API, and the console requests its Quai Home relays. */
 export const HomeRoutes = Layer.mergeAll(ApiLive, ConsoleRelayLive).pipe(Layer.provideMerge(HomeServices))

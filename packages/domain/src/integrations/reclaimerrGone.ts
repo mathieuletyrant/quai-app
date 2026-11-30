@@ -1,10 +1,6 @@
 import { type JournalNote } from "@quai/api"
 import { Effect, Option } from "effect"
-import { type AlertState, alertState, type Raised } from "../alerts/Alerts.ts"
-import { letGoKey } from "../fixes/Fixes.ts"
-import * as FixId from "../fixes/FixId.ts"
 import { goneItem, spaceBackText } from "../gone/Gone.ts"
-import { HomeDocuments } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { Journal } from "../journal/Journal.ts"
 import { ShownSpaceBack } from "../upcoming/ShownSpaceBack.ts"
@@ -15,65 +11,20 @@ import {
   type Candidate,
   candidatesRead,
   carriedOut,
-  type DeletionTask,
   type FileEvent,
   fileEventsRead,
   type FileEventType,
   fileEventTypes,
-  isMovie,
-  type PlannedCandidate,
-  plannedDeletions,
-  readDeletionTask,
-  reasonSummary
+  isMovie
 } from "./reclaimerr.ts"
 
-/** How often Quai Home reads Reclaimerr's candidates while the alert is on. */
+/**
+ * How often Quai Home reads Reclaimerr's candidates while it reaches Reclaimerr: their last size and
+ * name are kept, for what is gone (the event feed has neither).
+ */
 export const deletionsEverySeconds = 60
 
 export const deletionsWatchId = "reclaimerr:candidates"
-
-const dayMs = 24 * 3600_000
-
-/** "in 7 days", "tomorrow", "today": rounded up, so 6 days and 1 hour is "in 7 days". */
-const when = (deletesAtMs: number, now: number) => {
-  const days = Math.ceil((deletesAtMs - now) / dayMs)
-  if (days <= 0) return "today"
-  if (days === 1) return "tomorrow"
-  return `in ${days} days`
-}
-
-/**
- * One planned deletion as an alert: notified when it's planned, then once more on its last day (the
- * alert of the first days ends without a word and the last day's starts). It ends without a
- * notification once Reclaimerr deletes it, the user keeps it or lets it go.
- */
-export const deletionRaised = ({ candidate, deletesAt, operation }: PlannedCandidate, now: number): Raised => {
-  const deletesAtMs = deletesAt * 1000
-  const lastDay = deletesAtMs - now <= dayMs
-  const verb = operation === "move" ? "moved" : "deleted"
-  return {
-    what: `${candidate.id}${lastDay ? ":last-day" : ""}`,
-    title: `${candidate.title} will be ${verb} ${when(deletesAtMs, now)}`,
-    detail: reasonSummary(candidate.reason),
-    over: `${candidate.title}: no ${verb === "moved" ? "move" : "deletion"} planned anymore`,
-    silentOver: true
-  }
-}
-
-/** Every deletion Reclaimerr plans on its own, but those the user let go in Quai. */
-export const deletionsState = (
-  candidates: ReadonlyArray<Candidate>,
-  task: DeletionTask | undefined,
-  letGo: ReadonlySet<number>,
-  now: number
-): AlertState =>
-  alertState(
-    "plannedDeletion",
-    "reclaimerr",
-    plannedDeletions(candidates, task).filter(({ candidate }) => !letGo.has(candidate.id)).map((planned) =>
-      deletionRaised(planned, now)
-    )
-  )
 
 /** The feed's watch of one type of file event. */
 export const fileEventsWatchId = (type: FileEventType) => `reclaimerr:${type}`
@@ -114,42 +65,21 @@ export const oncePerCandidate = (events: ReadonlyArray<FileEvent & FeedEvent>, t
   return once
 }
 
-/** How long the deletion task's schedule is kept before it is read again: it rarely changes. */
-export const deletionTaskEveryMs = 10 * 60_000
-
 /** How many candidates are remembered for their size and name, more than Reclaimerr lists. */
 const knownAtMost = 1000
 
 /**
- * A planned deletion, followed: Reclaimerr's candidates every minute while the Planned deletion
- * alert is on or an iPhone wants Gone · Planned deletion (their last size and name are kept, the
- * event feed has neither), and its event feed while an iPhone wants it, on a recent Quai Home.
+ * What Reclaimerr carried out, once gone: its candidates every minute while Quai Home reaches it
+ * (their last size and name are kept, the event feed has neither), and its event feed. A deletion it
+ * plans is a fix (the To fix list, notified by `FixNotices`), no longer an alert.
  */
-export const plannedDeletionAlert = Effect.gen(function*() {
-  const documents = yield* HomeDocuments
+export const reclaimerrGone = Effect.gen(function*() {
   const reads = yield* HomeReads
   const journal = yield* Journal
   const shown = yield* ShownSpaceBack
   const feed = eventFeed(journal, { source: "reclaimerr", kinds: ["reclaimerr.deleted", "reclaimerr.moved"] })
   const known = new Map<number, Candidate>()
   const carriedOutIds = new Set<number>()
-  let task: { readonly value: DeletionTask | undefined; readonly readAt: number } | undefined
-  /**
-   * The candidates last read, and when the alert was last worked out from them. Quai Home sends a
-   * snapshot only when Reclaimerr's answer changes: a title let go in Quai, or a day going by,
-   * changes nothing there, so the alert is worked out again from them every `deletionsEverySeconds`.
-   */
-  let last: { readonly items: ReadonlyArray<Candidate>; readonly at: number } | undefined
-
-  /** The deletion task, read at most every `deletionTaskEveryMs`; undefined when it can't be. */
-  const deletionTask = (now: number) =>
-    task !== undefined && now - task.readAt < deletionTaskEveryMs
-      ? Effect.succeed(task.value)
-      : readDeletionTask(reads).pipe(
-        Effect.orElseSucceed(() => undefined),
-        Effect.tap((value) => Effect.sync(() => (task = { value, readAt: now })))
-      )
-
   const remember = (candidates: ReadonlyArray<Candidate>) => {
     for (const candidate of candidates) {
       known.delete(candidate.id)
@@ -159,24 +89,6 @@ export const plannedDeletionAlert = Effect.gen(function*() {
       for (const id of [...known.keys()].slice(0, known.size - knownAtMost)) known.delete(id)
     }
   }
-
-  const letGo = (candidates: ReadonlyArray<Candidate>) =>
-    Effect.map(
-      Effect.forEach(candidates, (candidate) =>
-        documents.get(letGoKey(FixId.deletion(candidate.id))).pipe(
-          Effect.map((doc) => Option.isSome(doc) ? [candidate.id] : []),
-          Effect.orElseSucceed(() => [])
-        )),
-      (ids) => new Set(ids.flat())
-    )
-
-  /** The alert, from the candidates as last read, those let go and the time now. */
-  const stateOf = (items: ReadonlyArray<Candidate>, context: WatchContext) =>
-    Effect.gen(function*() {
-      last = { items, at: context.now }
-      const schedule = yield* deletionTask(context.now)
-      return [deletionsState(items, schedule, yield* letGo(items), context.now)]
-    })
 
   /** What one file event says is gone, logged; the space back read now, nothing when it can't be. */
   const carriedOutGone = (event: FileEvent & FeedEvent, context: WatchContext) =>
@@ -213,34 +125,23 @@ export const plannedDeletionAlert = Effect.gen(function*() {
 
   const integration: Integration = {
     service: "quai",
-    alertWatcher: {
-      watches: (context) =>
-        (context.alerts.plannedDeletion.enabled || wantsGone(context)) && context.services.includes("reclaimerr")
-          ? [watchOf(deletionsWatchId, candidatesRead, deletionsEverySeconds)]
-          : [],
-      read: (snapshot, context) =>
-        Effect.gen(function*() {
-          const page = yield* readSnapshot(candidatesRead, snapshot)
-          if (Option.isNone(page)) return []
-          remember(page.value.items)
-          if (!context.alerts.plannedDeletion.enabled) return []
-          return yield* stateOf(page.value.items, context)
-        }),
-      tick: (context) =>
-        last === undefined || context.now - last.at < deletionsEverySeconds * 1000 ||
-          !context.alerts.plannedDeletion.enabled || !context.services.includes("reclaimerr")
-          ? Effect.succeed([])
-          : stateOf(last.items, context)
-    },
     goneWatcher: {
       watches: (context) =>
         wantsGone(context)
-          ? fileEventTypes.map((type) =>
-            watchOf(fileEventsWatchId(type), fileEventsRead(type, context.now), fileEventsEverySeconds)
-          )
+          ? [
+            watchOf(deletionsWatchId, candidatesRead, deletionsEverySeconds),
+            ...fileEventTypes.map((type) =>
+              watchOf(fileEventsWatchId(type), fileEventsRead(type, context.now), fileEventsEverySeconds)
+            )
+          ]
           : [],
       read: (snapshot, context) =>
         Effect.gen(function*() {
+          if (snapshot.watch.id === deletionsWatchId) {
+            const candidates = yield* readSnapshot(candidatesRead, snapshot)
+            if (Option.isSome(candidates)) remember(candidates.value.items)
+            return []
+          }
           const type = fileEventTypes.find((candidate) => fileEventsWatchId(candidate) === snapshot.watch.id)
           if (type === undefined) return []
           const page = yield* readSnapshot(fileEventsRead(type, context.now), snapshot)

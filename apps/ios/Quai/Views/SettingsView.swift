@@ -57,7 +57,7 @@ struct SettingsView: View {
     private func notificationSummary(_ page: NotificationPage) -> String? {
         guard let preferences = connection.devicePreferences else { return nil }
         let home = connection.alerts?.services?.map(\.rawValue)
-        return Self.onSummary(NotificationRows.onCount(page, preferences: preferences, enabled: connection.alerts?.enabled, home: home))
+        return Self.onSummary(NotificationRows.onCount(page, preferences: preferences, home: home))
     }
 
     var body: some View {

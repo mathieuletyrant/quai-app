@@ -3,7 +3,6 @@ import { type ReactNode, StrictMode, useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { callHome, type LinkStatus, probeLink, refreshSession, useLink, useLinkProbe, useSession } from "./client.ts"
 import { useLoad } from "./load.ts"
-import { AlertsPage } from "./pages/Alerts.tsx"
 import { FlowsPage } from "./pages/flows/FlowsPage.tsx"
 import { IphonesPage } from "./pages/Iphones.tsx"
 import { JournalPage } from "./pages/journal/JournalPage.tsx"
@@ -32,7 +31,6 @@ const pages = {
   settings: { label: "Settings", icon: "settings", render: () => <SettingsPage /> },
   services: { label: "Services", icon: "server", render: () => <ServicesPage /> },
   flows: { label: "Flows", icon: "flows", render: () => <FlowsPage /> },
-  alerts: { label: "Alerts", icon: "bell", render: () => <AlertsPage /> },
   iphones: { label: "iPhones", icon: "phone", render: () => <IphonesPage /> },
   journal: { label: "Journal", icon: "journal", render: () => <JournalPage /> }
 } as const satisfies Record<string, { label: string; icon: IconName; render: () => ReactNode }>

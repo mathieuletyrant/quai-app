@@ -55,6 +55,7 @@ struct HomeView: View {
     @Environment(Connection.self) private var connection
     @Binding var tab: AppTab
     @Binding var libraryFilter: LibraryFilter
+    @State private var taps = NotificationTaps.shared
 
     private var highlights: LibraryHighlights? { connection.library.map { LibraryHighlights($0.items) } }
     private var today: Today { Today(connection.activities, subjects: connection.flowSubjects) }
@@ -94,6 +95,8 @@ struct HomeView: View {
                 .animation(.smooth(duration: 0.35), value: isLoading)
                 .animation(.smooth(duration: 0.35), value: connection.library == nil)
             }
+            // A fix notified, tapped: its list.
+            .navigationDestination(isPresented: $taps.opensFixes) { FixesView() }
             // The tiles are read each time the tab opens (`RootView`), not polled: the To fix list
             // asks Radarr, Sonarr, Reclaimerr and Cleanuparr.
             .refreshable {

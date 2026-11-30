@@ -1,5 +1,5 @@
 import { HttpApi } from "effect/http-api"
-import { AlertsGroup, ConsoleAlertsGroup } from "./Alerts.ts"
+import { AlertsGroup } from "./Alerts.ts"
 import { ConnectionGroup, ConsoleGroup, DevicesGroup, FlowsGroup, PushGroup } from "./Devices.ts"
 import { FixesGroup } from "./Fixes.ts"
 import { ConsoleJournalGroup, JournalGroup } from "./Journal.ts"
@@ -32,6 +32,6 @@ export class QuaiApi
   extends HttpApi.make("quai").add(SystemGroup).add(DevicesGroup).add(LibraryGroup).add(StorageGroup).add(FixesGroup)
     .add(RequestsGroup)
     .add(UpcomingGroup).add(ConsoleGroup).add(PushGroup).add(ConnectionGroup).add(FlowsGroup).add(ConsoleJournalGroup)
-    .add(JournalGroup).add(AlertsGroup).add(ConsoleAlertsGroup).add(ServicesTileGroup)
+    .add(JournalGroup).add(AlertsGroup).add(ServicesTileGroup)
 {}
 export * from "./HomeConsole.ts"

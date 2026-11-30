@@ -1,27 +1,15 @@
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
+import { FixKind } from "./Activity.ts"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
 import { Service } from "./Service.ts"
 
 /**
  * The To fix list: problems found by fixed rules (no AI) in what Quai Home reads, each with its own
- * one-tap fix. Computed when asked, never stored; what the user chose to hide (ignored for now, let
- * go) is kept at home.
- *
- * - `importBlocked`: a finished download Radarr or Sonarr won't import.
- * - `plannedDeletion`: a title Reclaimerr is going to delete.
- * - `stuckRemoval`: a download Cleanuparr removes from the queue at its next strike.
- * - `noSource`: a monitored title still without a file, and no release grabbed for it, 2 hours
- *   after it was added or became available (aired, for an episode).
- * - `notMonitored`: a movie Radarr doesn't monitor, without a file; a series Sonarr doesn't
- *   monitor, with aired episodes missing (specials aside). Nothing will ever download them. A
- *   monitored series with no season monitored is followed: not one.
+ * one-tap fix (its kinds: `FixKind`, Activity.ts). Worked out when asked, and every few minutes
+ * while an iPhone wants a kind notified; of the problems, only which were notified is kept, and what
+ * the user chose to hide (ignored for now, let go) is kept at home.
  */
-export const FixKind = Schema.Literals(["importBlocked", "plannedDeletion", "stuckRemoval", "noSource", "notMonitored"])
-  .annotate({
-    identifier: "FixKind"
-  })
-export type FixKind = typeof FixKind.Type
 
 export const FixService = Service.pick(["radarr", "sonarr", "reclaimerr", "cleanuparr"]).annotate({
   identifier: "FixService"

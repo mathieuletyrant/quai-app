@@ -281,9 +281,10 @@ _Avoid_: log, history (that is the *arr's)
 **Alert** (`Alerts`, `packages/api/src/Alerts.ts`, `packages/domain/src/alerts/`). Something wrong that
 may last: a service that stopped answering (*service down*), the media disk under a share of free
 space (*disk low*), a problem Radarr, Sonarr or Prowlarr report on their System > Status page (*arr
-health*), a planned deletion. Not a Live Activity: one notification when it starts, one when it's
-over. Set up in the console's Alerts page, muted per iPhone in the app; the ones going on show on
-the app's Home. See [docs/alerts.md](docs/alerts.md).
+health*). Not a Live Activity: one notification when it starts, one when it's
+over. Watched once by Quai Home, set per iPhone in the app (Settings → Alerts: each kind on or off, and
+its threshold), so the same problem can be an alert on one iPhone and not yet on another; the ones
+going on for an iPhone show on its Home. See [docs/alerts.md](docs/alerts.md).
 _Avoid_: incident, warning
 
 **Indexer alert** (`indexerAlerts`, `packages/domain/src/integrations/indexerAlert.ts`). An *arr health
@@ -300,6 +301,11 @@ is no longer failing, and the alert ends at the next read.
 
 **To fix** (`Fixes`). The app's list of what needs a decision from someone, worked out each time
 it is read, from fixed rules. Nothing is kept but what the user hid.
+
+**Fix notified** (`FixNotices`, `fixes` in an iPhone's preferences). A new fix, told once to each
+iPhone that wants its kind (Settings → To fix): by default a planned deletion (when it's planned and
+on its last day), an import blocked and a stuck removal. Tapping it opens To fix. Not an alert:
+nothing is broken, someone has a decision to make.
 
 **Fix** (`Fix`, `FixKind`). One entry on the To fix list: *import blocked*, *no source*, *not
 monitored*, *planned deletion*, *stuck removal*. Its buttons are its actions (`FixAction`).
@@ -339,7 +345,7 @@ deletions, stuck removals, seed cleanups). It only shows; acting on one of them 
 already can (To fix). Not the queue: what downloads now is an activity.
 
 **Planned deletion**. Reclaimerr removing a title from the library, on its own, at a date it
-planned. It is a fix, an alert and an Upcoming row, then *gone* once Reclaimerr did it.
+planned. It is a fix (notified), and an Upcoming row, then *gone* once Reclaimerr did it.
 _Avoid_: deletion, scheduled deletion, candidate
 
 **Stuck removal**. Cleanuparr's queue cleaner taking a download that doesn't move out of an *arr

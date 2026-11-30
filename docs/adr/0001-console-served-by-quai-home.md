@@ -17,9 +17,9 @@ That left no good place to set the services up:
 - a separate page on Quai Home gives the user **two interfaces** for one product;
 - environment variables only work for whoever is at ease with Docker, and are the only way today.
 
-The console's pages are setup pages (Settings, Services, Flows, Alerts, iPhones, Journal), used at
+The console's pages are setup pages (Settings, Services, Flows, iPhones, Journal), used at
 home: the day-to-day lives in the iOS app. Their data is the home's documents, which Quai Home
-already keeps; their logic (flows, pairing, alerts, the journal's live view, testing a flow) runs
+already keeps; their logic (flows, pairing, the journal's live view, testing a flow) runs
 in the Cloud, on its engine and its APNs key.
 
 ## Decision

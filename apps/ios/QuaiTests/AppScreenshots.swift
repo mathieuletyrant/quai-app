@@ -180,6 +180,14 @@ struct AppScreenshots {
         try await Self.settle()
         Self.screenshot(upcoming, "05-settings-upcoming")
 
+        let toFix = try Self.show(
+            NavigationStack { NotificationSettingsView(page: .toFix) }.tint(.quaiAccent).preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.until("To fix's toggles") { Self.hasSwitch(in: toFix) }
+        try await Self.settle()
+        Self.screenshot(toFix, "05-settings-to-fix")
+
         let flows = try Self.show(
             NavigationStack { FlowsView() }.tint(.quaiAccent).preferredColorScheme(.dark),
             connection

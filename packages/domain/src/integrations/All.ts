@@ -6,9 +6,9 @@ import { disk } from "./disk.ts"
 import { health } from "./health.ts"
 import { Integrations } from "./Integration.ts"
 import { jellyfin } from "./jellyfin.ts"
-import { plannedDeletionAlert } from "./plannedDeletionAlert.ts"
 import { qbittorrent } from "./qbittorrent.ts"
 import { radarr } from "./radarr.ts"
+import { reclaimerrGone } from "./reclaimerrGone.ts"
 import { releases } from "./releases.ts"
 import { Seerr, seerr } from "./seerr.ts"
 import { sonarr } from "./sonarr.ts"
@@ -30,6 +30,6 @@ export const IntegrationsLive = Layer.effect(
     Effect.map(Effect.service(Journal), cleanuparr),
     disk,
     arrHealth,
-    plannedDeletionAlert
+    reclaimerrGone
   ])
 ).pipe(Layer.provideMerge(Seerr.layer))

@@ -12,9 +12,10 @@ import {
   ActivityAttributes,
   ActivityContent,
   ActivityStep,
-  AlertKind,
+  AlertSettings,
   CatalogAction,
   CatalogEvent,
+  FixKind,
   Flow,
   FlowSubject,
   GoneKind
@@ -147,10 +148,23 @@ export type HomeTiles = typeof HomeTiles.Type
 /** What this iPhone wants to receive, per flow id. A flow left out: on, every step. */
 export const DevicePreferences = Schema.Struct({
   flows: Schema.Record(Schema.String, FlowPreference),
-  /** Alerts this iPhone doesn't want notified. Absent: every alert. */
-  mutedAlerts: Schema.optionalKey(Schema.Array(AlertKind)),
+  /**
+   * The alerts this iPhone wants, and their thresholds. Absent: as the home was set before alerts
+   * were per iPhone (its console's settings, the muted kinds off), else the defaults.
+   */
+  alerts: Schema.optionalKey(AlertSettings),
+  /**
+   * Alerts this iPhone muted before it had its own settings: read once, to make `alerts`. Kinds as
+   * they were then: those no longer an alert's (`plannedDeletion`) are ignored.
+   */
+  mutedAlerts: Schema.optionalKey(Schema.Array(Schema.String)),
   /** What this iPhone wants notified once gone. Absent: nothing, Gone is off until turned on. */
   gone: Schema.optionalKey(Schema.Array(GoneKind)),
+  /**
+   * The fixes this iPhone wants notified when a new one appears on the To fix list. Absent:
+   * `defaultNotifiedFixKinds` (planned deletion, import blocked, stuck removal).
+   */
+  fixes: Schema.optionalKey(Schema.Array(FixKind)),
   /** The Seerr user this iPhone requests as. Absent: Seerr's admin, the owner of Quai Home's key. */
   seerrUserId: Schema.optionalKey(Schema.Int),
   /** The Home tab's tiles, ordered and hidden. Absent: every tile, in the app's order. */

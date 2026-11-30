@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi } from "@quai/api"
+import { defaultAlertSettings, DeviceAuth, QuaiApi } from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
 import { Devices, quietTurned } from "@quai/domain/home/Devices.ts"
 import * as DeviceToken from "@quai/domain/home/DeviceToken.ts"
@@ -90,7 +90,12 @@ describe("pairing", () => {
       const second = yield* console_.createPairingCode({ payload: { serverUrls: [] } })
       yield* devices.pair({ payload: { ...iphone, name: "iPad", code: second.code } })
 
-      expect(yield* (yield* Devices).alertRecipients("serviceDown")).toEqual([
+      expect(
+        yield* Effect.map(
+          (yield* Devices).alertTargets,
+          (targets) => targets.flatMap((target) => Option.toArray(target.recipient))
+        )
+      ).toEqual([
         { deviceId, name: "iPhone de Mathieu", apnsEnvironment: "development", token: "ntf-1" }
       ])
       expect((yield* console_.devices()).map((device) => [device.name, device.canNotify]).sort()).toEqual([
@@ -107,12 +112,22 @@ describe("pairing", () => {
       const { deviceId, token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
         payload: { ...iphone, code: qr.code }
       })
-      expect(yield* (yield* Devices).alertRecipients("serviceDown")).toEqual([])
+      expect(
+        yield* Effect.map(
+          (yield* Devices).alertTargets,
+          (targets) => targets.flatMap((target) => Option.toArray(target.recipient))
+        )
+      ).toEqual([])
       expect((yield* console_.devices()).map((device) => device.canNotify)).toEqual([false])
 
       const phone = yield* signedIn(token)
       yield* phone.devices.update({ payload: { timeZone: "Europe/Paris", notificationToken: "ntf-2" } })
-      expect(yield* (yield* Devices).alertRecipients("serviceDown")).toEqual([
+      expect(
+        yield* Effect.map(
+          (yield* Devices).alertTargets,
+          (targets) => targets.flatMap((target) => Option.toArray(target.recipient))
+        )
+      ).toEqual([
         { deviceId, name: "iPhone de Mathieu", apnsEnvironment: "development", token: "ntf-2" }
       ])
       expect((yield* console_.devices()).map((device) => device.canNotify)).toEqual([true])
@@ -149,7 +164,8 @@ describe("preferences", () => {
         payload: { ...iphone, code: qr.code }
       })
       const phone = yield* signedIn(token)
-      expect(yield* phone.devices.preferences()).toEqual({ flows: {} })
+      // Its alert settings as they stand, the defaults until it saves its own.
+      expect(yield* phone.devices.preferences()).toEqual({ flows: {}, alerts: defaultAlertSettings })
       const saved = yield* phone.devices.savePreferences({
         payload: {
           flows: {

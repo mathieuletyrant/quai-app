@@ -83,7 +83,7 @@ export class Services extends Context.Service<Services, {
           only(transferRead),
           only(sessionsRead)
         ], { concurrency: "unbounded" })
-        const going = (yield* alerts.active).items
+        const going = yield* alerts.conditions
         const webUrls = home.value.webUrls ?? {}
         return {
           items: answered.map(([service, answers]) => ({

@@ -46,15 +46,12 @@ struct AlertTests {
         let alerts = try JSONDecoder().decode(Components.Schemas.ActiveAlerts.self, from: Data(json.utf8))
         #expect(alerts.items.map(\.kind) == [.diskLow])
         #expect(alerts.enabled == [.serviceDown, .diskLow])
-        #expect(AlertKind.allCases.count == 4)
+        #expect(AlertKind.allCases.count == 3)
     }
 
-    @Test func decodesAPlannedDeletion() throws {
-        let json = #"{"items":[{"id":"plannedDeletion:reclaimerr:42","kind":"plannedDeletion","title":"Up will be deleted in 5 days","detail":"Unwatched for a year · Last watched more than 365 days ago","since":1795150800000}],"enabled":["plannedDeletion"]}"#
-        let alerts = try JSONDecoder().decode(Components.Schemas.ActiveAlerts.self, from: Data(json.utf8))
-        #expect(alerts.items.map(\.kind) == [.plannedDeletion])
-        #expect(AlertKind.plannedDeletion.services == ["reclaimerr"])
-        #expect(AlertKind.plannedDeletion.label == "A deletion is planned")
+    @Test func namesWhatEachNotificationIsAbout() {
+        #expect(FixKind.plannedDeletion.services == ["reclaimerr"])
+        #expect(FixKind.plannedDeletion.label == "A deletion is planned")
         #expect(GoneKind.seedCleanup.services == ["cleanuparr"])
     }
 }
@@ -70,15 +67,11 @@ struct ServiceLookTests {
 struct NotificationRowsTests {
     @Test func offersOnlyWhatCanHappen() {
         let home = ["radarr", "prowlarr", "cleanuparr"]
-        let alerts = NotificationRows.alerts(enabled: [.serviceDown, .diskLow, .arrHealth, .plannedDeletion], home: home)
+        let alerts = NotificationRows.alerts(home: home)
         #expect(alerts.map(\.kind) == [.serviceDown, .diskLow, .arrHealth])
         #expect(alerts.map(\.services) == [[], ["radarr"], ["radarr", "prowlarr"]])
         #expect(NotificationRows.gone(home: home).map(\.kind) == [.stuckRemoval, .seedCleanup])
-    }
-
-    @Test func leavesOutTheAlertsTurnedOffInTheConsole() {
-        let alerts = NotificationRows.alerts(enabled: [.serviceDown], home: ["radarr", "reclaimerr"])
-        #expect(alerts.map(\.kind) == [.serviceDown])
+        #expect(NotificationRows.fixes(home: home).map(\.kind) == [.importBlocked, .stuckRemoval, .noSource, .notMonitored])
     }
 
     /// Settings' rows for Alerts and Upcoming say how many are on, among those that can happen.
@@ -86,18 +79,22 @@ struct NotificationRowsTests {
         let home = ["radarr", "reclaimerr", "cleanuparr"]
         let preferences = Components.Schemas.DevicePreferences(
             flows: .init(additionalProperties: [:]),
-            mutedAlerts: [.diskLow],
+            alerts: Components.Schemas.AlertSettings.standard.turning(.diskLow, on: false),
             gone: [.stuckRemoval]
         )
-        #expect(NotificationRows.onCount(.alerts, preferences: preferences, enabled: nil, home: home) == 3)
-        #expect(NotificationRows.onCount(.alerts, preferences: preferences, enabled: [.diskLow], home: home) == 0)
-        #expect(NotificationRows.onCount(.upcoming, preferences: preferences, enabled: nil, home: home) == 1)
+        #expect(NotificationRows.onCount(.alerts, preferences: preferences, home: home) == 2)
+        #expect(NotificationRows.onCount(.upcoming, preferences: preferences, home: home) == 1)
+        // Nothing chosen: a planned deletion, an import blocked and a stuck removal.
+        #expect(NotificationRows.onCount(.toFix, preferences: preferences, home: home) == 3)
+        var chosen = preferences
+        chosen.fixes = [.noSource]
+        #expect(NotificationRows.onCount(.toFix, preferences: chosen, home: home) == 1)
         #expect(SettingsView.onSummary(3) == "3 on")
         #expect(SettingsView.onSummary(0) == "Off")
     }
 
     @Test func offersEverythingWhileTheServicesAreUnknown() {
-        #expect(NotificationRows.alerts(enabled: nil, home: nil).count == AlertKind.allCases.count)
+        #expect(NotificationRows.alerts(home: nil).count == AlertKind.allCases.count)
         #expect(NotificationRows.gone(home: nil).count == GoneKind.allCases.count)
         #expect(NotificationRows.gone(home: []).isEmpty)
     }
