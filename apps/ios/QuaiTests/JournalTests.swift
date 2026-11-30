@@ -51,7 +51,7 @@ struct AlertTests {
 
     @Test func namesWhatEachNotificationIsAbout() {
         #expect(FixKind.plannedDeletion.services == ["reclaimerr"])
-        #expect(FixKind.plannedDeletion.label == "A deletion is planned")
+        #expect(FixKind.plannedDeletion.label == "Planned deletion")
         #expect(GoneKind.seedCleanup.services == ["cleanuparr"])
     }
 }
