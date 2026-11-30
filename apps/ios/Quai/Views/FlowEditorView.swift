@@ -130,6 +130,9 @@ struct FlowEditorView: View {
                     }
                     .pickerStyle(.menu)
                     .tint(Palette.secondaryText)
+                    // A menu picker wraps its choice by default, "Movies and series" on two lines
+                    // with the room for one.
+                    .fixedSize()
                 }
                 .padding(.horizontal, 14)
                 .frame(minHeight: 48)
