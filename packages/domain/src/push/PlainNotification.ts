@@ -11,6 +11,10 @@ export interface Plain {
   readonly thread: string
   /** What the app opens when it's tapped: `fixes`, the To fix list. None: the app as it was. */
   readonly open?: "fixes" | undefined
+  /** Its buttons, by the category the app declares (`fix.plannedDeletion`: Keep, Let it go). */
+  readonly category?: string | undefined
+  /** The fix its buttons act on. */
+  readonly fix?: string | undefined
 }
 
 /** The APNs request of a plain notification to one recipient. */
@@ -25,9 +29,11 @@ const plainRequest = (recipient: AlertRecipient, notification: Plain): ApnsReque
         ? { title: notification.title }
         : { title: notification.title, body: notification.body },
       sound: "default",
-      "thread-id": notification.thread
+      "thread-id": notification.thread,
+      ...(notification.category === undefined ? {} : { category: notification.category })
     },
-    ...(notification.open === undefined ? {} : { open: notification.open })
+    ...(notification.open === undefined ? {} : { open: notification.open }),
+    ...(notification.fix === undefined ? {} : { fix: notification.fix })
   }
 })
 

@@ -4,7 +4,7 @@ import { Devices } from "../home/Devices.ts"
 import { HomeDocuments, toOffline } from "../home/HomeLink.ts"
 import { Journal } from "../journal/Journal.ts"
 import { Apns } from "../push/Apns.ts"
-import { sendPlain } from "../push/PlainNotification.ts"
+import { type Plain, sendPlain } from "../push/PlainNotification.ts"
 import { Fixes, hiddenIdOf, hiddenPrefix } from "./Fixes.ts"
 
 /**
@@ -125,6 +125,23 @@ export const noticeText = ({ fix }: FixNotice, now: number): { readonly title: s
   return { title: `${kindLabels[fix.kind]} · ${fix.title}`, body: fix.reason }
 }
 
+/** Fixes whose notification has buttons: the category the app declares for them. */
+const categories: Partial<Record<FixKind, string>> = { plannedDeletion: "fix.plannedDeletion" }
+
+/**
+ * A fix's notification: its text, the To fix list when tapped, and for a planned deletion Keep and
+ * Let it go, which act on that fix without opening the app.
+ */
+export const noticePlain = (notice: FixNotice, now: number): Plain => {
+  const category = categories[notice.fix.kind]
+  return {
+    ...noticeText(notice, now),
+    thread: `fix.${notice.fix.kind}`,
+    open: "fixes",
+    ...(category === undefined ? {} : { category, fix: notice.fix.id })
+  }
+}
+
 /** The journal's line for a fix notified: "To fix · Import blocked · Dune". */
 export const noticeNote = (notice: FixNotice, now: number): JournalNote => ({
   level: "info",
@@ -163,13 +180,8 @@ export class FixNotices extends Context.Service<FixNotices, {
     const notify = (notice: FixNotice, now: number) =>
       Effect.gen(function*() {
         const recipients = yield* devices.fixRecipients(notice.fix.kind)
-        const text = noticeText(notice, now)
         yield* journal.log(noticeNote(notice, now))
-        yield* sendPlain({ apns, devices, journal }, recipients, {
-          ...text,
-          thread: `fix.${notice.fix.kind}`,
-          open: "fixes"
-        })
+        yield* sendPlain({ apns, devices, journal }, recipients, noticePlain(notice, now))
       })
 
     const check = Semaphore.withPermits(lock, 1)(Effect.gen(function*() {

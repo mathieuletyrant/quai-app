@@ -112,4 +112,8 @@ more on its last day ("tomorrow"), while it's still planned.
   forgotten (back later, it's a new one), unless its service couldn't be read this time.
 - The notification's thread is `fix.<kind>`, and it carries `open: "fixes"`: tapping it opens the
   To fix list.
+- A planned deletion's notification has two buttons, **Keep** and **Let it go** (`aps.category`
+  `fix.plannedDeletion`, the fix's id in `fix`): pressed, the app sends the same decision as the To fix
+  list's buttons (`/api/fixes/{id}/keep`, `/let-go`) in the background, without opening. Not
+  through (no network): the fix stays on the list.
 

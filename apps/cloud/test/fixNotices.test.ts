@@ -7,6 +7,7 @@ import {
   type Notices,
   noticesKey,
   noticesOf as noticesOfReading,
+  noticePlain,
   noticeText
 } from "@quai/domain/fixes/FixNotices.ts"
 import { Devices, notifiedFixKinds } from "@quai/domain/home/Devices.ts"
@@ -129,6 +130,23 @@ describe("which fixes are notified", () => {
     })
   })
 
+  it("a planned deletion's notification has Keep and Let it go, on that fix; the others only open To fix", () => {
+    expect(noticePlain({ fix: deletion("Up", 5 * day), lastDay: false }, 0)).toEqual({
+      title: "Up will be deleted in 5 days",
+      body: "why Up",
+      thread: "fix.plannedDeletion",
+      open: "fixes",
+      category: "fix.plannedDeletion",
+      fix: "Up"
+    })
+    expect(noticePlain({ fix: fix("Dune", "importBlocked"), lastDay: false }, 0)).toEqual({
+      title: "Import blocked · Dune",
+      body: "why Dune",
+      thread: "fix.importBlocked",
+      open: "fixes"
+    })
+  })
+
   it("an iPhone that chose nothing hears of what goes away or stays stuck on its own", () => {
     expect(notifiedFixKinds({ flows: {} })).toEqual(defaultNotifiedFixKinds)
     expect(defaultNotifiedFixKinds).toEqual(["plannedDeletion", "importBlocked", "stuckRemoval"])
@@ -220,6 +238,24 @@ describe("the fixes notified, on a home", () => {
       yield* TestClock.adjust(checkEveryMs)
       yield* notices.check
       expect(sent).toHaveLength(2)
+    }).pipe(Effect.provide(layer)))
+
+  it.effect("a planned deletion reaches Apple with its buttons' category and the fix they act on", () =>
+    Effect.gen(function*() {
+      sent.length = 0
+      current = listOf([])
+      const home = yield* makeFakeHome({ services: ["reclaimerr"] })
+      yield* home.connect
+      const notices = yield* FixNotices
+      yield* pairIphone("Mathieu", "tok-mathieu", ["plannedDeletion"])
+      yield* notices.check
+      current = listOf([deletion("Up", 5 * day)])
+      yield* TestClock.adjust(checkEveryMs)
+      yield* notices.check
+      const body = sent[0]?.body as any
+      expect(body.aps.category).toBe("fix.plannedDeletion")
+      expect(body.fix).toBe("Up")
+      expect(body.open).toBe("fixes")
     }).pipe(Effect.provide(layer)))
 
   it.effect("what the user hid stays known; nothing is read while no iPhone wants a kind", () =>
