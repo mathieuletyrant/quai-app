@@ -156,6 +156,11 @@ describe("library adapters", () => {
       )
       expect(dated({ physicalRelease: "2027-01-12T00:00:00Z" })).toBe("2027-01-12")
       expect(dated({ digitalRelease: "" })).toBeUndefined()
+      // Radarr's unknown date is year 1: never a release day, nor before the real one.
+      expect(dated({ digitalRelease: "0001-01-01T00:00:00Z" })).toBeUndefined()
+      expect(dated({ digitalRelease: "0001-01-01T00:00:00Z", physicalRelease: "2026-11-25T00:00:00Z" })).toBe(
+        "2026-11-25"
+      )
       // Only in cinemas so far: no release day yet.
       expect(dated({})).toBeUndefined()
     }))

@@ -10,8 +10,8 @@ extension Components.Schemas.LibraryItem {
     /// "Movie · 2024"
     var caption: String { [kindLabel, year.map { String($0) }].compactMap(\.self).joined(separator: " · ") }
 
-    /// The grid's caption: a movie still to come (wanted, or not out yet) says its release day,
-    /// "Movie · 17 Nov 2026"; every other title, its year.
+    /// The grid's caption: a movie without its file that Radarr waits for (wanted, or not out yet)
+    /// says its release day, past or to come, "Movie · 17 Nov 2026"; every other title, its year.
     func gridCaption(locale: Locale = .current) -> String {
         guard status == .wanted || status == .notAvailable,
               let day = releaseDay.flatMap({ Format.day($0, locale: locale) }) else { return caption }

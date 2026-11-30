@@ -730,11 +730,16 @@ enum Format {
     /// "17 Nov 2026", from a day as the server sends it ("2026-11-17"); nil when it isn't one. A day,
     /// not an instant: read and shown in UTC so it never slips to the day before.
     static func day(_ day: String, locale: Locale = .current) -> String? {
-        let parts = day.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3, (1...12).contains(parts[1]), (1...31).contains(parts[2]) else { return nil }
+        let parts = day.split(separator: "-", omittingEmptySubsequences: false)
+        guard day.count == 10, parts.map(\.count) == [4, 2, 2] else { return nil }
+        let numbers = parts.compactMap { Int($0) }
+        guard numbers.count == 3 else { return nil }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
-        guard let date = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else { return nil }
+        let components = DateComponents(year: numbers[0], month: numbers[1], day: numbers[2])
+        // The calendar rolls an impossible day over ("02-31" is 3 March): only a day it keeps as given is one.
+        guard let date = calendar.date(from: components),
+              calendar.dateComponents([.year, .month, .day], from: date) == components else { return nil }
         return date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, calendar: calendar, timeZone: .gmt))
     }
 

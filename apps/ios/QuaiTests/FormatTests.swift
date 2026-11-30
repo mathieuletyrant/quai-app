@@ -15,5 +15,7 @@ struct FormatDayTests {
         #expect(Format.day("", locale: british) == nil)
         #expect(Format.day("soon", locale: british) == nil)
         #expect(Format.day("2026-13-01", locale: british) == nil)
+        #expect(Format.day("2026-02-31", locale: british) == nil)
+        #expect(Format.day("2026-11-17-extra", locale: british) == nil)
     }
 }

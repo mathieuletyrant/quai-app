@@ -166,11 +166,17 @@ const movieStatus = (movie: RadarrMovie): LibraryItem["status"] => {
   return "wanted"
 }
 
-/** The movie's release day ("2026-11-17"): its first home release, digital or on disc. Cinemas don't count. */
+/** A movie's home release days ("2026-11-17"): digital and on disc, the ones Radarr knows. Cinemas don't count. */
+const homeReleaseDays = (
+  movie: { readonly digitalRelease?: string | undefined; readonly physicalRelease?: string | undefined }
+) =>
+  [movie.digitalRelease, movie.physicalRelease].flatMap((date) =>
+    epochSeconds(date) === undefined ? [] : [date!.slice(0, 10)]
+  )
+
+/** The movie's release day ("2026-11-17"): the first of its home releases. */
 export const movieReleaseDay = (movie: Pick<RadarrMovie, "digitalRelease" | "physicalRelease">) =>
-  [movie.digitalRelease, movie.physicalRelease]
-    .flatMap((date) => date === undefined || date === "" ? [] : [date.slice(0, 10)])
-    .sort()[0]
+  homeReleaseDays(movie).sort()[0]
 
 export const libraryMovie = (movie: RadarrMovie, webBases: ReadonlyArray<string> = []): LibraryItem => {
   const webUrls = movieWebUrls(movie, webBases)
@@ -267,5 +273,4 @@ export type RadarrCalendarMovie = (typeof RadarrCalendar.Type)[number]
 export const radarrCalendarQueuePath = `/api/v3/queue?page=1&pageSize=${queuePageSize}`
 
 /** A movie's home release (digital or physical) falls on this day ("2026-11-20"). Cinemas don't count. */
-export const releasedOn = (movie: RadarrCalendarMovie, day: string) =>
-  [movie.digitalRelease, movie.physicalRelease].some((date) => date?.slice(0, 10) === day)
+export const releasedOn = (movie: RadarrCalendarMovie, day: string) => homeReleaseDays(movie).includes(day)
