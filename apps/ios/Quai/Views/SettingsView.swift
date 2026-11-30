@@ -7,8 +7,6 @@ struct SettingsView: View {
     @State private var confirmDisconnect = false
     /// The bytes of the posters kept on this iPhone; nil until read.
     @State private var postersBytes: Int?
-    @State private var flows: [Components.Schemas.FlowSummary] = []
-    @State private var flowPreferences: [String: Components.Schemas.FlowPreference] = [:]
 
     private var host: String { connection.serverURL?.host() ?? connection.serverURL?.absoluteString ?? "—" }
 
@@ -42,14 +40,6 @@ struct SettingsView: View {
         case 1: return "1 device"
         default: return "\(devices.count) devices"
         }
-    }
-
-    /// The flows and this iPhone's choices for them; a failure keeps what was shown.
-    private func loadFlows() async {
-        async let all = try? await connection.flows()
-        async let saved = try? await connection.preferences()
-        if let read = await all { flows = read }
-        if let read = await saved { flowPreferences = read.flows.additionalProperties }
     }
 
     var body: some View {
@@ -88,7 +78,7 @@ struct SettingsView: View {
                         }
                     }
 
-                    if !flows.isEmpty {
+                    if let flows = connection.flows, !flows.isEmpty {
                         GroupedSection(header: "Flows") {
                             ForEach(flows, id: \.id) { flow in
                                 NavigationLink {
@@ -98,7 +88,7 @@ struct SettingsView: View {
                                         title: flow.name,
                                         systemImage: flow.icon,
                                         iconColor: Color(hex: flow.color),
-                                        value: Self.state(of: flow, flowPreferences[flow.id] ?? .standard),
+                                        value: Self.state(of: flow, connection.flowPreferences[flow.id] ?? .standard),
                                         chevron: true
                                     )
                                 }
@@ -199,7 +189,7 @@ struct SettingsView: View {
             .task { await connection.loadAlerts() }
             .task { postersBytes = await Posters.shared.keptBytes() }
             // Again on coming back from a flow, to say what it changed there.
-            .onAppear { Task { await loadFlows() } }
+            .onAppear { Task { await connection.loadPreferences() } }
         }
     }
 }
