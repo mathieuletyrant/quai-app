@@ -52,8 +52,8 @@ struct ServerSession: Sendable, Equatable {
 
     /// The addresses live in the Keychain, where the App Intents extension reads them too. Up to
     /// 3.7.1 they were in UserDefaults, as a list of strings.
-    static func storedURLs(_ key: String, defaults: UserDefaults = .standard, service: String = Keychain.defaultService) -> [URL] {
-        let stored = Keychain.read(key, movingFrom: defaults, service: service) { defaults in
+    static func storedURLs(_ key: String, defaults: UserDefaults = .standard, store: any AccountStore = KeychainStore()) -> [URL] {
+        let stored = store.read(key, movingFrom: defaults) { defaults in
             defaults.stringArray(forKey: key).flatMap(Self.json(of:))
         }
         return stored.map(urls(fromJSON:)) ?? []

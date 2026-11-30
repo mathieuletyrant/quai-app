@@ -78,43 +78,63 @@ struct AddressToOpenTests {
     }
 }
 
-/// On their own Keychain service and UserDefaults suite: the app's session stays untouched.
+/// A store in memory, in place of the Keychain (which the simulator of the CI doesn't keep).
+private final class MemoryStore: AccountStore {
+    var values: [String: String] = [:]
+    /// Like a Keychain that keeps nothing.
+    var refuses = false
+
+    func read(_ account: String) -> String? { values[account] }
+
+    func write(_ value: String, for account: String) -> Bool {
+        guard !refuses else { return false }
+        values[account] = value
+        return true
+    }
+}
+
+/// On their own UserDefaults suite and a store in memory: the app's session stays untouched.
 @Suite(.serialized)
 struct StoredURLsTests {
-    private let service = "com.mathieuletyrant.quai.tests"
     private let key = "serverURLs"
     private let urls = [URL(string: "http://umbrel.local:3078")!, URL(string: "https://cloud.quai.stream")!]
 
     private func userDefaults() throws -> UserDefaults {
         let defaults = try #require(UserDefaults(suiteName: "StoredURLsTests"))
         defaults.removePersistentDomain(forName: "StoredURLsTests")
-        Keychain.delete(key, service: service)
         return defaults
     }
 
     /// An iPhone paired up to 3.7.1 has its addresses in UserDefaults only.
-    @Test func addressesInUserDefaultsMoveToTheKeychainOnce() throws {
+    @Test func addressesInUserDefaultsMoveToTheStoreOnce() throws {
         let defaults = try userDefaults()
+        let store = MemoryStore()
         defaults.set(urls.map(\.absoluteString), forKey: key)
-        #expect(ServerSession.storedURLs(key, defaults: defaults, service: service) == urls)
+        #expect(ServerSession.storedURLs(key, defaults: defaults, store: store) == urls)
         #expect(defaults.stringArray(forKey: key) == nil)
-        #expect(Keychain.read(key, service: service) != nil)
-        // Read again: from the Keychain, where the extension finds them too.
-        #expect(ServerSession.storedURLs(key, defaults: defaults, service: service) == urls)
-        Keychain.delete(key, service: service)
+        // Read again: from the store, where the extension finds them too.
+        #expect(ServerSession.storedURLs(key, defaults: defaults, store: store) == urls)
     }
 
-    @Test func theKeychainWinsOverWhatIsLeftInUserDefaults() throws {
+    @Test func aStoreThatKeepsNothingLosesNothing() throws {
         let defaults = try userDefaults()
+        let store = MemoryStore()
+        store.refuses = true
+        defaults.set(urls.map(\.absoluteString), forKey: key)
+        #expect(ServerSession.storedURLs(key, defaults: defaults, store: store) == urls)
+        #expect(defaults.stringArray(forKey: key) == urls.map(\.absoluteString))
+    }
+
+    @Test func theStoreWinsOverWhatIsLeftInUserDefaults() throws {
+        let defaults = try userDefaults()
+        let store = MemoryStore()
         defaults.set(["http://old.example"], forKey: key)
-        Keychain.write(#"["https://cloud.quai.stream"]"#, for: key, service: service)
-        #expect(ServerSession.storedURLs(key, defaults: defaults, service: service) == [urls[1]])
-        Keychain.delete(key, service: service)
+        store.values[key] = #"["https://cloud.quai.stream"]"#
+        #expect(ServerSession.storedURLs(key, defaults: defaults, store: store) == [urls[1]])
     }
 
     @Test func noAddressesAnywhereIsNone() throws {
-        let defaults = try userDefaults()
-        #expect(ServerSession.storedURLs(key, defaults: defaults, service: service).isEmpty)
+        #expect(try ServerSession.storedURLs(key, defaults: userDefaults(), store: MemoryStore()).isEmpty)
     }
 
     /// The addresses as the Keychain keeps them, shared with the App Intents extension.
