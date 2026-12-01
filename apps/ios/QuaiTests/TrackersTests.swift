@@ -49,9 +49,9 @@ struct TrackersTests {
 
     /// Under the tile's ratio: "Not read" first, else the week's change, nothing when it didn't move.
     @Test func theTileSaysItsPeriodOnce() {
-        // A week moves too little to tell: the tile's curves and changes are over a month, said in its header.
-        #expect(TrackersTile.period == .month)
-        #expect(TrackersTile.periodLabel == "30 days")
+        // The tile's curves and changes are over the week, said once in its header; the Trackers screen goes further.
+        #expect(TrackersTile.period == .week)
+        #expect(TrackersTile.periodLabel == "7 days")
     }
 
     @Test func theTileNoteSaysNotReadOrTheWeeksChange() throws {
