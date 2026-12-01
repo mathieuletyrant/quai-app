@@ -269,3 +269,9 @@ export const seasonOfRelease = (name: string): number | undefined => {
   )
   return seasons.size === 1 ? [...seasons][0] : undefined
 }
+
+/** A grab webhook's indexer, as Radarr or Sonarr name it ("C411 (Prowlarr)"), when it says one. */
+export const grabIndexer = (payload: { readonly release?: { readonly indexer?: string | undefined } | undefined }) => {
+  const indexer = payload.release?.indexer
+  return indexer === undefined || indexer === "" ? {} : { indexer }
+}

@@ -8,6 +8,7 @@ import { type Arrival, DiskReadings } from "../storage/DiskReadings.ts"
 import {
   ArrImage,
   epochSeconds,
+  grabIndexer,
   grabsSincePath,
   importBlockedDetail,
   knownYear,
@@ -38,6 +39,7 @@ export const SonarrWebhook = Schema.Struct({
   /** One file per import; a season pack sends them all in `episodeFiles`. */
   episodeFile: Schema.optional(EpisodeFile),
   episodeFiles: Schema.optional(Schema.Array(EpisodeFile)),
+  release: Schema.optional(Schema.Struct({ indexer: Schema.optional(Schema.String) })),
   downloadId: Schema.optional(Schema.String)
 })
 export type SonarrWebhook = typeof SonarrWebhook.Type
@@ -85,7 +87,7 @@ export const sonarrEvents = (payload: SonarrWebhook): ReadonlyArray<FlowEvent> =
   }
   switch (payload.eventType) {
     case "Grab":
-      return [{ type: "media.grabbed", subject, downloadId: payload.downloadId.toLowerCase() }]
+      return [{ type: "media.grabbed", subject, downloadId: payload.downloadId.toLowerCase(), ...grabIndexer(payload) }]
     case "Download":
       return [{ type: "media.imported", subject }]
     case "ManualInteractionRequired":

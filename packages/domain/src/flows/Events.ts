@@ -110,6 +110,8 @@ export interface FlowEvent {
   readonly flowId?: string
   readonly subject?: Subject
   readonly downloadId?: string
+  /** A grab: the indexer it came from, as Radarr or Sonarr name it ("C411 (Prowlarr)"). */
+  readonly indexer?: string
   readonly values?: Values
 }
 

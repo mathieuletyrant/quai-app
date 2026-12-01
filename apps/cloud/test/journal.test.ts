@@ -13,6 +13,8 @@ import { Devices } from "@quai/domain/home/Devices.ts"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
 import { Integrations } from "@quai/domain/integrations/Integration.ts"
 import { torrentsWatchId } from "@quai/domain/integrations/qbittorrent.ts"
+import { decodeRadarrWebhook, radarrEvents } from "@quai/domain/integrations/radarr.ts"
+import { decodeSonarrWebhook, sonarrEvents } from "@quai/domain/integrations/sonarr.ts"
 import { eventNote } from "@quai/domain/journal/describe.ts"
 import { Journal, Timing } from "@quai/domain/journal/Journal.ts"
 import { Apns } from "@quai/domain/push/Apns.ts"
@@ -256,7 +258,7 @@ describe("what the Cloud logs", () => {
             "info cloud Download: Dune: Part Two started, “Searching” · no iPhone to push to",
             "info cloud Download: Dune: Part Two started, “Searching” · pushed to 1 iPhone",
             "warn apple Apple refused the push to Julie's iPhone: Unregistered (its token is gone: dropped)",
-            "info radarr Radarr grabbed a release of Dune: Part Two",
+            "info radarr Radarr grabbed a release of Dune: Part Two from C411 (Prowlarr)",
             "info cloud Download: Dune: Part Two is now “Downloading” · no iPhone to push to",
             "info cloud Download: Dune: Part Two is now “Downloading” · pushed to 1 iPhone",
             "warn home Quai Home went offline: nothing can be read or pushed until it's back"
@@ -385,6 +387,27 @@ describe("what an event means", () => {
     expect(eventNote({ type: "playback.progress", subject: tv }, "jellyfin")).toBeNull()
     expect(eventNote({ type: "download.progress", downloadId: "h" }, "qbittorrent")).toBeNull()
   })
+
+  it.effect("a grab says the indexer it came from, as Radarr or Sonarr name it; nothing when they don't", () =>
+    Effect.gen(function*() {
+      const movieGrab = yield* decodeRadarrWebhook(fixture("radarr/grab.json"))
+      const [movie] = radarrEvents(movieGrab)
+      expect(movie?.indexer).toBe("C411 (Prowlarr)")
+      expect(eventNote(movie!, "radarr")?.text).toBe("Radarr grabbed a release of Dune: Part Two from C411 (Prowlarr)")
+
+      const episodeGrab = yield* decodeSonarrWebhook(fixture("sonarr/grab.json"))
+      const [episode] = sonarrEvents(episodeGrab)
+      expect(eventNote(episode!, "sonarr")?.text).toMatch(
+        /^Sonarr grabbed a release of .+ from The Old School \(Prowlarr\)$/
+      )
+
+      // No release, or an empty indexer: the line as before.
+      const [bare] = radarrEvents({ ...movieGrab, release: undefined })
+      expect(bare).not.toHaveProperty("indexer")
+      expect(eventNote(bare!, "radarr")?.text).toBe("Radarr grabbed a release of Dune: Part Two")
+      const [blank] = sonarrEvents({ ...episodeGrab, release: { indexer: "" } })
+      expect(blank).not.toHaveProperty("indexer")
+    }))
 
   it.effect("the app's journal: what happened to the titles and the server, not Quai's plumbing, behind the iPhone's token", () =>
     Effect.gen(function*() {

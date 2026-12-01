@@ -38,7 +38,7 @@ export const eventNote = (event: FlowEvent, from: From): JournalNote | null => {
     case "media.added":
       return note(`${title} added to ${name}`)
     case "media.grabbed":
-      return note(`${name} grabbed a release of ${title}`)
+      return note(`${name} grabbed a release of ${title}${event.indexer === undefined ? "" : ` from ${event.indexer}`}`)
     case "media.imported":
       return note(`${name} imported ${title}`)
     case "media.importBlocked":

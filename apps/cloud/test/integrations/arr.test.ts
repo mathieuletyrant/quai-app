@@ -48,7 +48,7 @@ describe("Radarr webhooks", () => {
       ])
     }))
 
-  it.effect("Grab carries the torrent hash, lower-cased like qBittorrent's", () =>
+  it.effect("Grab carries the torrent hash, lower-cased like qBittorrent's, and the indexer it came from", () =>
     Effect.gen(function*() {
       expect(radarrEvents(yield* radarrPayload("grab"))).toEqual([{
         type: "media.grabbed",
@@ -59,7 +59,8 @@ describe("Radarr webhooks", () => {
           mediaType: "movie",
           lookup: duneLookup
         },
-        downloadId: "8f1c0e3a9b7d6c5e4f3a2b1c0d9e8f7a6b5c4d3e"
+        downloadId: "8f1c0e3a9b7d6c5e4f3a2b1c0d9e8f7a6b5c4d3e",
+        indexer: "C411 (Prowlarr)"
       }])
     }))
 
@@ -136,7 +137,8 @@ describe("Sonarr webhooks", () => {
           mediaType: "series",
           lookup: severance([{ season: 2, episode: 3 }])
         },
-        downloadId: "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+        downloadId: "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+        indexer: "The Old School (Prowlarr)"
       }])
     }))
 
