@@ -103,11 +103,11 @@ export const JournalQuery = Schema.Struct({
 }).annotate({ identifier: "JournalQuery" })
 export type JournalQuery = typeof JournalQuery.Type
 
-/** Whether an entry passes a query's filters (not its paging). */
 /** What a search looks in: the line, its title, its iPhone and its metadata's values. */
 const searchedText = (entry: JournalEntry) =>
   [entry.text, entry.title ?? "", entry.deviceName ?? "", ...(entry.metadata ?? []).map((item) => item.value)].join(" ")
 
+/** Whether an entry passes a query's filters (not its paging). */
 export const journalMatches = (entry: JournalEntry, query: Omit<JournalQuery, "before" | "limit">): boolean => {
   if (query.sources !== undefined && query.sources.length > 0 && !query.sources.includes(entry.source)) return false
   if (query.level !== undefined && levelRank[entry.level] < levelRank[query.level]) return false
