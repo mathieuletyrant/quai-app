@@ -207,7 +207,7 @@ struct DiskCard: View {
     let mark: String?
     let pick: (String?) -> Void
 
-    private var tint: Color { disk.low ? Palette.toFix : Palette.accent }
+    private var tint: Color { disk.low ? Palette.toFix : Palette.storage }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

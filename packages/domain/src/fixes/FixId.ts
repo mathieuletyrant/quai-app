@@ -3,6 +3,7 @@ import type { FixService } from "@quai/api"
 /**
  * How a fix id is written, and read back: the only code that knows. A fix id names its problem
  * (`blocked-radarr-41`, `missing-movie-48`, `unmonitored-movie-51`, `missing-season-3-2`, `unmonitored-series-3`, `deletion-42`,
+ * `low-ratio-c411`, `ratio-back-v3x`,
  * `removal-0195f0e2-7c1a-7d3e-9a10-2f5e8b3c4d01`), stays the same
  * while the problem lasts (what the user hid is kept under it) and tells which service to read
  * again to act on it.
@@ -17,6 +18,8 @@ export type FixRef =
   | { readonly _tag: "NotMonitoredSeries"; readonly seriesId: number }
   | { readonly _tag: "Deletion"; readonly candidateId: number }
   | { readonly _tag: "Removal"; readonly downloadItemId: string }
+  | { readonly _tag: "LowRatio"; readonly tracker: string }
+  | { readonly _tag: "RatioBack"; readonly tracker: string }
 
 /** A finished download the *arr won't import: its queue row. */
 export const blocked = (service: "radarr" | "sonarr", queueId: number) => `blocked-${service}-${queueId}`
@@ -42,6 +45,12 @@ export const deletion = (candidateId: number) => `deletion-${candidateId}`
  */
 export const removal = (downloadItemId: string) => `removal-${downloadItemId.toLowerCase()}`
 
+/** A tracker whose ratio is under the home's threshold. */
+export const lowRatio = (tracker: string) => `low-ratio-${tracker}`
+
+/** A tracker Quai disabled whose ratio is back. */
+export const ratioBack = (tracker: string) => `ratio-back-${tracker}`
+
 /** What an id names; undefined for an id Quai never made. */
 export const parse = (id: string): FixRef | undefined => {
   const blockedId = /^blocked-(radarr|sonarr)-(\d+)$/.exec(id)
@@ -58,6 +67,10 @@ export const parse = (id: string): FixRef | undefined => {
   if (unmonitoredSeries !== null) return { _tag: "NotMonitoredSeries", seriesId: Number(unmonitoredSeries[1]) }
   const candidate = /^deletion-(\d+)$/.exec(id)
   if (candidate !== null) return { _tag: "Deletion", candidateId: Number(candidate[1]) }
+  const low = /^low-ratio-([a-z0-9][a-z0-9-]{0,39})$/.exec(id)
+  if (low !== null) return { _tag: "LowRatio", tracker: low[1]! }
+  const back = /^ratio-back-([a-z0-9][a-z0-9-]{0,39})$/.exec(id)
+  if (back !== null) return { _tag: "RatioBack", tracker: back[1]! }
   const removed = /^removal-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.exec(id)
   return removed === null ? undefined : { _tag: "Removal", downloadItemId: removed[1]! }
 }
@@ -80,5 +93,8 @@ export const serviceOf = (id: string): FixService | undefined => {
       return "reclaimerr"
     case "Removal":
       return "cleanuparr"
+    case "LowRatio":
+    case "RatioBack":
+      return "prowlarr"
   }
 }

@@ -1,3 +1,4 @@
+import { fixKinds } from "@quai/api"
 import { arrHealthWatchId, arrIndexerStatusWatchId, arrIndexersWatchId } from "@quai/domain/integrations/arrHealth.ts"
 import { torrentsWatchId } from "@quai/domain/integrations/qbittorrent.ts"
 import { Effect } from "effect"
@@ -245,3 +246,19 @@ export const trackersHistory = (now: number) => {
     ]
   })
 }
+
+/**
+ * Prowlarr's indexers of the trackers followed: C411 disabled by Quai two days ago, its ratio back
+ * since (a Ratio back fix); V3X under the home's threshold of 1.20 (a Low ratio fix).
+ */
+export const previewTrackerIndexers = [
+  { id: 7, name: "C411", definitionName: "c411", priority: 2, enable: false },
+  { id: 8, name: "V3X", definitionName: "v3x", priority: 3, enable: true },
+  { id: 2, name: "The Old School (API)", definitionName: "theoldschool-api", priority: 4, enable: true }
+]
+
+export const previewTrackerSettings = (now: number) =>
+  [
+    ["settings/fixes", { watched: fixKinds, ratioThresholds: [{ tracker: "v3x", threshold: 1.2 }] }],
+    ["trackers/disabled/c411", { at: now - 2 * 24 * 3600_000 }]
+  ] as const

@@ -147,9 +147,15 @@ describe("which fixes are notified", () => {
     })
   })
 
-  it("an iPhone that chose nothing hears of what goes away or stays stuck on its own", () => {
+  it("an iPhone that chose nothing hears of what goes away or stays stuck on its own, and of a tracker's ratio", () => {
     expect(notifiedFixKinds({})).toEqual(defaultNotifiedFixKinds)
-    expect(defaultNotifiedFixKinds).toEqual(["plannedDeletion", "importBlocked", "stuckRemoval"])
+    expect(defaultNotifiedFixKinds).toEqual([
+      "plannedDeletion",
+      "importBlocked",
+      "stuckRemoval",
+      "lowRatio",
+      "ratioBack"
+    ])
     expect(notifiedFixKinds({ fixes: [] })).toEqual([])
   })
 })

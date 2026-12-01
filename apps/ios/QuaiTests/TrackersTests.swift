@@ -57,6 +57,35 @@ struct TrackersTests {
         #expect(try tracker(ratios: [1, 2], extra: stale).tileNote(locale: english)?.text == "Not read")
     }
 
+    /// A disabled tracker stays on the tile, said disabled under its ratio; Not read keeps priority.
+    @Test func theTileNoteSaysDisabledUnlessNotRead() throws {
+        let disabled = try tracker(ratios: [0.8, 0.9], extra: #""disabled":true,"#)
+        #expect(disabled.isDisabled)
+        #expect(disabled.tileNote(locale: english)?.text == "Disabled")
+        let both = #""disabled":true,"notRead":{"reason":"Key refused (HTTP 403)","since":0},"#
+        #expect(try tracker(ratios: [1, 2], extra: both).tileNote(locale: english)?.text == "Not read")
+        #expect(try !tracker(ratios: [1], extra: #""disabled":false,"#).isDisabled)
+    }
+
+    @Test func aDisabledTrackerSaysWhenQuaiDisabledItOrNot() throws {
+        // 2026-12-01 10:00 UTC.
+        let byQuai = try tracker(ratios: [], extra: #""disabled":true,"disabledAt":1796119200000,"#)
+        #expect(
+            byQuai.disabledNote(locale: english, timeZone: .gmt)
+                == "Disabled in Prowlarr by Quai on Dec 1: Radarr and Sonarr don't download from it."
+        )
+        let byHand = try tracker(ratios: [], extra: #""disabled":true,"#)
+        #expect(byHand.disabledNote(locale: english, timeZone: .gmt) == "Disabled in Prowlarr: Radarr and Sonarr don't download from it.")
+        #expect(try tracker(ratios: []).disabledNote() == nil)
+    }
+
+    /// The threshold is among the chart's values: its dashed line stays inside the chart.
+    @Test func theChartMakesRoomForTheThreshold() {
+        let scale = ChartScale(ratios: [2.2, 2.4] + [1.0])
+        #expect(scale.curveFloor < 1)
+        #expect(scale.ceiling > 2.4)
+    }
+
     @Test func theTileSaysTheRatioNotReadOrNotYet() throws {
         #expect(try tracker(ratios: [2.41], extra: #""ratio":2.41,"#).tileRatio == Format.ratio(2.41))
         // Not read, but a ratio from before: the ratio.

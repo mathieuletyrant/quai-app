@@ -71,7 +71,9 @@ struct NotificationRowsTests {
         #expect(alerts.map(\.kind) == [.serviceDown, .diskLow, .arrHealth])
         #expect(alerts.map(\.services) == [[], ["radarr"], ["radarr", "prowlarr"]])
         #expect(NotificationRows.gone(home: home).map(\.kind) == [.stuckRemoval, .seedCleanup])
-        #expect(NotificationRows.fixes(home: home).map(\.kind) == [.importBlocked, .stuckRemoval, .noSource, .notMonitored])
+        // Prowlarr reached: the ratio fixes are on offer.
+        #expect(NotificationRows.fixes(home: home).map(\.kind) == [.importBlocked, .stuckRemoval, .noSource, .notMonitored, .lowRatio, .ratioBack])
+        #expect(!NotificationRows.fixes(home: ["radarr"]).map(\.kind).contains(.lowRatio))
     }
 
     /// Settings' rows for Alerts, To fix and Upcoming say how many notify, among those that can.
@@ -121,7 +123,7 @@ struct NotificationRowsTests {
     /// The same for a fix: greyed while the home doesn't watch its kind.
     @Test func aFixTheHomeDoesntWatchCantNotify() {
         let home = Components.Schemas.FixSettings.standard.watching(.noSource, false)
-        #expect(home.watched == [.importBlocked, .plannedDeletion, .stuckRemoval, .notMonitored])
+        #expect(home.watched == [.importBlocked, .plannedDeletion, .stuckRemoval, .notMonitored, .lowRatio, .ratioBack])
         #expect(home.watching(.noSource, true) == .standard)
         let state = NotificationRows.notifies(FixKind.noSource, wanted: [.noSource], home: home)
         #expect(!state.isOn && !state.enabled)

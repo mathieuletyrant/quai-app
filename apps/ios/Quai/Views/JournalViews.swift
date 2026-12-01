@@ -82,7 +82,7 @@ struct StorageTile: View {
     /// The Low disk space alert is going on.
     var isLow = false
 
-    private var color: Color { isLow ? Palette.toFix : Palette.accent }
+    private var color: Color { isLow ? Palette.toFix : Palette.storage }
 
     var body: some View {
         Tile {

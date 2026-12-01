@@ -148,6 +148,8 @@ struct ReadingsChart: View {
     let tint: Color
     /// The cursor's words for a value: "812 GB", "2.41".
     let readout: (Double) -> String
+    /// A tracker's Low ratio threshold, a dashed line across the chart; the scale's values include it.
+    var threshold: Double?
     var marks: [DiskMark] = []
     /// The mark to show.
     var selected: String?
@@ -181,6 +183,11 @@ struct ReadingsChart: View {
                 LineMark(x: .value("Time", point.date), y: .value("Value", scale.value(point.value)))
                     .foregroundStyle(tint)
                     .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+            }
+            if let threshold {
+                RuleMark(y: .value("Threshold", scale.value(threshold)))
+                    .foregroundStyle(Palette.toFix)
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
             }
             ForEach(marks) { mark in
                 RuleMark(

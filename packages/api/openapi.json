@@ -1629,6 +1629,182 @@
         }
       }
     },
+    "/api/fixes/{id}/disable": {
+      "post": {
+        "tags": [
+          "fixes"
+        ],
+        "operationId": "disableTracker",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "400": {
+            "description": "InvalidFix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidFixEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "FixFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fixes/{id}/enable": {
+      "post": {
+        "tags": [
+          "fixes"
+        ],
+        "operationId": "enableTracker",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "400": {
+            "description": "InvalidFix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidFixEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "FixFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/fixes/{id}/releases": {
       "get": {
         "tags": [
@@ -3587,6 +3763,84 @@
           }
         }
       }
+    },
+    "/api/trackers/{tracker}/enable": {
+      "post": {
+        "tags": [
+          "trackers"
+        ],
+        "operationId": "enableTrackerIndexer",
+        "parameters": [
+          {
+            "name": "tracker",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/TrackerId"
+            },
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "TrackerActionFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackerActionFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3644,6 +3898,43 @@
         ],
         "additionalProperties": false
       },
+      "effect_HttpApiError_NotFoundEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": {
+            "type": "string",
+            "enum": [
+              "NotFound"
+            ]
+          }
+        },
+        "required": [
+          "_tag"
+        ],
+        "additionalProperties": false
+      },
+      "TrackerActionFailedEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": {
+            "type": "string",
+            "enum": [
+              "TrackerActionFailed"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "_tag",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "TrackerId": {
+        "type": "string"
+      },
       "Trackers": {
         "type": "object",
         "properties": {
@@ -3690,6 +3981,15 @@
           "notRead": {
             "$ref": "#/components/schemas/RatioNotRead"
           },
+          "threshold": {
+            "type": "number"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "disabledAt": {
+            "type": "number"
+          },
           "readings": {
             "type": "array",
             "items": {
@@ -3735,9 +4035,6 @@
           "since"
         ],
         "additionalProperties": false
-      },
-      "TrackerId": {
-        "type": "string"
       },
       "StoragePeriod": {
         "type": "string",
@@ -3803,21 +4100,6 @@
           "cleanuparr",
           "prowlarr"
         ]
-      },
-      "effect_HttpApiError_NotFoundEncoded": {
-        "type": "object",
-        "properties": {
-          "_tag": {
-            "type": "string",
-            "enum": [
-              "NotFound"
-            ]
-          }
-        },
-        "required": [
-          "_tag"
-        ],
-        "additionalProperties": false
       },
       "AlertActionFailedEncoded": {
         "type": "object",
@@ -5301,10 +5583,32 @@
             "items": {
               "$ref": "#/components/schemas/FixKind"
             }
+          },
+          "ratioThresholds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RatioThreshold"
+            }
           }
         },
         "required": [
           "watched"
+        ],
+        "additionalProperties": false
+      },
+      "RatioThreshold": {
+        "type": "object",
+        "properties": {
+          "tracker": {
+            "$ref": "#/components/schemas/TrackerId"
+          },
+          "threshold": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "tracker",
+          "threshold"
         ],
         "additionalProperties": false
       },
@@ -5315,7 +5619,9 @@
           "plannedDeletion",
           "stuckRemoval",
           "noSource",
-          "notMonitored"
+          "notMonitored",
+          "lowRatio",
+          "ratioBack"
         ]
       },
       "Fixes": {
@@ -5352,7 +5658,8 @@
           "radarr",
           "sonarr",
           "reclaimerr",
-          "cleanuparr"
+          "cleanuparr",
+          "prowlarr"
         ]
       },
       "Fix": {
@@ -5407,6 +5714,9 @@
             "items": {
               "$ref": "#/components/schemas/UnmonitoredSeason"
             }
+          },
+          "ratio": {
+            "$ref": "#/components/schemas/RatioFix"
           }
         },
         "required": [
@@ -5416,6 +5726,32 @@
           "title",
           "reason",
           "actions"
+        ],
+        "additionalProperties": false
+      },
+      "RatioFix": {
+        "type": "object",
+        "properties": {
+          "tracker": {
+            "$ref": "#/components/schemas/TrackerId"
+          },
+          "ratio": {
+            "type": "number"
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "trackerWarning": {
+            "type": "number"
+          },
+          "disabledAt": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "tracker",
+          "ratio",
+          "threshold"
         ],
         "additionalProperties": false
       },
@@ -5551,7 +5887,9 @@
           "searchReleases",
           "ignoreAndWait",
           "monitor",
-          "delete"
+          "delete",
+          "disable",
+          "enable"
         ]
       },
       "Storage": {

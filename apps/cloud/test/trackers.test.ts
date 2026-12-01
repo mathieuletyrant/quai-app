@@ -56,7 +56,9 @@ describe("the trackers' adapters", () => {
       ratio: 3.002,
       uploadedBytes: 413521788502,
       downloadedBytes: 137738031944,
-      freeleech: false
+      freeleech: false,
+      // Where V3X starts warning: Low ratio's threshold until the home sets one.
+      warning: 0.7
     }))
     // The site's freeleech, or the account's alone: freeleech either way.
     expect(Option.getOrThrow(v3x.account({ ratio: 1, freeleech: false, globalFreeleech: true })).freeleech).toBe(true)
@@ -274,6 +276,7 @@ describe("GET /api/trackers", () => {
         uploadedBytes: 241,
         downloadedBytes: 100,
         readAt: now,
+        threshold: 1,
         readings: [
           { at: now - 2 * hour, ratio: 2 },
           { at: now - hour, ratio: 2.25 },

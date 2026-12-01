@@ -3,6 +3,7 @@ import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/htt
 import { FixKind, fixKinds } from "./Activity.ts"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
 import { Service } from "./Service.ts"
+import { TrackerId } from "./Trackers.ts"
 
 /**
  * The To fix list: problems found by fixed rules (no AI) in what Quai Home reads, each with its own
@@ -11,7 +12,7 @@ import { Service } from "./Service.ts"
  * the user chose to hide (ignored for now, let go) is kept at home.
  */
 
-export const FixService = Service.pick(["radarr", "sonarr", "reclaimerr", "cleanuparr"]).annotate({
+export const FixService = Service.pick(["radarr", "sonarr", "reclaimerr", "cleanuparr", "prowlarr"]).annotate({
   identifier: "FixService"
 })
 export type FixService = typeof FixService.Type
@@ -26,7 +27,9 @@ export type FixService = typeof FixService.Type
  * - `searchReleases`: list the releases the indexers have, to grab one;
  * - `ignoreAndWait`: hide it until a release is grabbed, or for some days;
  * - `monitor`: monitor the movie, or the series and the seasons chosen, and search for them;
- * - `delete`: delete the movie or the series from Radarr or Sonarr (its files stay on disk).
+ * - `delete`: delete the movie or the series from Radarr or Sonarr (its files stay on disk);
+ * - `disable`: disable the tracker's indexer in Prowlarr (Radarr and Sonarr stop downloading from it);
+ * - `enable`: enable it again.
  */
 export const FixAction = Schema.Literals([
   "remove",
@@ -36,7 +39,9 @@ export const FixAction = Schema.Literals([
   "searchReleases",
   "ignoreAndWait",
   "monitor",
-  "delete"
+  "delete",
+  "disable",
+  "enable"
 ])
   .annotate({
     identifier: "FixAction"
@@ -99,11 +104,26 @@ export const UnmonitoredSeason = Schema.Struct({
 }).annotate({ identifier: "UnmonitoredSeason" })
 export type UnmonitoredSeason = typeof UnmonitoredSeason.Type
 
+/** `lowRatio` and `ratioBack`: the tracker, its ratio and the home's threshold for it. */
+export const RatioFix = Schema.Struct({
+  tracker: TrackerId,
+  /** The last ratio read. */
+  ratio: Schema.Finite,
+  /** The home's threshold for this tracker; `ratioBack` is over it by 0.10. */
+  threshold: Schema.Finite,
+  /** The tracker's own warning level, when it says one (V3X). */
+  trackerWarning: Schema.optionalKey(Schema.Finite),
+  /** `ratioBack`: epoch milliseconds Quai disabled its indexer. */
+  disabledAt: Schema.optionalKey(Schema.Finite)
+}).annotate({ identifier: "RatioFix" })
+export type RatioFix = typeof RatioFix.Type
+
 export const Fix = Schema.Struct({
   /**
    * Stable while the problem lasts: `blocked-radarr-<queue id>`, `deletion-<candidate id>`,
    * `removal-<Cleanuparr download item id>`, `missing-movie-<id>`, `unmonitored-movie-<id>`,
-   * `missing-season-<series>-<season>`, `unmonitored-series-<id>`.
+   * `missing-season-<series>-<season>`, `unmonitored-series-<id>`, `low-ratio-<tracker>`,
+   * `ratio-back-<tracker>`.
    */
   id: Schema.String,
   kind: FixKind,
@@ -124,7 +144,8 @@ export const Fix = Schema.Struct({
   removal: Schema.optionalKey(StuckRemoval),
   missing: Schema.optionalKey(MissingMedia),
   /** `notMonitored` on a series: its seasons with aired episodes missing, by number. */
-  seasons: Schema.optionalKey(Schema.Array(UnmonitoredSeason))
+  seasons: Schema.optionalKey(Schema.Array(UnmonitoredSeason)),
+  ratio: Schema.optionalKey(RatioFix)
 }).annotate({ identifier: "Fix" })
 export type Fix = typeof Fix.Type
 
@@ -142,13 +163,31 @@ export type Fixes = typeof Fixes.Type
  * iPhone: the kinds Quai watches. A kind not watched isn't on the list, so no iPhone is notified of
  * it. Which of them an iPhone is notified of is its own (`DevicePreferences.fixes`).
  */
+/** One tracker's `lowRatio` threshold, as the home set it. */
+export const RatioThreshold = Schema.Struct({
+  tracker: TrackerId,
+  threshold: Schema.Finite
+}).annotate({ identifier: "RatioThreshold" })
+export type RatioThreshold = typeof RatioThreshold.Type
+
 export const FixSettings = Schema.Struct({
   /** In `FixKind`'s order; every kind by default. */
-  watched: Schema.Array(FixKind)
+  watched: Schema.Array(FixKind),
+  /**
+   * `lowRatio`'s threshold of each tracker the home set, one each. One not set: the tracker's own
+   * warning level when it says one, else `defaultRatioThreshold`.
+   */
+  ratioThresholds: Schema.optionalKey(Schema.Array(RatioThreshold))
 }).annotate({ identifier: "FixSettings" })
 export type FixSettings = typeof FixSettings.Type
 
 export const defaultFixSettings: FixSettings = { watched: fixKinds }
+
+/** A tracker's `lowRatio` threshold when neither the home nor the tracker says one. */
+export const defaultRatioThreshold = 1
+
+/** How far over its threshold a tracker's ratio must be for `ratioBack`: it doesn't come and go. */
+export const ratioBackMargin = 0.1
 
 /** One release an indexer offers for a title without a file. */
 export const Release = Schema.Struct({
@@ -307,6 +346,14 @@ export class FixesGroup extends HttpApiGroup.make("fixes")
       error: [InvalidFix, FixFailed, HttpApiError.NotFound]
     })
       .annotate(OpenApi.Identifier, "deleteTitle"),
+    HttpApiEndpoint.post("disable", "/fixes/:id/disable", {
+      params: id,
+      error: [InvalidFix, FixFailed, HttpApiError.NotFound]
+    }).annotate(OpenApi.Identifier, "disableTracker"),
+    HttpApiEndpoint.post("enable", "/fixes/:id/enable", {
+      params: id,
+      error: [InvalidFix, FixFailed, HttpApiError.NotFound]
+    }).annotate(OpenApi.Identifier, "enableTracker"),
     HttpApiEndpoint.get("releases", "/fixes/:id/releases", {
       params: id,
       success: Releases,

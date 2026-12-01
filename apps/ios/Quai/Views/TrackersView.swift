@@ -45,9 +45,13 @@ extension Components.Schemas.TrackerRatio {
         return RatioChange(amount: amount, span: period.span, isUp: hundredths > 0)
     }
 
-    /// Under the tile's ratio: "Not read" (in the to-fix color) or the week's change; nothing without one.
+    /// Its indexer is disabled in Prowlarr (GLOSSARY: Tracker): Radarr and Sonarr don't download from it.
+    var isDisabled: Bool { disabled == true }
+
+    /// Under the tile's ratio: "Not read" (in the to-fix color), "Disabled", or the week's change; nothing without one.
     func tileNote(locale: Locale = .current) -> (text: String, color: Color)? {
         if notRead != nil { return ("Not read", Palette.toFix) }
+        if isDisabled { return ("Disabled", Palette.secondaryText) }
         guard let change = change(over: .week, locale: locale), !change.amount.isEmpty else { return nil }
         return (change.amount, change.isUp ? Palette.accent : Palette.secondaryText)
     }
@@ -58,6 +62,16 @@ extension Components.Schemas.TrackerRatio {
         guard let ratio, let readAt else { return advice }
         let when = Date(timeIntervalSince1970: readAt / 1000).formatted(.relative(presentation: .named))
         return "Last read \(when) (\(Format.ratio(ratio))). \(advice)"
+    }
+
+    /// Under a disabled tracker's chart: "Disabled in Prowlarr by Quai on Dec 1: Radarr and Sonarr
+    /// don't download from it."; without Quai's date, disabled by hand. Nil while enabled.
+    func disabledNote(locale: Locale = .current, timeZone: TimeZone = .current) -> String? {
+        guard isDisabled else { return nil }
+        let consequence = "Radarr and Sonarr don't download from it."
+        guard let disabledAt else { return "Disabled in Prowlarr: \(consequence)" }
+        let day = Date(timeIntervalSince1970: disabledAt / 1000).day(locale: locale, timeZone: timeZone)
+        return "Disabled in Prowlarr by Quai on \(day): \(consequence)"
     }
 
     /// "↑ 4.82 TB uploaded  ↓ 2 TB downloaded", what the tracker gives of them; nil when neither.
@@ -87,10 +101,15 @@ extension Date {
             ? "at \(formatted(date: .omitted, time: .shortened))"
             : "on \(formatted(.dateTime.month(.abbreviated).day()))"
     }
+
+    /// "Nov 28": the day alone.
+    func day(locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        formatted(Date.FormatStyle(locale: locale, timeZone: timeZone).month(.abbreviated).day())
+    }
 }
 
-/// The Home's Trackers tile: each tracker followed and its ratio, side by side up to three, else
-/// one per line, and when they were last read. Opens Trackers (GLOSSARY: Ratio readings).
+/// The Home's Trackers tile: a row per tracker followed, its week's curve and its ratio, up to
+/// `rows`. When they were read is the Trackers screen's to say. Opens Trackers (GLOSSARY: Ratio readings).
 struct TrackersTile: View {
     let trackers: [TrackerRatio]
 
@@ -100,7 +119,7 @@ struct TrackersTile: View {
     var body: some View {
         Tile {
             HStack {
-                TileLabel(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.accent)
+                TileLabel(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers)
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
                     .font(.system(size: 13, weight: .semibold))
@@ -116,12 +135,6 @@ struct TrackersTile: View {
                     .font(QuaiFont.caption)
                     .foregroundStyle(Palette.tertiaryText)
             }
-            if let read = trackers.lastRead {
-                Text("Read \(read.readingTime())")
-                    .font(QuaiFont.caption)
-                    .foregroundStyle(Palette.tertiaryText)
-                    .lineLimit(1)
-            }
         }
         .contentShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
         .accessibilityElement(children: .combine)
@@ -133,9 +146,9 @@ struct TrackersTile: View {
 private struct TrackerTileRow: View {
     let tracker: TrackerRatio
 
-    /// Teal while it climbs; grey otherwise, and once a read failed.
+    /// Teal while it climbs; grey otherwise, once a read failed, and while it is disabled.
     private var curveColor: Color {
-        tracker.notRead == nil && tracker.change(over: .week)?.isUp == true ? Palette.accent : Palette.secondaryText
+        tracker.notRead == nil && !tracker.isDisabled && tracker.change(over: .week)?.isUp == true ? Palette.accent : Palette.secondaryText
     }
 
     var body: some View {
@@ -143,7 +156,7 @@ private struct TrackerTileRow: View {
             HStack(spacing: 6) {
                 Text(tracker.name)
                     .font(QuaiFont.subheadline.weight(.medium))
-                    .foregroundStyle(Palette.primaryText)
+                    .foregroundStyle(tracker.isDisabled ? Palette.secondaryText : Palette.primaryText)
                     .lineLimit(1)
                 if tracker.isFreeleech {
                     Badge(text: "FREELEECH", fill: Palette.accent.opacity(0.16), color: Palette.accent)
@@ -158,7 +171,9 @@ private struct TrackerTileRow: View {
                 Text(tracker.tileRatio)
                     .font(.system(size: 17, weight: .bold))
                     .monospacedDigit()
-                    .foregroundStyle(tracker.ratio == nil || tracker.notRead != nil ? Palette.secondaryText : Palette.primaryText)
+                    .foregroundStyle(
+                        tracker.ratio == nil || tracker.notRead != nil || tracker.isDisabled ? Palette.secondaryText : Palette.primaryText
+                    )
                     .lineLimit(1)
                 if let note = tracker.tileNote() {
                     Text(note.text)
@@ -245,12 +260,18 @@ struct TrackersView: View {
     }
 }
 
-/// One tracker: its ratio now and its change over the period, why it wasn't read, its chart, its upload and download.
+/// One tracker: its ratio now and its change over the period, why it wasn't read, its chart with
+/// its Low ratio threshold, whether it is disabled (Enable), its upload and download.
 struct TrackerCard: View {
     let tracker: TrackerRatio
     let period: StoragePeriod
+    @Environment(Connection.self) private var connection
+    @State private var enabling = false
+    @State private var failure: String?
 
-    private var tint: Color { tracker.notRead == nil ? Palette.accent : Palette.toFix }
+    private var tint: Color { tracker.notRead == nil ? Palette.trackers : Palette.toFix }
+    /// The curve: grey while it is disabled.
+    private var curveTint: Color { tracker.isDisabled ? Palette.secondaryText : Palette.accent }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -264,6 +285,8 @@ struct TrackerCard: View {
                 Spacer(minLength: 8)
                 if tracker.notRead != nil {
                     Badge(text: "NOT READ", fill: Palette.toFix.opacity(0.16), color: Palette.toFix)
+                } else if tracker.isDisabled {
+                    Badge(text: "DISABLED", fill: Color.white.opacity(0.08), color: Palette.secondaryText)
                 } else if tracker.freeleech == true {
                     Badge(text: "FREELEECH", fill: Palette.accent.opacity(0.16), color: Palette.accent)
                 }
@@ -293,10 +316,12 @@ struct TrackerCard: View {
             if tracker.readings.count > 1 {
                 ReadingsChart(
                     points: tracker.points,
-                    scale: ChartScale(ratios: tracker.readings.map(\.ratio)),
+                    // The threshold in the range, so its line shows.
+                    scale: ChartScale(ratios: tracker.readings.map(\.ratio) + [tracker.threshold].compactMap(\.self)),
                     period: period,
-                    tint: Palette.accent,
-                    readout: { Format.ratio($0) }
+                    tint: curveTint,
+                    readout: { Format.ratio($0) },
+                    threshold: tracker.threshold
                 )
                 .frame(height: 150)
                 .accessibilityLabel("\(tracker.name): ratio over time")
@@ -305,6 +330,17 @@ struct TrackerCard: View {
                 Text("A reading every hour.")
                     .font(QuaiFont.caption)
                     .foregroundStyle(Palette.tertiaryText)
+            }
+            if let note = tracker.disabledNote() {
+                Text(note)
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button(action: enable) {
+                    if enabling { ProgressView() } else { Text("Enable") }
+                }
+                .buttonStyle(FixButtonStyle(prominent: false))
+                .disabled(enabling)
             }
             if let transfer = tracker.transfer {
                 Text(transfer)
@@ -316,5 +352,19 @@ struct TrackerCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
         .accessibilityElement(children: .contain)
+        .alert("Couldn't enable it", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(failure ?? "")
+        }
+    }
+
+    /// Enables its indexer in Prowlarr again, then reads the trackers again.
+    private func enable() {
+        enabling = true
+        Task {
+            do { try await connection.enableIndexer(of: tracker, period: period) } catch { failure = error.message(replacing: failure) }
+            enabling = false
+        }
     }
 }

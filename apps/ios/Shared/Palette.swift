@@ -34,6 +34,12 @@ enum Palette {
     static let toFix = Color(hex: "#FF8A3D")
     static let playback = Color(hex: "#B57EDC")
     static let alert = Color(hex: "#FF6B5B")
+    /// The library's new titles (Recently added).
+    static let library = Color(hex: "#F78FB3")
+    /// The disks (Storage).
+    static let storage = Color(hex: "#8FA8C8")
+    /// The trackers' ratios.
+    static let trackers = Color(hex: "#A3E635")
     /// All good (services that answer, connected, space freed, in the library): Quai's own
     /// green, one green for the whole app rather than a second, system one beside it.
     static let ok = accent
