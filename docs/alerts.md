@@ -106,7 +106,10 @@ iPhone). An iPhone that never chose is notified of each kind it had on while ale
 
 ## To fix, notified
 
-A fix (the To fix list, [docs/flows.md](flows.md#the-to-fix-list)) waits for someone's decision. Each
+A fix (the To fix list, [docs/flows.md](flows.md#the-to-fix-list)) waits for someone's decision. Which
+kinds Quai watches is the home's, the same for every iPhone (Settings → To fix → This home;
+`FixSettings` in `settings/fixes`, `GET`/`PUT /api/fixes/settings`, every kind until saved): a kind
+turned off leaves the list and notifies no one, its hidden fixes kept for when it's watched again. Each
 iPhone chooses, kind by kind, whether it hears of a new one (Settings → To fix; `fixes` in its
 preferences): by default a planned deletion, an import blocked and a stuck removal, what goes away
 or stays stuck on its own; no source and not monitored wait as long as they need, off until turned
@@ -114,13 +117,14 @@ on. A planned deletion is notified when Reclaimerr plans it ("Up will be deleted
 more on its last day ("tomorrow"), while it's still planned.
 
 - `FixNotices` (`fixes/FixNotices.ts`) works the To fix list out (`Fixes.list`, the same reads as the
-  app's) every 10 minutes while an iPhone that can be notified wants a kind; none: nothing is read.
+  app's) every 10 minutes while an iPhone that can be notified wants a kind the home watches; none:
+  nothing is read, and it remembers that no kind is wanted.
   One cadence for every kind: the list is one computation, and none needs the minute.
 - What it knows lives in `notices/fixes` at home (not under `fixes/`, where what the user hid
   is): the kinds wanted, the fixes on the list, the planned deletions whose last day was notified.
   A fix not there last time, of a kind wanted then, is new: one notification to each iPhone that
-  wants its kind, and a journal line (`fix.found`, in the app's journal). A kind wanted since (or
-  the first reading) starts from what is there, without a word; a restart notifies nothing again.
+  wants its kind, and a journal line (`fix.found`, in the app's journal). A kind wanted since, or
+  watched again by the home (or the first reading), starts from what is there, without a word; a restart notifies nothing again.
   What the user hid stays known: it says nothing when it shows again. A fix not listed again is
   forgotten (back later, it's a new one), unless its service couldn't be read this time.
 - The notification's thread is `fix.<kind>`, and it carries `open: "fixes"`: tapping it opens the

@@ -311,5 +311,16 @@ describe("the fixes notified, on a home", () => {
       yield* TestClock.adjust(checkEveryMs)
       yield* notices.check
       expect(sent.map((request) => (request.body as any).aps.alert.title)).toEqual(["No source · m"])
+
+      // Not watched again, then watched: what appeared meanwhile isn't notified.
+      sent.length = 0
+      watched = ["importBlocked"]
+      yield* TestClock.adjust(checkEveryMs)
+      yield* notices.check
+      current = listOf([fix("n", "noSource"), fix("m", "noSource"), fix("o", "noSource")])
+      watched = ["importBlocked", "noSource"]
+      yield* TestClock.adjust(checkEveryMs)
+      yield* notices.check
+      expect(sent).toEqual([])
     }).pipe(Effect.provide(layer)))
 })
