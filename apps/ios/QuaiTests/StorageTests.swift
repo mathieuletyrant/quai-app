@@ -24,13 +24,13 @@ struct StorageTests {
         #expect(shown.nearestMark(to: Date(timeIntervalSince1970: 1400))?.id == "a")
         #expect(shown.nearestMark(to: Date(timeIntervalSince1970: 2900))?.id == "g")
         // At a mark: the last reading then; before the first reading: the first.
-        #expect(shown.free(at: Date(timeIntervalSince1970: 2500)) == 7.9e11)
-        #expect(shown.free(at: Date(timeIntervalSince1970: 10)) == 8e11)
-        #expect(try disk(readings: []).free(at: .now) == nil)
+        #expect(shown.points.value(at: Date(timeIntervalSince1970: 2500)) == 7.9e11)
+        #expect(shown.points.value(at: Date(timeIntervalSince1970: 10)) == 8e11)
+        #expect(try disk(readings: []).points.value(at: .now) == nil)
         // The cursor stops on the nearest reading, before or after.
-        #expect(shown.reading(near: Date(timeIntervalSince1970: 1600))?.freeBytes == 7.9e11)
-        #expect(shown.reading(near: Date(timeIntervalSince1970: 1400))?.freeBytes == 8e11)
-        #expect(try disk(readings: []).reading(near: .now) == nil)
+        #expect(shown.points.point(near: Date(timeIntervalSince1970: 1600))?.value == 7.9e11)
+        #expect(shown.points.point(near: Date(timeIntervalSince1970: 1400))?.value == 8e11)
+        #expect(try disk(readings: []).points.point(near: .now) == nil)
         #expect(shown.label == "MOVIES · SHOWS")
         // Taken by an import, back from what's gone; nothing when the size is unknown.
         #expect(shown.marks[0].sizeText?.hasPrefix("−") == true)

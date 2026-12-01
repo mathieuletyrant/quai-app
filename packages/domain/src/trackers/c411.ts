@@ -1,7 +1,7 @@
 import { Option, Schema } from "effect"
 import { accountOf, decodedAccount, ratioFrom, type TrackerAdapter } from "./TrackerAdapter.ts"
 
-/** What C411 counted one way: `total` is what its ratio is made of (the real transfer plus credits). */
+/** What C411 counted one way: `total`, the real transfer plus credits, is what its ratio is made of (the ratio its site shows: checked on a real account). */
 const Counted = Schema.Struct({ total: Schema.Finite })
 
 /** C411's `GET /api/user/profile` (scope `profile:read`): bytes counted, no ratio of its own. */

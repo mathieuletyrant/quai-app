@@ -56,14 +56,8 @@ extension Components.Schemas.TrackerRatio {
         return parts.isEmpty ? nil : parts.joined(separator: "  ")
     }
 
-    /// The chart's ratios: the readings' with some room over and under, never below 0; a flat curve still gets height.
-    var chartDomain: ClosedRange<Double> {
-        let ratios = readings.map(\.ratio)
-        let high = ratios.max() ?? 0
-        let low = ratios.min() ?? 0
-        let padding = max((high - low) * 0.15, 0.05)
-        return max(0, low - padding)...(high + padding)
-    }
+    /// Its ratio over the period, as its chart draws it.
+    var points: [ChartPoint] { readings.map { ChartPoint(date: $0.date, value: $0.ratio) } }
 }
 
 extension Collection<Components.Schemas.TrackerRatio> {
@@ -277,8 +271,16 @@ struct TrackerCard: View {
                 }
             }
             if tracker.readings.count > 1 {
-                RatioChart(tracker: tracker, period: period)
-                    .frame(height: 150)
+                ReadingsChart(
+                    points: tracker.points,
+                    scale: ChartScale(ratios: tracker.readings.map(\.ratio)),
+                    period: period,
+                    tint: Palette.accent,
+                    readout: { Format.ratio($0) }
+                )
+                .frame(height: 150)
+                .accessibilityLabel("\(tracker.name): ratio over time")
+                .accessibilityValue(tracker.ratio.map { "\(Format.ratio($0)) now" } ?? "Not read")
             } else {
                 Text("A reading every hour.")
                     .font(QuaiFont.caption)
@@ -294,61 +296,5 @@ struct TrackerCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
         .accessibilityElement(children: .contain)
-    }
-}
-
-/// A tracker's ratio over the period: an area under a line, the dates as the disks' charts give them.
-struct RatioChart: View {
-    let tracker: TrackerRatio
-    let period: StoragePeriod
-
-    /// From the first reading to the last one.
-    private var dates: ClosedRange<Date> {
-        let start = tracker.readings.first?.date ?? .now
-        let end = max(tracker.readings.last?.date ?? .now, start.addingTimeInterval(3600))
-        return start...end
-    }
-
-    private var axis: DateAxis { DateAxis(span: dates.upperBound.timeIntervalSince(dates.lowerBound), period: period) }
-
-    var body: some View {
-        let domain = tracker.chartDomain
-        Chart {
-            ForEach(tracker.readings, id: \.at) { reading in
-                AreaMark(
-                    x: .value("Time", reading.date),
-                    yStart: .value("Ratio", domain.lowerBound),
-                    yEnd: .value("Ratio", reading.ratio)
-                )
-                .foregroundStyle(Palette.accent.opacity(0.14))
-                LineMark(x: .value("Time", reading.date), y: .value("Ratio", reading.ratio))
-                    .foregroundStyle(Palette.accent)
-                    .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
-            }
-        }
-        // Room after the last reading, so the last date under it isn't cut by the card's edge.
-        .chartXScale(domain: dates, range: .plotDimension(endPadding: 20))
-        .chartYScale(domain: domain)
-        .chartYAxis {
-            AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
-                AxisGridLine().foregroundStyle(Palette.separator)
-                AxisValueLabel {
-                    if let number = value.as(Double.self) {
-                        Text(number.formatted(.number.precision(.fractionLength(0...2))))
-                            .font(QuaiFont.caption.monospacedDigit())
-                            .foregroundStyle(Palette.tertiaryText)
-                    }
-                }
-            }
-        }
-        .chartXAxis {
-            AxisMarks(values: .stride(by: axis.unit, count: axis.count)) { _ in
-                AxisValueLabel(format: axis.format)
-                    .font(QuaiFont.caption)
-                    .foregroundStyle(Palette.tertiaryText)
-            }
-        }
-        .accessibilityLabel("\(tracker.name): ratio over time")
-        .accessibilityValue(tracker.ratio.map { "\(Format.ratio($0)) now" } ?? "Not read")
     }
 }

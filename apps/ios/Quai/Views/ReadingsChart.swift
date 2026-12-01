@@ -1,12 +1,16 @@
 import Charts
 import SwiftUI
 
-/// How a disk's chart draws its free space: in GB, or in TB from a terabyte free, with room under
-/// the curve for the marks' lane, and round values on its left axis ("840", "820").
+/// How a chart of readings draws its curve, with round values on its left axis ("840", "820"): a
+/// disk's free space in GB, or in TB from a terabyte free, with room under the curve for the marks'
+/// lane; a tracker's ratio as it is, never under 0.
 struct ChartScale: Equatable {
-    /// Bytes per unit: 1e9 (GB) or 1e12 (TB), decimal like the rest of the app.
+    /// Bytes per unit: 1e9 (GB) or 1e12 (TB), decimal like the rest of the app; 1 for a ratio.
     let divisor: Double
+    /// "GB", "TB"; empty for a ratio.
     let unit: String
+    /// The most decimals a value on the axis shows.
+    let fractionDigits: Int
     /// The bottom of the curve's band; the marks' lane is under it, down to `floor`.
     let curveFloor: Double
     let floor: Double
@@ -15,17 +19,35 @@ struct ChartScale: Equatable {
     /// The lane's share of the chart's height.
     private static let lane = 0.14
 
+    /// A disk's free space, with the marks' lane under it.
     init(freeBytes: [Double]) {
-        let highest = freeBytes.max() ?? 0
-        divisor = highest >= 1e12 ? 1e12 : 1e9
-        unit = divisor == 1e12 ? "TB" : "GB"
-        let high = highest / divisor
-        let low = (freeBytes.min() ?? 0) / divisor
-        // A flat curve still gets some height: a hundredth of its value, or one unit.
-        let padding = max((high - low) * 0.15, high * 0.01, divisor == 1e12 ? 0.01 : 1)
+        let terabytes = (freeBytes.max() ?? 0) >= 1e12
+        self.init(
+            values: freeBytes,
+            divisor: terabytes ? 1e12 : 1e9,
+            unit: terabytes ? "TB" : "GB",
+            fractionDigits: terabytes ? 1 : 0,
+            minimumPadding: terabytes ? 0.01 : 1,
+            lane: Self.lane
+        )
+    }
+
+    /// A tracker's ratio: no marks, so no lane.
+    init(ratios: [Double]) {
+        self.init(values: ratios, divisor: 1, unit: "", fractionDigits: 2, minimumPadding: 0.05, lane: 0)
+    }
+
+    private init(values: [Double], divisor: Double, unit: String, fractionDigits: Int, minimumPadding: Double, lane: Double) {
+        self.divisor = divisor
+        self.unit = unit
+        self.fractionDigits = fractionDigits
+        let high = (values.max() ?? 0) / divisor
+        let low = (values.min() ?? 0) / divisor
+        // A flat curve still gets some height: a hundredth of its value, or the minimum.
+        let padding = max((high - low) * 0.15, high * 0.01, minimumPadding)
         ceiling = high + padding
         curveFloor = max(0, low - padding)
-        floor = curveFloor - (ceiling - curveFloor) * Self.lane / (1 - Self.lane)
+        floor = curveFloor - (ceiling - curveFloor) * lane / (1 - lane)
     }
 
     func value(_ bytes: Double) -> Double { bytes / divisor }
@@ -51,30 +73,34 @@ struct ChartScale: Equatable {
         return values
     }
 
-    /// "840" in GB; "1.4" in TB.
+    /// "840" in GB; "1.4" in TB; "2.25" for a ratio.
     func label(_ value: Double) -> String {
-        divisor == 1e12 ? value.formatted(.number.precision(.fractionLength(0...1))) : value.formatted(.number.precision(.fractionLength(0)))
+        value.formatted(.number.precision(.fractionLength(0...fractionDigits)))
     }
 }
 
-extension Components.Schemas.StorageDisk {
-    /// The free space at a date: the last reading then, else the first one.
-    func free(at date: Date) -> Double? {
-        (readings.last { $0.date <= date } ?? readings.first)?.freeBytes
-    }
+/// One reading on a chart: a disk's free bytes, or a tracker's ratio, at its date.
+struct ChartPoint: Equatable {
+    let date: Date
+    let value: Double
 
-    /// The reading nearest a date: where the cursor stops.
-    func reading(near date: Date) -> Components.Schemas.DiskReading? {
-        readings.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
-    }
-}
-
-extension Components.Schemas.DiskReading {
     /// What the cursor says over the curve: "Nov 12, 14:00", a day alone beyond 30 days.
     func when(hourly: Bool) -> String {
         hourly
             ? date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
             : date.formatted(.dateTime.month(.abbreviated).day().year())
+    }
+}
+
+extension [ChartPoint] {
+    /// The value at a date: the last reading then, else the first one.
+    func value(at date: Date) -> Double? {
+        (last { $0.date <= date } ?? first)?.value
+    }
+
+    /// The reading nearest a date: where the cursor stops.
+    func point(near date: Date) -> ChartPoint? {
+        self.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
     }
 }
 
@@ -111,26 +137,31 @@ struct DateAxis: Equatable {
     }
 }
 
-/// A disk's free space over the period, its marks as ticks in a lane under the curve, the
-/// selected one joined to the curve by a dashed line in its service's color. Pressed then
-/// dragged, a cursor follows the curve and says the free space then; a tap picks a mark.
-struct DiskChart: View {
-    let disk: StorageDisk
+/// Readings over the period: a disk's free space, with its marks as ticks in a lane under the
+/// curve, the selected one joined to the curve by a dashed line in its service's color; a
+/// tracker's ratio. Pressed then dragged, a cursor follows the curve and says the value then;
+/// a tap picks a mark.
+struct ReadingsChart: View {
+    let points: [ChartPoint]
+    let scale: ChartScale
     let period: StoragePeriod
     let tint: Color
+    /// The cursor's words for a value: "812 GB", "2.41".
+    let readout: (Double) -> String
+    var marks: [DiskMark] = []
     /// The mark to show.
-    let selected: String?
+    var selected: String?
     /// A tap on the chart, at its date.
-    let tapped: (Date) -> Void
+    var tapped: (Date) -> Void = { _ in }
 
     /// Where the cursor is, while a finger holds it.
     @State private var cursor: Date?
 
-    private var shown: DiskMark? { cursor == nil ? disk.marks.first { $0.id == selected } : nil }
+    private var shown: DiskMark? { cursor == nil ? marks.first { $0.id == selected } : nil }
 
     /// From the first reading (or an earlier mark) to the last one.
     private var dates: ClosedRange<Date> {
-        let all = disk.readings.map(\.date) + disk.marks.map(\.date)
+        let all = points.map(\.date) + marks.map(\.date)
         let start = all.min() ?? .now
         let end = max(all.max() ?? .now, start.addingTimeInterval(3600))
         return start...end
@@ -139,20 +170,19 @@ struct DiskChart: View {
     private var axis: DateAxis { DateAxis(span: dates.upperBound.timeIntervalSince(dates.lowerBound), period: period) }
 
     var body: some View {
-        let scale = ChartScale(freeBytes: disk.readings.map(\.freeBytes))
         Chart {
-            ForEach(disk.readings, id: \.at) { reading in
+            ForEach(points, id: \.date) { point in
                 AreaMark(
-                    x: .value("Time", reading.date),
-                    yStart: .value("Free", scale.curveFloor),
-                    yEnd: .value("Free", scale.value(reading.freeBytes))
+                    x: .value("Time", point.date),
+                    yStart: .value("Value", scale.curveFloor),
+                    yEnd: .value("Value", scale.value(point.value))
                 )
                 .foregroundStyle(tint.opacity(0.14))
-                LineMark(x: .value("Time", reading.date), y: .value("Free", scale.value(reading.freeBytes)))
+                LineMark(x: .value("Time", point.date), y: .value("Value", scale.value(point.value)))
                     .foregroundStyle(tint)
                     .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
             }
-            ForEach(disk.marks) { mark in
+            ForEach(marks) { mark in
                 RuleMark(
                     x: .value("Time", mark.date),
                     yStart: .value("Lane", scale.laneBottom),
@@ -161,29 +191,29 @@ struct DiskChart: View {
                 .foregroundStyle(mark.color)
                 .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
             }
-            if let shown, let free = disk.free(at: shown.date) {
+            if let shown, let value = points.value(at: shown.date) {
                 RuleMark(
                     x: .value("Time", shown.date),
-                    yStart: .value("Free", scale.value(free)),
+                    yStart: .value("Value", scale.value(value)),
                     yEnd: .value("Lane", scale.laneMiddle)
                 )
                 .foregroundStyle(shown.color)
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
-                PointMark(x: .value("Time", shown.date), y: .value("Free", scale.value(free)))
+                PointMark(x: .value("Time", shown.date), y: .value("Value", scale.value(value)))
                     .foregroundStyle(shown.color)
                     .symbolSize(30)
                 PointMark(x: .value("Time", shown.date), y: .value("Lane", scale.laneMiddle))
                     .symbol { MarkBadge(mark: shown) }
             }
-            if let cursor, let reading = disk.reading(near: cursor) {
-                RuleMark(x: .value("Time", reading.date), yStart: .value("Free", scale.curveFloor), yEnd: .value("Free", scale.ceiling))
+            if let cursor, let point = points.point(near: cursor) {
+                RuleMark(x: .value("Time", point.date), yStart: .value("Value", scale.curveFloor), yEnd: .value("Value", scale.ceiling))
                     .foregroundStyle(Palette.secondaryText.opacity(0.5))
                     .lineStyle(StrokeStyle(lineWidth: 1))
-                PointMark(x: .value("Time", reading.date), y: .value("Free", scale.value(reading.freeBytes)))
+                PointMark(x: .value("Time", point.date), y: .value("Value", scale.value(point.value)))
                     .foregroundStyle(tint)
                     .symbolSize(60)
                     .annotation(position: .top, spacing: 6, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
-                        CursorReadout(free: reading.freeBytes, when: reading.when(hourly: period.isHourly))
+                        CursorReadout(value: readout(point.value), when: point.when(hourly: period.isHourly))
                     }
             }
         }
@@ -238,20 +268,18 @@ struct DiskChart: View {
                     })
             }
         }
-        .sensoryFeedback(.selection, trigger: cursor.flatMap { disk.reading(near: $0)?.at })
-        .accessibilityLabel("\(disk.name): free space over time")
-        .accessibilityValue("\(Format.bytes(disk.freeBytes)) free now, \(disk.marks.count) marks")
+        .sensoryFeedback(.selection, trigger: cursor.flatMap { points.point(near: $0)?.date })
     }
 }
 
-/// Over the cursor: the free space then, and when.
+/// Over the cursor: the value then, and when.
 private struct CursorReadout: View {
-    let free: Double
+    let value: String
     let when: String
 
     var body: some View {
         VStack(spacing: 1) {
-            Text(Format.bytes(free))
+            Text(value)
                 .font(QuaiFont.caption.monospacedDigit().weight(.semibold))
                 .foregroundStyle(Palette.primaryText)
             Text(when)

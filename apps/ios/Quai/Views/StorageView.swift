@@ -28,6 +28,11 @@ extension Components.Schemas.DiskReading {
     var date: Date { Date(timeIntervalSince1970: at / 1000) }
 }
 
+extension Components.Schemas.StorageDisk {
+    /// Its free space over the period, as its chart draws it.
+    var points: [ChartPoint] { readings.map { ChartPoint(date: $0.date, value: $0.freeBytes) } }
+}
+
 /// The stretch of time the Storage and Trackers screens show, as the segmented control names it.
 enum StoragePeriod: String, CaseIterable, Identifiable {
     case week = "7d", month = "30d", year = "1y", all
@@ -228,10 +233,19 @@ struct DiskCard: View {
                     .foregroundStyle(Palette.secondaryText)
             }
             if disk.readings.count > 1 {
-                DiskChart(disk: disk, period: period, tint: tint, selected: mark) { date in
-                    pick(disk.nearestMark(to: date)?.id)
-                }
+                ReadingsChart(
+                    points: disk.points,
+                    scale: ChartScale(freeBytes: disk.readings.map(\.freeBytes)),
+                    period: period,
+                    tint: tint,
+                    readout: { Format.bytes($0) },
+                    marks: disk.marks,
+                    selected: mark,
+                    tapped: { date in pick(disk.nearestMark(to: date)?.id) }
+                )
                 .frame(height: 170)
+                .accessibilityLabel("\(disk.name): free space over time")
+                .accessibilityValue("\(Format.bytes(disk.freeBytes)) free now, \(disk.marks.count) marks")
             } else {
                 ProgressBar(value: disk.usedShare, color: tint)
                 Text("A reading every hour.")

@@ -67,13 +67,19 @@ struct TrackersTests {
         #expect(try tracker(ratios: []).transfer == nil)
     }
 
+    /// The ratio is drawn by the disks' chart: its scale, without the marks' lane, never under 0.
     @Test func theChartHasRoomAroundTheCurveNeverBelowZero() throws {
-        let domain = try tracker(ratios: [2.2, 2.4]).chartDomain
-        #expect(domain.lowerBound < 2.2)
-        #expect(domain.upperBound > 2.4)
-        let flat = try tracker(ratios: [1, 1]).chartDomain
-        #expect(flat.upperBound > flat.lowerBound)
-        #expect(try tracker(ratios: [0.01, 0.02]).chartDomain.lowerBound == 0)
+        let scale = try ChartScale(ratios: tracker(ratios: [2.2, 2.4]).points.map(\.value))
+        #expect(scale.curveFloor < 2.2)
+        #expect(scale.ceiling > 2.4)
+        #expect(scale.floor == scale.curveFloor)
+        #expect(scale.unit.isEmpty)
+        #expect(scale.label(2.25) == 2.25.formatted(.number.precision(.fractionLength(0...2))))
+        #expect(!scale.ticks.isEmpty)
+        let flat = ChartScale(ratios: [1, 1])
+        #expect(flat.ceiling > flat.curveFloor)
+        #expect(ChartScale(ratios: [0.01, 0.02]).curveFloor == 0)
+        #expect(try tracker(ratios: [1.5, 2]).points.point(near: Date(timeIntervalSince1970: 3000))?.value == 2)
     }
 
     @Test func theLastReadingOfAnyTrackerAtATimeTodayOnADayBefore() throws {
