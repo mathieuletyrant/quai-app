@@ -1,0 +1,25 @@
+import { Schema } from "effect"
+import { accountOf, bytesOf, decodedAccount, ratioOf, type TrackerAdapter } from "./TrackerAdapter.ts"
+
+const Me = Schema.Struct({
+  ratio: Schema.Unknown,
+  uploaded: Schema.optionalKey(Schema.Unknown),
+  downloaded: Schema.optionalKey(Schema.Unknown)
+})
+
+/** V3X's `GET /api/me`: the account at the top, or under `data`; numbers or text, read either way. */
+const Answer = Schema.Union([Me, Schema.Struct({ data: Me })])
+
+export const v3x: TrackerAdapter = {
+  id: "v3x",
+  name: "V3X",
+  origin: "https://api.v3x.club",
+  path: "/api/me",
+  definitions: ["v3x"],
+  keyHint:
+    "V3X, Settings → Integrations → limited API keys: a key with My profile (read). Not the key Prowlarr searches with.",
+  account: decodedAccount(Answer, (answer) => {
+    const me = "data" in answer ? answer.data : answer
+    return accountOf(ratioOf(me.ratio), bytesOf(me.uploaded), bytesOf(me.downloaded))
+  })
+}

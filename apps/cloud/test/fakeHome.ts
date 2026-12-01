@@ -1,4 +1,4 @@
-import { type HomeProtocol, type JournalEntry, journalPage } from "@quai/api"
+import { type HomeProtocol, type JournalEntry, journalPage, type TrackerId } from "@quai/api"
 import { Alerts } from "@quai/domain/alerts/Alerts.ts"
 import { Activities } from "@quai/domain/flows/Activities.ts"
 import { FlowStore } from "@quai/domain/flows/FlowStore.ts"
@@ -50,6 +50,7 @@ export type LinkUse =
   | { readonly _tag: "StoreDelete"; readonly key: string }
   | { readonly _tag: "JournalAppend"; readonly entries: ReadonlyArray<JournalEntry> }
   | { readonly _tag: "JournalRead" }
+  | { readonly _tag: "TrackerRead"; readonly tracker: TrackerId }
 
 /** The home the tests' link is to: the same in every test. */
 export const testHomeId = "7".repeat(32)
@@ -66,6 +67,10 @@ export interface FakeHomeOptions {
   readonly services?: ReadonlyArray<HomeProtocol.HomeService>
   /** Where an iPhone opens Radarr and Sonarr. Default: none. */
   readonly webUrls?: WebUrls
+  /** The trackers followed (a key set in Quai Home's console). Default: none. */
+  readonly trackers?: ReadonlyArray<TrackerId>
+  /** How a tracker's site answers its account. Default: 404. */
+  readonly answerTracker?: (tracker: TrackerId) => Answer
 }
 
 /** A route of a recorded home: `"radarr GET /api/v3/queue"`, the path without its query. */
@@ -99,6 +104,7 @@ interface UpHome {
   readonly received: Array<LinkUse>
   readonly state: { watches: ReadonlyArray<Watch> }
   readonly answer: (call: Call) => Answer
+  readonly answerTracker: (tracker: TrackerId) => Answer
   readonly linked: () => LinkedHome
   readonly disconnect: Effect.Effect<void>
 }
@@ -129,12 +135,14 @@ export const makeFakeHome = (options: FakeHomeOptions = {}) =>
     const state = {
       watches: [] as ReadonlyArray<Watch>,
       services: options.services ?? ["radarr", "sonarr", "qbittorrent", "jellyfin"],
+      trackers: options.trackers ?? [],
       slot: null as Slot | null
     }
 
     const linked = (): LinkedHome => ({
       homeId: testHomeId,
       services: state.services,
+      ...(state.trackers.length === 0 ? {} : { trackers: state.trackers }),
       ...(options.webUrls === undefined ? {} : { webUrls: options.webUrls })
     })
     /** What the home says on its own reaches the domain only while it is up. */
@@ -152,6 +160,7 @@ export const makeFakeHome = (options: FakeHomeOptions = {}) =>
       received,
       state,
       answer: (call: Call): Answer => options.answer?.(call) ?? { status: 404, body: "" },
+      answerTracker: (tracker: TrackerId): Answer => options.answerTracker?.(tracker) ?? { status: 404, body: "" },
       /** Connects to the tests' link and tells the domain the home is up. */
       connect: Effect.gen(function*() {
         const slot = yield* FakeLinks
@@ -197,7 +206,10 @@ export const makeFakeHome = (options: FakeHomeOptions = {}) =>
         }),
       /** A service was set or removed from Quai Home's console. */
       servicesChanged: (services: ReadonlyArray<HomeProtocol.HomeService>) =>
-        Effect.andThen(Effect.sync(() => (state.services = services)), tell({ _tag: "Services", home: linked() }))
+        Effect.andThen(Effect.sync(() => (state.services = services)), tell({ _tag: "Services", home: linked() })),
+      /** A tracker followed or left from Quai Home's console. */
+      trackersChanged: (trackers: ReadonlyArray<TrackerId>) =>
+        Effect.andThen(Effect.sync(() => (state.trackers = trackers)), tell({ _tag: "Services", home: linked() }))
     }
     return home
   })
@@ -216,10 +228,19 @@ const callOn = (
   call: Call,
   timeoutMs: number
 ): Effect.Effect<{ readonly status: number; readonly body: string }, HomeError> =>
-  Effect.gen(function*() {
+  Effect.suspend(() => {
     home.calls.push(call)
     home.received.push({ _tag: "Call", ...call })
-    const answer = home.answer(call)
+    return answered(home, home.answer(call), timeoutMs)
+  })
+
+/** What an answer comes to: a response, or how it failed. */
+const answered = (
+  home: UpHome,
+  answer: Answer,
+  timeoutMs: number
+): Effect.Effect<{ readonly status: number; readonly body: string }, HomeError> =>
+  Effect.gen(function*() {
     if ("silent" in answer) {
       yield* Effect.sleep(timeoutMs)
       return yield* Effect.fail(new HomeError({ reason: "timeout", message: "Quai Home didn't answer in time" }))
@@ -240,6 +261,12 @@ const linkOn = (slot: Slot): HomeLink["Service"] => {
     homeId: testHomeId,
     home: Effect.sync(() => slot.current === null ? Option.none() : Option.some(slot.current.linked())),
     call: (call, options) => Effect.flatMap(current, (home) => callOn(home, call, options?.timeoutMs ?? callTimeoutMs)),
+    readTracker: (tracker) =>
+      Effect.flatMap(current, (home) =>
+        Effect.suspend(() => {
+          home.received.push({ _tag: "TrackerRead", tracker })
+          return answered(home, home.answerTracker(tracker), callTimeoutMs)
+        })),
     setWatches: (watches) =>
       Effect.map(current, (home) => {
         home.received.push({ _tag: "SetWatches", watches })

@@ -23,6 +23,7 @@ import { Requests } from "./requests/Requests.ts"
 import { Services } from "./services/Services.ts"
 import { DiskReadings } from "./storage/DiskReadings.ts"
 import { Storage } from "./storage/Storage.ts"
+import { RatioReadings } from "./trackers/RatioReadings.ts"
 import { ShownSpaceBack } from "./upcoming/ShownSpaceBack.ts"
 import { Upcoming } from "./upcoming/Upcoming.ts"
 
@@ -33,10 +34,16 @@ const HomeData = FlowStore.layer.pipe(
 )
 
 /**
- * One home's services, on its own link (`HomeLink`): its stores, its engine and Hub, its journal, its disk readings.
+ * One home's services, on its own link (`HomeLink`): its stores, its engine and Hub, its journal, its disk and ratio readings.
  * What all homes share comes from outside: the APNs key (`Apns`), the public access, the server's facts.
  */
-export const HomeServices = Layer.mergeAll(ActionRunner.layer, Requests.layer, AlertActions.layer, FixNotices.layer)
+export const HomeServices = Layer.mergeAll(
+  ActionRunner.layer,
+  Requests.layer,
+  AlertActions.layer,
+  FixNotices.layer,
+  RatioReadings.layer
+)
   .pipe(
     Layer.provideMerge(
       Layer.mergeAll(

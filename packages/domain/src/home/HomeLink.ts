@@ -1,4 +1,11 @@
-import { HomeOffline, HomeRequired, type JournalEntry, type JournalQuery, type Service } from "@quai/api"
+import {
+  HomeOffline,
+  HomeRequired,
+  type JournalEntry,
+  type JournalQuery,
+  type Service,
+  type TrackerId
+} from "@quai/api"
 import { Context, Data, Effect, Layer, Option } from "effect"
 
 type HomeService = Service
@@ -28,12 +35,14 @@ export interface LinkedHome {
   /** The services Quai Home reaches (a URL and a key set). */
   readonly services: ReadonlyArray<HomeService>
   readonly webUrls?: WebUrls
+  /** The trackers whose account's key is set in Quai Home's console: their ratio is read. */
+  readonly trackers?: ReadonlyArray<TrackerId>
 }
 
 /** What Quai Home tells, in the order it told it. */
 export type HomeEvent =
   | { readonly _tag: "Ready"; readonly home: LinkedHome }
-  /** The services Quai Home reaches changed (set from its console), on the same connection. */
+  /** The services or trackers Quai Home reaches changed (set from its console), on the same connection. */
   | { readonly _tag: "Services"; readonly home: LinkedHome }
   | { readonly _tag: "Gone"; readonly homeId: string }
   | { readonly _tag: "Snapshot"; readonly watchId: string; readonly status: number; readonly body: string }
@@ -168,6 +177,13 @@ export class HomeLink extends Context.Service<HomeLink, {
     request: CallRequest,
     options?: { readonly timeoutMs?: number }
   ) => Effect.Effect<{ readonly status: number; readonly body: string }, HomeError>
+  /**
+   * The tracker's account, read by Quai Home with its key at the tracker's own adapter's address
+   * (`trackerAdapters`): the domain names the tracker, never a host.
+   */
+  readonly readTracker: (
+    tracker: TrackerId
+  ) => Effect.Effect<{ readonly status: number; readonly body: string }, HomeError>
   /** Replaces what Quai Home polls. */
   readonly setWatches: (watches: ReadonlyArray<Watch>) => Effect.Effect<void, HomeError>
   /** Hands Quai Home lines for its journal. */
@@ -189,6 +205,7 @@ export class HomeLink extends Context.Service<HomeLink, {
       homeId: "",
       home: Effect.succeed(Option.none()),
       call: () => offline,
+      readTracker: () => offline,
       setWatches: () => offline,
       appendJournal: () => offline,
       readJournal: () => offline,

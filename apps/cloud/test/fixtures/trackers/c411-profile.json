@@ -1,0 +1,15 @@
+{
+  "id": 1,
+  "username": "member",
+  "memberSince": "2025-03-01T00:00:00.000Z",
+  "level": { "level": 12, "xp": 4200, "xpIntoLevel": 200, "xpToNextLevel": 800 },
+  "zen": { "balance": 1530, "totalEarned": 9800, "totalSpent": 8270 },
+  "transfer": {
+    "uploaded": { "actual": 5000000000000, "credit": 300000000000, "total": 5300000000000 },
+    "downloaded": { "actual": 2200000000000, "credit": 0, "total": 2200000000000 }
+  },
+  "download": { "allowed": true, "blockedReason": null },
+  "freeleech": { "active": false, "sources": [] },
+  "silverLeech": false,
+  "leechBonuses": []
+}

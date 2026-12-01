@@ -8,6 +8,7 @@ import { RequestsGroup } from "./Requests.ts"
 import { ServicesTileGroup } from "./Services.ts"
 import { StorageGroup } from "./Storage.ts"
 import { SystemGroup } from "./System.ts"
+import { TrackersGroup } from "./Trackers.ts"
 import { UpcomingGroup } from "./Upcoming.ts"
 
 export * from "./Activity.ts"
@@ -25,6 +26,7 @@ export * from "./Services.ts"
 export * from "./Storage.ts"
 export * from "./System.ts"
 export * from "./Title.ts"
+export * from "./Trackers.ts"
 export * from "./Upcoming.ts"
 
 /** The single contract: implemented by apps/cloud, imported by apps/console, exported as OpenAPI for apps/ios. */
@@ -32,6 +34,6 @@ export class QuaiApi
   extends HttpApi.make("quai").add(SystemGroup).add(DevicesGroup).add(LibraryGroup).add(StorageGroup).add(FixesGroup)
     .add(RequestsGroup)
     .add(UpcomingGroup).add(ConsoleGroup).add(PushGroup).add(ConnectionGroup).add(FlowsGroup).add(ConsoleJournalGroup)
-    .add(JournalGroup).add(AlertsGroup).add(ServicesTileGroup)
+    .add(JournalGroup).add(AlertsGroup).add(ServicesTileGroup).add(TrackersGroup)
 {}
 export * from "./HomeConsole.ts"

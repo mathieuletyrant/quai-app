@@ -3,6 +3,8 @@ import { Effect, FileSystem, Layer, Redacted } from "effect"
 import { join } from "node:path"
 import { HomeConfig } from "../src/Config.ts"
 import { Journal } from "../src/Journal.ts"
+import { TrackerAccounts } from "../src/TrackerAccounts.ts"
+import { fakeHttp } from "./fakeHttp.ts"
 
 const key = Redacted.make("masked")
 
@@ -44,3 +46,11 @@ export const journalLayer = Layer.effect(Journal, Effect.flatMap(tempDir, (dir) 
   .pipe(
     Layer.provide(NodeFileSystem.layer)
   )
+
+/**
+ * The trackers' keys in a temporary directory, their sites answering from `http` (by default
+ * unreachable). Needs `Calls` and `ServiceSettings`, for Prowlarr's indexers.
+ */
+export const trackerAccountsLayer = (http = fakeHttp(() => ({ unreachable: true }))) =>
+  Layer.effect(TrackerAccounts, Effect.flatMap(tempDir, (dir) => TrackerAccounts.make(join(dir, "trackers.json"))))
+    .pipe(Layer.provide([NodeFileSystem.layer, http]))

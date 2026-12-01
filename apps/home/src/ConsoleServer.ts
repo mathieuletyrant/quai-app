@@ -13,6 +13,7 @@ import { homeOpenApi } from "./OpenApiDocument.ts"
 import { ServiceAuth } from "./ServiceAuth.ts"
 import { checkService } from "./ServiceCheck.ts"
 import { ServiceSettings } from "./ServiceSettings.ts"
+import { TrackerAccounts } from "./TrackerAccounts.ts"
 import { homeVersion } from "./Version.ts"
 
 const cookieName = "quai_session"
@@ -84,13 +85,15 @@ const HomeHandlers = HttpApiBuilder.group(HomeConsoleApi, "home", (handlers) =>
       .handle("acknowledgeCloud", () => cloudSeen.acknowledge)
   }))
 
+/** A store that can't be written is a defect: logged, then a 500. */
+const storeFailed = (error: { readonly message: string }) =>
+  Effect.andThen(Effect.logWarning(error.message), Effect.die(error))
+
 const ServicesHandlers = HttpApiBuilder.group(HomeConsoleApi, "services", (handlers) =>
   Effect.gen(function*() {
     const settings = yield* ServiceSettings
     const auth = yield* ServiceAuth
     const check = (service: HomeProtocol.HomeService) => Effect.provideService(checkService(service), ServiceAuth, auth)
-    const storeFailed = (error: { readonly message: string }) =>
-      Effect.andThen(Effect.logWarning(error.message), Effect.die(error))
     return handlers
       .handle("list", () => settings.list)
       .handle("save", ({ params, payload }) =>
@@ -111,9 +114,26 @@ const ServicesHandlers = HttpApiBuilder.group(HomeConsoleApi, "services", (handl
       .handle("check", ({ params }) => check(params.service))
   }))
 
+const TrackersHandlers = HttpApiBuilder.group(HomeConsoleApi, "trackers", (handlers) =>
+  Effect.gen(function*() {
+    const accounts = yield* TrackerAccounts
+    return handlers
+      .handle("list", () => accounts.setups)
+      .handle("save", ({ params, payload }) =>
+        Effect.andThen(
+          accounts.save(params.tracker, payload.secret).pipe(Effect.catchTag("StoreError", storeFailed)),
+          accounts.check(params.tracker)
+        ))
+      .handle(
+        "remove",
+        ({ params }) => accounts.remove(params.tracker).pipe(Effect.catchTag("StoreError", storeFailed))
+      )
+      .handle("check", ({ params }) => accounts.check(params.tracker))
+  }))
+
 /** Quai Home's own console routes, `/home-api`. */
 export const HomeApiLive = HttpApiBuilder.layer(HomeConsoleApi).pipe(
-  Layer.provide([SessionHandlers, HomeHandlers, ServicesHandlers]),
+  Layer.provide([SessionHandlers, HomeHandlers, ServicesHandlers, TrackersHandlers]),
   Layer.provide(ConsoleSessionLive)
 )
 

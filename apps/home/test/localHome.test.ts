@@ -10,9 +10,11 @@ import { HomeStore } from "../src/HomeStore.ts"
 import { Journal } from "../src/Journal.ts"
 import { LocalHome, openPairingHashes, startingMessage } from "../src/LocalHome.ts"
 import { ServiceSettings } from "../src/ServiceSettings.ts"
+import { TrackerAccounts } from "../src/TrackerAccounts.ts"
 import { Watches } from "../src/Watches.ts"
-import { configLayer, journalLayer, NodeFileSystem, tempDir } from "./config.ts"
+import { configLayer, journalLayer, NodeFileSystem, tempDir, trackerAccountsLayer } from "./config.ts"
 import { settle } from "./fakeCloud.ts"
+import { fakeHttp } from "./fakeHttp.ts"
 
 /**
  * Every call the home made to a service, answered 200 with its path; Jellyfin's is unreachable, and
@@ -46,6 +48,7 @@ const config = configLayer({ sonarr: null })
 /** The home answered in place, on a real store, key and journal in a temporary directory. */
 const local = LocalHome.layer.pipe(
   Layer.provideMerge(Watches.layer),
+  Layer.provideMerge(trackerAccountsLayer(fakeHttp(() => ({ json: { ratio: "1.87" } })))),
   Layer.provideMerge(calls),
   Layer.provideMerge(Layer.mergeAll(
     Layer.effect(HomeKey, Effect.flatMap(tempDir, (dir) => HomeKey.make(join(dir, "home.key")))),
@@ -66,7 +69,8 @@ describe("the home, answered in place", () => {
       const home = {
         homeId: key.homeId,
         services: reached,
-        webUrls: { radarr: ["http://umbrel.local:7878", "https://radarr.example.com"] }
+        webUrls: { radarr: ["http://umbrel.local:7878", "https://radarr.example.com"] },
+        trackers: []
       }
       expect(link.homeId).toBe(key.homeId)
       expect(yield* link.home).toEqual(Option.some(home))
@@ -82,6 +86,17 @@ describe("the home, answered in place", () => {
       const event = yield* link.nextEvent
       expect(event).toMatchObject({ _tag: "Services", home: { services: ["radarr", "sonarr", ...reached.slice(1)] } })
       expect(Option.getOrThrow(yield* link.home).services).toContain("sonarr")
+    }).pipe(Effect.provide(local)))
+
+  it.effect("a tracker followed from the console is an event, and its account is read with its key", () =>
+    Effect.gen(function*() {
+      const { link } = yield* LocalHome
+      yield* link.nextEvent
+      expect((yield* Effect.flip(link.readTracker("theoldschool"))).message).toBe("theoldschool isn't followed")
+      yield* (yield* TrackerAccounts).save("theoldschool", "key")
+      expect(yield* link.nextEvent).toMatchObject({ _tag: "Services", home: { trackers: ["theoldschool"] } })
+      expect(Option.getOrThrow(yield* link.home).trackers).toEqual(["theoldschool"])
+      expect(yield* link.readTracker("theoldschool")).toEqual({ status: 200, body: JSON.stringify({ ratio: "1.87" }) })
     }).pipe(Effect.provide(local)))
 
   it.effect("web addresses saved from the console are an event too: the domain hears where an iPhone opens a service", () =>

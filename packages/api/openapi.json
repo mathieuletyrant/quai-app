@@ -3522,6 +3522,71 @@
           }
         }
       }
+    },
+    "/api/trackers": {
+      "get": {
+        "tags": [
+          "trackers"
+        ],
+        "operationId": "getTrackers",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/StoragePeriod"
+            },
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Trackers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trackers"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3578,6 +3643,107 @@
           "_tag"
         ],
         "additionalProperties": false
+      },
+      "Trackers": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/StoragePeriod"
+          },
+          "trackers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackerRatio"
+            }
+          }
+        },
+        "required": [
+          "period",
+          "trackers"
+        ],
+        "additionalProperties": false
+      },
+      "TrackerRatio": {
+        "type": "object",
+        "properties": {
+          "tracker": {
+            "$ref": "#/components/schemas/TrackerId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ratio": {
+            "type": "number"
+          },
+          "uploadedBytes": {
+            "type": "number"
+          },
+          "downloadedBytes": {
+            "type": "number"
+          },
+          "readAt": {
+            "type": "number"
+          },
+          "notRead": {
+            "$ref": "#/components/schemas/RatioNotRead"
+          },
+          "readings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RatioReading"
+            }
+          }
+        },
+        "required": [
+          "tracker",
+          "name",
+          "readings"
+        ],
+        "additionalProperties": false
+      },
+      "RatioReading": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "number"
+          },
+          "ratio": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "at",
+          "ratio"
+        ],
+        "additionalProperties": false
+      },
+      "RatioNotRead": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "since": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "reason",
+          "since"
+        ],
+        "additionalProperties": false
+      },
+      "TrackerId": {
+        "type": "string"
+      },
+      "StoragePeriod": {
+        "type": "string",
+        "enum": [
+          "7d",
+          "30d",
+          "1y",
+          "all"
+        ]
       },
       "ServicesOverview": {
         "type": "object",
@@ -5545,15 +5711,6 @@
           "shows"
         ]
       },
-      "StoragePeriod": {
-        "type": "string",
-        "enum": [
-          "7d",
-          "30d",
-          "1y",
-          "all"
-        ]
-      },
       "Library": {
         "type": "object",
         "properties": {
@@ -6202,6 +6359,9 @@
     },
     {
       "name": "servicesTile"
+    },
+    {
+      "name": "trackers"
     }
   ]
 }

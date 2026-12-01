@@ -16,6 +16,7 @@ import { HomeKey } from "./HomeKey.ts"
 import { HomeStore } from "./HomeStore.ts"
 import { Journal } from "./Journal.ts"
 import { ServiceSettings } from "./ServiceSettings.ts"
+import { TrackerAccounts } from "./TrackerAccounts.ts"
 import { Watches } from "./Watches.ts"
 
 const pairingPrefix = "pairing/"
@@ -34,7 +35,8 @@ export const openPairingHashes = (documents: ReadonlyMap<string, unknown>, now: 
 
 /**
  * The home, for the domain that runs in Quai Home (ADR 3): its home link answered in place. The
- * calls go to the services on the LAN (`Calls`, as many at once as are asked), the watches are polled here
+ * calls go to the services on the LAN (`Calls`, as many at once as are asked), a tracker's account
+ * to its site with its key (`TrackerAccounts`), the watches are polled here
  * (`Watches`), the documents are the home store's, the journal is Quai Home's own. Nothing crosses
  * a WebSocket: this home is never offline.
  */
@@ -55,6 +57,7 @@ export class LocalHome extends Context.Service<LocalHome, {
     Effect.gen(function*() {
       const key = yield* HomeKey
       const settings = yield* ServiceSettings
+      const accounts = yield* TrackerAccounts
       const calls = yield* Calls
       const watches = yield* Watches
       const store = yield* HomeStore
@@ -81,26 +84,26 @@ export class LocalHome extends Context.Service<LocalHome, {
           if (documentKey.startsWith(pairingPrefix)) yield* Queue.offer(pairingChanges, undefined)
         }))
 
-      const home = Effect.map(Effect.all([settings.current, settings.webUrls]), ([endpoints, webUrls]): LinkedHome => ({
-        homeId: key.homeId,
-        services: configuredServices(endpoints),
-        webUrls
-      }))
+      const home = Effect.map(
+        Effect.all([settings.current, settings.webUrls, accounts.followed]),
+        ([endpoints, webUrls, trackers]): LinkedHome => ({
+          homeId: key.homeId,
+          services: configuredServices(endpoints),
+          webUrls,
+          trackers
+        })
+      )
 
       // What the watches read becomes the domain's events: a snapshot, or why a watch can't be.
       const watcher = yield* watches.make((event) => Queue.offer(events, event))
 
       yield* Queue.offer(events, { _tag: "Ready", home: yield* home })
-      // A service set or removed from the console: the domain hears which services this home reaches now.
+      // A service or a tracker set or removed from the console: the domain hears what this home reaches now.
+      const told = Effect.flatMap(home, (changed) => Queue.offer(events, { _tag: "Services", home: changed }))
       const changes = yield* settings.changes
-      yield* Effect.forkScoped(
-        Effect.forever(
-          Effect.andThen(
-            PubSub.take(changes),
-            Effect.flatMap(home, (changed) => Queue.offer(events, { _tag: "Services", home: changed }))
-          )
-        )
-      )
+      yield* Effect.forkScoped(Effect.forever(Effect.andThen(PubSub.take(changes), told)))
+      const trackerChanges = yield* accounts.changes
+      yield* Effect.forkScoped(Effect.forever(Effect.andThen(PubSub.take(trackerChanges), told)))
       // Quai Home's own journal lines, for the journal's live view: they're kept here already.
       yield* Effect.forkScoped(
         Effect.forever(Effect.flatMap(journal.noted, (entries) => Queue.offer(events, { _tag: "Journal", entries })))
@@ -114,6 +117,7 @@ export class LocalHome extends Context.Service<LocalHome, {
             answer._tag === "Failed"
               ? Effect.fail(new HomeError({ reason: "failed", message: answer.reason }))
               : Effect.succeed({ status: answer.status, body: answer.body })),
+        readTracker: (tracker) => accounts.read(tracker),
         setWatches: (list) => watcher.set(list),
         appendJournal: (entries) => journal.append(entries),
         readJournal: (query) => journal.read(query),
