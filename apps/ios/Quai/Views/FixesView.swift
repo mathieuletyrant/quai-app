@@ -72,16 +72,24 @@ extension Components.Schemas.Fix {
         return parts.joined(separator: " · ")
     }
 
-    /// "V3X's ratio is 0.82, under 1.00. V3X warns at 0.70.", "C411's ratio is back to 1.14, over 1.10. Disabled by Quai on Nov 28."
+    /// What the headline doesn't say: "0.82 now. V3X warns at 0.70. Disabled, Radarr and Sonarr stop
+    /// downloading from it.", "Over 1.10 again. Disabled by Quai on Nov 28."
     private func trackerDetail(locale: Locale, timeZone: TimeZone) -> String {
-        var sentences = [reason]
-        if kind == .lowRatio, let warning = ratio?.trackerWarning {
-            sentences.append("\(title) warns at \(Format.ratio(warning, locale: locale)).")
+        guard let ratio else { return reason }
+        var sentences: [String] = []
+        if kind == .lowRatio {
+            sentences.append("\(Format.ratio(ratio.ratio, locale: locale)) now.")
+            if let warning = ratio.trackerWarning {
+                sentences.append("\(title) warns at \(Format.ratio(warning, locale: locale)).")
+            }
+            sentences.append("Disabled, Radarr and Sonarr stop downloading from it.")
+        } else {
+            sentences.append("Over \(Format.ratio(ratio.threshold + 0.1, locale: locale)) again.")
+            if let disabledAt = ratio.disabledAt {
+                sentences.append("Disabled by Quai on \(Date(timeIntervalSince1970: disabledAt / 1000).day(locale: locale, timeZone: timeZone)).")
+            }
         }
-        if kind == .ratioBack, let disabledAt = ratio?.disabledAt {
-            sentences.append("Disabled by Quai on \(Date(timeIntervalSince1970: disabledAt / 1000).day(locale: locale, timeZone: timeZone)).")
-        }
-        return sentences.joined(separator: ". ")
+        return sentences.joined(separator: " ")
     }
 
     func offers(_ action: Components.Schemas.FixAction) -> Bool { actions.contains(action) }
