@@ -31,6 +31,14 @@ extension Components.Schemas.DiskReading {
 extension Components.Schemas.StorageDisk {
     /// Its free space over the period, as its chart draws it.
     var points: [ChartPoint] { readings.map { ChartPoint(date: $0.date, value: $0.freeBytes) } }
+
+    /// The disk low threshold its chart draws: once the disk is low, or the curve comes within twice
+    /// it. Further, drawing it would squash the curve into a flat line at the top.
+    var chartThreshold: Double? {
+        guard let threshold = lowBelowBytes else { return nil }
+        let lowest = readings.map(\.freeBytes).min() ?? freeBytes
+        return low || lowest <= threshold * 2 ? threshold : nil
+    }
 }
 
 /// The stretch of time the Storage and Trackers screens show, as the segmented control names it.
@@ -235,10 +243,11 @@ struct DiskCard: View {
             if disk.readings.count > 1 {
                 ReadingsChart(
                     points: disk.points,
-                    scale: ChartScale(freeBytes: disk.readings.map(\.freeBytes)),
+                    scale: ChartScale(freeBytes: disk.readings.map(\.freeBytes) + [disk.chartThreshold].compactMap(\.self)),
                     period: period,
                     tint: tint,
                     readout: { Format.bytes($0) },
+                    threshold: disk.chartThreshold,
                     marks: disk.marks,
                     selected: mark,
                     tapped: { date in pick(disk.nearestMark(to: date)?.id) }

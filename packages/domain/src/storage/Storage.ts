@@ -19,9 +19,15 @@ interface DiskNow extends MediaDisk {
   readonly current: boolean
 }
 
+/** The home's disk low threshold for this disk, in free bytes, while the home watches it. */
+export const lowBelowBytes = (disk: MediaDisk, alerts: Pick<AlertSettings, "diskLow">) =>
+  alerts.diskLow.enabled ? disk.totalBytes * alerts.diskLow.belowPercent / 100 : undefined
+
 /** Under the home's disk low threshold, while the home watches it. */
-export const isLow = (disk: MediaDisk, alerts: Pick<AlertSettings, "diskLow">) =>
-  alerts.diskLow.enabled && freeShare(disk) * 100 < alerts.diskLow.belowPercent
+export const isLow = (disk: MediaDisk, alerts: Pick<AlertSettings, "diskLow">) => {
+  const threshold = lowBelowBytes(disk, alerts)
+  return threshold !== undefined && disk.freeBytes < threshold
+}
 
 /** One disk over the period: its readings at the period's resolution, its marks newest first. */
 export const storageDisk = (
@@ -31,6 +37,7 @@ export const storageDisk = (
     readonly marks: ReadonlyArray<StoredMark>
     readonly from: number
     readonly low: boolean
+    readonly lowBelowBytes?: number | undefined
   }
 ): StorageDisk => {
   const own = input.marks.filter((mark) => marksDisk(mark, disk))
@@ -41,6 +48,7 @@ export const storageDisk = (
     freeBytes: disk.freeBytes,
     totalBytes: disk.totalBytes,
     low: input.low,
+    ...(input.lowBelowBytes === undefined ? {} : { lowBelowBytes: input.lowBelowBytes }),
     readings: input.readings,
     marks: own.filter((mark) => mark.at >= input.from).map(shownMark),
     allMarks: own.length
@@ -98,7 +106,8 @@ export class Storage extends Context.Service<Storage, {
                 readings: resolution(readings, period, timeZone),
                 marks,
                 from,
-                low: disk.current && isLow(disk, settings)
+                low: disk.current && isLow(disk, settings),
+                lowBelowBytes: lowBelowBytes(disk, settings)
               })))
           return {
             period,

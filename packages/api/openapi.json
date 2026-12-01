@@ -5971,6 +5971,9 @@
           "low": {
             "type": "boolean"
           },
+          "lowBelowBytes": {
+            "type": "number"
+          },
           "readings": {
             "type": "array",
             "items": {

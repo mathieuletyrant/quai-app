@@ -8,10 +8,15 @@ struct StorageTests {
     }
 
     /// A disk with readings at these epoch seconds (free bytes as given) and two marks.
-    private func disk(readings: [(Double, Double)] = [(1000, 8e11), (2000, 7.9e11)]) throws -> StorageDisk {
+    private func disk(
+        readings: [(Double, Double)] = [(1000, 8e11), (2000, 7.9e11)],
+        low: Bool = false,
+        threshold: Double? = nil
+    ) throws -> StorageDisk {
         let points = readings.map { #"{"at":\#($0.0 * 1000),"freeBytes":\#($0.1)}"# }.joined(separator: ",")
+        let lowBelow = threshold.map { #""lowBelowBytes":\#($0),"# } ?? ""
         return try disk(#"""
-        {"id":"d1","name":"Movies · Shows","holds":["movies","shows"],"freeBytes":7.9e11,"totalBytes":1.96e12,"low":false,
+        {"id":"d1","name":"Movies · Shows","holds":["movies","shows"],"freeBytes":7.9e11,"totalBytes":1.96e12,"low":\#(low),\#(lowBelow)
          "readings":[\#(points)],
          "marks":[{"id":"a","at":1500000,"kind":"arrived","service":"radarr","title":"Dune","detail":"Imported","bytes":12000000000},
                   {"id":"g","at":3000000,"kind":"gone","service":"reclaimerr","title":"Up","detail":"Deleted"}],
@@ -35,6 +40,17 @@ struct StorageTests {
         // Taken by an import, back from what's gone; nothing when the size is unknown.
         #expect(shown.marks[0].sizeText?.hasPrefix("−") == true)
         #expect(shown.marks[1].sizeText == nil)
+    }
+
+    /// The disk low line: drawn once the curve comes within twice it, or the disk is low; never while the home doesn't watch it.
+    @Test func theThresholdIsDrawnOnlyWhenTheCurveNearsIt() throws {
+        #expect(try disk(threshold: 1.96e11).chartThreshold == nil)
+        #expect(try disk(readings: [(1000, 4e11), (2000, 3.5e11)], threshold: 1.96e11).chartThreshold == 1.96e11)
+        #expect(try disk(readings: [], low: true, threshold: 1.96e11).chartThreshold == 1.96e11)
+        #expect(try disk(readings: [(1000, 1e11)]).chartThreshold == nil)
+        // Drawn, the scale reaches down to it.
+        let scale = ChartScale(freeBytes: [4e11, 3.5e11, 1.96e11])
+        #expect(scale.curveFloor <= 196)
     }
 
     @Test func gigabytesWithRoundTicksAndALaneUnderTheCurve() {

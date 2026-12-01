@@ -18,7 +18,7 @@ import {
   withReading
 } from "@quai/domain/storage/DiskReadings.ts"
 import { type DiskView, mediaDisks, mountOf } from "@quai/domain/storage/MediaDisks.ts"
-import { isLow, storageDisk } from "@quai/domain/storage/Storage.ts"
+import { isLow, lowBelowBytes, storageDisk } from "@quai/domain/storage/Storage.ts"
 import { Effect, Exit, Layer } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
@@ -260,6 +260,11 @@ describe("the Storage screen's disks", () => {
     expect(isLow({ ...disk, freeBytes: 100 }, settings(true))).toBe(false)
   })
 
+  it("its threshold in free bytes, only while the home watches disk low", () => {
+    expect(lowBelowBytes(disk, settings(true))).toBe(100)
+    expect(lowBelowBytes(disk, settings(false))).toBeUndefined()
+  })
+
   it("its marks of the period, and its count of all of them", () => {
     const mark = (at: number, holds?: "movies" | "shows") => ({
       id: String(at),
@@ -278,6 +283,9 @@ describe("the Storage screen's disks", () => {
     })
     expect(shown.marks.map((one) => one.id)).toEqual(["30", "25"])
     expect([shown.allMarks, shown.low]).toEqual([3, true])
+    expect(shown.lowBelowBytes).toBeUndefined()
+    expect(storageDisk(disk, { readings: [], marks: [], from: 0, low: false, lowBelowBytes: 100 }).lowBelowBytes)
+      .toBe(100)
   })
 })
 
@@ -344,6 +352,8 @@ describe("GET /api/storage", () => {
       expect(storage.unavailable).toEqual([])
       const [shows, movies] = storage.disks
       expect([shows?.name, shows?.low, shows?.freeBytes]).toEqual(["Shows", true, 1.6e11])
+      // The home's 10 %, in free bytes: where the app draws its line.
+      expect([shows?.lowBelowBytes, movies?.lowBelowBytes]).toEqual([2e11, 4e11])
       expect(shows?.readings.map((reading) => reading.freeBytes)).toEqual([1.6e11, 1.5e11])
       expect(shows?.marks.map((mark) => [mark.kind, mark.service, mark.title, mark.detail])).toEqual([
         ["arrived", "sonarr", "Severance S02", "2 episodes imported"],
@@ -408,11 +418,14 @@ describe("GET /api/storage", () => {
 
   it.effect("the disks are read every hour while the home doesn't watch disk low", () =>
     Effect.gen(function*() {
-      const { home } = yield* phoneOn({ answer: routes })
+      const { api, home } = yield* phoneOn({ answer: routes })
       const documents = yield* HomeDocuments
       yield* documents.put("alerts/settings", { diskLow: { enabled: false, belowPercent: 10 } })
       yield* home.servicesChanged(["radarr", "sonarr"])
       expect(home.watch(mountsWatchId("radarr"))?.everySeconds).toBe(3600)
+      // No threshold to draw.
+      const storage = yield* api.storage.storage({ query: { period: "7d" } })
+      expect(storage.disks.map((disk) => disk.lowBelowBytes)).toEqual([undefined, undefined])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Quai Home offline: 503, nothing partial", () =>
