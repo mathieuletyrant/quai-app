@@ -116,8 +116,8 @@ struct TrackersTile: View {
     /// At most this many rows: the others are counted under them.
     static let rows = 4
     /// What the curves and the changes are over: the last week, the Trackers screen for longer.
-    static let period = StoragePeriod.week
-    static let periodLabel = "7 days"
+    nonisolated static let period = StoragePeriod.week
+    nonisolated static let periodLabel = "7 days"
 
     var body: some View {
         Tile {
