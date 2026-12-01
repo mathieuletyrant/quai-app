@@ -274,6 +274,11 @@ torrents grabbed from it announce to it, and it keeps the account's ratio. Not e
 tracker: a public one has no account.
 _Avoid_: indexer (the entry in Prowlarr, Radarr or Sonarr that searches it), tracker account
 
+**Ratio readings**. Each **Tracker**'s ratio, with its upload and download when it gives them, read
+every hour and kept for good. Shown in the app's **Trackers** screen, opened from the Home's trackers
+tile.
+_Avoid_: ratio history (history is the *arr's)
+
 **Release day**. The day a title comes out: an episode airing, a movie out digitally or on disc (a
 cinema release doesn't count). What Today's releases and Upcoming's *coming* rows are made of.
 _Avoid_: "release" alone, airing, calendar entry
@@ -326,17 +331,12 @@ iPhone that wants its kind (Settings → To fix): by default a planned deletion 
 on its last day), an import blocked and a stuck removal. Tapping it opens To fix. Not an alert:
 nothing is broken, someone has a decision to make.
 
-**Fix** (`Fix`, `FixKind`). One entry on the To fix list: *import blocked*, *low ratio*, *no
-source*, *not monitored*, *planned deletion*, *ratio back*, *stuck removal*. Its buttons are its actions (`FixAction`).
+**Fix** (`Fix`, `FixKind`). One entry on the To fix list: *import blocked*, *no source*, *not
+monitored*, *planned deletion*, *stuck removal*. Its buttons are its actions (`FixAction`).
 _Avoid_: problem, issue
 
 **Import blocked**. A download Radarr or Sonarr won't import without someone: a manual
 interaction, or a pending import with a warning.
-
-**Low ratio**. A **Tracker** whose ratio, last read, is under the home's threshold for it.
-
-**Ratio back**. A **Tracker** whose indexer is disabled in Prowlarr while its ratio is back above
-the home's threshold for it, with a margin so it doesn't come and go.
 
 **No source**. A monitored title out for 2 hours, with no file, nothing in the queue and no grab.
 
