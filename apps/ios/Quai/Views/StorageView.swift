@@ -28,7 +28,7 @@ extension Components.Schemas.DiskReading {
     var date: Date { Date(timeIntervalSince1970: at / 1000) }
 }
 
-/// The stretch of time the Storage screen shows, as the segmented control names it.
+/// The stretch of time the Storage and Trackers screens show, as the segmented control names it.
 enum StoragePeriod: String, CaseIterable, Identifiable {
     case week = "7d", month = "30d", year = "1y", all
 
@@ -40,6 +40,16 @@ enum StoragePeriod: String, CaseIterable, Identifiable {
         case .month: "1M"
         case .year: "1Y"
         case .all: "All"
+        }
+    }
+
+    /// After a change over the period: "+0.18 this month".
+    var span: String {
+        switch self {
+        case .week: "this week"
+        case .month: "this month"
+        case .year: "this year"
+        case .all: "since the first reading"
         }
     }
 

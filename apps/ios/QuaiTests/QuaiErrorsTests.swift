@@ -65,7 +65,7 @@ struct QuaiErrorsTests {
 @MainActor
 struct TabReadTests {
     @Test func eachTabReadsWhatItShows() {
-        #expect(AppTab.home.reads == [.fixes, .homeTiles, .requests, .upcoming, .library, .services])
+        #expect(AppTab.home.reads == [.fixes, .homeTiles, .requests, .upcoming, .library, .services, .trackers])
         #expect(AppTab.library.reads == [.library])
         #expect(AppTab.activity.reads == [.journal])
         #expect(AppTab.settings.reads.isEmpty)

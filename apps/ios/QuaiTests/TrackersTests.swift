@@ -1,0 +1,85 @@
+import Foundation
+import Testing
+@testable import Quai
+
+struct TrackersTests {
+    private let english = Locale(identifier: "en_US")
+
+    private func tracker(_ json: String) throws -> TrackerRatio {
+        try JSONDecoder().decode(TrackerRatio.self, from: Data(json.utf8))
+    }
+
+    /// A tracker read at these ratios, an hour apart.
+    private func tracker(ratios: [Double], extra: String = "") throws -> TrackerRatio {
+        let readings = ratios.enumerated().map { #"{"at":\#(Double($0.offset) * 3_600_000),"ratio":\#($0.element)}"# }
+        return try tracker(#"{"tracker":"c411","name":"C411",\#(extra)"readings":[\#(readings.joined(separator: ","))]}"#)
+    }
+
+    @Test func theRatioHasTwoDecimals() {
+        #expect(Format.ratio(2.41, locale: english) == "2.41")
+        #expect(Format.ratio(2, locale: english) == "2.00")
+        #expect(Format.ratio(1.876, locale: english) == "1.88")
+    }
+
+    @Test func theChangeOverThePeriodUpDownOrNone() throws {
+        let up = try tracker(ratios: [2.23, 2.3, 2.41]).change(over: .month, locale: english)
+        #expect(up == RatioChange(text: "+0.18 this month", isUp: true))
+        let down = try tracker(ratios: [1.17, 1.12]).change(over: .week, locale: english)
+        #expect(down == RatioChange(text: "−0.05 this week", isUp: false))
+        // Too small to show in hundredths: no change.
+        let flat = try tracker(ratios: [1.5, 1.501]).change(over: .year, locale: english)
+        #expect(flat == RatioChange(text: "No change this year", isUp: false))
+        #expect(try tracker(ratios: [1, 2]).change(over: .all, locale: english)?.text == "+1.00 since the first reading")
+        // Under two readings, nothing to compare.
+        #expect(try tracker(ratios: [2.41]).change(over: .month) == nil)
+        #expect(try tracker(ratios: []).change(over: .month) == nil)
+    }
+
+    @Test func theTileSaysTheRatioNotReadOrNotYet() throws {
+        #expect(try tracker(ratios: [2.41], extra: #""ratio":2.41,"#).tileRatio == Format.ratio(2.41))
+        // Not read, but a ratio from before: the ratio.
+        #expect(try tracker(ratios: [], extra: #""ratio":1.87,"notRead":{"reason":"Key refused","since":0},"#).tileRatio == Format.ratio(1.87))
+        #expect(try tracker(ratios: [], extra: #""notRead":{"reason":"Key refused","since":0},"#).tileRatio == "Not read")
+        #expect(try tracker(ratios: []).tileRatio == "Not yet")
+    }
+
+    @Test func notReadSaysTheLastRatioWhenThereIsOneThenWhatToDo() throws {
+        let before = try tracker(ratios: [], extra: #""ratio":1.87,"readAt":0,"notRead":{"reason":"Key refused","since":1},"#)
+        #expect(before.notReadAdvice.hasPrefix("Last read "))
+        #expect(before.notReadAdvice.hasSuffix("(\(Format.ratio(1.87))). Set a new key in Quai Home's console, Trackers."))
+        let never = try tracker(ratios: [], extra: #""notRead":{"reason":"Key refused","since":1},"#)
+        #expect(never.notReadAdvice == "Set a new key in Quai Home's console, Trackers.")
+    }
+
+    @Test func theUploadAndDownloadWhatTheTrackerGives() throws {
+        let both = try tracker(ratios: [], extra: #""uploadedBytes":4.82e12,"downloadedBytes":2e12,"#)
+        #expect(both.transfer == "↑ \(Format.bytes(4.82e12)) uploaded  ↓ \(Format.bytes(2e12)) downloaded")
+        #expect(try tracker(ratios: [], extra: #""uploadedBytes":1e9,"#).transfer == "↑ \(Format.bytes(1e9)) uploaded")
+        #expect(try tracker(ratios: []).transfer == nil)
+    }
+
+    @Test func theChartHasRoomAroundTheCurveNeverBelowZero() throws {
+        let domain = try tracker(ratios: [2.2, 2.4]).chartDomain
+        #expect(domain.lowerBound < 2.2)
+        #expect(domain.upperBound > 2.4)
+        let flat = try tracker(ratios: [1, 1]).chartDomain
+        #expect(flat.upperBound > flat.lowerBound)
+        #expect(try tracker(ratios: [0.01, 0.02]).chartDomain.lowerBound == 0)
+    }
+
+    @Test func theLastReadingOfAnyTrackerAtATimeTodayOnADayBefore() throws {
+        let trackers = try [
+            tracker(ratios: [], extra: #""readAt":7200000,"#),
+            tracker(ratios: [], extra: #""readAt":3600000,"#),
+            tracker(ratios: []),
+        ]
+        #expect(trackers.lastRead == Date(timeIntervalSince1970: 7200))
+        #expect([TrackerRatio]().lastRead == nil)
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        // Noon UTC: a minute before is the same day, three days before is not.
+        let now = Date(timeIntervalSince1970: 1_800_014_400)
+        #expect(now.addingTimeInterval(-60).readingTime(now: now, calendar: utc).hasPrefix("at "))
+        #expect(now.addingTimeInterval(-3 * 24 * 3600).readingTime(now: now, calendar: utc).hasPrefix("on "))
+    }
+}

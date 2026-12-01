@@ -7,13 +7,21 @@ struct HomeTilesTests {
     }
 
     @Test func withoutPreferencesTheAppsOrderEveryTileShown() {
-        #expect(HomeLayout.standard.rows == [.single(.upcoming), .highlights, .single(.storage), .single(.services)])
+        #expect(HomeLayout.standard.rows == [.single(.upcoming), .highlights, .single(.storage), .single(.services), .single(.trackers)])
         #expect(HomeLayout.standard.hidden.isEmpty)
     }
 
     @Test func theIPhonesOrderThenTheTilesItDoesntListAndNamesItDoesntKnowSkipped() {
         let mine = layout(["storage", "aNewTile", "services", "storage"])
-        #expect(mine.rows == [.single(.storage), .single(.services), .single(.upcoming), .highlights])
+        #expect(mine.rows == [.single(.storage), .single(.services), .single(.upcoming), .highlights, .single(.trackers)])
+    }
+
+    @Test func trackersGoesLastForAnIPhoneThatOrderedItsTilesBefore() {
+        let mine = layout(["services", "upcoming", "recentlyAdded", "wanted", "storage"], hidden: ["storage"])
+        #expect(mine.rows == [.single(.services), .single(.upcoming), .highlights, .single(.storage), .single(.trackers)])
+        #expect(mine.shown(.single(.trackers)) == [.trackers])
+        #expect(HomeTile.trackers.title == "Trackers")
+        #expect(HomeLayout(rows: mine.rows, hidden: [.trackers]).preferences.hidden == ["trackers"])
     }
 
     @Test func recentlyAddedAndWantedShareTheRowWhereTheFirstOfThemIs() {
@@ -41,7 +49,7 @@ struct HomeTilesTests {
 
     @Test func theSettingsListsTheRowsShownThenTheHiddenTilesOneByOne() {
         let mine = layout([], hidden: ["wanted", "storage"])
-        #expect(mine.shownRows == [.single(.upcoming), .highlights, .single(.services)])
+        #expect(mine.shownRows == [.single(.upcoming), .highlights, .single(.services), .single(.trackers)])
         #expect(mine.hiddenTiles == [.wanted, .storage])
         // Hiding the pair hides both; showing one puts it back in its row.
         let both = HomeLayout.standard.hiding(.highlights)
@@ -53,14 +61,14 @@ struct HomeTilesTests {
     @Test func movingAShownRowLeavesTheHiddenRowsInTheirPlace() {
         // Upcoming hidden, first row: Services, third of what's shown, moved to the top.
         let mine = layout([], hidden: ["upcoming"]).moving(from: [2], to: 0)
-        #expect(mine.rows == [.single(.upcoming), .single(.services), .highlights, .single(.storage)])
+        #expect(mine.rows == [.single(.upcoming), .single(.services), .highlights, .single(.storage), .single(.trackers)])
         #expect(mine.shownRows.first == .single(.services))
     }
 
     @Test func toFixRequestsAndAlertsAreNoLongerTilesAndTheirOldNamesAreSkipped() {
         // An iPhone that ordered or hid them before they became the Home counts.
         let mine = layout(["alerts", "toFix", "storage", "requests"], hidden: ["toFix", "alerts", "wanted"])
-        #expect(mine.rows == [.single(.storage), .single(.upcoming), .highlights, .single(.services)])
+        #expect(mine.rows == [.single(.storage), .single(.upcoming), .highlights, .single(.services), .single(.trackers)])
         #expect(mine.hidden == [.wanted])
     }
 }

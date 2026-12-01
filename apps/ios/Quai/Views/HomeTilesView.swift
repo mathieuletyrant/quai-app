@@ -2,7 +2,7 @@ import SwiftUI
 
 /// One tile of the Home tab, by the name the iPhone's preferences keep (GLOSSARY: Home tiles).
 enum HomeTile: String, CaseIterable, Identifiable {
-    case upcoming, recentlyAdded, wanted, storage, services
+    case upcoming, recentlyAdded, wanted, storage, services, trackers
 
     var id: String { rawValue }
 
@@ -13,6 +13,7 @@ enum HomeTile: String, CaseIterable, Identifiable {
         case .wanted: "Wanted"
         case .storage: "Storage"
         case .services: "Services"
+        case .trackers: "Trackers"
         }
     }
 }

@@ -36,12 +36,13 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home")
     }
 
-    /// The Home scrolled to its end: the Recently added and Wanted tiles, over the disk.
+    /// The Home scrolled to its end: the Recently added and Wanted tiles, the disk, the services and the trackers.
     @Test func homeBottom() async throws {
         let connection = try await Self.pairedConnection()
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
-        try await Self.until("the Home's tiles and the library") {
+        try await Self.until("the Home's tiles, the library and the trackers") {
             connection.fixes != nil && connection.requests != nil && connection.upcoming != nil && connection.library != nil
+                && connection.trackersTile != nil
         }
         try await Self.settle()
         // Nothing to scroll when the Home fits the screen: the tiles are already in view.
@@ -74,6 +75,18 @@ struct AppScreenshots {
         try await Self.until("the disks over 30 days") { connection.storage != nil }
         try await Self.settle()
         Self.screenshot(window, "01-home-storage")
+    }
+
+    /// Trackers from the Home's trackers tile: the preview's month of ratios, one tracker not read.
+    @Test func trackers() async throws {
+        let connection = try await Self.pairedConnection()
+        let window = try Self.show(
+            NavigationStack { TrackersView() }.tint(.quaiAccent).preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.until("the ratios over 30 days") { connection.trackers != nil }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-trackers")
     }
 
     /// The Services screen behind the tile: each service's state, and its site a tap away.
