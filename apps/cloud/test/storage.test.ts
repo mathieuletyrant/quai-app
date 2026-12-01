@@ -423,7 +423,6 @@ describe("GET /api/storage", () => {
       yield* documents.put("alerts/settings", { diskLow: { enabled: false, belowPercent: 10 } })
       yield* home.servicesChanged(["radarr", "sonarr"])
       expect(home.watch(mountsWatchId("radarr"))?.everySeconds).toBe(3600)
-      // No threshold to draw.
       const storage = yield* api.storage.storage({ query: { period: "7d" } })
       expect(storage.disks.map((disk) => disk.lowBelowBytes)).toEqual([undefined, undefined])
     }).pipe(Effect.provide(TestApp)))
