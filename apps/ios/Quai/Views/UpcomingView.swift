@@ -72,6 +72,12 @@ struct UpcomingSchedule {
         }
 
         static func < (lhs: Period, rhs: Period) -> Bool { lhs.rank < rhs.rank }
+
+        /// Its rows sit under a month's name.
+        var isMonth: Bool {
+            if case .month = self { return true }
+            return false
+        }
     }
 
     init(now: Date = .now, timeZone identifier: String) {
@@ -117,15 +123,15 @@ struct UpcomingSchedule {
     }
 
     /// Today the time ("21:00"), else the day ("Thu Nov 26"), a range on one line ("Thu–Sun, Nov 26–29").
-    /// Under a month's name a range drops its weekdays ("Oct 28–31"): the row has little room left.
-    /// It follows "Sonarr · " in a row, so its own words are lowercase: "out today", "earliest 14:30".
-    func when(_ item: UpcomingItem) -> String {
+    /// Under a month's name a range can drop its weekdays (`weekdays: false`, "Oct 28–31"): the row has
+    /// little room left. It follows "Sonarr · " in a row, so its own words are lowercase: "out today", "earliest 14:30".
+    func when(_ item: UpcomingItem, weekdays: Bool = true) -> String {
         guard let at = item.at else { return "no date: by ratio" }
         let date = Date(timeIntervalSince1970: at)
         let earliest = item.earliest ? "earliest " : ""
         // A week of seed cleanups starting today still says its days.
         if let until = item.until.map(Date.init(timeIntervalSince1970:)), !calendar.isDate(date, inSameDayAs: until) {
-            return earliest + range(date, until, weekdays: !isMonth(period(item)))
+            return earliest + range(date, until, weekdays: weekdays)
         }
         if daysAhead(date) == 0 {
             if item.timed { return earliest + format("HH:mm", date) }
@@ -142,11 +148,6 @@ struct UpcomingSchedule {
         }
         let days = "\(format("MMM d", start))–\(format("d", end))"
         return weekdays ? "\(format("EEE", start))–\(format("EEE", end)), \(days)" : days
-    }
-
-    private func isMonth(_ period: Period) -> Bool {
-        if case .month = period { return true }
-        return false
     }
 
     private func format(_ pattern: String, _ date: Date) -> String {
@@ -242,16 +243,17 @@ struct UpcomingView: View {
             ForEach(schedule.periods(shown)) { group in
                 GroupedSection(header: group.title) {
                     ForEach(group.items) { item in
+                        let when = schedule.when(item, weekdays: !group.period.isMonth)
                         if item.opensFix {
-                            NavigationLink { FixesView() } label: { UpcomingRow(item: item, when: schedule.when(item)) }
+                            NavigationLink { FixesView() } label: { UpcomingRow(item: item, when: when) }
                                 .buttonStyle(.plain)
                                 .accessibilityHint("Opens To fix")
                         } else if let title = libraryItem(item) {
-                            Button { selected = title } label: { UpcomingRow(item: item, when: schedule.when(item)) }
+                            Button { selected = title } label: { UpcomingRow(item: item, when: when) }
                                 .buttonStyle(.plain)
                                 .accessibilityHint("Opens it in the Library")
                         } else {
-                            UpcomingRow(item: item, when: schedule.when(item), opens: false)
+                            UpcomingRow(item: item, when: when, opens: false)
                         }
                     }
                 }

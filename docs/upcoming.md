@@ -9,11 +9,13 @@ shows: acting on a row happens where it already can (To fix). No console page.
   shows the three soonest rows, whatever their day, and one line on what goes this week ("1 Reclaimerr
   deletion this week"). It is hidden when nothing is planned with a date.
 - Filters **All / Coming / Going**, then periods **Today**, **This week** (next 7 days), **This month**
-  (next 30 days), **Later**. Rolling from today, not calendar weeks or months.
+  (the rest of the calendar month), then one part per calendar month, named "December", with the year
+  when it isn't this year's ("October 2027"). This week rolls from today; months are calendar months.
 - A row: the service's name in small coloured capitals above the title (blue for what comes, orange for
   what goes), the title (cut when long, the episode always shown), the date. Today shows the time only; elsewhere the weekday and
-  date ("Wed Dec 16", a range "Thu–Sun, Nov 26–29", across months "Mon Nov 30 – Sun Dec 6"). The date line
-  never wraps. Nothing about the download's progress.
+  date ("Wed Dec 16", a range "Thu–Sun, Nov 26–29", across months "Mon Nov 30 – Sun Dec 6"). Under a
+  month's name a range drops its weekdays ("Oct 28–31", "Oct 28 – Nov 3"); the Home tile keeps them. The date
+  line never wraps. Nothing about the download's progress.
 - After the date, **· +74 GB** in green, only when the space really comes back at that row's moment (see
   Space back). Otherwise nothing.
 - A release opens its title, as the Library does. A deletion or a stuck removal opens To fix, where its
