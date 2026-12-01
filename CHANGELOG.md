@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.12.0](https://github.com/mathieuletyrant/quai-app/compare/v3.11.0...v3.12.0) (2026-12-01)
+
+
+### ✨ Features
+
+* Low ratio and Ratio back fixes, to disable a tracker's indexer and enable it again ([#227](https://github.com/mathieuletyrant/quai-app/issues/227)) ([3298491](https://github.com/mathieuletyrant/quai-app/commit/329849114ca68e25c2035a72aa41554f1ca00eac))
+
 ## [3.11.0](https://github.com/mathieuletyrant/quai-app/compare/v3.10.0...v3.11.0) (2026-12-01)
 
 
