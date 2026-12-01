@@ -18,12 +18,12 @@ struct RatioFixTests {
             ratio: #"{"tracker":"v3x","ratio":0.82,"threshold":1,"trackerWarning":0.7}"#
         )
         #expect(low.headline(locale: english) == "V3X's ratio is under 1.00")
-        #expect(low.detail(locale: english, timeZone: .gmt) == "0.82 now. V3X warns at 0.70. Disabled, Radarr and Sonarr stop downloading from it.")
+        #expect(low.detail(locale: english, timeZone: .gmt) == "0.82 now. V3X warns at 0.70. Once disabled, Radarr and Sonarr stop downloading from it.")
         #expect(low.isAboutTracker)
         // Without a warning of its own: no word of it.
         let plain = try fix(kind: "lowRatio", reason: "V3X's ratio is 0.82, under 0.90", ratio: #"{"tracker":"v3x","ratio":0.82,"threshold":0.9}"#)
         #expect(plain.headline(locale: english) == "V3X's ratio is under 0.90")
-        #expect(plain.detail(locale: english, timeZone: .gmt) == "0.82 now. Disabled, Radarr and Sonarr stop downloading from it.")
+        #expect(plain.detail(locale: english, timeZone: .gmt) == "0.82 now. Once disabled, Radarr and Sonarr stop downloading from it.")
     }
 
     @Test func ratioBackSaysTheRatioThenWhenQuaiDisabledIt() throws {

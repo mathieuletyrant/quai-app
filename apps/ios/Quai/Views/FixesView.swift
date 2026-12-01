@@ -82,7 +82,7 @@ extension Components.Schemas.Fix {
             if let warning = ratio.trackerWarning {
                 sentences.append("\(title) warns at \(Format.ratio(warning, locale: locale)).")
             }
-            sentences.append("Disabled, Radarr and Sonarr stop downloading from it.")
+            sentences.append("Once disabled, Radarr and Sonarr stop downloading from it.")
         } else {
             sentences.append("Over \(Format.ratio(ratio.threshold + 0.1, locale: locale)) again.")
             if let disabledAt = ratio.disabledAt {
