@@ -37,6 +37,20 @@ const SavedJson = Schema.fromJsonString(Saved)
 
 const noEndpoints: Endpoints = Object.fromEntries(allServices.map((service) => [service, null])) as unknown as Endpoints
 
+/**
+ * Writes a file of secrets whole, readable by Quai Home alone (0600): a temporary file renamed over
+ * it, so a crash never leaves half of it.
+ */
+export const writePrivateFile = (fs: FileSystem.FileSystem, path: string, text: string) => {
+  const temp = join(dirname(path), `.${randomBytes(6).toString("hex")}.tmp`)
+  return fs.makeDirectory(dirname(path), { recursive: true }).pipe(
+    Effect.andThen(fs.writeFileString(temp, text, { mode: 0o600 })),
+    Effect.andThen(fs.rename(temp, path)),
+    Effect.tapError(() => Effect.ignore(fs.remove(temp, { force: true }))),
+    Effect.mapError((cause) => new StoreError({ message: `could not write ${path}`, cause }))
+  )
+}
+
 /** A saved service as `ServiceAuth` uses it. qBittorrent may log in without a user name. */
 export const endpointOf = (service: HomeService, saved: SavedService): Endpoints[HomeService] =>
   saved.url === undefined
@@ -196,13 +210,7 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
           const text = yield* Schema.encodeEffect(SavedJson)(all).pipe(
             Effect.mapError(fail("could not encode the services"))
           )
-          const temp = join(dirname(path), `.${randomBytes(6).toString("hex")}.tmp`)
-          yield* fs.makeDirectory(dirname(path), { recursive: true }).pipe(
-            Effect.andThen(fs.writeFileString(temp, text, { mode: 0o600 })),
-            Effect.andThen(fs.rename(temp, path)),
-            Effect.tapError(() => Effect.ignore(fs.remove(temp, { force: true }))),
-            Effect.mapError(fail(`could not write ${path}`))
-          )
+          yield* writePrivateFile(fs, path, text)
         })
 
       const update = (service: HomeService, change: (all: Saved) => Saved) =>

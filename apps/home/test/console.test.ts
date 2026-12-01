@@ -6,6 +6,7 @@ import { Effect, FileSystem, Layer, Redacted } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http"
 import { TestClock } from "effect/testing"
 import { join } from "node:path"
+import { type CallAnswer, Calls } from "../src/Calls.ts"
 import { CloudSeen } from "../src/CloudSeen.ts"
 import { ConsoleAuth, sessionMs, sessionToken, validToken } from "../src/ConsoleAuth.ts"
 import { ConsoleRelayLive, HomeApiLive, OpenApiLive, openApiPath } from "../src/ConsoleServer.ts"
@@ -15,8 +16,8 @@ import { LocalHome, startingMessage } from "../src/LocalHome.ts"
 import { ServiceAuth } from "../src/ServiceAuth.ts"
 import { verdict } from "../src/ServiceCheck.ts"
 import { merged, mergedWeb, ServiceSettings } from "../src/ServiceSettings.ts"
-import { configLayer, NodeFileSystem, tempDir } from "./config.ts"
-import { fakeHttp } from "./fakeHttp.ts"
+import { configLayer, NodeFileSystem, tempDir, trackerAccountsLayer } from "./config.ts"
+import { fakeHttp, type Seen } from "./fakeHttp.ts"
 
 const secret = Buffer.from("home secret")
 const homeKey = Layer.succeed(HomeKey, {
@@ -43,8 +44,26 @@ const consoleServer = (options: {
   readonly domain?: (request: ConsoleRequest) => { status: number; body: string }
   /** What Quai Cloud said when it welcomed this home; without it, the link is down. */
   readonly welcomed?: HomeProtocol.Welcome
+  /** What Prowlarr answers its indexers; without it, Prowlarr doesn't answer. */
+  readonly indexers?: unknown
+  /** How the trackers' sites answer; without it, they can't be reached. */
+  readonly trackerSites?: Parameters<typeof fakeHttp>[0]
 }) => {
   const relayed: Array<ConsoleRequest> = []
+  const trackerRequests: Array<Seen> = []
+  const prowlarr = Layer.succeed(Calls, {
+    run: (call) =>
+      Effect.succeed<CallAnswer>(
+        call.service !== "prowlarr" || call.path !== "/api/v1/indexer"
+          ? { _tag: "Answered", status: 404, body: "" }
+          : options.indexers === undefined
+          ? { _tag: "Failed", reason: "unreachable" }
+          : { _tag: "Answered", status: 200, body: JSON.stringify(options.indexers) }
+      )
+  })
+  const trackers = trackerAccountsLayer(
+    fakeHttp(options.trackerSites ?? (() => ({ unreachable: true })), trackerRequests)
+  ).pipe(Layer.provide(prowlarr))
   const config = configLayer({
     radarr: null,
     sonarr: null,
@@ -106,11 +125,12 @@ const consoleServer = (options: {
     Layer.provideMerge(NodeHttpServer.layerTest),
     Layer.provide(ServiceAuth.layer.pipe(Layer.provide(radarr))),
     Layer.provideMerge(ConsoleAuth.layer),
+    Layer.provideMerge(trackers),
     Layer.provideMerge(files),
     Layer.provide([link, homeKey]),
     Layer.provideMerge(config)
   )
-  return { layer, relayed }
+  return { layer, relayed, trackerRequests }
 }
 
 const request = (
@@ -510,5 +530,73 @@ describe("what the console asks the domain for", () => {
     expect(isConsolePath("/console-api")).toBe(false)
     expect(isConsolePath("/console-api/../api/activities")).toBe(false)
     expect(isConsolePath("/home")).toBe(false)
+  })
+})
+
+describe("the Trackers page", () => {
+  const indexers = [
+    { name: "C411", definitionName: "c411", enable: true, privacy: "private" },
+    { name: "t411", definitionName: "t411", enable: true, privacy: "private" }
+  ]
+  const profile = { transfer: { uploaded: { total: 300 }, downloaded: { total: 200 } } }
+
+  it.effect("lists Prowlarr's private indexers, saves a key and says the ratio it reads with it", () => {
+    const { layer, trackerRequests } = consoleServer({
+      password: "pw",
+      indexers,
+      trackerSites: (incoming) =>
+        incoming.headers["authorization"] === "Bearer good" ? { json: profile } : { status: 403, json: {} }
+    })
+    return Effect.gen(function*() {
+      const cookie = yield* signIn("pw")
+      expect((yield* request("GET", "/home-api/trackers")).status).toBe(401)
+      expect((yield* request("GET", "/home-api/trackers", { cookie })).json).toEqual({
+        prowlarr: true,
+        trackers: [
+          expect.objectContaining({ name: "C411", tracker: "c411", followed: false }),
+          { name: "t411", enabled: true, followed: false }
+        ]
+      })
+      const refused = yield* request("PUT", "/home-api/trackers/c411", { cookie, body: { secret: "bad" } })
+      expect(refused.json).toEqual({ outcome: "refused", message: "Key refused (HTTP 403)" })
+      const saved = yield* request("PUT", "/home-api/trackers/c411", { cookie, body: { secret: "good" } })
+      expect(saved.json).toEqual({ outcome: "ok", message: "Ratio 1.50", ratio: 1.5 })
+      expect((yield* request("POST", "/home-api/trackers/c411/check", { cookie })).json).toMatchObject({
+        outcome: "ok"
+      })
+      const listed = (yield* request("GET", "/home-api/trackers", { cookie })).json
+      expect(listed.trackers[0]).toMatchObject({ tracker: "c411", followed: true })
+      // The key never comes back.
+      expect(JSON.stringify(listed)).not.toContain("good")
+      expect((yield* request("DELETE", "/home-api/trackers/c411", { cookie })).status).toBe(204)
+      expect((yield* request("GET", "/home-api/trackers", { cookie })).json.trackers[0].followed).toBe(false)
+      expect(trackerRequests.every((seen) => seen.url.origin === "https://c411.org")).toBe(true)
+    }).pipe(Effect.provide(layer))
+  })
+
+  it.effect("refuses a tracker Quai doesn't read, and an empty key", () => {
+    const { layer } = consoleServer({ password: "pw", indexers })
+    return Effect.gen(function*() {
+      const cookie = yield* signIn("pw")
+      const unknown = yield* request("PUT", "/home-api/trackers/t411", { cookie, body: { secret: "key" } })
+      expect(unknown.status).toBe(400)
+      expect(unknown.json).toMatchObject({ _tag: "InvalidTracker", message: "Quai doesn't read t411" })
+      const empty = yield* request("PUT", "/home-api/trackers/v3x", { cookie, body: { secret: " " } })
+      expect(empty.status).toBe(400)
+      expect((yield* request("DELETE", "/home-api/trackers/t411", { cookie })).status).toBe(400)
+      expect((yield* request("POST", "/home-api/trackers/t411/check", { cookie })).status).toBe(400)
+    }).pipe(Effect.provide(layer))
+  })
+
+  it.effect("says when Prowlarr's indexers can't be read", () => {
+    const { layer } = consoleServer({ password: "pw" })
+    return Effect.gen(function*() {
+      const cookie = yield* signIn("pw")
+      expect((yield* request("GET", "/home-api/trackers", { cookie })).json).toEqual({
+        prowlarr: true,
+        unread: "Prowlarr: unreachable",
+        trackers: []
+      })
+    }).pipe(Effect.provide(layer))
   })
 })

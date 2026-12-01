@@ -16,9 +16,10 @@ import { RequestsHandlers } from "./http/RequestsHandlers.ts"
 import { ServicesHandlers } from "./http/ServicesHandlers.ts"
 import { StorageHandlers } from "./http/StorageHandlers.ts"
 import { SystemHandlers } from "./http/SystemHandlers.ts"
+import { TrackersHandlers } from "./http/TrackersHandlers.ts"
 import { UpcomingHandlers } from "./http/UpcomingHandlers.ts"
 
-/** Every route of the contract, with its handlers. Needs the home link, the stores, the engine, the library, the storage, the To fix list, the requests, the journal and the public access. */
+/** Every route of the contract, with its handlers. Needs the home link, the stores, the engine, the library, the storage, the ratio readings, the To fix list, the requests, the journal and the public access. */
 export const ApiLive = HttpApiBuilder.layer(QuaiApi, { openapiPath: "/api/openapi.json" }).pipe(
   Layer.provide([
     SystemHandlers,
@@ -35,7 +36,8 @@ export const ApiLive = HttpApiBuilder.layer(QuaiApi, { openapiPath: "/api/openap
     JournalHandlers,
     AppJournalHandlers,
     AlertsHandlers,
-    ServicesHandlers
+    ServicesHandlers,
+    TrackersHandlers
   ]),
   Layer.provide([DeviceAuthLive, HomeRequiredLive])
 )

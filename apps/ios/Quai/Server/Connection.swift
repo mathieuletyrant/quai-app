@@ -44,6 +44,12 @@ final class Connection {
     /// The media disks over the Storage screen's period, once loaded.
     private(set) var storage: Components.Schemas.Storage?
     private(set) var storageError: String?
+    /// The trackers' ratios over the Trackers screen's period, once loaded.
+    private(set) var trackers: Components.Schemas.Trackers?
+    private(set) var trackersError: String?
+    /// The trackers followed, as the Home's Trackers tile reads them: their last ratio, not the screen's period.
+    private(set) var trackersTile: [Components.Schemas.TrackerRatio]?
+    private(set) var trackersTileError: String?
     /// The Home's tiles as this iPhone ordered and hid them; the app's order until its preferences are read.
     private(set) var homeLayout = HomeLayout.standard
     /// This iPhone's own flows, as last read; nil until read once.
@@ -195,6 +201,10 @@ final class Connection {
         upcomingError = nil
         storage = nil
         storageError = nil
+        trackers = nil
+        trackersError = nil
+        trackersTile = nil
+        trackersTileError = nil
         services = nil
         servicesError = nil
         alerts = nil
@@ -365,6 +375,7 @@ final class Connection {
         case .library: await loadLibrary()
         case .journal: await loadJournal()
         case .services: await loadServices()
+        case .trackers: await loadTrackersTile()
         }
     }
 
@@ -479,6 +490,18 @@ final class Connection {
     /// The disks over a period, without touching what the Storage screen shows (its All marks).
     func storage(_ period: StoragePeriod) async throws -> Components.Schemas.Storage {
         try await reading { try await $0.getStorage(query: .init(period: period.api)).ok.body.json }
+    }
+
+    // MARK: Trackers
+
+    /// The Trackers screen's ratios over a period: shown until the next period's answer replaces them.
+    func loadTrackers(_ period: StoragePeriod) async {
+        await read(\.trackers, failure: \.trackersError) { try await $0.getTrackers(query: .init(period: period.api)).ok.body.json }
+    }
+
+    /// The Home's tile: the last ratios, over the shortest period (the tile draws no readings).
+    func loadTrackersTile() async {
+        await read(\.trackersTile, failure: \.trackersTileError) { try await $0.getTrackers(query: .init(period: StoragePeriod.week.api)).ok.body.json.trackers }
     }
 
     // MARK: Services
@@ -798,14 +821,14 @@ extension Data {
 
 /// What a tab shows, read each time it opens.
 enum TabRead: Equatable {
-    case fixes, homeTiles, requests, upcoming, library, journal, services
+    case fixes, homeTiles, requests, upcoming, library, journal, services, trackers
 }
 
 extension AppTab {
     /// Run together; Settings and Search read on demand.
     var reads: [TabRead] {
         switch self {
-        case .home: [.fixes, .homeTiles, .requests, .upcoming, .library, .services]
+        case .home: [.fixes, .homeTiles, .requests, .upcoming, .library, .services, .trackers]
         case .library: [.library]
         case .activity: [.journal]
         case .settings, .search: []

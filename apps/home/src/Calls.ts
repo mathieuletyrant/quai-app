@@ -1,7 +1,7 @@
 import { journalSourceNames, type Service } from "@quai/api"
 import type { CallRequest } from "@quai/domain/home/HomeLink.ts"
-import { type Cause, Context, Effect, Layer } from "effect"
-import { type HttpClientError, HttpClientRequest } from "effect/http"
+import { type Cause, Context, Effect, Layer, Option } from "effect"
+import { type HttpClientError, HttpClientRequest, type HttpClientResponse } from "effect/http"
 import type { ServiceError } from "./Errors.ts"
 import { Journal } from "./Journal.ts"
 import { ServiceAuth } from "./ServiceAuth.ts"
@@ -16,6 +16,19 @@ export type CallAnswer =
  * lists: Radarr's `/api/v3/movie` runs to a few kilobytes per title.
  */
 export const maxBodyBytes = 16_000_000
+
+/**
+ * A response's body, or None when it is larger than `maxBodyBytes`: the length it declares is
+ * checked before anything is read, so a huge answer is never held in memory.
+ */
+export const boundedBody = (response: HttpClientResponse.HttpClientResponse) => {
+  const length = Number(response.headers["content-length"])
+  if (length > maxBodyBytes) return Effect.succeed(Option.none<string>())
+  return Effect.map(
+    response.text,
+    (body) => Buffer.byteLength(body) > maxBodyBytes ? Option.none<string>() : Option.some(body)
+  )
+}
 
 /** Quai Home waits this long for a service, unless the call says otherwise. */
 export const defaultCallTimeoutMs = 10_000
@@ -73,17 +86,15 @@ export class Calls extends Context.Service<Calls, {
 
       /** A call's answer, or why there's none: a too-large body is a `Failed`; what didn't answer fails. */
       const exchange = (call: CallRequest) =>
-        Effect.flatMap(auth.execute(call.service, requestOf(call)), (response) => {
-          const length = Number(response.headers["content-length"])
-          if (length > maxBodyBytes) return Effect.succeed(failed("too large"))
-          return Effect.map(
-            response.text,
-            (body): CallAnswer =>
-              Buffer.byteLength(body) > maxBodyBytes
-                ? failed("too large")
-                : { _tag: "Answered", status: response.status, body }
-          )
-        })
+        Effect.flatMap(
+          auth.execute(call.service, requestOf(call)),
+          (response) =>
+            Effect.map(boundedBody(response), (body): CallAnswer =>
+              Option.match(body, {
+                onNone: () => failed("too large"),
+                onSome: (text) => ({ _tag: "Answered", status: response.status, body: text })
+              }))
+        )
 
       /** The service didn't answer (unreachable, a login refused, too slow): the journal hears it once, the caller each time. */
       const notAnswered =

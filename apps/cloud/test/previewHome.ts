@@ -200,3 +200,48 @@ export const indexerFailing = (home: FakeHome, now: number) =>
       disabledTill: new Date(now + 6 * 3600_000).toISOString()
     }])
   })
+
+/** The trackers the preview follows, and how their sites answer: The Old School refuses its key. */
+export const previewTrackers = ["c411", "v3x", "theoldschool"] as const
+
+export const previewTrackerAnswer = (tracker: string) =>
+  tracker === "c411"
+    ? { json: { transfer: { uploaded: { total: 4.82e12 }, downloaded: { total: 2e12 } } } }
+    : tracker === "v3x"
+    ? { json: { ratio: 1.12, uploaded: 958876345958, downloaded: 856139594606, globalFreeleech: false } }
+    : { status: 403, json: {} }
+
+/**
+ * Their ratio readings: 40 days, hourly. C411 climbing to 2.41, V3X slipping to 1.12, The Old School
+ * not read for 3 days (its key refused), at 1.87 before.
+ */
+export const trackersHistory = (now: number) => {
+  const hour = 3600_000
+  const last = now - (now % hour)
+  const span = 40 * 24 * hour
+  const curves: Record<(typeof previewTrackers)[number], { from: number; to: number; until: number }> = {
+    c411: { from: 2.12, to: 2.41, until: last },
+    v3x: { from: 1.17, to: 1.12, until: last },
+    theoldschool: { from: 1.79, to: 1.87, until: last - 3 * 24 * hour }
+  }
+  return previewTrackers.flatMap((tracker) => {
+    const { from, to, until } = curves[tracker]
+    const byMonth = new Map<string, Array<[number, number]>>()
+    for (let at = last - span; at <= until; at += hour) {
+      const share = (at - (last - span)) / span
+      // A slow drift with a small daily wave, rounded as a tracker shows it.
+      const ratio = Math.round((from + (to - from) * share + 0.01 * Math.sin(at / (24 * hour))) * 100) / 100
+      const month = new Date(at).toISOString().slice(0, 7)
+      byMonth.set(month, [...(byMonth.get(month) ?? []), [at, ratio]])
+    }
+    const status = tracker === "theoldschool"
+      ? { triedAt: last, readAt: until, ratio: to, notRead: { reason: "Key refused (HTTP 403)", since: until + hour } }
+      : tracker === "c411"
+      ? { triedAt: last, readAt: last, ratio: to, uploadedBytes: 4.82e12, downloadedBytes: 2e12 }
+      : { triedAt: last, readAt: last, ratio: to, uploadedBytes: 958876345958, downloadedBytes: 856139594606 }
+    return [
+      [`trackers/status/${tracker}`, status] as const,
+      ...[...byMonth].map(([month, list]) => [`trackers/readings/${tracker}/${month}`, { readings: list }] as const)
+    ]
+  })
+}

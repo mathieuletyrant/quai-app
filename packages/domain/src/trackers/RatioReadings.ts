@@ -1,0 +1,229 @@
+import {
+  HomeOffline,
+  type JournalNote,
+  type RatioReading,
+  type StoragePeriod,
+  type TrackerId,
+  type TrackerRatio,
+  type Trackers
+} from "@quai/api"
+import { Clock, Context, Effect, Layer, Option, Schedule, Schema, Semaphore } from "effect"
+import { HomeDocuments, HomeLink, offlineMessage, toOffline } from "../home/HomeLink.ts"
+import { HomeReads } from "../home/HomeReads.ts"
+import { HomeTime } from "../home/HomeTime.ts"
+import { indexerReads } from "../integrations/indexerAlert.ts"
+import { Journal } from "../journal/Journal.ts"
+import { hourMs, monthOf, periodStart, resolution } from "../storage/DiskReadings.ts"
+import { inPriorityOrder, trackerAdapters } from "./All.ts"
+import { type TrackerAdapter, type TrackerRead, trackerRead } from "./TrackerAdapter.ts"
+
+// Documents: `trackers/status/<id>` (the last read and what it gave), `trackers/readings/<id>/<yyyy-mm>`
+// (a month of hourly ratios). A month is a few KB.
+
+const statusKey = (id: TrackerId) => `trackers/status/${id}`
+const readingsPrefix = (id: TrackerId) => `trackers/readings/${id}/`
+const readingsKey = (id: TrackerId, at: number) => `${readingsPrefix(id)}${monthOf(at)}`
+
+const NotRead = Schema.Struct({ reason: Schema.String, since: Schema.Finite })
+
+/** What Quai knows of a tracker's account: when it last tried, its last reading, and a read failing. */
+const TrackerStatus = Schema.Struct({
+  triedAt: Schema.Finite,
+  readAt: Schema.optionalKey(Schema.Finite),
+  ratio: Schema.optionalKey(Schema.Finite),
+  uploadedBytes: Schema.optionalKey(Schema.Finite),
+  downloadedBytes: Schema.optionalKey(Schema.Finite),
+  freeleech: Schema.optionalKey(Schema.Boolean),
+  notRead: Schema.optionalKey(NotRead)
+})
+export type TrackerStatus = typeof TrackerStatus.Type
+
+/** `[epoch milliseconds, ratio]`: a pair, so a year of readings stays small. */
+const Month = Schema.Struct({ readings: Schema.Array(Schema.Tuple([Schema.Finite, Schema.Finite])) })
+type Month = typeof Month.Type
+
+const decodeStatus = Schema.decodeUnknownOption(TrackerStatus)
+const decodeMonth = Schema.decodeUnknownOption(Month)
+
+/** A tracker is read once an hour: never read, or tried an hour ago or more. */
+export const isDue = (status: TrackerStatus | undefined, now: number) =>
+  status === undefined || now - status.triedAt >= hourMs
+
+/** A month with this ratio: none twice in the same hour, the first of the hour kept. */
+export const withRatio = (month: Month, at: number, ratio: number): Month | null => {
+  const last = month.readings.at(-1)
+  if (last !== undefined && Math.floor(last[0] / hourMs) >= Math.floor(at / hourMs)) return null
+  return { readings: [...month.readings, [at, ratio]] }
+}
+
+/** The status after a read: the new reading, or the failure kept since its first time, the last reading kept. */
+export const statusAfter = (before: TrackerStatus | undefined, read: TrackerRead, at: number): TrackerStatus => {
+  if (read._tag === "Read") {
+    const { account } = read
+    return {
+      triedAt: at,
+      readAt: at,
+      ratio: account.ratio,
+      ...(account.uploadedBytes === undefined ? {} : { uploadedBytes: account.uploadedBytes }),
+      ...(account.downloadedBytes === undefined ? {} : { downloadedBytes: account.downloadedBytes }),
+      ...(account.freeleech === undefined ? {} : { freeleech: account.freeleech })
+    }
+  }
+  const { notRead: _notRead, ...lastReading } = before ?? { triedAt: at }
+  return { ...lastReading, triedAt: at, notRead: { reason: read.reason, since: before?.notRead?.since ?? at } }
+}
+
+/** The journal's line when a read starts failing, or reads again: nothing while it stays as it was. */
+export const readNote = (
+  adapter: TrackerAdapter,
+  before: TrackerStatus | undefined,
+  read: TrackerRead
+): JournalNote | undefined => {
+  if (read._tag === "NotRead") {
+    return before?.notRead === undefined
+      ? {
+        level: "warn",
+        source: "home",
+        kind: "tracker.unread",
+        text: `${adapter.name}'s ratio can't be read: ${read.reason}`
+      }
+      : undefined
+  }
+  return before?.notRead === undefined
+    ? undefined
+    : { level: "info", source: "home", kind: "tracker.read", text: `${adapter.name}'s ratio is read again` }
+}
+
+/** A followed tracker as the app shows it over the period. */
+export const trackerRatio = (
+  adapter: TrackerAdapter,
+  status: TrackerStatus | undefined,
+  readings: ReadonlyArray<RatioReading>
+): TrackerRatio => ({
+  tracker: adapter.id,
+  name: adapter.name,
+  ...(status?.ratio === undefined ? {} : { ratio: status.ratio }),
+  ...(status?.uploadedBytes === undefined ? {} : { uploadedBytes: status.uploadedBytes }),
+  ...(status?.downloadedBytes === undefined ? {} : { downloadedBytes: status.downloadedBytes }),
+  ...(status?.readAt === undefined ? {} : { readAt: status.readAt }),
+  ...(status?.freeleech === undefined ? {} : { freeleech: status.freeleech }),
+  ...(status?.notRead === undefined ? {} : { notRead: status.notRead }),
+  readings
+})
+
+/** The trackers followed, as adapters, in `trackerAdapters`' order: one without an adapter any more is left out. */
+export const followedAdapters = (followed: ReadonlyArray<TrackerId>): ReadonlyArray<TrackerAdapter> =>
+  trackerAdapters.filter((adapter) => followed.includes(adapter.id))
+
+/**
+ * The ratio readings (GLOSSARY): each followed tracker's account read every hour through Quai Home,
+ * kept for good as home documents, for the app's Trackers tile and screen. A read that fails is
+ * kept as such (the screen says why) and journaled once; reading never fails.
+ */
+export class RatioReadings extends Context.Service<RatioReadings, {
+  /** Reads each followed tracker due (an hour since it was tried). Never fails: offline, next time. */
+  readonly check: Effect.Effect<void>
+  readonly read: (period: StoragePeriod) => Effect.Effect<Trackers, HomeOffline>
+}>()("quai/RatioReadings") {
+  static readonly make = Effect.gen(function*() {
+    const link = yield* HomeLink
+    const reads = yield* HomeReads
+    const store = yield* HomeDocuments
+    const journal = yield* Journal
+    const time = yield* HomeTime
+    const lock = yield* Semaphore.make(1)
+
+    const followed = Effect.map(
+      link.home,
+      (home) => Option.match(home, { onNone: () => undefined, onSome: (linked) => linked.trackers ?? [] })
+    )
+    const statusOf = (id: TrackerId) =>
+      Effect.map(store.get(statusKey(id)), (value) => Option.getOrUndefined(Option.flatMap(value, decodeStatus)))
+
+    /** Quai Home's answer, or why it couldn't get one; offline stays a failure, to try next time. */
+    const readAccount = (adapter: TrackerAdapter) =>
+      link.readTracker(adapter.id).pipe(
+        Effect.map(({ body, status }) => trackerRead(adapter, status, body)),
+        Effect.catchIf(
+          (error) => error.reason !== "offline",
+          (error): Effect.Effect<TrackerRead> =>
+            Effect.succeed({ _tag: "NotRead", reason: `Unreachable: ${error.message}`, refused: false })
+        )
+      )
+
+    const keep = (adapter: TrackerAdapter, read: TrackerRead, at: number) =>
+      Effect.gen(function*() {
+        if (read._tag !== "Read") return
+        const key = readingsKey(adapter.id, at)
+        const month = Option.getOrElse(Option.flatMap(yield* store.get(key), decodeMonth), () => ({ readings: [] }))
+        const next = withRatio(month, at, read.account.ratio)
+        if (next !== null) yield* store.put(key, next)
+      })
+
+    const readOne = (adapter: TrackerAdapter, now: number) =>
+      Effect.gen(function*() {
+        const before = yield* statusOf(adapter.id)
+        if (!isDue(before, now)) return
+        const read = yield* readAccount(adapter)
+        yield* keep(adapter, read, now)
+        yield* store.put(statusKey(adapter.id), statusAfter(before, read, now))
+        const note = readNote(adapter, before, read)
+        if (note !== undefined) yield* journal.log(note)
+      })
+
+    const check = Semaphore.withPermits(lock, 1)(Effect.gen(function*() {
+      const ids = yield* followed
+      if (ids === undefined) return
+      const now = yield* Clock.currentTimeMillis
+      yield* Effect.forEach(followedAdapters(ids), (adapter) => readOne(adapter, now), { discard: true })
+    })).pipe(
+      Effect.catch((error) => Effect.logDebug(`ratios not read: ${error.message}`))
+    )
+
+    const readingsOf = (id: TrackerId, from: number) =>
+      Effect.map(
+        store.list(readingsPrefix(id)),
+        (documents) =>
+          documents.flatMap((document) => Option.toArray(decodeMonth(document.value)))
+            .flatMap((month) => month.readings)
+            .filter(([at]) => at >= from)
+            .map(([at, ratio]): RatioReading => ({ at, ratio }))
+      )
+
+    /** Prowlarr's indexers, for their order; none when Prowlarr isn't reached or didn't answer. */
+    const prowlarrIndexers = Effect.map(
+      reads.all({ prowlarr: indexerReads.prowlarr }),
+      ({ values }) => Option.getOrElse(values.prowlarr, () => [])
+    )
+
+    const read = (period: StoragePeriod) =>
+      Effect.gen(function*() {
+        const ids = yield* followed
+        if (ids === undefined) return yield* Effect.fail(new HomeOffline({ message: offlineMessage }))
+        const ordered = inPriorityOrder(followedAdapters(ids), yield* prowlarrIndexers)
+        const from = periodStart(period, yield* Clock.currentTimeMillis)
+        const timeZone = yield* time.zone
+        const shown = yield* Effect.forEach(ordered, (adapter) =>
+          Effect.gen(function*() {
+            const readings = yield* readingsOf(adapter.id, from)
+            return trackerRatio(adapter, yield* statusOf(adapter.id), resolution(readings, period, timeZone))
+          }))
+        return { period, trackers: shown }
+      }).pipe(Effect.catchTag("HomeError", (error) => Effect.fail(toOffline(error))))
+
+    return { check, read }
+  })
+
+  /** Without its own loop: tests call `check` themselves. */
+  static readonly layerWithoutLoop = Layer.effect(RatioReadings, RatioReadings.make)
+
+  /** Checked every 5 minutes; each tracker is read once an hour, and soon after it is followed. */
+  static readonly layer = Layer.effectDiscard(
+    Effect.flatMap(Effect.service(RatioReadings), (readings) =>
+      readings.check.pipe(
+        Effect.catchCause((cause) => Effect.logError("ratios not read", cause)),
+        Effect.repeat(Schedule.spaced("5 minutes")),
+        Effect.forkScoped
+      ))
+  ).pipe(Layer.provideMerge(RatioReadings.layerWithoutLoop))
+}

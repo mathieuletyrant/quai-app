@@ -713,6 +713,11 @@ enum Format {
         Int64(bytes).formatted(.byteCount(style: .file))
     }
 
+    /// "2.41": a tracker's ratio, always two decimals.
+    static func ratio(_ ratio: Double, locale: Locale = .current) -> String {
+        ratio.formatted(.number.precision(.fractionLength(2)).locale(locale))
+    }
+
     /// "≈ 2 min", "≈ 1 hr 5 min"; under a minute: "< 1 min".
     static func remaining(_ seconds: Double) -> String {
         guard seconds >= 60 else { return "< 1 min" }

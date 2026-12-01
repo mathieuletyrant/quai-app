@@ -1,0 +1,42 @@
+{
+  "id": 0,
+  "role": "…",
+  "createdAt": "…",
+  "lastLoginAt": "…",
+  "lastVisitDay": "…",
+  "downloadedReal": 147320882987,
+  "pointsPerHour": 58,
+  "seedTimeSeconds": 178315164,
+  "level": 24,
+  "xp": 97081,
+  "nextLevelXp": 100128,
+  "prestige": 0,
+  "hitAndRunMax": 3,
+  "hitAndRunExempt": false,
+  "ratioFloor": {
+    "floor": 0.5,
+    "warnAt": 0.7,
+    "level": "…"
+  },
+  "warnings": 0,
+  "username": "…",
+  "uploaded": 413521788502,
+  "downloaded": 137738031944,
+  "ratio": 3.002,
+  "buffer": 275783756558,
+  "bonusPoints": 11411,
+  "freeleechTokens": 0,
+  "invitesLeft": 0,
+  "seeding": 77,
+  "leeching": 0,
+  "hitAndRun": 0,
+  "freeleech": false,
+  "freeleechUntil": null,
+  "globalFreeleech": false,
+  "globalFreeleechUntil": null,
+  "releaseFreeleech": [],
+  "appearance": {
+    "theme": "…",
+    "accent": "…"
+  }
+}

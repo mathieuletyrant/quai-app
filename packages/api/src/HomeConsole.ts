@@ -9,6 +9,7 @@ import {
   HttpApiSecurity
 } from "effect/http-api"
 import { HomeService } from "./Home.ts"
+import { TrackerId } from "./Trackers.ts"
 
 /**
  * The routes Quai Home serves its console itself (`/home-api`): the sign-in, where the home stands
@@ -204,7 +205,77 @@ export class ServicesGroup extends HttpApiGroup.make("services")
   .prefix("/home-api")
 {}
 
+/** What reading a tracker's ratio with the account's key gave. */
+export const TrackerCheck = Schema.Struct({
+  outcome: Schema.Literals(["ok", "refused", "unreachable", "failed"]),
+  /** In words: "Ratio 2.41", "C411 refused the key (HTTP 403)". */
+  message: Schema.String,
+  ratio: Schema.optionalKey(Schema.Finite)
+}).annotate({ identifier: "TrackerCheck" })
+export type TrackerCheck = typeof TrackerCheck.Type
+
+/**
+ * A private indexer of Prowlarr as the Trackers page shows it: the tracker it is when Quai can read
+ * it, and whether the account's key is set. A tracker followed whose indexer left Prowlarr is still
+ * there, to stop following it.
+ */
+export const TrackerSetup = Schema.Struct({
+  /** As Prowlarr names its indexer: "The Old School (API)"; the tracker's own name when it left Prowlarr. */
+  name: Schema.String,
+  /** Absent: Quai can't read this tracker yet. */
+  tracker: Schema.optionalKey(TrackerId),
+  /** Its indexer is enabled in Prowlarr; absent when it isn't in Prowlarr any more. */
+  enabled: Schema.optionalKey(Schema.Boolean),
+  /** The account's key is set: Quai reads its ratio. */
+  followed: Schema.Boolean,
+  /** Where the user finds the key. */
+  keyHint: Schema.optionalKey(Schema.String)
+}).annotate({ identifier: "TrackerSetup" })
+export type TrackerSetup = typeof TrackerSetup.Type
+
+export const TrackerSetups = Schema.Struct({
+  /** Whether Quai Home reaches Prowlarr: the list comes from its private indexers. */
+  prowlarr: Schema.Boolean,
+  /** Prowlarr is set but its indexers couldn't be read: why. The trackers followed still show. */
+  unread: Schema.optionalKey(Schema.String),
+  trackers: Schema.Array(TrackerSetup)
+}).annotate({ identifier: "TrackerSetups" })
+export type TrackerSetups = typeof TrackerSetups.Type
+
+/** The account's key, from the Trackers page. Never read back: only replaced. */
+export const TrackerInput = Schema.Struct({
+  secret: Schema.String
+}).annotate({ identifier: "TrackerInput" })
+export type TrackerInput = typeof TrackerInput.Type
+
+export class InvalidTracker extends Schema.TaggedError<InvalidTracker>()("InvalidTracker", {
+  message: Schema.String
+}, { httpApiStatus: 400 }) {}
+
+/** The trackers whose ratio Quai reads, with the account's key on each: kept by Quai Home, never sent on. */
+export class TrackersSetupGroup extends HttpApiGroup.make("trackers")
+  .add(HttpApiEndpoint.get("list", "/trackers", { success: TrackerSetups }))
+  .add(HttpApiEndpoint.put("save", "/trackers/:tracker", {
+    params: { tracker: TrackerId },
+    payload: TrackerInput,
+    success: TrackerCheck,
+    error: InvalidTracker
+  }))
+  .add(HttpApiEndpoint.delete("remove", "/trackers/:tracker", {
+    params: { tracker: TrackerId },
+    success: HttpApiSchema.NoContent,
+    error: InvalidTracker
+  }))
+  .add(HttpApiEndpoint.post("check", "/trackers/:tracker/check", {
+    params: { tracker: TrackerId },
+    success: TrackerCheck,
+    error: InvalidTracker
+  }))
+  .middleware(ConsoleSession)
+  .prefix("/home-api")
+{}
+
 /** What Quai Home serves its console, next to the relayed `/console-api`. */
 export class HomeConsoleApi
-  extends HttpApi.make("quai-home").add(SessionGroup).add(HomeStatusGroup).add(ServicesGroup)
+  extends HttpApi.make("quai-home").add(SessionGroup).add(HomeStatusGroup).add(ServicesGroup).add(TrackersSetupGroup)
 {}

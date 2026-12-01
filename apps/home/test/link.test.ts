@@ -14,7 +14,7 @@ import { Link, notLinkedMessage, pushTimeoutMs, unreachableAfterMs } from "../sr
 import { LocalHome, startingMessage } from "../src/LocalHome.ts"
 import { ServiceSettings } from "../src/ServiceSettings.ts"
 import { Watches } from "../src/Watches.ts"
-import { configLayer, journalLayer, NodeFileSystem, tempDir } from "./config.ts"
+import { configLayer, journalLayer, NodeFileSystem, tempDir, trackerAccountsLayer } from "./config.ts"
 import { close, cloud, type Connection, fakeSocket, noConnection, nothingSent, settle, welcomeOf } from "./fakeCloud.ts"
 
 /** Answers every call with a 200 echoing its path. */
@@ -49,7 +49,13 @@ const withLink = <A, E>(
           Layer.succeed(Socket.Socket, fake.socket)
         ]),
         Layer.provideMerge(LocalHome.layer),
-        Layer.provide([configLayer({ sonarr: null }), Watches.layer.pipe(Layer.provideMerge(echoCalls))]),
+        Layer.provide([
+          configLayer({ sonarr: null }),
+          Watches.layer.pipe(
+            Layer.provideMerge(trackerAccountsLayer()),
+            Layer.provideMerge(echoCalls)
+          )
+        ]),
         Layer.provideMerge(home),
         Layer.provideMerge(saved)
       ))

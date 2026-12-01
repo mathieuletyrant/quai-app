@@ -19,6 +19,7 @@ import { RequestsHandlers } from "@quai/domain/http/RequestsHandlers.ts"
 import { ServicesHandlers } from "@quai/domain/http/ServicesHandlers.ts"
 import { StorageHandlers } from "@quai/domain/http/StorageHandlers.ts"
 import { SystemHandlers } from "@quai/domain/http/SystemHandlers.ts"
+import { TrackersHandlers } from "@quai/domain/http/TrackersHandlers.ts"
 import { UpcomingHandlers } from "@quai/domain/http/UpcomingHandlers.ts"
 import { IntegrationsLive } from "@quai/domain/integrations/All.ts"
 import { Seerr } from "@quai/domain/integrations/seerr.ts"
@@ -28,6 +29,7 @@ import { Apns, type ApnsError, type ApnsRequest } from "@quai/domain/push/Apns.t
 import { Requests } from "@quai/domain/requests/Requests.ts"
 import { Services } from "@quai/domain/services/Services.ts"
 import { Storage } from "@quai/domain/storage/Storage.ts"
+import { RatioReadings } from "@quai/domain/trackers/RatioReadings.ts"
 import { Upcoming } from "@quai/domain/upcoming/Upcoming.ts"
 import { ServerInfo } from "@quai/domain/Version.ts"
 import { Effect, Layer, Option } from "effect"
@@ -56,9 +58,12 @@ export const testAppWith = <E>(
     JournalHandlers,
     AppJournalHandlers,
     AlertsHandlers,
-    ServicesHandlers
+    ServicesHandlers,
+    TrackersHandlers
   ).pipe(
-    Layer.provideMerge(Layer.mergeAll(DeviceAuthLive, HomeRequiredLive, FixNotices.layerWithoutLoop)),
+    Layer.provideMerge(
+      Layer.mergeAll(DeviceAuthLive, HomeRequiredLive, FixNotices.layerWithoutLoop, RatioReadings.layerWithoutLoop)
+    ),
     Layer.provideMerge(
       Layer.mergeAll(
         TestRunner.layer,

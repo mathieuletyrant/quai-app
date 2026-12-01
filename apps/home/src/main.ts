@@ -17,6 +17,7 @@ import { Link } from "./Link.ts"
 import { LocalHome } from "./LocalHome.ts"
 import { ServiceAuth } from "./ServiceAuth.ts"
 import { ServiceSettings } from "./ServiceSettings.ts"
+import { TrackerAccounts } from "./TrackerAccounts.ts"
 import { Watches } from "./Watches.ts"
 import { WebhooksLive } from "./Webhooks.ts"
 
@@ -51,6 +52,7 @@ const Home = Layer.mergeAll(HomeKey.layer, HomeStore.layer, Journal.layer, Servi
 // The home, answered in place: what the domain reads, calls and keeps.
 const Services = LocalHome.layer.pipe(
   Layer.provideMerge(Watches.layer),
+  Layer.provideMerge(TrackerAccounts.layer.pipe(Layer.provide(NodeFileSystem.layer))),
   Layer.provideMerge(Calls.layer),
   Layer.provideMerge(ServiceAuth.layer),
   Layer.provide(NodeHttpClient.layerUndici),

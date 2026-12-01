@@ -15,7 +15,7 @@ import { HomeDocuments, toOffline } from "../home/HomeLink.ts"
 import { HomeTime } from "../home/HomeTime.ts"
 import type { MediaDisk } from "./MediaDisks.ts"
 
-const hourMs = 3600_000
+export const hourMs = 3600_000
 const dayMs = 24 * hourMs
 
 /** How far back each period reaches; All has no start. */
@@ -41,7 +41,7 @@ export const isDaily = (period: StoragePeriod) => period === "1y" || period === 
 const disksPrefix = "storage/disks/"
 const diskKey = (id: string) => `${disksPrefix}${id}`
 const readingsPrefix = (id: string) => `storage/readings/${id}/`
-const monthOf = (at: number) => new Date(at).toISOString().slice(0, 7)
+export const monthOf = (at: number) => new Date(at).toISOString().slice(0, 7)
 const readingsKey = (id: string, at: number) => `${readingsPrefix(id)}${monthOf(at)}`
 const marksPrefix = "storage/marks/"
 const marksKey = (at: number) => `${marksPrefix}${monthOf(at)}`
@@ -86,14 +86,14 @@ export const withReading = (month: Month, at: number, freeBytes: number): Month 
   return { readings: [...month.readings, [at, freeBytes]] }
 }
 
-/** The readings a period shows: hourly as kept, or the last of each of the home's days. */
-export const resolution = (
-  readings: ReadonlyArray<DiskReading>,
+/** The readings a period shows (disk or ratio readings): hourly as kept, or the last of each of the home's days. */
+export const resolution = <R extends { readonly at: number }>(
+  readings: ReadonlyArray<R>,
   period: StoragePeriod,
   timeZone: string
-): ReadonlyArray<DiskReading> => {
+): ReadonlyArray<R> => {
   if (!isDaily(period)) return readings
-  const byDay = new Map<string, DiskReading>()
+  const byDay = new Map<string, R>()
   for (const reading of readings) byDay.set(dayOf(reading.at, timeZone), reading)
   return [...byDay.values()]
 }

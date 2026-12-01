@@ -12,3 +12,4 @@ Rules for agents working in `packages/domain`, on top of the root [`AGENTS.md`](
 - An id the server mints and reads back is made and parsed in one module (`fixes/FixId.ts`), never by string prefixes elsewhere.
 - One decision per action: the HTTP route and the Live Activity button call the same service function (`Seerr.decide`), which checks the state it acts on; each caller only maps its errors and refreshes the Hub.
 - Shared *arr helpers (images, dates, years, queue, releases, manual import) live in `integrations/arr.ts`, not in one service's module.
+- A tracker is one `TrackerAdapter` in `trackers/` (a UNIT3D site is one `unit3d(…)` line), listed in `trackers/All.ts`; the domain names a tracker by id, never a host ([`docs/trackers.md`](../../docs/trackers.md)).

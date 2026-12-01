@@ -49,7 +49,7 @@ extension RunningActivity {
 }
 
 /// The Home tab: what needs you (to fix, requests, alerts) as counts under the title, then the
-/// tiles that are always there (Upcoming, the library's highlights, the disk, the services).
+/// tiles that are always there (Upcoming, the library's highlights, the disk, the services, the trackers).
 /// What plays and what's on its way (searched, downloading, importing) is in the live bar, over the tabs.
 struct HomeView: View {
     @Environment(Connection.self) private var connection
@@ -133,6 +133,7 @@ struct HomeView: View {
         case .upcoming: upcomingTile
         case .storage: storageTile
         case .services: servicesTile
+        case .trackers: trackersTile
         case .recentlyAdded, .wanted: highlightsRow([tile])
         }
     }
@@ -158,6 +159,15 @@ struct HomeView: View {
             NavigationLink { ServicesView() } label: { ServicesTile(overview: services) }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("services-tile")
+        }
+    }
+
+    /// Only with a tracker followed: each one's ratio. It opens their ratios over time.
+    @ViewBuilder private var trackersTile: some View {
+        if let trackers = connection.trackersTile, !trackers.isEmpty {
+            NavigationLink { TrackersView() } label: { TrackersTile(trackers: trackers) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("trackers-tile")
         }
     }
 

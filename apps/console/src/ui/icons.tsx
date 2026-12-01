@@ -40,7 +40,9 @@ const paths = {
   tv: "M3.5 6h17v11h-17zM8.5 20.5h7",
   broom: "M20 4l-6 6M10.5 8.5l5 5M10.5 8.5l-6 6 5 5 6-6M7 17l2.5-2.5M9.5 19.5l1.5-1.5M4.5 14.5l1.5-1.5",
   bell: "M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 20.5a2 2 0 0 0 4 0",
-  disk: "M3.5 13l2.5-8h12l2.5 8v6h-17zM3.5 13h17M16.5 16h.01"
+  disk: "M3.5 13l2.5-8h12l2.5 8v6h-17zM3.5 13h17M16.5 16h.01",
+  /** Up and down side by side: a tracker's upload over its download. */
+  ratio: "M8 19.5v-15M4.5 8L8 4.5 11.5 8M16 4.5v15M12.5 16l3.5 3.5 3.5-3.5"
 } as const
 export type IconName = keyof typeof paths
 
