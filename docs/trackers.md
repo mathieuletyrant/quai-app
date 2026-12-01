@@ -37,3 +37,25 @@ and screen. Nothing is decided from them yet: no alert, no fix.
 4. Record its answer, masked, in `apps/cloud/test/fixtures/trackers/` and test the adapter on it in
    `apps/cloud/test/trackers.test.ts`.
 5. Name it in `apps/site/public/llms.txt` (the Trackers paragraph, with where its key is made).
+
+## Next: the ratio fixes (planned)
+
+Decided with the user on 2026-12-01, not built yet. The fixes' names go into the glossary when they are.
+
+- **Low ratio**, a fix: a followed tracker's last ratio under the home's threshold for it. One
+  button, **Disable**: the tracker's indexer disabled in Prowlarr, then Prowlarr's sync to Radarr
+  and Sonarr. Quai remembers it disabled it.
+- **Ratio back**, a fix: a tracker Quai disabled whose ratio is back above its threshold + 0.1 (so
+  it doesn't come and go). One button, **Enable**: the indexer enabled again, then the sync.
+- **Enable** on the Trackers screen too, at any time, for a tracker whose indexer is disabled in
+  Prowlarr (by Quai or by hand): to use it again before its ratio is back (a freeleech, say).
+- **The threshold** is the home's, one per tracker, set in the app (Settings → To fix → This
+  home), filled in with the tracker's own floor when it gives one (V3X's `ratioFloor.warnAt`). The
+  two kinds are watched and notified by default, like the other fixes: the console doesn't change.
+- Read once an hour already (`RatioReadings`): the fixes are worked out from the last reading,
+  never by calling a tracker when To fix is opened.
+
+Later, maybe: an order of the indexers worked out from the ratios, to break ties between the same
+release on several trackers (what Sortarr does). Not in Quai itself: a read-only MCP of Quai Home
+for the trackers, which the user's daily routine would read before setting Prowlarr's priorities
+itself. Freeleech needs none of it: the Superdarki profiles score it already (`Freeleech [FR]`).

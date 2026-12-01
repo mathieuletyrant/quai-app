@@ -89,8 +89,8 @@ extension Date {
     }
 }
 
-/// The Home's Trackers tile: each tracker followed and its ratio, side by side up to three, else
-/// one per line, and when they were last read. Opens Trackers (GLOSSARY: Ratio readings).
+/// The Home's Trackers tile: a row per tracker followed, its week's curve and its ratio, up to
+/// `rows`. When they were read is the Trackers screen's to say. Opens Trackers (GLOSSARY: Ratio readings).
 struct TrackersTile: View {
     let trackers: [TrackerRatio]
 
@@ -115,12 +115,6 @@ struct TrackersTile: View {
                 Text("+ \(trackers.count - Self.rows) more")
                     .font(QuaiFont.caption)
                     .foregroundStyle(Palette.tertiaryText)
-            }
-            if let read = trackers.lastRead {
-                Text("Read \(read.readingTime())")
-                    .font(QuaiFont.caption)
-                    .foregroundStyle(Palette.tertiaryText)
-                    .lineLimit(1)
             }
         }
         .contentShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
