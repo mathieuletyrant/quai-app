@@ -13,8 +13,34 @@ extension Components.Schemas.FixSettings: HomeWatching {
 
     func isWatched(_ kind: FixKind) -> Bool { watched.contains(kind) }
 
+    /// Watched or not; the trackers' thresholds stay as they were.
     func watching(_ kind: FixKind, _ watched: Bool) -> Self {
-        Self(watched: NotificationRows.choosing(kind, watched, in: self.watched))
+        Self(watched: NotificationRows.choosing(kind, watched, in: self.watched), ratioThresholds: ratioThresholds)
+    }
+
+    /// The Low ratio thresholds a tracker can have, and the step between two.
+    static let ratioThresholdRange = 0.05...10.0
+    static let ratioThresholdStep = 0.05
+
+    /// A tracker's Low ratio threshold as Quai Home uses it: the home's, else the one Quai Home
+    /// answered with the tracker (its own warning), else 1.
+    func ratioThreshold(of tracker: TrackerRatio) -> Double {
+        ratioThresholds?[tracker.tracker] ?? tracker.threshold ?? 1
+    }
+
+    /// The threshold is the tracker's own warning: the home set none, and Quai Home's isn't the default 1.
+    func usesOwnWarning(_ tracker: TrackerRatio) -> Bool {
+        guard ratioThresholds?[tracker.tracker] == nil, let threshold = tracker.threshold else { return false }
+        return threshold != 1
+    }
+
+    /// The tracker's threshold set, within its range and in hundredths; the other kinds and trackers stay as they were.
+    func settingRatioThreshold(_ threshold: Double, of tracker: TrackerRatio) -> Self {
+        let range = Self.ratioThresholdRange
+        let clamped = min(max(threshold, range.lowerBound), range.upperBound)
+        var thresholds = ratioThresholds ?? [:]
+        thresholds[tracker.tracker] = (clamped * 100).rounded() / 100
+        return Self(watched: watched, ratioThresholds: thresholds)
     }
 }
 
@@ -50,6 +76,58 @@ extension Components.Schemas.AlertSettings: HomeWatching {
     var countsWarnings: Bool {
         get { arrHealth.level == .warning }
         set { arrHealth.level = newValue ? .warning : .error }
+    }
+}
+
+/// Settings → To fix → This home: for each kind, whether Quai watches it; under Low ratio, each
+/// tracker's threshold, the same for every iPhone.
+struct HomeFixRows: View {
+    let rows: [(kind: FixKind, services: [String])]
+    /// The trackers followed.
+    let trackers: [TrackerRatio]
+    @Binding var settings: Components.Schemas.FixSettings
+
+    var body: some View {
+        ForEach(rows, id: \.kind) { row in
+            VStack(alignment: .leading, spacing: 0) {
+                NotificationToggle(
+                    label: row.kind.label,
+                    services: row.services,
+                    isOn: Binding(get: { settings.isWatched(row.kind) }, set: { settings = settings.watching(row.kind, $0) }),
+                    detail: row.kind.homeDetail
+                )
+                if row.kind == .lowRatio, settings.isWatched(.lowRatio), !trackers.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(trackers) { tracker in threshold(tracker) }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 12)
+                }
+            }
+        }
+    }
+
+    /// "C411 under 1.00", a step of 0.05 at a time; "V3X's own warning" while it is the tracker's.
+    private func threshold(_ tracker: TrackerRatio) -> some View {
+        Stepper(
+            value: Binding(
+                get: { settings.ratioThreshold(of: tracker) },
+                set: { settings = settings.settingRatioThreshold($0, of: tracker) }
+            ),
+            in: Components.Schemas.FixSettings.ratioThresholdRange,
+            step: Components.Schemas.FixSettings.ratioThresholdStep
+        ) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(tracker.name) under \(Format.ratio(settings.ratioThreshold(of: tracker)))")
+                    .font(QuaiFont.subheadline.monospacedDigit())
+                    .foregroundStyle(Palette.secondaryText)
+                if settings.usesOwnWarning(tracker) {
+                    Text("\(tracker.name)'s own warning")
+                        .font(QuaiFont.caption)
+                        .foregroundStyle(Palette.tertiaryText)
+                }
+            }
+        }
     }
 }
 

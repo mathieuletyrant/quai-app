@@ -45,6 +45,7 @@ extension FixKind: NotificationTopic {
         case .plannedDeletion: ["reclaimerr"]
         case .stuckRemoval: ["cleanuparr"]
         case .importBlocked, .noSource, .notMonitored: ["radarr", "sonarr"]
+        case .lowRatio, .ratioBack: ["prowlarr"]
         }
     }
 
@@ -55,12 +56,19 @@ extension FixKind: NotificationTopic {
         case .stuckRemoval: "Stuck removal"
         case .noSource: "No source"
         case .notMonitored: "Not monitored"
+        case .lowRatio: "Low ratio"
+        case .ratioBack: "Ratio back"
         }
     }
 
+    /// Said after its services in This home, for a kind with no setting of its own to explain it.
+    var homeDetail: String? {
+        self == .ratioBack ? "A disabled tracker to enable again" : nil
+    }
+
     /// What an iPhone that chose nothing hears of, as Quai Home has it: what goes away or stays
-    /// stuck on its own.
-    static let notifiedByDefault: [Self] = [.plannedDeletion, .importBlocked, .stuckRemoval]
+    /// stuck on its own, and a tracker's ratio (an account at risk, or one to use again).
+    static let notifiedByDefault: [Self] = [.plannedDeletion, .importBlocked, .stuckRemoval, .lowRatio, .ratioBack]
 }
 
 extension Components.Schemas.DevicePreferences {
@@ -249,12 +257,11 @@ struct NotificationSettingsView: View {
                 }
                 if page == .toFix, let homeFixes, !fixRows.isEmpty {
                     GroupedSection(header: "This home", footer: "For every iPhone: what shows on the To fix list.") {
-                        ForEach(fixRows, id: \.kind) { row in
-                            NotificationToggle(label: row.kind.label, services: row.services, isOn: Binding(
-                                get: { homeFixes.isWatched(row.kind) },
-                                set: { saveHomeFixes(homeFixes.watching(row.kind, $0)) }
-                            ))
-                        }
+                        HomeFixRows(
+                            rows: fixRows,
+                            trackers: connection.trackersTile ?? [],
+                            settings: Binding(get: { homeFixes }, set: { saveHomeFixes($0) })
+                        )
                     }
                 }
                 if let preferences {
@@ -340,6 +347,8 @@ struct NotificationSettingsView: View {
         allowed = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized
         // Which services Quai Home reaches: the rows that can happen.
         await connection.loadAlerts()
+        // The trackers followed, each with its Low ratio threshold.
+        if page == .toFix { await connection.loadTrackersTile() }
         do {
             try await connection.readPreferences()
             if page == .alerts { try await connection.loadAlertSettings() }
@@ -405,6 +414,8 @@ struct NotificationToggle: View {
     let services: [String]
     @Binding var isOn: Bool
     var unavailable: String?
+    /// Said after its services.
+    var detail: String?
 
     var body: some View {
         Toggle(isOn: $isOn) {
@@ -417,7 +428,7 @@ struct NotificationToggle: View {
                         .font(QuaiFont.caption)
                         .foregroundStyle(Palette.secondaryText)
                 } else {
-                    ServiceLine(services: services)
+                    ServiceLine(services: services, detail: detail.map { Text($0) })
                 }
             }
         }

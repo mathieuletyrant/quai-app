@@ -18,14 +18,23 @@ extension Components.Schemas.Fix {
         case .noSource: ("magnifyingglass", Palette.downloads)
         case .notMonitored: ("eye.slash", Palette.downloads)
         case .importBlocked: ("exclamationmark.triangle", Palette.alert)
+        case .lowRatio: ("arrow.up.arrow.down", Palette.toFix)
+        case .ratioBack: ("arrow.up.arrow.down", Palette.accent)
         }
     }
+
+    /// About a tracker rather than a title: no poster, the tracker's symbol.
+    var isAboutTracker: Bool { kind == .lowRatio || kind == .ratioBack }
 
     var serviceName: String { service.name }
 
     /// "Up will be deleted in 5 days", "The Wild Robot may leave the queue in 4 min", "Runner, still without a file",
-    /// "Spring isn't monitored", "Import blocked · Mouse"
+    /// "Spring isn't monitored", "Import blocked · Mouse", "V3X's ratio is under 1.00", "C411's ratio is back: 1.14"
     var headline: String {
+        headline(locale: .current)
+    }
+
+    func headline(locale: Locale) -> String {
         switch kind {
         case .plannedDeletion:
             let verb = deletion?.operation == .move ? "moved" : "deleted"
@@ -38,11 +47,21 @@ extension Components.Schemas.Fix {
             return "\(title) isn't monitored"
         case .importBlocked:
             return "Import blocked · \(title)"
+        case .lowRatio:
+            return "\(title)'s ratio is under \(Format.ratio(ratio?.threshold ?? 1, locale: locale))"
+        case .ratioBack:
+            return ratio.map { "\(title)'s ratio is back: \(Format.ratio($0.ratio, locale: locale))" } ?? "\(title)'s ratio is back"
         }
     }
 
-    /// "Radarr · No release grabbed since it was added · for 3 h", "Cleanuparr · Stalled, no progress · 2 of 3 strikes"
+    /// "Radarr · No release grabbed since it was added · for 3 h", "Cleanuparr · Stalled, no progress · 2 of 3 strikes";
+    /// a tracker's: its reason, then its own warning or when Quai disabled it.
     var detail: String {
+        detail(locale: .current, timeZone: .current)
+    }
+
+    func detail(locale: Locale, timeZone: TimeZone) -> String {
+        if isAboutTracker { return trackerDetail(locale: locale, timeZone: timeZone) }
         var parts = [serviceName, reason]
         if kind == .noSource, let since {
             parts.append("for " + Fix.elapsed(since))
@@ -51,6 +70,18 @@ extension Components.Schemas.Fix {
             parts.append("\(removal.strikes) of \(removal.maxStrikes) strikes")
         }
         return parts.joined(separator: " · ")
+    }
+
+    /// "V3X's ratio is 0.82, under 1.00. V3X warns at 0.70.", "C411's ratio is back to 1.14, over 1.10. Disabled by Quai on Nov 28."
+    private func trackerDetail(locale: Locale, timeZone: TimeZone) -> String {
+        var sentences = [reason]
+        if kind == .lowRatio, let warning = ratio?.trackerWarning {
+            sentences.append("\(title) warns at \(Format.ratio(warning, locale: locale)).")
+        }
+        if kind == .ratioBack, let disabledAt = ratio?.disabledAt {
+            sentences.append("Disabled by Quai on \(Date(timeIntervalSince1970: disabledAt / 1000).day(locale: locale, timeZone: timeZone)).")
+        }
+        return sentences.joined(separator: ". ")
     }
 
     func offers(_ action: Components.Schemas.FixAction) -> Bool { actions.contains(action) }
@@ -88,6 +119,7 @@ extension Components.Schemas.FixService {
         case .sonarr: "Sonarr"
         case .reclaimerr: "Reclaimerr"
         case .cleanuparr: "Cleanuparr"
+        case .prowlarr: "Prowlarr"
         }
     }
 }
@@ -195,6 +227,8 @@ struct FixesView: View {
         case .searchReleases: sheet = .releases(fix)
         case .importAnyway: sheet = .importing(fix)
         case let .remove(blocklist): run(fix) { try await connection.removeDownload(fix, blocklist: blocklist) }
+        case .disable: run(fix) { try await connection.disable(fix) }
+        case .enable: run(fix) { try await connection.enable(fix) }
         }
     }
 
@@ -214,6 +248,8 @@ struct FixesView: View {
 
 enum FixCardAction {
     case keep, letGo, searchReleases, importAnyway, monitor
+    /// A tracker's indexer in Prowlarr: Low ratio disables it, Ratio back enables it again.
+    case disable, enable
     /// Confirmed on the card, like Remove.
     case delete
     /// Confirmed on the card: the dialog points at its Remove button.
@@ -235,8 +271,18 @@ struct FixPoster: View {
     }
 
     var body: some View {
-        PosterThumbnail(url: PosterSize.small.url(fix.posterUrl), width: width, cornerRadius: width * 0.2, badge: badge) {
-            SymbolSquare(systemImage: fix.symbol.name, color: fix.symbol.color, size: fallbackSize)
+        if fix.isAboutTracker {
+            // A tracker has no poster: its symbol in a square tinted with the kind's color.
+            Image(systemName: fix.symbol.name)
+                .font(.system(size: width * 0.4, weight: .semibold))
+                .foregroundStyle(fix.symbol.color)
+                .frame(width: width, height: width)
+                .background(fix.symbol.color.opacity(0.16), in: RoundedRectangle(cornerRadius: width * 0.24, style: .continuous))
+                .accessibilityHidden(true)
+        } else {
+            PosterThumbnail(url: PosterSize.small.url(fix.posterUrl), width: width, cornerRadius: width * 0.2, badge: badge) {
+                SymbolSquare(systemImage: fix.symbol.name, color: fix.symbol.color, size: fallbackSize)
+            }
         }
     }
 }
@@ -295,6 +341,10 @@ private struct FixCard: View {
         case .importBlocked:
             if fix.offers(.importAnyway) { Button("Import anyway") { act(.importAnyway) }.buttonStyle(FixButtonStyle()) }
             if fix.offers(.remove) { removeButton }
+        case .lowRatio:
+            if fix.offers(.disable) { Button("Disable") { act(.disable) }.buttonStyle(FixButtonStyle()) }
+        case .ratioBack:
+            if fix.offers(.enable) { Button("Enable") { act(.enable) }.buttonStyle(FixButtonStyle()) }
         }
     }
 }
