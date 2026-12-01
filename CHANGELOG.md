@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.11.0](https://github.com/mathieuletyrant/quai-app/compare/v3.10.0...v3.11.0) (2026-12-01)
+
+
+### ✨ Features
+
+* **ios:** split Upcoming's Later into calendar months ([#224](https://github.com/mathieuletyrant/quai-app/issues/224)) ([220ec05](https://github.com/mathieuletyrant/quai-app/commit/220ec05936d43486654cb7b9b23e759a961767e2))
+* read each tracker's ratio every hour, on the Home and in the console ([#226](https://github.com/mathieuletyrant/quai-app/issues/226)) ([8de6227](https://github.com/mathieuletyrant/quai-app/commit/8de62270e4bb8ec017f3b90bf2f61083f9cf1c31))
+
 ## [3.10.0](https://github.com/mathieuletyrant/quai-app/compare/v3.9.0...v3.10.0) (2026-12-01)
 
 
