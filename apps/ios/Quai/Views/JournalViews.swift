@@ -187,16 +187,21 @@ struct JournalIcon: View {
 struct JournalMetadata: View {
     let metadata: [Components.Schemas.JournalMetadatum]
 
+    /// The labels' column: "Indexer", "Release", "Quality" fit, the values line up after it.
+    private static let labelWidth: CGFloat = 60
+
     var body: some View {
-        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 6) {
+        VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(metadata.enumerated()), id: \.offset) { _, item in
-                GridRow {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text(item.label)
                         .font(QuaiFont.caption)
                         .foregroundStyle(Palette.tertiaryText)
+                        .frame(width: Self.labelWidth, alignment: .leading)
                     Text(item.value)
                         .font(QuaiFont.caption)
                         .foregroundStyle(Palette.secondaryText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                 }
