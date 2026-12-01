@@ -1,6 +1,6 @@
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
-import { FixKind } from "./Activity.ts"
+import { FixKind, fixKinds } from "./Activity.ts"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
 import { Service } from "./Service.ts"
 
@@ -137,6 +137,19 @@ export const Fixes = Schema.Struct({
 }).annotate({ identifier: "Fixes" })
 export type Fixes = typeof Fixes.Type
 
+/**
+ * The home's To fix list, set in the app (Settings → To fix → This home), the same for every
+ * iPhone: the kinds Quai watches. A kind not watched isn't on the list, so no iPhone is notified of
+ * it. Which of them an iPhone is notified of is its own (`DevicePreferences.fixes`).
+ */
+export const FixSettings = Schema.Struct({
+  /** In `FixKind`'s order; every kind by default. */
+  watched: Schema.Array(FixKind)
+}).annotate({ identifier: "FixSettings" })
+export type FixSettings = typeof FixSettings.Type
+
+export const defaultFixSettings: FixSettings = { watched: fixKinds }
+
 /** One release an indexer offers for a title without a file. */
 export const Release = Schema.Struct({
   guid: Schema.String,
@@ -247,6 +260,11 @@ const id = { id: Schema.String }
 export class FixesGroup extends HttpApiGroup.make("fixes")
   .add(
     HttpApiEndpoint.get("list", "/fixes", { success: Fixes }).annotate(OpenApi.Identifier, "listFixes"),
+    HttpApiEndpoint.get("settings", "/fixes/settings", { success: FixSettings })
+      .annotate(OpenApi.Identifier, "getFixSettings"),
+    // For every iPhone: a kind turned off leaves the list, and notifies no one.
+    HttpApiEndpoint.put("saveSettings", "/fixes/settings", { payload: FixSettings, success: FixSettings })
+      .annotate(OpenApi.Identifier, "saveFixSettings"),
     HttpApiEndpoint.post("remove", "/fixes/:id/remove", {
       params: id,
       payload: RemoveDownload,

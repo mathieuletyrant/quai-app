@@ -9,6 +9,8 @@ export const FixesHandlers = HttpApiBuilder.group(QuaiApi, "fixes", (handlers) =
     const fixes = yield* Fixes
     return handlers
       .handle("list", () => fixes.list)
+      .handle("settings", () => fixes.settings)
+      .handle("saveSettings", ({ payload }) => fixes.saveSettings(payload))
       .handle("remove", ({ params, payload }) => fixes.remove(params.id, payload.blocklist))
       .handle("importPreview", ({ params }) => fixes.importPreview(params.id))
       .handle("import", ({ params, payload }) => fixes.importDownload(params.id, payload.assignments))

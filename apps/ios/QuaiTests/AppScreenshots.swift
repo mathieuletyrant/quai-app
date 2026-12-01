@@ -160,6 +160,8 @@ struct AppScreenshots {
         #expect(connection.flows?.isEmpty == false)
         // The home's alert settings too: Alerts opens on This home, then This iPhone, at once.
         try await connection.loadAlertSettings()
+        // And the kinds the home watches, No source off: To fix opens on This home, that one greyed for this iPhone.
+        try await connection.saveFixSettings(Components.Schemas.FixSettings.standard.watching(.noSource, false))
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .settings), connection)
         try await Self.settle(5)
         Self.screenshot(window, "04-settings")
@@ -189,6 +191,8 @@ struct AppScreenshots {
         try await Self.until("To fix's toggles") { Self.hasSwitch(in: toFix) }
         try await Self.settle()
         Self.screenshot(toFix, "05-settings-to-fix")
+        // Back to every kind: the other screens show the whole To fix list.
+        try await connection.saveFixSettings(.standard)
 
         let flows = try Self.show(
             NavigationStack { FlowsView() }.tint(.quaiAccent).preferredColorScheme(.dark),

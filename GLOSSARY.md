@@ -26,7 +26,7 @@ Home from before ADR 3 (protocol 12 and under), which doesn't run Quai itself.
 _Avoid_: the backend, the server (when it could be Quai Home)
 
 **Home documents** (`HomeStore`). What Quai keeps for a home (iPhones, flows, running activities,
-alert settings, hidden fixes), stored by Quai Home and read by the domain through its home link.
+alert settings, the To fix kinds watched, hidden fixes), stored by Quai Home and read by the domain through its home link.
 
 **Service**. One app of the media stack Quai talks to: Radarr, Sonarr, Prowlarr, qBittorrent,
 Jellyfin, Seerr, Reclaimerr, Cleanuparr.
@@ -312,7 +312,9 @@ that kind (`testall`); on an indexer alert, each *arr reached, Prowlarr first. O
 is no longer failing, and the alert ends at the next read.
 
 **To fix** (`Fixes`). The app's list of what needs a decision from someone, worked out each time
-it is read, from fixed rules. Nothing is kept but what the user hid.
+it is read, from fixed rules. Nothing is kept but what the user hid, and which kinds the home
+watches (`FixSettings`, Settings → To fix → This home): a kind not watched isn't on the list, and
+notifies no iPhone.
 
 **Fix notified** (`FixNotices`, `fixes` in an iPhone's preferences). A new fix, told once to each
 iPhone that wants its kind (Settings → To fix): by default a planned deletion (when it's planned and

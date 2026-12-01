@@ -154,8 +154,9 @@ Approve and Decline (Decline asks first). It reads `GET /api/requests` when show
 ### The To fix list
 
 Not a flow: fixed rules the Cloud runs when the app asks (`GET /api/fixes`), on what Quai Home
-reads then, and every 10 minutes while an iPhone wants a kind notified (`FixNotices`, see
-[docs/alerts.md](alerts.md#to-fix-notified)). Nothing is kept of the problems but which were
+reads then, and every 10 minutes while an iPhone wants a kind notified that the home watches
+(`FixNotices`, see [docs/alerts.md](alerts.md#to-fix-notified)). The list holds only the kinds the home
+watches (`FixSettings`, home document `settings/fixes`). Nothing is kept of the problems but which were
 notified; what the user hid lives in home documents (`fixes/snoozed/<id>`, `fixes/dismissed/<id>`),
 cleared once the problem is gone.
 The services' schemas and paths sit in their integration modules (`radarr.ts`, `sonarr.ts`,

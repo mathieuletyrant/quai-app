@@ -90,6 +90,7 @@ In v1 the app does three things: link to the server, show running activities, ch
 | Activity | Running activities first, then today's event feed (adds, grabs, imports, incidents) | App · Activity |
 | Settings | Server and connection, flows, notifications, accent colour | App · Settings |
 | Settings · Flows | This iPhone's own flows, one row each, opening its editor: its look, what it follows, its steps, for a playback flow the Jellyfin devices it follows. Swipe left to delete one; + adds one, or brings a built-in back | App · Settings · Flows |
+| Settings · Alerts, To fix | This home first (which kinds Quai watches, an alert's threshold: the same for every iPhone; a kind not watched is no alert, or off the To fix list), then This iPhone · Notify me when (its own; a kind the home doesn't watch is greyed) | App · Settings · Alerts |
 
 Navigation: two tabs (Activity, Settings) in iOS's floating tab bar. Dark by default, accent colour of your choice.
 

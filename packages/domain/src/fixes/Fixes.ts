@@ -1,8 +1,10 @@
 import {
+  defaultFixSettings,
   type Fix,
   type Fixes as FixList,
   FixFailed,
   type FixService,
+  FixSettings,
   HomeOffline,
   type ImportPreview,
   InvalidFix,
@@ -51,6 +53,17 @@ export const letGoKey = (id: string) => `fixes/dismissed/${id}`
 /** The fix a hidden document is about, from its key. */
 export const hiddenIdOf = (key: string): string | undefined => key.split("/")[2]
 
+/**
+ * `settings/fixes`: the kinds the home watches (`FixSettings`), every kind until saved. Not under
+ * `fixes/`, where every document is something the user hid.
+ */
+export const fixSettingsKey = "settings/fixes"
+const decodeFixSettings = Schema.decodeUnknownOption(FixSettings)
+/** The kinds in `FixKind`'s order, each once. */
+const inKindOrder = (settings: FixSettings): FixSettings => ({
+  watched: defaultFixSettings.watched.filter((kind) => settings.watched.includes(kind))
+})
+
 /** Ignored for now: until a date, or (no `until`) until the problem goes away, a release grabbed. */
 const Hidden = Schema.Struct({ at: Schema.Number, until: Schema.optional(Schema.Number) })
 const decodeHidden = Schema.decodeUnknownOption(Hidden)
@@ -97,6 +110,11 @@ interface Detection {
  * those whose problem is gone are cleared as the list is read.
  */
 export class Fixes extends Context.Service<Fixes, {
+  /** The kinds the home watches, the same for every iPhone. */
+  readonly settings: Effect.Effect<FixSettings, HomeOffline>
+  /** Saves them: a kind turned off leaves the list, and so notifies no one. */
+  readonly saveSettings: (settings: FixSettings) => Effect.Effect<FixSettings, HomeOffline>
+  /** The fixes of the kinds the home watches, those hidden left out. */
   readonly list: Effect.Effect<FixList, HomeOffline>
   readonly remove: (id: string, blocklist: boolean) => Effect.Effect<void, FixError>
   readonly importPreview: (id: string) => Effect.Effect<ImportPreview, FixError>
@@ -204,8 +222,16 @@ export class Fixes extends Context.Service<Fixes, {
       ): Effect.Effect<R, FixError> =>
         withMedia(found.target, apply) ?? Effect.fail(new InvalidFix({ message: refused }))
 
+      const settings = Effect.map(
+        Effect.mapError(documents.get(fixSettingsKey), toOffline),
+        (doc) => Option.getOrElse(Option.flatMap(doc, decodeFixSettings), () => defaultFixSettings)
+      )
+      const saveSettings = (next: FixSettings) =>
+        Effect.as(Effect.mapError(documents.put(fixSettingsKey, inKindOrder(next)), toOffline), inKindOrder(next))
+
       const list = Effect.gen(function*() {
         const { detected, read: complete, unavailable } = yield* detect()
+        const { watched } = yield* settings
         const nowMs = yield* Clock.currentTimeMillis
         const hidden = yield* Effect.mapError(documents.list(hiddenPrefix), toOffline)
         const present = new Set(detected.map((entry) => entry.fix.id))
@@ -223,9 +249,11 @@ export class Fixes extends Context.Service<Fixes, {
           else if (present.has(id)) hiddenIds.add(id)
         }
         yield* Effect.forEach(stale, (key) => Effect.ignore(documents.delete(key)), { discard: true })
+        // Hidden documents of a kind not watched stay: they hold again once it is watched.
+        const shown = detected.filter((entry) => watched.includes(entry.fix.kind))
         return {
-          items: detected.filter((entry) => !hiddenIds.has(entry.fix.id)).map((entry) => entry.fix),
-          hidden: hiddenIds.size,
+          items: shown.filter((entry) => !hiddenIds.has(entry.fix.id)).map((entry) => entry.fix),
+          hidden: shown.filter((entry) => hiddenIds.has(entry.fix.id)).length,
           unavailable
         }
       })
@@ -310,6 +338,8 @@ export class Fixes extends Context.Service<Fixes, {
         }, effect)
 
       return {
+        settings,
+        saveSettings,
         list,
 
         remove: (id, blocklist) =>

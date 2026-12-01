@@ -92,20 +92,21 @@ extension GoneKind: NotificationTopic {
 /// shows.
 enum NotificationRows {
     /// How many of a page's notifications are on for this iPhone, out of those it can turn on: an
-    /// alert the home doesn't watch can't notify (`home` unknown: all watched).
+    /// alert or a fix the home doesn't watch can't notify (its settings unknown: all watched).
     static func count(
         _ page: NotificationPage,
         preferences: Components.Schemas.DevicePreferences,
         services: [String]?,
-        home: Components.Schemas.AlertSettings?
+        alerts homeAlerts: Components.Schemas.AlertSettings? = nil,
+        fixes homeFixes: Components.Schemas.FixSettings? = nil
     ) -> (on: Int, of: Int) {
         switch page {
         case .alerts:
-            let offered = alerts(home: services).map(\.kind).filter { home?.isWatched($0) ?? true }
+            let offered = alerts(home: services).map(\.kind).filter { homeAlerts?.isWatched($0) ?? true }
             let wanted = Set(preferences.notifiedAlertKinds)
             return (offered.filter(wanted.contains).count, offered.count)
         case .toFix:
-            let offered = fixes(home: services).map(\.kind)
+            let offered = fixes(home: services).map(\.kind).filter { homeFixes?.isWatched($0) ?? true }
             let wanted = Set(preferences.notifiedFixes)
             return (offered.filter(wanted.contains).count, offered.count)
         case .upcoming:
@@ -120,9 +121,9 @@ enum NotificationRows {
         count.on == 0 ? "None" : "\(count.on) of \(count.of)"
     }
 
-    /// An alert's This iPhone switch: off and greyed while the home doesn't watch its kind; its
-    /// choice is kept for when the home watches it again.
-    static func notifies(_ kind: AlertKind, wanted: [AlertKind], home: Components.Schemas.AlertSettings?) -> (isOn: Bool, enabled: Bool) {
+    /// An alert's or a fix's This iPhone switch: off and greyed while the home doesn't watch its
+    /// kind; its choice is kept for when the home watches it again.
+    static func notifies<Home: HomeWatching>(_ kind: Home.Kind, wanted: [Home.Kind], home: Home?) -> (isOn: Bool, enabled: Bool) {
         let watched = home?.isWatched(kind) ?? true
         return (watched && wanted.contains(kind), watched)
     }
@@ -195,10 +196,10 @@ enum NotificationPage: CaseIterable {
     }
 }
 
-/// Settings → Alerts, To fix or Upcoming. Alerts: This home (which kinds Quai watches and their
-/// thresholds, the same for every iPhone), then This iPhone (the kinds it is notified of). To fix
-/// and Upcoming: This iPhone only, the list being the home's. Shown at once from what Connection
-/// kept, read again behind; saved as they change.
+/// Settings → Alerts, To fix or Upcoming. Alerts and To fix: This home (which kinds Quai watches,
+/// and an alert's threshold, the same for every iPhone), then This iPhone (the kinds it is notified
+/// of). Upcoming: This iPhone only. Shown at once from what Connection kept, read again behind;
+/// saved as they change.
 struct NotificationSettingsView: View {
     let page: NotificationPage
     @Environment(Connection.self) private var connection
@@ -208,6 +209,7 @@ struct NotificationSettingsView: View {
 
     private var preferences: Components.Schemas.DevicePreferences? { connection.devicePreferences }
     private var home: Components.Schemas.AlertSettings? { connection.alertSettings }
+    private var homeFixes: Components.Schemas.FixSettings? { connection.fixSettings }
     private var services: [String]? { connection.alerts?.services?.map(\.rawValue) }
     private var alertRows: [(kind: AlertKind, services: [String])] { NotificationRows.alerts(home: services) }
     private var goneRows: [(kind: GoneKind, services: [String])] { NotificationRows.gone(home: services) }
@@ -243,6 +245,16 @@ struct NotificationSettingsView: View {
                 if page == .alerts, home != nil, !alertRows.isEmpty {
                     GroupedSection(header: "This home", footer: "For every iPhone: what Quai watches and when it's an alert.") {
                         HomeAlertRows(rows: alertRows, settings: homeSettings)
+                    }
+                }
+                if page == .toFix, let homeFixes, !fixRows.isEmpty {
+                    GroupedSection(header: "This home", footer: "For every iPhone: what shows on the To fix list.") {
+                        ForEach(fixRows, id: \.kind) { row in
+                            NotificationToggle(label: row.kind.label, services: row.services, isOn: Binding(
+                                get: { homeFixes.isWatched(row.kind) },
+                                set: { saveHomeFixes(homeFixes.watching(row.kind, $0)) }
+                            ))
+                        }
                     }
                 }
                 if let preferences {
@@ -298,10 +310,15 @@ struct NotificationSettingsView: View {
         case .toFix where !fixRows.isEmpty:
             GroupedSection(header: "This iPhone · Notify me when", footer: page.footer) {
                 ForEach(fixRows, id: \.kind) { row in
-                    NotificationToggle(label: row.kind.label, services: row.services, isOn: Binding(
-                        get: { preferences.notifiedFixes.contains(row.kind) },
-                        set: { on in save(\.fixes, NotificationRows.choosing(row.kind, on, in: preferences.notifiedFixes)) }
-                    ))
+                    let notifies = NotificationRows.notifies(row.kind, wanted: preferences.notifiedFixes, home: homeFixes)
+                    NotificationToggle(
+                        label: row.kind.label,
+                        services: row.services,
+                        isOn: Binding(get: { notifies.isOn }, set: { on in
+                            save(\.fixes, NotificationRows.choosing(row.kind, on, in: preferences.notifiedFixes))
+                        }),
+                        unavailable: notifies.enabled ? nil : "Not watched for this home"
+                    )
                 }
             }
         case .upcoming where !goneRows.isEmpty:
@@ -326,9 +343,11 @@ struct NotificationSettingsView: View {
         do {
             try await connection.readPreferences()
             if page == .alerts { try await connection.loadAlertSettings() }
+            if page == .toFix { try await connection.loadFixSettings() }
             status = nil
         } catch {
-            if preferences == nil || (page == .alerts && home == nil) { status = error.message(replacing: status) }
+            let homeUnread = (page == .alerts && home == nil) || (page == .toFix && homeFixes == nil)
+            if preferences == nil || homeUnread { status = error.message(replacing: status) }
         }
     }
 
@@ -359,9 +378,18 @@ struct NotificationSettingsView: View {
     }
 
     private func saveHome(_ settings: Components.Schemas.AlertSettings) {
+        saving { try await connection.saveAlertSettings(settings) }
+    }
+
+    private func saveHomeFixes(_ settings: Components.Schemas.FixSettings) {
+        saving { try await connection.saveFixSettings(settings) }
+    }
+
+    /// A save of the home's settings: what went wrong said under the page.
+    private func saving(_ save: @escaping @MainActor () async throws -> Void) {
         Task {
             do {
-                try await connection.saveAlertSettings(settings)
+                try await save()
                 status = nil
             } catch {
                 status = error.message(replacing: status)

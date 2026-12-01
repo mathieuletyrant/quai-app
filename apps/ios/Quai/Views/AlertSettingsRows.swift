@@ -1,6 +1,24 @@
 import SwiftUI
 
-extension Components.Schemas.AlertSettings {
+/// The home's settings of what Quai watches, the same for every iPhone (Settings → This home).
+protocol HomeWatching {
+    associatedtype Kind: Equatable
+    /// Off, the kind is no alert (no fix) anywhere: no iPhone is notified of it.
+    func isWatched(_ kind: Kind) -> Bool
+}
+
+extension Components.Schemas.FixSettings: HomeWatching {
+    /// Quai's defaults: every kind on the To fix list.
+    static let standard = Self(watched: FixKind.allCases)
+
+    func isWatched(_ kind: FixKind) -> Bool { watched.contains(kind) }
+
+    func watching(_ kind: FixKind, _ watched: Bool) -> Self {
+        Self(watched: NotificationRows.choosing(kind, watched, in: self.watched))
+    }
+}
+
+extension Components.Schemas.AlertSettings: HomeWatching {
     /// Quai's defaults, as Quai Home has them: a home that saved none has these.
     static let standard = Self(
         serviceDown: .init(enabled: true, afterMinutes: 5),

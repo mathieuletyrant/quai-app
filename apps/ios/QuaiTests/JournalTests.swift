@@ -80,7 +80,7 @@ struct NotificationRowsTests {
         let preferences = Components.Schemas.DevicePreferences(notifiedAlerts: [.serviceDown, .arrHealth], gone: [.stuckRemoval])
         // As arrays: a tuple isn't Equatable, and #expect compares Equatable values.
         let count = { (page: NotificationPage, preferences: Components.Schemas.DevicePreferences, home: Components.Schemas.AlertSettings?) -> [Int] in
-            let counted = NotificationRows.count(page, preferences: preferences, services: services, home: home)
+            let counted = NotificationRows.count(page, preferences: preferences, services: services, alerts: home)
             return [counted.on, counted.of]
         }
         #expect(count(.alerts, preferences, .standard) == [2, 3])
@@ -94,6 +94,10 @@ struct NotificationRowsTests {
         #expect(count(.toFix, chosen, nil) == [0, 5])
         // Nothing chosen for alerts: every kind.
         #expect(count(.alerts, .init(), nil) == [3, 3])
+        // A fix the home doesn't watch can't notify either.
+        let fixes = Components.Schemas.FixSettings.standard.watching(.importBlocked, false)
+        let fixCount = NotificationRows.count(.toFix, preferences: preferences, services: services, fixes: fixes)
+        #expect(fixCount.on == 2 && fixCount.of == 4)
         #expect(NotificationRows.summary((2, 3)) == "2 of 3")
         #expect(NotificationRows.summary((0, 5)) == "None")
     }
@@ -112,6 +116,17 @@ struct NotificationRowsTests {
         #expect(notifies(.arrHealth, home) == [false, true])
         // The home's settings not read yet: as watched.
         #expect(notifies(.diskLow, nil) == [true, true])
+    }
+
+    /// The same for a fix: greyed while the home doesn't watch its kind.
+    @Test func aFixTheHomeDoesntWatchCantNotify() {
+        let home = Components.Schemas.FixSettings.standard.watching(.noSource, false)
+        #expect(home.watched == [.importBlocked, .plannedDeletion, .stuckRemoval, .notMonitored])
+        #expect(home.watching(.noSource, true) == .standard)
+        let state = NotificationRows.notifies(FixKind.noSource, wanted: [.noSource], home: home)
+        #expect(!state.isOn && !state.enabled)
+        let watched = NotificationRows.notifies(FixKind.importBlocked, wanted: [.noSource], home: home)
+        #expect(!watched.isOn && watched.enabled)
     }
 
     @Test func aChoiceKeepsTheKindsOrder() {
