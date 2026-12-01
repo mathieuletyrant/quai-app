@@ -227,8 +227,16 @@ struct FixesView: View {
         case .searchReleases: sheet = .releases(fix)
         case .importAnyway: sheet = .importing(fix)
         case let .remove(blocklist): run(fix) { try await connection.removeDownload(fix, blocklist: blocklist) }
-        case .disable: run(fix) { try await connection.disable(fix) }
-        case .enable: run(fix) { try await connection.enable(fix) }
+        case .disable, .enable: switchIndexer(action, of: fix)
+        }
+    }
+
+    /// Low ratio's Disable, Ratio back's Enable: the tracker's indexer in Prowlarr.
+    private func switchIndexer(_ action: FixCardAction, of fix: Fix) {
+        if case .disable = action {
+            run(fix) { try await connection.disable(fix) }
+        } else {
+            run(fix) { try await connection.enable(fix) }
         }
     }
 
