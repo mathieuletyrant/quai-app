@@ -3681,6 +3681,9 @@
           "downloadedBytes": {
             "type": "number"
           },
+          "freeleech": {
+            "type": "boolean"
+          },
           "readAt": {
             "type": "number"
           },

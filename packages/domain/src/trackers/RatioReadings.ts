@@ -31,6 +31,7 @@ const TrackerStatus = Schema.Struct({
   ratio: Schema.optionalKey(Schema.Finite),
   uploadedBytes: Schema.optionalKey(Schema.Finite),
   downloadedBytes: Schema.optionalKey(Schema.Finite),
+  freeleech: Schema.optionalKey(Schema.Boolean),
   notRead: Schema.optionalKey(NotRead)
 })
 export type TrackerStatus = typeof TrackerStatus.Type
@@ -62,7 +63,8 @@ export const statusAfter = (before: TrackerStatus | undefined, read: TrackerRead
       readAt: at,
       ratio: account.ratio,
       ...(account.uploadedBytes === undefined ? {} : { uploadedBytes: account.uploadedBytes }),
-      ...(account.downloadedBytes === undefined ? {} : { downloadedBytes: account.downloadedBytes })
+      ...(account.downloadedBytes === undefined ? {} : { downloadedBytes: account.downloadedBytes }),
+      ...(account.freeleech === undefined ? {} : { freeleech: account.freeleech })
     }
   }
   const { notRead: _notRead, ...lastReading } = before ?? { triedAt: at }
@@ -102,6 +104,7 @@ export const trackerRatio = (
   ...(status?.uploadedBytes === undefined ? {} : { uploadedBytes: status.uploadedBytes }),
   ...(status?.downloadedBytes === undefined ? {} : { downloadedBytes: status.downloadedBytes }),
   ...(status?.readAt === undefined ? {} : { readAt: status.readAt }),
+  ...(status?.freeleech === undefined ? {} : { freeleech: status.freeleech }),
   ...(status?.notRead === undefined ? {} : { notRead: status.notRead }),
   readings
 })

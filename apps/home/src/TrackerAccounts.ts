@@ -61,7 +61,8 @@ export const trackerSetups = (
 export const trackerCheck = (adapter: TrackerAdapter, status: number, body: string): TrackerCheck => {
   const read = trackerRead(adapter, status, body)
   if (read._tag === "Read") {
-    return { outcome: "ok", message: `Ratio ${shownRatio(read.account.ratio)}`, ratio: read.account.ratio }
+    const freeleech = read.account.freeleech === true ? " · Freeleech" : ""
+    return { outcome: "ok", message: `Ratio ${shownRatio(read.account.ratio)}${freeleech}`, ratio: read.account.ratio }
   }
   return { outcome: read.refused ? "refused" : "failed", message: read.reason }
 }

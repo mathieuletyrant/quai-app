@@ -72,6 +72,11 @@ describe("a tracker's check", () => {
       message: "Ratio 2.41",
       ratio: 2.41
     })
+    expect(trackerCheck(c411, 200, JSON.stringify({ ...profile(300, 100), freeleech: { active: true } }))).toEqual({
+      outcome: "ok",
+      message: "Ratio 3.00 · Freeleech",
+      ratio: 3
+    })
     expect(trackerCheck(c411, 403, "{}")).toEqual({ outcome: "refused", message: "Key refused (HTTP 403)" })
     expect(trackerCheck(c411, 401, "")).toEqual({ outcome: "refused", message: "Key refused (HTTP 401)" })
     expect(trackerCheck(c411, 502, "")).toEqual({ outcome: "failed", message: "C411 answered HTTP 502" })

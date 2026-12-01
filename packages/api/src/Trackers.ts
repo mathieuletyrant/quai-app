@@ -40,6 +40,8 @@ export const TrackerRatio = Schema.Struct({
   /** Bytes, at the last reading, when the tracker gives them. */
   uploadedBytes: Schema.optionalKey(Schema.Finite),
   downloadedBytes: Schema.optionalKey(Schema.Finite),
+  /** GLOSSARY: Freeleech, at the last reading; absent when the tracker doesn't say. */
+  freeleech: Schema.optionalKey(Schema.Boolean),
   /** Epoch milliseconds of the last reading. */
   readAt: Schema.optionalKey(Schema.Finite),
   /** The last read failed: the ratio, if any, is older. */

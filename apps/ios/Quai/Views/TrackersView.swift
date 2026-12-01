@@ -21,6 +21,9 @@ struct RatioChange: Equatable {
 
 extension Components.Schemas.TrackerRatio {
     /// The tile's figure: "2.41"; "Not read" when the last read failed and none came before; "Not yet" before the first.
+    /// Freeleech at its last reading, a reading that still stands (GLOSSARY: Freeleech).
+    var isFreeleech: Bool { freeleech == true && notRead == nil }
+
     var tileRatio: String {
         if let ratio { return Format.ratio(ratio) }
         return notRead == nil ? "Not yet" : "Not read"
@@ -99,6 +102,9 @@ struct TrackersTile: View {
                         VStack(alignment: .leading, spacing: 2) {
                             name(tracker)
                             TileRatio(tracker: tracker, size: 20)
+                            if tracker.isFreeleech {
+                                freeleech
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -108,6 +114,9 @@ struct TrackersTile: View {
                     ForEach(trackers) { tracker in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             name(tracker)
+                            if tracker.isFreeleech {
+                                freeleech
+                            }
                             Spacer(minLength: 8)
                             TileRatio(tracker: tracker, size: 15)
                         }
@@ -124,6 +133,14 @@ struct TrackersTile: View {
         .contentShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens Trackers: the ratios over time")
+    }
+
+    /// GLOSSARY: Freeleech: what is downloaded from it now doesn't count.
+    private var freeleech: some View {
+        Text("Freeleech")
+            .font(QuaiFont.tag)
+            .foregroundStyle(Palette.accent)
+            .lineLimit(1)
     }
 
     private func name(_ tracker: TrackerRatio) -> some View {
@@ -233,6 +250,8 @@ struct TrackerCard: View {
                 Spacer(minLength: 8)
                 if tracker.notRead != nil {
                     Badge(text: "NOT READ", fill: Palette.toFix.opacity(0.16), color: Palette.toFix)
+                } else if tracker.freeleech == true {
+                    Badge(text: "FREELEECH", fill: Palette.accent.opacity(0.16), color: Palette.accent)
                 }
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {

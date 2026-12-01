@@ -1,15 +1,77 @@
 {
-  "id": 1,
-  "username": "member",
-  "memberSince": "2025-03-01T00:00:00.000Z",
-  "level": { "level": 12, "xp": 4200, "xpIntoLevel": 200, "xpToNextLevel": 800 },
-  "zen": { "balance": 1530, "totalEarned": 9800, "totalSpent": 8270 },
-  "transfer": {
-    "uploaded": { "actual": 5000000000000, "credit": 300000000000, "total": 5300000000000 },
-    "downloaded": { "actual": 2200000000000, "credit": 0, "total": 2200000000000 }
+  "id": 0,
+  "username": "…",
+  "avatarUrl": null,
+  "memberSince": "…",
+  "level": {
+    "level": 17,
+    "xp": 2908,
+    "xpIntoLevel": 148,
+    "xpToNextLevel": 135
   },
-  "download": { "allowed": true, "blockedReason": null },
-  "freeleech": { "active": false, "sources": [] },
+  "class": {
+    "slug": "…",
+    "effectiveSlug": "…",
+    "foundation": "…",
+    "treeBonusBp": 0,
+    "progress": {
+      "questsCompleted": 3,
+      "questsTotal": 40,
+      "stars": 0,
+      "grade": {
+        "tier": "…",
+        "level": 1
+      }
+    },
+    "voies": {
+      "seed": {
+        "star": false,
+        "questsCompleted": 1,
+        "questsTotal": 19
+      },
+      "upload": {
+        "star": false,
+        "questsCompleted": 0,
+        "questsTotal": 6
+      },
+      "specialization": {
+        "star": false,
+        "questsCompleted": 2,
+        "questsTotal": 9
+      },
+      "competitivity": {
+        "star": false,
+        "questsCompleted": 0,
+        "questsTotal": 6
+      }
+    }
+  },
+  "team": null,
+  "zen": {
+    "balance": 47,
+    "totalEarned": 302,
+    "totalSpent": 255
+  },
+  "transfer": {
+    "uploaded": {
+      "actual": 308847542873,
+      "credit": 332673082860,
+      "total": 641520625733
+    },
+    "downloaded": {
+      "actual": 166286952111,
+      "credit": 0,
+      "total": 166286952111
+    }
+  },
+  "download": {
+    "allowed": true,
+    "blockedReason": null
+  },
+  "freeleech": {
+    "active": false,
+    "sources": []
+  },
   "silverLeech": false,
   "leechBonuses": []
 }

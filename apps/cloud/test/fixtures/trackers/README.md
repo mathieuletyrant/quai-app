@@ -1,11 +1,11 @@
 # Trackers' account answers
 
-Not recorded yet: each file follows the shape community tools read from the tracker (field names
-and types), with made-up values and no personal data. Replace each with a recorded answer, masked,
-as soon as one is: the adapters' tests then run on the real shape.
+Recorded from real accounts on 2026-12-01, every text that isn't a number or a size replaced
+with "…" and the ids with 0.
 
-- `c411-profile.json`: C411's `GET /api/user/profile` (scope `profile:read`), as
-  `Rombond/c411-exporter` decodes it. Bytes are integers; there is no ratio of its own.
-- `v3x-me.json`: V3X's `GET /api/me` (right "My profile (read)"), the fields Tracker-Dashboard maps.
+- `c411-profile.json`: C411's `GET /api/user/profile` (scope `profile:read`). Bytes are integers,
+  `total` being `actual` plus `credit`; there is no ratio of its own.
+- `v3x-me.json`: V3X's `GET /api/me` (right "My profile (read)"): bytes as numbers, its own ratio,
+  the account's freeleech and the site's (`globalFreeleech`), and its ratio floor (`ratioFloor`).
 - `theoldschool-user.json`: UNIT3D's `GET /api/user` (`UserResource`, unwrapped), sizes and ratio
-  as text.
+  as text ("183.94 GiB", "51.45"); no freeleech said.

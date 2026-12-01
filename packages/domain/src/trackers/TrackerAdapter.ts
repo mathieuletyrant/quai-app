@@ -7,6 +7,8 @@ export interface TrackerAccount {
   /** Bytes. */
   readonly uploadedBytes?: number
   readonly downloadedBytes?: number
+  /** GLOSSARY: Freeleech. Absent when the tracker doesn't say. */
+  readonly freeleech?: boolean
 }
 
 /**

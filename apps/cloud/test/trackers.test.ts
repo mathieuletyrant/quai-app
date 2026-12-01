@@ -31,10 +31,20 @@ const theOldSchool = trackerAdapter("theoldschool")!
 describe("the trackers' adapters", () => {
   it("read C411's account: its ratio is what it counted up over what it counted down", () => {
     expect(c411.account(fixture("trackers/c411-profile.json"))).toEqual(Option.some({
-      ratio: 5.3e12 / 2.2e12,
-      uploadedBytes: 5.3e12,
-      downloadedBytes: 2.2e12
+      ratio: 641520625733 / 166286952111,
+      uploadedBytes: 641520625733,
+      downloadedBytes: 166286952111,
+      freeleech: false
     }))
+    // Freeleech on: said; an answer without it says nothing of it.
+    const counted = { transfer: { uploaded: { total: 300 }, downloaded: { total: 100 } } }
+    expect(c411.account({ ...counted, freeleech: { active: true, sources: ["global"] } })).toEqual(Option.some({
+      ratio: 3,
+      uploadedBytes: 300,
+      downloadedBytes: 100,
+      freeleech: true
+    }))
+    expect(Option.getOrThrow(c411.account(counted)).freeleech).toBeUndefined()
     // Nothing downloaded yet: no ratio to show.
     const fresh = { transfer: { uploaded: { total: 10 }, downloaded: { total: 0 } } }
     expect(c411.account(fresh)).toEqual(Option.none())
@@ -43,10 +53,15 @@ describe("the trackers' adapters", () => {
 
   it("read V3X's account, at the top of its answer or under data, numbers or text", () => {
     expect(v3x.account(fixture("trackers/v3x-me.json"))).toEqual(Option.some({
-      ratio: 1.12,
-      uploadedBytes: 958876345958,
-      downloadedBytes: 856139594606
+      ratio: 3.002,
+      uploadedBytes: 413521788502,
+      downloadedBytes: 137738031944,
+      freeleech: false
     }))
+    // The site's freeleech, or the account's alone: freeleech either way.
+    expect(Option.getOrThrow(v3x.account({ ratio: 1, freeleech: false, globalFreeleech: true })).freeleech).toBe(true)
+    expect(Option.getOrThrow(v3x.account({ ratio: 1, freeleech: true, globalFreeleech: null })).freeleech).toBe(true)
+    expect(Option.getOrThrow(v3x.account({ ratio: 1 })).freeleech).toBeUndefined()
     expect(v3x.account({ data: { ratio: "0,98", uploaded: "1.5 TiB" } })).toEqual(Option.some({
       ratio: 0.98,
       uploadedBytes: 1.5 * 2 ** 40
@@ -57,9 +72,9 @@ describe("the trackers' adapters", () => {
   it("read a UNIT3D site's account, written as text", () => {
     expect(theOldSchool.path).toBe("/api/user")
     expect(theOldSchool.account(fixture("trackers/theoldschool-user.json"))).toEqual(Option.some({
-      ratio: 1.87,
-      uploadedBytes: Math.round(297.27 * 2 ** 30),
-      downloadedBytes: Math.round(158.97 * 2 ** 30)
+      ratio: 51.45,
+      uploadedBytes: Math.round(183.94 * 2 ** 30),
+      downloadedBytes: Math.round(3.58 * 2 ** 30)
     }))
     // Nothing downloaded: UNIT3D writes an infinite ratio, which is no ratio.
     expect(theOldSchool.account({ ratio: "∞", uploaded: "1 GiB", downloaded: "0 B" })).toEqual(Option.none())
@@ -120,6 +135,9 @@ describe("the ratio readings, worked out", () => {
     const failed = { _tag: "NotRead", reason: "Key refused (HTTP 403)", refused: true } as const
     const first = statusAfter(undefined, read, now)
     expect(first).toEqual({ triedAt: now, readAt: now, ratio: 2, uploadedBytes: 20 })
+    expect(statusAfter(first, { _tag: "Read", account: { ratio: 2, freeleech: true } }, now + hour).freeleech).toBe(
+      true
+    )
     const failing = statusAfter(first, failed, now + hour)
     expect(failing).toEqual({ ...first, triedAt: now + hour, notRead: { reason: failed.reason, since: now + hour } })
     expect(statusAfter(failing, { ...failed, reason: "C411 answered HTTP 500" }, now + 2 * hour).notRead).toEqual({
@@ -154,12 +172,19 @@ describe("the ratio readings, worked out", () => {
 
   it("a tracker on the app: its last reading, why it isn't read, and the period's readings", () => {
     expect(trackerRatio(c411, undefined, [])).toEqual({ tracker: "c411", name: "C411", readings: [] })
-    const status = { triedAt: now, readAt: now - hour, ratio: 2, notRead: { reason: "Unreachable", since: now } }
+    const status = {
+      triedAt: now,
+      readAt: now - hour,
+      ratio: 2,
+      freeleech: true,
+      notRead: { reason: "Unreachable", since: now }
+    }
     expect(trackerRatio(c411, status, [{ at: now - hour, ratio: 2 }])).toEqual({
       tracker: "c411",
       name: "C411",
       ratio: 2,
       readAt: now - hour,
+      freeleech: true,
       notRead: { reason: "Unreachable", since: now },
       readings: [{ at: now - hour, ratio: 2 }]
     })
@@ -237,7 +262,7 @@ describe("GET /api/trackers", () => {
           { at: now, ratio: 2.41 }
         ]
       })
-      expect(answer.trackers[1]).toMatchObject({ name: "The Old School", ratio: 1.87, readAt: now })
+      expect(answer.trackers[1]).toMatchObject({ name: "The Old School", ratio: 51.45, readAt: now })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a key refused: the last ratio stays, said not read since then, and the journal hears it once", () =>

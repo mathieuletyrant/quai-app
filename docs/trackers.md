@@ -27,8 +27,9 @@ and screen. Nothing is decided from them yet: no alert, no fix.
 1. Write its adapter in `packages/domain/src/trackers/<id>.ts`: a `TrackerAdapter` (its id, name,
    `origin`, the `path` that answers the account, Prowlarr's definitions of it, where the user finds
    the key, and `account`, which reads the answer's JSON into a ratio and, when given, what it
-   counted up and down). `TrackerAdapter.ts` has the helpers: `bytesOf` and `ratioOf` read sizes
-   and ratios written as text ("297.27 GiB", "1,87").
+   counted up and down and whether a freeleech is on, the site's or the account's).
+   `TrackerAdapter.ts` has the helpers: `bytesOf` and `ratioOf` read sizes and ratios written as
+   text ("297.27 GiB", "1,87").
 2. A site running UNIT3D needs no file: one `unit3d({ … })` line in `All.ts`, its key being the
    API token of the user's settings.
 3. List it in `trackerAdapters` (`All.ts`): the console, Quai Home and the app follow.

@@ -274,6 +274,10 @@ torrents grabbed from it announce to it, and it keeps the account's ratio. Not e
 tracker: a public one has no account.
 _Avoid_: indexer (the entry in Prowlarr, Radarr or Sonarr that searches it), tracker account
 
+**Freeleech**. A **Tracker** not counting, for now, what the account downloads, whether the whole
+site is freeleech or the account alone. Said by the trackers that tell it.
+_Avoid_: free leech, FL
+
 **Ratio readings**. Each **Tracker**'s ratio, with its upload and download when it gives them, read
 every hour and kept for good. Shown in the app's **Trackers** screen, opened from the Home's trackers
 tile.

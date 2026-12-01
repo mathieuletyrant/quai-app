@@ -1,12 +1,12 @@
 {
-  "username": "member",
-  "group": "Member",
-  "uploaded": "297.27 GiB",
-  "downloaded": "158.97 GiB",
-  "ratio": "1.87",
-  "buffer": "138.30 GiB",
-  "seeding": 120,
+  "username": "…",
+  "group": "…",
+  "uploaded": "183.94 GiB",
+  "downloaded": "3.58 GiB",
+  "ratio": "51.45",
+  "buffer": "303 GiB",
+  "seeding": 13,
   "leeching": 0,
-  "seedbonus": "15032.50",
-  "hit_and_runs": 0
+  "seedbonus": "4315.38",
+  "hit_and_runs": 6
 }

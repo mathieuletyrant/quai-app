@@ -208,7 +208,7 @@ export const previewTrackerAnswer = (tracker: string) =>
   tracker === "c411"
     ? { json: { transfer: { uploaded: { total: 4.82e12 }, downloaded: { total: 2e12 } } } }
     : tracker === "v3x"
-    ? { json: fixture("trackers/v3x-me.json") }
+    ? { json: { ratio: 1.12, uploaded: 958876345958, downloaded: 856139594606, globalFreeleech: false } }
     : { status: 403, json: {} }
 
 /**

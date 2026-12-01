@@ -35,6 +35,15 @@ struct TrackersTests {
         #expect(try tracker(ratios: []).change(over: .month) == nil)
     }
 
+    @Test func freeleechShowsWhileItsReadingStands() throws {
+        #expect(try tracker(ratios: [2], extra: #""ratio":2,"freeleech":true,"#).isFreeleech)
+        #expect(try !tracker(ratios: [2], extra: #""ratio":2,"freeleech":false,"#).isFreeleech)
+        #expect(try !tracker(ratios: [2], extra: #""ratio":2,"#).isFreeleech)
+        // Not read since: the freeleech it said may be over.
+        let stale = #""ratio":2,"freeleech":true,"notRead":{"reason":"Key refused (HTTP 403)","since":0},"#
+        #expect(try !tracker(ratios: [2], extra: stale).isFreeleech)
+    }
+
     @Test func theTileSaysTheRatioNotReadOrNotYet() throws {
         #expect(try tracker(ratios: [2.41], extra: #""ratio":2.41,"#).tileRatio == Format.ratio(2.41))
         // Not read, but a ratio from before: the ratio.
