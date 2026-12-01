@@ -524,7 +524,7 @@ final class Connection {
 
     /// The Home's tile: the last ratios, over the shortest period (the tile draws no readings).
     func loadTrackersTile() async {
-        await read(\.trackersTile, failure: \.trackersTileError) { try await $0.getTrackers(query: .init(period: StoragePeriod.week.api)).ok.body.json.trackers }
+        await read(\.trackersTile, failure: \.trackersTileError) { try await $0.getTrackers(query: .init(period: TrackersTile.period.api)).ok.body.json.trackers }
     }
 
     // MARK: Services

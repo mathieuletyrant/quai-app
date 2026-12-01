@@ -1,4 +1,10 @@
-import { type JournalEntry, type JournalPage as Page, type JournalSource, journalSources } from "@quai/api"
+import {
+  type JournalEntry,
+  type JournalMetadatum,
+  type JournalPage as Page,
+  type JournalSource,
+  journalSources
+} from "@quai/api"
 import { useEffect, useState } from "react"
 import { call, useLink } from "../../client.ts"
 import { useLoad } from "../../load.ts"
@@ -376,9 +382,12 @@ function JournalRow({ line, fresh, onSubject }: { line: JournalEntry; fresh: boo
 }
 
 function RowTags({ line, onSubject }: { line: JournalEntry; onSubject: () => void }) {
-  if (line.title === undefined && line.deviceName === undefined) return null
+  if (line.title === undefined && line.deviceName === undefined && line.metadata === undefined) return null
   return (
     <>
+      {line.metadata?.map((item) => (
+        <LogTag key={item.label} icon="info" title={metadatumLabel(item)}>{item.value}</LogTag>
+      ))}
       {line.deviceName !== undefined && <LogTag icon="phone">{line.deviceName}</LogTag>}
       {line.title !== undefined && line.subject !== undefined && (
         <LogTag icon="filter" title={`Only ${line.title}`} onClick={onSubject}>{line.title}</LogTag>
@@ -386,6 +395,9 @@ function RowTags({ line, onSubject }: { line: JournalEntry; onSubject: () => voi
     </>
   )
 }
+
+/** "Indexer: C411 (Prowlarr)", a metadata tag's hover. */
+const metadatumLabel = (item: JournalMetadatum) => `${item.label}: ${item.value}`
 
 /** Back to the newest lines: shown while paused with lines waiting, or scrolled away. */
 function JumpToLatest({ held, away, onJump }: { held: number; away: boolean; onJump: () => void }) {

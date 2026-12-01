@@ -1,4 +1,4 @@
-import type { ActivityItem, EventType, TitleKind } from "@quai/api"
+import type { ActivityItem, EventType, JournalMetadatum, TitleKind } from "@quai/api"
 
 /**
  * How to find a title in the media server: set by the service that imported it, read by the one
@@ -110,6 +110,8 @@ export interface FlowEvent {
   readonly flowId?: string
   readonly subject?: Subject
   readonly downloadId?: string
+  /** What the journal's line leaves out, as the service said it: a grab's indexer, release, quality. */
+  readonly metadata?: ReadonlyArray<JournalMetadatum>
   readonly values?: Values
 }
 

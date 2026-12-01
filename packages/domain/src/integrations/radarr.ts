@@ -8,6 +8,8 @@ import { type Arrival, DiskReadings } from "../storage/DiskReadings.ts"
 import {
   ArrImage,
   epochSeconds,
+  grabMetadata,
+  GrabRelease,
   grabsSincePath,
   importBlockedDetail,
   knownYear,
@@ -28,6 +30,7 @@ export const RadarrWebhook = Schema.Struct({
   eventType: Schema.String,
   movie: Schema.optional(Movie),
   movieFile: Schema.optional(Schema.Struct({ size: Schema.optional(Schema.Number) })),
+  release: Schema.optional(GrabRelease),
   downloadId: Schema.optional(Schema.String)
 })
 export type RadarrWebhook = typeof RadarrWebhook.Type
@@ -56,7 +59,7 @@ export const radarrEvents = (payload: RadarrWebhook): ReadonlyArray<FlowEvent> =
     case "Grab":
       return payload.downloadId === undefined
         ? []
-        : [{ type: "media.grabbed", subject, downloadId: payload.downloadId.toLowerCase() }]
+        : [{ type: "media.grabbed", subject, downloadId: payload.downloadId.toLowerCase(), ...grabMetadata(payload) }]
     case "Download":
       return [{ type: "media.imported", subject }]
     case "ManualInteractionRequired":

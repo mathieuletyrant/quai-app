@@ -36,24 +36,180 @@ struct JournalDay: Identifiable {
     }
 }
 
-/// One line of the journal: what happened, over who it's about and when.
+/// What a journal entry looks like by its kind: an icon for what happened, grey, and a tone that
+/// colors only what needs someone (a fix, orange) or went wrong (a warning or an error, red).
+enum JournalLook {
+    enum Tone: Equatable { case plain, fix, problem }
+
+    /// The icon of a kind, by its exact kind first, then by its family (`fix.found` → `fix`).
+    static func icon(kind: String) -> String {
+        if let icon = byKind[kind] { return icon }
+        let family = String(kind.split(separator: ".").first ?? "")
+        return byFamily[family] ?? "circle"
+    }
+
+    static func tone(_ entry: JournalEntry) -> Tone {
+        if entry.level != .info { return .problem }
+        if entry.kind.hasPrefix("fix.") || entry.kind == "media.importBlocked" { return .fix }
+        return .plain
+    }
+
+    private static let byKind: [String: String] = [
+        "media.added": "plus",
+        "media.grabbed": "arrow.down.to.line",
+        "media.imported": "checkmark",
+        "media.available": "play.fill",
+        "media.importBlocked": "wrench.adjustable",
+        "download.removed": "xmark",
+        "request.pending": "person",
+        "request.created": "person",
+        "request.approved": "hand.thumbsup",
+        "request.declined": "hand.thumbsdown",
+        "alert.raised": "exclamationmark.triangle",
+        "alert.over": "checkmark.circle",
+        "quiet.on": "moon",
+        "quiet.off": "moon",
+        "reclaimerr.moved": "folder",
+        "service.available": "checkmark.circle",
+        "service.reached": "checkmark.circle",
+        "cloud.reachable": "checkmark.circle",
+    ]
+
+    private static let byFamily: [String: String] = [
+        "fix": "wrench.adjustable",
+        "playback": "play.tv",
+        "releases": "calendar",
+        "activity": "dot.radiowaves.left.and.right",
+        "push": "iphone",
+        "action": "hand.tap",
+        "alert": "bell",
+        "service": "exclamationmark.triangle",
+        "home": "house",
+        "cloud": "cloud",
+        "webhook": "link",
+        "tracker": "arrow.up.arrow.down",
+        "cleanuparr": "trash",
+        "reclaimerr": "trash",
+        "request": "person",
+    ]
+}
+
+/// One line of the journal: what happened, over who it's about and when. One with metadata
+/// unfolds on a tap to show it, label and value: the line stays two rows however much it carries.
 struct JournalRow: View {
     let entry: JournalEntry
+    @State private var unfolded: Bool
+
+    /// `unfolded`: its metadata shown from the start (the screenshots).
+    init(entry: JournalEntry, unfolded: Bool = false) {
+        self.entry = entry
+        _unfolded = State(initialValue: unfolded)
+    }
 
     var body: some View {
+        if entry.metadata?.isEmpty == false {
+            Button {
+                withAnimation(.snappy) { unfolded.toggle() }
+            } label: {
+                rowContent
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(unfolded ? "Hides the details" : "Shows the details")
+        } else {
+            rowContent
+        }
+    }
+
+    private var rowContent: some View {
+        HStack(alignment: .top, spacing: 12) {
+            JournalIcon(entry: entry)
+            lines
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private var lines: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(entry.text)
-                .font(QuaiFont.subheadline)
-                .foregroundStyle(Palette.primaryText)
-                .lineLimit(3)
-                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(entry.text)
+                    .font(QuaiFont.subheadline)
+                    .foregroundStyle(Palette.primaryText)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if entry.metadata?.isEmpty == false {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Palette.tertiaryText)
+                        .rotationEffect(.degrees(unfolded ? 180 : 0))
+                        .accessibilityHidden(true)
+                }
+            }
             ServiceLine(
                 services: [entry.source.rawValue],
                 detail: Text(entry.date, format: .relative(presentation: .named, unitsStyle: .narrow))
             )
+            if unfolded {
+                JournalMetadata(metadata: entry.metadata ?? [])
+                    .padding(.top, 6)
+                    .transition(.opacity)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+    }
+}
+
+/// What happened, at a glance: the kind's icon on a rounded square, grey unless it needs someone.
+struct JournalIcon: View {
+    let entry: JournalEntry
+
+    private var colors: (symbol: Color, fill: Color) {
+        switch JournalLook.tone(entry) {
+        case .plain: (Palette.secondaryText, Palette.raised)
+        case .fix: (Palette.toFix, Palette.toFix.opacity(0.16))
+        case .problem: (Palette.alert, Palette.alert.opacity(0.16))
+        }
+    }
+
+    var body: some View {
+        Image(systemName: JournalLook.icon(kind: entry.kind))
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(colors.symbol)
+            .frame(width: 32, height: 32)
+            .background(colors.fill, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}
+
+/// An entry's metadata, one row each: its label, then the value as the service said it, whole.
+struct JournalMetadata: View {
+    let metadata: [Components.Schemas.JournalMetadatum]
+
+    /// The labels' column: "Indexer", "Release", "Quality" fit, the values line up after it.
+    private static let labelWidth: CGFloat = 60
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(metadata.enumerated()), id: \.offset) { _, item in
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(item.label)
+                        .font(QuaiFont.caption)
+                        .foregroundStyle(Palette.tertiaryText)
+                        .frame(width: Self.labelWidth, alignment: .leading)
+                    Text(item.value)
+                        .font(QuaiFont.caption)
+                        .foregroundStyle(Palette.secondaryText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 

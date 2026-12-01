@@ -48,11 +48,11 @@ extension Components.Schemas.TrackerRatio {
     /// Its indexer is disabled in Prowlarr (GLOSSARY: Tracker): Radarr and Sonarr don't download from it.
     var isDisabled: Bool { disabled == true }
 
-    /// Under the tile's ratio: "Not read" (in the to-fix color), "Disabled", or the week's change; nothing without one.
+    /// Under the tile's ratio: "Not read" (in the to-fix color), "Disabled", or the change over the tile's period; nothing without one.
     func tileNote(locale: Locale = .current) -> (text: String, color: Color)? {
         if notRead != nil { return ("Not read", Palette.toFix) }
         if isDisabled { return ("Disabled", Palette.secondaryText) }
-        guard let change = change(over: .week, locale: locale), !change.amount.isEmpty else { return nil }
+        guard let change = change(over: TrackersTile.period, locale: locale), !change.amount.isEmpty else { return nil }
         return (change.amount, change.isUp ? Palette.accent : Palette.secondaryText)
     }
 
@@ -108,18 +108,24 @@ extension Date {
     }
 }
 
-/// The Home's Trackers tile: a row per tracker followed, its week's curve and its ratio, up to
-/// `rows`. When they were read is the Trackers screen's to say. Opens Trackers (GLOSSARY: Ratio readings).
+/// The Home's Trackers tile: a row per tracker followed, its curve over `period` and its ratio, up to
+/// `rows`; the header says the period once, for every row. When they were read is the Trackers screen's to say. Opens Trackers (GLOSSARY: Ratio readings).
 struct TrackersTile: View {
     let trackers: [TrackerRatio]
 
     /// At most this many rows: the others are counted under them.
     static let rows = 4
+    /// What the curves and the changes are over: the last week, the Trackers screen for longer.
+    nonisolated static let period = StoragePeriod.week
+    nonisolated static let periodLabel = "7 days"
 
     var body: some View {
         Tile {
             HStack {
                 TileLabel(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers)
+                Text("· \(Self.periodLabel)")
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.tertiaryText)
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
                     .font(.system(size: 13, weight: .semibold))
@@ -142,13 +148,13 @@ struct TrackersTile: View {
     }
 }
 
-/// One tracker on the tile: its name, the week's curve, its ratio and how it moved this week.
+/// One tracker on the tile: its name, its curve over the tile's period, its ratio and how it moved.
 private struct TrackerTileRow: View {
     let tracker: TrackerRatio
 
     /// Teal while it climbs; grey otherwise, once a read failed, and while it is disabled.
     private var curveColor: Color {
-        tracker.notRead == nil && !tracker.isDisabled && tracker.change(over: .week)?.isUp == true ? Palette.accent : Palette.secondaryText
+        tracker.notRead == nil && !tracker.isDisabled && tracker.change(over: TrackersTile.period)?.isUp == true ? Palette.accent : Palette.secondaryText
     }
 
     var body: some View {
@@ -189,7 +195,7 @@ private struct TrackerTileRow: View {
     }
 }
 
-/// The week's curve on the tile: the ratio readings, without axis, on the readings' own scale.
+/// The curve on the tile: the ratio readings, without axis, on the readings' own scale.
 private struct RatioSparkline: View {
     let points: [ChartPoint]
     let color: Color

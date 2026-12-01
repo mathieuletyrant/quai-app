@@ -1,4 +1,4 @@
-import type { Release } from "@quai/api"
+import type { JournalMetadatum, Release } from "@quai/api"
 import { Schema } from "effect"
 import type { Read } from "../home/HomeReads.ts"
 
@@ -268,4 +268,24 @@ export const seasonOfRelease = (name: string): number | undefined => {
     [...name.matchAll(/(?:^|[^a-z0-9])s(\d{1,2})(?:e\d{1,3})*(?=[^a-z0-9]|$)/gi)].map((match) => Number(match[1]))
   )
   return seasons.size === 1 ? [...seasons][0] : undefined
+}
+
+/** The release a Radarr or Sonarr grab webhook names: only what the journal shows of it. */
+export const GrabRelease = Schema.Struct({
+  indexer: Schema.optional(Schema.String),
+  releaseTitle: Schema.optional(Schema.String),
+  quality: Schema.optional(Schema.String)
+})
+
+/** A grab's metadata for the journal, as the webhook says it ("C411 (Prowlarr)"): what it leaves out, none. */
+export const grabMetadata = (
+  payload: { readonly release?: typeof GrabRelease.Type | undefined }
+): { readonly metadata?: ReadonlyArray<JournalMetadatum> } => {
+  const release = payload.release
+  const metadata = [
+    { label: "Indexer", value: release?.indexer },
+    { label: "Release", value: release?.releaseTitle },
+    { label: "Quality", value: release?.quality }
+  ].flatMap(({ label, value }) => value === undefined || value === "" ? [] : [{ label, value }])
+  return metadata.length === 0 ? {} : { metadata }
 }

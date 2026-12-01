@@ -13,6 +13,8 @@ import { Devices } from "@quai/domain/home/Devices.ts"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
 import { Integrations } from "@quai/domain/integrations/Integration.ts"
 import { torrentsWatchId } from "@quai/domain/integrations/qbittorrent.ts"
+import { decodeRadarrWebhook, radarrEvents } from "@quai/domain/integrations/radarr.ts"
+import { decodeSonarrWebhook, sonarrEvents } from "@quai/domain/integrations/sonarr.ts"
 import { eventNote } from "@quai/domain/journal/describe.ts"
 import { Journal, Timing } from "@quai/domain/journal/Journal.ts"
 import { Apns } from "@quai/domain/push/Apns.ts"
@@ -315,7 +317,8 @@ describe("journal routes", () => {
           kind: "media.grabbed",
           text: "Radarr grabbed a release of Dune",
           subject: "movie:tmdb:1",
-          title: "Dune"
+          title: "Dune",
+          metadata: [{ label: "Indexer", value: "C411 (Prowlarr)" }]
         },
         {
           id: journalId(20_002, "h", 0),
@@ -350,6 +353,10 @@ describe("journal routes", () => {
       expect((yield* client.history({ query: { subject: "movie:tmdb:1" } })).entries.map((entry) => entry.title))
         .toEqual(["Dune"])
       expect((yield* client.history({ query: { search: "REFUSED" } })).entries).toHaveLength(2)
+      // A search finds a line by its metadata too, and the entry keeps it.
+      expect((yield* client.history({ query: { search: "c411" } })).entries).toMatchObject([
+        { title: "Dune", metadata: [{ label: "Indexer", value: "C411 (Prowlarr)" }] }
+      ])
 
       const tail = yield* client.since({ query: {} })
       expect(tail.entries.map((entry) => entry.text)).toEqual([
@@ -385,6 +392,33 @@ describe("what an event means", () => {
     expect(eventNote({ type: "playback.progress", subject: tv }, "jellyfin")).toBeNull()
     expect(eventNote({ type: "download.progress", downloadId: "h" }, "qbittorrent")).toBeNull()
   })
+
+  it.effect("a grab's line stays short: its indexer, release and quality go in the metadata, raw; none when not said", () =>
+    Effect.gen(function*() {
+      const movieGrab = yield* decodeRadarrWebhook(fixture("radarr/grab.json"))
+      const [movie] = radarrEvents(movieGrab)
+      expect(eventNote(movie!, "radarr")).toMatchObject({
+        text: "Radarr grabbed a release of Dune: Part Two",
+        metadata: [
+          { label: "Indexer", value: "C411 (Prowlarr)" },
+          { label: "Release", value: "Dune.Part.Two.2024.MULTi.1080p.BluRay.x264-MASKED" },
+          { label: "Quality", value: "Bluray-1080p" }
+        ]
+      })
+
+      const episodeGrab = yield* decodeSonarrWebhook(fixture("sonarr/grab.json"))
+      const [episode] = sonarrEvents(episodeGrab)
+      expect(eventNote(episode!, "sonarr")?.metadata?.[0]).toEqual({
+        label: "Indexer",
+        value: "The Old School (Prowlarr)"
+      })
+
+      // What the webhook leaves out or empty isn't shown; nothing said, no metadata at all.
+      const [partial] = sonarrEvents({ ...episodeGrab, release: { indexer: "", quality: "WEBDL-1080p" } })
+      expect(eventNote(partial!, "sonarr")?.metadata).toEqual([{ label: "Quality", value: "WEBDL-1080p" }])
+      const [bare] = radarrEvents({ ...movieGrab, release: undefined })
+      expect(eventNote(bare!, "radarr")).not.toHaveProperty("metadata")
+    }))
 
   it.effect("the app's journal: what happened to the titles and the server, not Quai's plumbing, behind the iPhone's token", () =>
     Effect.gen(function*() {

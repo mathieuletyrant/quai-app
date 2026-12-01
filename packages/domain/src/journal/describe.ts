@@ -31,7 +31,8 @@ export const eventNote = (event: FlowEvent, from: From): JournalNote | null => {
     kind: event.type,
     text,
     ...about,
-    ...(event.flowId === undefined ? {} : { flowId: event.flowId })
+    ...(event.flowId === undefined ? {} : { flowId: event.flowId }),
+    ...(event.metadata === undefined ? {} : { metadata: event.metadata })
   })
   const detail = event.values?.detail
   switch (event.type) {

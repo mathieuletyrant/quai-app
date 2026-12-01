@@ -304,6 +304,12 @@ lines, in `/data/journal/` (one JSON line per entry, one file per UTC day), with
 (webhooks in, services it can't reach). The console reads pages back from there.
 _Avoid_: log, history (that is the *arr's)
 
+**Metadata** (`JournalEntry.metadata`). What a journal line leaves out, as labelled values the
+service said, raw and in order: a grab's indexer ("C411 (Prowlarr)"), release and quality. The line
+stays one short sentence; the app shows the metadata under it, the console as tags, and a search
+looks in their values too.
+_Avoid_: details, facts
+
 **Alert** (`Alerts`, `packages/api/src/Alerts.ts`, `packages/domain/src/alerts/`). Something wrong that
 may last: a service that stopped answering (*service down*), the media disk under a share of free
 space (*disk low*), a problem Radarr, Sonarr or Prowlarr report on their System > Status page (*arr

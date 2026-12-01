@@ -52,7 +52,7 @@ Events are normalized by the adapters; flows only see these. Each belongs to a s
 | Event | Subject | From | Carries |
 | --- | --- | --- | --- |
 | `media.added` | media | Radarr MovieAdded | title, media type |
-| `media.grabbed` | media | Radarr / Sonarr Grab | title, torrent id |
+| `media.grabbed` | media | Radarr / Sonarr Grab | title, torrent id, the journal's metadata (indexer, release, quality) |
 | `media.imported` | media | Radarr / Sonarr Download | title |
 | `media.importBlocked` | media (*data*) | Radarr / Sonarr ManualInteractionRequired | "Import blocked · see To fix": the activity turns grey until the next step |
 | `media.available` | media | Jellyfin (polled after an import: its latest titles, listed as an administrator since without a user Jellyfin leaves recent titles out, matched by any id both know: TMDB, TVDB or IMDb) | title |
