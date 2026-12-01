@@ -257,7 +257,7 @@ private struct RecentlyAddedTile: View {
 
     var body: some View {
         SquareTile {
-            TileLabel(title: "Recently added", systemImage: "sparkles", color: Palette.accent)
+            TileLabel(title: "Recently added", systemImage: "sparkles", color: Palette.library)
             Spacer(minLength: 8)
             PosterFan(items: highlights.latest)
                 .frame(maxWidth: .infinity)

@@ -119,7 +119,7 @@ struct TrackersTile: View {
     var body: some View {
         Tile {
             HStack {
-                TileLabel(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.accent)
+                TileLabel(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers)
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
                     .font(.system(size: 13, weight: .semibold))
@@ -269,7 +269,7 @@ struct TrackerCard: View {
     @State private var enabling = false
     @State private var failure: String?
 
-    private var tint: Color { tracker.notRead == nil ? Palette.accent : Palette.toFix }
+    private var tint: Color { tracker.notRead == nil ? Palette.trackers : Palette.toFix }
     /// The curve: grey while it is disabled.
     private var curveTint: Color { tracker.isDisabled ? Palette.secondaryText : Palette.accent }
 
