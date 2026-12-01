@@ -113,6 +113,18 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home-alerts")
     }
 
+    /// The To fix screen behind the Home's count: each problem's card, V3X's Low ratio and C411's Ratio back among them.
+    @Test func fixes() async throws {
+        let connection = try await Self.pairedConnection()
+        let window = try Self.show(
+            NavigationStack { FixesView() }.tint(.quaiAccent).preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.until("the problems to fix") { connection.fixes != nil }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-to-fix")
+    }
+
     @Test func library() async throws {
         let connection = try await Self.pairedConnection()
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .library), connection)

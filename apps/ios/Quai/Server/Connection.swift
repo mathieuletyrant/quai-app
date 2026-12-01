@@ -458,6 +458,20 @@ final class Connection {
         await didFix(fix)
     }
 
+    /// Low ratio: disables the tracker's indexer in Prowlarr; the Trackers tile shows it disabled.
+    func disable(_ fix: Components.Schemas.Fix) async throws {
+        _ = try await requiredClient().disableTracker(path: .init(id: fix.id)).noContent
+        await didFix(fix)
+        await loadTrackersTile()
+    }
+
+    /// Ratio back: enables the tracker's indexer in Prowlarr again.
+    func enable(_ fix: Components.Schemas.Fix) async throws {
+        _ = try await requiredClient().enableTracker(path: .init(id: fix.id)).noContent
+        await didFix(fix)
+        await loadTrackersTile()
+    }
+
     /// Hides the fix until a release is grabbed (`days` nil), or for some days.
     func ignoreAndWait(_ fix: Components.Schemas.Fix, days: Int?) async throws {
         _ = try await requiredClient().ignoreAndWaitFix(path: .init(id: fix.id), body: .json(.init(days: days))).noContent
@@ -497,6 +511,15 @@ final class Connection {
     /// The Trackers screen's ratios over a period: shown until the next period's answer replaces them.
     func loadTrackers(_ period: StoragePeriod) async {
         await read(\.trackers, failure: \.trackersError) { try await $0.getTrackers(query: .init(period: period.api)).ok.body.json }
+    }
+
+    /// Enables a disabled tracker's indexer in Prowlarr, whatever its ratio, then reads the
+    /// trackers again (the screen's period, the tile) and the To fix list (its Ratio back goes).
+    func enableIndexer(of tracker: Components.Schemas.TrackerRatio, period: StoragePeriod) async throws {
+        _ = try await requiredClient().enableTrackerIndexer(path: .init(tracker: tracker.tracker)).noContent
+        await loadTrackers(period)
+        await loadTrackersTile()
+        await loadFixes()
     }
 
     /// The Home's tile: the last ratios, over the shortest period (the tile draws no readings).

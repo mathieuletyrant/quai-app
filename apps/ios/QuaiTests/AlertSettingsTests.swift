@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import Quai
 
@@ -19,5 +20,54 @@ struct AlertSettingsTests {
         #expect(settings.arrHealth.level == .warning)
         settings.countsWarnings = false
         #expect(settings.arrHealth.level == .error)
+    }
+
+    private func tracker(_ id: String, name: String, threshold: Double? = nil) throws -> TrackerRatio {
+        let field = threshold.map { "\"threshold\":\($0)," } ?? ""
+        let json = #"{"tracker":"\#(id)","name":"\#(name)",\#(field)"readings":[]}"#
+        return try JSONDecoder().decode(TrackerRatio.self, from: Data(json.utf8))
+    }
+
+    @Test func aTrackersThresholdIsTheHomesElseQuaiHomesElseOne() throws {
+        let v3x = try tracker("v3x", name: "V3X", threshold: 0.7)
+        let c411 = try tracker("c411", name: "C411")
+        let none = Components.Schemas.FixSettings.standard
+        #expect(none.ratioThreshold(of: v3x) == 0.7)
+        #expect(none.usesOwnWarning(v3x))
+        #expect(none.ratioThreshold(of: c411) == 1)
+        #expect(!none.usesOwnWarning(c411))
+        #expect(try !none.usesOwnWarning(tracker("c411", name: "C411", threshold: 1)))
+        // Set by the home: the home's, not the tracker's warning.
+        let set = none.settingRatioThreshold(0.8, of: v3x)
+        #expect(set.ratioThreshold(of: v3x) == 0.8)
+        #expect(!set.usesOwnWarning(v3x))
+    }
+
+    @Test func aThresholdStepStaysInItsRangeInHundredths() throws {
+        let c411 = try tracker("c411", name: "C411")
+        let none = Components.Schemas.FixSettings.standard
+        #expect(none.settingRatioThreshold(1.05, of: c411).ratioThresholds?["c411"] == 1.05)
+        // 0.1 + 0.05 is 0.15000000000000002 in floating point.
+        #expect(none.settingRatioThreshold(0.1 + 0.05, of: c411).ratioThresholds?["c411"] == 0.15)
+        #expect(none.settingRatioThreshold(0, of: c411).ratioThresholds?["c411"] == 0.05)
+        #expect(none.settingRatioThreshold(12, of: c411).ratioThresholds?["c411"] == 10)
+    }
+
+    /// The payload saved: the kinds watched and every tracker's threshold, whatever changed.
+    @Test func savingKeepsTheOtherKindsAndTrackers() throws {
+        let v3x = try tracker("v3x", name: "V3X", threshold: 0.7)
+        let c411 = try tracker("c411", name: "C411")
+        let settings = Components.Schemas.FixSettings.standard
+            .watching(.noSource, false)
+            .settingRatioThreshold(0.75, of: v3x)
+            .settingRatioThreshold(1.2, of: c411)
+        #expect(!settings.isWatched(.noSource))
+        #expect(settings.isWatched(.lowRatio) && settings.isWatched(.ratioBack))
+        #expect(settings.ratioThresholds == ["v3x": 0.75, "c411": 1.2])
+        // A kind turned off keeps the thresholds.
+        let off = settings.watching(.lowRatio, false)
+        #expect(!off.isWatched(.lowRatio))
+        #expect(off.ratioThresholds == settings.ratioThresholds)
+        #expect(off.watched == FixKind.allCases.filter { $0 != .noSource && $0 != .lowRatio })
     }
 }
