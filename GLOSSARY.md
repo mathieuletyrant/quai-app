@@ -269,6 +269,11 @@ _Avoid_: torrent (when it isn't qBittorrent's side), queue item
 size and seeders. "Search releases" lists them.
 _Avoid_: result, torrent. Not a release day.
 
+**Tracker**. A private site the home has an account on: a Prowlarr indexer searches it, the
+torrents grabbed from it announce to it, and it keeps the account's ratio. Not every indexer is a
+tracker: a public one has no account.
+_Avoid_: indexer (the entry in Prowlarr, Radarr or Sonarr that searches it), tracker account
+
 **Release day**. The day a title comes out: an episode airing, a movie out digitally or on disc (a
 cinema release doesn't count). What Today's releases and Upcoming's *coming* rows are made of.
 _Avoid_: "release" alone, airing, calendar entry
