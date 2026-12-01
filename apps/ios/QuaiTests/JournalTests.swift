@@ -11,6 +11,29 @@ struct JournalTests {
         #expect(ServiceLook.name(page.entries[0].source.rawValue) == "Radarr")
     }
 
+    @Test func anEntrysIconSaysWhatHappened() {
+        #expect(JournalLook.icon(kind: "media.grabbed") == "arrow.down.to.line")
+        #expect(JournalLook.icon(kind: "media.available") == "play.fill")
+        // A kind without its own icon takes its family's; one Quai doesn't know yet, a plain circle.
+        #expect(JournalLook.icon(kind: "fix.keep") == "wrench.adjustable")
+        #expect(JournalLook.icon(kind: "playback.started") == "play.tv")
+        #expect(JournalLook.icon(kind: "something.new") == "circle")
+        #expect(JournalLook.icon(kind: "") == "circle")
+    }
+
+    @Test func onlyAFixOrAProblemIsColored() {
+        func entry(_ kind: String, _ level: Components.Schemas.JournalLevel = .info) -> JournalEntry {
+            JournalEntry(id: kind, at: 0, level: level, source: .radarr, kind: kind, text: kind)
+        }
+        #expect(JournalLook.tone(entry("media.grabbed")) == .plain)
+        #expect(JournalLook.tone(entry("fix.found")) == .fix)
+        #expect(JournalLook.tone(entry("media.importBlocked")) == .fix)
+        #expect(JournalLook.tone(entry("alert.raised", .warn)) == .problem)
+        #expect(JournalLook.tone(entry("service.unavailable", .error)) == .problem)
+        // An alert over is good news: plain.
+        #expect(JournalLook.tone(entry("alert.over")) == .plain)
+    }
+
     @Test func decodesAnEntrysMetadataInOrder() throws {
         let json = #"{"id":"a","at":1795150800000,"level":"info","source":"radarr","kind":"media.grabbed","text":"Radarr grabbed a release of Dune","metadata":[{"label":"Indexer","value":"C411 (Prowlarr)"},{"label":"Quality","value":"Bluray-1080p"}]}"#
         let entry = try JSONDecoder().decode(JournalEntry.self, from: Data(json.utf8))
