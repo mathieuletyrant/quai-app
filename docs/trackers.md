@@ -2,7 +2,7 @@
 
 A **tracker** is a private site the home has an account on (GLOSSARY). Quai reads the account's
 ratio once an hour and keeps it for good: the **ratio readings**, shown on the app's Trackers tile
-and screen. Nothing is decided from them yet: no alert, no fix.
+and screen, and the ratio fixes of the To fix list.
 
 ## How it works
 
@@ -38,22 +38,28 @@ and screen. Nothing is decided from them yet: no alert, no fix.
    `apps/cloud/test/trackers.test.ts`.
 5. Name it in `apps/site/public/llms.txt` (the Trackers paragraph, with where its key is made).
 
-## Next: the ratio fixes (planned)
+## The ratio fixes
 
-Decided with the user on 2026-12-01, not built yet. The fixes' names go into the glossary when they are.
+Two kinds on the To fix list, worked out from the last reading kept (`fixes/ratio.ts`), never by
+calling a tracker when To fix is opened, and only while a tracker is followed (Prowlarr isn't read
+for To fix otherwise):
 
-- **Low ratio**, a fix: a followed tracker's last ratio under the home's threshold for it. One
-  button, **Disable**: the tracker's indexer disabled in Prowlarr, then Prowlarr's sync to Radarr
-  and Sonarr. Quai remembers it disabled it.
-- **Ratio back**, a fix: a tracker Quai disabled whose ratio is back above its threshold + 0.1 (so
-  it doesn't come and go). One button, **Enable**: the indexer enabled again, then the sync.
-- **Enable** on the Trackers screen too, at any time, for a tracker whose indexer is disabled in
-  Prowlarr (by Quai or by hand): to use it again before its ratio is back (a freeleech, say).
-- **The threshold** is the home's, one per tracker, set in the app (Settings → To fix → This
-  home), filled in with the tracker's own floor when it gives one (V3X's `ratioFloor.warnAt`). The
-  two kinds are watched and notified by default, like the other fixes: the console doesn't change.
-- Read once an hour already (`RatioReadings`): the fixes are worked out from the last reading,
-  never by calling a tracker when To fix is opened.
+- **Low ratio** (`low-ratio-<tracker>`): a followed tracker whose last ratio is under its threshold,
+  its indexer enabled in Prowlarr. One button, **Disable**: the indexer read whole, `enable`
+  changed, written back (`PUT /api/v1/indexer/{id}`), then `ApplicationIndexerSync` to Radarr and
+  Sonarr (`trackers/TrackerIndexers.ts`). Quai remembers it disabled it: `trackers/disabled/<tracker>`.
+- **Ratio back** (`ratio-back-<tracker>`): a tracker Quai disabled whose ratio is back over its
+  threshold by 0.10 (`ratioBackMargin`), so it doesn't come and go. One button, **Enable**; the
+  memory of having disabled it goes. A tracker disabled by hand is never one.
+- A ratio not read last time (a key refused) decides nothing; a tracker without an indexer in
+  Prowlarr has nothing to act on.
+- **The threshold** is the home's, one per tracker (`FixSettings.ratioThresholds`, Settings → To fix
+  → This home), else the tracker's own warning when it says one (V3X's `ratioFloor.warnAt`), else 1.
+  An app that saves the kinds alone leaves the thresholds as they are.
+- **Enable** on the Trackers screen too, at any time (`POST /api/trackers/{tracker}/enable`), one
+  disabled by hand included: `GET /api/trackers` says each tracker's threshold, whether its indexer
+  is disabled, and since when Quai disabled it.
+- Both kinds are watched and notified by default. The console doesn't change.
 
 Later, maybe: an order of the indexers worked out from the ratios, to break ties between the same
 release on several trackers (what Sortarr does). Not in Quai itself: a read-only MCP of Quai Home

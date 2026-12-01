@@ -16,7 +16,9 @@ import {
   indexerFailing,
   previewRoutes,
   previewTrackerAnswer,
+  previewTrackerIndexers,
   previewTrackers,
+  previewTrackerSettings,
   recordedDay,
   storageHistory,
   trackersHistory
@@ -43,10 +45,14 @@ const FakeHomeLinked = Layer.effectDiscard(
         jellyfin: ["http://umbrel.local:8096", "https://jellyfin.example.com"],
         seerr: ["https://seerr.example.com"]
       },
-      answer: recordedHome(previewRoutes(days)),
-      ...(withTrackers ? { trackers: previewTrackers, answerTracker: previewTrackerAnswer } : {})
+      ...(withTrackers ? { trackers: previewTrackers, answerTracker: previewTrackerAnswer } : {}),
+      answer: recordedHome(
+        previewRoutes(days),
+        withTrackers ? { "prowlarr GET /api/v1/indexer": { json: previewTrackerIndexers } } : {}
+      )
     })
-    for (const [key, value] of [...storageHistory(now), ...(withTrackers ? trackersHistory(now) : [])]) {
+    const trackerDocuments = withTrackers ? [...trackersHistory(now), ...previewTrackerSettings(now)] : []
+    for (const [key, value] of [...storageHistory(now), ...trackerDocuments]) {
       home.documents.set(key, value)
     }
     yield* home.connect

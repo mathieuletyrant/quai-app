@@ -332,11 +332,11 @@ notifies no iPhone.
 
 **Fix notified** (`FixNotices`, `fixes` in an iPhone's preferences). A new fix, told once to each
 iPhone that wants its kind (Settings → To fix): by default a planned deletion (when it's planned and
-on its last day), an import blocked and a stuck removal. Tapping it opens To fix. Not an alert:
+on its last day), an import blocked, a stuck removal, a low ratio and a ratio back. Tapping it opens To fix. Not an alert:
 nothing is broken, someone has a decision to make.
 
 **Fix** (`Fix`, `FixKind`). One entry on the To fix list: *import blocked*, *no source*, *not
-monitored*, *planned deletion*, *stuck removal*. Its buttons are its actions (`FixAction`).
+monitored*, *planned deletion*, *stuck removal*, *low ratio*, *ratio back*. Its buttons are its actions (`FixAction`).
 _Avoid_: problem, issue
 
 **Import blocked**. A download Radarr or Sonarr won't import without someone: a manual
@@ -348,6 +348,19 @@ interaction, or a pending import with a warning.
 monitor, with no file and nothing in the queue; a series Sonarr doesn't monitor, with aired
 episodes missing (specials aside). A monitored series is followed, even with no season monitored:
 it isn't one.
+
+**Low ratio** (`lowRatio`). A **Tracker** whose last ratio is under the home's threshold for it
+(Settings → To fix → This home; else the tracker's own warning, else 1), its indexer still enabled
+in Prowlarr. A ratio not read last time decides nothing.
+
+**Ratio back** (`ratioBack`). A **Tracker** Quai disabled for a low ratio whose ratio is back over
+its threshold by 0.10, so it doesn't come and go. One disabled by hand in Prowlarr never is.
+
+**Disable** (`disable`). Turning a low ratio tracker's indexer off in Prowlarr: Radarr and Sonarr
+stop downloading from it. Quai remembers it disabled it.
+
+**Enable** (`enable`). Turning a tracker's indexer back on in Prowlarr: from a ratio back, or at any
+time from the Trackers screen.
 
 **Monitor** (`monitor`). Monitoring a not monitored movie, or the seasons chosen of a series, and
 searching for them.

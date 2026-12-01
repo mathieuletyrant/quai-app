@@ -112,8 +112,8 @@ kinds Quai watches is the home's, the same for every iPhone (Settings → To fix
 turned off leaves the list and notifies no one, its hidden fixes kept for when it's watched again. Each
 iPhone chooses, kind by kind, whether it hears of a new one (Settings → To fix; `fixes` in its
 preferences): by default a planned deletion, an import blocked and a stuck removal, what goes away
-or stays stuck on its own; no source and not monitored wait as long as they need, off until turned
-on. A planned deletion is notified when Reclaimerr plans it ("Up will be deleted in 5 days") and once
+or stays stuck on its own, and a low ratio and a ratio back (an account at risk, or one to use again);
+no source and not monitored wait as long as they need, off until turned on. A planned deletion is notified when Reclaimerr plans it ("Up will be deleted in 5 days") and once
 more on its last day ("tomorrow"), while it's still planned.
 
 - `FixNotices` (`fixes/FixNotices.ts`) works the To fix list out (`Fixes.list`, the same reads as the
