@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.10.0](https://github.com/mathieuletyrant/quai-app/compare/v3.9.0...v3.10.0) (2026-12-01)
+
+
+### ✨ Features
+
+* what's on the To fix list is the home's, set from the app ([#222](https://github.com/mathieuletyrant/quai-app/issues/222)) ([a9a77b1](https://github.com/mathieuletyrant/quai-app/commit/a9a77b1dbec32d3ec035d3227e109b1ae2d53b91))
+
 ## [3.9.0](https://github.com/mathieuletyrant/quai-app/compare/v3.8.0...v3.9.0) (2026-11-30)
 
 
