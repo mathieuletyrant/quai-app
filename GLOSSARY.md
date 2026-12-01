@@ -326,12 +326,17 @@ iPhone that wants its kind (Settings → To fix): by default a planned deletion 
 on its last day), an import blocked and a stuck removal. Tapping it opens To fix. Not an alert:
 nothing is broken, someone has a decision to make.
 
-**Fix** (`Fix`, `FixKind`). One entry on the To fix list: *import blocked*, *no source*, *not
-monitored*, *planned deletion*, *stuck removal*. Its buttons are its actions (`FixAction`).
+**Fix** (`Fix`, `FixKind`). One entry on the To fix list: *import blocked*, *low ratio*, *no
+source*, *not monitored*, *planned deletion*, *ratio back*, *stuck removal*. Its buttons are its actions (`FixAction`).
 _Avoid_: problem, issue
 
 **Import blocked**. A download Radarr or Sonarr won't import without someone: a manual
 interaction, or a pending import with a warning.
+
+**Low ratio**. A **Tracker** whose ratio, last read, is under the home's threshold for it.
+
+**Ratio back**. A **Tracker** whose indexer is disabled in Prowlarr while its ratio is back above
+the home's threshold for it, with a margin so it doesn't come and go.
 
 **No source**. A monitored title out for 2 hours, with no file, nothing in the queue and no grab.
 
