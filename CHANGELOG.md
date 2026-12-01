@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.13.0](https://github.com/mathieuletyrant/quai-app/compare/v3.12.0...v3.13.0) (2026-12-01)
+
+
+### ✨ Features
+
+* a journal line's metadata, starting with a grab's indexer, release and quality ([#229](https://github.com/mathieuletyrant/quai-app/issues/229)) ([15b71fb](https://github.com/mathieuletyrant/quai-app/commit/15b71fbe1fadb415ba7b1c81d4caa80c03214578))
+
 ## [3.12.0](https://github.com/mathieuletyrant/quai-app/compare/v3.11.0...v3.12.0) (2026-12-01)
 
 
