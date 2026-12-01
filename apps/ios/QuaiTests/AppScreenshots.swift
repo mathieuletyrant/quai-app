@@ -175,6 +175,17 @@ struct AppScreenshots {
         try await Self.until("the journal") { !connection.journal.isEmpty || connection.journalError != nil }
         try await Self.settle()
         Self.screenshot(window, "03-activity")
+
+        // A grab unfolded: its metadata, label and value.
+        let grab = try #require(connection.journal.first { $0.metadata?.isEmpty == false })
+        let unfolded = try Self.show(
+            ScrollView { Card { JournalRow(entry: grab, unfolded: true) }.padding() }
+                .background(Palette.background)
+                .preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.settle()
+        Self.screenshot(unfolded, "03-activity-unfolded")
     }
 
     @Test func settings() async throws {

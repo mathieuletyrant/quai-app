@@ -4,11 +4,6 @@ typealias JournalEntry = Components.Schemas.JournalEntry
 
 extension JournalEntry {
     var date: Date { Date(timeIntervalSince1970: at / 1000) }
-
-    /// What the line leaves out, one per row as the service said it: "Indexer · C411 (Prowlarr)".
-    var metadataLines: [String] {
-        (metadata ?? []).map { "\($0.label) · \($0.value)" }
-    }
 }
 
 /// The journal's lines by day, newest first as they came: "Today", "Yesterday", then the date.
@@ -41,31 +36,87 @@ struct JournalDay: Identifiable {
     }
 }
 
-/// One line of the journal: what happened, over who it's about and when.
+/// One line of the journal: what happened, over who it's about and when. One with metadata
+/// unfolds on a tap to show it, label and value: the line stays two rows however much it carries.
 struct JournalRow: View {
     let entry: JournalEntry
+    @State private var unfolded: Bool
+
+    /// `unfolded`: its metadata shown from the start (the screenshots).
+    init(entry: JournalEntry, unfolded: Bool = false) {
+        self.entry = entry
+        _unfolded = State(initialValue: unfolded)
+    }
 
     var body: some View {
+        if entry.metadata?.isEmpty == false {
+            Button {
+                withAnimation(.snappy) { unfolded.toggle() }
+            } label: {
+                rowContent
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(unfolded ? "Hides the details" : "Shows the details")
+        } else {
+            rowContent
+        }
+    }
+
+    private var rowContent: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(entry.text)
-                .font(QuaiFont.subheadline)
-                .foregroundStyle(Palette.primaryText)
-                .lineLimit(3)
-                .fixedSize(horizontal: false, vertical: true)
-            ForEach(entry.metadataLines, id: \.self) { line in
-                Text(line)
-                    .font(QuaiFont.caption)
-                    .foregroundStyle(Palette.tertiaryText)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(entry.text)
+                    .font(QuaiFont.subheadline)
+                    .foregroundStyle(Palette.primaryText)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if entry.metadata?.isEmpty == false {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Palette.tertiaryText)
+                        .rotationEffect(.degrees(unfolded ? 180 : 0))
+                        .accessibilityHidden(true)
+                }
             }
             ServiceLine(
                 services: [entry.source.rawValue],
                 detail: Text(entry.date, format: .relative(presentation: .named, unitsStyle: .narrow))
             )
+            if unfolded {
+                JournalMetadata(metadata: entry.metadata ?? [])
+                    .padding(.top, 6)
+                    .transition(.opacity)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// An entry's metadata, one row each: its label, then the value as the service said it, whole.
+struct JournalMetadata: View {
+    let metadata: [Components.Schemas.JournalMetadatum]
+
+    var body: some View {
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 6) {
+            ForEach(Array(metadata.enumerated()), id: \.offset) { _, item in
+                GridRow {
+                    Text(item.label)
+                        .font(QuaiFont.caption)
+                        .foregroundStyle(Palette.tertiaryText)
+                    Text(item.value)
+                        .font(QuaiFont.caption)
+                        .foregroundStyle(Palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 
