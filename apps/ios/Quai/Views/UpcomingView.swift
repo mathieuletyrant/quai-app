@@ -48,25 +48,30 @@ enum UpcomingFilter: Hashable {
 }
 
 /// When a row happens, in words, and which part of the screen it goes in: days counted from
-/// today in the home's time zone (the next 7 are this week, the next 30 this month).
+/// today in the home's time zone (the next 7 are this week, the rest of the calendar month this
+/// month), then one part per month, its name with the year when it isn't this year's.
 struct UpcomingSchedule {
     let now: Date
     let timeZone: TimeZone
 
-    enum Period: Int, CaseIterable, Comparable {
-        case today, thisWeek, thisMonth, later, byRatio
+    enum Period: Hashable, Comparable {
+        case today, thisWeek, thisMonth
+        /// A later calendar month: `month` 1 to 12.
+        case month(year: Int, month: Int)
+        case byRatio
 
-        var title: String {
+        /// Parts in screen order, months in date order.
+        private var rank: (Int, Int) {
             switch self {
-            case .today: "Today"
-            case .thisWeek: "This week"
-            case .thisMonth: "This month"
-            case .later: "Later"
-            case .byRatio: "When the ratio is reached"
+            case .today: (0, 0)
+            case .thisWeek: (1, 0)
+            case .thisMonth: (2, 0)
+            case let .month(year, month): (3, year * 12 + month)
+            case .byRatio: (4, 0)
             }
         }
 
-        static func < (lhs: Period, rhs: Period) -> Bool { lhs.rawValue < rhs.rawValue }
+        static func < (lhs: Period, rhs: Period) -> Bool { lhs.rank < rhs.rank }
     }
 
     init(now: Date = .now, timeZone identifier: String) {
@@ -77,6 +82,7 @@ struct UpcomingSchedule {
     private var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
+        calendar.locale = Locale(identifier: "en_US_POSIX")
         return calendar
     }
 
@@ -88,14 +94,30 @@ struct UpcomingSchedule {
 
     func period(_ item: UpcomingItem) -> Period {
         guard let at = item.at else { return .byRatio }
-        let days = daysAhead(Date(timeIntervalSince1970: at))
+        let date = Date(timeIntervalSince1970: at)
+        let days = daysAhead(date)
         if days == 0 { return .today }
         if days < 7 { return .thisWeek }
-        if days < 30 { return .thisMonth }
-        return .later
+        if calendar.isDate(date, equalTo: now, toGranularity: .month) { return .thisMonth }
+        let parts = calendar.dateComponents([.year, .month], from: date)
+        return .month(year: parts.year ?? 0, month: parts.month ?? 1)
+    }
+
+    /// "Today", "This week", "This month", then "January", or "October 2027" outside this year.
+    func title(_ period: Period) -> String {
+        switch period {
+        case .today: return "Today"
+        case .thisWeek: return "This week"
+        case .thisMonth: return "This month"
+        case .byRatio: return "When the ratio is reached"
+        case let .month(year, month):
+            let name = calendar.standaloneMonthSymbols[month - 1]
+            return year == calendar.component(.year, from: now) ? name : "\(name) \(year)"
+        }
     }
 
     /// Today the time ("21:00"), else the day ("Thu Nov 26"), a range on one line ("Thu–Sun, Nov 26–29").
+    /// Under a month's name a range drops its weekdays ("Oct 28–31"): the row has little room left.
     /// It follows "Sonarr · " in a row, so its own words are lowercase: "out today", "earliest 14:30".
     func when(_ item: UpcomingItem) -> String {
         guard let at = item.at else { return "no date: by ratio" }
@@ -103,7 +125,7 @@ struct UpcomingSchedule {
         let earliest = item.earliest ? "earliest " : ""
         // A week of seed cleanups starting today still says its days.
         if let until = item.until.map(Date.init(timeIntervalSince1970:)), !calendar.isDate(date, inSameDayAs: until) {
-            return earliest + range(date, until)
+            return earliest + range(date, until, weekdays: !isMonth(period(item)))
         }
         if daysAhead(date) == 0 {
             if item.timed { return earliest + format("HH:mm", date) }
@@ -112,12 +134,19 @@ struct UpcomingSchedule {
         return earliest + format("EEE MMM d", date)
     }
 
-    /// "Thu–Sun, Nov 26–29"; across months "Mon Nov 30 – Sun Dec 6".
-    func range(_ start: Date, _ end: Date) -> String {
+    /// "Thu–Sun, Nov 26–29"; across months "Mon Nov 30 – Sun Dec 6". Without weekdays "Nov 26–29", "Nov 30 – Dec 6".
+    func range(_ start: Date, _ end: Date, weekdays: Bool = true) -> String {
+        let day = weekdays ? "EEE MMM d" : "MMM d"
         guard calendar.isDate(start, equalTo: end, toGranularity: .month) else {
-            return "\(format("EEE MMM d", start)) – \(format("EEE MMM d", end))"
+            return "\(format(day, start)) – \(format(day, end))"
         }
-        return "\(format("EEE", start))–\(format("EEE", end)), \(format("MMM d", start))–\(format("d", end))"
+        let days = "\(format("MMM d", start))–\(format("d", end))"
+        return weekdays ? "\(format("EEE", start))–\(format("EEE", end)), \(days)" : days
+    }
+
+    private func isMonth(_ period: Period) -> Bool {
+        if case .month = period { return true }
+        return false
     }
 
     private func format(_ pattern: String, _ date: Date) -> String {
@@ -131,6 +160,7 @@ struct UpcomingSchedule {
     /// The rows of one part of the screen.
     struct PeriodRows: Identifiable {
         let period: Period
+        let title: String
         let items: [UpcomingItem]
         var id: Period { period }
     }
@@ -139,7 +169,7 @@ struct UpcomingSchedule {
     func periods(_ items: [UpcomingItem]) -> [PeriodRows] {
         Dictionary(grouping: items) { period($0) }
             .sorted { $0.key < $1.key }
-            .map { PeriodRows(period: $0.key, items: $0.value) }
+            .map { PeriodRows(period: $0.key, title: title($0.key), items: $0.value) }
     }
 
     /// The first `count` items by date, today's included (a cleanup waiting on a ratio has no date: left out).
@@ -210,7 +240,7 @@ struct UpcomingView: View {
                 MessageTile(title: "Nothing planned", message: emptyMessage, systemImage: "calendar", color: Palette.releases)
             }
             ForEach(schedule.periods(shown)) { group in
-                GroupedSection(header: group.period.title) {
+                GroupedSection(header: group.title) {
                     ForEach(group.items) { item in
                         if item.opensFix {
                             NavigationLink { FixesView() } label: { UpcomingRow(item: item, when: schedule.when(item)) }
