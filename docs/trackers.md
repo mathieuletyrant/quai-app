@@ -20,7 +20,8 @@ and screen. Nothing is decided from them yet: no alert, no fix.
   (`notRead`: the key refused, the site's HTTP status, unreachable) and since when, and is
   journaled once when it starts and once when it reads again.
 - **The app** reads `GET /api/trackers?period=` (7d, 30d hourly; 1y, all one a day), like the
-  Storage screen.
+  Storage screen, the trackers in Prowlarr's priority order (`inPriorityOrder`), as the console
+  lists them.
 
 ## Adding a tracker
 

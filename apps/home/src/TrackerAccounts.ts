@@ -23,7 +23,9 @@ const ProwlarrIndexer = Schema.Struct({
   name: Schema.String,
   definitionName: Schema.optionalKey(Schema.NullOr(Schema.String)),
   enable: Schema.Boolean,
-  privacy: Schema.optionalKey(Schema.NullOr(Schema.String))
+  privacy: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  /** 1 first: the indexer Prowlarr searches first. */
+  priority: Schema.optionalKey(Schema.NullOr(Schema.Number))
 })
 export type ProwlarrIndexer = typeof ProwlarrIndexer.Type
 const decodeIndexers = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(ProwlarrIndexer)))
@@ -34,14 +36,19 @@ const setupOf = (adapter: TrackerAdapter | undefined, followed: ReadonlyArray<Tr
     : { tracker: adapter.id, followed: followed.includes(adapter.id), keyHint: adapter.keyHint }
 
 /**
- * The Trackers page's list: Prowlarr's private indexers (enabled or not), each the tracker it is
+ * The Trackers page's list: Prowlarr's private indexers (enabled or not) in its priority order, each the tracker it is
  * when Quai reads it, then the trackers followed whose indexer isn't in Prowlarr (any more).
  */
 export const trackerSetups = (
   indexers: ReadonlyArray<ProwlarrIndexer>,
   followed: ReadonlyArray<TrackerId>
 ): ReadonlyArray<TrackerSetup> => {
-  const listed = indexers.filter((indexer) => indexer.privacy === "private").map((indexer): TrackerSetup => ({
+  // In Prowlarr's priority order, as the app lists the trackers; the sort is stable.
+  const rank = (indexer: ProwlarrIndexer) => indexer.priority ?? Number.MAX_SAFE_INTEGER
+  const privates = indexers.filter((indexer) => indexer.privacy === "private").sort((left, right) =>
+    rank(left) - rank(right)
+  )
+  const listed = privates.map((indexer): TrackerSetup => ({
     name: indexer.name,
     enabled: indexer.enable,
     ...setupOf(

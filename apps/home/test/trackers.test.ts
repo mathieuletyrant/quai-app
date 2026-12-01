@@ -52,6 +52,16 @@ describe("the Trackers page's list", () => {
     ])
   })
 
+  it("lists them in Prowlarr's priority order, those it doesn't rank last", () => {
+    const setups = trackerSetups([
+      indexer("C411", "c411", { priority: 25 }),
+      indexer("Unranked", "x"),
+      indexer("V3X", "v3x", { priority: 3 }),
+      indexer("The Old School (API)", "theoldschool-api", { priority: 4 })
+    ], [])
+    expect(setups.map((setup) => setup.name)).toEqual(["V3X", "The Old School (API)", "C411", "Unranked"])
+  })
+
   it("keeps a followed tracker whose indexer left Prowlarr, to stop following it", () => {
     expect(trackerSetups([indexer("C411", "c411")], ["c411", "v3x"])).toEqual([
       expect.objectContaining({ name: "C411", tracker: "c411" }),

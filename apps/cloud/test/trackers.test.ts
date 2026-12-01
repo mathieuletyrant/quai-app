@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
 import { HomeDocuments } from "@quai/domain/home/HomeLink.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
-import { trackerAdapter, trackerAdapters, trackerOfDefinition } from "@quai/domain/trackers/All.ts"
+import { inPriorityOrder, trackerAdapter, trackerAdapters, trackerOfDefinition } from "@quai/domain/trackers/All.ts"
 import { c411 } from "@quai/domain/trackers/c411.ts"
 import {
   followedAdapters,
@@ -19,7 +19,7 @@ import { Effect, Exit, Option } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
-import { type FakeHomeOptions, makeFakeHome } from "./fakeHome.ts"
+import { type FakeHomeOptions, makeFakeHome, recordedHome } from "./fakeHome.ts"
 import { fixture } from "./fixtures.ts"
 import { TestApp } from "./testApp.ts"
 
@@ -105,6 +105,24 @@ describe("the trackers' adapters", () => {
     expect(trackerRead(v3x, 401, "")).toEqual({ _tag: "NotRead", reason: "Key refused (HTTP 401)", refused: true })
     expect(trackerRead(v3x, 500, "")).toEqual({ _tag: "NotRead", reason: "V3X answered HTTP 500", refused: false })
     expect(trackerRead(v3x, 200, "<html>")).toMatchObject({ reason: "V3X answered what Quai can't read" })
+  })
+
+  it("in Prowlarr's priority order, 1 first; those it doesn't rank after, in the adapters' order", () => {
+    const adapters = followedAdapters(["c411", "v3x", "theoldschool"])
+    const order = (indexers: Parameters<typeof inPriorityOrder>[1]) =>
+      inPriorityOrder(adapters, indexers).map((adapter) => adapter.id)
+    expect(order([
+      { definitionName: "theoldschool-api", priority: 4 },
+      { definitionName: "v3x", priority: 3 },
+      { definitionName: "c411", priority: 25 },
+      { definitionName: "tr4ker", priority: 1 }
+    ])).toEqual(["v3x", "theoldschool", "c411"])
+    // V3X unranked (no priority, not in Prowlarr): after the ranked ones.
+    expect(order([{ definitionName: "theoldschool", priority: 2 }, { definitionName: "v3x", priority: null }]))
+      .toEqual(["theoldschool", "c411", "v3x"])
+    // The same tracker twice in Prowlarr: its first rank counts.
+    expect(order([{ definitionName: "c411", priority: 9 }, { definitionName: "C411", priority: 1 }])[0]).toBe("c411")
+    expect(order([])).toEqual(["c411", "v3x", "theoldschool"])
   })
 
   it("each has its own id, and is recognized by Prowlarr's definition of it", () => {
@@ -285,6 +303,28 @@ describe("GET /api/trackers", () => {
       yield* (yield* Journal).flush
       const lines = home.journal.filter((entry) => entry.kind.startsWith("tracker."))
       expect(lines.map((entry) => entry.text)).toEqual(["C411's ratio can't be read: Key refused (HTTP 403)"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("in Prowlarr's priority order when Quai Home reaches it, the adapters' otherwise", () =>
+    Effect.gen(function*() {
+      const indexers = [
+        { id: 2, name: "The Old School (API)", definitionName: "theoldschool-api", priority: 1 },
+        { id: 7, name: "C411", definitionName: "c411", priority: 2 }
+      ]
+      const { api } = yield* phoneOn({
+        services: ["radarr", "sonarr", "prowlarr"],
+        trackers: ["c411", "theoldschool"],
+        answer: recordedHome({ "prowlarr GET /api/v1/indexer": { json: indexers } })
+      })
+      const ordered = (yield* api.trackers.trackers({ query: {} })).trackers.map((tracker) => tracker.tracker)
+      expect(ordered).toEqual(["theoldschool", "c411"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Prowlarr not answering: the adapters' order", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ services: ["prowlarr"], trackers: ["theoldschool", "c411"] })
+      const ordered = (yield* api.trackers.trackers({ query: {} })).trackers.map((tracker) => tracker.tracker)
+      expect(ordered).toEqual(["c411", "theoldschool"])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Quai Home couldn't reach the site: not read, in its words", () =>

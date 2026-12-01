@@ -11,19 +11,24 @@ extension Components.Schemas.RatioReading {
     var date: Date { Date(timeIntervalSince1970: at / 1000) }
 }
 
-/// A ratio's change over the period, as its card says it.
+/// A ratio's change over the period: the card says it whole, the tile its amount.
 struct RatioChange: Equatable {
-    /// "+0.18 this month", "−0.05 this week", "No change this year".
-    let text: String
+    /// "+0.18", "−0.05"; empty when too small to show in hundredths.
+    let amount: String
+    /// "this month".
+    let span: String
     /// Up: said in the accent; down or flat: in secondary text.
     let isUp: Bool
+
+    /// "+0.18 this month", "−0.05 this week", "No change this year".
+    var text: String { amount.isEmpty ? "No change \(span)" : "\(amount) \(span)" }
 }
 
 extension Components.Schemas.TrackerRatio {
-    /// The tile's figure: "2.41"; "Not read" when the last read failed and none came before; "Not yet" before the first.
     /// Freeleech at its last reading, a reading that still stands (GLOSSARY: Freeleech).
     var isFreeleech: Bool { freeleech == true && notRead == nil }
 
+    /// The tile's figure: "2.41"; "Not read" when the last read failed and none came before; "Not yet" before the first.
     var tileRatio: String {
         if let ratio { return Format.ratio(ratio) }
         return notRead == nil ? "Not yet" : "Not read"
@@ -34,9 +39,17 @@ extension Components.Schemas.TrackerRatio {
         guard readings.count > 1, let first = readings.first, let last = readings.last else { return nil }
         // In hundredths, as the ratio shows: a change too small to show is no change.
         let hundredths = ((last.ratio - first.ratio) * 100).rounded()
-        if hundredths == 0 { return RatioChange(text: "No change \(period.span)", isUp: false) }
+        if hundredths == 0 { return RatioChange(amount: "", span: period.span, isUp: false) }
         let sign = hundredths > 0 ? "+" : "−"
-        return RatioChange(text: "\(sign)\(Format.ratio(abs(hundredths) / 100, locale: locale)) \(period.span)", isUp: hundredths > 0)
+        let amount = "\(sign)\(Format.ratio(abs(hundredths) / 100, locale: locale))"
+        return RatioChange(amount: amount, span: period.span, isUp: hundredths > 0)
+    }
+
+    /// Under the tile's ratio: "Not read" (in the to-fix color) or the week's change; nothing without one.
+    func tileNote(locale: Locale = .current) -> (text: String, color: Color)? {
+        if notRead != nil { return ("Not read", Palette.toFix) }
+        guard let change = change(over: .week, locale: locale), !change.amount.isEmpty else { return nil }
+        return (change.amount, change.isUp ? Palette.accent : Palette.secondaryText)
     }
 
     /// Under "Ratio not read": the last ratio read, when there is one, then what to do.
@@ -81,6 +94,9 @@ extension Date {
 struct TrackersTile: View {
     let trackers: [TrackerRatio]
 
+    /// At most this many rows: the others are counted under them.
+    static let rows = 4
+
     var body: some View {
         Tile {
             HStack {
@@ -90,32 +106,15 @@ struct TrackersTile: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Palette.tertiaryText)
             }
-            if trackers.count <= 3 {
-                HStack(alignment: .top, spacing: 10) {
-                    ForEach(trackers) { tracker in
-                        VStack(alignment: .leading, spacing: 2) {
-                            name(tracker)
-                            TileRatio(tracker: tracker, size: 20)
-                            if tracker.isFreeleech {
-                                freeleech
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
+            VStack(spacing: 4) {
+                ForEach(trackers.prefix(Self.rows)) { tracker in
+                    TrackerTileRow(tracker: tracker)
                 }
-            } else {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(trackers) { tracker in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            name(tracker)
-                            if tracker.isFreeleech {
-                                freeleech
-                            }
-                            Spacer(minLength: 8)
-                            TileRatio(tracker: tracker, size: 15)
-                        }
-                    }
-                }
+            }
+            if trackers.count > Self.rows {
+                Text("+ \(trackers.count - Self.rows) more")
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.tertiaryText)
             }
             if let read = trackers.lastRead {
                 Text("Read \(read.readingTime())")
@@ -128,48 +127,69 @@ struct TrackersTile: View {
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens Trackers: the ratios over time")
     }
-
-    /// GLOSSARY: Freeleech: what is downloaded from it now doesn't count.
-    private var freeleech: some View {
-        Text("Freeleech")
-            .font(QuaiFont.tag)
-            .foregroundStyle(Palette.accent)
-            .lineLimit(1)
-    }
-
-    private func name(_ tracker: TrackerRatio) -> some View {
-        Text(tracker.name)
-            .font(QuaiFont.caption)
-            .foregroundStyle(Palette.secondaryText)
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-    }
 }
 
-/// A tracker's ratio on the tile, in bold; "Not read" in the to-fix color, with a warning by a ratio that is older.
-private struct TileRatio: View {
+/// One tracker on the tile: its name, the week's curve, its ratio and how it moved this week.
+private struct TrackerTileRow: View {
     let tracker: TrackerRatio
-    let size: CGFloat
 
-    private var color: Color {
-        if tracker.ratio != nil { return Palette.primaryText }
-        return tracker.notRead == nil ? Palette.tertiaryText : Palette.toFix
+    /// Teal while it climbs; grey otherwise, and once a read failed.
+    private var curveColor: Color {
+        tracker.notRead == nil && tracker.change(over: .week)?.isUp == true ? Palette.accent : Palette.secondaryText
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(tracker.tileRatio)
-                .font(.system(size: tracker.ratio == nil ? 15 : size, weight: .bold))
-                .monospacedDigit()
-                .foregroundStyle(color)
-                .lineLimit(1)
-            if tracker.ratio != nil, tracker.notRead != nil {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(Palette.toFix)
-                    .accessibilityLabel("Not read")
+        HStack(spacing: 10) {
+            HStack(spacing: 6) {
+                Text(tracker.name)
+                    .font(QuaiFont.subheadline.weight(.medium))
+                    .foregroundStyle(Palette.primaryText)
+                    .lineLimit(1)
+                if tracker.isFreeleech {
+                    Badge(text: "FREELEECH", fill: Palette.accent.opacity(0.16), color: Palette.accent)
+                }
             }
+            Spacer(minLength: 8)
+            if tracker.points.count > 1 {
+                RatioSparkline(points: tracker.points, color: curveColor)
+                    .frame(width: 64, height: 22)
+            }
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(tracker.tileRatio)
+                    .font(.system(size: 17, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(tracker.ratio == nil || tracker.notRead != nil ? Palette.secondaryText : Palette.primaryText)
+                    .lineLimit(1)
+                if let note = tracker.tileNote() {
+                    Text(note.text)
+                        .font(.system(size: 11, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(note.color)
+                        .lineLimit(1)
+                }
+            }
+            .frame(minWidth: 56, alignment: .trailing)
         }
+        .frame(minHeight: 40)
+    }
+}
+
+/// The week's curve on the tile: the ratio readings, without axis, on the readings' own scale.
+private struct RatioSparkline: View {
+    let points: [ChartPoint]
+    let color: Color
+
+    var body: some View {
+        let scale = ChartScale(ratios: points.map(\.value))
+        Chart(points, id: \.date) { point in
+            LineMark(x: .value("Time", point.date), y: .value("Ratio", point.value))
+                .foregroundStyle(color)
+                .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+        }
+        .chartXAxis(.hidden)
+        .chartYAxis(.hidden)
+        .chartYScale(domain: scale.curveFloor...scale.ceiling)
+        .accessibilityHidden(true)
     }
 }
 

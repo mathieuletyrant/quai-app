@@ -12,11 +12,16 @@ const IndexerStatus = Schema.Struct({
 export const IndexerStatuses = Schema.Array(IndexerStatus)
 export type IndexerStatus = typeof IndexerStatus.Type
 
-/** One indexer of an *arr, with only what says which indexer it is (`baseUrl` among its settings). */
+/**
+ * One indexer of an *arr, with only what says which indexer it is (`baseUrl` among its settings,
+ * Prowlarr's `definitionName`) and its `priority` (1 first).
+ */
 const ArrIndexer = Schema.Struct({
   id: Schema.Number,
   name: Schema.optional(Schema.NullOr(Schema.String)),
   implementation: Schema.optional(Schema.NullOr(Schema.String)),
+  definitionName: Schema.optional(Schema.NullOr(Schema.String)),
+  priority: Schema.optional(Schema.NullOr(Schema.Number)),
   fields: Schema.optional(Schema.Array(Schema.Struct({ name: Schema.String, value: Schema.optional(Schema.Unknown) })))
 })
 export const ArrIndexers = Schema.Array(ArrIndexer)

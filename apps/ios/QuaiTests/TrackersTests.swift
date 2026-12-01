@@ -23,12 +23,15 @@ struct TrackersTests {
 
     @Test func theChangeOverThePeriodUpDownOrNone() throws {
         let up = try tracker(ratios: [2.23, 2.3, 2.41]).change(over: .month, locale: english)
-        #expect(up == RatioChange(text: "+0.18 this month", isUp: true))
+        #expect(up == RatioChange(amount: "+0.18", span: "this month", isUp: true))
+        #expect(up?.text == "+0.18 this month")
         let down = try tracker(ratios: [1.17, 1.12]).change(over: .week, locale: english)
-        #expect(down == RatioChange(text: "−0.05 this week", isUp: false))
+        #expect(down?.text == "−0.05 this week")
+        #expect(down?.isUp == false)
         // Too small to show in hundredths: no change.
         let flat = try tracker(ratios: [1.5, 1.501]).change(over: .year, locale: english)
-        #expect(flat == RatioChange(text: "No change this year", isUp: false))
+        #expect(flat?.text == "No change this year")
+        #expect(flat?.amount.isEmpty == true)
         #expect(try tracker(ratios: [1, 2]).change(over: .all, locale: english)?.text == "+1.00 since the first reading")
         // Under two readings, nothing to compare.
         #expect(try tracker(ratios: [2.41]).change(over: .month) == nil)
@@ -42,6 +45,16 @@ struct TrackersTests {
         // Not read since: the freeleech it said may be over.
         let stale = #""ratio":2,"freeleech":true,"notRead":{"reason":"Key refused (HTTP 403)","since":0},"#
         #expect(try !tracker(ratios: [2], extra: stale).isFreeleech)
+    }
+
+    /// Under the tile's ratio: "Not read" first, else the week's change, nothing when it didn't move.
+    @Test func theTileNoteSaysNotReadOrTheWeeksChange() throws {
+        #expect(try tracker(ratios: [2.37, 2.41]).tileNote(locale: english)?.text == "+0.04")
+        #expect(try tracker(ratios: [1.13, 1.12]).tileNote(locale: english)?.text == "−0.01")
+        #expect(try tracker(ratios: [1.5, 1.501]).tileNote(locale: english) == nil)
+        #expect(try tracker(ratios: [2]).tileNote(locale: english) == nil)
+        let stale = #""ratio":2,"notRead":{"reason":"Key refused (HTTP 403)","since":0},"#
+        #expect(try tracker(ratios: [1, 2], extra: stale).tileNote(locale: english)?.text == "Not read")
     }
 
     @Test func theTileSaysTheRatioNotReadOrNotYet() throws {

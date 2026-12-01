@@ -53,7 +53,7 @@ export type TrackerRatio = typeof TrackerRatio.Type
 
 export const Trackers = Schema.Struct({
   period: StoragePeriod,
-  /** The trackers followed (a key set in Quai Home's console), in the console's order. */
+  /** The trackers followed (a key set in Quai Home's console), in Prowlarr's priority order (1 first), then those Prowlarr doesn't rank. */
   trackers: Schema.Array(TrackerRatio)
 }).annotate({ identifier: "Trackers" })
 export type Trackers = typeof Trackers.Type

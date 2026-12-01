@@ -9,10 +9,12 @@ import {
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schedule, Schema, Semaphore } from "effect"
 import { HomeDocuments, HomeLink, offlineMessage, toOffline } from "../home/HomeLink.ts"
+import { HomeReads } from "../home/HomeReads.ts"
 import { HomeTime } from "../home/HomeTime.ts"
+import { indexerReads } from "../integrations/indexerAlert.ts"
 import { Journal } from "../journal/Journal.ts"
 import { hourMs, monthOf, periodStart, resolution } from "../storage/DiskReadings.ts"
-import { trackerAdapters } from "./All.ts"
+import { inPriorityOrder, trackerAdapters } from "./All.ts"
 import { type TrackerAdapter, type TrackerRead, trackerRead } from "./TrackerAdapter.ts"
 
 // Documents: `trackers/status/<id>` (the last read and what it gave), `trackers/readings/<id>/<yyyy-mm>`
@@ -125,6 +127,7 @@ export class RatioReadings extends Context.Service<RatioReadings, {
 }>()("quai/RatioReadings") {
   static readonly make = Effect.gen(function*() {
     const link = yield* HomeLink
+    const reads = yield* HomeReads
     const store = yield* HomeDocuments
     const journal = yield* Journal
     const time = yield* HomeTime
@@ -187,13 +190,20 @@ export class RatioReadings extends Context.Service<RatioReadings, {
             .map(([at, ratio]): RatioReading => ({ at, ratio }))
       )
 
+    /** Prowlarr's indexers, for their order; none when Prowlarr isn't reached or didn't answer. */
+    const prowlarrIndexers = Effect.map(
+      reads.all({ prowlarr: indexerReads.prowlarr }),
+      ({ values }) => Option.getOrElse(values.prowlarr, () => [])
+    )
+
     const read = (period: StoragePeriod) =>
       Effect.gen(function*() {
         const ids = yield* followed
         if (ids === undefined) return yield* Effect.fail(new HomeOffline({ message: offlineMessage }))
+        const ordered = inPriorityOrder(followedAdapters(ids), yield* prowlarrIndexers)
         const from = periodStart(period, yield* Clock.currentTimeMillis)
         const timeZone = yield* time.zone
-        const shown = yield* Effect.forEach(followedAdapters(ids), (adapter) =>
+        const shown = yield* Effect.forEach(ordered, (adapter) =>
           Effect.gen(function*() {
             const readings = yield* readingsOf(adapter.id, from)
             return trackerRatio(adapter, yield* statusOf(adapter.id), resolution(readings, period, timeZone))
