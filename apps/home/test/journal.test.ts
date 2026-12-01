@@ -91,6 +91,12 @@ describe("home journal", () => {
         const page = yield* opened(dir, (journal) => journal.read({ limit: 10 }))
         expect(page.entries).toEqual([good])
         expect(parseJournal("{}\n\n").skipped).toBe(1)
+        // A line's metadata is kept as written; a line from before it had none reads as it was.
+        const withMetadata = { ...good, metadata: [{ label: "Indexer", value: "C411 (Prowlarr)" }] }
+        expect(parseJournal(`${JSON.stringify(withMetadata)}\n${JSON.stringify(good)}\n`).entries).toEqual([
+          withMetadata,
+          good
+        ])
       })
     ))
 

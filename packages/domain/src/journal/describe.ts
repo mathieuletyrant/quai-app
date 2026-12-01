@@ -31,14 +31,15 @@ export const eventNote = (event: FlowEvent, from: From): JournalNote | null => {
     kind: event.type,
     text,
     ...about,
-    ...(event.flowId === undefined ? {} : { flowId: event.flowId })
+    ...(event.flowId === undefined ? {} : { flowId: event.flowId }),
+    ...(event.metadata === undefined ? {} : { metadata: event.metadata })
   })
   const detail = event.values?.detail
   switch (event.type) {
     case "media.added":
       return note(`${title} added to ${name}`)
     case "media.grabbed":
-      return note(`${name} grabbed a release of ${title}${event.indexer === undefined ? "" : ` from ${event.indexer}`}`)
+      return note(`${name} grabbed a release of ${title}`)
     case "media.imported":
       return note(`${name} imported ${title}`)
     case "media.importBlocked":

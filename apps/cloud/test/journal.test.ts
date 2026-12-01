@@ -258,7 +258,7 @@ describe("what the Cloud logs", () => {
             "info cloud Download: Dune: Part Two started, “Searching” · no iPhone to push to",
             "info cloud Download: Dune: Part Two started, “Searching” · pushed to 1 iPhone",
             "warn apple Apple refused the push to Julie's iPhone: Unregistered (its token is gone: dropped)",
-            "info radarr Radarr grabbed a release of Dune: Part Two from C411 (Prowlarr)",
+            "info radarr Radarr grabbed a release of Dune: Part Two",
             "info cloud Download: Dune: Part Two is now “Downloading” · no iPhone to push to",
             "info cloud Download: Dune: Part Two is now “Downloading” · pushed to 1 iPhone",
             "warn home Quai Home went offline: nothing can be read or pushed until it's back"
@@ -317,7 +317,8 @@ describe("journal routes", () => {
           kind: "media.grabbed",
           text: "Radarr grabbed a release of Dune",
           subject: "movie:tmdb:1",
-          title: "Dune"
+          title: "Dune",
+          metadata: [{ label: "Indexer", value: "C411 (Prowlarr)" }]
         },
         {
           id: journalId(20_002, "h", 0),
@@ -352,6 +353,10 @@ describe("journal routes", () => {
       expect((yield* client.history({ query: { subject: "movie:tmdb:1" } })).entries.map((entry) => entry.title))
         .toEqual(["Dune"])
       expect((yield* client.history({ query: { search: "REFUSED" } })).entries).toHaveLength(2)
+      // A search finds a line by its metadata too, and the entry keeps it.
+      expect((yield* client.history({ query: { search: "c411" } })).entries).toMatchObject([
+        { title: "Dune", metadata: [{ label: "Indexer", value: "C411 (Prowlarr)" }] }
+      ])
 
       const tail = yield* client.since({ query: {} })
       expect(tail.entries.map((entry) => entry.text)).toEqual([
@@ -388,25 +393,31 @@ describe("what an event means", () => {
     expect(eventNote({ type: "download.progress", downloadId: "h" }, "qbittorrent")).toBeNull()
   })
 
-  it.effect("a grab says the indexer it came from, as Radarr or Sonarr name it; nothing when they don't", () =>
+  it.effect("a grab's line stays short: its indexer, release and quality go in the metadata, raw; none when not said", () =>
     Effect.gen(function*() {
       const movieGrab = yield* decodeRadarrWebhook(fixture("radarr/grab.json"))
       const [movie] = radarrEvents(movieGrab)
-      expect(movie?.indexer).toBe("C411 (Prowlarr)")
-      expect(eventNote(movie!, "radarr")?.text).toBe("Radarr grabbed a release of Dune: Part Two from C411 (Prowlarr)")
+      expect(eventNote(movie!, "radarr")).toMatchObject({
+        text: "Radarr grabbed a release of Dune: Part Two",
+        metadata: [
+          { label: "Indexer", value: "C411 (Prowlarr)" },
+          { label: "Release", value: "Dune.Part.Two.2024.MULTi.1080p.BluRay.x264-MASKED" },
+          { label: "Quality", value: "Bluray-1080p" }
+        ]
+      })
 
       const episodeGrab = yield* decodeSonarrWebhook(fixture("sonarr/grab.json"))
       const [episode] = sonarrEvents(episodeGrab)
-      expect(eventNote(episode!, "sonarr")?.text).toMatch(
-        /^Sonarr grabbed a release of .+ from The Old School \(Prowlarr\)$/
-      )
+      expect(eventNote(episode!, "sonarr")?.metadata?.[0]).toEqual({
+        label: "Indexer",
+        value: "The Old School (Prowlarr)"
+      })
 
-      // No release, or an empty indexer: the line as before.
+      // What the webhook leaves out or empty isn't shown; nothing said, no metadata at all.
+      const [partial] = sonarrEvents({ ...episodeGrab, release: { indexer: "", quality: "WEBDL-1080p" } })
+      expect(eventNote(partial!, "sonarr")?.metadata).toEqual([{ label: "Quality", value: "WEBDL-1080p" }])
       const [bare] = radarrEvents({ ...movieGrab, release: undefined })
-      expect(bare).not.toHaveProperty("indexer")
-      expect(eventNote(bare!, "radarr")?.text).toBe("Radarr grabbed a release of Dune: Part Two")
-      const [blank] = sonarrEvents({ ...episodeGrab, release: { indexer: "" } })
-      expect(blank).not.toHaveProperty("indexer")
+      expect(eventNote(bare!, "radarr")).not.toHaveProperty("metadata")
     }))
 
   it.effect("the app's journal: what happened to the titles and the server, not Quai's plumbing, behind the iPhone's token", () =>

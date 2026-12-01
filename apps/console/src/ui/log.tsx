@@ -69,7 +69,7 @@ export function LogTag(
   const look = "inline-flex h-6 max-w-56 items-center gap-1.5 rounded-md px-2 font-sans text-caption font-semibold"
   if (onClick === undefined) {
     return (
-      <span className={cx(look, "bg-white/5 text-muted")}>
+      <span className={cx(look, "bg-white/5 text-muted")} title={title}>
         <Icon name={icon} size={12} />
         <span className="truncate">{children}</span>
       </span>

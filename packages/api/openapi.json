@@ -4327,6 +4327,12 @@
           },
           "deviceName": {
             "type": "string"
+          },
+          "metadata": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JournalMetadatum"
+            }
           }
         },
         "required": [
@@ -4336,6 +4342,22 @@
           "source",
           "kind",
           "text"
+        ],
+        "additionalProperties": false
+      },
+      "JournalMetadatum": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
         ],
         "additionalProperties": false
       },

@@ -4,6 +4,11 @@ typealias JournalEntry = Components.Schemas.JournalEntry
 
 extension JournalEntry {
     var date: Date { Date(timeIntervalSince1970: at / 1000) }
+
+    /// What the line leaves out, one per row as the service said it: "Indexer · C411 (Prowlarr)".
+    var metadataLines: [String] {
+        (metadata ?? []).map { "\($0.label) · \($0.value)" }
+    }
 }
 
 /// The journal's lines by day, newest first as they came: "Today", "Yesterday", then the date.
@@ -47,6 +52,13 @@ struct JournalRow: View {
                 .foregroundStyle(Palette.primaryText)
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
+            ForEach(entry.metadataLines, id: \.self) { line in
+                Text(line)
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.tertiaryText)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
             ServiceLine(
                 services: [entry.source.rawValue],
                 detail: Text(entry.date, format: .relative(presentation: .named, unitsStyle: .narrow))

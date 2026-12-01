@@ -48,7 +48,7 @@ describe("Radarr webhooks", () => {
       ])
     }))
 
-  it.effect("Grab carries the torrent hash, lower-cased like qBittorrent's, and the indexer it came from", () =>
+  it.effect("Grab carries the torrent hash, lower-cased like qBittorrent's, and its release in the journal's metadata", () =>
     Effect.gen(function*() {
       expect(radarrEvents(yield* radarrPayload("grab"))).toEqual([{
         type: "media.grabbed",
@@ -60,7 +60,11 @@ describe("Radarr webhooks", () => {
           lookup: duneLookup
         },
         downloadId: "8f1c0e3a9b7d6c5e4f3a2b1c0d9e8f7a6b5c4d3e",
-        indexer: "C411 (Prowlarr)"
+        metadata: [
+          { label: "Indexer", value: "C411 (Prowlarr)" },
+          { label: "Release", value: "Dune.Part.Two.2024.MULTi.1080p.BluRay.x264-MASKED" },
+          { label: "Quality", value: "Bluray-1080p" }
+        ]
       }])
     }))
 
@@ -138,7 +142,11 @@ describe("Sonarr webhooks", () => {
           lookup: severance([{ season: 2, episode: 3 }])
         },
         downloadId: "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
-        indexer: "The Old School (Prowlarr)"
+        metadata: [
+          { label: "Indexer", value: "The Old School (Prowlarr)" },
+          { label: "Release", value: "Severance.S02E03.MULTi.1080p.WEB.H264-MASKED" },
+          { label: "Quality", value: "WEBDL-1080p" }
+        ]
       }])
     }))
 

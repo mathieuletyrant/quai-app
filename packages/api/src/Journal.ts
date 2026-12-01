@@ -39,6 +39,13 @@ export const journalSourceNames: Record<JournalSource, string> = {
   cloud: "Quai Cloud"
 }
 
+/** One labelled value of an entry's metadata: `Indexer` · `C411 (Prowlarr)`. */
+export const JournalMetadatum = Schema.Struct({
+  label: Schema.String,
+  value: Schema.String
+}).annotate({ identifier: "JournalMetadatum" })
+export type JournalMetadatum = typeof JournalMetadatum.Type
+
 export const JournalEntry = Schema.Struct({
   /** `journalId`: sorts as the entries happened. */
   id: Schema.String,
@@ -56,7 +63,9 @@ export const JournalEntry = Schema.Struct({
   title: Schema.optionalKey(Schema.String),
   flowId: Schema.optionalKey(Schema.String),
   /** The iPhone it went to, or that pressed the button. */
-  deviceName: Schema.optionalKey(Schema.String)
+  deviceName: Schema.optionalKey(Schema.String),
+  /** What the line leaves out, as the service said it, in order: a grab's indexer, release, quality. */
+  metadata: Schema.optionalKey(Schema.Array(JournalMetadatum))
 }).annotate({ identifier: "JournalEntry" })
 export type JournalEntry = typeof JournalEntry.Type
 
@@ -95,13 +104,17 @@ export const JournalQuery = Schema.Struct({
 export type JournalQuery = typeof JournalQuery.Type
 
 /** Whether an entry passes a query's filters (not its paging). */
+/** What a search looks in: the line, its title, its iPhone and its metadata's values. */
+const searchedText = (entry: JournalEntry) =>
+  [entry.text, entry.title ?? "", entry.deviceName ?? "", ...(entry.metadata ?? []).map((item) => item.value)].join(" ")
+
 export const journalMatches = (entry: JournalEntry, query: Omit<JournalQuery, "before" | "limit">): boolean => {
   if (query.sources !== undefined && query.sources.length > 0 && !query.sources.includes(entry.source)) return false
   if (query.level !== undefined && levelRank[entry.level] < levelRank[query.level]) return false
   if (query.subject !== undefined && entry.subject !== query.subject) return false
   if (query.kinds !== undefined && !query.kinds.includes(entry.kind)) return false
   const search = query.search?.trim().toLowerCase() ?? ""
-  if (search !== "" && !`${entry.text} ${entry.title ?? ""} ${entry.deviceName ?? ""}`.toLowerCase().includes(search)) {
+  if (search !== "" && !searchedText(entry).toLowerCase().includes(search)) {
     return false
   }
   return true

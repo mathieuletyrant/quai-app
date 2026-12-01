@@ -11,6 +11,14 @@ struct JournalTests {
         #expect(ServiceLook.name(page.entries[0].source.rawValue) == "Radarr")
     }
 
+    @Test func showsTheMetadataAsTheServiceSaidIt() throws {
+        let json = #"{"id":"a","at":1795150800000,"level":"info","source":"radarr","kind":"media.grabbed","text":"Radarr grabbed a release of Dune","metadata":[{"label":"Indexer","value":"C411 (Prowlarr)"},{"label":"Quality","value":"Bluray-1080p"}]}"#
+        let entry = try JSONDecoder().decode(JournalEntry.self, from: Data(json.utf8))
+        #expect(entry.metadataLines == ["Indexer · C411 (Prowlarr)", "Quality · Bluray-1080p"])
+        let bare = #"{"id":"b","at":1795150800000,"level":"info","source":"radarr","kind":"media.grabbed","text":"Radarr grabbed a release of Dune"}"#
+        #expect(try JSONDecoder().decode(JournalEntry.self, from: Data(bare.utf8)).metadataLines.isEmpty)
+    }
+
     @Test func groupsTheLinesByDayNewestFirst() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(identifier: "Europe/Paris"))
