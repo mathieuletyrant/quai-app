@@ -34,13 +34,39 @@ struct UpcomingScheduleTests {
         #expect(schedule.period(byRatio) == .byRatio)
     }
 
-    @Test func periodsCountDaysFromToday() throws {
+    @Test func periodsCountDaysFromTodayThenGoByMonth() throws {
         let at = { (seconds: Int) in try item(#"{"id":"\#(seconds)","kind":"plannedDeletion","service":"reclaimerr","title":"T","at":\#(seconds),"timed":false,"earliest":false}"#) }
+        // Thu Nov 26 (this week), Wed Dec 16 (21 days ahead, but December).
         #expect(try schedule.period(at(1_795_683_600)) == .thisWeek)
-        #expect(try schedule.period(at(1_797_415_200)) == .thisMonth)
-        #expect(try schedule.period(at(1_802_426_400)) == .later)
+        #expect(try schedule.period(at(1_797_415_200)) == .month(year: 2026, month: 12))
+        // Fri Feb 12, 2027.
+        #expect(try schedule.period(at(1_802_426_400)) == .month(year: 2027, month: 2))
         let groups = try schedule.periods([at(1_802_426_400), at(1_795_683_600), at(1_797_415_200)])
-        #expect(groups.map(\.period) == [.thisWeek, .thisMonth, .later])
+        #expect(groups.map(\.period) == [.thisWeek, .month(year: 2026, month: 12), .month(year: 2027, month: 2)])
+        #expect(groups.map(\.title) == ["This week", "December", "February 2027"])
+    }
+
+    @Test func thisMonthIsTheRestOfTheCalendarMonth() throws {
+        // Wednesday Nov 4, 2026, 11:00 in Paris: Nov 20 is this month, Dec 2 already December.
+        let early = UpcomingSchedule(now: Date(timeIntervalSince1970: 1_793_786_400), timeZone: "Europe/Paris")
+        let nov20 = try item(#"{"id":"a","kind":"plannedDeletion","service":"reclaimerr","title":"T","at":1795168800,"timed":false,"earliest":false}"#)
+        let dec2 = try item(#"{"id":"b","kind":"plannedDeletion","service":"reclaimerr","title":"T","at":1796205600,"timed":false,"earliest":false}"#)
+        #expect(early.period(nov20) == .thisMonth)
+        #expect(early.title(early.period(nov20)) == "This month")
+        #expect(early.period(dec2) == .month(year: 2026, month: 12))
+    }
+
+    @Test func aRangeDropsItsWeekdaysOnlyWhenAsked() throws {
+        // Thu Oct 28 – Sun Oct 31, 2027, and Thu Oct 28 – Wed Nov 3, 2027.
+        let week = try item(#"{"id":"s","kind":"seedCleanup","service":"cleanuparr","title":"98 torrents","at":1824714000,"until":1824976800,"timed":false,"earliest":false,"count":98}"#)
+        #expect(schedule.title(schedule.period(week)) == "October 2027")
+        #expect(schedule.period(week).isMonth)
+        #expect(schedule.when(week, weekdays: false) == "Oct 28–31")
+        // The Home tile has no month's name above its rows: it keeps them.
+        #expect(schedule.when(week) == "Thu–Sun, Oct 28–31")
+        let acrossMonths = try item(#"{"id":"s2","kind":"seedCleanup","service":"cleanuparr","title":"3 torrents","at":1824714000,"until":1825236000,"timed":false,"earliest":false,"count":3}"#)
+        #expect(schedule.when(acrossMonths, weekdays: false) == "Oct 28 – Nov 3")
+        #expect(schedule.when(acrossMonths) == "Thu Oct 28 – Wed Nov 3")
     }
 
     @Test func saysWhatGoesThisWeek() throws {
