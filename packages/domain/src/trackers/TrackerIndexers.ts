@@ -68,13 +68,15 @@ export const setIndexerEnabled = <E>(
     const body = withEnable(answered, enable)
     if (Option.isNone(body)) return yield* Effect.fail(refused("Prowlarr answered something Quai can't read"))
     yield* reads.write({ service: "prowlarr", method: "PUT", path, body: body.value }, refused)
-    yield* reads.write(
-      { service: "prowlarr", method: "POST", path: "/api/v1/command", body: { name: "ApplicationIndexerSync" } },
-      refused
-    )
+    // Remembered as soon as Prowlarr took it: a sync that fails after leaves the indexer disabled,
+    // and without this Quai would take it for one disabled by hand (no Ratio back).
     const at = yield* Clock.currentTimeMillis
     yield* Effect.mapError(
       enable ? documents.delete(disabledKey(tracker)) : documents.put(disabledKey(tracker), { at }),
       toOffline
+    )
+    yield* reads.write(
+      { service: "prowlarr", method: "POST", path: "/api/v1/command", body: { name: "ApplicationIndexerSync" } },
+      refused
     )
   })

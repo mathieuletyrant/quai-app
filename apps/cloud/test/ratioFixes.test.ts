@@ -130,7 +130,7 @@ const iphone = { name: "iPhone", apnsEnvironment: "development" as const }
  * Prowlarr's indexers as a fake home answers them, `enable` as Quai last wrote it: the full
  * indexer on a GET of one, what is PUT kept.
  */
-const prowlarr = (enabled: Record<number, boolean>, failPut = false) => (call: Call) => {
+const prowlarr = (enabled: Record<number, boolean>, failPut = false, failSync = false) => (call: Call) => {
   const all = [
     { id: 7, name: "C411", definitionName: "c411", priority: 2, enable: enabled[7] ?? true, fields: [] },
     { id: 8, name: "V3X", definitionName: "v3x", priority: 3, enable: enabled[8] ?? true, fields: [{ name: "x" }] }
@@ -144,7 +144,9 @@ const prowlarr = (enabled: Record<number, boolean>, failPut = false) => (call: C
     enabled[Number(one[1])] = (call.body as { enable: boolean }).enable
     return { json: call.body }
   }
-  if (call.method === "POST" && call.path === "/api/v1/command") return { status: 201, json: { id: 1 } }
+  if (call.method === "POST" && call.path === "/api/v1/command") {
+    return failSync ? { status: 500, json: { message: "Sync failed" } } : { status: 201, json: { id: 1 } }
+  }
   return { status: 404 }
 }
 
@@ -226,6 +228,15 @@ describe("the ratio fixes, on To fix", () => {
       const failure = yield* Effect.flip(api.fixes.disable({ params: { id: "low-ratio-v3x" } }))
       expect(failure).toMatchObject({ _tag: "FixFailed", message: "Indexer is busy" })
       expect(home.documents.has("trackers/disabled/v3x")).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the sync failing after Prowlarr took the change: still remembered, so it can come back", () =>
+    Effect.gen(function*() {
+      const enabled: Record<number, boolean> = {}
+      const { api, home } = yield* setUp({ answer: prowlarr(enabled, false, true) })
+      yield* Effect.flip(api.fixes.disable({ params: { id: "low-ratio-v3x" } }))
+      expect(enabled[8]).toBe(false)
+      expect(home.documents.get("trackers/disabled/v3x")).toEqual({ at: now })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a fix no longer there, or an action it doesn't offer, is refused", () =>
