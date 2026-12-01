@@ -152,7 +152,7 @@ health*; *Planned deletion*, *Import blocked*, *Stuck removal*, *No source*, *No
 *Planned deletion*, *Stuck removal*, *Seed cleanup* (gone).
 
 **Home tiles** (`homeTiles`). The tiles of the app's Home tab (Upcoming, Recently added and Wanted
-side by side, Storage, Services), in the order an iPhone chose, without the ones it hid. Part of its
+side by side, Storage, Services, Trackers), in the order an iPhone chose, without the ones it hid. Part of its
 preferences. A tile with nothing to show stays out wherever it is placed, but Services, which always
 has the services' state to show. To fix, Requests and Alerts aren't tiles: they are the Home counts.
 _Avoid_: dashboard, widgets
@@ -269,7 +269,7 @@ _Avoid_: torrent (when it isn't qBittorrent's side), queue item
 size and seeders. "Search releases" lists them.
 _Avoid_: result, torrent. Not a release day.
 
-**Tracker**. A private site the home has an account on: a Prowlarr indexer searches it, the
+**Tracker** (`TrackerAdapter`, `packages/domain/src/trackers`). A private site the home has an account on: a Prowlarr indexer searches it, the
 torrents grabbed from it announce to it, and it keeps the account's ratio. Not every indexer is a
 tracker: a public one has no account.
 _Avoid_: indexer (the entry in Prowlarr, Radarr or Sonarr that searches it), tracker account

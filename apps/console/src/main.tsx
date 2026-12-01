@@ -10,6 +10,7 @@ import { HostedPushWarning, SettingsPage } from "./pages/Settings.tsx"
 import { CloudChanged, loadOverview, SetupChecklist } from "./pages/setup.tsx"
 import { cloudStateOf, needsSettings, versionLabel } from "./pages/shell.ts"
 import { LockedPage, SignInPage } from "./pages/SignIn.tsx"
+import { TrackersPage } from "./pages/Trackers.tsx"
 import {
   Button,
   Drawer,
@@ -29,6 +30,7 @@ import "./styles.css"
 const pages = {
   settings: { label: "Settings", icon: "settings", render: () => <SettingsPage /> },
   services: { label: "Services", icon: "server", render: () => <ServicesPage /> },
+  trackers: { label: "Trackers", icon: "ratio", render: () => <TrackersPage /> },
   iphones: { label: "iPhones", icon: "phone", render: () => <IphonesPage /> },
   journal: { label: "Journal", icon: "journal", render: () => <JournalPage /> }
 } as const satisfies Record<string, { label: string; icon: IconName; render: () => ReactNode }>
