@@ -3,7 +3,7 @@ import { c411 } from "@quai/domain/trackers/c411.ts"
 import { Effect, Fiber, FileSystem, Layer, PubSub } from "effect"
 import { TestClock } from "effect/testing"
 import { join } from "node:path"
-import { type CallAnswer, Calls } from "../src/Calls.ts"
+import { type CallAnswer, Calls, maxBodyBytes } from "../src/Calls.ts"
 import { ServiceSettings } from "../src/ServiceSettings.ts"
 import {
   type ProwlarrIndexer,
@@ -165,6 +165,20 @@ describe("the trackers followed", () => {
       }).pipe(Effect.provide(layer))
     }))
 
+  it.effect("two keys saved at once are both kept: one change at a time", () =>
+    Effect.gen(function*() {
+      const { layer, path } = yield* accounts()
+      yield* Effect.gen(function*() {
+        const trackers = yield* TrackerAccounts
+        yield* Effect.all([trackers.save("c411", "a"), trackers.save("v3x", "b"), trackers.save("theoldschool", "c")], {
+          concurrency: "unbounded"
+        })
+        expect(yield* trackers.followed).toEqual(["c411", "v3x", "theoldschool"])
+      }).pipe(Effect.provide(layer))
+      const fs = yield* FileSystem.FileSystem
+      expect(Object.keys(JSON.parse(yield* fs.readFileString(path))).sort()).toEqual(["c411", "theoldschool", "v3x"])
+    }).pipe(Effect.provide(NodeFileSystem.layer)))
+
   it.effect("each change is told, so the domain hears which trackers are followed", () =>
     Effect.gen(function*() {
       const { layer } = yield* accounts()
@@ -195,6 +209,18 @@ describe("reading a tracker's account", () => {
         "GET https://c411.org/api/user/profile"
       ])
       expect(seen[0]!.headers["authorization"]).toBe("Bearer c411-key")
+    }))
+
+  it.effect("an answer larger than Quai reads is refused before it is read", () =>
+    Effect.gen(function*() {
+      const { layer } = yield* accounts({
+        sites: () => ({ json: profile(1, 1), headers: { "content-length": String(maxBodyBytes + 1) } })
+      })
+      yield* Effect.gen(function*() {
+        const trackers = yield* TrackerAccounts
+        yield* trackers.save("c411", "key")
+        expect((yield* Effect.flip(trackers.read("c411"))).message).toBe("too large")
+      }).pipe(Effect.provide(layer))
     }))
 
   it.effect("a tracker not followed isn't read: no key goes anywhere", () =>

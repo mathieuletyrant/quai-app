@@ -2,10 +2,10 @@ import { InvalidTracker, type TrackerCheck, type TrackerId, type TrackerSetup, t
 import { HomeError } from "@quai/domain/home/HomeLink.ts"
 import { trackerAdapter, trackerAdapters, trackerOfDefinition } from "@quai/domain/trackers/All.ts"
 import { shownRatio, type TrackerAdapter, trackerRead } from "@quai/domain/trackers/TrackerAdapter.ts"
-import { Context, Effect, FileSystem, Layer, Option, PubSub, Ref, Schema, type Scope } from "effect"
+import { Context, Effect, FileSystem, Layer, Option, PubSub, Ref, Schema, type Scope, Semaphore } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
 import { join } from "node:path"
-import { Calls, maxBodyBytes } from "./Calls.ts"
+import { boundedBody, Calls } from "./Calls.ts"
 import { configuredServices, HomeConfig } from "./Config.ts"
 import type { StoreError } from "./Errors.ts"
 import { ServiceSettings, writePrivateFile } from "./ServiceSettings.ts"
@@ -104,6 +104,8 @@ export class TrackerAccounts extends Context.Service<TrackerAccounts, {
         : {}
       const saved = yield* Ref.make<Saved>(initial)
       const pubsub = yield* PubSub.unbounded<void>()
+      // One change at a time: two saves from the console never write over each other's key.
+      const lock = yield* Semaphore.make(1)
 
       const adapterOf = (id: TrackerId) => {
         const adapter = trackerAdapter(id)
@@ -111,13 +113,13 @@ export class TrackerAccounts extends Context.Service<TrackerAccounts, {
       }
 
       const update = (change: (all: Saved) => Saved) =>
-        Effect.gen(function*() {
+        Semaphore.withPermits(lock, 1)(Effect.gen(function*() {
           const next = change(yield* Ref.get(saved))
           const text = yield* Effect.orDie(Schema.encodeEffect(SavedJson)(next))
           yield* writePrivateFile(fs, path, text)
           yield* Ref.set(saved, next)
           yield* PubSub.publish(pubsub, undefined)
-        })
+        }))
 
       const failed = (message: string) => new HomeError({ reason: "failed", message })
 
@@ -131,9 +133,9 @@ export class TrackerAccounts extends Context.Service<TrackerAccounts, {
             HttpClientRequest.acceptJson
           )
           const response = yield* client.execute(request)
-          const body = yield* response.text
-          if (Buffer.byteLength(body) > maxBodyBytes) return yield* Effect.fail(failed("too large"))
-          return { status: response.status, body }
+          const body = yield* boundedBody(response)
+          if (Option.isNone(body)) return yield* Effect.fail(failed("too large"))
+          return { status: response.status, body: body.value }
         }).pipe(
           Effect.timeout(trackerTimeoutMs),
           Effect.catchTags({
