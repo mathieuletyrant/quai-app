@@ -1,5 +1,4 @@
 import {
-  defaultFixSettings,
   type Fix,
   type Fixes as FixList,
   FixFailed,
@@ -12,7 +11,7 @@ import {
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
 import { HttpApiError } from "effect/http-api"
-import { type CallRequest, HomeDocuments, toOffline } from "../home/HomeLink.ts"
+import { type CallRequest, HomeDocuments, HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { byPreference, ManualImportRows, ReleaseRecords, toRelease } from "../integrations/arr.ts"
 import { excluding, settingsRead } from "../integrations/cleanuparr.ts"
@@ -26,6 +25,8 @@ import {
   readDeletionTask
 } from "../integrations/reclaimerr.ts"
 import { Journal } from "../journal/Journal.ts"
+import { followedAdapters, trackerStatus } from "../trackers/RatioReadings.ts"
+import { disabledByQuai, prowlarrIndexers, setIndexerEnabled } from "../trackers/TrackerIndexers.ts"
 import type { Detected, FixTarget, RemovalTarget } from "./Detected.ts"
 import * as FixId from "./FixId.ts"
 import {
@@ -41,7 +42,9 @@ import {
 } from "./MediaFixes.ts"
 import { movies } from "./movies.ts"
 import { deletionsWithPosters, stuckRemovalsRead } from "./Planned.ts"
+import { ratioFixes } from "./ratio.ts"
 import { series } from "./series.ts"
+import { fixSettingsKey, inKindOrder, readFixSettings } from "./settings.ts"
 
 /**
  * Where what the user hid is kept, at home: `fixes/snoozed/<fix id>` (ignored for now),
@@ -53,17 +56,6 @@ export const letGoKey = (id: string) => `fixes/dismissed/${id}`
 /** The fix a hidden document is about, from its key. */
 export const hiddenIdOf = (key: string): string | undefined => key.split("/")[2]
 
-/**
- * `settings/fixes`: the kinds the home watches (`FixSettings`), every kind until saved. Not under
- * `fixes/`, where every document is something the user hid.
- */
-export const fixSettingsKey = "settings/fixes"
-const decodeFixSettings = Schema.decodeUnknownOption(FixSettings)
-/** The kinds in `FixKind`'s order, each once. */
-const inKindOrder = (settings: FixSettings): FixSettings => ({
-  watched: defaultFixSettings.watched.filter((kind) => settings.watched.includes(kind))
-})
-
 /** Ignored for now: until a date, or (no `until`) until the problem goes away, a release grabbed. */
 const Hidden = Schema.Struct({ at: Schema.Number, until: Schema.optional(Schema.Number) })
 const decodeHidden = Schema.decodeUnknownOption(Hidden)
@@ -74,11 +66,13 @@ const releaseSearchTimeoutMs = 55_000
 type FixError = HomeOffline | HttpApiError.NotFound | InvalidFix | FixFailed
 
 const order: Record<Fix["kind"], number> = {
-  plannedDeletion: 0,
-  stuckRemoval: 1,
-  noSource: 2,
-  notMonitored: 3,
-  importBlocked: 4
+  lowRatio: 0,
+  plannedDeletion: 1,
+  stuckRemoval: 2,
+  noSource: 3,
+  notMonitored: 4,
+  importBlocked: 5,
+  ratioBack: 6
 }
 const goesAt = (fix: Fix) => fix.deletion?.deletesAt ?? fix.removal?.removesAt ?? 0
 const byUrgency = (left: Detected, right: Detected) =>
@@ -125,6 +119,9 @@ export class Fixes extends Context.Service<Fixes, {
   readonly monitor: (id: string, seasons: ReadonlyArray<number>) => Effect.Effect<void, FixError>
   readonly deleteTitle: (id: string) => Effect.Effect<void, FixError>
   readonly releases: (id: string) => Effect.Effect<Releases, FixError>
+  /** A ratio fix's tracker: its indexer disabled in Prowlarr (Low ratio), or enabled again (Ratio back). */
+  readonly disable: (id: string) => Effect.Effect<void, FixError>
+  readonly enable: (id: string) => Effect.Effect<void, FixError>
   readonly grab: (
     id: string,
     release: { readonly guid: string; readonly indexerId: number }
@@ -135,6 +132,7 @@ export class Fixes extends Context.Service<Fixes, {
     Effect.gen(function*() {
       const reads = yield* HomeReads
       const documents = yield* HomeDocuments
+      const link = yield* HomeLink
       const journal = yield* Journal
 
       /** A write (or a read that must succeed) through Quai Home: its failure, or the service's refusal, in words. */
@@ -156,22 +154,55 @@ export class Fixes extends Context.Service<Fixes, {
           yield* write({ service: "cleanuparr", method: "PUT", path: settingsRead.path, body: body.value })
         }).pipe(Semaphore.withPermit(oneKeepAtATime))
 
+      const settings = readFixSettings(documents)
+
+      /** The ratio fixes, from the trackers' last readings; None when Prowlarr didn't answer. */
+      const detectRatio = Effect.gen(
+        function*(): Effect.fn.Return<Option.Option<ReadonlyArray<Detected>>, HomeOffline> {
+          const followed = followedAdapters(Option.match(yield* link.home, {
+            onNone: () => [],
+            onSome: (home) => home.trackers ?? []
+          }))
+          const indexers = yield* prowlarrIndexers(reads)
+          if (Option.isNone(indexers)) return Option.none()
+          const statuses = yield* Effect.forEach(followed, (adapter) =>
+            Effect.map(
+              Effect.mapError(trackerStatus(documents, adapter.id), toOffline),
+              (status) => [adapter.id, status] as const
+            ))
+          return Option.some(ratioFixes({
+            followed,
+            statuses: new Map(statuses.flatMap(([id, status]) => status === undefined ? [] : [[id, status] as const])),
+            indexers: indexers.value,
+            thresholds: (yield* settings).ratioThresholds,
+            disabled: yield* disabledByQuai(documents)
+          }))
+        }
+      )
+
       /** Runs the rules on the services asked (those Quai Home reaches). */
       const detect = (only?: FixService) =>
         Effect.gen(function*(): Effect.fn.Return<Detection, HomeOffline> {
           const nowMs = yield* Clock.currentTimeMillis
           const reached = yield* reads.services
-          const asked = (service: FixService) => (only === undefined || only === service) && reached.includes(service)
+          const home = yield* link.home
+          const followsTrackers = Option.isSome(home) && (home.value.trackers ?? []).length > 0
+          // Prowlarr is read for the ratio fixes only: with no tracker followed, it isn't asked.
+          const asked = (service: FixService) =>
+            (only === undefined || only === service) && reached.includes(service) &&
+            (service !== "prowlarr" || followsTrackers)
           const none = Effect.succeed(Option.none<never>())
-          const [candidates, task, planned, ...found] = yield* Effect.all([
+          const [candidates, task, planned, ratio, ...found] = yield* Effect.all([
             asked("reclaimerr") ? reads.read(candidatesRead) : none,
             asked("reclaimerr") ? readDeletionTask(reads) : Effect.succeed(undefined),
             asked("cleanuparr") ? stuckRemovalsRead(reads) : none,
+            asked("prowlarr") ? detectRatio : none,
             ...media.map((adapter) => asked(adapter.service) ? adapter.detect(reads, nowMs) : none)
           ], { concurrency: "unbounded" })
           const outcomes: ReadonlyArray<readonly [FixService, Option.Option<unknown>]> = [
             ["reclaimerr", candidates],
             ["cleanuparr", planned],
+            ["prowlarr", ratio],
             ...media.map((adapter, index) => [adapter.service, found[index]!] as const)
           ]
           const unavailable = outcomes.flatMap(([service, value]) =>
@@ -189,7 +220,12 @@ export class Fixes extends Context.Service<Fixes, {
             Option.getOrElse(problems, () => [])
           )
           return {
-            detected: [...deletions, ...Option.getOrElse(planned, () => []), ...detected].sort(byUrgency),
+            detected: [
+              ...deletions,
+              ...Option.getOrElse(planned, () => []),
+              ...Option.getOrElse(ratio, () => []),
+              ...detected
+            ].sort(byUrgency),
             read: outcomes.flatMap(([service]) => asked(service) && !unavailable.includes(service) ? [service] : []),
             unavailable
           }
@@ -222,12 +258,14 @@ export class Fixes extends Context.Service<Fixes, {
       ): Effect.Effect<R, FixError> =>
         withMedia(found.target, apply) ?? Effect.fail(new InvalidFix({ message: refused }))
 
-      const settings = Effect.map(
-        Effect.mapError(documents.get(fixSettingsKey), toOffline),
-        (doc) => Option.getOrElse(Option.flatMap(doc, decodeFixSettings), () => defaultFixSettings)
-      )
       const saveSettings = (next: FixSettings) =>
-        Effect.as(Effect.mapError(documents.put(fixSettingsKey, inKindOrder(next)), toOffline), inKindOrder(next))
+        Effect.gen(function*() {
+          // An app older than the ratio thresholds sends the kinds alone: the thresholds stay.
+          const thresholds = next.ratioThresholds ?? (yield* settings).ratioThresholds
+          const saved = inKindOrder(thresholds === undefined ? next : { ...next, ratioThresholds: thresholds })
+          yield* Effect.mapError(documents.put(fixSettingsKey, saved), toOffline)
+          return saved
+        })
 
       const list = Effect.gen(function*() {
         const { detected, read: complete, unavailable } = yield* detect()
@@ -326,6 +364,25 @@ export class Fixes extends Context.Service<Fixes, {
         })
 
       const notADownload = "not a download"
+
+      /** Disable or enable a ratio fix's tracker, in the journal with how it went. */
+      const onTracker = (id: string, action: "disable" | "enable", what: string) =>
+        Effect.gen(function*() {
+          const found = yield* offering(id, action)
+          if (found.target.kind !== "tracker") return yield* Effect.fail(new InvalidFix({ message: "not a tracker" }))
+          const { tracker } = found.target
+          yield* acted(
+            action,
+            what,
+            found,
+            setIndexerEnabled(
+              { reads, documents },
+              tracker,
+              action === "enable",
+              (message) => new FixFailed({ message })
+            )
+          )
+        })
 
       /** An action on a problem, in the journal with how it went: "Removed the download: Dune". */
       const acted = <A, E>(kind: string, what: string, found: Detected, effect: Effect.Effect<A, E>) =>
@@ -479,6 +536,9 @@ export class Fixes extends Context.Service<Fixes, {
               onMedia(found, "nothing to search for", (adapter, target) =>
                 isMissing(target) ? searchReleases(adapter, target) : undefined)
           ),
+
+        disable: (id) => onTracker(id, "disable", "Disabled in Prowlarr for its ratio"),
+        enable: (id) => onTracker(id, "enable", "Enabled again in Prowlarr"),
 
         grab: (id, release) =>
           // Still without a file now: a title that got one in the meantime is no longer a problem (404).

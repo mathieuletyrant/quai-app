@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
+import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
 import { StoragePeriod } from "./Storage.ts"
 
@@ -46,6 +46,12 @@ export const TrackerRatio = Schema.Struct({
   readAt: Schema.optionalKey(Schema.Finite),
   /** The last read failed: the ratio, if any, is older. */
   notRead: Schema.optionalKey(RatioNotRead),
+  /** The home's `lowRatio` threshold for it (`FixSettings.ratioThresholds`, else its own warning, else 1). */
+  threshold: Schema.optionalKey(Schema.Finite),
+  /** Its indexer is disabled in Prowlarr: Radarr and Sonarr don't download from it. */
+  disabled: Schema.optionalKey(Schema.Boolean),
+  /** Epoch milliseconds Quai disabled it (a `lowRatio` fix); absent when disabled by hand. */
+  disabledAt: Schema.optionalKey(Schema.Finite),
   /** Oldest first: hourly on 7 and 30 days, one a day (its last) beyond. */
   readings: Schema.Array(RatioReading)
 }).annotate({ identifier: "TrackerRatio" })
@@ -58,6 +64,11 @@ export const Trackers = Schema.Struct({
 }).annotate({ identifier: "Trackers" })
 export type Trackers = typeof Trackers.Type
 
+/** Prowlarr refused or failed to enable the tracker's indexer: its answer, in its words. */
+export class TrackerActionFailed extends Schema.TaggedError<TrackerActionFailed>()("TrackerActionFailed", {
+  message: Schema.String
+}, { httpApiStatus: 502 }) {}
+
 /** The trackers' ratio readings (GLOSSARY), for the app's Trackers tile and screen. */
 export class TrackersGroup extends HttpApiGroup.make("trackers")
   .add(
@@ -66,6 +77,15 @@ export class TrackersGroup extends HttpApiGroup.make("trackers")
       success: Trackers
     })
       .annotate(OpenApi.Identifier, "getTrackers")
+      .middleware(DeviceAuth)
+  )
+  .add(
+    // Any time, whatever its ratio: a tracker to use again before Ratio back says it's time.
+    HttpApiEndpoint.post("enable", "/trackers/:tracker/enable", {
+      params: { tracker: TrackerId },
+      error: [TrackerActionFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "enableTrackerIndexer")
       .middleware(DeviceAuth)
   )
   .middleware(HomeRequired)

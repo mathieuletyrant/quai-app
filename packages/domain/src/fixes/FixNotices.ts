@@ -109,7 +109,9 @@ const kindLabels: Record<FixKind, string> = {
   plannedDeletion: "Planned deletion",
   stuckRemoval: "Stuck removal",
   noSource: "No source",
-  notMonitored: "Not monitored"
+  notMonitored: "Not monitored",
+  lowRatio: "Low ratio",
+  ratioBack: "Ratio back"
 }
 
 /**

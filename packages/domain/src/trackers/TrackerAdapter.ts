@@ -9,6 +9,8 @@ export interface TrackerAccount {
   readonly downloadedBytes?: number
   /** GLOSSARY: Freeleech. Absent when the tracker doesn't say. */
   readonly freeleech?: boolean
+  /** The ratio under which the tracker warns the account, when it says one: Low ratio's threshold until the home sets one. */
+  readonly warning?: number
 }
 
 /**

@@ -1,4 +1,4 @@
-import type { Fix } from "@quai/api"
+import type { Fix, TrackerId } from "@quai/api"
 import type { MovieTarget } from "./movies.ts"
 import type { SeriesTarget } from "./series.ts"
 
@@ -15,8 +15,14 @@ export interface RemovalTarget {
   readonly downloadId: string
 }
 
+/** A tracker whose indexer Quai disables or enables again. */
+export interface TrackerTarget {
+  readonly kind: "tracker"
+  readonly tracker: TrackerId
+}
+
 /** What a fix acts on, kept next to it while the request lasts (never stored, never sent). */
-export type FixTarget = MovieTarget | SeriesTarget | CandidateTarget | RemovalTarget
+export type FixTarget = MovieTarget | SeriesTarget | CandidateTarget | RemovalTarget | TrackerTarget
 
 /** A problem a rule found, and what its fix acts on. */
 export interface Detected<T = FixTarget> {

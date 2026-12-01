@@ -7,8 +7,14 @@ const Me = Schema.Struct({
   downloaded: Schema.optionalKey(Schema.Unknown),
   /** The account's own freeleech, and the whole site's. */
   freeleech: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
-  globalFreeleech: Schema.optionalKey(Schema.NullOr(Schema.Boolean))
+  globalFreeleech: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
+  /** The ratio the account must keep (`floor`), and where V3X starts warning (`warnAt`). */
+  ratioFloor: Schema.optionalKey(Schema.NullOr(Schema.Struct({ warnAt: Schema.optionalKey(Schema.Finite) })))
 })
+
+/** V3X's own warning level, when it says one. */
+const warningOf = (me: typeof Me.Type): { readonly warning?: number } =>
+  me.ratioFloor?.warnAt === undefined ? {} : { warning: me.ratioFloor.warnAt }
 
 /** GLOSSARY: Freeleech: the account's or the site's; absent when V3X says neither. */
 const freeleechOf = (me: typeof Me.Type): { readonly freeleech?: boolean } => {
@@ -31,7 +37,7 @@ export const v3x: TrackerAdapter = {
     const me = "data" in answer ? answer.data : answer
     return Option.map(
       accountOf(ratioOf(me.ratio), bytesOf(me.uploaded), bytesOf(me.downloaded)),
-      (account) => ({ ...account, ...freeleechOf(me) })
+      (account) => ({ ...account, ...freeleechOf(me), ...warningOf(me) })
     )
   })
 }

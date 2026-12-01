@@ -29,8 +29,19 @@ export const goneKinds: ReadonlyArray<GoneKind> = GoneKind.literals
  * - `notMonitored`: a movie Radarr doesn't monitor, without a file; a series Sonarr doesn't
  *   monitor, with aired episodes missing (specials aside). Nothing will ever download them. A
  *   monitored series with no season monitored is followed: not one.
+ * - `lowRatio`: a tracker followed whose last ratio is under the home's threshold for it, its
+ *   indexer still enabled in Prowlarr.
+ * - `ratioBack`: a tracker Quai disabled for its ratio, back above its threshold by 0.10.
  */
-export const FixKind = Schema.Literals(["importBlocked", "plannedDeletion", "stuckRemoval", "noSource", "notMonitored"])
+export const FixKind = Schema.Literals([
+  "importBlocked",
+  "plannedDeletion",
+  "stuckRemoval",
+  "noSource",
+  "notMonitored",
+  "lowRatio",
+  "ratioBack"
+])
   .annotate({
     identifier: "FixKind"
   })
@@ -39,9 +50,16 @@ export const fixKinds: ReadonlyArray<FixKind> = FixKind.literals
 
 /**
  * The fixes an iPhone that chose nothing is notified of: what goes away or stays stuck on its own
- * if nobody acts. No source and not monitored wait as long as they need: off until turned on.
+ * if nobody acts, and a tracker's ratio (an account at risk, or one to use again). No source and
+ * not monitored wait as long as they need: off until turned on.
  */
-export const defaultNotifiedFixKinds: ReadonlyArray<FixKind> = ["plannedDeletion", "importBlocked", "stuckRemoval"]
+export const defaultNotifiedFixKinds: ReadonlyArray<FixKind> = [
+  "plannedDeletion",
+  "importBlocked",
+  "stuckRemoval",
+  "lowRatio",
+  "ratioBack"
+]
 
 export const FlowSubject = Schema.Literals(["media", "playback", "request", "day"]).annotate({
   identifier: "FlowSubject"

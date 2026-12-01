@@ -8,14 +8,16 @@ import {
   type Trackers
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schedule, Schema, Semaphore } from "effect"
+import { thresholdOf } from "../fixes/ratio.ts"
+import { readFixSettings } from "../fixes/settings.ts"
 import { HomeDocuments, HomeLink, offlineMessage, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { HomeTime } from "../home/HomeTime.ts"
-import { indexerReads } from "../integrations/indexerAlert.ts"
 import { Journal } from "../journal/Journal.ts"
 import { hourMs, monthOf, periodStart, resolution } from "../storage/DiskReadings.ts"
 import { inPriorityOrder, trackerAdapters } from "./All.ts"
 import { type TrackerAdapter, type TrackerRead, trackerRead } from "./TrackerAdapter.ts"
+import { disabledByQuai, indexerOf, prowlarrIndexers } from "./TrackerIndexers.ts"
 
 // Documents: `trackers/status/<id>` (the last read and what it gave), `trackers/readings/<id>/<yyyy-mm>`
 // (a month of hourly ratios). A month is a few KB.
@@ -34,6 +36,7 @@ const TrackerStatus = Schema.Struct({
   uploadedBytes: Schema.optionalKey(Schema.Finite),
   downloadedBytes: Schema.optionalKey(Schema.Finite),
   freeleech: Schema.optionalKey(Schema.Boolean),
+  warning: Schema.optionalKey(Schema.Finite),
   notRead: Schema.optionalKey(NotRead)
 })
 export type TrackerStatus = typeof TrackerStatus.Type
@@ -44,6 +47,10 @@ type Month = typeof Month.Type
 
 const decodeStatus = Schema.decodeUnknownOption(TrackerStatus)
 const decodeMonth = Schema.decodeUnknownOption(Month)
+
+/** What Quai knows of a tracker's account, from the home's documents. */
+export const trackerStatus = (store: HomeDocuments["Service"], id: TrackerId) =>
+  Effect.map(store.get(statusKey(id)), (value) => Option.getOrUndefined(Option.flatMap(value, decodeStatus)))
 
 /** A tracker is read once an hour: never read, or tried an hour ago or more. */
 export const isDue = (status: TrackerStatus | undefined, now: number) =>
@@ -66,7 +73,8 @@ export const statusAfter = (before: TrackerStatus | undefined, read: TrackerRead
       ratio: account.ratio,
       ...(account.uploadedBytes === undefined ? {} : { uploadedBytes: account.uploadedBytes }),
       ...(account.downloadedBytes === undefined ? {} : { downloadedBytes: account.downloadedBytes }),
-      ...(account.freeleech === undefined ? {} : { freeleech: account.freeleech })
+      ...(account.freeleech === undefined ? {} : { freeleech: account.freeleech }),
+      ...(account.warning === undefined ? {} : { warning: account.warning })
     }
   }
   const { notRead: _notRead, ...lastReading } = before ?? { triedAt: at }
@@ -95,10 +103,18 @@ export const readNote = (
 }
 
 /** A followed tracker as the app shows it over the period. */
+/** What Prowlarr and the home say of a tracker: its threshold, its indexer disabled, by Quai since when. */
+export interface TrackerControl {
+  readonly threshold?: number
+  readonly disabled?: boolean
+  readonly disabledAt?: number
+}
+
 export const trackerRatio = (
   adapter: TrackerAdapter,
   status: TrackerStatus | undefined,
-  readings: ReadonlyArray<RatioReading>
+  readings: ReadonlyArray<RatioReading>,
+  control: TrackerControl = {}
 ): TrackerRatio => ({
   tracker: adapter.id,
   name: adapter.name,
@@ -108,6 +124,9 @@ export const trackerRatio = (
   ...(status?.readAt === undefined ? {} : { readAt: status.readAt }),
   ...(status?.freeleech === undefined ? {} : { freeleech: status.freeleech }),
   ...(status?.notRead === undefined ? {} : { notRead: status.notRead }),
+  ...(control.threshold === undefined ? {} : { threshold: control.threshold }),
+  ...(control.disabled === true ? { disabled: true } : {}),
+  ...(control.disabled === true && control.disabledAt !== undefined ? { disabledAt: control.disabledAt } : {}),
   readings
 })
 
@@ -137,8 +156,7 @@ export class RatioReadings extends Context.Service<RatioReadings, {
       link.home,
       (home) => Option.match(home, { onNone: () => undefined, onSome: (linked) => linked.trackers ?? [] })
     )
-    const statusOf = (id: TrackerId) =>
-      Effect.map(store.get(statusKey(id)), (value) => Option.getOrUndefined(Option.flatMap(value, decodeStatus)))
+    const statusOf = (id: TrackerId) => trackerStatus(store, id)
 
     /** Quai Home's answer, or why it couldn't get one; offline stays a failure, to try next time. */
     const readAccount = (adapter: TrackerAdapter) =>
@@ -190,23 +208,27 @@ export class RatioReadings extends Context.Service<RatioReadings, {
             .map(([at, ratio]): RatioReading => ({ at, ratio }))
       )
 
-    /** Prowlarr's indexers, for their order; none when Prowlarr isn't reached or didn't answer. */
-    const prowlarrIndexers = Effect.map(
-      reads.all({ prowlarr: indexerReads.prowlarr }),
-      ({ values }) => Option.getOrElse(values.prowlarr, () => [])
-    )
-
     const read = (period: StoragePeriod) =>
       Effect.gen(function*() {
         const ids = yield* followed
         if (ids === undefined) return yield* Effect.fail(new HomeOffline({ message: offlineMessage }))
-        const ordered = inPriorityOrder(followedAdapters(ids), yield* prowlarrIndexers)
+        // Prowlarr not reached or not answering: no order, nothing said disabled.
+        const indexers = Option.getOrElse(yield* prowlarrIndexers(reads), () => [])
+        const ordered = inPriorityOrder(followedAdapters(ids), indexers)
+        const { ratioThresholds } = yield* readFixSettings(store)
+        const disabled = yield* disabledByQuai(store)
         const from = periodStart(period, yield* Clock.currentTimeMillis)
         const timeZone = yield* time.zone
         const shown = yield* Effect.forEach(ordered, (adapter) =>
           Effect.gen(function*() {
             const readings = yield* readingsOf(adapter.id, from)
-            return trackerRatio(adapter, yield* statusOf(adapter.id), resolution(readings, period, timeZone))
+            const status = yield* statusOf(adapter.id)
+            const disabledAt = disabled.get(adapter.id)
+            return trackerRatio(adapter, status, resolution(readings, period, timeZone), {
+              threshold: thresholdOf(adapter.id, status, ratioThresholds),
+              disabled: indexerOf(adapter.id, indexers)?.enable === false,
+              ...(disabledAt === undefined ? {} : { disabledAt })
+            })
           }))
         return { period, trackers: shown }
       }).pipe(Effect.catchTag("HomeError", (error) => Effect.fail(toOffline(error))))

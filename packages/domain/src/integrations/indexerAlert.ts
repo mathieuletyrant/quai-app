@@ -14,7 +14,7 @@ export type IndexerStatus = typeof IndexerStatus.Type
 
 /**
  * One indexer of an *arr, with only what says which indexer it is (`baseUrl` among its settings,
- * Prowlarr's `definitionName`) and its `priority` (1 first).
+ * Prowlarr's `definitionName`), its `priority` (1 first) and whether it is enabled.
  */
 const ArrIndexer = Schema.Struct({
   id: Schema.Number,
@@ -22,6 +22,8 @@ const ArrIndexer = Schema.Struct({
   implementation: Schema.optional(Schema.NullOr(Schema.String)),
   definitionName: Schema.optional(Schema.NullOr(Schema.String)),
   priority: Schema.optional(Schema.NullOr(Schema.Number)),
+  /** False: disabled, Radarr and Sonarr don't search it. */
+  enable: Schema.optional(Schema.Boolean),
   fields: Schema.optional(Schema.Array(Schema.Struct({ name: Schema.String, value: Schema.optional(Schema.Unknown) })))
 })
 export const ArrIndexers = Schema.Array(ArrIndexer)
