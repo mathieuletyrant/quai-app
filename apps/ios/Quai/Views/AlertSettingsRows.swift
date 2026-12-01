@@ -25,12 +25,17 @@ extension Components.Schemas.FixSettings: HomeWatching {
     /// A tracker's Low ratio threshold as Quai Home uses it: the home's, else the one Quai Home
     /// answered with the tracker (its own warning), else 1.
     func ratioThreshold(of tracker: TrackerRatio) -> Double {
-        ratioThresholds?[tracker.tracker] ?? tracker.threshold ?? 1
+        homeThreshold(of: tracker.tracker) ?? tracker.threshold ?? 1
+    }
+
+    /// The threshold the home set for this tracker, if it did.
+    func homeThreshold(of tracker: String) -> Double? {
+        ratioThresholds?.first { $0.tracker == tracker }?.threshold
     }
 
     /// The threshold is the tracker's own warning: the home set none, and Quai Home's isn't the default 1.
     func usesOwnWarning(_ tracker: TrackerRatio) -> Bool {
-        guard ratioThresholds?[tracker.tracker] == nil, let threshold = tracker.threshold else { return false }
+        guard homeThreshold(of: tracker.tracker) == nil, let threshold = tracker.threshold else { return false }
         return threshold != 1
     }
 
@@ -38,8 +43,13 @@ extension Components.Schemas.FixSettings: HomeWatching {
     func settingRatioThreshold(_ threshold: Double, of tracker: TrackerRatio) -> Self {
         let range = Self.ratioThresholdRange
         let clamped = min(max(threshold, range.lowerBound), range.upperBound)
-        var thresholds = ratioThresholds ?? [:]
-        thresholds[tracker.tracker] = (clamped * 100).rounded() / 100
+        let set = Components.Schemas.RatioThreshold(tracker: tracker.tracker, threshold: (clamped * 100).rounded() / 100)
+        var thresholds = ratioThresholds ?? []
+        if let index = thresholds.firstIndex(where: { $0.tracker == tracker.tracker }) {
+            thresholds[index] = set
+        } else {
+            thresholds.append(set)
+        }
         return Self(watched: watched, ratioThresholds: thresholds)
     }
 }

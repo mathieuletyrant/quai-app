@@ -46,11 +46,11 @@ struct AlertSettingsTests {
     @Test func aThresholdStepStaysInItsRangeInHundredths() throws {
         let c411 = try tracker("c411", name: "C411")
         let none = Components.Schemas.FixSettings.standard
-        #expect(none.settingRatioThreshold(1.05, of: c411).ratioThresholds?["c411"] == 1.05)
+        #expect(none.settingRatioThreshold(1.05, of: c411).homeThreshold(of: "c411") == 1.05)
         // 0.1 + 0.05 is 0.15000000000000002 in floating point.
-        #expect(none.settingRatioThreshold(0.1 + 0.05, of: c411).ratioThresholds?["c411"] == 0.15)
-        #expect(none.settingRatioThreshold(0, of: c411).ratioThresholds?["c411"] == 0.05)
-        #expect(none.settingRatioThreshold(12, of: c411).ratioThresholds?["c411"] == 10)
+        #expect(none.settingRatioThreshold(0.1 + 0.05, of: c411).homeThreshold(of: "c411") == 0.15)
+        #expect(none.settingRatioThreshold(0, of: c411).homeThreshold(of: "c411") == 0.05)
+        #expect(none.settingRatioThreshold(12, of: c411).homeThreshold(of: "c411") == 10)
     }
 
     /// The payload saved: the kinds watched and every tracker's threshold, whatever changed.
@@ -63,7 +63,7 @@ struct AlertSettingsTests {
             .settingRatioThreshold(1.2, of: c411)
         #expect(!settings.isWatched(.noSource))
         #expect(settings.isWatched(.lowRatio) && settings.isWatched(.ratioBack))
-        #expect(settings.ratioThresholds == ["v3x": 0.75, "c411": 1.2])
+        #expect(settings.ratioThresholds == [.init(tracker: "v3x", threshold: 0.75), .init(tracker: "c411", threshold: 1.2)])
         // A kind turned off keeps the thresholds.
         let off = settings.watching(.lowRatio, false)
         #expect(!off.isWatched(.lowRatio))

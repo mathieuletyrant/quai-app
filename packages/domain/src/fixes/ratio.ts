@@ -23,7 +23,8 @@ export const thresholdOf = (
   tracker: TrackerId,
   status: TrackerStatus | undefined,
   thresholds: FixSettings["ratioThresholds"]
-): number => thresholds?.[tracker] ?? status?.warning ?? defaultRatioThreshold
+): number =>
+  thresholds?.find((entry) => entry.tracker === tracker)?.threshold ?? status?.warning ?? defaultRatioThreshold
 
 const ratioFix = (
   kind: "lowRatio" | "ratioBack",

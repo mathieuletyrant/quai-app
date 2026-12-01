@@ -163,14 +163,21 @@ export type Fixes = typeof Fixes.Type
  * iPhone: the kinds Quai watches. A kind not watched isn't on the list, so no iPhone is notified of
  * it. Which of them an iPhone is notified of is its own (`DevicePreferences.fixes`).
  */
+/** One tracker's `lowRatio` threshold, as the home set it. */
+export const RatioThreshold = Schema.Struct({
+  tracker: TrackerId,
+  threshold: Schema.Finite
+}).annotate({ identifier: "RatioThreshold" })
+export type RatioThreshold = typeof RatioThreshold.Type
+
 export const FixSettings = Schema.Struct({
   /** In `FixKind`'s order; every kind by default. */
   watched: Schema.Array(FixKind),
   /**
-   * `lowRatio`'s threshold for each tracker set (by `TrackerId`). One not set: the tracker's own
+   * `lowRatio`'s threshold of each tracker the home set, one each. One not set: the tracker's own
    * warning level when it says one, else `defaultRatioThreshold`.
    */
-  ratioThresholds: Schema.optionalKey(Schema.Record(TrackerId, Schema.Finite))
+  ratioThresholds: Schema.optionalKey(Schema.Array(RatioThreshold))
 }).annotate({ identifier: "FixSettings" })
 export type FixSettings = typeof FixSettings.Type
 

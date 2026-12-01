@@ -5585,17 +5585,30 @@
             }
           },
           "ratioThresholds": {
-            "type": "object",
-            "propertyNames": {
-              "type": "string"
-            },
-            "additionalProperties": {
-              "type": "number"
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RatioThreshold"
             }
           }
         },
         "required": [
           "watched"
+        ],
+        "additionalProperties": false
+      },
+      "RatioThreshold": {
+        "type": "object",
+        "properties": {
+          "tracker": {
+            "$ref": "#/components/schemas/TrackerId"
+          },
+          "threshold": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "tracker",
+          "threshold"
         ],
         "additionalProperties": false
       },

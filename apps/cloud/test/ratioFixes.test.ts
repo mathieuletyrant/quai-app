@@ -34,7 +34,7 @@ const input = (overrides: Partial<RatioInput> = {}): RatioInput => ({
   followed: followedAdapters(["c411", "v3x"]),
   statuses: new Map([["c411", read(2.4)], ["v3x", read(0.94, { warning: 0.7 })]]),
   indexers: [indexer(7, "c411"), indexer(8, "v3x")],
-  thresholds: { v3x: 1 },
+  thresholds: [{ tracker: "v3x", threshold: 1 }],
   disabled: new Map(),
   ...overrides
 })
@@ -60,7 +60,7 @@ describe("the ratio fixes, worked out", () => {
   })
 
   it("at its threshold, or already disabled, or not read last time: no Low ratio", () => {
-    expect(ratioFixes(input({ thresholds: { v3x: 0.94 } }))).toEqual([])
+    expect(ratioFixes(input({ thresholds: [{ tracker: "v3x", threshold: 0.94 }] }))).toEqual([])
     expect(ratioFixes(input({ indexers: [indexer(8, "v3x", false)] }))).toEqual([])
     const stale = new Map([["v3x", read(0.5, { notRead: { reason: "Key refused (HTTP 403)", since: now } })]])
     expect(ratioFixes(input({ statuses: stale }))).toEqual([])
@@ -70,9 +70,9 @@ describe("the ratio fixes, worked out", () => {
   })
 
   it("the threshold: the home's, else the tracker's own warning, else 1", () => {
-    expect(thresholdOf("v3x", read(1, { warning: 0.7 }), { v3x: 1.2 })).toBe(1.2)
+    expect(thresholdOf("v3x", read(1, { warning: 0.7 }), [{ tracker: "v3x", threshold: 1.2 }])).toBe(1.2)
     expect(thresholdOf("v3x", read(1, { warning: 0.7 }), undefined)).toBe(0.7)
-    expect(thresholdOf("c411", read(1), { v3x: 1.2 })).toBe(1)
+    expect(thresholdOf("c411", read(1), [{ tracker: "v3x", threshold: 1.2 }])).toBe(1)
     expect(thresholdOf("c411", undefined, undefined)).toBe(1)
     // V3X at 0.94 is over its own warning (0.7) when the home sets nothing.
     expect(ratioFixes(input({ thresholds: undefined }))).toEqual([])
@@ -165,7 +165,10 @@ const setUp = (options: FakeHomeOptions) =>
     )
     home.documents.set("trackers/status/c411", read(2.4))
     home.documents.set("trackers/status/v3x", read(0.94, { warning: 0.7 }))
-    home.documents.set(fixSettingsKey, { watched: ["lowRatio", "ratioBack"], ratioThresholds: { v3x: 1 } })
+    home.documents.set(fixSettingsKey, {
+      watched: ["lowRatio", "ratioBack"],
+      ratioThresholds: [{ tracker: "v3x", threshold: 1 }]
+    })
     return { home, api }
   })
 
@@ -248,14 +251,16 @@ describe("the ratio fixes, on To fix", () => {
   it.effect("the thresholds are saved with the kinds; an app that sends the kinds alone keeps them", () =>
     Effect.gen(function*() {
       const { api } = yield* setUp({ answer: prowlarr({}) })
-      yield* api.fixes.saveSettings({ payload: { watched: ["ratioBack", "lowRatio"], ratioThresholds: { c411: 2.5 } } })
+      yield* api.fixes.saveSettings({
+        payload: { watched: ["ratioBack", "lowRatio"], ratioThresholds: [{ tracker: "c411", threshold: 2.5 }] }
+      })
       expect(yield* api.fixes.settings()).toEqual({
         watched: ["lowRatio", "ratioBack"],
-        ratioThresholds: { c411: 2.5 }
+        ratioThresholds: [{ tracker: "c411", threshold: 2.5 }]
       })
       expect((yield* api.fixes.list()).items.map((fix) => fix.id)).toEqual(["low-ratio-c411"])
       yield* api.fixes.saveSettings({ payload: { watched: ["lowRatio"] } })
-      expect((yield* api.fixes.settings()).ratioThresholds).toEqual({ c411: 2.5 })
+      expect((yield* api.fixes.settings()).ratioThresholds).toEqual([{ tracker: "c411", threshold: 2.5 }])
     }).pipe(Effect.provide(TestApp)))
 })
 

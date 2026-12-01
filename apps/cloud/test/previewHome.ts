@@ -259,6 +259,6 @@ export const previewTrackerIndexers = [
 
 export const previewTrackerSettings = (now: number) =>
   [
-    ["settings/fixes", { watched: fixKinds, ratioThresholds: { v3x: 1.2 } }],
+    ["settings/fixes", { watched: fixKinds, ratioThresholds: [{ tracker: "v3x", threshold: 1.2 }] }],
     ["trackers/disabled/c411", { at: now - 2 * 24 * 3600_000 }]
   ] as const
