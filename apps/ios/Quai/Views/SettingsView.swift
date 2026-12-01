@@ -44,7 +44,13 @@ struct SettingsView: View {
     private func notificationSummary(_ page: NotificationPage) -> String? {
         guard let preferences = connection.devicePreferences else { return nil }
         let services = connection.alerts?.services?.map(\.rawValue)
-        return NotificationRows.summary(NotificationRows.count(page, preferences: preferences, services: services, home: connection.alertSettings))
+        return NotificationRows.summary(NotificationRows.count(
+            page,
+            preferences: preferences,
+            services: services,
+            alerts: connection.alertSettings,
+            fixes: connection.fixSettings
+        ))
     }
 
     var body: some View {
@@ -194,6 +200,7 @@ struct SettingsView: View {
             // Which services Quai Home reaches decides the settings worth offering.
             .task { await connection.loadAlerts() }
             .task { try? await connection.loadAlertSettings() }
+            .task { try? await connection.loadFixSettings() }
             .task { postersBytes = await Posters.shared.keptBytes() }
             // Again on coming back from a flow, to say what it changed there.
             .onAppear { Task { await connection.loadPreferences() } }

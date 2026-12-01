@@ -158,10 +158,12 @@ describe("the fixes notified, on a home", () => {
   const sent: Array<ApnsRequest> = []
   let current: FixList = listOf([])
   let reads = 0
+  let watched: ReadonlyArray<FixKind> = all
   const layer = FixNotices.layerWithoutLoop.pipe(
     Layer.provideMerge(Layer.succeed(
       Fixes,
       {
+        settings: Effect.sync(() => ({ watched })),
         list: Effect.sync(() => {
           reads++
           return current
@@ -192,6 +194,7 @@ describe("the fixes notified, on a home", () => {
     Effect.gen(function*() {
       sent.length = 0
       reads = 0
+      watched = all
       current = listOf([fix("a", "importBlocked")])
       const home = yield* makeFakeHome({ services: ["radarr", "reclaimerr"] })
       yield* home.connect
@@ -282,5 +285,31 @@ describe("the fixes notified, on a home", () => {
       yield* TestClock.adjust(checkEveryMs)
       yield* notices.check
       expect(reads).toBe(before)
+    }).pipe(Effect.provide(layer)))
+
+  it.effect("a kind the home doesn't watch notifies no one; watched again, it starts from what is there", () =>
+    Effect.gen(function*() {
+      sent.length = 0
+      reads = 0
+      watched = ["importBlocked"]
+      current = listOf([])
+      const home = yield* makeFakeHome({ services: ["radarr"] })
+      yield* home.connect
+      const notices = yield* FixNotices
+      yield* pairIphone("Mathieu", "tok-mathieu", ["noSource"])
+      // The only kind this iPhone wants isn't watched: the list isn't worked out.
+      yield* notices.check
+      expect(reads).toBe(0)
+
+      watched = ["importBlocked", "noSource"]
+      current = listOf([fix("n", "noSource")])
+      yield* TestClock.adjust(checkEveryMs)
+      yield* notices.check
+      expect(reads).toBe(1)
+      expect(sent).toEqual([])
+      current = listOf([fix("n", "noSource"), fix("m", "noSource")])
+      yield* TestClock.adjust(checkEveryMs)
+      yield* notices.check
+      expect(sent.map((request) => (request.body as any).aps.alert.title)).toEqual(["No source · m"])
     }).pipe(Effect.provide(layer)))
 })

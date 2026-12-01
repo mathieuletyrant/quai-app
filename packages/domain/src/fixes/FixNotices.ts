@@ -186,7 +186,9 @@ export class FixNotices extends Context.Service<FixNotices, {
 
     const check = Semaphore.withPermits(lock, 1)(Effect.gen(function*() {
       const now = yield* Clock.currentTimeMillis
-      const wanted = yield* devices.fixesWanted
+      // A kind the home doesn't watch is off the list: watched again, it starts from what is there.
+      const { watched } = yield* fixes.settings
+      const wanted = (yield* devices.fixesWanted).filter((kind) => watched.includes(kind))
       if (wanted.length === 0) return
       const before = yield* stored
       if (before !== undefined && now - before.checkedAt < checkEveryMs) return

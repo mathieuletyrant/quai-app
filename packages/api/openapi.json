@@ -760,6 +760,126 @@
         }
       }
     },
+    "/api/fixes/settings": {
+      "get": {
+        "tags": [
+          "fixes"
+        ],
+        "operationId": "getFixSettings",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "FixSettings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "fixes"
+        ],
+        "operationId": "saveFixSettings",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "FixSettings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FixSettings"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/api/fixes/{id}/remove": {
       "post": {
         "tags": [
@@ -5004,6 +5124,31 @@
         ],
         "additionalProperties": false
       },
+      "FixSettings": {
+        "type": "object",
+        "properties": {
+          "watched": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FixKind"
+            }
+          }
+        },
+        "required": [
+          "watched"
+        ],
+        "additionalProperties": false
+      },
+      "FixKind": {
+        "type": "string",
+        "enum": [
+          "importBlocked",
+          "plannedDeletion",
+          "stuckRemoval",
+          "noSource",
+          "notMonitored"
+        ]
+      },
       "Fixes": {
         "type": "object",
         "properties": {
@@ -5238,16 +5383,6 @@
           "ignoreAndWait",
           "monitor",
           "delete"
-        ]
-      },
-      "FixKind": {
-        "type": "string",
-        "enum": [
-          "importBlocked",
-          "plannedDeletion",
-          "stuckRemoval",
-          "noSource",
-          "notMonitored"
         ]
       },
       "Storage": {

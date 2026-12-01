@@ -59,6 +59,8 @@ final class Connection {
     /// The home's alert settings (which kinds Quai watches, their thresholds), as last read; nil until read once.
     private(set) var alertSettings: Components.Schemas.AlertSettings?
     private var alertSettingsSaves = 0
+    private(set) var fixSettings: Components.Schemas.FixSettings?
+    private var fixSettingsSaves = 0
     /// Whether each service Quai Home reaches answers, once loaded (the Home's Services tile).
     private(set) var services: Components.Schemas.ServicesOverview?
     private(set) var servicesError: String?
@@ -202,6 +204,7 @@ final class Connection {
         flowCatalog = nil
         seerrUsers = nil
         alertSettings = nil
+        fixSettings = nil
         journal = []
         journalHasMore = false
         journalError = nil
@@ -385,6 +388,21 @@ final class Connection {
 
     func loadFixes() async {
         await read(\.fixes, failure: \.fixesError) { try await $0.listFixes().ok.body.json }
+    }
+
+    /// Reads the kinds the home watches again, kept in `fixSettings`; a save made meanwhile wins.
+    func loadFixSettings() async throws {
+        let saves = fixSettingsSaves
+        let read = try await reading { try await $0.getFixSettings().ok.body.json }
+        if saves == fixSettingsSaves { fixSettings = read }
+    }
+
+    /// Saves the kinds the home watches, for every iPhone: shown at once, the To fix list read again after.
+    func saveFixSettings(_ settings: Components.Schemas.FixSettings) async throws {
+        fixSettings = settings
+        fixSettingsSaves += 1
+        _ = try await requiredClient().saveFixSettings(body: .json(settings)).ok
+        await loadFixes()
     }
 
     /// Takes the download out of the queue and the download client; `blocklist` also bans the release.

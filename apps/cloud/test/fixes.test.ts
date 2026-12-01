@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi } from "@quai/api"
+import { defaultFixSettings, DeviceAuth, QuaiApi } from "@quai/api"
 import { noSourceAfterMs } from "@quai/domain/fixes/Detected.ts"
+import { fixSettingsKey } from "@quai/domain/fixes/Fixes.ts"
 import { blockedMovie, moviesNotMonitored, moviesWithoutSource } from "@quai/domain/fixes/movies.ts"
 import { blockedEpisodes, episodesWithoutSource } from "@quai/domain/fixes/series.ts"
 import { screenAnswerKeptMs } from "@quai/domain/home/HomeReads.ts"
@@ -445,6 +446,55 @@ describe("GET /api/fixes", () => {
       const anonymous = yield* HttpApiTest.groups(QuaiApi, ["fixes"])
       expect(Exit.isFailure(yield* Effect.exit(anonymous.fixes.list()))).toBe(true)
       expect((yield* api.list()).items).toHaveLength(8)
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("the home's To fix kinds", () => {
+  it.effect("every kind until saved; a kind not watched is off the list, its hidden fixes kept", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp()
+      expect(yield* api.settings()).toEqual(defaultFixSettings)
+      yield* api.letGo({ params: { id: "deletion-42" } })
+      expect((yield* api.list()).hidden).toBe(1)
+
+      // Saved in the kinds' order, each once.
+      const saved = yield* api.saveSettings({ payload: { watched: ["importBlocked", "noSource", "noSource"] } })
+      expect(saved).toEqual({ watched: ["importBlocked", "noSource"] })
+      expect(yield* api.settings()).toEqual(saved)
+      const list = yield* api.list()
+      expect(new Set(list.items.map((fix) => fix.kind))).toEqual(new Set(["importBlocked", "noSource"]))
+      expect(list.hidden).toBe(0)
+
+      // Watched again: the deletion let go is still hidden.
+      yield* api.saveSettings({ payload: defaultFixSettings })
+      const back = yield* api.list()
+      expect(back.items.map((fix) => fix.id)).toContain("deletion-43")
+      expect(back.items.map((fix) => fix.id)).not.toContain("deletion-42")
+      expect(back.hidden).toBe(1)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("none watched: an empty list", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp()
+      yield* api.saveSettings({ payload: { watched: [] } })
+      expect((yield* api.list()).items).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a kind Quai doesn't know is refused; settings stored unreadable read as the defaults", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* setUp()
+      const refused = yield* Effect.exit(api.saveSettings({ payload: { watched: ["nothing"] as any } }))
+      expect(Exit.isFailure(refused)).toBe(true)
+      home.documents.set(fixSettingsKey, { watched: "all" })
+      expect(yield* api.settings()).toEqual(defaultFixSettings)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("needs the iPhone's token", () =>
+    Effect.gen(function*() {
+      yield* setUp()
+      const anonymous = yield* HttpApiTest.groups(QuaiApi, ["fixes"])
+      expect(Exit.isFailure(yield* Effect.exit(anonymous.fixes.settings()))).toBe(true)
+      expect(Exit.isFailure(yield* Effect.exit(anonymous.fixes.saveSettings({ payload: { watched: [] } })))).toBe(true)
     }).pipe(Effect.provide(TestApp)))
 })
 
