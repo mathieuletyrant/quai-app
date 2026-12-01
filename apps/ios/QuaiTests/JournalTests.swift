@@ -97,7 +97,7 @@ struct NotificationRowsTests {
         // A fix the home doesn't watch can't notify either.
         let fixes = Components.Schemas.FixSettings.standard.watching(.importBlocked, false)
         let fixCount = NotificationRows.count(.toFix, preferences: preferences, services: services, fixes: fixes)
-        #expect([fixCount.on, fixCount.of] == [2, 4])
+        #expect(fixCount.on == 2 && fixCount.of == 4)
         #expect(NotificationRows.summary((2, 3)) == "2 of 3")
         #expect(NotificationRows.summary((0, 5)) == "None")
     }
