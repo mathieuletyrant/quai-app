@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.15.1](https://github.com/mathieuletyrant/quai-app/compare/v3.15.0...v3.15.1) (2026-12-02)
+
+
+### 🐛 Fixes
+
+* **ios:** swipe back from the edge or the middle of a pushed page ([#242](https://github.com/mathieuletyrant/quai-app/issues/242)) ([5c74093](https://github.com/mathieuletyrant/quai-app/commit/5c740932f009b88f76a461a8fb1699e6e7f7b313))
+
 ## [3.15.0](https://github.com/mathieuletyrant/quai-app/compare/v3.14.1...v3.15.0) (2026-12-02)
 
 
