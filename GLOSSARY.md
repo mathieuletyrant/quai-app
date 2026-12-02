@@ -112,7 +112,8 @@ other services still show. A service Quai Home doesn't reach at all is neither: 
 Not the *service down* alert, which is unavailable for minutes in a row.
 
 **Demo home**. A home with no stack: Quai Cloud linked to a fake Quai Home answering from recorded
-responses, on demo.quai.stream, for App Review. Paired with the code `QUAIDEMO`; no Live Activity.
+responses, on demo.quai.stream, for App Review. Paired with the code `QUAIDEMO`; it pushes with the
+hosted Cloud's APNs key, so a flow's Test shows a Live Activity.
 
 ## iPhones
 
