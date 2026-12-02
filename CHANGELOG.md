@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.15.0](https://github.com/mathieuletyrant/quai-app/compare/v3.14.1...v3.15.0) (2026-12-02)
+
+
+### ✨ Features
+
+* each iPhone arranges its Home on the Home: tiles large or small, moved, hidden ([#241](https://github.com/mathieuletyrant/quai-app/issues/241)) ([1b269b8](https://github.com/mathieuletyrant/quai-app/commit/1b269b8a7627261820022cae815d177e5a1c5e11))
+
+
+### 🐛 Fixes
+
+* **ios:** a chart's cursor no longer holds the scroll or the back swipe ([#239](https://github.com/mathieuletyrant/quai-app/issues/239)) ([c238a6a](https://github.com/mathieuletyrant/quai-app/commit/c238a6a7c15e0f945a9dd99bf6a51c2c8ad5db91))
+
 ## [3.14.1](https://github.com/mathieuletyrant/quai-app/compare/v3.14.0...v3.14.1) (2026-12-02)
 
 
