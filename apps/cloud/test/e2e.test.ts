@@ -75,7 +75,6 @@ describe("end to end", () => {
         yield* TestClock.adjust("15 seconds")
         yield* home.snapshot(find, fixture("jellyfin/items-movie.json"))
         expect(steps().at(-1)).toBe("end:3")
-        // Started through the iPhone's push-to-start token, then on its channel.
         const [start, ...rest] = pushes()
         expect(start!.path).toBe("/3/device/pts")
         expect(rest.every((hit) => hit.headers["apns-channel-id"] === start!.body.aps["input-push-channel"])).toBe(true)

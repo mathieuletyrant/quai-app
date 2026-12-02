@@ -289,7 +289,8 @@ const makeClient = (
         }),
       openChannel: (environment: ApnsEnvironment) =>
         Effect.gen(function*() {
-          const answer = yield* call({
+          // Tried once: one opened by an attempt that got no answer would be lost, never closed.
+          const answer = yield* attempt({
             environment,
             server: "channels",
             method: "POST",

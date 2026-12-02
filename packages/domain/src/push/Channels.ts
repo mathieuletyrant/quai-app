@@ -71,10 +71,10 @@ export class Channels extends Context.Service<Channels, {
         startOn: (target, activityKey, start) =>
           Effect.gen(function*() {
             const channelId = yield* apns.openChannel(target.apnsEnvironment)
-            yield* start(channelId).pipe(
-              Effect.tapError(() => Effect.ignore(apns.closeChannel(target.apnsEnvironment, channelId)))
-            )
-            yield* devices.openedChannel(target.deviceId, activityKey, channelId)
+            // Not kept, it would never be closed: closed now, the Live Activity started or not.
+            const closeIt = Effect.ignore(apns.closeChannel(target.apnsEnvironment, channelId))
+            yield* start(channelId).pipe(Effect.tapError(() => closeIt))
+            yield* devices.openedChannel(target.deviceId, activityKey, channelId).pipe(Effect.tapError(() => closeIt))
           }),
         sweep: closeWhere(isDue),
         closeAllOf: (deviceId) => closeWhere((channel) => channel.deviceId === deviceId)

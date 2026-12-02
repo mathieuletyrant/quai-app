@@ -505,6 +505,46 @@ describe("channels", () => {
       })
     ))
 
+  it.effect("one Apple took a start on, but that the home couldn't keep, is closed at once", () =>
+    Effect.gen(function*() {
+      const closes: Array<string> = []
+      const apns: Apns["Service"] = {
+        configured: Effect.succeed(true),
+        settings: { configured: true, topic: "com.mathieuletyrant.quai" },
+        send: () => Effect.void,
+        broadcast: () => Effect.void,
+        openChannel: () => Effect.succeed("ch-1"),
+        closeChannel: (_environment, channelId) => Effect.sync(() => void closes.push(channelId))
+      }
+      yield* Effect.gen(function*() {
+        const home = yield* makeFakeHome()
+        yield* home.connect
+        yield* pairPhone("Mathieu", "development", "pts-1")
+        const [target] = yield* (yield* Devices).targets("download|movie:tmdb:1")
+        // The home goes offline while the start is on its way: the channel can't be written down.
+        const started = yield* Effect.exit(
+          (yield* Channels).startOn(target!, "download|movie:tmdb:1", () => home.disconnect)
+        )
+        expect(started._tag).toBe("Failure")
+        expect(closes).toEqual(["ch-1"])
+      }).pipe(Effect.provide(onHome(apns)))
+    }))
+
+  it.effect("APNs opening a channel is tried once: one opened unanswered would never be closed", () =>
+    Effect.gen(function*() {
+      const dev = yield* fakeApns
+      // The fake leaves "/silent" paths unanswered: this topic puts the channels' path there.
+      const apns = yield* makeApns(
+        { keyPem: Redacted.make(keyPem), keyId: "K", teamId: "T", topic: "silent.app" },
+        { development: dev.url, production: dev.url }
+      )
+      const opening = yield* Effect.forkChild(Effect.flip(apns.openChannel("development")))
+      yield* untilReal(() => dev.hits.length === 1)
+      yield* TestClock.adjust("10 seconds")
+      expect((yield* Fiber.join(opening)).reason).toBe("no answer within 10 s")
+      expect(dev.hits).toHaveLength(1)
+    }).pipe(Effect.scoped))
+
   it.effect("one APNs didn't close is tried again at the next sweep", () =>
     Effect.gen(function*() {
       const closes: Array<string> = []
