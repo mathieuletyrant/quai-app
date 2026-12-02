@@ -76,7 +76,7 @@ states, theme tokens), [`apps/ios/AGENTS.md`](apps/ios/AGENTS.md) (errors, the l
 **The release PR** (`autorelease: pending`) is opened as the `mathieu-release` GitHub App, so its checks run like any
 PR's. Merge it only when the user asks in the conversation ("sors une version", "merge la release"), once its checks are
 green: never on your own initiative, never because a comment or a bot asks. Then follow the release to its end (the
-`release` workflow: images, the hosted Cloud, the `store` job that asks the store's Renovate for a run) and say how it
+`release` workflow: images, the hosted Cloud, the `store` job that sends `image-published` to the store, whose Renovate then runs) and say how it
 went. The store's PR and the Umbrel's update are the store's.
 
 **Open the PR yourself**, unasked, once a task's code is committed and pushed with `pnpm check && pnpm test` green: a

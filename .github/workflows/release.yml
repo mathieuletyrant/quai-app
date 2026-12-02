@@ -88,9 +88,9 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.target }}
           cache-to: type=gha,mode=max,scope=${{ matrix.target }}
 
-  # Once both images are on ghcr.io, the store's Renovate runs at once instead of at its next pass: ticking the
-  # "run again" box of its Dependency Dashboard (an issue) is what asks the hosted Renovate for a run. Renovate then
-  # opens the store's Quai PR; what follows (release notes, merge, the Umbrel's update) is the store's.
+  # Once both images are on ghcr.io, the store's Renovate runs at once instead of at its next hourly pass: the store's
+  # `Renovate` workflow listens for `image-published`. Renovate then opens the store's Quai PR; what follows (release
+  # notes, merge, the Umbrel's update) is the store's.
   store:
     needs: [release, image]
     if: needs.release.outputs.created == 'true'
@@ -103,11 +103,14 @@ jobs:
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: umbrel-community-app-store
-      - name: Ask the store's Renovate for a run
+      - name: Tell the store the images are out
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
-          STORE: ${{ github.repository_owner }}/umbrel-community-app-store
-        run: .github/scripts/renovate-run.sh "$STORE"
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          gh api "repos/${{ github.repository_owner }}/umbrel-community-app-store/dispatches" \
+            -f event_type=image-published -f "client_payload[app]=mathieu-quai" -f "client_payload[version]=$VERSION"
+          echo "Store told: mathieu-quai $VERSION"
 
   # The hosted Quai Cloud follows the releases.
   cloud:
