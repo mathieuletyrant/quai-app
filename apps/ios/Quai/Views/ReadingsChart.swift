@@ -261,22 +261,35 @@ struct ReadingsChart: View {
                 Rectangle()
                     .fill(.clear)
                     .contentShape(Rectangle())
-                    // A press first, so a swipe over the chart still scrolls the screen.
-                    .gesture(
-                        LongPressGesture(minimumDuration: 0.2)
-                            .sequenced(before: DragGesture(minimumDistance: 0))
-                            .onChanged { value in
-                                guard case .second(true, let drag?) = value else { return }
-                                cursor = dateAt(drag.location)
-                            }
-                            .onEnded { _ in cursor = nil }
-                    )
+                    // UIKit's long press, not a SwiftUI drag: a finger that moves before it fires
+                    // makes it fail, so the screen scrolls and the back swipe works over the chart.
+                    .gesture(CursorPress { location in cursor = location.flatMap(dateAt) })
                     .simultaneousGesture(SpatialTapGesture().onEnded { tap in
                         if cursor == nil, let date = dateAt(tap.location) { tapped(date) }
                     })
             }
         }
         .sensoryFeedback(.selection, trigger: cursor.flatMap { points.point(near: $0)?.date })
+    }
+}
+
+/// Holding a finger on a chart: where it is while held, nil once lifted. A UIKit long press, which
+/// fails as soon as the finger moves before it fires (the scroll and the back swipe win), then
+/// follows the finger once it did.
+private struct CursorPress: UIGestureRecognizerRepresentable {
+    let moved: (CGPoint?) -> Void
+
+    func makeUIGestureRecognizer(context _: Context) -> UILongPressGestureRecognizer {
+        let press = UILongPressGestureRecognizer()
+        press.minimumPressDuration = 0.2
+        return press
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        switch recognizer.state {
+        case .began, .changed: moved(context.converter.localLocation)
+        default: moved(nil)
+        }
     }
 }
 
