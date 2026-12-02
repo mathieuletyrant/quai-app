@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.14.1](https://github.com/mathieuletyrant/quai-app/compare/v3.14.0...v3.14.1) (2026-12-02)
+
+
+### 🐛 Fixes
+
+* **ios:** a long metadata label widens its row instead of wrapping letter by letter in the labels' column ([#236](https://github.com/mathieuletyrant/quai-app/issues/236)) ([18d3971](https://github.com/mathieuletyrant/quai-app/commit/18d3971e337683c2b7ba2f4203b42dd8b8dcc3a0))
+
 ## [3.14.0](https://github.com/mathieuletyrant/quai-app/compare/v3.13.0...v3.14.0) (2026-12-02)
 
 
