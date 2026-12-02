@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
 
+# The mathieu-release GitHub App: its id isn't a secret (its page is public), its key is.
+env:
+  RELEASE_APP_ID: "6021334"
+
 permissions:
   contents: write
   pull-requests: write
@@ -18,24 +22,21 @@ jobs:
       created: ${{ steps.release.outputs.release_created }}
       version: ${{ steps.release.outputs.version }}
     steps:
+      # The release PR is opened and updated as the mathieu-release GitHub App, not with GITHUB_TOKEN: what GITHUB_TOKEN
+      # does starts no workflow, and a bot's pull_request run waits for an approval. As the App, the PR gets its ci
+      # run (and `required`) like any other; ci skips its jobs on a release-please branch, so it passes in seconds.
+      - uses: actions/create-github-app-token@v2
+        id: app
+        with:
+          app-id: ${{ env.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
       - uses: googleapis/release-please-action@v4
         id: release
         with:
+          token: ${{ steps.app.outputs.token }}
           target-branch: main
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
-      # The release PR is opened and updated with GITHUB_TOKEN, which starts no pull_request run: at each push to main,
-      # ci is dispatched on the open release PR's branch, so the PR gets its checks, `required` among them. ci skips its
-      # jobs on a release-please branch (changelog and versions only), so `required` passes in seconds.
-      - name: CI on the release PR
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          branch=$(gh pr list --repo "$GITHUB_REPOSITORY" --label "autorelease: pending" --state open \
-            --json headRefName --jq '.[0].headRefName // empty')
-          [ -z "$branch" ] && { echo "No open release PR."; exit 0; }
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
-          echo "ci dispatched on $branch"
 
   # Same workflow on purpose: a release created with GITHUB_TOKEN does not trigger other workflows.
   # Two images per release: Quai Cloud (ghcr.io/…/quai) and Quai Home (ghcr.io/…/quai-home).
@@ -86,6 +87,27 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.target }}
           cache-to: type=gha,mode=max,scope=${{ matrix.target }}
+
+  # Once both images are on ghcr.io, the store's Renovate runs at once instead of at its next pass: ticking the
+  # "run again" box of its Dependency Dashboard (an issue) is what asks the hosted Renovate for a run. Renovate then
+  # opens the store's Quai PR; what follows (release notes, merge, the Umbrel's update) is the store's.
+  store:
+    needs: [release, image]
+    if: needs.release.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/create-github-app-token@v2
+        id: app
+        with:
+          app-id: ${{ env.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: umbrel-community-app-store
+      - name: Ask the store's Renovate for a run
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          STORE: ${{ github.repository_owner }}/umbrel-community-app-store
+        run: .github/scripts/renovate-run.sh "$STORE"
 
   # The hosted Quai Cloud follows the releases.
   cloud:
