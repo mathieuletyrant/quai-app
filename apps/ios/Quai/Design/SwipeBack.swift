@@ -1,0 +1,18 @@
+import UIKit
+
+/// The swipe back, from the edge and (iOS 26) from anywhere on the page, on every pushed page.
+///
+/// `Screen` hides the navigation bar to draw its own back button, and UIKit then refuses both pop
+/// gestures. Becoming their delegate lets them begin again, only when there is a page to go back to
+/// (on a root, a swipe would freeze the stack).
+extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
+    override open func viewDidLoad() {
+        super.viewDidLoad()
+        interactivePopGestureRecognizer?.delegate = self
+        interactiveContentPopGestureRecognizer?.delegate = self
+    }
+
+    public func gestureRecognizerShouldBegin(_: UIGestureRecognizer) -> Bool {
+        viewControllers.count > 1 && transitionCoordinator == nil
+    }
+}
