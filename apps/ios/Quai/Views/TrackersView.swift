@@ -126,9 +126,16 @@ struct TrackersTile: View {
         if small { smallBody } else { largeBody }
     }
 
+    /// Each tracker's ratio, with how it moved this week: what the large tile's curves say, in a word.
     private var smallBody: some View {
         SquareTile {
-            TileLabel(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers)
+            HStack(spacing: 6) {
+                TileLabel(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers)
+                Text("· ratio")
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.tertiaryText)
+                    .lineLimit(1)
+            }
             Spacer(minLength: 8)
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(trackers.prefix(Self.smallRows)) { tracker in
@@ -138,6 +145,12 @@ struct TrackersTile: View {
                             .foregroundStyle(tracker.isDisabled ? Palette.secondaryText : Palette.primaryText)
                             .lineLimit(1)
                         Spacer(minLength: 4)
+                        if let trend = Self.trend(tracker) {
+                            Image(systemName: trend.systemImage)
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(trend.color)
+                                .accessibilityLabel(trend.label)
+                        }
                         Text(tracker.tileRatio)
                             .font(.system(size: 16, weight: .bold))
                             .monospacedDigit()
@@ -157,6 +170,15 @@ struct TrackersTile: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens Trackers: the ratios over time")
+    }
+
+    /// How a ratio moved over the tile's week: up in the accent, down in grey; none when it didn't
+    /// move, or isn't read.
+    static func trend(_ tracker: TrackerRatio) -> (systemImage: String, color: Color, label: String)? {
+        guard tracker.notRead == nil, let change = tracker.change(over: period), !change.amount.isEmpty else { return nil }
+        return change.isUp
+            ? ("arrow.up", Palette.accent, "up \(change.amount) this week")
+            : ("arrow.down", Palette.secondaryText, "down \(change.amount) this week")
     }
 
     private var largeBody: some View {

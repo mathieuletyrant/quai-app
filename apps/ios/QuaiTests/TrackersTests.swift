@@ -38,6 +38,20 @@ struct TrackersTests {
         #expect(try tracker(ratios: []).change(over: .month) == nil)
     }
 
+    /// The small tile's arrow: how the ratio moved over the tile's week.
+    @Test func theSmallTilesArrowSaysHowTheRatioMovedThisWeek() throws {
+        let up = try #require(try TrackersTile.trend(tracker(ratios: [2.23, 2.41])))
+        #expect(up.systemImage == "arrow.up")
+        #expect(up.color == Palette.accent)
+        let down = try #require(try TrackersTile.trend(tracker(ratios: [1.17, 1.12])))
+        #expect(down.systemImage == "arrow.down")
+        // No arrow when it didn't move, under two readings, or not read.
+        #expect(try TrackersTile.trend(tracker(ratios: [1.5, 1.501]))?.systemImage == nil)
+        #expect(try TrackersTile.trend(tracker(ratios: [2.41]))?.systemImage == nil)
+        let stale = #""notRead":{"reason":"Key refused (HTTP 403)","since":0},"#
+        #expect(try TrackersTile.trend(tracker(ratios: [1, 2], extra: stale))?.systemImage == nil)
+    }
+
     @Test func freeleechShowsWhileItsReadingStands() throws {
         #expect(try tracker(ratios: [2], extra: #""ratio":2,"freeleech":true,"#).isFreeleech)
         #expect(try !tracker(ratios: [2], extra: #""ratio":2,"freeleech":false,"#).isFreeleech)
