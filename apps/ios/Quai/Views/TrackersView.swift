@@ -174,11 +174,11 @@ struct TrackersTile: View {
 
     /// How a ratio moved over the tile's week: up in the accent, down in grey; none when it didn't
     /// move, or isn't read.
-    static func trend(_ tracker: TrackerRatio) -> (systemImage: String, color: Color, label: String)? {
+    static func trend(_ tracker: TrackerRatio) -> RatioTrend? {
         guard tracker.notRead == nil, let change = tracker.change(over: period), !change.amount.isEmpty else { return nil }
         return change.isUp
-            ? ("arrow.up", Palette.accent, "up \(change.amount) this week")
-            : ("arrow.down", Palette.secondaryText, "down \(change.amount) this week")
+            ? RatioTrend(systemImage: "arrow.up", color: Palette.accent, label: "up \(change.amount) this week")
+            : RatioTrend(systemImage: "arrow.down", color: Palette.secondaryText, label: "down \(change.amount) this week")
     }
 
     private var largeBody: some View {
@@ -208,6 +208,13 @@ struct TrackersTile: View {
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens Trackers: the ratios over time")
     }
+}
+
+/// The small Trackers tile's arrow beside a ratio: which way it moved this week.
+struct RatioTrend {
+    let systemImage: String
+    let color: Color
+    let label: String
 }
 
 /// One tracker on the tile: its name, its curve over the tile's period, its ratio and how it moved.
