@@ -371,15 +371,50 @@ struct UpcomingRow: View {
     }
 }
 
-/// The Home's Upcoming tile: the three soonest rows, whatever their day, and what goes this week.
-/// Hidden when nothing is planned.
+/// The Home's Upcoming tile: large, the three soonest rows, whatever their day, and what goes this
+/// week; small, the soonest alone and what goes. Hidden when nothing is planned.
 struct UpcomingTile: View {
     let upcoming: Components.Schemas.Upcoming
+    var small = false
 
     private var schedule: UpcomingSchedule { UpcomingSchedule(timeZone: upcoming.timeZone) }
     private var soonest: [UpcomingItem] { schedule.soonest(upcoming.items, count: 3) }
 
     var body: some View {
+        if small { smallBody } else { largeBody }
+    }
+
+    private var smallBody: some View {
+        SquareTile {
+            TileLabel(title: "Upcoming", systemImage: "calendar", color: Palette.releases)
+            Spacer(minLength: 8)
+            if let next = soonest.first {
+                PosterThumbnail(url: PosterSize.small.url(next.posterUrl), width: 30, cornerRadius: 6) {
+                    SymbolSquare(systemImage: next.symbol, color: next.tint, size: 30)
+                }
+                .frame(width: 30, height: 45)
+                Spacer(minLength: 6)
+                Text(next.title)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Palette.primaryText)
+                    .lineLimit(1)
+                ServiceLine(services: [next.service.rawValue], detail: Text(schedule.when(next)).monospacedDigit())
+                    .lineLimit(1)
+            }
+            if let going = schedule.goingThisWeek(upcoming.items) {
+                Text(going)
+                    .font(QuaiFont.caption.weight(.semibold))
+                    .foregroundStyle(Palette.toFix)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .padding(.top, 4)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens what's coming and going")
+    }
+
+    private var largeBody: some View {
         Tile {
             HStack {
                 TileLabel(title: "Upcoming", systemImage: "calendar", color: Palette.releases)

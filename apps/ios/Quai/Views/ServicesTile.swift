@@ -37,16 +37,50 @@ extension Components.Schemas.ServicesOverview {
     }
 }
 
-/// The Home's Services tile (ADR 4): a dot per service Quai Home reaches, how many answer, and a
-/// line of figures. Always on the Home, unless this iPhone hid it. It opens the Services screen,
+/// The Home's Services tile (ADR 4): large, a dot per service Quai Home reaches, how many answer,
+/// and a line of figures; small, how many answer out of how many, the first that doesn't by name,
+/// and the dots. Always on the Home, unless this iPhone hid it. It opens the Services screen,
 /// where each service's site is one tap away (ADR 5).
 struct ServicesTile: View {
     let overview: Components.Schemas.ServicesOverview
+    var small = false
 
     private var color: Color { overview.notAnswering.isEmpty ? Palette.ok : Palette.alert }
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .leading), count: 4)
 
     var body: some View {
+        if small { smallBody } else { largeBody }
+    }
+
+    private var smallBody: some View {
+        SquareTile {
+            TileLabel(title: "Services", systemImage: "server.rack", color: color)
+            Spacer(minLength: 8)
+            HStack(alignment: .firstTextBaseline, spacing: 1) {
+                Text("\(overview.items.count - overview.notAnswering.count)")
+                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .foregroundStyle(color)
+                Text("/\(overview.items.count)")
+                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                    .foregroundStyle(Palette.tertiaryText)
+            }
+            .monospacedDigit()
+            Text(overview.notAnswering.first.map { "\($0.name) down" } ?? "answer")
+                .font(QuaiFont.subheadline.weight(overview.notAnswering.isEmpty ? .regular : .semibold))
+                .foregroundStyle(overview.notAnswering.isEmpty ? Palette.secondaryText : Palette.alert)
+                .lineLimit(1)
+            HStack(spacing: 5) {
+                ForEach(overview.items) { item in
+                    Circle().fill(item.answers ? Palette.ok : Palette.alert).frame(width: 8, height: 8)
+                }
+            }
+            .padding(.top, 8)
+            .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var largeBody: some View {
         Tile {
             TileLabel(title: "Services", systemImage: "server.rack", color: color)
             Text(overview.headline)

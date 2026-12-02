@@ -198,7 +198,7 @@ describe("preferences", () => {
       expect((yield* phone.flows.list()).map((flow) => flow.id)).toEqual(["download", "playback", "request", "today"])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("keeps the Home tiles as the iPhone set them, names it doesn't know included", () =>
+  it.effect("keeps the Home tiles as the iPhone set them, their sizes and names it doesn't know included", () =>
     Effect.gen(function*() {
       yield* connectedHome
       const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
@@ -212,6 +212,10 @@ describe("preferences", () => {
       const homeTiles = { order: ["storage", "toFix", "aNewTile"], hidden: ["wanted"] }
       yield* phone.devices.savePreferences({ payload: { homeTiles } })
       expect((yield* phone.devices.preferences()).homeTiles).toEqual(homeTiles)
+      // The tiles it shows small, half the width.
+      const sized = { ...homeTiles, small: ["storage", "aNewTile"] }
+      yield* phone.devices.savePreferences({ payload: { homeTiles: sized } })
+      expect((yield* phone.devices.preferences()).homeTiles).toEqual(sized)
     }).pipe(Effect.provide(TestApp)))
 })
 

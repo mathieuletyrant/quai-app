@@ -234,15 +234,44 @@ struct DiskReading: Equatable {
     var ofTotal: String { "free of \(Format.bytes(totalBytes))" }
 }
 
-/// The fullest media disk on one line: the free space, and a bar that fills up. Opens Storage.
+/// The fullest media disk: large, on one line, the free space and a bar that fills up; small, the
+/// free space in large over its bar. Opens Storage.
 struct StorageTile: View {
     let reading: DiskReading
     /// The Low disk space alert is going on.
     var isLow = false
+    var small = false
 
     private var color: Color { isLow ? Palette.toFix : Palette.storage }
 
     var body: some View {
+        if small { smallBody } else { largeBody }
+    }
+
+    private var smallBody: some View {
+        SquareTile {
+            TileLabel(title: "Storage", systemImage: "internaldrive.fill", color: color)
+            Spacer(minLength: 8)
+            Text(reading.free)
+                .font(.system(size: 26, weight: .bold))
+                .monospacedDigit()
+                .tracking(-0.3)
+                .foregroundStyle(isLow ? Palette.toFix : Palette.primaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(reading.ofTotal)
+                .font(QuaiFont.caption)
+                .foregroundStyle(Palette.secondaryText)
+                .lineLimit(1)
+            ProgressBar(value: reading.usedShare, color: color)
+                .padding(.top, 10)
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens Storage: the disks over time")
+    }
+
+    private var largeBody: some View {
         Tile {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: "internaldrive.fill")

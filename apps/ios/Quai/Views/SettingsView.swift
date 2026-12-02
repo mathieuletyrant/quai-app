@@ -115,15 +115,9 @@ struct SettingsView: View {
                         }
                     }
 
-                    GroupedSection(header: "On this iPhone") {
-                        NavigationLink {
-                            HomeTilesView()
-                        } label: {
-                            ListRow(title: "Home tiles", systemImage: "square.grid.2x2.fill", iconColor: Palette.accent, chevron: true)
-                        }
-                        .buttonStyle(.plain)
-                        // Who requests in Seerr: nothing to choose without Seerr.
-                        if connection.reaches(.seerr) {
+                    // Who requests in Seerr: nothing to choose without Seerr. The Home is arranged on the Home.
+                    if connection.reaches(.seerr) {
+                        GroupedSection(header: "On this iPhone") {
                             NavigationLink {
                                 RequesterSettingsView()
                             } label: {

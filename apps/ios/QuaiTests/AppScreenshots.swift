@@ -54,6 +54,45 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home-bottom")
     }
 
+    /// The Home arranged with small tiles: Storage and Services side by side, Trackers small alone
+    /// on its half before the large Wanted, Recently added large.
+    @Test func homeSmallTiles() async throws {
+        let connection = try await Self.pairedConnection()
+        var preferences = try await connection.preferences()
+        preferences.homeTiles = HomeLayout(
+            order: [.upcoming, .storage, .services, .trackers, .wanted, .recentlyAdded],
+            hidden: [],
+            small: [.storage, .services, .trackers]
+        ).preferences
+        try await connection.save(preferences)
+        let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
+        try await Self.until("the Home's tiles, the library and the trackers") {
+            connection.upcoming != nil && connection.library != nil && connection.trackersTile != nil && connection.services != nil
+        }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-small")
+        if let scroll = Self.scrollView(in: window) {
+            let bottom = scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom
+            scroll.setContentOffset(CGPoint(x: 0, y: max(0, bottom)), animated: false)
+        }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-small-bottom")
+    }
+
+    /// The Home being arranged: wobbling tiles with their corner buttons, Done, and Trackers hidden.
+    @Test func homeEditing() async throws {
+        let connection = try await Self.pairedConnection()
+        var preferences = try await connection.preferences()
+        preferences.homeTiles = HomeLayout.standard.hiding(.trackers).preferences
+        try await connection.save(preferences)
+        let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home, editsHome: true), connection)
+        try await Self.until("the Home's tiles and the library") {
+            connection.upcoming != nil && connection.library != nil && connection.services != nil
+        }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-editing")
+    }
+
     @Test func upcoming() async throws {
         let connection = try await Self.pairedConnection()
         let window = try Self.show(
@@ -236,17 +275,6 @@ struct AppScreenshots {
         )
         try await Self.settle()
         Self.screenshot(flows, "05-settings-flows")
-
-        // Storage and Wanted hidden, so both sections show; saved before the screen reads them.
-        var preferences = try await connection.preferences()
-        preferences.homeTiles = HomeLayout(rows: HomeLayout.standard.rows, hidden: [.storage, .wanted]).preferences
-        try await connection.save(preferences)
-        let tiles = try Self.show(
-            NavigationStack { HomeTilesView() }.tint(.quaiAccent).preferredColorScheme(.dark),
-            connection
-        )
-        try await Self.settle()
-        Self.screenshot(tiles, "05-settings-home-tiles")
 
         // This iPhone's playback flow, the kids' iPad unchecked: its Jellyfin devices, each with who
         // last played there.

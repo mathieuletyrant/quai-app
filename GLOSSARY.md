@@ -154,9 +154,12 @@ in the app. Each kind has one name, the same on every screen: *Service down*, *D
 health*; *Planned deletion*, *Import blocked*, *Stuck removal*, *No source*, *Not monitored*;
 *Planned deletion*, *Stuck removal*, *Seed cleanup* (gone).
 
-**Home tiles** (`homeTiles`). The tiles of the app's Home tab (Upcoming, Recently added and Wanted
-side by side, Storage, Services, Trackers), in the order an iPhone chose, without the ones it hid. Part of its
-preferences. A tile with nothing to show stays out wherever it is placed, but Services, which always
+**Home tiles** (`homeTiles`, `HomeLayout`). The tiles of the app's Home tab (Upcoming, Recently
+added, Wanted, Storage, Services, Trackers), in the order an iPhone chose, without the ones it hid,
+each *large* (the whole width) or *small* (half of it: two small tiles in a row share it, a small one
+before a large one stays alone on its half; Recently added and Wanted small until chosen otherwise).
+Arranged on the Home itself: a tile's long press resizes or hides it, or edits the Home, where tiles
+are dragged onto one another to move. Part of its preferences. A tile with nothing to show stays out wherever it is placed, but Services, which always
 has the services' state to show. To fix, Requests and Alerts aren't tiles: they are the Home counts.
 _Avoid_: dashboard, widgets
 

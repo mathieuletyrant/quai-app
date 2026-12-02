@@ -72,19 +72,28 @@ struct RootView: View {
     /// The Library's filter, also set by the Home's tiles that open it.
     @State private var libraryFilter = LibraryFilter.recent
     @State private var taps = NotificationTaps.shared
+    /// The Home opens being arranged (the screenshots).
+    private let editsHome: Bool
 
-    init(pendingLink: Binding<PairingLink?>, searchLink: Binding<SearchLink?> = .constant(nil), tab: AppTab = .home, showsLive: Bool = false) {
+    init(
+        pendingLink: Binding<PairingLink?>,
+        searchLink: Binding<SearchLink?> = .constant(nil),
+        tab: AppTab = .home,
+        showsLive: Bool = false,
+        editsHome: Bool = false
+    ) {
         _pendingLink = pendingLink
         _searchLink = searchLink
         _tab = State(initialValue: tab)
         _showsLive = State(initialValue: showsLive)
+        self.editsHome = editsHome
     }
 
     var body: some View {
         Group {
             if connection.isPaired {
                 TabView(selection: $tab) {
-                    Tab("Home", systemImage: "house.fill", value: AppTab.home) { HomeView(tab: $tab, libraryFilter: $libraryFilter) }
+                    Tab("Home", systemImage: "house.fill", value: AppTab.home) { HomeView(tab: $tab, libraryFilter: $libraryFilter, editing: editsHome) }
                     Tab("Library", systemImage: "film.stack", value: AppTab.library) { LibraryView(filter: $libraryFilter) }
                     Tab("Activity", systemImage: "waveform.path.ecg", value: AppTab.activity) { ActivityListView() }
                     Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }

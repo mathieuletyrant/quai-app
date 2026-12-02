@@ -112,14 +112,54 @@ extension Date {
 /// `rows`; the header says the period once, for every row. When they were read is the Trackers screen's to say. Opens Trackers (GLOSSARY: Ratio readings).
 struct TrackersTile: View {
     let trackers: [TrackerRatio]
+    /// Small: the ratios alone, without curves, up to `smallRows`.
+    var small = false
 
     /// At most this many rows: the others are counted under them.
     static let rows = 4
+    static let smallRows = 3
     /// What the curves and the changes are over: the last week, the Trackers screen for longer.
     nonisolated static let period = StoragePeriod.week
     nonisolated static let periodLabel = "7 days"
 
     var body: some View {
+        if small { smallBody } else { largeBody }
+    }
+
+    private var smallBody: some View {
+        SquareTile {
+            TileLabel(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers)
+            Spacer(minLength: 8)
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(trackers.prefix(Self.smallRows)) { tracker in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(tracker.name)
+                            .font(QuaiFont.subheadline)
+                            .foregroundStyle(tracker.isDisabled ? Palette.secondaryText : Palette.primaryText)
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(tracker.tileRatio)
+                            .font(.system(size: 16, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(
+                                tracker.notRead != nil ? Palette.toFix : tracker.ratio == nil || tracker.isDisabled ? Palette.secondaryText : Palette.primaryText
+                            )
+                            .lineLimit(1)
+                    }
+                }
+            }
+            if trackers.count > Self.smallRows {
+                Text("+ \(trackers.count - Self.smallRows) more")
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.tertiaryText)
+                    .padding(.top, 4)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens Trackers: the ratios over time")
+    }
+
+    private var largeBody: some View {
         Tile {
             HStack {
                 TileLabel(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers)
