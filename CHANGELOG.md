@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.14.0](https://github.com/mathieuletyrant/quai-app/compare/v3.13.0...v3.14.0) (2026-12-02)
+
+
+### ✨ Features
+
+* draw the disk low threshold on the Storage chart ([#232](https://github.com/mathieuletyrant/quai-app/issues/232)) ([2f9c94b](https://github.com/mathieuletyrant/quai-app/commit/2f9c94b3bb146362a0d85cc6c81078b394a73ad0))
+* Live Activities start on APNs broadcast channels, their end always reaches them ([#234](https://github.com/mathieuletyrant/quai-app/issues/234)) ([bbfad90](https://github.com/mathieuletyrant/quai-app/commit/bbfad900cb9c5b776fb5db3623ea82bc87618e8b))
+
 ## [3.13.0](https://github.com/mathieuletyrant/quai-app/compare/v3.12.0...v3.13.0) (2026-12-01)
 
 
