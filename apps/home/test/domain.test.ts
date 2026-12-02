@@ -60,7 +60,7 @@ const quaiHome = (socket: Socket.Socket) =>
   )
 
 const welcome = {
-  push: { configured: true, keyId: "KEY123", teamId: "TEAM456", topic: "com.mathieuletyrant.quai" },
+  push: { configured: true, keyId: "KEY123", teamId: "TEAM456", topic: "com.mathieuletyrant.quai", channels: true },
   publicAccess: { url: "https://cloud.example.com", headers: [{ name: "X-Access", value: "s3cret" }] }
 }
 
@@ -80,6 +80,24 @@ const nextOf = (connection: Connection, tag: string) =>
   })
 
 /** Runs a test on a Quai Home linked to a fake Cloud that welcomed it. */
+/**
+ * The next message of this kind the home sends as its clock moves on, a second at a time: the home's
+ * store writes to disk in real time meanwhile.
+ */
+const sentAsTimePasses = (connection: Connection, tag: string) =>
+  Effect.gen(function*() {
+    const waiting = unread.get(connection) ?? []
+    unread.set(connection, waiting)
+    for (let second = 0; second < 60; second++) {
+      waiting.push(...(yield* Queue.clear(connection.sent)))
+      const index = waiting.findIndex((message) => message._tag === tag)
+      if (index !== -1) return waiting.splice(index, 1)[0]
+      yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 5)))
+      yield* TestClock.adjust("1 second")
+    }
+    return yield* Effect.die(`no ${tag} sent`)
+  })
+
 const linkedHome = <A, E>(
   test: (connection: Connection) => Effect.Effect<A, E, LocalHome | HomeKey | Link>
 ) =>
@@ -256,7 +274,8 @@ describe("Quai, run by Quai Home", () => {
   it.effect("shows the console the Cloud's push key and public address, as the Cloud said them: never a secret", () =>
     linkedHome(() =>
       Effect.gen(function*() {
-        expect((yield* console_("GET", "/console-api/push-settings")).json).toEqual(welcome.push)
+        const { channels: _, ...settings } = welcome.push
+        expect((yield* console_("GET", "/console-api/push-settings")).json).toEqual(settings)
         expect((yield* console_("GET", "/console-api/connection-settings")).json).toEqual({
           publicUrl: "https://cloud.example.com",
           accessHeaderNames: ["X-Access"]
@@ -264,7 +283,7 @@ describe("Quai, run by Quai Home", () => {
       })
     ))
 
-  it.effect("builds its pushes itself and has the Cloud send them: a flow's test starts on the iPhone", () =>
+  it.effect("builds its pushes itself and has the Cloud send them: a flow's test starts on the iPhone, on a channel", () =>
     linkedHome((connection) =>
       Effect.gen(function*() {
         const { token } = yield* pair(connection)
@@ -273,10 +292,19 @@ describe("Quai, run by Quai Home", () => {
         const played = yield* app(connection, "POST", "/api/flows/download/test", { token })
         expect(played.status).toBe(204)
         yield* TestClock.adjust("1 second")
+        const open = yield* nextOf(connection, "OpenChannel")
+        expect(open).toMatchObject({ environment: "production" })
+        yield* cloud(connection, { _tag: "PushResponse", id: open.id, channelId: "ch-1" })
         const push = yield* nextOf(connection, "PushRequest")
         expect(push).toMatchObject({ environment: "production", deviceToken: "pts-1", priority: 10 })
-        expect(push.body.aps.event).toBe("start")
+        expect(push.body.aps).toMatchObject({ event: "start", "input-push-channel": "ch-1" })
         yield* cloud(connection, { _tag: "PushResponse", id: push.id })
+
+        // The test's next step goes on the channel, once its iPhone's document says it.
+        const update = yield* sentAsTimePasses(connection, "BroadcastRequest")
+        expect(update).toMatchObject({ environment: "production", channelId: "ch-1", priority: 10 })
+        expect(update.body.aps.event).toBe("update")
+        yield* cloud(connection, { _tag: "PushResponse", id: update.id })
         yield* settle
         expect(yield* (yield* Link).linked).toBe(true)
       })

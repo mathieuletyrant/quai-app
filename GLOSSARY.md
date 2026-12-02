@@ -69,9 +69,11 @@ the other way round. The Cloud reads the home id and the path, to relay the API'
 nothing else. A pairing carries a code and no token: Quai Home tells the Cloud the hashes of its
 open pairing codes (`PairingCodes`), so the request finds its home (ADR 3).
 
-**Push request** (`PushRequest`, `PushResponse`). Quai Home asking Quai Cloud to send one push it
-built (a Live Activity update, a notification) to one iPhone's APNs token; the Cloud signs it with
-the APNs key and answers what APNs said, within a limit of pushes a minute per home (ADR 3).
+**Push request** (`PushRequest`, `BroadcastRequest`, `OpenChannel`, `CloseChannel`, `PushResponse`).
+Quai Home asking Quai Cloud for one thing of APNs: a push it built (a Live Activity's start, a
+notification) to one iPhone's APNs token, a Live Activity's update or end broadcast on its channel,
+a channel opened or closed. The Cloud does it with the APNs key and answers what APNs said, within
+a limit a minute per home (ADR 3).
 
 **Home link** (`HomeLink`, `LocalHome`). What the domain reaches its home through: the calls to
 its services, the watches, the documents, the journal, the events. Quai Home answers it in place
@@ -115,7 +117,7 @@ responses, on demo.quai.stream, for App Review. Paired with the code `QUAIDEMO`;
 ## iPhones
 
 **iPhone** (`Device`, `DeviceId`). An iPhone paired with a home: the app on it, its notification
-and Live Activity tokens, its preferences. The code says *device*, words people read say *iPhone*.
+and push-to-start tokens, its Live Activities' channels, its preferences. The code says *device*, words people read say *iPhone*.
 _Avoid_: device in UI text, client, phone. A Jellyfin *device* (a TV, a player) is never an iPhone.
 
 **Pairing** (`PairingCode`). Linking an iPhone to a home: the console shows a short-lived code and
@@ -199,10 +201,13 @@ so one per iPhone whose flow follows it.
 **Live Activity**. An activity as its iPhone shows it, on the Lock Screen and in the Dynamic
 Island, kept up to date by pushes.
 
-**Activity token** (`activityTokens`, `catchUp`). The push token of one Live Activity on one iPhone,
-which the app reports once iOS gives it. Until then the activity's updates and end can't reach that
-iPhone. When it comes, the iPhone is caught up: sent where the activity is now, or ended at once if
-the engine has already forgotten it.
+**Channel** (`Channels`, `channels`, `input-push-channel`). An APNs broadcast channel one Live
+Activity starts on, on one iPhone: Quai Home has the Cloud open it for the start (sent to the
+iPhone's push-to-start token), broadcasts the activity's updates and end on it, and has it closed
+once the Live Activity is over (its end off the screen, or swiped away), or after 12 hours whatever
+happened. A Live Activity that started always gets its end: nothing comes back from the iPhone
+first. APNs keeps at most 10,000 per app, for every home a Cloud serves. Replaced the *activity
+token* the app used to report (an older app still sends it; it's left).
 
 **Quiet** (`quiet`, `QuietFilter.swift`). An iPhone on which a Focus with Quai's Focus filter is on
 (Sleep, say). A download starts no Live Activity on it; one already on screen goes on to its end.
@@ -211,12 +216,13 @@ it again each time it opens; the journal says each time an iPhone turns quiet on
 (`quiet.on`, `quiet.off`).
 
 **Pending report** (`PendingReports`, `ReportQueue`). What an iPhone tells Quai Home with no screen
-(quiet, an activity token), kept on the iPhone until Quai Home got it and sent again whenever the
+(quiet), kept on the iPhone until Quai Home got it and sent again whenever the
 app runs: at launch, each time it opens, at a background refresh.
 
 **Ready notification** (`notifiesReady`). The plain notification "<title> · Ready to watch" for a
-download that ended ready on an iPhone whose Live Activity can't say so: quiet, never started there,
-or whose activity token never came. Not sent when it was swiped away, or the flow is off there.
+download that ended ready on an iPhone with no Live Activity of it to say so: quiet, no
+push-to-start token, or Apple refused the start (or forgot its channel). Not sent when it was swiped
+away, or the flow is off there.
 
 **Test notification** (`sendTestNotification`). The plain notification an iPhone asks for from the
 app's Settings → Alerts, to see the whole way work: Quai Home, Quai Cloud, Apple, the iPhone.

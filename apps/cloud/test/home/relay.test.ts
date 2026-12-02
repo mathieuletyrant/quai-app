@@ -4,7 +4,7 @@ import { HomeProtocol } from "@quai/api"
 import { pairingHash } from "@quai/domain/home/Devices.ts"
 import * as DeviceToken from "@quai/domain/home/DeviceToken.ts"
 import { PublicAccess } from "@quai/domain/PublicAccess.ts"
-import { Apns, ApnsError, type ApnsRequest } from "@quai/domain/push/Apns.ts"
+import { Apns, ApnsError, type ApnsRequest, type BroadcastRequest } from "@quai/domain/push/Apns.ts"
 import { ServerInfo } from "@quai/domain/Version.ts"
 import { Effect, Fiber, Layer, Option, Redacted } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http"
@@ -15,11 +15,19 @@ import { makeApns } from "../../src/push/ApnsClient.ts"
 import { settle } from "../fakeHome.ts"
 import { type AppAnswer, type LinkedHomeOptions, makeLinkedHome, otherHomeKey } from "./linkedHome.ts"
 
-/** The pushes the Cloud sent to APNs: a token starting with "dead" is gone for good. */
+/**
+ * The pushes the Cloud sent to APNs: a token starting with "dead" is gone for good. Channels open
+ * as `ch-1`, `ch-2`…; a broadcast or a close on one not open is refused, the channel gone.
+ */
 const pushes: Array<ApnsRequest> = []
+const broadcasts: Array<BroadcastRequest> = []
+const channels = new Set<string>()
 const apnsSettings = { configured: true, keyId: "KEY123", teamId: "TEAM456", topic: "com.mathieuletyrant.quai" }
-const FakeApns = Layer.sync(Apns, () => {
+const channelGone = new ApnsError({ status: 400, reason: "ChannelNotRegistered", tokenGone: true })
+const FakeApns = Layer.sync(Apns, (): Apns["Service"] => {
   pushes.length = 0
+  broadcasts.length = 0
+  channels.clear()
   return {
     configured: Effect.succeed(true),
     settings: apnsSettings,
@@ -29,7 +37,20 @@ const FakeApns = Layer.sync(Apns, () => {
         return request.deviceToken.startsWith("dead")
           ? Effect.fail(new ApnsError({ status: 410, reason: "Unregistered", tokenGone: true }))
           : Effect.void
-      })
+      }),
+    broadcast: (request) =>
+      Effect.suspend(() => {
+        broadcasts.push(request)
+        return channels.has(request.channelId) ? Effect.void : Effect.fail(channelGone)
+      }),
+    openChannel: () =>
+      Effect.sync(() => {
+        const channelId = `ch-${channels.size + 1}`
+        channels.add(channelId)
+        return channelId
+      }),
+    closeChannel: (_environment, channelId) =>
+      Effect.suspend(() => channels.delete(channelId) ? Effect.void : Effect.fail(channelGone))
   }
 })
 
@@ -96,7 +117,7 @@ describe("a Quai Home", () => {
         _tag: "Welcome",
         homeId: home.homeId,
         version: "test",
-        push: apnsSettings,
+        push: { ...apnsSettings, channels: true },
         publicAccess: { url: publicUrl, headers: [{ name: "CF-Access-Client-Id", value: "abc.access" }] }
       })
       yield* TestClock.adjust("5 seconds")
@@ -339,6 +360,35 @@ describe("a push request", () => {
       expect(Option.getOrThrow(yield* other.push(push("o1"))).error).toBeUndefined()
       yield* TestClock.adjust(Timing.pushWindowMs)
       expect(Option.getOrThrow(yield* home.push(push("again"))).error).toBeUndefined()
+    }).pipe(Effect.provide(Cloud)))
+
+  it.effect("opens a channel, broadcasts on it and closes it, and tells the home when it's gone", () =>
+    Effect.gen(function*() {
+      const home = yield* homeRunningQuai()
+      expect(welcomeOf(home)).toMatchObject({ push: { channels: true } })
+      expect(yield* home.ask(HomeProtocol.OpenChannel.make({ id: "o1", environment: "production" }))).toEqual(
+        Option.some({ _tag: "PushResponse", id: "o1", channelId: "ch-1" })
+      )
+
+      const update = { aps: { timestamp: 1, event: "update", "content-state": {} } }
+      const broadcast = (id: string) =>
+        HomeProtocol.BroadcastRequest.make({
+          id,
+          environment: "production",
+          channelId: "ch-1",
+          priority: 10,
+          body: update
+        })
+      expect(yield* home.ask(broadcast("b1"))).toEqual(Option.some({ _tag: "PushResponse", id: "b1" }))
+      expect(broadcasts).toEqual([{ environment: "production", channelId: "ch-1", priority: 10, body: update }])
+
+      const close = HomeProtocol.CloseChannel.make({ id: "c1", environment: "production", channelId: "ch-1" })
+      expect(yield* home.ask(close)).toEqual(Option.some({ _tag: "PushResponse", id: "c1" }))
+      expect(Option.getOrThrow(yield* home.ask(broadcast("b2"))).error).toEqual({
+        status: 400,
+        reason: "ChannelNotRegistered",
+        tokenGone: true
+      })
     }).pipe(Effect.provide(Cloud)))
 
   it.effect("is refused, in words, by a Cloud that has no APNs key: its Welcome said so", () =>

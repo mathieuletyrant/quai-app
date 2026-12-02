@@ -36,6 +36,7 @@ import { Effect, Layer, Option } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { makeApns } from "../src/push/ApnsClient.ts"
 import { cloud, type FakeLinks, linkDroppingOn, makeFakeHome, testLink } from "./fakeHome.ts"
+import { memoryApns } from "./push/fakeApns.ts"
 
 /** Everything the domain's routes need, on a fake Quai Home and an in-memory HTTP server. No APNs key. */
 export const testAppWith = <E>(
@@ -105,16 +106,7 @@ export const testAppPushingTo = (
   testAppWith(
     noPublicAccess,
     testLink,
-    Layer.succeed(Apns, {
-      configured: Effect.succeed(true),
-      settings: { configured: true, topic: "com.mathieuletyrant.quai" },
-      send: (request) =>
-        Effect.suspend(() => {
-          sent.push(request)
-          const refusal = refuse(request)
-          return refusal === undefined ? Effect.void : Effect.fail(refusal)
-        })
-    })
+    Layer.succeed(Apns, memoryApns(sent, refuse))
   )
 
 /** A fake Quai Home, connected. */

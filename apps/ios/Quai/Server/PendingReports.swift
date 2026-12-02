@@ -3,17 +3,16 @@ import BackgroundTasks
 #endif
 import Foundation
 
-/// One thing this iPhone tells Quai Home without a screen: quiet as its Focus filter said, or the
-/// push token of one Live Activity. Sending one again does no harm.
+/// One thing this iPhone tells Quai Home without a screen: quiet as its Focus filter said. Sending
+/// one again does no harm. (Live Activities need nothing from it: each starts on a channel, where
+/// its updates and end come.)
 enum Report: Codable, Equatable, Sendable {
     case quiet(Bool)
-    case activityToken(key: String, token: String)
 
     /// What it is about: a newer report on the same subject replaces it.
     var subject: String {
         switch self {
         case .quiet: "quiet"
-        case let .activityToken(key, _): "activity:\(key)"
         }
     }
 
@@ -21,17 +20,13 @@ enum Report: Codable, Equatable, Sendable {
         switch self {
         case let .quiet(quiet):
             _ = try await client.updateDevice(body: .json(.init(quiet: quiet))).noContent
-        case let .activityToken(key, token):
-            _ = try await client.reportActivityToken(body: .json(.init(mediaKey: key, pushToken: token))).noContent
         }
     }
 }
 
-/// The reports Quai Home didn't get yet, oldest first, the latest value per subject.
+/// The reports Quai Home didn't get yet, oldest first, the latest value per subject. One kept by an
+/// older app that this one can't read is dropped: the app says quiet again each time it opens.
 struct ReportQueue: Codable, Equatable, Sendable {
-    /// Activity tokens past this many are dropped, oldest first: their activities are long over.
-    static let limit = 32
-
     private(set) var reports: [Report] = []
 
     var next: Report? { reports.first }
@@ -39,9 +34,6 @@ struct ReportQueue: Codable, Equatable, Sendable {
     mutating func add(_ report: Report) {
         reports.removeAll { $0.subject == report.subject }
         reports.append(report)
-        while reports.count > Self.limit, let oldest = reports.firstIndex(where: { $0.subject != "quiet" }) {
-            reports.remove(at: oldest)
-        }
     }
 
     /// Quai Home got it: gone, unless a newer value on the same subject came in meanwhile.

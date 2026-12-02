@@ -246,7 +246,7 @@ describe("home link over a WebSocket", () => {
             _tag: "Welcome",
             homeId: HomeId.homeId(publicKey),
             version: "test",
-            push: { configured: false, topic: "com.mathieuletyrant.quai" },
+            push: { configured: false, topic: "com.mathieuletyrant.quai", channels: true },
             publicAccess: { headers: [] }
           })
           // The Cloud asks it for nothing: the next it hears is a Ping, 20 s on.

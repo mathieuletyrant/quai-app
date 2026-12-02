@@ -21,7 +21,7 @@ const activity = (over: Partial<Activity> = {}): Activity => ({
   pushedFingerprint: null,
   ...over
 })
-const fresh = { pushToStartToken: "pts", activityToken: null, shown: false }
+const fresh = { pushToStartToken: "pts", channel: null }
 const push = (tag: Push["_tag"], over: Partial<Activity> = {}): Push => ({ _tag: tag, activity: activity(over) })
 
 describe("what an iPhone gets of its own flow", () => {
@@ -52,8 +52,7 @@ describe("what an iPhone gets of its own flow", () => {
   it("values a step doesn't show are left out", () => {
     const delivery = deliveryFor(push("Update", { stepIndex: 2, values: { progress: 1 } }), download, {
       pushToStartToken: "pts",
-      activityToken: "act",
-      shown: true
+      channel: "ch"
     }, 0)
     expect(delivery._tag === "Update" && delivery.content).toEqual({ step: 2, tone: "active" })
   })
@@ -61,8 +60,7 @@ describe("what an iPhone gets of its own flow", () => {
   it("the end stays the flow's linger", () => {
     const end = deliveryFor(push("End", { stepIndex: 3, endedAt: 1_000 }), download, {
       pushToStartToken: "pts",
-      activityToken: "act",
-      shown: true
+      channel: "ch"
     }, 1_000)
     expect(end._tag === "End" && end.dismissAt).toBe(1_000 + 15 * 60_000)
   })
@@ -97,7 +95,7 @@ describe("what an iPhone gets of its own flow", () => {
     const delivery = deliveryFor(
       { _tag: "Update", activity: activity({ flowId: "playback", values: { paused: true, progress: 0.25 } }) },
       playback,
-      { pushToStartToken: "pts", activityToken: "act", shown: true },
+      { pushToStartToken: "pts", channel: "ch" },
       0
     )
     expect(delivery._tag === "Update" && delivery.content).toEqual({
@@ -113,7 +111,7 @@ describe("what an iPhone gets of its own flow", () => {
     const delivery = deliveryFor(
       { _tag: "Update", activity: activity({ flowId: "playback", values: { paused: true, progress: 0.25 } }) },
       withoutTimer,
-      { pushToStartToken: "pts", activityToken: "act", shown: true },
+      { pushToStartToken: "pts", channel: "ch" },
       0
     )
     expect(delivery._tag === "Update" && delivery.content).toEqual({ step: 0, tone: "active", paused: true })
@@ -122,8 +120,7 @@ describe("what an iPhone gets of its own flow", () => {
   it("swiped away: stays away while nothing changes, starts again on a pause, a resume or a step", () => {
     const target = {
       pushToStartToken: "pts",
-      activityToken: null,
-      shown: false,
+      channel: null,
       dismissed: { stepIndex: 0, paused: false }
     }
     const at = (values: Activity["values"], stepIndex = 0) => ({
@@ -154,7 +151,7 @@ describe("what an iPhone gets of its own flow", () => {
         })
       },
       withProgress,
-      { pushToStartToken: "pts", activityToken: "act", shown: true },
+      { pushToStartToken: "pts", channel: "ch" },
       0
     )
     expect(delivery._tag === "Update" && delivery.content).toEqual({
@@ -178,7 +175,7 @@ describe("quiet", () => {
   })
 
   it("updates and ends one already on screen", () => {
-    const showing = { ...quiet, shown: true, activityToken: "act" }
+    const showing = { ...quiet, channel: "ch" }
     expect(deliveryFor(push("Update", { stepIndex: 2 }), download, showing, 0)._tag).toBe("Update")
     expect(deliveryFor(push("End", { stepIndex: 3, endedAt: 0, tone: "done" }), download, showing, 0)._tag).toBe("End")
   })
@@ -194,14 +191,17 @@ describe("ready notification", () => {
   const none = { _tag: "None" } as const
   const target = { ...fresh }
 
-  it("for a download that ended ready where its Live Activity can't say so", () => {
+  it("for a download that ended ready with no Live Activity on the iPhone: quiet, or never started", () => {
     expect(notifiesReady(ready, download, target, none)).toBe(true)
-    expect(notifiesReady(ready, download, { ...target, shown: true }, none)).toBe(true)
+    const quiet = { ...target, quiet: true }
+    expect(notifiesReady(ready, download, quiet, deliveryFor(ready, download, quiet, 0))).toBe(true)
   })
 
-  it("not when the end reaches the Live Activity", () => {
-    const end = deliveryFor(ready, download, { ...target, shown: true, activityToken: "act" }, 0)
-    expect(notifiesReady(ready, download, target, end)).toBe(false)
+  it("not when a Live Activity started: its end goes on its channel, whenever it started", () => {
+    const shown = { ...target, channel: "ch" }
+    const end = deliveryFor(ready, download, shown, 0)
+    expect(end).toMatchObject({ _tag: "End", channel: "ch" })
+    expect(notifiesReady(ready, download, shown, end)).toBe(false)
   })
 
   it("not for an end that isn't ready: expired, removed, or before the last step", () => {

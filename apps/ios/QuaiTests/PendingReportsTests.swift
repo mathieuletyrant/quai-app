@@ -3,13 +3,11 @@ import Testing
 @testable import Quai
 
 struct ReportQueueTests {
-    @Test func keepsTheLatestValuePerSubjectInOrder() {
+    @Test func keepsTheLatestValuePerSubject() {
         var queue = ReportQueue()
         queue.add(.quiet(true))
-        queue.add(.activityToken(key: "download|movie:tmdb:1", token: "a"))
         queue.add(.quiet(false))
-        queue.add(.activityToken(key: "download|movie:tmdb:1", token: "b"))
-        #expect(queue.reports == [.quiet(false), .activityToken(key: "download|movie:tmdb:1", token: "b")])
+        #expect(queue.reports == [.quiet(false)])
         #expect(queue.next == .quiet(false))
     }
 
@@ -24,24 +22,17 @@ struct ReportQueueTests {
         #expect(queue.next == nil)
     }
 
-    @Test func dropsTheOldestTokensPastTheLimitNeverQuiet() {
-        var queue = ReportQueue()
-        queue.add(.quiet(true))
-        for index in 0...ReportQueue.limit {
-            queue.add(.activityToken(key: "activity-\(index)", token: "t"))
-        }
-        #expect(queue.reports.count == ReportQueue.limit)
-        #expect(queue.reports.first == .quiet(true))
-        #expect(!queue.reports.contains(.activityToken(key: "activity-0", token: "t")))
-        #expect(queue.reports.last == .activityToken(key: "activity-\(ReportQueue.limit)", token: "t"))
-    }
-
     @Test func survivesBeingWrittenAndReadBack() throws {
         var queue = ReportQueue()
         queue.add(.quiet(false))
-        queue.add(.activityToken(key: "playback|x", token: "abc"))
         let data = try JSONEncoder().encode(queue)
         #expect(try JSONDecoder().decode(ReportQueue.self, from: data) == queue)
+    }
+
+    /// What an app before channels kept: a Live Activity's token, no longer a report.
+    @Test func anOlderQueueItCantReadIsNotRead() {
+        let older = Data(#"{"reports":[{"activityToken":{"key":"download|x","token":"abc"}}]}"#.utf8)
+        #expect((try? JSONDecoder().decode(ReportQueue.self, from: older)) == nil)
     }
 
     @Test func refreshesLaterAndLaterWhileItFails() {

@@ -24,7 +24,10 @@ const CloudApns = Layer.effect(
     get settings() {
       return link.welcome()?.push ?? { configured: false, topic: defaultTopic }
     },
-    send: link.push
+    send: link.push,
+    broadcast: link.broadcast,
+    openChannel: link.openChannel,
+    closeChannel: link.closeChannel
   }))
 )
 

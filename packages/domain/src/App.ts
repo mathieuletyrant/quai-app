@@ -18,6 +18,7 @@ import { IntegrationsLive } from "./integrations/All.ts"
 import { Hub } from "./integrations/Hub.ts"
 import { Journal } from "./journal/Journal.ts"
 import { Library } from "./library/Library.ts"
+import { Channels } from "./push/Channels.ts"
 import { Notifier } from "./push/Notifier.ts"
 import { Requests } from "./requests/Requests.ts"
 import { Services } from "./services/Services.ts"
@@ -57,7 +58,7 @@ export const HomeServices = Layer.mergeAll(
       )
     ),
     Layer.provideMerge(Layer.mergeAll(Notifier.layer, Alerts.layer, Gone.layer)),
-    Layer.provideMerge(Activities.layer),
+    Layer.provideMerge(Layer.mergeAll(Activities.layer, Channels.layer)),
     Layer.provideMerge(IntegrationsLive),
     Layer.provideMerge(Layer.mergeAll(DiskReadings.layer, ShownSpaceBack.layer)),
     Layer.provideMerge(HomeTime.layer),

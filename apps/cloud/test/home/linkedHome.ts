@@ -197,6 +197,13 @@ export const makeLinkedHome = (options: LinkedHomeOptions = {}) =>
           for (let attempt = 0; attempt < 20 && !pushAnswers.has(request.id); attempt++) yield* settle
           return Option.fromNullishOr(pushAnswers.get(request.id))
         }),
+      /** Asks the Cloud for something else of APNs (a broadcast, a channel): what it answered, once it did. */
+      ask: (message: HomeProtocol.BroadcastRequest | HomeProtocol.OpenChannel | HomeProtocol.CloseChannel) =>
+        Effect.gen(function*() {
+          yield* sendRaw(message)
+          for (let attempt = 0; attempt < 20 && !pushAnswers.has(message.id); attempt++) yield* settle
+          return Option.fromNullishOr(pushAnswers.get(message.id))
+        }),
       /** Tells the Cloud this home's open pairing codes, by their hashes. */
       pairingCodes: (hashes: ReadonlyArray<string>) => sendRaw(HomeProtocol.PairingCodes.make({ hashes }))
     }

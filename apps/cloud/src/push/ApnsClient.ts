@@ -1,5 +1,5 @@
 import type { ApnsEnvironment, PushSettings } from "@quai/api"
-import { Apns, ApnsError, type ApnsRequest } from "@quai/domain/push/Apns.ts"
+import { Apns, ApnsError, type ApnsRequest, type BroadcastRequest } from "@quai/domain/push/Apns.ts"
 import { Clock, Config, Effect, Layer, Option, Redacted, Ref, type Scope } from "effect"
 import { existsSync, readFileSync } from "node:fs"
 import * as http2 from "node:http2"
@@ -8,6 +8,12 @@ import { signApnsJwt } from "./ApnsJwt.ts"
 export const apnsHosts: Record<ApnsEnvironment, string> = {
   development: "https://api.sandbox.push.apple.com",
   production: "https://api.push.apple.com"
+}
+
+/** Where channels are opened and closed: APNs' channel management servers. */
+export const apnsChannelHosts: Record<ApnsEnvironment, string> = {
+  development: "https://api-manage-broadcast.sandbox.push.apple.com:2195",
+  production: "https://api-manage-broadcast.push.apple.com:2196"
 }
 
 export interface ApnsCredentials {
@@ -20,6 +26,12 @@ export interface ApnsCredentials {
 
 /** Refresh the provider token every 50 minutes (APNs rejects tokens older than an hour). */
 const jwtLifetimeMs = 50 * 60_000
+
+/**
+ * What a channel keeps for an iPhone that is offline when a push is broadcast: the most recent
+ * message, so an end still reaches it when it's back.
+ */
+const mostRecentMessageStored = 1
 
 /**
  * How long one push may wait for APNs' answer. The Hub handles events one at a time, so a send
@@ -62,18 +74,22 @@ export const credentialsFromEnvironment = Effect.gen(function*() {
   return { credentials, topic }
 })
 
-/** Quai Cloud's pushes to APNs, with this key (none: nothing is pushed). `hosts` is overridable so tests can point it at a local fake. */
+/**
+ * Quai Cloud's pushes to APNs, with this key (none: nothing is pushed). `hosts` and `channelHosts`
+ * are overridable so tests can point them at a local fake.
+ */
 export const makeApns = (
   credentials: ApnsCredentials | null,
   hosts: Record<ApnsEnvironment, string> = apnsHosts,
-  topic = defaultTopic
+  topic = defaultTopic,
+  channelHosts: Record<ApnsEnvironment, string> = hosts === apnsHosts ? apnsChannelHosts : hosts
 ): Effect.Effect<Apns["Service"], never, Scope.Scope> =>
   Effect.gen(function*() {
-    const client = yield* makeClient(credentials, hosts)
+    const client = yield* makeClient(credentials, { push: hosts, channels: channelHosts })
     const settings: PushSettings = credentials === null
       ? { configured: false, topic }
       : { configured: true, keyId: credentials.keyId, teamId: credentials.teamId, topic: credentials.topic }
-    return { configured: Effect.succeed(client.configured), settings, send: client.send }
+    return { configured: Effect.succeed(credentials !== null), settings, ...client }
   })
 
 /** The key from the environment. */
@@ -88,44 +104,65 @@ export const ApnsLive = Layer.effect(
   })
 )
 
+/** Which APNs servers a call goes to: pushes and broadcasts, or channel management. */
+type Server = "push" | "channels"
+
+/** One HTTP/2 request to APNs. */
+interface Call {
+  readonly environment: ApnsEnvironment
+  readonly server: Server
+  readonly method: "POST" | "DELETE"
+  readonly path: string
+  readonly headers: Readonly<Record<string, string>>
+  readonly body?: string
+}
+
+/** APNs took it: its answer's headers (a new channel's id comes in one). */
+type Answer = http2.IncomingHttpHeaders
+
+type Client = Pick<Apns["Service"], "send" | "broadcast" | "openChannel" | "closeChannel">
+
+const notConfigured = () =>
+  Effect.fail(new ApnsError({ status: null, reason: "APNs key not configured", tokenGone: false }))
+
 /** One HTTP/2 session per APNs server, opened on first use and reopened when it drops; closed with the scope. */
-const makeClient = (credentials: ApnsCredentials | null, hosts: Record<ApnsEnvironment, string>) =>
+const makeClient = (
+  credentials: ApnsCredentials | null,
+  hosts: Record<Server, Record<ApnsEnvironment, string>>
+): Effect.Effect<Client, never, Scope.Scope> =>
   Effect.gen(function*() {
     if (credentials === null) {
-      return {
-        configured: false,
-        send: () => Effect.fail(new ApnsError({ status: null, reason: "APNs key not configured", tokenGone: false }))
-      }
+      return { send: notConfigured, broadcast: notConfigured, openChannel: notConfigured, closeChannel: notConfigured }
     }
-    const sessions = new Map<ApnsEnvironment, http2.ClientHttp2Session>()
+    const sessions = new Map<string, http2.ClientHttp2Session>()
     /** When each session last sent a push, epoch milliseconds. */
     const lastUsed = new Map<http2.ClientHttp2Session, number>()
     const jwt = yield* Ref.make<{ token: string; issuedAt: number } | null>(null)
     yield* Effect.addFinalizer(() => Effect.sync(() => sessions.forEach((connection) => connection.close())))
 
-    const session = (environment: ApnsEnvironment, now: number) => {
-      const existing = sessions.get(environment)
+    const session = (url: string, now: number) => {
+      const existing = sessions.get(url)
       if (existing !== undefined && !existing.closed && !existing.destroyed) {
         if (now - (lastUsed.get(existing) ?? now) < idleMs) {
           lastUsed.set(existing, now)
           return existing
         }
-        sessions.delete(environment)
+        sessions.delete(url)
         lastUsed.delete(existing)
         existing.close()
       }
-      const created = http2.connect(hosts[environment])
+      const created = http2.connect(url)
       // Only while it is the current one: a session dropped after a timeout may close after its successor opened.
       const forget = () => {
         lastUsed.delete(created)
-        if (sessions.get(environment) === created) sessions.delete(environment)
+        if (sessions.get(url) === created) sessions.delete(url)
       }
       created.on("error", forget)
       created.on("close", forget)
       created.on("goaway", forget)
       // Don't keep the process alive just for an idle push connection.
       created.unref()
-      sessions.set(environment, created)
+      sessions.set(url, created)
       lastUsed.set(created, now)
       return created
     }
@@ -145,50 +182,44 @@ const makeClient = (credentials: ApnsCredentials | null, hosts: Record<ApnsEnvir
     })
 
     /** One try: an answer, an error, or no answer within `sendTimeoutMs` (the connection is dropped). */
-    const attempt = (request: ApnsRequest) =>
+    const attempt = (call: Call) =>
       Effect.gen(function*() {
         const token = yield* providerToken
         const now = yield* Clock.currentTimeMillis
-        const body = JSON.stringify(request.body)
+        const url = hosts[call.server][call.environment]
         let opened: http2.ClientHttp2Session | undefined
-        return yield* Effect.callback<void, ApnsError>((resume) => {
+        return yield* Effect.callback<Answer, ApnsError>((resume) => {
           let stream: http2.ClientHttp2Stream
           try {
-            opened = session(request.environment, now)
+            opened = session(url, now)
             stream = opened.request({
-              ":method": "POST",
-              ":path": `/3/device/${request.deviceToken}`,
+              ":method": call.method,
+              ":path": call.path,
               authorization: `bearer ${token}`,
-              "apns-push-type": request.pushType ?? "liveactivity",
-              "apns-topic": request.pushType === "alert"
-                ? credentials.topic
-                : `${credentials.topic}.push-type.liveactivity`,
-              "apns-priority": String(request.priority),
-              "apns-expiration": String(Math.floor(now / 1000) + 3600),
-              "content-type": "application/json"
+              ...call.headers,
+              ...(call.body === undefined ? {} : { "content-type": "application/json" })
             })
           } catch (cause) {
             resume(Effect.fail(new ApnsError({ status: null, reason: String(cause), tokenGone: false })))
             return
           }
-          let status = 0
+          let answer: Answer = {}
           let response = ""
           stream.setEncoding("utf8")
-          stream.on("response", (headers) => (status = Number(headers[":status"])))
+          stream.on("response", (headers) => (answer = headers))
           stream.on("data", (chunk: string) => (response += chunk))
-          stream.on("error", (cause) =>
-            resume(Effect.fail(new ApnsError({ status: null, reason: String(cause), tokenGone: false }))))
+          stream.on(
+            "error",
+            (cause) => resume(Effect.fail(new ApnsError({ status: null, reason: String(cause), tokenGone: false })))
+          )
           stream.on("end", () => {
-            if (status === 200) {
-              return resume(Effect.void)
-            }
+            const status = Number(answer[":status"])
+            if (status >= 200 && status < 300) return resume(Effect.succeed(answer))
             const reason = parseReason(response)
             resume(Effect.fail(new ApnsError({ status, reason, tokenGone: isTokenGone(status, reason) })))
           })
-          stream.end(body)
-          return Effect.sync(() =>
-            stream.close(http2.constants.NGHTTP2_CANCEL)
-          )
+          stream.end(call.body)
+          return Effect.sync(() => stream.close(http2.constants.NGHTTP2_CANCEL))
         }).pipe(
           Effect.timeoutOrElse({
             duration: sendTimeoutMs,
@@ -196,12 +227,12 @@ const makeClient = (credentials: ApnsCredentials | null, hosts: Record<ApnsEnvir
             orElse: () =>
               Effect.gen(function*() {
                 if (opened !== undefined) {
-                  if (sessions.get(request.environment) === opened) sessions.delete(request.environment)
+                  if (sessions.get(url) === opened) sessions.delete(url)
                   opened.destroy()
                 }
                 if (opened !== undefined) lastUsed.delete(opened)
                 yield* Effect.logWarning(
-                  `APNs ${request.environment} didn't answer within ${sendTimeoutMs / 1000} s: reconnecting`
+                  `APNs ${call.environment} didn't answer within ${sendTimeoutMs / 1000} s: reconnecting`
                 )
                 return yield* Effect.fail(new ApnsError({ status: null, reason: timeoutReason, tokenGone: false }))
               })
@@ -210,15 +241,79 @@ const makeClient = (credentials: ApnsCredentials | null, hosts: Record<ApnsEnvir
       })
 
     /**
-     * A push that got no answer is tried once more, on a new connection: a dead connection most
+     * A call that got no answer is tried once more, on a new connection: a dead connection most
      * likely never carried it, and a lost Start means no Live Activity at all.
      */
-    const send = (request: ApnsRequest) =>
+    const call = (request: Call) =>
       attempt(request).pipe(
         Effect.catchTag("ApnsError", (error) => error.reason === timeoutReason ? attempt(request) : Effect.fail(error))
       )
 
-    return { configured: true, send }
+    const expiration = Effect.map(Clock.currentTimeMillis, (now) => String(Math.floor(now / 1000) + 3600))
+    const channelsPath = `/1/apps/${credentials.topic}/channels`
+
+    return {
+      send: (request: ApnsRequest) =>
+        Effect.gen(function*() {
+          yield* call({
+            environment: request.environment,
+            server: "push",
+            method: "POST",
+            path: `/3/device/${request.deviceToken}`,
+            headers: {
+              "apns-push-type": request.pushType ?? "liveactivity",
+              "apns-topic": request.pushType === "alert"
+                ? credentials.topic
+                : `${credentials.topic}.push-type.liveactivity`,
+              "apns-priority": String(request.priority),
+              "apns-expiration": yield* expiration
+            },
+            body: JSON.stringify(request.body)
+          })
+        }),
+      broadcast: (request: BroadcastRequest) =>
+        Effect.gen(function*() {
+          yield* call({
+            environment: request.environment,
+            server: "push",
+            method: "POST",
+            path: `/4/broadcasts/apps/${credentials.topic}`,
+            headers: {
+              "apns-channel-id": request.channelId,
+              "apns-push-type": "liveactivity",
+              "apns-priority": String(request.priority),
+              "apns-expiration": yield* expiration
+            },
+            body: JSON.stringify(request.body)
+          })
+        }),
+      openChannel: (environment: ApnsEnvironment) =>
+        Effect.gen(function*() {
+          const answer = yield* call({
+            environment,
+            server: "channels",
+            method: "POST",
+            path: channelsPath,
+            headers: {},
+            body: JSON.stringify({ "message-storage-policy": mostRecentMessageStored, "push-type": "LiveActivity" })
+          })
+          const channelId = answer["apns-channel-id"]
+          if (typeof channelId !== "string" || channelId === "") {
+            return yield* Effect.fail(
+              new ApnsError({ status: null, reason: "APNs opened no channel", tokenGone: false })
+            )
+          }
+          return channelId
+        }),
+      closeChannel: (environment: ApnsEnvironment, channelId: string) =>
+        Effect.asVoid(call({
+          environment,
+          server: "channels",
+          method: "DELETE",
+          path: channelsPath,
+          headers: { "apns-channel-id": channelId }
+        }))
+    }
   })
 
 const parseReason = (body: string) => {
@@ -229,6 +324,10 @@ const parseReason = (body: string) => {
   }
 }
 
-/** https://developer.apple.com/documentation/usernotifications/handling-notification-responses-from-apns */
+/**
+ * The token, or the channel, is gone for good.
+ * https://developer.apple.com/documentation/usernotifications/handling-error-responses-from-apns
+ */
 const isTokenGone = (status: number, reason: string) =>
-  status === 410 || reason === "BadDeviceToken" || reason === "Unregistered" || reason === "DeviceTokenNotForTopic"
+  status === 410 || reason === "BadDeviceToken" || reason === "Unregistered" ||
+  reason === "DeviceTokenNotForTopic" || reason === "ChannelNotRegistered"

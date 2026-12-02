@@ -80,13 +80,8 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
             )
           )
         }))
-      .handle("activityToken", ({ payload }) =>
-        Effect.gen(function*() {
-          const device = yield* CurrentDevice
-          yield* devices.setActivityToken(device.id, payload.mediaKey, payload.pushToken)
-          const activity = (yield* activities.snapshot).activities.get(payload.mediaKey)
-          yield* notifier.catchUp(device.id, payload.mediaKey, activity)
-        }))
+      // An app before channels still reports its Live Activities' tokens: nothing needs them now.
+      .handle("activityToken", () => Effect.void)
       .handle("shownActivities", ({ payload }) =>
         Effect.gen(function*() {
           const device = yield* CurrentDevice
@@ -97,9 +92,6 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
               ? null
               : { stepIndex: activity.stepIndex, paused: activity.values.paused ?? null }
           })
-          // Still on screen though the engine forgot it: it ends now, with the token the iPhone gave.
-          const forgotten = payload.keys.filter((key) => !running.has(key))
-          yield* Effect.forEach(forgotten, (key) => notifier.catchUp(device.id, key, undefined), { discard: true })
         }))
       .handle("preferences", () =>
         Effect.gen(function*() {

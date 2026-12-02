@@ -3,7 +3,7 @@ import * as HomeId from "@quai/api/HomeId"
 import { pairingHash } from "@quai/domain/home/Devices.ts"
 import { HomeError, offlineMessage } from "@quai/domain/home/HomeLink.ts"
 import { PublicAccess } from "@quai/domain/PublicAccess.ts"
-import { Apns } from "@quai/domain/push/Apns.ts"
+import { Apns, type ApnsError } from "@quai/domain/push/Apns.ts"
 import { ServerInfo } from "@quai/domain/Version.ts"
 import { Clock, Config, Context, Deferred, Effect, Layer, Option, Redacted, Ref, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -12,6 +12,8 @@ import { createPublicKey, randomBytes, verify } from "node:crypto"
 
 type HomeMessage = HomeProtocol.HomeMessage
 type CloudMessage = HomeProtocol.CloudMessage
+/** What a home asks of APNs, each answered with a `PushResponse`. */
+type ApnsMessage = Extract<HomeMessage, { _tag: "PushRequest" | "BroadcastRequest" | "OpenChannel" | "CloseChannel" }>
 
 const CloudJson = Schema.fromJsonString(HomeProtocol.CloudMessage)
 const decodeHomeMessage = Schema.decodeUnknownOption(Schema.fromJsonString(HomeProtocol.HomeMessage))
@@ -111,7 +113,7 @@ export class HomeLinks extends Context.Service<HomeLinks, {
       HomeProtocol.Welcome.make({
         homeId,
         version: info.version,
-        push: apns.settings,
+        push: { ...apns.settings, channels: true },
         publicAccess: {
           ...Option.match(publicAccess.url, { onNone: () => ({}), onSome: (url) => ({ url }) }),
           headers: publicAccess.headers.map((header) => ({
@@ -155,18 +157,41 @@ export class HomeLinks extends Context.Service<HomeLinks, {
       return true
     }
 
-    /** Sends the push a home asked for with the Cloud's key, and tells it what APNs answered. */
-    const push = (connection: Connection, message: HomeProtocol.PushRequest) =>
+    /** What a home asked of APNs, done with the Cloud's key. */
+    const apnsCall = (message: ApnsMessage): Effect.Effect<string | undefined, ApnsError> => {
+      switch (message._tag) {
+        case "PushRequest": {
+          const { _tag, id, ...request } = message
+          return Effect.as(apns.send(request), undefined)
+        }
+        case "BroadcastRequest": {
+          const { _tag, id, ...request } = message
+          return Effect.as(apns.broadcast(request), undefined)
+        }
+        case "OpenChannel":
+          return apns.openChannel(message.environment)
+        case "CloseChannel":
+          return Effect.as(apns.closeChannel(message.environment, message.channelId), undefined)
+      }
+    }
+
+    /**
+     * Does what a home asked of APNs (a push, a broadcast, a channel opened or closed) with the
+     * Cloud's key, and tells it what APNs answered.
+     */
+    const push = (connection: Connection, message: ApnsMessage) =>
       Effect.gen(function*() {
+        const { id } = message
         const refused = (reason: string) =>
-          HomeProtocol.PushResponse.make({ id: message.id, error: { status: null, reason, tokenGone: false } })
+          HomeProtocol.PushResponse.make({ id, error: { status: null, reason, tokenGone: false } })
         if (!(yield* apns.configured)) return refused("this Quai Cloud has no APNs key")
         if (!mayPush(connection, yield* Clock.currentTimeMillis)) {
           return refused("too many pushes: try again in a minute")
         }
-        const { _tag, id, ...request } = message
-        return yield* apns.send(request).pipe(
-          Effect.as(HomeProtocol.PushResponse.make({ id })),
+        return yield* apnsCall(message).pipe(
+          Effect.map((channelId) =>
+            HomeProtocol.PushResponse.make({ id, ...(channelId === undefined ? {} : { channelId }) })
+          ),
           Effect.catchTag("ApnsError", (error) =>
             Effect.succeed(
               HomeProtocol.PushResponse.make({
@@ -286,6 +311,9 @@ export class HomeLinks extends Context.Service<HomeLinks, {
               return yield* Deferred.succeed(answer, message)
             }
             case "PushRequest":
+            case "BroadcastRequest":
+            case "OpenChannel":
+            case "CloseChannel":
               return yield* Effect.forkScoped(Effect.flatMap(push(connection, message), send))
             case "PairingCodes":
               connection.pairingHashes = new Set(message.hashes.slice(0, HomeProtocol.maxPairingCodes))

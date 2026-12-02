@@ -1,6 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Activities } from "@quai/domain/flows/Activities.ts"
-import { ownedFlowId } from "@quai/domain/flows/Owned.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import { watchIds } from "@quai/domain/integrations/jellyfin.ts"
 import { Apns } from "@quai/domain/push/Apns.ts"
@@ -48,7 +47,7 @@ describe("end to end, a series", () => {
           apnsEnvironment: "development",
           pushToStartToken: "pts"
         })
-        const deviceId = paired._tag === "Some" ? paired.value.deviceId : yield* Effect.die("no pairing")
+        if (paired._tag === "None") return yield* Effect.die("no pairing")
         const sonarr = (eventType: string, episodes: ReadonlyArray<number>) =>
           home.webhook("sonarr", { eventType, series, episodes: episodes.map(episode), downloadId })
         const activity = () =>
@@ -58,7 +57,6 @@ describe("end to end, a series", () => {
           )
 
         yield* sonarr("Grab", [1, 2, 3, 4])
-        yield* devices.setActivityToken(deviceId, `${ownedFlowId(deviceId, "download")}|${subjectKey}`, "act")
         expect((yield* activity())?.title).toBe("Our House (2022) · S01")
 
         yield* TestClock.adjust("2 minutes")

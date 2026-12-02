@@ -107,6 +107,10 @@ export const UpdateDevice = Schema.Struct({
   quiet: Schema.optionalKey(Schema.Boolean)
 }).annotate({ identifier: "UpdateDevice" })
 
+/**
+ * A Live Activity's push token, as apps before channels report it. Taken and left: a Live Activity
+ * starts on a channel, where its updates and end go.
+ */
 export const ActivityToken = Schema.Struct({
   mediaKey: Schema.String,
   pushToken: Schema.String

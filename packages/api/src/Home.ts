@@ -6,8 +6,8 @@ import { Service } from "./Service.ts"
  * The Quai Home ↔ Quai Cloud protocol (docs/spec-v2-hosted.md). Quai Home runs Quai for its home,
  * next to the services, and opens one WebSocket to the Cloud ([ADR 3](../../../docs/adr/0003-quai-home-runs-quai.md)).
  * Over it the Cloud only relays the app's requests to the home (`AppRequest`, answered
- * `AppResponse`) and sends the pushes it asks for with the APNs key (`PushRequest`, answered
- * `PushResponse`); the home tells it its open pairing codes' hashes (`PairingCodes`), so a pairing
+ * `AppResponse`) and does what it asks of APNs with the key (`PushRequest`, `BroadcastRequest`,
+ * `OpenChannel`, `CloseChannel`, each answered `PushResponse`); the home tells it its open pairing codes' hashes (`PairingCodes`), so a pairing
  * finds its home. The Cloud asks a home for nothing else. Messages are JSON text frames. Bump
  * `protocolVersion` on any change the other side couldn't follow; the Cloud accepts Homes down to
  * `minProtocolVersion`.
@@ -16,7 +16,7 @@ import { Service } from "./Service.ts"
  * either side may send anything below; the Cloud pings every 20 s and the Home reconnects after
  * 60 s without one.
  */
-export const protocolVersion = 14
+export const protocolVersion = 15
 
 /**
  * The oldest Home the Cloud serves. Protocol 13 is the first Home that runs Quai itself; it still
@@ -76,6 +76,38 @@ export const PushRequest = Schema.TaggedStruct("PushRequest", {
 })
 export type PushRequest = typeof PushRequest.Type
 
+/**
+ * One Live Activity push for the Cloud to broadcast on a channel: an update or the end of the Live
+ * Activity started on it. Answered with `PushResponse`. Protocol 15.
+ */
+export const BroadcastRequest = Schema.TaggedStruct("BroadcastRequest", {
+  id: Schema.String,
+  environment: Schema.Literals(["development", "production"]),
+  channelId: Schema.String,
+  priority: Schema.Literals([5, 10]),
+  /** The APNs payload, as JSON. */
+  body: Schema.Record(Schema.String, Schema.Unknown)
+})
+export type BroadcastRequest = typeof BroadcastRequest.Type
+
+/**
+ * Has the Cloud open a channel with APNs, for one Live Activity to start on. Answered with
+ * `PushResponse`, whose `channelId` is the new channel's. Protocol 15.
+ */
+export const OpenChannel = Schema.TaggedStruct("OpenChannel", {
+  id: Schema.String,
+  environment: Schema.Literals(["development", "production"])
+})
+export type OpenChannel = typeof OpenChannel.Type
+
+/** Has the Cloud close a channel with APNs: its Live Activity is over. Answered with `PushResponse`. Protocol 15. */
+export const CloseChannel = Schema.TaggedStruct("CloseChannel", {
+  id: Schema.String,
+  environment: Schema.Literals(["development", "production"]),
+  channelId: Schema.String
+})
+export type CloseChannel = typeof CloseChannel.Type
+
 /** At most this many pairing codes are open for a home at once, as far as the Cloud remembers. */
 export const maxPairingCodes = 20
 
@@ -88,7 +120,17 @@ export const PairingCodes = Schema.TaggedStruct("PairingCodes", {
   hashes: Schema.Array(Schema.String)
 })
 
-export const HomeMessage = Schema.Union([Hello, Proof, Pong, AppResponse, PushRequest, PairingCodes])
+export const HomeMessage = Schema.Union([
+  Hello,
+  Proof,
+  Pong,
+  AppResponse,
+  PushRequest,
+  BroadcastRequest,
+  OpenChannel,
+  CloseChannel,
+  PairingCodes
+])
 export type HomeMessage = typeof HomeMessage.Type
 
 // Cloud → Home
@@ -120,7 +162,9 @@ export const Welcome = Schema.TaggedStruct("Welcome", {
     configured: Schema.Boolean,
     keyId: Schema.optionalKey(Schema.String),
     teamId: Schema.optionalKey(Schema.String),
-    topic: Schema.String
+    topic: Schema.String,
+    /** It opens channels and broadcasts on them (protocol 15): Live Activities start on a channel. */
+    channels: Schema.optionalKey(Schema.Boolean)
   }),
   publicAccess: Schema.Struct({
     url: Schema.optionalKey(Schema.String),
@@ -176,14 +220,18 @@ export const AppRequest = Schema.TaggedStruct("AppRequest", {
 })
 export type AppRequest = typeof AppRequest.Type
 
-/** What APNs answered a `PushRequest`: nothing when it took the push, else why not. */
+/**
+ * What APNs answered a `PushRequest`, `BroadcastRequest`, `OpenChannel` or `CloseChannel`: nothing
+ * when it took it (and the new channel's id for an `OpenChannel`), else why not.
+ */
 export const PushResponse = Schema.TaggedStruct("PushResponse", {
   id: Schema.String,
+  channelId: Schema.optionalKey(Schema.String),
   error: Schema.optionalKey(Schema.Struct({
     /** APNs' HTTP status; null when it never answered, or the Cloud refused the push itself. */
     status: Schema.NullOr(Schema.Number),
     reason: Schema.String,
-    /** APNs says the token is gone for good: stop sending to it. */
+    /** APNs says the token (or the channel) is gone for good: stop sending to it. */
     tokenGone: Schema.Boolean
   }))
 })

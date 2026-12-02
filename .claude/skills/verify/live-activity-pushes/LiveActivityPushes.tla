@@ -15,10 +15,11 @@
 (* first, the caller sending after.                                        *)
 (*                                                                         *)
 (* One Deliver step is Notifier.one for one push and one iPhone:           *)
-(* deliveryFor (packages/domain/src/flows/Targeting.ts), the update of the      *)
-(* `shown` set and apns.send. The code has no yield between deliveryFor    *)
-(* and `shown.add`/`shown.delete`, and APNs delivers to one device in the  *)
-(* order it receives, so the model treats them as one step.                *)
+(* deliveryFor (packages/domain/src/flows/Targeting.ts), the send (a start *)
+(* on a new channel, an update or end broadcast on it) and the channel     *)
+(* recorded open or closing in the iPhone's document. It all runs holding  *)
+(* the permit, one push at a time per fiber, and APNs delivers to one      *)
+(* device in the order it receives, so the model treats it as one step.    *)
 (***************************************************************************)
 EXTENDS Naturals, Sequences
 
@@ -34,7 +35,7 @@ VARIABLES
     runs,
     pending,    \* pending[f]: pushes engine computed in fiber f, not yet delivered
     lock,       \* who holds Activities' permit, or "none"
-    shown,      \* Notifier's `shown` set, for this (iPhone, key)
+    shown,      \* the iPhone's open channel for this key (Devices: openedChannel, closeChannel)
     phoneLive,  \* Live Activities of this key on the iPhone, not ended
     phoneVersion \* the version the iPhone's activity shows
 
@@ -75,7 +76,7 @@ Compute(f) ==
     /\ lock' = IF SendUnderLock THEN f ELSE "none"
     /\ UNCHANGED <<shown, phoneLive, phoneVersion>>
 
-(* Notifier.one -> deliveryFor, for an iPhone with tokens and no swipe. *)
+(* Notifier.one -> deliveryFor, for an iPhone with a push-to-start token and no swipe. *)
 Deliver(f) ==
     /\ pending[f] # <<>>
     /\ LET p == Head(pending[f]) IN
@@ -86,10 +87,10 @@ Deliver(f) ==
                   /\ phoneVersion' = p.v
              ELSE UNCHANGED <<shown, phoneLive, phoneVersion>>
         ELSE IF shown
-             \* Shown: an Update to its activity token, whatever the push's tag.
+             \* Shown: an Update on its channel, whatever the push's tag.
              THEN /\ phoneVersion' = p.v
                   /\ UNCHANGED <<shown, phoneLive>>
-             \* Not shown: a push-to-start, a new activity on the iPhone.
+             \* Not shown: a push-to-start on a new channel, a new activity on the iPhone.
              ELSE /\ shown' = TRUE
                   /\ phoneLive' = phoneLive + 1
                   /\ phoneVersion' = p.v

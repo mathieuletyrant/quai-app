@@ -21,6 +21,9 @@ const fakeLink = Layer.mergeAll(
     linked: Effect.succeed(true),
     welcome: () => null,
     push: () => Effect.die(new Error("not in this test")),
+    broadcast: () => Effect.die(new Error("not in this test")),
+    openChannel: () => Effect.die(new Error("not in this test")),
+    closeChannel: () => Effect.die(new Error("not in this test")),
     answerApp: () => Effect.void
   }),
   Layer.succeed(LocalHome, {

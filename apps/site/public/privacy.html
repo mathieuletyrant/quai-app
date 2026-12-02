@@ -101,7 +101,7 @@
 <ul style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px;">
 <li>the content of each push: for example a title, an episode number, the current step, a progress percentage, or the name of a service that is down;</li>
 <li>what the app asks your Quai Home and what your Quai Home answers, as it passes: the screens you open (your library’s titles, what is coming, what needs fixing, your requests, the journal), and the token your iPhone was given at pairing;</li>
-<li>the Apple push tokens of your paired iPhones, so it can address them.</li>
+<li>the Apple push tokens of your paired iPhones, so it can address them, and the channel each Live Activity gets from Apple, which it asks Apple to open and close.</li>
 </ul>
 <p style="margin: 0;">It forwards pushes to Apple Push Notification service and passes the app’s requests on to your Quai Home; it does not read or keep their content, and writes nothing to disk. Cloudflare, which runs it, keeps a technical log of each request for a few days: its time, the address asked (for a search, that includes what you typed), your IP address and country, and the app’s version. It never receives your service addresses or API keys, and it asks your Quai Home for nothing. With a Quai Home older than version 2.4, our Quai Cloud also works out the Live Activities and the app’s screens itself, from what your Quai Home reads for it, in memory only. If you run Quai Cloud yourself, none of this reaches us.</p>
 </section>
