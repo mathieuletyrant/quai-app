@@ -48,11 +48,19 @@ struct HomeTileCell<Content: View>: View {
 
     private var editable: some View {
         wobbling(content.allowsHitTesting(false))
+            // − on the top left corner, the size arrows on the bottom right one: both just outside the
+            // tile, so they hide nothing of it, and two small tiles side by side keep them apart.
             .overlay(alignment: .topLeading) {
-                CornerButton(systemImage: "minus", label: "Hide \(tile.title)") { edit(.hide(tile)) }
+                CornerButton(systemImage: "minus", label: "Hide \(tile.title)", offset: CGSize(width: -20, height: -20)) {
+                    edit(.hide(tile))
+                }
             }
-            .overlay(alignment: .topTrailing) {
-                CornerButton(systemImage: resizeSymbol, label: small ? "Make \(tile.title) large" : "Make \(tile.title) small") {
+            .overlay(alignment: .bottomTrailing) {
+                CornerButton(
+                    systemImage: resizeSymbol,
+                    label: small ? "Make \(tile.title) large" : "Make \(tile.title) small",
+                    offset: CGSize(width: 20, height: 20)
+                ) {
                     edit(.resize(tile))
                 }
             }
@@ -81,6 +89,8 @@ struct HomeTileCell<Content: View>: View {
 private struct CornerButton: View {
     let systemImage: String
     let label: String
+    /// From its corner: out over the tile's edge.
+    let offset: CGSize
     let action: () -> Void
 
     var body: some View {
@@ -96,8 +106,7 @@ private struct CornerButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        // Inside its corner: two small tiles side by side keep their buttons apart.
-        .offset(x: systemImage == "minus" ? -4 : 4, y: -4)
+        .offset(offset)
         .accessibilityLabel(label)
     }
 }

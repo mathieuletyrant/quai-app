@@ -415,9 +415,10 @@ struct UpcomingTile: View {
     private var smallBody: some View {
         let week = schedule.thisWeek(upcoming.items)
         return SquareTile {
-            HStack(spacing: 6) {
+            // Under the title, not beside it: half the Home's width has no room for both on a line.
+            VStack(alignment: .leading, spacing: 2) {
                 TileLabel(title: "Upcoming", systemImage: "calendar", color: Palette.releases)
-                Text("· this week")
+                Text("This week")
                     .font(QuaiFont.caption)
                     .foregroundStyle(Palette.tertiaryText)
                     .lineLimit(1)
