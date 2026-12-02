@@ -1,4 +1,6 @@
 import type { ApnsEnvironment } from "@quai/api"
+import { type Apns, ApnsError } from "@quai/domain/push/Apns.ts"
+import { Effect } from "effect"
 
 /**
  * The channels one home may hold open at once. APNs keeps at most 10,000 per app, for every home
@@ -65,3 +67,31 @@ export const makeChannelLedger = () => {
 }
 
 export type ChannelLedger = ReturnType<typeof makeChannelLedger>
+
+/**
+ * APNs for one home that pushes without a Quai Cloud in front (the demo for App Review): the same
+ * limit of channels a home has through the Cloud, so every iPhone paired to it can't drain APNs'.
+ */
+export const limitedToOneHome = (apns: Apns["Service"]): Apns["Service"] => {
+  const ledger = makeChannelLedger()
+  const home = "home"
+  return {
+    ...apns,
+    openChannel: (environment) =>
+      ledger.mayOpen(home)
+        ? Effect.tap(apns.openChannel(environment), (channelId) =>
+          Effect.sync(() => ledger.opened({ homeId: home, channelId, environment })))
+        : Effect.fail(
+          new ApnsError({
+            status: null,
+            reason: `too many channels open: at most ${maxChannelsPerHome} per home`,
+            tokenGone: false
+          })
+        ),
+    closeChannel: (environment, channelId) =>
+      apns.closeChannel(environment, channelId).pipe(
+        Effect.tap(() => Effect.sync(() => ledger.released(channelId))),
+        Effect.tapError((error) => Effect.sync(() => error.tokenGone && ledger.released(channelId)))
+      )
+  }
+}

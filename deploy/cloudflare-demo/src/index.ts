@@ -1,13 +1,15 @@
 // The demo home on Cloudflare, for App Review: one container running the preview server (the real
 // Quai Cloud and a fake Quai Home on the recorded fixtures, `apps/cloud/test/preview.ts`), behind
 // a Worker on demo.quai.stream. It holds everything in memory: a restart starts the demo over, so
-// it sleeps only after 3 days without a request, longer than a review takes. No APNs key: no
-// Live Activity. The code `QUAIDEMO` pairs any number of iPhones: the Worker trades it for a fresh
+// it sleeps only after 3 days without a request, longer than a review takes. It pushes with the
+// hosted Quai Cloud's APNs key (the Worker's secrets), so a reviewer sees Live Activities: a flow's
+// Test, and the demo's own downloads. The code `QUAIDEMO` pairs any number of iPhones: the Worker trades it for a fresh
 // one-time code, which only it can ask for.
 import { Container } from "@cloudflare/containers"
 import { isDemoCode, isPublic, withFreshCode } from "./demoPairing.ts"
+import { containerEnvironment, type DemoSettings } from "./environment.ts"
 
-interface Env {
+interface Env extends DemoSettings {
   readonly QUAI_DEMO: DurableObjectNamespace<QuaiDemo>
 }
 
@@ -15,6 +17,12 @@ export class QuaiDemo extends Container<Env> {
   override defaultPort = 8787
   override sleepAfter = "72h"
   override pingEndpoint = "localhost/api/health"
+
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the type Container's constructor takes
+  constructor(ctx: DurableObjectState<{}>, env: Env) {
+    super(ctx, env)
+    this.envVars = containerEnvironment(env)
+  }
 }
 
 const demo = (env: Env) => env.QUAI_DEMO.jurisdiction("eu").getByName("quai-demo")

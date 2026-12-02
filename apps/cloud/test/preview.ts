@@ -6,8 +6,9 @@ import { ServerInfo } from "@quai/domain/Version.ts"
 import { Config, Effect, Layer } from "effect"
 import { HttpRouter } from "effect/http"
 import { createServer } from "node:http"
+import { limitedToOneHome } from "../src/home/HomeChannels.ts"
 import { PublicAccessLive } from "../src/PublicAccess.ts"
-import { makeApns } from "../src/push/ApnsClient.ts"
+import { apnsHosts, credentialsFromEnvironment, makeApns } from "../src/push/ApnsClient.ts"
 import { makeFakeHome, recordedHome, testLink } from "./fakeHome.ts"
 import { fixture } from "./fixtures.ts"
 import {
@@ -78,11 +79,19 @@ const HttpLive = Layer.unwrap(
   })
 )
 
-// The home's routes, on the fake Quai Home in memory, with no APNs key. The console's routes answer
-// on the public port here: the preview has no Quai Home in front of them.
-const Shared = testLink.pipe(
-  Layer.provideMerge(Layer.mergeAll(Layer.effect(Apns, makeApns(null)), PublicAccessLive))
+// The home's routes, on the fake Quai Home in memory, pushing with the APNs key in the environment
+// when there is one (the demo for App Review), else nothing. The console's routes answer on the
+// public port here: the preview has no Quai Home in front of them.
+// The demo is one home: as many channels open at once as the Cloud allows a home, however many
+// iPhones pair with its public code.
+const DemoApns = Layer.effect(
+  Apns,
+  Effect.gen(function*() {
+    const { credentials, topic } = yield* credentialsFromEnvironment.pipe(Effect.orDie)
+    return limitedToOneHome(yield* makeApns(credentials, apnsHosts, topic))
+  })
 )
+const Shared = testLink.pipe(Layer.provideMerge(Layer.mergeAll(DemoApns, PublicAccessLive)))
 
 HttpRouter.serve(Layer.mergeAll(HomeRoutes, FakeHomeLinked)).pipe(
   Layer.provide(Shared),
