@@ -148,7 +148,8 @@ struct ReadingsChart: View {
     let tint: Color
     /// The cursor's words for a value: "812 GB", "2.41".
     let readout: (Double) -> String
-    /// A tracker's Low ratio threshold, a dashed line across the chart; the scale's values include it.
+    /// A tracker's Low ratio threshold, or a disk's disk low one: a dashed line across the chart; the
+    /// scale's values include it.
     var threshold: Double?
     var marks: [DiskMark] = []
     /// The mark to show.

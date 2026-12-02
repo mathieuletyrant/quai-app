@@ -57,6 +57,8 @@ export const StorageDisk = Schema.Struct({
   totalBytes: Schema.Finite,
   /** Under the disk low alert's threshold (the alert on). */
   low: Schema.Boolean,
+  /** The disk low alert's threshold, in free bytes; absent while the home doesn't watch disk low. */
+  lowBelowBytes: Schema.optionalKey(Schema.Finite),
   /** Oldest first: hourly on 7 and 30 days, one a day (its last) beyond. */
   readings: Schema.Array(DiskReading),
   /** The period's marks, newest first. */
