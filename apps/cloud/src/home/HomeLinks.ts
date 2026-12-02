@@ -3,15 +3,18 @@ import * as HomeId from "@quai/api/HomeId"
 import { pairingHash } from "@quai/domain/home/Devices.ts"
 import { HomeError, offlineMessage } from "@quai/domain/home/HomeLink.ts"
 import { PublicAccess } from "@quai/domain/PublicAccess.ts"
-import { Apns, type ApnsError } from "@quai/domain/push/Apns.ts"
+import { Apns, ApnsError } from "@quai/domain/push/Apns.ts"
 import { ServerInfo } from "@quai/domain/Version.ts"
 import { Clock, Config, Context, Deferred, Effect, Layer, Option, Redacted, Ref, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Socket } from "effect/socket"
 import { createPublicKey, randomBytes, verify } from "node:crypto"
+import { makeChannelLedger, maxChannelsPerHome } from "./HomeChannels.ts"
 
 type HomeMessage = HomeProtocol.HomeMessage
 type CloudMessage = HomeProtocol.CloudMessage
+/** Why a home is refused a channel it doesn't hold. */
+const notYours = "not a channel of this home"
 /** What a home asks of APNs, each answered with a `PushResponse`. */
 type ApnsMessage = Extract<HomeMessage, { _tag: "PushRequest" | "BroadcastRequest" | "OpenChannel" | "CloseChannel" }>
 
@@ -26,7 +29,9 @@ export const Timing = {
   /** Hello and Proof must each come within this. */
   handshakeMs: 10_000,
   /** A home may ask for `pushLimit` pushes in this time; past it they are refused until it has passed. */
-  pushWindowMs: 60_000
+  pushWindowMs: 60_000,
+  /** How often the Cloud closes the channels of homes gone for good. */
+  abandonedSweepMs: 60 * 60_000
 } as const
 
 /** Pushes one home may ask for in `Timing.pushWindowMs`: a few iPhones following a few downloads stay far under it. */
@@ -44,6 +49,7 @@ export type AppRelay = (request: AppRelayRequest) => Effect.Effect<AppRelayRespo
 
 /** One live connection from a Quai Home, past its handshake. */
 interface Connection {
+  readonly homeId: string
   readonly send: (message: CloudMessage) => Effect.Effect<void>
   /** The app's requests relayed on this connection, waiting for the home's answer. */
   readonly relayed: Map<string, Deferred.Deferred<HomeProtocol.AppResponse, HomeError>>
@@ -157,8 +163,14 @@ export class HomeLinks extends Context.Service<HomeLinks, {
       return true
     }
 
-    /** What a home asked of APNs, done with the Cloud's key. */
-    const apnsCall = (message: ApnsMessage): Effect.Effect<string | undefined, ApnsError> => {
+    const channels = makeChannelLedger()
+    const refusal = (reason: string, tokenGone = false) => new ApnsError({ status: null, reason, tokenGone })
+    /** A channel APNs no longer holds is no home's any more. */
+    const releasedIfGone = (channelId: string) => (error: ApnsError) =>
+      Effect.sync(() => error.tokenGone && channels.released(channelId))
+
+    /** What a home asked of APNs, done with the Cloud's key: on its own channels only, at most `maxChannelsPerHome`. */
+    const apnsCall = (homeId: string, message: ApnsMessage): Effect.Effect<string | undefined, ApnsError> => {
       switch (message._tag) {
         case "PushRequest": {
           const { _tag, id, ...request } = message
@@ -166,14 +178,47 @@ export class HomeLinks extends Context.Service<HomeLinks, {
         }
         case "BroadcastRequest": {
           const { _tag, id, ...request } = message
-          return Effect.as(apns.broadcast(request), undefined)
+          if (!channels.claim({ homeId, channelId: request.channelId, environment: request.environment })) {
+            return Effect.fail(refusal(notYours, true))
+          }
+          return Effect.as(apns.broadcast(request), undefined).pipe(Effect.tapError(releasedIfGone(request.channelId)))
         }
         case "OpenChannel":
-          return apns.openChannel(message.environment)
-        case "CloseChannel":
-          return Effect.as(apns.closeChannel(message.environment, message.channelId), undefined)
+          if (!channels.mayOpen(homeId)) {
+            return Effect.fail(refusal(`too many channels open: at most ${maxChannelsPerHome} per home`))
+          }
+          return Effect.tap(
+            apns.openChannel(message.environment),
+            (channelId) => Effect.sync(() => channels.opened({ homeId, channelId, environment: message.environment }))
+          )
+        case "CloseChannel": {
+          const { channelId, environment } = message
+          if (!channels.claim({ homeId, channelId, environment })) return Effect.fail(refusal(notYours, true))
+          return apns.closeChannel(environment, channelId).pipe(
+            Effect.tap(() => Effect.sync(() => channels.released(channelId))),
+            Effect.tapError(releasedIfGone(channelId)),
+            Effect.as(undefined)
+          )
+        }
       }
     }
+
+    /** Closes with APNs the channels of homes gone for good; one APNs didn't close is tried again next time. */
+    const closeAbandoned = Effect.gen(function*() {
+      if (!(yield* apns.configured)) return
+      const now = yield* Clock.currentTimeMillis
+      yield* Effect.forEach(
+        channels.abandoned(now),
+        (channel) =>
+          apns.closeChannel(channel.environment, channel.channelId).pipe(
+            Effect.tap(() => Effect.sync(() => channels.released(channel.channelId))),
+            Effect.tapError(releasedIfGone(channel.channelId)),
+            Effect.ignore
+          ),
+        { discard: true }
+      )
+    })
+    yield* Effect.forkScoped(Effect.forever(Effect.andThen(Effect.sleep(Timing.abandonedSweepMs), closeAbandoned)))
 
     /**
      * Does what a home asked of APNs (a push, a broadcast, a channel opened or closed) with the
@@ -188,7 +233,7 @@ export class HomeLinks extends Context.Service<HomeLinks, {
         if (!mayPush(connection, yield* Clock.currentTimeMillis)) {
           return refused("too many pushes: try again in a minute")
         }
-        return yield* apnsCall(message).pipe(
+        return yield* apnsCall(connection.homeId, message).pipe(
           Effect.map((channelId) =>
             HomeProtocol.PushResponse.make({ id, ...(channelId === undefined ? {} : { channelId }) })
           ),
@@ -275,6 +320,7 @@ export class HomeLinks extends Context.Service<HomeLinks, {
 
         const { homeId } = outcome
         const connection: Connection = {
+          homeId,
           send,
           relayed: new Map(),
           pushedAt: [],
@@ -284,9 +330,13 @@ export class HomeLinks extends Context.Service<HomeLinks, {
         const previous = connections.get(homeId)
         if (previous !== undefined) yield* Deferred.succeed(previous.replaced, undefined)
         connections.set(homeId, connection)
+        channels.connected(homeId)
         yield* Effect.addFinalizer(() =>
           Effect.gen(function*() {
-            if (connections.get(homeId) === connection) connections.delete(homeId)
+            if (connections.get(homeId) === connection) {
+              connections.delete(homeId)
+              channels.disconnected(homeId, yield* Clock.currentTimeMillis)
+            }
             const offline = new HomeError({ reason: "offline", message: offlineMessage })
             for (const answer of connection.relayed.values()) yield* Deferred.fail(answer, offline)
             yield* Effect.logInfo(`home ${homeId} disconnected`)

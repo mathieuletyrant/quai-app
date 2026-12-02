@@ -9,6 +9,7 @@ import { ServerInfo } from "@quai/domain/Version.ts"
 import { Effect, Fiber, Layer, Option, Redacted } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http"
 import { TestClock } from "effect/testing"
+import { maxChannelsPerHome } from "../../src/home/HomeChannels.ts"
 import { HomeLinks, HomeRoute, pushLimit, Timing } from "../../src/home/HomeLinks.ts"
 import { Homes, HomesRoute } from "../../src/home/Homes.ts"
 import { makeApns } from "../../src/push/ApnsClient.ts"
@@ -389,6 +390,72 @@ describe("a push request", () => {
         reason: "ChannelNotRegistered",
         tokenGone: true
       })
+    }).pipe(Effect.provide(Cloud)))
+
+  it.effect("opens at most 32 channels for a home, counted across its reconnections", () =>
+    Effect.gen(function*() {
+      const home = yield* homeRunningQuai()
+      const open = (id: string) => home.ask(HomeProtocol.OpenChannel.make({ id, environment: "production" }))
+      for (let count = 0; count < maxChannelsPerHome; count++) {
+        expect(Option.getOrThrow(yield* open(`o${count}`)).channelId).toBeDefined()
+      }
+      yield* home.disconnect
+      yield* home.connect
+      expect(Option.getOrThrow(yield* open("over")).error).toEqual({
+        status: null,
+        reason: "too many channels open: at most 32 per home",
+        tokenGone: false
+      })
+      // One closed makes room for one more; another home has its own.
+      yield* home.ask(HomeProtocol.CloseChannel.make({ id: "c1", environment: "production", channelId: "ch-1" }))
+      expect(Option.getOrThrow(yield* open("again")).channelId).toBeDefined()
+      const other = yield* homeRunningQuai({ privateKey: otherHomeKey() })
+      expect(
+        Option.getOrThrow(yield* other.ask(HomeProtocol.OpenChannel.make({ id: "o", environment: "production" })))
+          .channelId
+      ).toBeDefined()
+    }).pipe(Effect.provide(Cloud)))
+
+  it.effect("never broadcasts on, or closes, another home's channel: the home is told it's not its own", () =>
+    Effect.gen(function*() {
+      const home = yield* homeRunningQuai()
+      const other = yield* homeRunningQuai({ privateKey: otherHomeKey() })
+      yield* home.ask(HomeProtocol.OpenChannel.make({ id: "o1", environment: "production" }))
+      const notYours = { status: null, reason: "not a channel of this home", tokenGone: true }
+      const body = { aps: { timestamp: 1, event: "end", "content-state": {} } }
+      expect(
+        Option.getOrThrow(
+          yield* other.ask(
+            HomeProtocol.BroadcastRequest.make({
+              id: "b",
+              environment: "production",
+              channelId: "ch-1",
+              priority: 10,
+              body
+            })
+          )
+        ).error
+      ).toEqual(notYours)
+      expect(
+        Option.getOrThrow(
+          yield* other.ask(
+            HomeProtocol.CloseChannel.make({ id: "c", environment: "production", channelId: "ch-1" })
+          )
+        ).error
+      ).toEqual(notYours)
+      expect(broadcasts).toEqual([])
+      expect(channels.has("ch-1")).toBe(true)
+    }).pipe(Effect.provide(Cloud)))
+
+  it.effect("closes the channels of a home gone 12 hours", () =>
+    Effect.gen(function*() {
+      const home = yield* homeRunningQuai()
+      yield* home.ask(HomeProtocol.OpenChannel.make({ id: "o1", environment: "production" }))
+      yield* home.disconnect
+      yield* TestClock.adjust("11 hours")
+      expect(channels.has("ch-1")).toBe(true)
+      yield* TestClock.adjust("2 hours")
+      expect(channels.has("ch-1")).toBe(false)
     }).pipe(Effect.provide(Cloud)))
 
   it.effect("is refused, in words, by a Cloud that has no APNs key: its Welcome said so", () =>

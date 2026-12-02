@@ -206,7 +206,9 @@ Activity starts on, on one iPhone: Quai Home has the Cloud open it for the start
 iPhone's push-to-start token), broadcasts the activity's updates and end on it, and has it closed
 once the Live Activity is over (its end off the screen, or swiped away), or after 12 hours whatever
 happened. A Live Activity that started always gets its end: nothing comes back from the iPhone
-first. APNs keeps at most 10,000 per app, for every home a Cloud serves. Replaced the *activity
+first. APNs keeps at most 10,000 per app, for every home a Cloud serves: the Cloud lets a home hold
+32 at once, never use another home's, and closes those of a home gone 12 hours (`HomeChannels`, in
+memory). Replaced the *activity
 token* the app used to report (an older app still sends it; it's left).
 
 **Quiet** (`quiet`, `QuietFilter.swift`). An iPhone on which a Focus with Quai's Focus filter is on
