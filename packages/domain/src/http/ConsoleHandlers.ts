@@ -4,6 +4,7 @@ import { HttpApiBuilder, HttpApiError } from "effect/http-api"
 import { FlowStore } from "../flows/FlowStore.ts"
 import { Devices } from "../home/Devices.ts"
 import { type AccessHeader, PublicAccess } from "../PublicAccess.ts"
+import { Channels } from "../push/Channels.ts"
 
 /**
  * The QR code's content: the code, every address the app may reach the server at, and the access
@@ -26,6 +27,7 @@ export const pairingLink = (
 export const ConsoleHandlers = HttpApiBuilder.group(QuaiApi, "console", (handlers) =>
   Effect.gen(function*() {
     const devices = yield* Devices
+    const channels = yield* Channels
     const flows = yield* FlowStore
     // The address from outside (behind a reverse proxy, say), on top of the one the console uses.
     const publicAccess = yield* PublicAccess
@@ -52,9 +54,10 @@ export const ConsoleHandlers = HttpApiBuilder.group(QuaiApi, "console", (handler
             pairedAt: DateTime.makeUnsafe(device.pairedAt),
             ...(device.lastSeenAt === null ? {} : { lastSeenAt: DateTime.makeUnsafe(device.lastSeenAt) })
           }))))
-      // Its flows go with it.
+      // Its flows go with it, and its Live Activities' channels.
       .handle("removeDevice", ({ params }) =>
         Effect.gen(function*() {
+          yield* channels.closeAllOf(params.id)
           if (!(yield* devices.remove(params.id))) return yield* new HttpApiError.NotFound()
           yield* flows.forget(params.id)
         }))

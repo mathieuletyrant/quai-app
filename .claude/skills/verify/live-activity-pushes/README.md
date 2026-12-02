@@ -70,23 +70,23 @@ Covered, at the sync commit:
 | --- | --- |
 | `packages/domain/src/flows/Activities.ts`: `run` (permit around compute and `send`) | `Compute`, `lock` |
 | `packages/domain/src/integrations/Hub.ts`: `apply`, `beat`, `layerFed`, `layer` | the two fibers, `EventChange`/`TickChange` |
-| `packages/domain/src/push/Notifier.ts`: `one` (deliveryFor, `shown.add`/`delete`, `apns.send`) | `Deliver`, `shown` |
-| `packages/domain/src/flows/Targeting.ts`: `deliveryFor`, no swipe, tokens known | `Deliver`'s branches |
+| `packages/domain/src/push/Notifier.ts`: `one` (deliveryFor, `channels.startOn`/`apns.broadcast`, `track`'s `closeChannel`) | `Deliver`, `shown` |
+| `packages/domain/src/flows/Targeting.ts`: `deliveryFor`, no swipe, a push-to-start token | `Deliver`'s branches |
 | `packages/domain/src/flows/Engine.ts`: which pushes `onEvent`/`onTick` can make | `EventChange`, `TickChange` |
 
-Bounds and assumptions: one activity key, one iPhone with its push-to-start and activity tokens
-known, no swipe (`dismissed`), at most 7 engine runs for the code as it is and 5 for the design
+Bounds and assumptions: one activity key, one iPhone with its push-to-start token known, Apple
+taking every start (its channel then open), no swipe (`dismissed`), at most 7 engine runs for the code as it is and 5 for the design
 before the fix. In the code as it is, a fiber's `Deliver` steps happen while it holds the
 permit. APNs delivers to one device in the order it receives. Expiry timing is not modeled:
 the heartbeat may end a running activity at any step.
 
 Not covered: several iPhones or keys, swiped-away activities, `Notifier.sendTo` (test
-buttons), timeouts and retries of `apns.send`, Quai Home disconnecting mid-push, and the
+buttons), a start Apple refused, channels closed by `Channels.sweep`, timeouts and retries of `apns.send`, Quai Home disconnecting mid-push, and the
 iPhone's own play/pause shown at once (`PendingPlayback`).
 
-**Sync commit: `4b199b0`.** The verification describes the files above as they are at this
+**Sync commit: `61295f9`.** The verification describes the files above as they are at this
 commit. Before trusting a pass, run
-`git diff 4b199b0 -- packages/domain/src/flows/Activities.ts packages/domain/src/push/Notifier.ts packages/domain/src/integrations/Hub.ts packages/domain/src/flows/Targeting.ts packages/domain/src/flows/Engine.ts`.
+`git diff 61295f9 -- packages/domain/src/flows/Activities.ts packages/domain/src/push/Notifier.ts packages/domain/src/integrations/Hub.ts packages/domain/src/flows/Targeting.ts packages/domain/src/flows/Engine.ts`.
 If one of those diffs touches what the table maps, update the model, then move this commit
 forward only after checking the model describes the code at the new commit.
 
@@ -94,5 +94,5 @@ forward only after checking the model describes the code at the new commit.
 
 `LiveActivityPushes.tla`, next to this file. Its header says which code each part stands
 for: keep it true. A new property gets a line in `checks` in `verify.sh`, and it is shown failing
-on a broken variant first (e.g. setting `shown' = TRUE` on End, like dropping `shown.delete(k)`
-in `Notifier.one`, flips every result). A check never seen failing proves nothing.
+on a broken variant first (e.g. setting `shown' = TRUE` on End, like dropping the `closeChannel`
+in `Notifier.track`, flips every result). A check never seen failing proves nothing.

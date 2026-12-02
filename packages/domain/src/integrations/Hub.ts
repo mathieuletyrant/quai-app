@@ -10,6 +10,7 @@ import { HomeReads } from "../home/HomeReads.ts"
 import { HomeTime } from "../home/HomeTime.ts"
 import { eventNote, type From } from "../journal/describe.ts"
 import { Journal } from "../journal/Journal.ts"
+import { Channels } from "../push/Channels.ts"
 import { Notifier } from "../push/Notifier.ts"
 import { departureOf, DiskReadings } from "../storage/DiskReadings.ts"
 import {
@@ -107,6 +108,7 @@ export class Hub extends Context.Service<Hub, {
   static readonly make = Effect.gen(function*() {
     const engine = yield* Activities
     const notifier = yield* Notifier
+    const channels = yield* Channels
     const flows = yield* FlowStore
     const integrations = yield* Integrations
     const link = yield* HomeLink
@@ -319,6 +321,7 @@ export class Hub extends Context.Service<Hub, {
         }
       }
       yield* engine.tick(notifier.send)
+      yield* channels.sweep
       yield* sync
     })
 

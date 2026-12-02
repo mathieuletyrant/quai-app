@@ -8,7 +8,6 @@ import {
   journalId,
   QuaiApi
 } from "@quai/api"
-import { ownedFlowId } from "@quai/domain/flows/Owned.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
 import { Integrations } from "@quai/domain/integrations/Integration.ts"
@@ -221,16 +220,13 @@ describe("what the Cloud logs", () => {
         yield* home.connect
         const devices = yield* Devices
         const journal = yield* Journal
-        const paired: Array<DeviceId> = []
         for (const [name, token] of [["Mathieu's iPhone", "pts"], ["Julie's iPhone", "dead-julie"]] as const) {
           const { code } = yield* devices.createPairingCode
-          const device = yield* devices.pair({ code, name, apnsEnvironment: "development", pushToStartToken: token })
-          if (device._tag === "Some") paired.push(device.value.deviceId)
+          yield* devices.pair({ code, name, apnsEnvironment: "development", pushToStartToken: token })
         }
 
         yield* home.webhook("radarr", { nope: true })
         yield* home.webhook("radarr", fixture("radarr/movie-added.json"))
-        yield* devices.setActivityToken(paired[0]!, `${ownedFlowId(paired[0]!, "download")}|movie:tmdb:693134`, "act")
         yield* TestClock.adjust("3 minutes")
         yield* home.webhook("radarr", fixture("radarr/grab.json"))
         // The same grab again (a retried webhook) says nothing new.

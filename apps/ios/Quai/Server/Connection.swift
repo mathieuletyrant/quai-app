@@ -707,7 +707,7 @@ final class Connection {
     }
 
     /// Every Quai activity, including the ones the server started remotely, to report it once
-    /// swiped away. Their tokens are `ActivityTokens`'.
+    /// swiped away. Their updates come on the channel each started on: nothing to report for them.
     func watchActivities() async {
         for activity in Activity<QuaiActivityAttributes>.activities {
             watch(activity)

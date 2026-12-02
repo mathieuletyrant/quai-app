@@ -1,6 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Activities } from "@quai/domain/flows/Activities.ts"
-import { ownedFlowId } from "@quai/domain/flows/Owned.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
 import { watchIds } from "@quai/domain/integrations/jellyfin.ts"
@@ -37,9 +36,11 @@ describe("end to end", () => {
           apnsEnvironment: "development",
           pushToStartToken: "pts"
         })
-        const deviceId = paired._tag === "Some" ? paired.value.deviceId : yield* Effect.die("no pairing")
+        if (paired._tag === "None") return yield* Effect.die("no pairing")
         const hub = yield* Hub
-        const steps = () => apnsServer.hits.map((hit) => `${hit.body.aps.event}:${hit.body.aps["content-state"].step}`)
+        // The Live Activity's pushes, without the channel it started on being opened and closed.
+        const pushes = () => apnsServer.hits.filter((hit) => hit.body?.aps !== undefined)
+        const steps = () => pushes().map((hit) => `${hit.body.aps.event}:${hit.body.aps["content-state"].step}`)
         const radarr = (name: string) => home.webhook("radarr", fixture(`radarr/${name}.json`))
 
         // Something Quai can't read changes nothing.
@@ -48,8 +49,6 @@ describe("end to end", () => {
 
         yield* radarr("movie-added")
         expect(steps()).toEqual(["start:0"])
-        // The iPhone started the activity and reports its token.
-        yield* devices.setActivityToken(deviceId, `${ownedFlowId(deviceId, "download")}|movie:tmdb:693134`, "act")
 
         yield* TestClock.adjust("3 minutes")
         yield* radarr("grab")
@@ -59,7 +58,7 @@ describe("end to end", () => {
         yield* TestClock.adjust("15 seconds")
         yield* home.snapshot(torrentsWatchId, (fixture("qbittorrent/torrents-info.json") as Array<object>).slice(0, 1))
         expect(steps()).toEqual(["start:0", "update:1", "update:1"])
-        expect(apnsServer.hits[2]!.body.aps["content-state"]).toMatchObject({ progress: 0.4199, remainingSeconds: 683 })
+        expect(pushes()[2]!.body.aps["content-state"]).toMatchObject({ progress: 0.4199, remainingSeconds: 683 })
 
         yield* TestClock.adjust("10 minutes")
         yield* radarr("download")
@@ -76,14 +75,17 @@ describe("end to end", () => {
         yield* TestClock.adjust("15 seconds")
         yield* home.snapshot(find, fixture("jellyfin/items-movie.json"))
         expect(steps().at(-1)).toBe("end:3")
-        expect(apnsServer.hits.every((hit, index) => hit.path === (index === 0 ? "/3/device/pts" : "/3/device/act")))
-          .toBe(true)
+        const [start, ...rest] = pushes()
+        expect(start!.path).toBe("/3/device/pts")
+        expect(rest.every((hit) => hit.headers["apns-channel-id"] === start!.body.aps["input-push-channel"])).toBe(true)
         expect(home.watch(find)).toBeUndefined()
 
+        // Once its linger is over, the activity is forgotten and its channel closed.
         yield* TestClock.adjust("15 minutes")
         yield* hub.beat
         expect((yield* (yield* Activities).snapshot).activities.size).toBe(0)
         expect(home.documents.get("state/activities")).toEqual([])
+        expect(apnsServer.channels.size).toBe(0)
       }).pipe(Effect.provide(cloudLive.pipe(Layer.provide(Layer.succeed(Apns, apns)))))
     }).pipe(Effect.scoped))
 })

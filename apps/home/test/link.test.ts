@@ -10,7 +10,7 @@ import { CloudSeen } from "../src/CloudSeen.ts"
 import { HomeKey } from "../src/HomeKey.ts"
 import { HomeStore } from "../src/HomeStore.ts"
 import { Journal } from "../src/Journal.ts"
-import { Link, notLinkedMessage, pushTimeoutMs, unreachableAfterMs } from "../src/Link.ts"
+import { Link, notLinkedMessage, oldCloudMessage, pushTimeoutMs, unreachableAfterMs } from "../src/Link.ts"
 import { LocalHome, startingMessage } from "../src/LocalHome.ts"
 import { ServiceSettings } from "../src/ServiceSettings.ts"
 import { Watches } from "../src/Watches.ts"
@@ -209,6 +209,61 @@ describe("link", () => {
         yield* cloud(connection, { _tag: "PushResponse", id: "unknown" })
         yield* settle
         expect(yield* link.linked).toBe(true)
+      })
+    ))
+
+  it.effect("has the Cloud open a channel, broadcast on it and close it", () =>
+    withLink(({ connections }) =>
+      Effect.gen(function*() {
+        const link = yield* Link
+        const connection = yield* linked(connections, { push: { configured: true, topic: "t", channels: true } })
+
+        const opening = yield* Effect.forkChild(link.openChannel("production"))
+        const open = yield* Queue.take(connection.sent)
+        expect(open).toEqual({ _tag: "OpenChannel", id: open.id, environment: "production" })
+        yield* cloud(connection, { _tag: "PushResponse", id: open.id, channelId: "ch-1" })
+        expect(yield* Fiber.join(opening)).toBe("ch-1")
+
+        const update = { environment: "production", channelId: "ch-1", priority: 10, body: push.body } as const
+        const broadcasting = yield* Effect.forkChild(Effect.flip(link.broadcast(update)))
+        const broadcast = yield* Queue.take(connection.sent)
+        expect(broadcast).toEqual({ _tag: "BroadcastRequest", id: broadcast.id, ...update })
+        yield* cloud(connection, {
+          _tag: "PushResponse",
+          id: broadcast.id,
+          error: { status: 400, reason: "ChannelNotRegistered", tokenGone: true }
+        })
+        expect(yield* Fiber.join(broadcasting)).toMatchObject({ reason: "ChannelNotRegistered", tokenGone: true })
+
+        const closing = yield* Effect.forkChild(link.closeChannel("production", "ch-1"))
+        const close = yield* Queue.take(connection.sent)
+        expect(close).toEqual({ _tag: "CloseChannel", id: close.id, environment: "production", channelId: "ch-1" })
+        yield* cloud(connection, { _tag: "PushResponse", id: close.id })
+        yield* Fiber.join(closing)
+
+        // A Cloud that opened none: the channel fails as APNs never opened it.
+        const none = yield* Effect.forkChild(Effect.flip(link.openChannel("production")))
+        const empty = yield* Queue.take(connection.sent)
+        yield* cloud(connection, { _tag: "PushResponse", id: empty.id })
+        expect(yield* Fiber.join(none)).toMatchObject({ status: null, reason: "Quai Cloud opened no channel" })
+      })
+    ))
+
+  it.effect("asks a Cloud older than channels for none: a Live Activity fails to start at once, without waiting", () =>
+    withLink(({ connections }) =>
+      Effect.gen(function*() {
+        const link = yield* Link
+        const connection = yield* linked(connections, { push: { configured: true, topic: "t" } })
+        expect(yield* Effect.flip(link.openChannel("production"))).toMatchObject({
+          status: null,
+          reason: oldCloudMessage,
+          tokenGone: false
+        })
+        expect(
+          yield* Effect.flip(link.broadcast({ environment: "production", channelId: "c", priority: 10, body: {} }))
+        )
+          .toMatchObject({ reason: oldCloudMessage })
+        expect(yield* nothingSent(connection)).toBe(true)
       })
     ))
 

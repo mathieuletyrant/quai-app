@@ -1,7 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { defaultAlertSettings, DeviceAuth, type Flow, QuaiApi } from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
-import { ownedFlowId } from "@quai/domain/flows/Owned.ts"
 import { Devices, quietTurned } from "@quai/domain/home/Devices.ts"
 import * as DeviceToken from "@quai/domain/home/DeviceToken.ts"
 import { HomeLink } from "@quai/domain/home/HomeLink.ts"
@@ -80,10 +79,9 @@ describe("pairing", () => {
 
       const phone = yield* signedIn(token)
       expect(yield* phone.devices.activities()).toEqual([])
+      // An app before channels still reports its Live Activities' tokens: taken, and left.
       yield* phone.devices.activityToken({ payload: { mediaKey: "movie:tmdb:1", pushToken: "act-1" } })
-      expect(yield* (yield* Devices).activityRecipients("movie:tmdb:1")).toEqual([
-        { deviceId, apnsEnvironment: "development", token: "act-1" }
-      ])
+      expect((yield* (yield* Devices).targets("movie:tmdb:1"))[0]).toMatchObject({ deviceId, channel: null })
 
       yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.removeDevice({ params: { id: deviceId } })
       expect(Exit.isFailure(yield* Effect.exit(phone.devices.activities()))).toBe(true)
@@ -488,19 +486,20 @@ describe("an iPhone's own flows", () => {
       const tv = { kind: "playback" as const, key: "playback:s1:i1", title: "Dune", device: "TV Salon" }
       yield* (yield* Activities).handle({ type: "playback.started", subject: tv, values: { paused: true } })
       const key = `${deviceId}:playback|playback:s1:i1`
-      yield* phone.devices.activityToken({ payload: { mediaKey: key, pushToken: "act-1" } })
       const store = yield* Devices
+      // Its Live Activity started on a channel a while ago.
+      yield* store.openedChannel(deviceId, key, "ch-1")
+      yield* TestClock.adjust("1 minute")
       const target = () =>
         Effect.map(store.targets(key), (all) => all.find((pushTarget) => pushTarget.deviceId === deviceId)!)
 
       yield* phone.devices.shownActivities({ payload: { keys: [key] } })
-      expect((yield* target()).activityToken).toBe("act-1")
+      expect((yield* target()).channel).toBe("ch-1")
 
+      // Swiped away: where it was is kept, and its channel closes.
       yield* phone.devices.shownActivities({ payload: { keys: [] } })
-      expect(yield* target()).toMatchObject({ activityToken: null, dismissed: { stepIndex: 0, paused: true } })
-
-      yield* phone.devices.activityToken({ payload: { mediaKey: key, pushToken: "act-2" } })
-      expect(yield* target()).toMatchObject({ activityToken: "act-2", dismissed: null })
+      expect(yield* target()).toMatchObject({ channel: null, dismissed: { stepIndex: 0, paused: true } })
+      expect((yield* store.channels).map((channel) => channel.closesAt)).toEqual([60_000])
     }).pipe(Effect.provide(TestApp)))
 })
 
@@ -570,47 +569,6 @@ describe("quietTurned", () => {
     expect(quietTurned(false, false)).toEqual(Option.none())
     expect(quietTurned(true, undefined)).toEqual(Option.none())
   })
-})
-
-describe("a Live Activity the engine forgot", () => {
-  const sent: Array<ApnsRequest> = []
-  const pairedPhone = Effect.gen(function*() {
-    yield* connectedHome
-    const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
-      payload: { serverUrls: [] }
-    })
-    const { deviceId, token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
-      payload: { ...iphone, code: qr.code }
-    })
-    // An activity's key names its iPhone's flow, as the start push gave it.
-    const keyOf = (subjectKey: string) => `${ownedFlowId(deviceId, "download")}|${subjectKey}`
-    return { ...(yield* signedIn(token)), keyOf }
-  })
-  const ends = () => sent.filter((request) => (request.body as any).aps.event === "end")
-
-  it.effect("ends when its token comes, and again when the app says it's still on screen", () =>
-    Effect.gen(function*() {
-      sent.length = 0
-      const phone = yield* pairedPhone
-      const key = phone.keyOf("movie:tmdb:1")
-
-      // Its token comes long after the engine forgot it: it ends at once.
-      yield* phone.devices.activityToken({ payload: { mediaKey: key, pushToken: "act-1" } })
-      expect(ends().map((request) => request.deviceToken)).toEqual(["act-1"])
-
-      // The app comes to the front with it still shown: the token it gave ends it.
-      yield* phone.devices.shownActivities({ payload: { keys: [key] } })
-      expect(ends().map((request) => request.deviceToken)).toEqual(["act-1", "act-1"])
-
-      // One the engine runs is left alone.
-      yield* (yield* Activities).handle({
-        type: "media.added",
-        subject: { kind: "media", key: "movie:tmdb:2", title: "Heat", mediaType: "movie" }
-      })
-      yield* phone.devices.activityToken({ payload: { mediaKey: phone.keyOf("movie:tmdb:2"), pushToken: "act-2" } })
-      yield* phone.devices.shownActivities({ payload: { keys: [phone.keyOf("movie:tmdb:2")] } })
-      expect(ends()).toHaveLength(2)
-    }).pipe(Effect.provide(testAppPushingTo(sent))))
 })
 
 describe("test notification", () => {

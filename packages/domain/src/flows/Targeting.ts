@@ -75,7 +75,10 @@ export const contentFor = (flow: Flow, activity: Activity): ActivityContent | nu
   }
 }
 
-/** What to send one iPhone for one push. */
+/**
+ * What to send one iPhone for one push: a start to its push-to-start token (on a new channel), an
+ * update or the end on the channel its Live Activity started on.
+ */
 export type Delivery =
   | { readonly _tag: "None" }
   | {
@@ -84,8 +87,13 @@ export type Delivery =
     readonly attributes: ActivityAttributes
     readonly content: ActivityContent
   }
-  | { readonly _tag: "Update"; readonly token: string; readonly content: ActivityContent }
-  | { readonly _tag: "End"; readonly token: string; readonly content: ActivityContent; readonly dismissAt: number }
+  | { readonly _tag: "Update"; readonly channel: string; readonly content: ActivityContent }
+  | {
+    readonly _tag: "End"
+    readonly channel: string
+    readonly content: ActivityContent
+    readonly dismissAt: number
+  }
 
 /** Where the activity was when an iPhone's user swiped it away. */
 interface Dismissed {
@@ -96,8 +104,8 @@ interface Dismissed {
 /** The iPhone whose flow it is, as a push reaches it. */
 interface Target {
   readonly pushToStartToken: string | null
-  readonly activityToken: string | null
-  readonly shown: boolean
+  /** The channel the activity's Live Activity started on here: none, it isn't on this iPhone's screen. */
+  readonly channel: string | null
   /** Where the activity was when this iPhone's user swiped it away, if they did. */
   readonly dismissed?: Dismissed | null
   /** A Focus with Quai's filter is on. */
@@ -120,14 +128,8 @@ const startDelivery = (
   content: ActivityContent | null
 ): Delivery => token === null || content === null ? none : { _tag: "Start", token, attributes, content }
 
-/** Shown but its token isn't known yet: the next update will reach it. */
-const updateDelivery = (token: string | null, content: ActivityContent): Delivery =>
-  token === null ? none : { _tag: "Update", token, content }
-
-const endDelivery = (target: Target, content: ActivityContent, dismissAt: number): Delivery =>
-  !target.shown || target.activityToken === null
-    ? none
-    : { _tag: "End", token: target.activityToken, content, dismissAt }
+const endDelivery = (channel: string | null, content: ActivityContent, dismissAt: number): Delivery =>
+  channel === null ? none : { _tag: "End", channel, content, dismissAt }
 
 /** An activity ended on a step its flow no longer has (edited meanwhile) shows as its last step, done. */
 export const lastStepDone = (flow: Flow): ActivityContent => ({ step: flow.steps.length - 1, tone: "done" })
@@ -145,10 +147,10 @@ export const deliveryFor = (push: Push, flow: Flow, target: Target, now: number)
     return startDelivery(startToken, attributesFor(flow, push.activity), content)
   }
   if (push._tag === "End") {
-    return endDelivery(target, content ?? lastStepDone(flow), now + flow.lingerMinutes * 60_000)
+    return endDelivery(target.channel, content ?? lastStepDone(flow), now + flow.lingerMinutes * 60_000)
   }
   if (content === null) return none
-  if (target.shown) return updateDelivery(target.activityToken, content)
+  if (target.channel !== null) return { _tag: "Update", channel: target.channel, content }
   return startDelivery(startToken, attributesFor(flow, push.activity), content)
 }
 
@@ -159,8 +161,9 @@ export const deliveryFor = (push: Push, flow: Flow, target: Target, now: number)
 const startsQuietly = (flow: Flow, target: Target) => target.quiet === true && flow.subject === "media"
 
 /**
- * Whether a download that ended ready becomes this iPhone's notification: its Live Activity can't
- * say so (quiet, never started, or its token never came) and its user didn't swipe it away.
+ * Whether a download that ended ready becomes this iPhone's notification: no Live Activity of it is
+ * on this iPhone to say so (quiet, no push-to-start token, Apple refused the start), and its user
+ * didn't swipe one away. A Live Activity that started always gets its end: on its channel.
  */
 export const notifiesReady = (push: Push, flow: Flow, target: Target, delivery: Delivery): boolean =>
   push._tag === "End" && delivery._tag === "None" && flow.subject === "media" &&

@@ -11,8 +11,7 @@ describe("flow tests", () => {
     fixedFlows([{ ...download, id: "phone:download" }, { ...download, id: "ipad:download" }]),
     Layer.succeed(Notifier, {
       send: () => Effect.void,
-      sendTo: (deviceId, pushes) => Effect.sync(() => pushes.forEach((push) => sent.push(`${deviceId}:${push._tag}`))),
-      catchUp: () => Effect.void
+      sendTo: (deviceId, pushes) => Effect.sync(() => pushes.forEach((push) => sent.push(`${deviceId}:${push._tag}`)))
     })
   ]))
   it.effect("plays on the iPhone whose flow it is only, start to end, in the background", () =>

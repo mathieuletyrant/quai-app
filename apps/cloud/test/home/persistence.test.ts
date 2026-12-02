@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
 import { ownedFlowId } from "@quai/domain/flows/Owned.ts"
+import { Devices } from "@quai/domain/home/Devices.ts"
 import { Effect, Exit } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
@@ -67,9 +68,11 @@ describe("everything lives at home", () => {
         yield* phone.devices.savePreferences({
           payload: { seerrUserId: 7 }
         })
-        yield* phone.devices.activityToken({
-          payload: { mediaKey: `${ownedFlowId(paired.deviceId, "download")}|movie:tmdb:1`, pushToken: "act-1" }
-        })
+        yield* (yield* Devices).openedChannel(
+          paired.deviceId,
+          `${ownedFlowId(paired.deviceId, "download")}|movie:tmdb:1`,
+          "ch-1"
+        )
         const download = (yield* phone.flows.list()).find((flow) => flow.id === "download")!
         yield* phone.flows.save({ params: { id: "download" }, payload: { ...download, color: "#123456" } })
         yield* phone.flows.save({
@@ -108,6 +111,9 @@ describe("everything lives at home", () => {
         expect(flows.map((flow) => flow.id)).toEqual(["download", "playback", "request", "today", "anime"])
         const { activities } = yield* (yield* Activities).snapshot
         expect([...activities.values()].map((activity) => [activity.title, activity.stepIndex])).toEqual([["Dune", 0]])
+        // The channel its Live Activity started on, to end it.
+        const targets = yield* (yield* Devices).targets(`${ownedFlowId(deviceId, "download")}|movie:tmdb:1`)
+        expect(targets.map((target) => target.channel)).toEqual(["ch-1"])
         // The unused code still pairs, within its 10 minutes; then it is spent.
         yield* api.devices.pair({ payload: { ...iphone, code } })
         expect(Exit.isFailure(yield* Effect.exit(api.devices.pair({ payload: { ...iphone, code } })))).toBe(true)
@@ -116,6 +122,28 @@ describe("everything lives at home", () => {
         yield* api.console.removeDevice({ params: { id: deviceId } })
         expect(home.documents.has(`devices/${deviceId}`)).toBe(false)
         expect(Exit.isFailure(yield* Effect.exit(phone.devices.preferences()))).toBe(true)
+      }).pipe(Effect.provide(TestApp))
+    }))
+
+  it.effect("an iPhone paired before channels stays paired: its old Live Activity tokens are left", () =>
+    Effect.gen(function*() {
+      const home = yield* makeFakeHome()
+      const token = yield* Effect.gen(function*() {
+        yield* home.connect
+        const api = yield* HttpApiTest.groups(QuaiApi, ["console", "devices"])
+        const qr = yield* api.console.createPairingCode({ payload: { serverUrls: [] } })
+        return (yield* api.devices.pair({ payload: { ...iphone, code: qr.code } })).token
+      }).pipe(Effect.provide(TestApp))
+      const [key, stored] = [...home.documents].find(([documentKey]) => documentKey.startsWith("devices/"))!
+      const { channels: _, ...before } = stored as Record<string, unknown>
+      home.documents.set(key, { ...before, activityTokens: { "download|movie:tmdb:1": "act-1" } })
+
+      yield* Effect.gen(function*() {
+        yield* home.connect
+        const phone = yield* signedIn(token)
+        expect((yield* phone.devices.preferences()).seerrUserId).toBeUndefined()
+        const targets = yield* (yield* Devices).targets("download|movie:tmdb:1")
+        expect(targets.map((target) => target.channel)).toEqual([null])
       }).pipe(Effect.provide(TestApp))
     }))
 

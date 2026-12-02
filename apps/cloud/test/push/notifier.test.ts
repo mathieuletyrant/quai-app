@@ -4,10 +4,11 @@ import { Activities } from "@quai/domain/flows/Activities.ts"
 import { FlowStore } from "@quai/domain/flows/FlowStore.ts"
 import { ownedFlowId } from "@quai/domain/flows/Owned.ts"
 import { testScript } from "@quai/domain/flows/TestScript.ts"
-import { Devices } from "@quai/domain/home/Devices.ts"
+import { Devices, type OpenedChannel } from "@quai/domain/home/Devices.ts"
 import { Integrations } from "@quai/domain/integrations/Integration.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
-import { Apns } from "@quai/domain/push/Apns.ts"
+import { Apns, ApnsError } from "@quai/domain/push/Apns.ts"
+import { Channels, isDue } from "@quai/domain/push/Channels.ts"
 import { Notifier } from "@quai/domain/push/Notifier.ts"
 import { Effect, Fiber, Layer, Redacted } from "effect"
 import { TestClock } from "effect/testing"
@@ -15,7 +16,7 @@ import { createPublicKey, generateKeyPairSync, verify } from "node:crypto"
 import { makeApns } from "../../src/push/ApnsClient.ts"
 import { cloud, makeFakeHome } from "../fakeHome.ts"
 import { download, ev } from "../flows/helpers.ts"
-import { fakeApns } from "./fakeApns.ts"
+import { type ApnsHit, fakeApns } from "./fakeApns.ts"
 
 /** The Cloud on a connected fake home, pushing through `apns`. */
 const onHome = (apns: Apns["Service"]) =>
@@ -59,11 +60,20 @@ const withApns = <A, E, R>(body: (dev: Effect.Success<typeof fakeApns>) => Effec
     }).pipe(Effect.provide(onHome(apns)))
   }).pipe(Effect.scoped)
 
-/** The iPhone reports an activity's token, and the route catches it up. */
-const tokenCameFor = (phone: DeviceId) => (key: string, token: string) =>
-  Effect.gen(function*() {
-    yield* (yield* Devices).setActivityToken(phone, key, token)
-    yield* (yield* Notifier).catchUp(phone, key, (yield* (yield* Activities).snapshot).activities.get(key))
+/**
+ * What APNs got, in order, in a few words: `open` and `close <channel>` for channels, `start <token>
+ * on <channel>`, `update <channel>` and `end <channel>` for Live Activities, `notify <token>`.
+ */
+const said = (hits: ReadonlyArray<ApnsHit>) =>
+  hits.map((hit) => {
+    if (hit.path.endsWith("/channels")) {
+      return hit.headers[":method"] === "POST" ? "open" : `close ${String(hit.headers["apns-channel-id"])}`
+    }
+    if (hit.path.includes("/broadcasts/")) return `${hit.body.aps.event} ${String(hit.headers["apns-channel-id"])}`
+    const token = hit.path.split("/").pop()
+    return hit.headers["apns-push-type"] === "alert"
+      ? `notify ${token}`
+      : `${hit.body.aps.event} ${token} on ${hit.body.aps["input-push-channel"]}`
   })
 
 const journalTexts = Effect.map(
@@ -72,7 +82,7 @@ const journalTexts = Effect.map(
 )
 
 describe("push to APNs", () => {
-  it.effect("start goes to every push-to-start token, updates to the activity's token, on each iPhone's server", () =>
+  it.effect("starts on a channel of its own, through each iPhone's push-to-start token; updates and the end are broadcast on it", () =>
     Effect.gen(function*() {
       const dev = yield* fakeApns
       const prod = yield* fakeApns
@@ -86,17 +96,18 @@ describe("push to APNs", () => {
         yield* pairPhone("Julie", "production", "pts-julie")
         const engine = yield* Activities
         const notifier = yield* Notifier
-        const devices = yield* Devices
 
         yield* notifier.send(yield* engine.handle(ev.added()))
-        expect(dev.hits.map((hit) => hit.path)).toEqual(["/3/device/pts-mathieu"])
-        expect(prod.hits.map((hit) => hit.path)).toEqual(["/3/device/pts-julie"])
+        expect(said(dev.hits)).toEqual(["open", "start pts-mathieu on ch-1"])
+        expect(said(prod.hits)).toEqual(["open", "start pts-julie on ch-1"])
 
-        const start = dev.hits[0]!
-        expect(start.headers["apns-push-type"]).toBe("liveactivity")
-        expect(start.headers["apns-topic"]).toBe("com.mathieuletyrant.quai.push-type.liveactivity")
-        expect(start.headers["apns-priority"]).toBe("10")
-        expect(start.body.aps).toMatchObject({
+        const [open, start] = dev.hits
+        expect(open!.path).toBe("/1/apps/com.mathieuletyrant.quai/channels")
+        expect(open!.body).toEqual({ "message-storage-policy": 1, "push-type": "LiveActivity" })
+        expect(start!.headers["apns-push-type"]).toBe("liveactivity")
+        expect(start!.headers["apns-topic"]).toBe("com.mathieuletyrant.quai.push-type.liveactivity")
+        expect(start!.headers["apns-priority"]).toBe("10")
+        expect(start!.body.aps).toMatchObject({
           event: "start",
           "attributes-type": "QuaiActivityAttributes",
           attributes: {
@@ -105,12 +116,13 @@ describe("push to APNs", () => {
             title: "Dune",
             color: "#FFC230"
           },
+          "input-push-channel": "ch-1",
           "content-state": { step: 0, tone: "active" },
           alert: { title: "Dune", body: "Searching" }
         })
 
         // The provider token is a valid ES256 JWT from our key.
-        const [header, claims, signature] = String(start.headers["authorization"]).replace("bearer ", "").split(".")
+        const [header, claims, signature] = String(start!.headers["authorization"]).replace("bearer ", "").split(".")
         expect(JSON.parse(Buffer.from(header!, "base64url").toString())).toEqual({ alg: "ES256", kid: "KEY123" })
         expect(JSON.parse(Buffer.from(claims!, "base64url").toString()).iss).toBe("TEAM456")
         expect(verify("sha256", Buffer.from(`${header}.${claims}`), {
@@ -118,26 +130,38 @@ describe("push to APNs", () => {
           dsaEncoding: "ieee-p1363"
         }, Buffer.from(signature!, "base64url"))).toBe(true)
 
-        // Only Mathieu's iPhone reported the activity's token: only it gets the update.
-        yield* devices.setActivityToken(mathieu, keyOf(mathieu, "download", "movie:tmdb:1"), "act-mathieu")
+        // The update needs nothing from the iPhone: it goes on the channel the Live Activity started on.
         yield* notifier.send(yield* engine.handle(ev.grabbed("h")))
-        expect(dev.hits[1]!.path).toBe("/3/device/act-mathieu")
-        expect(dev.hits[1]!.body.aps).toMatchObject({ event: "update", "content-state": { step: 1 } })
-        expect(prod.hits).toHaveLength(1)
+        const update = dev.hits[2]!
+        expect(update.path).toBe("/4/broadcasts/apps/com.mathieuletyrant.quai")
+        expect(update.headers["apns-channel-id"]).toBe("ch-1")
+        expect(update.headers["apns-push-type"]).toBe("liveactivity")
+        expect(update.body.aps).toMatchObject({ event: "update", "content-state": { step: 1 } })
+        expect(said(prod.hits)).toEqual(["open", "start pts-julie on ch-1", "update ch-1"])
 
         // Progress goes at high priority too: low priority let iOS hold updates back.
         yield* TestClock.adjust("20 seconds")
         yield* notifier.send(yield* engine.handle(ev.progress(0.5, "h")))
-        expect(dev.hits[2]!.headers["apns-priority"]).toBe("10")
+        expect(dev.hits[3]!.headers["apns-priority"]).toBe("10")
 
         yield* notifier.send(yield* engine.handle(ev.available()))
-        expect(dev.hits[3]!.body.aps.event).toBe("end")
-        expect(dev.hits[3]!.body.aps["dismissal-date"] - dev.hits[3]!.body.aps.timestamp).toBe(15 * 60)
+        const end = dev.hits[4]!
+        expect(said([end])).toEqual(["end ch-1"])
+        expect(end.body.aps["dismissal-date"] - end.body.aps.timestamp).toBe(15 * 60)
+
+        // The channel closes once the Live Activity is off the screen, the flow's linger later.
+        const channels = yield* Channels
+        yield* TestClock.adjust("14 minutes")
+        yield* channels.sweep
+        expect(dev.hits).toHaveLength(5)
+        yield* TestClock.adjust("1 minute")
+        yield* channels.sweep
+        expect(said(dev.hits.slice(5))).toEqual(["close ch-1"])
+        expect(dev.channels.size).toBe(0)
+        expect(yield* (yield* Devices).channels).toEqual([])
       }).pipe(Effect.provide(onHome(apns)))
     }).pipe(Effect.scoped))
 
-  // A grab imported 34 s later: the iPhone hadn't reported the activity's token yet, so the
-  // update and the end had nowhere to go, and the activity stayed on "Downloading".
   it.effect("an iPhone's flow pushes to that iPhone only: one without the flow gets nothing", () =>
     withApns((dev) =>
       Effect.gen(function*() {
@@ -150,7 +174,7 @@ describe("push to APNs", () => {
         yield* flows.remove(julie, "download")
 
         yield* notifier.send(yield* engine.handle(ev.grabbed("h")))
-        expect(dev.hits.map((hit) => hit.path)).toEqual(["/3/device/pts-mathieu"])
+        expect(said(dev.hits)).toEqual(["open", "start pts-mathieu on ch-1"])
         const running = [...(yield* engine.snapshot).activities.keys()]
         expect(running).toEqual([keyOf(mathieu, "download", "movie:tmdb:1")])
 
@@ -179,93 +203,55 @@ describe("push to APNs", () => {
         // Run before any iPhone was paired (or the home's, before flows were each iPhone's).
         yield* notifier.send(yield* engine.handle(ev.grabbed("h")))
         const phone = yield* pairPhone("Mathieu", "development", "pts-mathieu")
-        yield* (yield* Devices).setActivityToken(phone, "download|movie:tmdb:1", "act-old")
+        dev.channels.add("old")
+        yield* (yield* Devices).openedChannel(phone, "download|movie:tmdb:1", "old")
         expect(dev.hits).toEqual([])
 
         // The iPhone's own flow takes the title over; the old Live Activity ends, quietly.
         yield* notifier.send(yield* engine.tick())
-        expect(dev.hits.map((hit) => [hit.path, hit.body.aps.event])).toEqual([["/3/device/act-old", "end"]])
+        expect(said(dev.hits)).toEqual(["end old"])
         expect([...(yield* engine.snapshot).activities.keys()]).toEqual([keyOf(phone, "download", "movie:tmdb:1")])
       })
     ))
 
-  it.effect("catches up an iPhone whose activity token came after the changes it missed", () =>
+  // 2026-12-01: an episode imported minutes after its grab, before the iPhone had reported the Live
+  // Activity's token: the end fell back to the ready notification, and the token, once it came,
+  // brought the Live Activity to "Ready to watch" too. On its channel, the end needs no token.
+  it.effect("a Live Activity that started gets its end on its channel, however soon: no ready notification beside it", () =>
     withApns((dev) =>
       Effect.gen(function*() {
         const phone = yield* pairPhone("Mathieu", "development", "pts-1")
+        yield* (yield* Devices).update(phone, { notificationToken: "note-1" })
         const engine = yield* Activities
         const notifier = yield* Notifier
-        const catchUp = tokenCameFor(phone)
 
         yield* notifier.send(yield* engine.handle(ev.grabbed("h")))
         yield* TestClock.adjust("34 seconds")
         yield* notifier.send(yield* engine.handle(ev.imported()))
-        expect(dev.hits.map((hit) => hit.body.aps.event)).toEqual(["start"])
-        expect(yield* journalTexts).toContain(
-          "Download: Dune is now “Importing” · not pushed to 1 iPhone: no activity token yet"
-        )
-
-        // Running: the token brings the step it is on now, stamped with when it got there, so a
-        // newer push sent meanwhile wins on the iPhone.
-        yield* TestClock.adjust("10 seconds")
-        yield* catchUp(keyOf(phone, "download", "movie:tmdb:1"), "act-1")
-        expect(dev.hits[1]!.path).toBe("/3/device/act-1")
-        expect(dev.hits[1]!.body.aps).toMatchObject({
-          event: "update",
-          timestamp: 34,
-          "content-state": { step: 2, tone: "active" }
-        })
-
-        // Ended before its token came: it ends on the iPhone, gone when the flow's linger is over.
-        yield* notifier.send(yield* engine.handle(ev.grabbed("s", severance)))
-        yield* notifier.send(yield* engine.handle(ev.available(severance)))
-        expect(dev.hits).toHaveLength(3)
-        yield* TestClock.adjust("5 minutes")
-        yield* catchUp(keyOf(phone, "download", "series:tvdb:2"), "act-2")
-        expect(dev.hits[3]!.path).toBe("/3/device/act-2")
-        expect(dev.hits[3]!.body.aps).toMatchObject({
-          event: "end",
-          timestamp: 44,
-          "dismissal-date": 44 + 15 * 60,
-          "content-state": { step: 3, tone: "done" }
-        })
+        yield* notifier.send(yield* engine.handle(ev.available()))
+        expect(said(dev.hits)).toEqual(["open", "start pts-1 on ch-1", "update ch-1", "end ch-1"])
+        expect(yield* journalTexts).toContain("Download: Dune ended, “Ready to watch” · pushed to 1 iPhone")
       })
     ))
 
-  // The incident: the token came when the app opened, two hours after the end. The engine had
-  // forgotten the activity; the iPhone still showed "Downloading".
-  it.effect("ends at once an activity whose token came after the engine forgot it", () =>
+  it.effect("a broadcast on a channel APNs no longer knows forgets it: the download, once ready, is notified", () =>
     withApns((dev) =>
       Effect.gen(function*() {
         const phone = yield* pairPhone("Mathieu", "development", "pts-1")
+        yield* (yield* Devices).update(phone, { notificationToken: "note-1" })
         const engine = yield* Activities
         const notifier = yield* Notifier
-        const catchUp = tokenCameFor(phone)
 
         yield* notifier.send(yield* engine.handle(ev.grabbed("h")))
-        yield* notifier.send(yield* engine.handle(ev.available()))
-        yield* TestClock.adjust("2 hours")
-        yield* notifier.send(yield* engine.tick())
-        expect((yield* engine.snapshot).activities.size).toBe(0)
-
-        yield* catchUp(keyOf(phone, "download", "movie:tmdb:1"), "act-late")
-        expect(dev.hits[1]!.path).toBe("/3/device/act-late")
-        expect(dev.hits[1]!.body.aps).toMatchObject({
-          event: "end",
-          timestamp: 7200,
-          "dismissal-date": 7200,
-          "content-state": { step: 3, tone: "done" }
-        })
+        dev.channels.clear()
+        yield* notifier.send(yield* engine.handle(ev.imported()))
+        expect(yield* (yield* Devices).channels).toEqual([])
         expect(yield* journalTexts).toContain(
-          "Download: an activity already over ended on Mathieu, its token came late"
+          "Apple refused the push to Mathieu: ChannelNotRegistered (its channel is gone: dropped)"
         )
 
-        // A flow test's activity is never the engine's; an unknown flow, or no flow at all, ends nothing.
-        yield* catchUp(keyOf(phone, "download", "test:123"), "act-test")
-        yield* catchUp(keyOf(phone, "gone-flow", "movie:tmdb:1"), "act-gone")
-        yield* catchUp("download|movie:tmdb:1", "act-unowned")
-        yield* catchUp("no-bar", "act-bar")
-        expect(dev.hits).toHaveLength(2)
+        yield* notifier.send(yield* engine.handle(ev.available()))
+        expect(said(dev.hits.slice(3))).toEqual(["notify note-1"])
       })
     ))
 
@@ -281,20 +267,17 @@ describe("push to APNs", () => {
         const notifier = yield* Notifier
 
         yield* notifier.send(yield* engine.handle(ev.grabbed("h")))
-        expect(dev.hits.map((hit) => hit.path)).toEqual(["/3/device/pts-awake"])
-        yield* devices.setActivityToken(awake, keyOf(awake, "download", "movie:tmdb:1"), "act-awake")
+        expect(said(dev.hits)).toEqual(["open", "start pts-awake on ch-1"])
         yield* notifier.send(yield* engine.handle(ev.imported()))
         yield* notifier.send(yield* engine.handle(ev.available()))
 
-        const to = (token: string) => dev.hits.filter((hit) => hit.path === `/3/device/${token}`)
-        expect(to("act-awake").map((hit) => hit.body.aps.event)).toEqual(["update", "end"])
-        const [ready] = to("note-quiet")
+        expect(said(dev.hits.slice(2)).sort()).toEqual(["end ch-1", "notify note-quiet", "update ch-1"])
+        const ready = dev.hits.find((hit) => hit.path === "/3/device/note-quiet")
         expect(ready!.headers["apns-push-type"]).toBe("alert")
         expect(ready!.body.aps).toMatchObject({
           alert: { title: "Dune", body: "Ready to watch" },
           "thread-id": "ready.download"
         })
-        expect(dev.hits).toHaveLength(4)
         // Each iPhone's flow is its own activity, journaled on its own.
         expect(yield* journalTexts).toEqual(expect.arrayContaining([
           "Download: Dune started, “Downloading” · pushed to 1 iPhone",
@@ -304,13 +287,14 @@ describe("push to APNs", () => {
         ]))
 
         // Quiet is for downloads: a playback still shows.
+        const before = dev.hits.length
         yield* notifier.send(yield* engine.handle({ type: "playback.started", subject: tv, values: { paused: false } }))
-        expect(dev.hits.slice(4).map((hit) => hit.path).sort()).toEqual(["/3/device/pts-awake", "/3/device/pts-quiet"])
+        const started = said(dev.hits.slice(before)).filter((what) => what.startsWith("start"))
+        expect(started.map((what) => what.split(" ")[1]).sort()).toEqual(["pts-awake", "pts-quiet"])
 
         // A flow test shows on a quiet iPhone: its user asked for it.
-        const before = dev.hits.length
         yield* notifier.sendTo(quiet, [{ _tag: "Start", activity: testActivityOf(quiet) }])
-        expect(dev.hits[before]!.path).toBe("/3/device/pts-quiet")
+        expect(said(dev.hits).at(-1)).toMatch(/^start pts-quiet on ch-\d$/)
       })
     ))
 
@@ -324,23 +308,18 @@ describe("push to APNs", () => {
         const notifier = yield* Notifier
 
         yield* notifier.send(yield* engine.handle(ev.grabbed("h")))
-        yield* devices.setActivityToken(phone, keyOf(phone, "download", "movie:tmdb:1"), "act-1")
         yield* devices.update(phone, { quiet: true })
         yield* notifier.send(yield* engine.handle(ev.imported()))
         yield* notifier.send(yield* engine.handle(ev.available()))
-        expect(dev.hits.map((hit) => [hit.path, hit.body.aps.event])).toEqual([
-          ["/3/device/pts-1", "start"],
-          ["/3/device/act-1", "update"],
-          ["/3/device/act-1", "end"]
-        ])
+        expect(said(dev.hits)).toEqual(["open", "start pts-1 on ch-1", "update ch-1", "end ch-1"])
       })
     ))
 
-  // Whatever kept the end from the iPhone, the download being ready still reaches it.
-  it.effect("a download ready on an iPhone whose Live Activity can't end is notified", () =>
+  // Whatever kept the Live Activity from starting, the download being ready still reaches the iPhone.
+  it.effect("a download ready on an iPhone where its Live Activity never started is notified", () =>
     withApns((dev) =>
       Effect.gen(function*() {
-        const phone = yield* pairPhone("Mathieu", "development", "pts-1")
+        const phone = yield* pairPhone("Mathieu", "development", "dead-1")
         const devices = yield* Devices
         yield* devices.update(phone, { notificationToken: "note-1" })
         const engine = yield* Activities
@@ -348,7 +327,10 @@ describe("push to APNs", () => {
 
         yield* notifier.send(yield* engine.handle(ev.grabbed("h")))
         yield* notifier.send(yield* engine.handle(ev.available()))
-        expect(dev.hits.map((hit) => hit.path)).toEqual(["/3/device/pts-1", "/3/device/note-1"])
+        // Apple refused the start: its channel closes at once, and nothing is left open.
+        expect(said(dev.hits)).toEqual(["open", "start dead-1 on ch-1", "close ch-1", "notify note-1"])
+        expect(dev.channels.size).toBe(0)
+        expect(yield* devices.channels).toEqual([])
       })
     ))
 
@@ -364,13 +346,12 @@ describe("push to APNs", () => {
 
         // The end reached its Live Activity.
         yield* notifier.send(yield* engine.handle(ev.grabbed("h")))
-        yield* devices.setActivityToken(phone, keyOf(phone, "download", "movie:tmdb:1"), "act-1")
         yield* notifier.send(yield* engine.handle(ev.available()))
         expect(notified()).toBe(0)
 
         // Swiped away: its user doesn't want to hear about it.
         yield* notifier.send(yield* engine.handle(ev.grabbed("s", severance)))
-        yield* devices.setActivityToken(phone, keyOf(phone, "download", "series:tvdb:2"), "act-2")
+        yield* TestClock.adjust("1 minute")
         yield* devices.reconcile(phone, [], () => ({ stepIndex: 1, paused: null }))
         yield* notifier.send(yield* engine.handle(ev.available(severance)))
         expect(notified()).toBe(0)
@@ -400,7 +381,7 @@ describe("push to APNs", () => {
         yield* pairPhone("Old iPhone", "development", "dead-token")
         const engine = yield* Activities
         yield* (yield* Notifier).send(yield* engine.handle(ev.added()))
-        expect(dev.hits).toHaveLength(1)
+        expect(said(dev.hits)).toEqual(["open", "start dead-token on ch-1", "close ch-1"])
         expect(yield* (yield* Devices).startRecipients).toEqual([])
       }).pipe(Effect.provide(onHome(apns)))
     }).pipe(Effect.scoped))
@@ -446,6 +427,157 @@ describe("push to APNs", () => {
       expect(dev.hits).toHaveLength(3)
       expect(dev.connections()).toBe(2)
     }).pipe(Effect.scoped))
+})
+
+describe("channels", () => {
+  const opened = (over: Partial<OpenedChannel> = {}): OpenedChannel => ({
+    deviceId: "phone" as DeviceId,
+    apnsEnvironment: "development",
+    channelId: "ch-1",
+    activityKey: "download|movie:tmdb:1",
+    openedAt: 0,
+    closesAt: null,
+    ...over
+  })
+
+  it("one is due once its Live Activity is over, or older than any Live Activity can be", () => {
+    expect(isDue(opened(), 0)).toBe(false)
+    expect(isDue(opened({ closesAt: 1_000 }), 999)).toBe(false)
+    expect(isDue(opened({ closesAt: 1_000 }), 1_000)).toBe(true)
+    expect(isDue(opened(), 12 * 60 * 60_000 - 1)).toBe(false)
+    expect(isDue(opened(), 12 * 60 * 60_000)).toBe(true)
+  })
+
+  it.effect("one whose end never came closes after 12 hours", () =>
+    withApns((dev) =>
+      Effect.gen(function*() {
+        yield* pairPhone("Mathieu", "development", "pts-1")
+        const channels = yield* Channels
+        yield* (yield* Notifier).send(yield* (yield* Activities).handle(ev.grabbed("h")))
+        yield* TestClock.adjust("11 hours")
+        yield* channels.sweep
+        expect(dev.channels.size).toBe(1)
+        yield* TestClock.adjust("1 hour")
+        yield* channels.sweep
+        expect(said(dev.hits).at(-1)).toBe("close ch-1")
+        expect(yield* (yield* Devices).channels).toEqual([])
+      })
+    ))
+
+  it.effect("swiped away, its channel closes; one that started under a minute ago isn't taken for swiped away", () =>
+    withApns((dev) =>
+      Effect.gen(function*() {
+        const phone = yield* pairPhone("Mathieu", "development", "pts-1")
+        const devices = yield* Devices
+        const channels = yield* Channels
+        yield* (yield* Notifier).send(yield* (yield* Activities).handle(ev.grabbed("h")))
+        const swiped = () => ({ stepIndex: 1, paused: null })
+
+        // Apple took the start a moment ago: the iPhone may not show it yet.
+        yield* TestClock.adjust("59 seconds")
+        yield* devices.reconcile(phone, [], swiped)
+        expect((yield* devices.targets(keyOf(phone, "download", "movie:tmdb:1")))[0]).toMatchObject({
+          channel: "ch-1",
+          dismissed: null
+        })
+
+        yield* TestClock.adjust("1 second")
+        yield* devices.reconcile(phone, [], swiped)
+        expect((yield* devices.targets(keyOf(phone, "download", "movie:tmdb:1")))[0]).toMatchObject({
+          channel: null,
+          dismissed: { stepIndex: 1, paused: null }
+        })
+        yield* channels.sweep
+        expect(said(dev.hits).at(-1)).toBe("close ch-1")
+      })
+    ))
+
+  it.effect("an iPhone unpaired has its channels closed", () =>
+    withApns((dev) =>
+      Effect.gen(function*() {
+        const phone = yield* pairPhone("Mathieu", "development", "pts-1")
+        yield* pairPhone("Julie", "development", "pts-2")
+        yield* (yield* Notifier).send(yield* (yield* Activities).handle(ev.grabbed("h")))
+        expect(dev.channels.size).toBe(2)
+        yield* (yield* Channels).closeAllOf(phone)
+        expect(dev.channels.size).toBe(1)
+        expect((yield* (yield* Devices).channels).map((channel) => channel.deviceId)).not.toContain(phone)
+      })
+    ))
+
+  it.effect("one Apple took a start on, but that the home couldn't keep, is closed at once", () =>
+    Effect.gen(function*() {
+      const closes: Array<string> = []
+      const apns: Apns["Service"] = {
+        configured: Effect.succeed(true),
+        settings: { configured: true, topic: "com.mathieuletyrant.quai" },
+        send: () => Effect.void,
+        broadcast: () => Effect.void,
+        openChannel: () => Effect.succeed("ch-1"),
+        closeChannel: (_environment, channelId) => Effect.sync(() => void closes.push(channelId))
+      }
+      yield* Effect.gen(function*() {
+        const home = yield* makeFakeHome()
+        yield* home.connect
+        yield* pairPhone("Mathieu", "development", "pts-1")
+        const [target] = yield* (yield* Devices).targets("download|movie:tmdb:1")
+        // The home goes offline while the start is on its way: the channel can't be written down.
+        const started = yield* Effect.exit(
+          (yield* Channels).startOn(target!, "download|movie:tmdb:1", () => home.disconnect)
+        )
+        expect(started._tag).toBe("Failure")
+        expect(closes).toEqual(["ch-1"])
+      }).pipe(Effect.provide(onHome(apns)))
+    }))
+
+  it.effect("APNs opening a channel is tried once: one opened unanswered would never be closed", () =>
+    Effect.gen(function*() {
+      const dev = yield* fakeApns
+      // The fake leaves "/silent" paths unanswered: this topic puts the channels' path there.
+      const apns = yield* makeApns(
+        { keyPem: Redacted.make(keyPem), keyId: "K", teamId: "T", topic: "silent.app" },
+        { development: dev.url, production: dev.url }
+      )
+      const opening = yield* Effect.forkChild(Effect.flip(apns.openChannel("development")))
+      yield* untilReal(() => dev.hits.length === 1)
+      yield* TestClock.adjust("10 seconds")
+      expect((yield* Fiber.join(opening)).reason).toBe("no answer within 10 s")
+      expect(dev.hits).toHaveLength(1)
+    }).pipe(Effect.scoped))
+
+  it.effect("one APNs didn't close is tried again at the next sweep", () =>
+    Effect.gen(function*() {
+      const closes: Array<string> = []
+      let refuse = true
+      const apns: Apns["Service"] = {
+        configured: Effect.succeed(true),
+        settings: { configured: true, topic: "com.mathieuletyrant.quai" },
+        send: () => Effect.void,
+        broadcast: () => Effect.void,
+        openChannel: () => Effect.succeed("ch-1"),
+        closeChannel: (_environment, channelId) =>
+          Effect.suspend(() => {
+            closes.push(channelId)
+            return refuse
+              ? Effect.fail(new ApnsError({ status: 500, reason: "InternalServerError", tokenGone: false }))
+              : Effect.void
+          })
+      }
+      yield* Effect.gen(function*() {
+        yield* Effect.flatMap(makeFakeHome(), (home) => home.connect)
+        const phone = yield* pairPhone("Mathieu", "development", "pts-1")
+        const devices = yield* Devices
+        const channels = yield* Channels
+        yield* devices.openedChannel(phone, "download|movie:tmdb:1", "ch-1")
+        yield* devices.closeChannel(phone, "download|movie:tmdb:1", 0)
+        yield* channels.sweep
+        expect(yield* devices.channels).toHaveLength(1)
+        refuse = false
+        yield* channels.sweep
+        expect(closes).toEqual(["ch-1", "ch-1"])
+        expect(yield* devices.channels).toEqual([])
+      }).pipe(Effect.provide(onHome(apns)))
+    }))
 })
 
 /** Waits, in real time, for the fake server to see what a forked send did. */

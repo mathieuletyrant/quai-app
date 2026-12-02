@@ -1,6 +1,6 @@
-import { HomeProtocol } from "@quai/api"
+import { type ApnsEnvironment, HomeProtocol } from "@quai/api"
 import type { RelayedAnswer } from "@quai/domain/home/ConsoleRelay.ts"
-import { ApnsError, type ApnsRequest } from "@quai/domain/push/Apns.ts"
+import { ApnsError, type ApnsRequest, type BroadcastRequest } from "@quai/domain/push/Apns.ts"
 import { Clock, Context, Deferred, Effect, Layer, Ref, Schema, type Scope, Semaphore } from "effect"
 import { Socket } from "effect/socket"
 import { CloudSeen } from "./CloudSeen.ts"
@@ -39,6 +39,8 @@ export const unreachableAfterMs = 60_000
 /** Why a push didn't go, when it never reached APNs. */
 export const notLinkedMessage = "Quai Cloud isn't reachable"
 export const noCloudMessage = "No Quai Cloud is set: set QUAI_CLOUD_URL on Quai Home"
+/** A Quai Cloud before channels (protocol 15) starts no Live Activity. */
+export const oldCloudMessage = "Quai Cloud is too old for Live Activities: update it"
 
 /** One of the app's requests, as Quai Cloud relays it, and what answers it: the home's own routes. */
 export type AppRequest = Omit<HomeProtocol.AppRequest, "_tag" | "id">
@@ -65,6 +67,11 @@ export class Link extends Context.Service<Link, {
   readonly welcome: () => HomeProtocol.Welcome | null
   /** Has Quai Cloud send one push to APNs. Fails, as APNs would, when it can't be reached or refuses. */
   readonly push: (request: ApnsRequest) => Effect.Effect<void, ApnsError>
+  /** Has Quai Cloud broadcast one Live Activity push on its channel. */
+  readonly broadcast: (request: BroadcastRequest) => Effect.Effect<void, ApnsError>
+  /** Has Quai Cloud open a channel with APNs: its id. */
+  readonly openChannel: (environment: ApnsEnvironment) => Effect.Effect<string, ApnsError>
+  readonly closeChannel: (environment: ApnsEnvironment, channelId: string) => Effect.Effect<void, ApnsError>
   /** Answers the app's requests the Cloud relays. Until set, 503. */
   readonly answerApp: (handler: AppHandler) => Effect.Effect<void>
 }>()("quai-home/Link") {
@@ -73,6 +80,9 @@ export class Link extends Context.Service<Link, {
     linked: Effect.succeed(false),
     welcome: () => null,
     push: () => Effect.fail(unsent(noCloudMessage)),
+    broadcast: () => Effect.fail(unsent(noCloudMessage)),
+    openChannel: () => Effect.fail(unsent(noCloudMessage)),
+    closeChannel: () => Effect.fail(unsent(noCloudMessage)),
     answerApp: () => Effect.void
   })
 
@@ -307,29 +317,59 @@ export class Link extends Context.Service<Link, {
       })
       yield* Effect.forkScoped(loop)
 
+      /**
+       * Asks Quai Cloud for one thing of APNs and waits for its answer. One about channels fails at
+       * once when the Cloud is older than them.
+       */
+      const ask = (message: (id: string) => HomeMessage, options?: { readonly channels: boolean }) =>
+        Effect.gen(function*() {
+          const write = yield* Ref.get(current)
+          if (write === null || !(yield* Ref.get(linked))) return yield* Effect.fail(unsent(notLinkedMessage))
+          if (options?.channels === true && welcome?.push.channels !== true) {
+            return yield* Effect.fail(unsent(oldCloudMessage))
+          }
+          const id = `p${yield* Ref.updateAndGet(pushCount, (count) => count + 1)}`
+          const answer = yield* Deferred.make<HomeProtocol.PushResponse, ApnsError>()
+          pushes.set(id, answer)
+          yield* write(message(id))
+          const response = yield* Deferred.await(answer).pipe(
+            Effect.timeoutOrElse({
+              duration: pushTimeoutMs,
+              orElse: () => Effect.fail(unsent("Quai Cloud didn't answer in time"))
+            }),
+            Effect.ensuring(Effect.sync(() => pushes.delete(id)))
+          )
+          if (response.error !== undefined) return yield* Effect.fail(new ApnsError(response.error))
+          return response
+        })
+
       return {
         linked: Ref.get(linked),
         welcome: () => welcome,
         answerApp: (handler) => Ref.set(appHandler, handler),
         push: (request) =>
-          Effect.gen(function*() {
-            const write = yield* Ref.get(current)
-            if (write === null || !(yield* Ref.get(linked))) return yield* Effect.fail(unsent(notLinkedMessage))
-            const id = `p${yield* Ref.updateAndGet(pushCount, (count) => count + 1)}`
-            const answer = yield* Deferred.make<HomeProtocol.PushResponse, ApnsError>()
-            pushes.set(id, answer)
-            yield* write(
+          Effect.asVoid(
+            ask((id) =>
               HomeProtocol.PushRequest.make({ ...request, id, body: request.body as Record<string, unknown> })
             )
-            const response = yield* Deferred.await(answer).pipe(
-              Effect.timeoutOrElse({
-                duration: pushTimeoutMs,
-                orElse: () => Effect.fail(unsent("Quai Cloud didn't answer in time"))
-              }),
-              Effect.ensuring(Effect.sync(() => pushes.delete(id)))
-            )
-            if (response.error !== undefined) return yield* Effect.fail(new ApnsError(response.error))
-          })
+          ),
+        broadcast: (request) =>
+          Effect.asVoid(
+            ask((id) =>
+              HomeProtocol.BroadcastRequest.make({ ...request, id, body: request.body as Record<string, unknown> }), {
+              channels: true
+            })
+          ),
+        openChannel: (environment) =>
+          Effect.flatMap(
+            ask((id) => HomeProtocol.OpenChannel.make({ id, environment }), { channels: true }),
+            (response) =>
+              response.channelId === undefined
+                ? Effect.fail(unsent("Quai Cloud opened no channel"))
+                : Effect.succeed(response.channelId)
+          ),
+        closeChannel: (environment, channelId) =>
+          Effect.asVoid(ask((id) => HomeProtocol.CloseChannel.make({ id, environment, channelId }), { channels: true }))
       }
     })
   )

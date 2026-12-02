@@ -179,6 +179,7 @@ describe("today's releases", () => {
     const body = apnsBody({
       _tag: "Start",
       token: "t",
+      channel: "dHN0LXNyY2gtY2hubA==",
       attributes: attributesFor(today, activity),
       content
     }, 0)

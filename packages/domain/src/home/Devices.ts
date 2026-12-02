@@ -21,6 +21,11 @@ import * as DeviceToken from "./DeviceToken.ts"
 import { HomeDocuments, toOffline } from "./HomeLink.ts"
 
 export const Timing = {
+  /**
+   * A Live Activity Apple took this long ago may not be on the iPhone's screen yet: missing from
+   * what the iPhone reports shown, it isn't taken for swiped away.
+   */
+  channelSettleMs: 60_000,
   /** A pairing code (the console's QR code) is valid this long, and only once. */
   pairingCodeMs: 10 * 60_000,
   /** `lastSeenAt` is written back at most this often: not one home write per request. */
@@ -54,8 +59,8 @@ export interface PushTarget {
   readonly name: string
   readonly apnsEnvironment: ApnsEnvironment
   readonly pushToStartToken: string | null
-  /** The token of this activity on this iPhone, once the iPhone reported it. */
-  readonly activityToken: string | null
+  /** The channel this activity's Live Activity started on, on this iPhone: none, it isn't on screen. */
+  readonly channel: string | null
   /** Its APNs token for notifications, once its user allowed them. */
   readonly notificationToken: string | null
   /** A Focus with Quai's filter is on: no new download Live Activity, a notification once ready. */
@@ -71,6 +76,17 @@ export interface Dismissed {
 }
 
 export const defaultPreferences: DevicePreferences = {}
+
+/** A channel one Live Activity started on, on one iPhone, as the iPhone's document keeps it. */
+export interface OpenedChannel {
+  readonly deviceId: DeviceId
+  readonly apnsEnvironment: ApnsEnvironment
+  readonly channelId: string
+  readonly activityKey: string
+  readonly openedAt: number
+  /** Its Live Activity is over (ended, or swiped away): the channel is closed from then on. */
+  readonly closesAt: number | null
+}
 
 /** Where a push for one activity goes: one row per iPhone that can receive it. */
 export interface Recipient {
@@ -97,8 +113,18 @@ export const DeviceDocument = Schema.Struct({
   preferences: DevicePreferencesSchema,
   /** IANA, as the iPhone reported it; absent on iPhones paired before. */
   timeZone: Schema.optional(Schema.String),
-  /** Activity key → the push token this iPhone reported for it. */
-  activityTokens: Schema.Record(Schema.String, Schema.String),
+  /**
+   * Channel id → the activity whose Live Activity started on it here. At most one open (no
+   * `closesAt`) per activity. Absent on iPhones paired before channels.
+   */
+  channels: Schema.optional(Schema.Record(
+    Schema.String,
+    Schema.Struct({
+      activityKey: Schema.String,
+      openedAt: Schema.Number,
+      closesAt: Schema.optional(Schema.Number)
+    })
+  )),
   /** The APNs token for notifications (alerts); absent until the user allows them. */
   notificationToken: Schema.optional(Schema.String),
   /** The device key's public half (Ed25519, raw, base64); absent on iPhones paired without one. */
@@ -159,6 +185,29 @@ export const pairingHash = (code: string) => sha256(normalizedCode(code))
 
 const decodeDeviceDocument = Schema.decodeUnknownOption(DeviceDocument)
 
+type ChannelEntry = NonNullable<DeviceDocument["channels"]>[string]
+
+/** The channel of this activity on this iPhone that is still open. */
+const openChannelOf = (device: DeviceDocument, activityKey: string): string | null =>
+  Object.entries(device.channels ?? {}).find(([, entry]) =>
+    entry.activityKey === activityKey && entry.closesAt === undefined
+  )?.[0] ?? null
+
+/** Each open channel `close` picks gets its `closesAt`. */
+const closing = (
+  device: DeviceDocument,
+  close: (entry: ChannelEntry) => boolean,
+  at: number
+): DeviceDocument => {
+  const channels = device.channels ?? {}
+  const closed = Object.entries(channels).filter(([, entry]) => entry.closesAt === undefined && close(entry))
+  if (closed.length === 0) return device
+  return {
+    ...device,
+    channels: { ...channels, ...Object.fromEntries(closed.map(([id, entry]) => [id, { ...entry, closesAt: at }])) }
+  }
+}
+
 const decodeDevice = decodeDeviceDocument
 const decodePairing = Schema.decodeUnknownOption(PairingDocument)
 
@@ -210,23 +259,29 @@ export class Devices extends Context.Service<Devices, {
   ) => Effect.Effect<QuietTurned, HomeOffline>
   /** The time zone of the most recently seen iPhone that reported a valid one. */
   readonly timeZone: Effect.Effect<Option.Option<string>, HomeOffline>
-  readonly setActivityToken: (id: DeviceId, activityKey: string, pushToken: string) => Effect.Effect<void, HomeOffline>
+  /** A Live Activity started on this channel on this iPhone. */
+  readonly openedChannel: (id: DeviceId, activityKey: string, channelId: string) => Effect.Effect<void, HomeOffline>
+  /** This activity's Live Activity is over on this iPhone at `at`: its open channel closes then. */
+  readonly closeChannel: (id: DeviceId, activityKey: string, at: number) => Effect.Effect<void, HomeOffline>
+  /** Every channel the iPhones keep, open or closing. */
+  readonly channels: Effect.Effect<ReadonlyArray<OpenedChannel>, HomeOffline>
+  /** Closed with APNs, or gone there: forget it. */
+  readonly forgetChannel: (channelId: string) => Effect.Effect<void, HomeOffline>
   readonly list: Effect.Effect<ReadonlyArray<Device>, HomeOffline>
   readonly remove: (id: DeviceId) => Effect.Effect<boolean, HomeOffline>
   /** iPhones that can be woken with push-to-start. */
   readonly startRecipients: Effect.Effect<ReadonlyArray<Recipient>, HomeOffline>
-  /** iPhones that told us the push token of this activity. */
-  readonly activityRecipients: (activityKey: string) => Effect.Effect<ReadonlyArray<Recipient>, HomeOffline>
   readonly preferences: (id: DeviceId) => Effect.Effect<DevicePreferences, HomeOffline>
   readonly setPreferences: (
     id: DeviceId,
     preferences: DevicePreferences
   ) => Effect.Effect<DevicePreferences, HomeOffline>
-  /** Every iPhone, with its tokens for this activity (the notifier keeps the one whose flow it is). */
+  /** Every iPhone, with its token and channel for this activity (the notifier keeps the one whose flow it is). */
   readonly targets: (activityKey: string) => Effect.Effect<ReadonlyArray<PushTarget>, HomeOffline>
   /**
    * The iPhone reports the activities still on its screen: the others were swiped away, so their
-   * tokens go and `stateOf` records where they were.
+   * channels close and `stateOf` records where they were. One that started under
+   * `Timing.channelSettleMs` ago may not be on screen yet: it stays.
    */
   readonly reconcile: (
     id: DeviceId,
@@ -324,7 +379,7 @@ export class Devices extends Context.Service<Devices, {
               ...(input.timeZone !== undefined && isTimeZone(input.timeZone) ? { timeZone: input.timeZone } : {}),
               ...(input.notificationToken === undefined ? {} : { notificationToken: input.notificationToken }),
               ...(input.deviceKey === undefined ? {} : { deviceKey: input.deviceKey }),
-              activityTokens: {},
+              channels: {},
               dismissed: {}
             })
             return Option.some({ deviceId, token })
@@ -380,12 +435,44 @@ export class Devices extends Context.Service<Devices, {
               ?.timeZone
           )),
 
-        setActivityToken: (id, activityKey, pushToken) =>
-          change(id, (device) => ({
-            ...device,
-            activityTokens: { ...device.activityTokens, [activityKey]: pushToken },
-            dismissed: without(device.dismissed, activityKey)
-          })),
+        openedChannel: (id, activityKey, channelId) =>
+          Effect.gen(function*() {
+            const openedAt = yield* Clock.currentTimeMillis
+            yield* change(id, (device) => {
+              // One open channel per activity: one left open from before is over.
+              const closed = closing(device, (entry) => entry.activityKey === activityKey, openedAt)
+              return { ...closed, channels: { ...closed.channels, [channelId]: { activityKey, openedAt } } }
+            })
+          }),
+
+        closeChannel: (id, activityKey, at) =>
+          change(id, (device) => closing(device, (entry) => entry.activityKey === activityKey, at)),
+
+        channels: Effect.map(
+          all,
+          (devices) =>
+            devices.flatMap((device) =>
+              Object.entries(device.channels ?? {}).map(([channelId, entry]): OpenedChannel => ({
+                deviceId: device.id as DeviceId,
+                apnsEnvironment: device.apnsEnvironment,
+                channelId,
+                activityKey: entry.activityKey,
+                openedAt: entry.openedAt,
+                closesAt: entry.closesAt ?? null
+              }))
+            )
+        ),
+
+        forgetChannel: (channelId) =>
+          Effect.gen(function*() {
+            for (const device of yield* all) {
+              if (device.channels?.[channelId] === undefined) continue
+              yield* change(
+                device.id as DeviceId,
+                (stored) => ({ ...stored, channels: without(stored.channels ?? {}, channelId) })
+              )
+            }
+          }),
 
         list: Effect.map(
           all,
@@ -400,8 +487,6 @@ export class Devices extends Context.Service<Devices, {
           })),
 
         startRecipients: recipients((device) => device.pushToStartToken),
-
-        activityRecipients: (activityKey) => recipients((device) => device.activityTokens[activityKey]),
 
         preferences: (id) =>
           Effect.map(
@@ -419,25 +504,30 @@ export class Devices extends Context.Service<Devices, {
               name: device.name,
               apnsEnvironment: device.apnsEnvironment,
               pushToStartToken: device.pushToStartToken,
-              activityToken: device.activityTokens[activityKey] ?? null,
+              channel: openChannelOf(device, activityKey),
               notificationToken: device.notificationToken ?? null,
               quiet: device.quiet === true,
               dismissed: device.dismissed[activityKey] ?? null
             }))),
 
         reconcile: (id, shownKeys, stateOf) =>
-          change(id, (device) => {
-            const shown = new Set(shownKeys)
-            const gone = Object.keys(device.activityTokens).filter((key) => !shown.has(key))
-            if (gone.length === 0) return device
-            const activityTokens = { ...device.activityTokens }
-            const dismissed = { ...device.dismissed }
-            for (const key of gone) {
-              delete activityTokens[key]
-              const state = stateOf(key)
-              if (state !== null) dismissed[key] = state
-            }
-            return { ...device, activityTokens, dismissed }
+          Effect.gen(function*() {
+            const now = yield* Clock.currentTimeMillis
+            yield* change(id, (device) => {
+              const shown = new Set(shownKeys)
+              const gone = Object.values(device.channels ?? {}).filter((entry) =>
+                entry.closesAt === undefined && !shown.has(entry.activityKey) &&
+                now - entry.openedAt >= Timing.channelSettleMs
+              ).map((entry) => entry.activityKey)
+              if (gone.length === 0) return device
+              const dismissed = { ...device.dismissed }
+              for (const key of gone) {
+                const state = stateOf(key)
+                if (state !== null) dismissed[key] = state
+              }
+              const goneKeys = new Set(gone)
+              return { ...closing(device, (entry) => goneKeys.has(entry.activityKey), now), dismissed }
+            })
           }),
 
         clearDismissed: (id, activityKey) =>
@@ -452,18 +542,14 @@ export class Devices extends Context.Service<Devices, {
         dropToken: (token) =>
           Effect.gen(function*() {
             for (const device of yield* all) {
-              const holds = device.pushToStartToken === token || device.notificationToken === token ||
-                Object.values(device.activityTokens).includes(token)
+              const holds = device.pushToStartToken === token || device.notificationToken === token
               if (!holds) continue
               yield* change(device.id as DeviceId, (stored) => {
                 const { notificationToken, ...rest } = stored
                 return {
                   ...rest,
                   ...(notificationToken === undefined || notificationToken === token ? {} : { notificationToken }),
-                  pushToStartToken: stored.pushToStartToken === token ? null : stored.pushToStartToken,
-                  activityTokens: Object.fromEntries(
-                    Object.entries(stored.activityTokens).filter(([, activityToken]) => activityToken !== token)
-                  )
+                  pushToStartToken: stored.pushToStartToken === token ? null : stored.pushToStartToken
                 }
               })
             }

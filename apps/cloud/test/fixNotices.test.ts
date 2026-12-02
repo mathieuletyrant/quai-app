@@ -18,6 +18,7 @@ import { Apns, type ApnsRequest } from "@quai/domain/push/Apns.ts"
 import { Effect, Layer, Option } from "effect"
 import { TestClock } from "effect/testing"
 import { cloud, makeFakeHome } from "./fakeHome.ts"
+import { memoryApns } from "./push/fakeApns.ts"
 
 const day = 24 * 3600_000
 
@@ -177,11 +178,7 @@ describe("the fixes notified, on a home", () => {
       } as unknown as Fixes["Service"]
     )),
     Layer.provideMerge(cloud(IntegrationsLive)),
-    Layer.provideMerge(Layer.succeed(Apns, {
-      configured: Effect.succeed(true),
-      settings: { configured: true, topic: "com.mathieuletyrant.quai" },
-      send: (request) => Effect.sync(() => void sent.push(request))
-    }))
+    Layer.provideMerge(Layer.succeed(Apns, memoryApns(sent)))
   )
 
   const pairIphone = (name: string, token: string, fixes?: ReadonlyArray<FixKind>) =>
