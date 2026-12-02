@@ -96,7 +96,8 @@ private struct CornerButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .offset(x: systemImage == "minus" ? -14 : 14, y: -14)
+        // Inside its corner: two small tiles side by side keep their buttons apart.
+        .offset(x: systemImage == "minus" ? -4 : 4, y: -4)
         .accessibilityLabel(label)
     }
 }

@@ -178,6 +178,13 @@ struct UpcomingSchedule {
         Array(items.filter { $0.at != nil }.sorted { ($0.at ?? 0) < ($1.at ?? 0) }.prefix(count))
     }
 
+    /// How many come and how many go in the next 7 days: the small Upcoming tile.
+    func thisWeek(_ items: [UpcomingItem]) -> (coming: Int, going: Int) {
+        let week = items.filter { [.today, .thisWeek].contains(period($0)) }
+        let coming = week.filter(\.isComing).count
+        return (coming, week.count - coming)
+    }
+
     /// What goes in the next 7 days, in a few words: "1 Reclaimerr deletion this week", "3 going this week".
     func goingThisWeek(_ items: [UpcomingItem]) -> String? {
         let going = items.filter { !$0.isComing && [.today, .thisWeek].contains(period($0)) }
@@ -371,6 +378,25 @@ struct UpcomingRow: View {
     }
 }
 
+/// One side of the small Upcoming tile: how many, large, and what they do.
+private struct WeekCount: View {
+    let count: Int
+    let label: String
+    let color: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(count)")
+                .font(.system(size: 40, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(count == 0 ? Palette.tertiaryText : color)
+            Text(label)
+                .font(QuaiFont.subheadline)
+                .foregroundStyle(Palette.secondaryText)
+        }
+    }
+}
+
 /// The Home's Upcoming tile: large, the three soonest rows, whatever their day, and what goes this
 /// week; small, the soonest alone and what goes. Hidden when nothing is planned.
 struct UpcomingTile: View {
@@ -384,30 +410,22 @@ struct UpcomingTile: View {
         if small { smallBody } else { largeBody }
     }
 
+    /// The week counted: what comes in the releases' blue, what goes in the To fix orange; a side
+    /// with none in grey.
     private var smallBody: some View {
-        SquareTile {
-            TileLabel(title: "Upcoming", systemImage: "calendar", color: Palette.releases)
-            Spacer(minLength: 8)
-            if let next = soonest.first {
-                PosterThumbnail(url: PosterSize.small.url(next.posterUrl), width: 30, cornerRadius: 6) {
-                    SymbolSquare(systemImage: next.symbol, color: next.tint, size: 30)
-                }
-                .frame(width: 30, height: 45)
-                Spacer(minLength: 6)
-                Text(next.title)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Palette.primaryText)
-                    .lineLimit(1)
-                ServiceLine(services: [next.service.rawValue], detail: Text(schedule.when(next)).monospacedDigit())
+        let week = schedule.thisWeek(upcoming.items)
+        return SquareTile {
+            HStack(spacing: 6) {
+                TileLabel(title: "Upcoming", systemImage: "calendar", color: Palette.releases)
+                Text("· this week")
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.tertiaryText)
                     .lineLimit(1)
             }
-            if let going = schedule.goingThisWeek(upcoming.items) {
-                Text(going)
-                    .font(QuaiFont.caption.weight(.semibold))
-                    .foregroundStyle(Palette.toFix)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .padding(.top, 4)
+            Spacer(minLength: 8)
+            HStack(alignment: .top, spacing: 20) {
+                WeekCount(count: week.coming, label: "coming", color: Palette.releases)
+                WeekCount(count: week.going, label: "going", color: Palette.toFix)
             }
         }
         .accessibilityElement(children: .combine)
