@@ -398,7 +398,7 @@ private struct WeekCount: View {
 }
 
 /// The Home's Upcoming tile: large, the three soonest rows, whatever their day, and what goes this
-/// week; small, the soonest alone and what goes. Hidden when nothing is planned.
+/// week; small, how many come and how many go this week. Hidden when nothing is planned.
 struct UpcomingTile: View {
     let upcoming: Components.Schemas.Upcoming
     var small = false

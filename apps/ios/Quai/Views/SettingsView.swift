@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The Settings tab: this iPhone's Live Activities (its flows), its notifications (Alerts, To fix,
-/// Upcoming; Alerts also holds the home's), what else is set on this iPhone (Home tiles, requester),
+/// Upcoming; Alerts also holds the home's), what else is set on this iPhone (requester),
 /// the posters, the connection, disconnecting.
 struct SettingsView: View {
     @Environment(Connection.self) private var connection
