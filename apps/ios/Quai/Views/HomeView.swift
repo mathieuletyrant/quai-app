@@ -56,6 +56,18 @@ struct HomeView: View {
     @Binding var tab: AppTab
     @Binding var libraryFilter: LibraryFilter
     @State private var taps = NotificationTaps.shared
+    /// The Home is being arranged: its tiles wobble, move, resize and hide (GLOSSARY: Home tiles).
+    @State private var editing: Bool
+    /// Why the last change to the Home wasn't saved.
+    @State private var editStatus: String?
+
+    init(tab: Binding<AppTab>, libraryFilter: Binding<LibraryFilter>, editing: Bool = false) {
+        _tab = tab
+        _libraryFilter = libraryFilter
+        _editing = State(initialValue: editing)
+    }
+
+    private var layout: HomeLayout { connection.homeLayout }
 
     private var highlights: LibraryHighlights? { connection.library.map { LibraryHighlights($0.items) } }
     private var today: Today { Today(connection.activities, subjects: connection.flowSubjects) }
@@ -84,15 +96,24 @@ struct HomeView: View {
                             .transition(.opacity)
                     } else {
                         let counts = HomeCount.of(fixes: fixes.count, requests: requests.count, alerts: alerts.count)
-                        if !counts.isEmpty {
+                        if editing {
+                            HomeEditBar(isStandard: layout == .standard, status: editStatus, edit: edit)
+                                .transition(.opacity)
+                        } else if !counts.isEmpty {
                             HomeCountsRow(counts: counts)
                                 .transition(.opacity)
                         }
                         tiles
                             .transition(.opacity)
+                        if editing, !layout.hiddenTiles.isEmpty {
+                            HiddenTilesBar(tiles: layout.hiddenTiles, edit: edit)
+                                .transition(.opacity)
+                        }
                     }
                 }
                 .animation(.smooth(duration: 0.35), value: isLoading)
+                .animation(.smooth(duration: 0.3), value: layout)
+                .animation(.smooth(duration: 0.25), value: editing)
                 .animation(.smooth(duration: 0.35), value: connection.library == nil)
             }
             // A fix notified, tapped: its list.
@@ -115,73 +136,120 @@ struct HomeView: View {
         }
     }
 
-    /// The tiles once the first reads have answered, in this iPhone's order (Settings → Home tiles):
-    /// each one only when it has something to show and isn't hidden.
+    /// The tiles once the first reads have answered, as this iPhone arranged them: each one only
+    /// when it has something to show and isn't hidden; two small ones in a row side by side.
     private var tiles: some View {
-        ForEach(connection.homeLayout.rows) { row in
-            let shown = connection.homeLayout.shown(row)
-            if row == .highlights {
-                highlightsRow(shown)
-            } else if let tile = shown.first {
-                self.tile(tile)
+        ForEach(layout.rows(showing: has), id: \.self) { row in
+            if row.count == 1, let only = row.first, !layout.isSmall(only) {
+                cell(only)
+            } else {
+                TileRow {
+                    ForEach(row) { cell($0) }
+                    // A small tile alone keeps its half, on the left.
+                    if row.count == 1 { Color.clear.frame(maxWidth: .infinity) }
+                }
             }
         }
     }
 
-    @ViewBuilder private func tile(_ tile: HomeTile) -> some View {
+    /// Whether a tile has something to show now: a tile without stays out wherever it is placed.
+    private func has(_ tile: HomeTile) -> Bool {
         switch tile {
-        case .upcoming: upcomingTile
-        case .storage: storageTile
-        case .services: servicesTile
-        case .trackers: trackersTile
-        case .recentlyAdded, .wanted: highlightsRow([tile])
-        }
-    }
-
-    @ViewBuilder private var upcomingTile: some View {
         // Only undated cleanups (by ratio) would leave the tile empty: Upcoming still lists them.
-        if let upcoming, upcoming.items.contains(where: { $0.at != nil }) {
-            NavigationLink { UpcomingView() } label: { UpcomingTile(upcoming: upcoming) }
+        case .upcoming: upcoming?.items.contains { $0.at != nil } == true
+        case .recentlyAdded, .wanted: highlights.map { !$0.isEmpty } ?? false
+        case .storage: connection.library?.disk != nil
+        // Always there once read (ADR 4): the one tile that says all is well.
+        case .services: !(connection.services?.items.isEmpty ?? true)
+        case .trackers: !(connection.trackersTile?.isEmpty ?? true)
+        }
+    }
+
+    private func cell(_ tile: HomeTile) -> some View {
+        let small = layout.isSmall(tile)
+        return HomeTileCell(tile: tile, small: small, editing: editing, edit: edit) { content(tile, small: small) }
+    }
+
+    @ViewBuilder private func content(_ tile: HomeTile, small: Bool) -> some View {
+        switch tile {
+        case .upcoming: upcomingTile(small: small)
+        case .recentlyAdded: libraryTile(.recentlyAdded, small: small)
+        case .wanted: libraryTile(.wanted, small: small)
+        case .storage: storageTile(small: small)
+        case .services: servicesTile(small: small)
+        case .trackers: trackersTile(small: small)
+        }
+    }
+
+    @ViewBuilder private func upcomingTile(small: Bool) -> some View {
+        if let upcoming {
+            NavigationLink { UpcomingView() } label: { UpcomingTile(upcoming: upcoming, small: small) }
                 .buttonStyle(.plain)
         }
     }
 
-    @ViewBuilder private var storageTile: some View {
+    /// Recently added or Wanted: each opens the Library on its filter.
+    @ViewBuilder private func libraryTile(_ tile: HomeTile, small: Bool) -> some View {
+        if let highlights {
+            if tile == .wanted {
+                openLibrary(.wanted) { WantedTile(highlights: highlights, small: small) }
+            } else {
+                openLibrary(.recent) { RecentlyAddedTile(highlights: highlights, small: small) }
+            }
+        }
+    }
+
+    @ViewBuilder private func storageTile(small: Bool) -> some View {
         if let disk = connection.library?.disk {
-            NavigationLink { StorageView() } label: { StorageTile(reading: DiskReading(disk), isLow: diskIsLow) }
+            NavigationLink { StorageView() } label: { StorageTile(reading: DiskReading(disk), isLow: diskIsLow, small: small) }
                 .buttonStyle(.plain)
         }
     }
 
-    /// Always there once read (ADR 4): the one tile that says all is well. It opens the services' sites (ADR 5).
-    @ViewBuilder private var servicesTile: some View {
-        if let services = connection.services, !services.items.isEmpty {
-            NavigationLink { ServicesView() } label: { ServicesTile(overview: services) }
+    /// It opens the services' sites (ADR 5).
+    @ViewBuilder private func servicesTile(small: Bool) -> some View {
+        if let services = connection.services {
+            NavigationLink { ServicesView() } label: { ServicesTile(overview: services, small: small) }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("services-tile")
         }
     }
 
     /// Only with a tracker followed: each one's ratio. It opens their ratios over time.
-    @ViewBuilder private var trackersTile: some View {
-        if let trackers = connection.trackersTile, !trackers.isEmpty {
-            NavigationLink { TrackersView() } label: { TrackersTile(trackers: trackers) }
+    @ViewBuilder private func trackersTile(small: Bool) -> some View {
+        if let trackers = connection.trackersTile {
+            NavigationLink { TrackersView() } label: { TrackersTile(trackers: trackers, small: small) }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("trackers-tile")
         }
     }
 
-    /// Recently added and Wanted, square, side by side; one of them alone keeps its half, on the left.
-    @ViewBuilder private func highlightsRow(_ shown: [HomeTile]) -> some View {
-        if let highlights, !highlights.isEmpty, !shown.isEmpty {
-            TileRow {
-                if shown.contains(.recentlyAdded) {
-                    openLibrary(.recent) { RecentlyAddedTile(highlights: highlights) }
+    /// Arranges the Home: saved in this iPhone's preferences at once, the Home following.
+    private func edit(_ change: HomeEdit) {
+        switch change {
+        case .start: editing = true
+        case .done: editing = false
+        case .reset: save(.standard)
+        case let .resize(tile): save(layout.resizing(tile))
+        case let .hide(tile): save(layout.hiding(tile))
+        case let .show(tile): save(layout.showing(tile))
+        case let .move(tile, target): save(layout.moving(tile, to: target))
+        }
+    }
+
+    private func save(_ next: HomeLayout) {
+        Task {
+            do {
+                var preferences: Components.Schemas.DevicePreferences = if let known = connection.devicePreferences {
+                    known
+                } else {
+                    try await connection.preferences()
                 }
-                if shown.contains(.wanted) {
-                    openLibrary(.wanted) { WantedTile(count: highlights.wanted) }
-                }
-                if shown.count == 1 { Color.clear.frame(maxWidth: .infinity) }
+                preferences.homeTiles = next == .standard ? nil : next.preferences
+                try await connection.save(preferences)
+                editStatus = nil
+            } catch {
+                editStatus = error.message(replacing: editStatus)
             }
         }
     }
@@ -218,21 +286,25 @@ private struct HomeSkeleton: View {
 
 /// What the Home's Library tiles say: the latest titles added, how many this week, how many wanted.
 struct LibraryHighlights {
-    /// The latest titles added to Radarr or Sonarr, newest first, at most 3.
+    /// The latest titles added to Radarr or Sonarr, newest first, at most 4.
     let latest: [LibraryItem]
     /// Added in the last 7 days.
     let addedThisWeek: Int
     /// Monitored, out, and still without their file (the Library's Wanted chip).
     let wanted: Int
+    /// The first of them, for the large Wanted tile: at most 3.
+    let wantedItems: [LibraryItem]
 
     var isEmpty: Bool { latest.isEmpty }
 
     init(_ items: [LibraryItem], now: Date = .now) {
         let added = items.filter { $0.addedAt != nil }.sorted { ($0.addedAt ?? 0) > ($1.addedAt ?? 0) }
         let weekAgo = now.addingTimeInterval(-7 * 24 * 3600).timeIntervalSince1970
-        latest = Array(added.prefix(3))
+        latest = Array(added.prefix(4))
         addedThisWeek = added.filter { ($0.addedAt ?? 0) >= weekAgo }.count
-        wanted = items.filter { $0.status == .wanted }.count
+        let missing = items.filter { $0.status == .wanted }
+        wanted = missing.count
+        wantedItems = Array(missing.prefix(3))
     }
 
     /// "4 this week", or the latest title's caption when none came this week.
@@ -251,11 +323,47 @@ struct LibraryHighlights {
     }
 }
 
-/// A square: the three latest posters fanned out, the newest title and how many came this week.
+/// Small, a square: the three latest posters fanned out, the newest title and how many came this
+/// week. Large: the four latest side by side, each with its title.
 private struct RecentlyAddedTile: View {
     let highlights: LibraryHighlights
+    var small = true
 
     var body: some View {
+        if small { smallBody } else { largeBody }
+    }
+
+    private var largeBody: some View {
+        Tile {
+            HStack {
+                TileLabel(title: "Recently added", systemImage: "sparkles", color: Palette.library)
+                Text("· \(highlights.recentCaption)")
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.tertiaryText)
+                    .lineLimit(1)
+            }
+            HStack(alignment: .top, spacing: 10) {
+                ForEach(highlights.latest) { item in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Poster(url: PosterSize.small.url(item.posterUrl), title: item.title, cornerRadius: 8)
+                        Text(item.title)
+                            .font(QuaiFont.caption.weight(.semibold))
+                            .foregroundStyle(Palette.primaryText)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                // Four columns, however many titles: a poster keeps its size.
+                ForEach(highlights.latest.count..<4, id: \.self) { _ in
+                    Color.clear.frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens the Library")
+    }
+
+    private var smallBody: some View {
         SquareTile {
             TileLabel(title: "Recently added", systemImage: "sparkles", color: Palette.library)
             Spacer(minLength: 8)
@@ -308,13 +416,56 @@ private struct PosterFan: View {
     }
 }
 
-/// A square: how many titles Radarr and Sonarr are still looking for, in large.
+/// Small, a square: how many titles Radarr and Sonarr are still looking for, in large. Large: how
+/// many, then the first of them.
 private struct WantedTile: View {
-    let count: Int
+    let highlights: LibraryHighlights
+    var small = true
 
+    private var count: Int { highlights.wanted }
     private var color: Color { count == 0 ? Palette.ok : Palette.wantedText }
 
     var body: some View {
+        if small { smallBody } else { largeBody }
+    }
+
+    private var largeBody: some View {
+        Tile {
+            HStack(spacing: 6) {
+                TileLabel(title: "Wanted", systemImage: "magnifyingglass", color: color)
+                Text(count == 0 ? "· Nothing missing" : "· \(count) missing")
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.tertiaryText)
+            }
+            if highlights.wantedItems.isEmpty {
+                Label("Everything wanted is in the library", systemImage: "checkmark.circle.fill")
+                    .font(QuaiFont.subheadline)
+                    .foregroundStyle(Palette.ok)
+            }
+            ForEach(highlights.wantedItems) { item in
+                HStack(spacing: 12) {
+                    PosterThumbnail(url: PosterSize.small.url(item.posterUrl), width: 32, cornerRadius: 6) {
+                        SymbolSquare(systemImage: "film", color: Palette.secondaryText, size: 32)
+                    }
+                    .frame(width: 32, height: 48)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.title)
+                            .font(QuaiFont.subheadline.weight(.semibold))
+                            .foregroundStyle(Palette.primaryText)
+                            .lineLimit(1)
+                        Text(item.caption)
+                            .font(QuaiFont.caption)
+                            .foregroundStyle(Palette.secondaryText)
+                            .lineLimit(1)
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens what's wanted in the Library")
+    }
+
+    private var smallBody: some View {
         SquareTile {
             TileLabel(title: "Wanted", systemImage: "magnifyingglass", color: color)
             Spacer(minLength: 8)

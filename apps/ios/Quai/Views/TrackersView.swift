@@ -112,14 +112,76 @@ extension Date {
 /// `rows`; the header says the period once, for every row. When they were read is the Trackers screen's to say. Opens Trackers (GLOSSARY: Ratio readings).
 struct TrackersTile: View {
     let trackers: [TrackerRatio]
+    /// Small: the ratios alone, without curves, up to `smallRows`.
+    var small = false
 
     /// At most this many rows: the others are counted under them.
     static let rows = 4
+    static let smallRows = 3
     /// What the curves and the changes are over: the last week, the Trackers screen for longer.
     nonisolated static let period = StoragePeriod.week
     nonisolated static let periodLabel = "7 days"
 
     var body: some View {
+        if small { smallBody } else { largeBody }
+    }
+
+    /// Each tracker's ratio, with how it moved this week: what the large tile's curves say, in a word.
+    private var smallBody: some View {
+        SquareTile {
+            HStack(spacing: 6) {
+                TileLabel(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers)
+                Text("· ratio")
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.tertiaryText)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(trackers.prefix(Self.smallRows)) { tracker in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(tracker.name)
+                            .font(QuaiFont.subheadline)
+                            .foregroundStyle(tracker.isDisabled ? Palette.secondaryText : Palette.primaryText)
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        if let trend = Self.trend(tracker) {
+                            Image(systemName: trend.systemImage)
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(trend.color)
+                                .accessibilityLabel(trend.label)
+                        }
+                        Text(tracker.tileRatio)
+                            .font(.system(size: 16, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(
+                                tracker.notRead != nil ? Palette.toFix : tracker.ratio == nil || tracker.isDisabled ? Palette.secondaryText : Palette.primaryText
+                            )
+                            .lineLimit(1)
+                    }
+                }
+            }
+            if trackers.count > Self.smallRows {
+                Text("+ \(trackers.count - Self.smallRows) more")
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.tertiaryText)
+                    .padding(.top, 4)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens Trackers: the ratios over time")
+    }
+
+    /// How a ratio moved over the tile's week: up in the accent, down in grey; none when it didn't
+    /// move, or isn't read.
+    nonisolated static func trend(_ tracker: TrackerRatio) -> RatioTrend? {
+        guard tracker.notRead == nil, let change = tracker.change(over: period), !change.amount.isEmpty else { return nil }
+        return change.isUp
+            ? RatioTrend(systemImage: "arrow.up", color: Palette.accent, label: "up \(change.amount) this week")
+            : RatioTrend(systemImage: "arrow.down", color: Palette.secondaryText, label: "down \(change.amount) this week")
+    }
+
+    private var largeBody: some View {
         Tile {
             HStack {
                 TileLabel(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers)
@@ -146,6 +208,13 @@ struct TrackersTile: View {
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens Trackers: the ratios over time")
     }
+}
+
+/// The small Trackers tile's arrow beside a ratio: which way it moved this week.
+struct RatioTrend {
+    let systemImage: String
+    let color: Color
+    let label: String
 }
 
 /// One tracker on the tile: its name, its curve over the tile's period, its ratio and how it moved.

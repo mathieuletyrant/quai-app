@@ -78,6 +78,20 @@ struct UpcomingScheduleTests {
         #expect(schedule.goingThisWeek([release]) == nil)
     }
 
+    @Test func countsWhatComesAndWhatGoesThisWeek() throws {
+        let deletion = try item(#"{"id":"d","kind":"plannedDeletion","service":"reclaimerr","title":"Runner","at":1796032800,"timed":false,"earliest":false}"#)
+        let release = try item(#"{"id":"r","kind":"releaseDay","service":"radarr","title":"Dune","at":1795683600,"timed":false,"earliest":false}"#)
+        let seed = try item(#"{"id":"s","kind":"seedCleanup","service":"cleanuparr","title":"5 torrents","at":1795683600,"timed":false,"earliest":false,"count":5}"#)
+        // A cleanup waiting on a ratio has no day: not this week.
+        let byRatio = try item(#"{"id":"b","kind":"seedCleanup","service":"cleanuparr","title":"2 torrents","timed":false,"earliest":false,"count":2}"#)
+        let week = schedule.thisWeek([deletion, release, seed, byRatio])
+        #expect(week.coming == 1)
+        #expect(week.going == 2)
+        let quiet = schedule.thisWeek([])
+        #expect(quiet.coming == 0)
+        #expect(quiet.going == 0)
+    }
+
     @Test func soonestTakesTheFirstByDateTodayIncludedAndSkipsUndated() throws {
         let today = try item(#"{"id":"t","kind":"releaseDay","service":"radarr","title":"Dune","at":1795561200,"timed":false,"earliest":false}"#)
         let laterRelease = try item(#"{"id":"r2","kind":"releaseDay","service":"sonarr","title":"Severance","episode":"S02E06","at":1796032800,"timed":false,"earliest":false}"#)

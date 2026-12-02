@@ -178,6 +178,13 @@ struct UpcomingSchedule {
         Array(items.filter { $0.at != nil }.sorted { ($0.at ?? 0) < ($1.at ?? 0) }.prefix(count))
     }
 
+    /// How many come and how many go in the next 7 days: the small Upcoming tile.
+    func thisWeek(_ items: [UpcomingItem]) -> (coming: Int, going: Int) {
+        let week = items.filter { [.today, .thisWeek].contains(period($0)) }
+        let coming = week.filter(\.isComing).count
+        return (coming, week.count - coming)
+    }
+
     /// What goes in the next 7 days, in a few words: "1 Reclaimerr deletion this week", "3 going this week".
     func goingThisWeek(_ items: [UpcomingItem]) -> String? {
         let going = items.filter { !$0.isComing && [.today, .thisWeek].contains(period($0)) }
@@ -371,15 +378,62 @@ struct UpcomingRow: View {
     }
 }
 
-/// The Home's Upcoming tile: the three soonest rows, whatever their day, and what goes this week.
-/// Hidden when nothing is planned.
+/// One side of the small Upcoming tile: how many, large, and what they do.
+private struct WeekCount: View {
+    let count: Int
+    let label: String
+    let color: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(count)")
+                .font(.system(size: 40, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(count == 0 ? Palette.tertiaryText : color)
+            Text(label)
+                .font(QuaiFont.subheadline)
+                .foregroundStyle(Palette.secondaryText)
+        }
+    }
+}
+
+/// The Home's Upcoming tile: large, the three soonest rows, whatever their day, and what goes this
+/// week; small, how many come and how many go this week. Hidden when nothing is planned.
 struct UpcomingTile: View {
     let upcoming: Components.Schemas.Upcoming
+    var small = false
 
     private var schedule: UpcomingSchedule { UpcomingSchedule(timeZone: upcoming.timeZone) }
     private var soonest: [UpcomingItem] { schedule.soonest(upcoming.items, count: 3) }
 
     var body: some View {
+        if small { smallBody } else { largeBody }
+    }
+
+    /// The week counted: what comes in the releases' blue, what goes in the To fix orange; a side
+    /// with none in grey.
+    private var smallBody: some View {
+        let week = schedule.thisWeek(upcoming.items)
+        return SquareTile {
+            // Under the title, not beside it: half the Home's width has no room for both on a line.
+            VStack(alignment: .leading, spacing: 2) {
+                TileLabel(title: "Upcoming", systemImage: "calendar", color: Palette.releases)
+                Text("This week")
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.tertiaryText)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            HStack(alignment: .top, spacing: 20) {
+                WeekCount(count: week.coming, label: "coming", color: Palette.releases)
+                WeekCount(count: week.going, label: "going", color: Palette.toFix)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens what's coming and going")
+    }
+
+    private var largeBody: some View {
         Tile {
             HStack {
                 TileLabel(title: "Upcoming", systemImage: "calendar", color: Palette.releases)

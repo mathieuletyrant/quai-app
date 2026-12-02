@@ -6475,6 +6475,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "small": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [

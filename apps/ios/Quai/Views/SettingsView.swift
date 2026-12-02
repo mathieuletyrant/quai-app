@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The Settings tab: this iPhone's Live Activities (its flows), its notifications (Alerts, To fix,
-/// Upcoming; Alerts also holds the home's), what else is set on this iPhone (Home tiles, requester),
+/// Upcoming; Alerts also holds the home's), what else is set on this iPhone (requester),
 /// the posters, the connection, disconnecting.
 struct SettingsView: View {
     @Environment(Connection.self) private var connection
@@ -115,15 +115,9 @@ struct SettingsView: View {
                         }
                     }
 
-                    GroupedSection(header: "On this iPhone") {
-                        NavigationLink {
-                            HomeTilesView()
-                        } label: {
-                            ListRow(title: "Home tiles", systemImage: "square.grid.2x2.fill", iconColor: Palette.accent, chevron: true)
-                        }
-                        .buttonStyle(.plain)
-                        // Who requests in Seerr: nothing to choose without Seerr.
-                        if connection.reaches(.seerr) {
+                    // Who requests in Seerr: nothing to choose without Seerr. The Home is arranged on the Home.
+                    if connection.reaches(.seerr) {
+                        GroupedSection(header: "On this iPhone") {
                             NavigationLink {
                                 RequesterSettingsView()
                             } label: {

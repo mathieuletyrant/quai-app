@@ -130,9 +130,11 @@ export const ShownActivities = Schema.Struct({
  * doesn't know one skips it, and a tile missing from `order` goes last.
  */
 export const HomeTiles = Schema.Struct({
-  /** Top to bottom; Recently added and Wanted share a row, placed where the first of them is. */
+  /** Top to bottom: two small tiles in a row share it, a small one before a large one stays alone on its half. */
   order: Schema.Array(Schema.String),
-  hidden: Schema.Array(Schema.String)
+  hidden: Schema.Array(Schema.String),
+  /** The tiles shown small, half the width; the others large. Absent: Recently added and Wanted small. */
+  small: Schema.optionalKey(Schema.Array(Schema.String))
 }).annotate({ identifier: "HomeTiles" })
 export type HomeTiles = typeof HomeTiles.Type
 

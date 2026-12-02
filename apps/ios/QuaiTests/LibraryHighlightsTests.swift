@@ -10,7 +10,7 @@ struct LibraryHighlightsTests {
     /// 2026-11-24 12:00 UTC.
     private let now = Date(timeIntervalSince1970: 1_795_521_600)
 
-    @Test func keepsTheThreeLatestAndCountsTheWeek() throws {
+    @Test func keepsTheFourLatestAndCountsTheWeek() throws {
         let library = try items(#"""
         [{"id":"movie:1","kind":"movie","title":"Old","status":"available","addedAt":1790000000,"sizeBytes":1},
          {"id":"movie:2","kind":"movie","title":"Dune","status":"wanted","addedAt":1795500000,"sizeBytes":0},
@@ -19,10 +19,12 @@ struct LibraryHighlightsTests {
          {"id":"movie:5","kind":"movie","title":"No date","status":"wanted","sizeBytes":0}]
         """#)
         let highlights = LibraryHighlights(library, now: now)
-        #expect(highlights.latest.map(\.id) == ["movie:2", "series:3", "movie:4"])
+        #expect(highlights.latest.map(\.id) == ["movie:2", "series:3", "movie:4", "movie:1"])
         #expect(highlights.addedThisWeek == 3)
         #expect(highlights.recentCaption == "3 this week")
         #expect(highlights.wanted == 2)
+        // The large Wanted tile's titles, as the library lists them.
+        #expect(highlights.wantedItems.map(\.id) == ["movie:2", "movie:5"])
     }
 
     @Test func saysWhatTheLatestIsWhenNothingCameThisWeek() throws {
