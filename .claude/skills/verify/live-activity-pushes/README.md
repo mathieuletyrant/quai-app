@@ -84,9 +84,9 @@ Not covered: several iPhones or keys, swiped-away activities, `Notifier.sendTo` 
 buttons), a start Apple refused, channels closed by `Channels.sweep`, timeouts and retries of `apns.send`, Quai Home disconnecting mid-push, and the
 iPhone's own play/pause shown at once (`PendingPlayback`).
 
-**Sync commit: `4b199b0`.** The verification describes the files above as they are at this
+**Sync commit: `61295f9`.** The verification describes the files above as they are at this
 commit. Before trusting a pass, run
-`git diff 4b199b0 -- packages/domain/src/flows/Activities.ts packages/domain/src/push/Notifier.ts packages/domain/src/integrations/Hub.ts packages/domain/src/flows/Targeting.ts packages/domain/src/flows/Engine.ts`.
+`git diff 61295f9 -- packages/domain/src/flows/Activities.ts packages/domain/src/push/Notifier.ts packages/domain/src/integrations/Hub.ts packages/domain/src/flows/Targeting.ts packages/domain/src/flows/Engine.ts`.
 If one of those diffs touches what the table maps, update the model, then move this commit
 forward only after checking the model describes the code at the new commit.
 
