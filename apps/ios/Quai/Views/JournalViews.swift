@@ -187,7 +187,8 @@ struct JournalIcon: View {
 struct JournalMetadata: View {
     let metadata: [Components.Schemas.JournalMetadatum]
 
-    /// The labels' column: "Indexer", "Release", "Quality" fit, the values line up after it.
+    /// The labels' column: "Indexer", "Release", "Quality" fit, the values line up after it. A longer label
+    /// widens its own row rather than wrapping in the column.
     private static let labelWidth: CGFloat = 60
 
     var body: some View {
@@ -197,7 +198,8 @@ struct JournalMetadata: View {
                     Text(item.label)
                         .font(QuaiFont.caption)
                         .foregroundStyle(Palette.tertiaryText)
-                        .frame(width: Self.labelWidth, alignment: .leading)
+                        .fixedSize()
+                        .frame(minWidth: Self.labelWidth, alignment: .leading)
                     Text(item.value)
                         .font(QuaiFont.caption)
                         .foregroundStyle(Palette.secondaryText)
