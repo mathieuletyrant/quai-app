@@ -174,7 +174,7 @@ struct TrackersTile: View {
 
     /// How a ratio moved over the tile's week: up in the accent, down in grey; none when it didn't
     /// move, or isn't read.
-    static func trend(_ tracker: TrackerRatio) -> RatioTrend? {
+    nonisolated static func trend(_ tracker: TrackerRatio) -> RatioTrend? {
         guard tracker.notRead == nil, let change = tracker.change(over: period), !change.amount.isEmpty else { return nil }
         return change.isUp
             ? RatioTrend(systemImage: "arrow.up", color: Palette.accent, label: "up \(change.amount) this week")
