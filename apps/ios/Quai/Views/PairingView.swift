@@ -32,8 +32,8 @@ struct PairingView: View {
                 NoQuaiHome()
 
                 VStack(alignment: .leading, spacing: 12) {
-                    FormField(label: "Or type the server address") {
-                        TextField("Server address", text: $address, prompt: Text(verbatim: "http://192.168.1.10:8787"))
+                    FormField(label: "Or type the Quai Cloud address") {
+                        TextField("Quai Cloud address", text: $address, prompt: Text(verbatim: "https://cloud.quai.stream"))
                             .keyboardType(.URL)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
@@ -44,7 +44,7 @@ struct PairingView: View {
                             .autocorrectionDisabled()
                             .font(.body.monospaced())
                     }
-                    Text("The code comes from Quai Home's console, not from Jellyfin's Quick Connect.")
+                    Text("The address is Quai Cloud's, not Quai Home's: https://cloud.quai.stream with ours. The code is the one under the QR code in Quai Home's console, not Jellyfin's Quick Connect.")
                         .font(QuaiFont.caption)
                         .foregroundStyle(Palette.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
