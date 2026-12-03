@@ -210,6 +210,7 @@ Every service can be set in the console's **Services** page instead of the envir
 
 ## Troubleshooting
 
+- **The app asks for a code, and Jellyfin's Quick Connect code doesn't work**: the app never connects to Jellyfin or another service directly; it pairs with Quai Home. Install Quai Home first (Setup 1 or 2), add Jellyfin and your other services in its console's Services page, then open **iPhones → Pair an iPhone** in the console: its QR code pairs the iPhone (or type its code in the app, with the Quai Cloud address: `https://cloud.quai.stream` for the hosted one, never Quai Home's).
 - **No Live Activity shows up**: check iPhone Settings → Quai → Live Activities, that the flow is on in the app (Settings → Flows → the flow → Edit flow), and that Quai Cloud shows a green dot at the foot of the console's sidebar. Then use the flow's Test on this iPhone. With a self-hosted Cloud, check that the Apple push key reads "Ready" in Settings.
 - **The app doesn't connect away from home**: with the hosted Cloud, check that Quai Home is linked (a green dot by Quai Cloud, at the foot of the console's sidebar). With your own Cloud, set `QUAI_CLOUD_PUBLIC_URL` (and `QUAI_CLOUD_PUBLIC_HEADERS`) and pair the iPhone again.
 - **A service isn't connected**: check its address (as Quai Home reaches it, inside Docker) and its API key under Services. A service marked "Env" is set in Quai Home's environment, which wins over the page.

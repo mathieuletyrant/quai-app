@@ -16,6 +16,15 @@ private let previewURL = ProcessInfo.processInfo.environment["QUAI_PREVIEW_URL"]
 @MainActor
 @Suite(.serialized, .enabled(if: previewURL != nil, "needs the preview server"))
 struct AppScreenshots {
+    /// The first screen of an iPhone not paired yet: it says the app needs a Quai Home, and where to get one.
+    @Test func pairing() async throws {
+        let connection = Connection()
+        connection.disconnect()
+        let window = try Self.show(PairingView(link: .constant(nil)).preferredColorScheme(.dark), connection)
+        try await Self.settle()
+        Self.screenshot(window, "00-pairing")
+    }
+
     @Test func homeLoading() async throws {
         let connection = try await Self.pairedConnection()
         // Long enough for the Home to show its skeleton before any read answers.
