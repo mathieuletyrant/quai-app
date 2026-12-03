@@ -41,15 +41,87 @@ interface Parts {
   readonly second: number
 }
 
-const partsOf = (ms: number, zone: string): Parts => {
+/** How far ahead of UTC the zone is at that instant, in milliseconds, as the runtime says: exact, a few microseconds. */
+const formattedOffset = (ms: number, zone: string): number => {
   const parts = Object.fromEntries(formatter(zone).formatToParts(new Date(ms)).map((part) => [part.type, part.value]))
+  const wall = Date.UTC(
+    Number(parts["year"]),
+    Number(parts["month"]) - 1,
+    Number(parts["day"]),
+    Number(parts["hour"]),
+    Number(parts["minute"]),
+    Number(parts["second"])
+  )
+  return wall - Math.floor(ms / 1000) * 1000
+}
+
+const dayMs = 24 * 3600_000
+
+/**
+ * The instants a zone's offsets are remembered for. Between 1970 and 2100 no zone changes its
+ * offset twice in a UTC day (scanned half an hour at a time on the 418 zones of Node 22's ICU), so
+ * the offsets at a day's two midnights and the instant of the one change between them say it all:
+ * `test/home/day.test.ts` holds the answers to the runtime's own. Local mean times before 1970 and
+ * anything later go to the runtime each time.
+ */
+const rememberedFrom = Date.UTC(1970, 0, 1)
+const rememberedUntil = Date.UTC(2100, 0, 1)
+/** A zone forgets its days past this many: 50 years of them. */
+const maxRememberedDays = 18_250
+
+/** What is remembered of a zone: its offset at each UTC midnight asked for, and when it changes in a day it does. */
+interface ZoneOffsets {
+  readonly atMidnight: Map<number, number>
+  readonly changesAt: Map<number, number>
+}
+const zones = new Map<string, ZoneOffsets>()
+
+const midnightOffset = (known: ZoneOffsets, zone: string, day: number): number => {
+  let offset = known.atMidnight.get(day)
+  if (offset === undefined) {
+    offset = formattedOffset(day * dayMs, zone)
+    if (known.atMidnight.size >= maxRememberedDays) known.atMidnight.clear()
+    known.atMidnight.set(day, offset)
+  }
+  return offset
+}
+
+/** The instant the zone leaves `before` in that day, to the second. */
+const changeIn = (known: ZoneOffsets, zone: string, day: number, before: number): number => {
+  const remembered = known.changesAt.get(day)
+  if (remembered !== undefined) return remembered
+  let still = day * dayMs
+  let changed = still + dayMs
+  while (changed - still > 1000) {
+    const middle = Math.floor((still + changed) / 2000) * 1000
+    if (formattedOffset(middle, zone) === before) still = middle
+    else changed = middle
+  }
+  known.changesAt.set(day, changed)
+  return changed
+}
+
+/** How far ahead of UTC the zone is at that instant, in milliseconds. */
+const offsetAt = (ms: number, zone: string): number => {
+  if (!(ms >= rememberedFrom && ms < rememberedUntil)) return formattedOffset(ms, zone)
+  const known = zones.get(zone) ?? { atMidnight: new Map(), changesAt: new Map() }
+  const day = Math.floor(ms / dayMs)
+  const before = midnightOffset(known, zone, day)
+  const after = midnightOffset(known, zone, day + 1)
+  // Kept once the runtime answered: a zone it doesn't know threw above.
+  zones.set(zone, known)
+  return before === after || ms < changeIn(known, zone, day, before) ? before : after
+}
+
+const partsOf = (ms: number, zone: string): Parts => {
+  const local = new Date(Math.floor(ms / 1000) * 1000 + offsetAt(ms, zone))
   return {
-    year: Number(parts["year"]),
-    month: Number(parts["month"]),
-    day: Number(parts["day"]),
-    hour: Number(parts["hour"]),
-    minute: Number(parts["minute"]),
-    second: Number(parts["second"])
+    year: local.getUTCFullYear(),
+    month: local.getUTCMonth() + 1,
+    day: local.getUTCDate(),
+    hour: local.getUTCHours(),
+    minute: local.getUTCMinutes(),
+    second: local.getUTCSeconds()
   }
 }
 
@@ -67,20 +139,19 @@ export const minuteOfDay = (ms: number, zone: string): number => {
   return parts.hour * 60 + parts.minute
 }
 
-/** How far ahead of UTC the zone is at that instant, in milliseconds. */
-const offsetAt = (ms: number, zone: string) => {
-  const parts = partsOf(ms, zone)
-  return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second) -
-    Math.floor(ms / 1000) * 1000
-}
-
-/** The instant a local time ("18:00") of a day happens; a time a DST jump skips comes an hour later. */
+/**
+ * The instant a local time ("18:00") of a day happens. A time a DST jump skips comes as much later
+ * (02:30 is 03:30; a midnight skipped, as in Chile, is 01:00), a time that comes twice is its first.
+ */
 export const instantOf = (day: string, time: string, zone: string): number => {
   const [year, month, dayOfMonth] = day.split("-").map(Number) as [number, number, number]
   const [hh, mm] = time.split(":").map(Number) as [number, number]
   const wall = Date.UTC(year, month - 1, dayOfMonth, hh, mm)
-  const first = wall - offsetAt(wall, zone)
-  return wall - offsetAt(first, zone)
+  // No zone is a day from UTC nor changes twice in two: the offset in force is one of these.
+  const before = offsetAt(wall - dayMs, zone)
+  const after = offsetAt(wall + dayMs, zone)
+  const onlyAfter = offsetAt(wall - after, zone) === after && offsetAt(wall - before, zone) !== before
+  return wall - (onlyAfter ? after : before)
 }
 
 /** The next day: "2026-11-21". */
