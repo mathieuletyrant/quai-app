@@ -122,7 +122,7 @@ if (phone && !reduceMotion) {
 const appLayer = phone?.querySelector("[data-app-layer]");
 const appScreens = ["home", "upcoming", "library"];
 const appLabels = {
-  home: "The Quai app's Home: what to fix, what's coming and going, the titles recently added, how many are wanted, the disk",
+  home: "The Quai app's Home: what to fix, the requests and alerts, what's coming and going this week, the disk, every service answering, each tracker's ratio, how many titles are wanted",
   upcoming: "Upcoming in the Quai app: the releases on their way, what Reclaimerr and Cleanuparr will delete, and the space that comes back",
   library: "The Quai app's Library: posters of movies and series, one downloading, two wanted",
 };
