@@ -3,11 +3,11 @@ import { dayOf, dayRange, instantOf, nextDay } from "../home/Day.ts"
 import type { Read } from "../home/HomeReads.ts"
 import { epochSeconds, posterOf, QueuePage, type QueueRecord } from "../integrations/arr.ts"
 import {
+  homeReleaseDays,
   RadarrCalendar,
   type RadarrCalendarMovie,
   radarrCalendarPath,
-  radarrCalendarQueuePath,
-  releasedOn
+  radarrCalendarQueuePath
 } from "../integrations/radarr.ts"
 import {
   episodeCode,
@@ -97,13 +97,20 @@ export const dayInputs = (read: { readonly [K in keyof DayReads]?: DayValue<K> |
   radarrQueue: read.radarrQueue?.records
 })
 
-const queued = (
+/** Where each queued title stands, by the id the queue's rows carry for it: downloading as soon as one row is. */
+const queuedStatuses = (
   queue: ReadonlyArray<QueueRecord> | undefined,
-  matches: (record: QueueRecord) => boolean
-): DayRelease["status"] | null => {
-  const rows = (queue ?? []).filter(matches)
-  if (rows.length === 0) return null
-  return rows.some((record) => record.status === "downloading") ? "downloading" : "grabbed"
+  idOf: (record: QueueRecord) => number | null | undefined
+): ReadonlyMap<number, DayRelease["status"]> => {
+  const statuses = new Map<number, DayRelease["status"]>()
+  for (const record of queue ?? []) {
+    const id = idOf(record)
+    if (id === undefined || id === null) continue
+    if (record.status === "downloading" || !statuses.has(id)) {
+      statuses.set(id, record.status === "downloading" ? "downloading" : "grabbed")
+    }
+  }
+  return statuses
 }
 
 /** A release and the home's day it's out on. */
@@ -127,12 +134,15 @@ export const rangeReleases = (
   const { end } = dayRange(lastDayOf(firstDay, days), zone)
   const covered: Array<string> = [firstDay]
   for (let index = 1; index < days; index++) covered.push(nextDay(covered[index - 1]!))
+  const coveredDays = new Set(covered)
+  const queuedEpisodes = queuedStatuses(inputs.sonarrQueue, (record) => record.episodeId)
+  const queuedMovies = queuedStatuses(inputs.radarrQueue, (record) => record.movieId)
   const episodes = (inputs.episodes ?? []).flatMap((episode): ReadonlyArray<DatedRelease> => {
     const airs = epochSeconds(episode.airDateUtc)
     if (episode.monitored === false || airs === undefined || airs * 1000 < start || airs * 1000 >= end) return []
     const status = episode.hasFile === true
       ? "available"
-      : queued(inputs.sonarrQueue, (record) => record.episodeId === episode.id) ?? "missing"
+      : queuedEpisodes.get(episode.id) ?? "missing"
     const posterUrl = posterOf(episode.series?.images)
     return [{
       day: dayOf(airs * 1000, zone),
@@ -152,11 +162,13 @@ export const rangeReleases = (
     }]
   })
   const movies = (inputs.movies ?? []).flatMap((movie): ReadonlyArray<DatedRelease> => {
-    const day = movie.monitored === false ? undefined : covered.find((coveredDay) => releasedOn(movie, coveredDay))
+    const day = movie.monitored === false
+      ? undefined
+      : homeReleaseDays(movie).filter((releaseDay) => coveredDays.has(releaseDay)).sort()[0]
     if (day === undefined) return []
     const status = movie.hasFile === true
       ? "available"
-      : queued(inputs.radarrQueue, (record) => record.movieId === movie.id) ?? "missing"
+      : queuedMovies.get(movie.id) ?? "missing"
     const posterUrl = posterOf(movie.images)
     return [{
       day,
