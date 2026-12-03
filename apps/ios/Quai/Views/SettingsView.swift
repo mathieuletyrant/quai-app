@@ -203,7 +203,7 @@ struct SettingsView: View {
                                 .padding(.horizontal, 14)
                                 .padding(.bottom, 12)
                         }
-                        ListRow(title: "Quai Cloud", value: connection.health?.cloudVersion ?? "")
+                        ListRow(title: "Quai Cloud", value: connection.health?.cloudVersion ?? "—")
                         Button {
                             UIPasteboard.general.string = connection.diagnostics()
                             copiedDiagnostics = true
