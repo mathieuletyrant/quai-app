@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.15.2](https://github.com/mathieuletyrant/quai-app/compare/v3.15.1...v3.15.2) (2026-12-03)
+
+
+### 🐛 Fixes
+
+* a local time a DST jump skips comes later west of UTC too; Upcoming twice as fast, the pure rules as properties ([#246](https://github.com/mathieuletyrant/quai-app/issues/246)) ([a1a0a76](https://github.com/mathieuletyrant/quai-app/commit/a1a0a761b96c999a16ed39066dcf67cd41829ca2))
+* **ios:** the pairing screen says the app needs a Quai Home ([#245](https://github.com/mathieuletyrant/quai-app/issues/245)) ([cbe7d11](https://github.com/mathieuletyrant/quai-app/commit/cbe7d112ccf8ef4bf8258ac4ae092ddfc8057dba))
+
 ## [3.15.1](https://github.com/mathieuletyrant/quai-app/compare/v3.15.0...v3.15.1) (2026-12-02)
 
 
