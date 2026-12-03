@@ -34,6 +34,8 @@ export const makeChannelLedger = () => {
   const countOf = (homeId: string) => [...held.values()].filter((channel) => channel.homeId === homeId).length
 
   return {
+    /** How many channels this home holds. */
+    countOf,
     /** Whether this home may open one more channel. */
     mayOpen: (homeId: string) => countOf(homeId) < maxChannelsPerHome,
     opened: (channel: HeldChannel) => void held.set(channel.channelId, channel),

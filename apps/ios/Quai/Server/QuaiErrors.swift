@@ -27,6 +27,9 @@ struct QuaiErrorsMiddleware: ClientMiddleware {
 }
 
 extension ConnectionError {
+    /// What an `UpdateRequired` without words says.
+    static let updateRequiredFallback = "Quai Cloud refuses this home's Quai Home for its version: update Quai Home on your server."
+
     /// Quai's error answers are JSON with their `_tag`, and a `message` when there is something to
     /// say (the service's own words for a refused fix). Anything else is told by its status.
     init(status: Int, body: Data) {
@@ -44,6 +47,7 @@ extension ConnectionError {
         case "Unauthorized": self = .removed
         case "NotFound": self = .gone
         case "HomeOffline": self = .homeOffline
+        case "UpdateRequired": self = .updateRequired(answer?.message ?? Self.updateRequiredFallback)
         case "InvalidPairingCode": self = .invalidCode
         default:
             if let message = answer?.message, !message.isEmpty {

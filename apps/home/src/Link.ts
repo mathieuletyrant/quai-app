@@ -55,6 +55,18 @@ type Outcome =
 
 const unsent = (reason: string) => new ApnsError({ status: null, reason, tokenGone: false })
 
+/** How the link to Quai Cloud has gone lately, for the console: since when it is up, why it went down or was refused. */
+export interface LinkDiagnostics {
+  /** Since when the current connection is welcomed. */
+  readonly linkedSince?: number
+  /** Why the link last went down (or a try failed), and when. */
+  readonly lastDrop?: { readonly reason: string; readonly at: number }
+  /** The Cloud refused this home the last time it tried. */
+  readonly refused?: { readonly reason: string; readonly at: number; readonly retryAt: number }
+  /** Tries since the last Welcome. */
+  readonly attempts: number
+}
+
 /**
  * The one WebSocket to Quai Cloud. Quai Home runs Quai for its home (ADR 3): over the link it only
  * proves the home key, answers the app's requests the Cloud relays, asks the Cloud to send its
@@ -65,6 +77,8 @@ export class Link extends Context.Service<Link, {
   readonly linked: Effect.Effect<boolean>
   /** What the Cloud last said of itself in its Welcome: its push key's settings, its public access. */
   readonly welcome: () => HomeProtocol.Welcome | null
+  /** How the link has gone lately. */
+  readonly diagnostics: () => LinkDiagnostics
   /** Has Quai Cloud send one push to APNs. Fails, as APNs would, when it can't be reached or refuses. */
   readonly push: (request: ApnsRequest) => Effect.Effect<void, ApnsError>
   /** Has Quai Cloud broadcast one Live Activity push on its channel. */
@@ -79,6 +93,7 @@ export class Link extends Context.Service<Link, {
   static readonly unlinked = Layer.succeed(Link, {
     linked: Effect.succeed(false),
     welcome: () => null,
+    diagnostics: () => ({ attempts: 0 }),
     push: () => Effect.fail(unsent(noCloudMessage)),
     broadcast: () => Effect.fail(unsent(noCloudMessage)),
     openChannel: () => Effect.fail(unsent(noCloudMessage)),
@@ -104,6 +119,7 @@ export class Link extends Context.Service<Link, {
       let refusedFor: string | null = null
       /** Since when the link is down, and whether the journal said so. */
       let downSince: number | null = null
+      let diagnostics: LinkDiagnostics = { attempts: 0 }
       let saidUnreachable = false
       /** The pushes waiting for the Cloud's answer, on the current connection. */
       const pushes = new Map<string, Deferred.Deferred<HomeProtocol.PushResponse, ApnsError>>()
@@ -153,6 +169,12 @@ export class Link extends Context.Service<Link, {
             yield* Effect.logInfo(`linked as home ${key.homeId}`)
             welcome = message
             refusedFor = null
+            const { lastDrop } = diagnostics
+            diagnostics = {
+              linkedSince: yield* Clock.currentTimeMillis,
+              attempts: 0,
+              ...(lastDrop === undefined ? {} : { lastDrop })
+            }
             yield* reachable
             yield* Ref.set(failures, 0)
             yield* Ref.set(linked, true)
@@ -299,19 +321,41 @@ export class Link extends Context.Service<Link, {
         })
       })
 
+      /** What this try ended with, for the console. */
+      const tried = (outcome: Outcome, seconds: number) =>
+        Effect.map(Clock.currentTimeMillis, (at) => {
+          const attempts = diagnostics.attempts + 1
+          const { lastDrop, refused } = diagnostics
+          diagnostics = outcome._tag === "Refused"
+            ? {
+              attempts,
+              refused: { reason: outcome.reason, at, retryAt: at + seconds * 1000 },
+              ...(lastDrop === undefined ? {} : { lastDrop })
+            }
+            : {
+              attempts,
+              lastDrop: { reason: outcome.reason, at },
+              // A drop after a refusal says nothing new of it: it stands until a Welcome.
+              ...(refused === undefined ? {} : { refused })
+            }
+        })
+
       const loop = Effect.gen(function*() {
         while (true) {
           const outcome: Outcome = yield* connection
           yield* unreachable
           if (outcome._tag === "Refused") {
             const seconds = Math.max(1, outcome.retryAfterSeconds)
+            yield* tried(outcome, seconds)
             yield* Effect.logWarning(`the cloud refused this home: ${outcome.reason}. Trying again in ${seconds} s`)
             yield* refused(outcome.reason)
             yield* Ref.set(failures, 0)
             yield* Effect.sleep(`${seconds} seconds`)
           } else {
             yield* Effect.logInfo(`link to the cloud down: ${outcome.reason}`)
-            yield* Effect.sleep(reconnectDelayMs(yield* Ref.getAndUpdate(failures, (count) => count + 1)))
+            const delayMs = reconnectDelayMs(yield* Ref.getAndUpdate(failures, (count) => count + 1))
+            yield* tried(outcome, delayMs / 1000)
+            yield* Effect.sleep(delayMs)
           }
         }
       })
@@ -346,6 +390,7 @@ export class Link extends Context.Service<Link, {
       return {
         linked: Ref.get(linked),
         welcome: () => welcome,
+        diagnostics: () => diagnostics,
         answerApp: (handler) => Ref.set(appHandler, handler),
         push: (request) =>
           Effect.asVoid(

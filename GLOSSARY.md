@@ -21,8 +21,9 @@ _Avoid_: "home" alone for the server, the agent, the bridge
 **Quai Cloud** (`apps/cloud`). The server the app talks to. It is each home's public address and
 its push sender, nothing more: it relays the app's requests (the app relay) and sends the pushes
 Quai Home asks for (push requests) with the APNs key. It serves no interface, calls no service and
-keeps nothing: no database, nothing on disk. One Quai Cloud serves many homes. It refuses a Quai
-Home from before ADR 3 (protocol 12 and under), which doesn't run Quai itself.
+keeps nothing: no database, nothing on disk (in memory, the homes linked and those it refused
+lately). One Quai Cloud serves many homes. It refuses a Quai Home from before ADR 3 (protocol 12
+and under), which doesn't run Quai itself, once it proved its key: its app is told to update it.
 _Avoid_: the backend, the server (when it could be Quai Home)
 
 **Home documents** (`HomeStore`). What Quai keeps for a home (iPhones, flows, running activities,
@@ -105,6 +106,27 @@ _Avoid_: subscription, poller
 **Offline** (`HomeOffline`, 503). Quai Home and Quai Cloud aren't linked (no `QUAI_CLOUD_URL`, the
 Cloud down, or the link dropped during the request). Nothing can be read: the whole answer fails,
 it is never a partial one. The console says "Quai Cloud isn't reachable".
+
+**Update required** (`UpdateRequired`, 503). Quai Cloud refused the home's Quai Home at its
+handshake for its protocol: one of the two is too old for the other (`outdated`: `quaiHome` or
+`quaiCloud`). The app is told which to update, in words, instead of *offline*, while the Cloud
+remembers the refusal (`Refusals`: in memory, a day after the last try, forgotten at the next
+Welcome). An app from before it shows the message all the same.
+_Avoid_: outdated home, incompatible
+
+**Update available** (`HomeUpdate`, `homeUpdate`). A newer Quai Home is out: the Quai Cloud that
+last welcomed it is on a newer release (they are released together). The console says so above
+every page, the app in Settings → About. A build that isn't a release (`dev`) never has one.
+_Avoid_: new version, upgrade
+
+**Link diagnostics** (`LinkDiagnostics`, `CloudLink`). How Quai Home's link to Quai Cloud has gone
+lately: since when it is up, why it last dropped, why the Cloud refused it and when it tries again,
+the tries since the last Welcome. Shown in the console's Settings → This home, with **Copy
+diagnostics**, the report to paste in a bug report (the app has its own, in Settings → About).
+
+**Cloud status** (`GET /status`, `QUAI_STATUS_TOKEN`). What a Quai Cloud tells whoever runs it, with
+its token: the Quai Homes linked (id, version, protocol, since when) and those refused lately.
+Only what it holds in memory; without the token, no such page.
 
 **Unavailable** (`unavailable: [...]`, a 200). Quai Home is linked, reaches the service, but the
 service didn't answer as expected this time (timeout, refused call, non-2xx, unreadable body). The

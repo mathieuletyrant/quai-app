@@ -57,11 +57,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -116,11 +123,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -175,11 +189,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -234,11 +255,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -313,11 +341,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -369,11 +404,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -423,11 +465,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -502,11 +551,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -571,11 +627,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -627,11 +690,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -692,11 +762,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -748,11 +825,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -804,11 +888,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -858,11 +949,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -956,11 +1054,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -1061,11 +1166,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -1147,11 +1259,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -1245,11 +1364,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -1333,11 +1459,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -1421,11 +1554,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -1519,11 +1659,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -1617,11 +1764,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -1705,11 +1859,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -1793,11 +1954,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -1888,11 +2056,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -1976,11 +2151,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -2042,11 +2224,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -2116,11 +2305,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -2204,11 +2400,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -2282,11 +2485,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -2338,11 +2548,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -2403,11 +2620,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -2488,11 +2712,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -2544,11 +2775,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -2576,11 +2814,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -2633,11 +2878,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -2677,11 +2929,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -2780,11 +3039,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -2839,11 +3105,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -2898,11 +3171,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -2973,11 +3253,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -3059,11 +3346,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -3134,11 +3428,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -3202,11 +3503,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -3377,11 +3685,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -3433,11 +3748,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -3489,11 +3811,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -3543,11 +3872,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -3631,11 +3967,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -3687,11 +4030,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -3752,11 +4102,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -3830,11 +4187,18 @@
             }
           },
           "503": {
-            "description": "HomeOffline",
+            "description": "HomeOffline | UpdateRequired",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HomeOfflineEncoded"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
                 }
               }
             }
@@ -3845,6 +4209,33 @@
   },
   "components": {
     "schemas": {
+      "UpdateRequiredEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": {
+            "type": "string",
+            "enum": [
+              "UpdateRequired"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "outdated": {
+            "type": "string",
+            "enum": [
+              "quaiHome",
+              "quaiCloud"
+            ]
+          }
+        },
+        "required": [
+          "_tag",
+          "message",
+          "outdated"
+        ],
+        "additionalProperties": false
+      },
       "HomeOfflineEncoded": {
         "type": "object",
         "properties": {
@@ -6668,12 +7059,30 @@
           },
           "uptimeSeconds": {
             "type": "number"
+          },
+          "cloudVersion": {
+            "type": "string"
+          },
+          "update": {
+            "$ref": "#/components/schemas/HomeUpdate"
           }
         },
         "required": [
           "status",
           "version",
           "uptimeSeconds"
+        ],
+        "additionalProperties": false
+      },
+      "HomeUpdate": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
         ],
         "additionalProperties": false
       }

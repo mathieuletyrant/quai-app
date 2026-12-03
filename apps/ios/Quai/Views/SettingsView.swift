@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The Settings tab: this iPhone's Live Activities (its flows), its notifications (Alerts, To fix,
 /// Upcoming; Alerts also holds the home's), what else is set on this iPhone (requester),
@@ -7,6 +8,8 @@ struct SettingsView: View {
     @Environment(Connection.self) private var connection
     @Environment(\.openURL) private var openURL
     @State private var confirmDisconnect = false
+    /// The diagnostics were just copied: the button says so for a moment.
+    @State private var copiedDiagnostics = false
     /// The bytes of the posters kept on this iPhone; nil until read.
     @State private var postersBytes: Int?
 
@@ -37,6 +40,14 @@ struct SettingsView: View {
     static func state(of flow: Components.Schemas.IphoneFlow) -> String {
         guard flow.subject == .playback, let devices = flow.filter.devices, !devices.isEmpty else { return "" }
         return devices.count == 1 ? "1 device" : "\(devices.count) devices"
+    }
+
+    /// "3.15.2", or nothing until Quai Home answered.
+    private var homeVersion: String { connection.health?.version ?? "" }
+
+    /// "3.16.0 is out" when a newer Quai Home is.
+    static func updateLabel(_ update: Components.Schemas.HomeUpdate?) -> String? {
+        update.map { "\($0.version) is out" }
     }
 
     /// "2 of 3", "None"; nil until the preferences are read: the row then shows no value rather
@@ -174,6 +185,45 @@ struct SettingsView: View {
                         ListRow(title: "Push server", value: Connection.apnsEnvironment == .development ? "Development (Xcode)" : "Production")
                     }
 
+                    GroupedSection(header: "About") {
+                        ListRow(title: "Quai app", value: Diagnostics.appVersion(.main))
+                        ListRow(title: "Quai Home") {
+                            if let update = Self.updateLabel(connection.health?.update) {
+                                Text(update).foregroundStyle(Palette.toFix)
+                            } else {
+                                Text(homeVersion)
+                            }
+                        }
+                        if connection.health?.update != nil {
+                            Text("A newer Quai Home is out. Update it where you installed it: your server's app store, or its new image. This iPhone stays paired.")
+                                .font(QuaiFont.caption)
+                                .foregroundStyle(Palette.secondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 14)
+                                .padding(.bottom, 12)
+                        }
+                        ListRow(title: "Quai Cloud", value: connection.health?.cloudVersion ?? "")
+                        Button {
+                            UIPasteboard.general.string = connection.diagnostics()
+                            copiedDiagnostics = true
+                            Task {
+                                try? await Task.sleep(for: .seconds(2))
+                                copiedDiagnostics = false
+                            }
+                        } label: {
+                            HStack {
+                                Text(copiedDiagnostics ? "Copied" : "Copy diagnostics").font(QuaiFont.body).foregroundStyle(Palette.accent)
+                                Spacer()
+                            }
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 48)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("copy-diagnostics")
+                    }
+
                     GroupedSection {
                         Button { confirmDisconnect = true } label: {
                             HStack {
@@ -196,6 +246,7 @@ struct SettingsView: View {
             .task { try? await connection.loadAlertSettings() }
             .task { try? await connection.loadFixSettings() }
             .task { postersBytes = await Posters.shared.keptBytes() }
+            .task { await connection.loadHealth() }
             // Again on coming back from a flow, to say what it changed there.
             .onAppear { Task { await connection.loadPreferences() } }
         }

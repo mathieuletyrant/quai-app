@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { cloudStateOf, needsSettings, versionLabel } from "./shell.ts"
+import { cloudStateOf, homeStateOf, needsSettings, versionLabel } from "./shell.ts"
 
 const hosted = { configured: true, linked: true, url: "https://cloud.quai.stream", version: "2.5.0" }
 const own = { configured: true, linked: true, url: "http://cloud.lan:8787", version: "2.5.0" }
 
 describe("the Settings page", () => {
-  it("is for a Cloud of one's own, or none set yet; Quai's hosted Cloud has nothing to set", () => {
+  it("shows the Cloud's settings for a Cloud of one's own, or none set yet; Quai's hosted Cloud has nothing to set", () => {
     expect(needsSettings(own)).toBe(true)
     expect(needsSettings({ configured: false, linked: false })).toBe(true)
     expect(needsSettings(hosted)).toBe(false)
@@ -36,5 +36,17 @@ describe("Quai Cloud in the sidebar", () => {
   it("writes a release's version with a v, anything else as is", () => {
     expect(versionLabel("2.5.0")).toBe("v2.5.0")
     expect(versionLabel("dev")).toBe("dev")
+  })
+})
+
+describe("Quai Home in the sidebar", () => {
+  const overview = { homeId: "a".repeat(32), version: "3.15.2", protocol: 15, cloud: hosted }
+
+  it("says its version, and the newer one when one is out", () => {
+    expect(homeStateOf(overview)).toEqual({ tone: "ok", text: "v3.15.2" })
+    expect(homeStateOf({ ...overview, update: { version: "3.16.0" } })).toEqual({
+      tone: "warn",
+      text: "v3.15.2 → v3.16.0"
+    })
   })
 })

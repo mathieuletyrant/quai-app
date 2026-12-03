@@ -7,6 +7,7 @@ import { HomeLinks, HomeRoute } from "./home/HomeLinks.ts"
 import { Homes, HomesRoute } from "./home/Homes.ts"
 import { PublicAccessLive } from "./PublicAccess.ts"
 import { ApnsLive } from "./push/ApnsClient.ts"
+import { StatusRoute } from "./Status.ts"
 
 // All configuration comes from environment variables. Nothing about a home is kept or computed
 // here: Quai Home runs Quai, the Cloud relays the app to it and sends its pushes.
@@ -25,8 +26,9 @@ const Shared = HomeLinks.layer.pipe(
   Layer.provideMerge(Layer.mergeAll(ApnsLive, PublicAccessLive, ServerInfo.layer))
 )
 
-// Quai Home's WebSocket, and every other request relayed to the home it is for.
-HttpRouter.serve(Layer.mergeAll(HomeRoute, HomesRoute)).pipe(
+// Quai Home's WebSocket, the Cloud's status (with QUAI_STATUS_TOKEN), and every other request
+// relayed to the home it is for.
+HttpRouter.serve(Layer.mergeAll(HomeRoute, StatusRoute, HomesRoute)).pipe(
   Layer.provide(Homes.layer),
   Layer.provide(Shared),
   Layer.provide(HttpLive),

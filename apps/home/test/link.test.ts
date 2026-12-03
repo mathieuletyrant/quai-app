@@ -434,6 +434,44 @@ describe("link", () => {
       })
     ))
 
+  it.effect("keeps for the console why the Cloud refused it and when it tries again, until a Welcome", () =>
+    withLink(({ connections }) =>
+      Effect.gen(function*() {
+        const link = yield* Link
+        expect(link.diagnostics()).toEqual({ attempts: 0 })
+        yield* TestClock.adjust("10 seconds")
+        const first = yield* Queue.take(connections)
+        yield* cloud(first, { _tag: "Refused", reason: "too old", retryAfterSeconds: 3600 })
+        yield* settle
+        expect(link.diagnostics()).toEqual({
+          attempts: 1,
+          refused: { reason: "too old", at: 10_000, retryAt: 3_610_000 }
+        })
+
+        yield* TestClock.adjust("3600 seconds")
+        const second = yield* Queue.take(connections)
+        yield* Queue.offer(second.incoming, close)
+        yield* settle
+        // The drop says why this try ended; the refusal stands until a Welcome.
+        expect(link.diagnostics()).toMatchObject({
+          attempts: 2,
+          lastDrop: { at: 3_610_000 },
+          refused: { reason: "too old" }
+        })
+
+        yield* TestClock.adjust("1 second")
+        const third = yield* Queue.take(connections)
+        yield* cloud(third, welcomeOf((yield* HomeKey).homeId))
+        yield* settle
+        expect(link.diagnostics()).toEqual({
+          attempts: 0,
+          linkedSince: 3_611_000,
+          lastDrop: link.diagnostics().lastDrop
+        })
+        expect(link.diagnostics().refused).toBeUndefined()
+      })
+    ))
+
   it.effect("tells the Cloud nothing of its services: one set from the console stays at home", () =>
     withLink(({ connections }) =>
       Effect.gen(function*() {

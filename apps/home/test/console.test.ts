@@ -11,7 +11,7 @@ import { CloudSeen } from "../src/CloudSeen.ts"
 import { ConsoleAuth, sessionMs, sessionToken, validToken } from "../src/ConsoleAuth.ts"
 import { ConsoleRelayLive, HomeApiLive, OpenApiLive, openApiPath } from "../src/ConsoleServer.ts"
 import { HomeKey } from "../src/HomeKey.ts"
-import { Link } from "../src/Link.ts"
+import { Link, type LinkDiagnostics } from "../src/Link.ts"
 import { LocalHome, startingMessage } from "../src/LocalHome.ts"
 import { ServiceAuth } from "../src/ServiceAuth.ts"
 import { verdict } from "../src/ServiceCheck.ts"
@@ -44,6 +44,8 @@ const consoleServer = (options: {
   readonly domain?: (request: ConsoleRequest) => { status: number; body: string }
   /** What Quai Cloud said when it welcomed this home; without it, the link is down. */
   readonly welcomed?: HomeProtocol.Welcome
+  /** How the link has gone lately; without it, never tried. */
+  readonly diagnostics?: LinkDiagnostics
   /** What Prowlarr answers its indexers; without it, Prowlarr doesn't answer. */
   readonly indexers?: unknown
   /** How the trackers' sites answer; without it, they can't be reached. */
@@ -80,6 +82,7 @@ const consoleServer = (options: {
     Layer.succeed(Link, {
       linked: Effect.succeed(options.welcomed !== undefined),
       welcome: () => options.welcomed ?? null,
+      diagnostics: () => options.diagnostics ?? { attempts: 0 },
       push: () => Effect.die(new Error("not in this test")),
       broadcast: () => Effect.die(new Error("not in this test")),
       openChannel: () => Effect.die(new Error("not in this test")),
@@ -249,16 +252,44 @@ describe("where the home stands", () => {
     return Effect.gen(function*() {
       const cookie = yield* signIn("pw")
       const overview = yield* request("GET", "/home-api/home", { cookie })
-      expect(overview.json.cloud).toEqual({ configured: true, linked: false, url: "http://cloud" })
+      expect(overview.json.cloud).toEqual({ configured: true, linked: false, url: "http://cloud", attempts: 0 })
+      // A build that isn't a release ("dev") is told of no update.
+      expect(overview.json).toMatchObject({ version: "dev", protocol: HomeProtocol.protocolVersion })
+      expect(overview.json).not.toHaveProperty("update")
+    }).pipe(Effect.provide(layer))
+  })
+
+  it.effect("says why the Cloud refused this home, when it tries again, and the last drop", () => {
+    const diagnostics: LinkDiagnostics = {
+      attempts: 3,
+      lastDrop: { reason: "connection refused", at: 1_000 },
+      refused: { reason: "this Cloud speaks protocols 13 to 15, this Quai Home 16", at: 2_000, retryAt: 3_602_000 }
+    }
+    const { layer } = consoleServer({ password: "pw", diagnostics })
+    return Effect.gen(function*() {
+      const cookie = yield* signIn("pw")
+      const overview = yield* request("GET", "/home-api/home", { cookie })
+      expect(overview.json.cloud).toEqual({ configured: true, linked: false, url: "http://cloud", ...diagnostics })
     }).pipe(Effect.provide(layer))
   })
 
   it.effect("says the Cloud's version once it welcomed this home, as the Cloud said it", () => {
-    const { layer } = consoleServer({ password: "pw", welcomed: welcome("2.5.0") })
+    const { layer } = consoleServer({
+      password: "pw",
+      welcomed: welcome("2.5.0"),
+      diagnostics: { linkedSince: 5_000, attempts: 0 }
+    })
     return Effect.gen(function*() {
       const cookie = yield* signIn("pw")
       const overview = yield* request("GET", "/home-api/home", { cookie })
-      expect(overview.json.cloud).toEqual({ configured: true, linked: true, version: "2.5.0", url: "http://cloud" })
+      expect(overview.json.cloud).toEqual({
+        configured: true,
+        linked: true,
+        version: "2.5.0",
+        url: "http://cloud",
+        linkedSince: 5_000,
+        attempts: 0
+      })
     }).pipe(Effect.provide(layer))
   })
 })

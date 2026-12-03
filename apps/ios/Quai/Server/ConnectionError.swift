@@ -10,6 +10,8 @@ enum ConnectionError: LocalizedError, Equatable {
     /// This iPhone's token is no longer valid: it was removed in the console.
     case removed
     case homeOffline
+    /// Quai Cloud refuses this home's Quai Home for its version: what to update, in Quai's words.
+    case updateRequired(String)
     case server(Int)
     /// The service (or Quai) refused, in its words.
     case refused(String)
@@ -21,6 +23,7 @@ enum ConnectionError: LocalizedError, Equatable {
         case .unreachable: "Can't reach the Quai server. Check this iPhone's connection, then try again."
         case .blockedByProxy: "Blocked by your proxy: check the access headers in Settings → Connection."
         case .homeOffline: "Quai Home isn't connected to Quai Cloud. Check that it runs on your server."
+        case let .updateRequired(message): message
         case .invalidCode: "This code is unknown, already used or expired. Show a new one in the console."
         case .removed: "This iPhone was removed from the console. Pair it again."
         case let .server(status): "The server answered \(status)."

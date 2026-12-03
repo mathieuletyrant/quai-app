@@ -76,6 +76,8 @@ final class Connection {
     private(set) var journal: [Components.Schemas.JournalEntry] = []
     private(set) var journalHasMore = false
     private(set) var journalError: String?
+    /// What Quai Home said of itself, read through the Cloud: its version, the Cloud's, the update out.
+    private(set) var health: Components.Schemas.Health?
     private var session: ServerSession?
     private var pendingPlayback = PendingPlayback()
     /// The search for an address that answers, while one runs.
@@ -218,6 +220,27 @@ final class Connection {
         journal = []
         journalHasMore = false
         journalError = nil
+        health = nil
+    }
+
+    /// Reads Quai Home's health through Quai Cloud: Settings shows the versions and the update.
+    func loadHealth() async {
+        if let read = try? await reading({ try await $0.getHealth().ok.body.json }) { health = read }
+    }
+
+    /// What to paste in a bug report: this app, the versions, the connection, the last error.
+    func diagnostics(at date: Date = .now) -> String {
+        Diagnostics.report(.init(
+            app: Diagnostics.appVersion(Bundle.main),
+            system: Diagnostics.systemVersion,
+            server: serverURL?.host() ?? serverURL?.absoluteString,
+            status: status.label,
+            lastError: lastError,
+            homeVersion: health?.version,
+            cloudVersion: health?.cloudVersion,
+            update: health?.update?.version,
+            push: Self.apnsEnvironment == .development ? "development" : "production"
+        ), at: date)
     }
 
     // MARK: Preferences
@@ -868,6 +891,6 @@ enum ReadFailure: Equatable {
     case screen(String?)
 
     init(_ error: any Error, shown: String?) {
-        self = error.isConnectionFailure ? .server(error.quaiMessage) : .screen(error.message(replacing: shown))
+        self = error.isServerFailure ? .server(error.quaiMessage) : .screen(error.message(replacing: shown))
     }
 }

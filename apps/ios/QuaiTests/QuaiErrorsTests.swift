@@ -14,6 +14,19 @@ struct QuaiErrorsTests {
         #expect(error(403, #"{"_tag":"InvalidPairingCode","message":"Unknown code"}"#) == .invalidCode)
     }
 
+    /// Quai Cloud refusing the home for its version says what to update, in its words.
+    @Test func saysWhatToUpdateWhenTheCloudRefusesTheHome() {
+        let message = "This home's Quai Home 2.3.1 is too old for Quai Cloud 3.16.0: update Quai Home on your server."
+        let refused = error(503, #"{"_tag":"UpdateRequired","message":"\#(message)","outdated":"quaiHome"}"#)
+        #expect(refused == .updateRequired(message))
+        #expect(refused.localizedDescription == message)
+        #expect(error(503, #"{"_tag":"UpdateRequired"}"#) == .updateRequired(ConnectionError.updateRequiredFallback))
+        // About the server, said once as its status, but not tried again: it won't change in seconds.
+        #expect(refused.isServerFailure)
+        #expect(!refused.isConnectionFailure)
+        #expect(ReadFailure(refused, shown: nil) == .server(message))
+    }
+
     @Test func showsTheServicesWordsForARefusedFix() {
         #expect(error(400, #"{"_tag":"InvalidFix","message":"This movie already has a file"}"#) == .refused("This movie already has a file"))
         #expect(error(502, #"{"_tag":"FixFailed","message":"A delete or move operation is already pending"}"#) == .refused("A delete or move operation is already pending"))
