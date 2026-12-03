@@ -82,7 +82,10 @@ jobs:
               # The app's client is generated from openapi.json, kept up to date by the contract test:
               # the protocol to Quai Home and the console's own API don't reach it.
               - 'packages/api/openapi.json'
+              # The preview server the screenshots are taken on runs the domain on the fixtures.
+              - 'packages/domain/src/**'
               - 'apps/cloud/test/preview.ts'
+              - 'apps/cloud/test/previewHome.ts'
               - 'apps/cloud/test/fixtures/**'
               - '.github/scripts/ios-screenshots.sh'
               - '.github/scripts/pr-comment.sh'
