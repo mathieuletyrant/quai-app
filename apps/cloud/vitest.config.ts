@@ -1,2 +1,4 @@
 import { defineConfig } from "vitest/config"
-export default defineConfig({ test: { include: ["test/**/*.test.ts"] } })
+// The files share their workers' modules (Effect is imported once per worker, not once per file): no
+// test may keep state in a module or a global, each builds its own layers.
+export default defineConfig({ test: { include: ["test/**/*.test.ts"], isolate: false } })
