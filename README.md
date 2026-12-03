@@ -81,15 +81,39 @@ Quai has two parts.
 
 A Play/Pause tap on the Lock Screen goes iPhone → Cloud → Home, and Home calls Jellyfin.
 
-Today both parts run on your own server. A hosted Cloud, so you only run Home, is planned
+Use our hosted Quai Cloud and you only run Quai Home; or run your own Cloud too
 ([spec](docs/spec-v2-hosted.md)).
 
 ## 🚀 Install
 
-☂️ **Umbrel**: install **Quai** from [Mathieu's Umbrel App Store](https://github.com/mathieuletyrant/umbrel-community-app-store),
-open it, set the services' addresses and keys in its **Services** page, and scan the QR code with the iPhone.
+The app always pairs with a **Quai Home**: install it first, it is what the app's pairing code comes
+from (not Jellyfin's Quick Connect).
 
-🐳 **Docker**: run both images side by side.
+🐳 **Docker**, with our hosted Quai Cloud: one container.
+
+```yaml
+services:
+  quai-home:
+    image: ghcr.io/mathieuletyrant/quai-home:latest
+    restart: unless-stopped
+    ports: ["8788:8788"]
+    environment:
+      QUAI_CLOUD_URL: wss://cloud.quai.stream/home
+      QUAI_HOME_PASSWORD: change-me
+      QUAI_INTERNAL_URL: http://<server>:8788
+    volumes: ["./quai-home:/data"]
+```
+
+Then open the console at `http://<server>:8788`, sign in with `QUAI_HOME_PASSWORD`, set the
+services' addresses and keys in **Services** (they stay in Quai Home's `/data`, never sent to Quai
+Cloud), then choose **iPhones → Pair an iPhone** and scan the code with the iPhone.
+
+☂️ **Umbrel**: install **Quai** from [Mathieu's Umbrel App Store](https://github.com/mathieuletyrant/umbrel-community-app-store),
+set `QUAI_CLOUD_URL` to `wss://cloud.quai.stream/home` in its settings, open it, set the services' keys
+in its **Services** page, and scan the QR code with the iPhone.
+
+<details>
+<summary>Your own Quai Cloud too</summary>
 
 ```yaml
 services:
@@ -112,13 +136,10 @@ services:
     volumes: ["./data:/data"]
 ```
 
-Then open the console at `http://<server>:8788`, sign in with `QUAI_HOME_PASSWORD`, set the
-services' addresses and keys in **Services** (they stay in Quai Home's `/data`, never sent to Quai
-Cloud), then choose **Pair an iPhone** and scan the code.
-
 Live Activities need an Apple push key, and Apple only accepts pushes signed with the key of the
-app's own developer account. Until the hosted Cloud exists, self-hosting means building the app with
-your own account.
+app's own developer account: a Cloud of your own means building the app with your own account.
+
+</details>
 
 <details>
 <summary>All settings</summary>

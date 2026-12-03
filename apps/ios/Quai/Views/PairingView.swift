@@ -21,7 +21,7 @@ struct PairingView: View {
                         .tracking(-0.4)
                         .foregroundStyle(Palette.primaryText)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("Scan the QR code from the console's **iPhones** page.")
+                    Text("The app talks to Quai Home, which runs on your server next to Radarr, Sonarr and Jellyfin. In its console, open **iPhones** and scan the QR code.")
                         .font(QuaiFont.subheadline)
                         .foregroundStyle(Palette.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
@@ -29,9 +29,11 @@ struct PairingView: View {
 
                 ScanHint()
 
+                NoQuaiHome()
+
                 VStack(alignment: .leading, spacing: 12) {
                     FormField(label: "Or type the server address") {
-                        TextField("Server address", text: $address, prompt: Text(verbatim: "http://umbrel.local:3078"))
+                        TextField("Server address", text: $address, prompt: Text(verbatim: "http://192.168.1.10:8787"))
                             .keyboardType(.URL)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
@@ -42,6 +44,10 @@ struct PairingView: View {
                             .autocorrectionDisabled()
                             .font(.body.monospaced())
                     }
+                    Text("The code comes from Quai Home's console, not from Jellyfin's Quick Connect.")
+                        .font(QuaiFont.caption)
+                        .foregroundStyle(Palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
                     FormField(label: "This iPhone's name in the console") {
                         TextField("Name in the console", text: $name)
                     }
@@ -99,6 +105,32 @@ struct PairingView: View {
         } catch {
             self.error = error.message(replacing: self.error)
         }
+    }
+}
+
+/// For someone who came from the App Store: the app pairs with a Quai Home, never with a service directly.
+private struct NoQuaiHome: View {
+    private static let setup = URL(string: "https://quai.stream/#setup")
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("No Quai Home yet?")
+                .font(QuaiFont.headline)
+                .foregroundStyle(Palette.primaryText)
+            Text("Install it on your server with Docker first: one container, then add your services in its console.")
+                .font(QuaiFont.subheadline)
+                .foregroundStyle(Palette.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            if let setup = Self.setup {
+                Link("How to set up Quai Home", destination: setup)
+                    .font(QuaiFont.subheadline.weight(.semibold))
+                    .foregroundStyle(Palette.accent)
+                    .padding(.top, 4)
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(hex: "#16161C"), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 
