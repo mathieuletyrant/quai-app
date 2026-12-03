@@ -210,9 +210,9 @@ export const sessionOf = (subjectKey: string): string | null => {
   return kind === "playback" && session !== undefined && session !== "" ? session : null
 }
 
-/** Jellyfin's provider id keys are capitalized ("Tmdb", "Tvdb"), but be lenient. */
-const providerId = (item: typeof Item.Type, provider: string) =>
-  Object.entries(item.ProviderIds ?? {}).find(([name]) => name.toLowerCase() === provider)?.[1]
+/** Jellyfin's provider id keys are capitalized ("Tmdb", "Tvdb"), but be lenient: under any spelling of the provider. */
+const hasProviderId = (item: typeof Item.Type, provider: string, id: string) =>
+  Object.entries(item.ProviderIds ?? {}).some(([name, known]) => name.toLowerCase() === provider && known === id)
 
 /**
  * The item of this title among Jellyfin's, by any id both know: TMDB or IMDb for a movie, TVDB,
@@ -220,7 +220,7 @@ const providerId = (item: typeof Item.Type, provider: string) =>
  */
 export const matchItem = (result: typeof ItemsResult.Type, lookup: MediaLookup): string | null => {
   const ids = lookupIds(lookup)
-  return result.Items.find((item) => ids.some(([provider, id]) => providerId(item, provider) === id))?.Id ?? null
+  return result.Items.find((item) => ids.some(([provider, id]) => hasProviderId(item, provider, id)))?.Id ?? null
 }
 
 /** Whether every episode of the lookup has a file (Jellyfin also lists missing ones, as virtual). */
