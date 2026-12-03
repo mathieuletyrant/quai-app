@@ -66,8 +66,6 @@ export const makeChannelLedger = () => {
   }
 }
 
-export type ChannelLedger = ReturnType<typeof makeChannelLedger>
-
 /**
  * APNs for one home that pushes without a Quai Cloud in front (the demo for App Review): the same
  * limit of channels a home has through the Cloud, so every iPhone paired to it can't drain APNs'.

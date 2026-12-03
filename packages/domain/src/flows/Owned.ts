@@ -32,6 +32,3 @@ export const ownId = (flow: Pick<Flow, "id">) => ownerOf(flow.id)?.flowId ?? flo
 export const runningFlow = (flows: ReadonlyArray<Flow>, flowId: string): Flow | undefined =>
   flows.find((flow) => flow.id === flowId) ??
     (ownerOf(flowId) === null ? builtInFlows.find((flow) => flow.id === flowId) : undefined)
-
-/** A flow as its iPhone knows it: its own id. */
-export const asOwnFlow = (flow: Flow): Flow => ({ ...flow, id: ownId(flow) })
