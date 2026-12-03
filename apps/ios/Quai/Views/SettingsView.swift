@@ -46,7 +46,7 @@ struct SettingsView: View {
     private var homeVersion: String { connection.health?.version ?? "" }
 
     /// "3.16.0 is out" when a newer Quai Home is.
-    static func updateLabel(_ update: Components.Schemas.HomeUpdate?) -> String? {
+    nonisolated static func updateLabel(_ update: Components.Schemas.HomeUpdate?) -> String? {
         update.map { "\($0.version) is out" }
     }
 
