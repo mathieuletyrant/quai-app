@@ -170,7 +170,7 @@ const movieStatus = (movie: RadarrMovie): LibraryItem["status"] => {
 }
 
 /** A movie's home release days ("2026-11-17"): digital and on disc, the ones Radarr knows. Cinemas don't count. */
-const homeReleaseDays = (
+export const homeReleaseDays = (
   movie: { readonly digitalRelease?: string | undefined; readonly physicalRelease?: string | undefined }
 ) =>
   [movie.digitalRelease, movie.physicalRelease].flatMap((date) =>
@@ -274,6 +274,3 @@ export const RadarrCalendar = Schema.Array(Schema.Struct({
 export type RadarrCalendarMovie = (typeof RadarrCalendar.Type)[number]
 
 export const radarrCalendarQueuePath = `/api/v3/queue?page=1&pageSize=${queuePageSize}`
-
-/** A movie's home release (digital or physical) falls on this day ("2026-11-20"). Cinemas don't count. */
-export const releasedOn = (movie: RadarrCalendarMovie, day: string) => homeReleaseDays(movie).includes(day)
