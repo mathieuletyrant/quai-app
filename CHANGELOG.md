@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.16.1](https://github.com/mathieuletyrant/quai-app/compare/v3.16.0...v3.16.1) (2026-12-04)
+
+
+### 🐛 Fixes
+
+* **cloud:** the hosted Cloud's container starts again when the Worker's settings change ([#250](https://github.com/mathieuletyrant/quai-app/issues/250)) ([7a04dc2](https://github.com/mathieuletyrant/quai-app/commit/7a04dc257d31b3672c84fc33a42ef191df94074a))
+
 ## [3.16.0](https://github.com/mathieuletyrant/quai-app/compare/v3.15.2...v3.16.0) (2026-12-04)
 
 
