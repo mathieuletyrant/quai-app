@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Quai: an iPhone app for a home's *arr stack; `apps/site/public/llms.txt` is the full guide to what it does. What
-ESLint, `tsc` and the tests enforce is not repeated here: their messages say the rule.
+Quai: an iPhone app for a home's *arr stack; `apps/site/public/llms.txt` is the full guide to what it does. Words:
+[`GLOSSARY.md`](GLOSSARY.md). What ESLint, `tsc` and the tests enforce is not repeated here: their messages say the rule.
 
 | Path | Role |
 | --- | --- |
@@ -16,13 +16,13 @@ ESLint, `tsc` and the tests enforce is not repeated here: their messages say the
 
 ## Rules no check catches
 
-- **The words the code already uses**, everywhere: code, wire values, UI text, commits. A new concept, or a word that
-  could mean two existing ones: ask the user which word.
+- **The glossary's words, everywhere**: code, wire values, UI text, commits. A concept it doesn't name, or a word that
+  could mean two of its terms: ask the user which word, then add it to `GLOSSARY.md`.
 - The services' keys never reach Quai Cloud, not even through a page it serves. All configuration is `QUAI_*`
   variables and the `/data` volume.
 - **Reuse before writing**: extend the module that owns the concept (a `Read`, an integration, a `ui/` component,
   `integrations/arr.ts`). One rule in one module, its test next to it. A function the lint finds too complex is cut
-  along the decisions it makes, each named in the code's words.
+  along the decisions it makes, each named in the glossary's words.
 - Comments carry what the code can't (why, a service's quirk, a gotcha); an export keeps a one-line doc.
 - Effect 4 (pinned): https://effect.website/llms.txt, or the `.d.ts` in `node_modules/effect/dist/`. One service = one
   `Context.Service` with a `static readonly layer`. The domain calls a service through `HomeReads` and watches through

@@ -1,0 +1,448 @@
+# Glossary
+
+The words Quai's code, docs and reviews use for its moving parts. One name per thing. A word under
+_Avoid_ names the same thing and shouldn't be used for it.
+
+## The home and the two servers
+
+**Home**. One household's media stack and everything Quai keeps for it: its services, its paired
+iPhones, its flows, its journal. It has one Quai Home and a home id (the fingerprint of the Quai
+Home's key). Not the app's Home tab.
+_Avoid_: tenant, account, server
+
+**Quai Home** (`apps/home`). The server that runs at home, next to the services, with their URLs
+and keys. It runs Quai for its home (the domain): it calls and watches the services itself, takes
+their webhooks, keeps the home's documents (paired iPhones, flows,
+activities) on its `/data` volume, and serves the console. It opens one WebSocket to Quai Cloud,
+to be reached by the app and to have its pushes sent. Always named in full.
+_Avoid_: "home" alone for the server, the agent, the bridge
+
+**Quai Cloud** (`apps/cloud`). The server the app talks to. It is each home's public address and
+its push sender, nothing more: it relays the app's requests (the app relay) and sends the pushes
+Quai Home asks for (push requests) with the APNs key. It serves no interface, calls no service and
+keeps nothing: no database, nothing on disk (in memory, the homes linked and those it refused
+lately). One Quai Cloud serves many homes. It refuses a Quai Home older than protocol 13
+(`HomeProtocol.minProtocolVersion`), which doesn't run Quai itself, once it proved its key: its app is told to update it.
+_Avoid_: the backend, the server (when it could be Quai Home)
+
+**Home documents** (`HomeStore`). What Quai keeps for a home (iPhones, flows, running activities,
+alert settings, the To fix kinds watched, hidden fixes), stored by Quai Home and read by the domain through its home link.
+
+**Service**. One app of the media stack Quai talks to: Radarr, Sonarr, Prowlarr, qBittorrent,
+Jellyfin, Seerr, Reclaimerr, Cleanuparr.
+_Avoid_: app, integration (that is the domain's module for a service)
+
+**Service settings** (`ServiceSettings`). Each service's address and key, as Quai Home uses them:
+from an environment variable (`QUAI_RADARR_URL`…), which wins, or from the console's **Services
+page**, saved in `/data/services.json`. A change applies at once; the Cloud never hears of it. A key is write-only: the console shows
+that one is set, never its value.
+
+**Web addresses** (`webUrls`, `WebAddresses`). Where an iPhone opens a service's own site: its
+address at home (`webUrl`, `QUAI_RADARR_WEB_URL`), then from outside (`publicUrl`,
+`QUAI_RADARR_PUBLIC_URL`, behind the user's own proxy or tunnel). Not the address Quai Home calls
+the service at, often a name only Quai Home reaches. Set in the environment, which wins, or the
+Services page's Sites, even for a service the environment sets. The app opens the first that
+answers, else the last (`addressToOpen`): the Services screen's sites, a title's page in Radarr or
+Sonarr.
+_Avoid_: link, URL alone, web UI
+
+**Console** (`apps/console`). The web pages to set Quai up, served by Quai Home behind its
+password (`QUAI_HOME_PASSWORD`, a 30-day session cookie). Its own routes are Quai Home's
+(`/home-api`, `HomeConsoleApi`); the rest (`/console-api`) are the domain's, answered in place.
+_Avoid_: dashboard, admin
+
+**Console relay** (`LocalHome.console`, `answerRelayed`). Quai Home answers the console's
+`/console-api` requests with the domain's own routes, in place, its session checked first: they
+never leave home, and the Cloud relays no console path.
+
+**Domain** (`@quai/domain`, `packages/domain`). Everything Quai does for one home: its integrations,
+its flows and engine, its alerts, its journal, the app's pages. One package, so Quai Home can run it
+at home and Quai Cloud only carry what comes out of it. Quai Home runs it on its home answered in place
+(`LocalHome`).
+What an image adds around it (its HTTP server, the WebSocket, APNs) stays in its app.
+_Avoid_: core, shared
+
+**App relay** (`AppRequest`, `AppResponse`). Quai Cloud passes the app's requests to the home their
+device token names, over the home link, and sends back what Quai Home answered: the console relay
+the other way round. The Cloud reads the home id and the path, to relay the API's routes only, and
+nothing else. A pairing carries a code and no token: Quai Home tells the Cloud the hashes of its
+open pairing codes (`PairingCodes`), so the request finds its home.
+
+**Push request** (`PushRequest`, `BroadcastRequest`, `OpenChannel`, `CloseChannel`, `PushResponse`).
+Quai Home asking Quai Cloud for one thing of APNs: a push it built (a Live Activity's start, a
+notification) to one iPhone's APNs token, a Live Activity's update or end broadcast on its channel,
+a channel opened or closed. The Cloud does it with the APNs key and answers what APNs said, within
+a limit a minute per home.
+
+**Home link** (`HomeLink`, `LocalHome`). What the domain reaches its home through: the calls to
+its services, the watches, the documents, the journal, the events. Quai Home answers it in place
+(`LocalHome`): nothing crosses a WebSocket and the home is never offline. Features don't call
+through it themselves: their calls go through `HomeReads`, the watches through the Hub. Not the
+WebSocket between Quai Home and Quai Cloud (`HomeLinks`, the messages of
+`packages/api/src/Home.ts`, `HomeProtocol`), which only carries the app relay and the push
+requests.
+
+**Home app** (`HomeApp`, `DomainLive`). One home's services and routes on its own link: stores,
+engine, Hub, journal, the whole API and the console relay. Quai Home builds it. Quai Cloud's
+`Homes` only finds where each request of the app goes: an iPhone's by its device token, a pairing
+by its code; with no home to send it to, 503, but the Cloud's own `/api/health`.
+
+**Home read** (`HomeReads`). A call the domain makes to a service, through its home link, when it
+needs the answer now: a GET (`read`, `all`) or a write (`write`). One policy for all of them: Quai Home gone
+is *offline*; a service that didn't answer as expected is *unavailable* (None, logged with its
+service and path, never what it answered), or a refusal in words for a write. Reads of the same
+GET at once share one call, and its 2xx answer serves those that follow for as long as each allows
+(`AnswersKeptFor`): a minute for the app's screens (`screenAnswerKeptMs`), a few seconds for what
+acts on what it reads (`answerKeptMs`). A write forgets every answer kept, and a service's webhook
+that service's: what changed is read again.
+
+**Watch**. A GET Quai Home polls on its own, every few seconds to an hour, while a flow needs it
+(or the journal: Cleanuparr's removals, while Quai Home reaches it), sending a snapshot when the
+answer changes. The Hub sets the list.
+_Avoid_: subscription, poller
+
+**Offline** (`HomeOffline`, 503). Quai Home and Quai Cloud aren't linked (no `QUAI_CLOUD_URL`, the
+Cloud down, or the link dropped during the request). Nothing can be read: the whole answer fails,
+it is never a partial one. The console says "Quai Cloud isn't reachable".
+
+**Update required** (`UpdateRequired`, 503). Quai Cloud refused the home's Quai Home at its
+handshake for its protocol: one of the two is too old for the other (`outdated`: `quaiHome` or
+`quaiCloud`). The app is told which to update, in words, instead of *offline*, while the Cloud
+remembers the refusal (`Refusals`: in memory, a day after the last try, forgotten at the next
+Welcome). An app from before it shows the message all the same.
+_Avoid_: outdated home, incompatible
+
+**Update available** (`HomeUpdate`, `homeUpdate`). A newer Quai Home is out: the Quai Cloud that
+last welcomed it is on a newer release (they are released together). The console says so above
+every page, the app in Settings → About. A build that isn't a release (`dev`) never has one.
+_Avoid_: new version, upgrade
+
+**Link diagnostics** (`LinkDiagnostics`, `CloudLink`). How Quai Home's link to Quai Cloud has gone
+lately: since when it is up, why it last dropped, why the Cloud refused it and when it tries again,
+the tries since the last Welcome. Shown in the console's Settings → This home, with **Copy
+diagnostics**, the report to paste in a bug report (the app has its own, in Settings → About).
+
+**Cloud status** (`GET /status`, `QUAI_STATUS_TOKEN`). What a Quai Cloud tells whoever runs it, with
+its token: the Quai Homes linked (id, version, protocol, since when) and those refused lately.
+Only what it holds in memory; without the token, no such page.
+
+**Unavailable** (`unavailable: [...]`, a 200). Quai Home is linked, reaches the service, but the
+service didn't answer as expected this time (timeout, refused call, non-2xx, unreadable body). The
+other services still show. A service Quai Home doesn't reach at all is neither: it is skipped.
+Not the *service down* alert, which is unavailable for minutes in a row.
+
+**Demo home**. A home with no stack: Quai Cloud linked to a fake Quai Home answering from recorded
+responses, on demo.quai.stream, for App Review. Paired with the code `QUAIDEMO`; it pushes with the
+hosted Cloud's APNs key, so a flow's Test shows a Live Activity.
+
+## iPhones
+
+**iPhone** (`Device`, `DeviceId`). An iPhone paired with a home: the app on it, its notification
+and push-to-start tokens, its Live Activities' channels, its preferences. The code says *device*, words people read say *iPhone*.
+_Avoid_: device in UI text, client, phone. A Jellyfin *device* (a TV, a player) is never an iPhone.
+
+**Pairing** (`PairingCode`). Linking an iPhone to a home: the console shows a short-lived code and
+its QR link, the app sends it back and gets its device token.
+
+**Device token** (`DeviceToken`). An iPhone's bearer token, `<home id>.<secret>`, kept by its home
+as a hash only. The home id routes the request; the secret is checked by that home. Tokens issued
+before Quai Cloud served several homes are the secret alone: the linked home that holds it answers.
+
+**Device key** (`deviceKey`, `DeviceKey.swift`). The Ed25519 key pair an iPhone makes at pairing:
+the private key never leaves the iPhone (its Keychain, this device only), its home keeps the
+public one on the iPhone's document. An iPhone paired by an app from before has none, and is known
+by its device token alone until it is paired again.
+
+**Signed request** (`RequestSignature`, `InvalidSignature`). A request of an iPhone that has a
+device key: it carries the iPhone's clock, a nonce and the key's signature of the request (method,
+path, time, nonce, the body's hash). Its home answers it once, and only within 5 minutes of its
+own clock: Quai Cloud, which carries the requests, can't make one or play one again. One
+that fails is `InvalidSignature`, with what to do, never `Unauthorized`: the iPhone is still
+paired.
+
+**iPhone preferences** (`DevicePreferences`). What one iPhone chooses for itself, in the app: what
+it is notified of (alerts, fixes, gone), its Home tiles, its requester. Its flows are its own, not
+preferences.
+
+**This home / This iPhone**. The app's words for whose a setting is. *This home*: the same for every
+iPhone, set from any of them (which alerts Quai watches and their thresholds). *This iPhone*: its
+own (its notifications, its flows, its Home tiles, its requester).
+
+**Notify me when**. The section of Settings → Alerts, To fix and Upcoming where this iPhone chooses,
+kind by kind, what notifies it. Off: no notification on this iPhone; what it is about still shows
+in the app. Each kind has one name, the same on every screen: *Service down*, *Disk low*, *\*arr
+health*; *Planned deletion*, *Import blocked*, *Stuck removal*, *No source*, *Not monitored*, *Low ratio*,
+*Ratio back*;
+*Planned deletion*, *Stuck removal*, *Seed cleanup* (gone).
+
+**Home tiles** (`homeTiles`, `HomeLayout`). The tiles of the app's Home tab (Upcoming, Recently
+added, Wanted, Storage, Services, Trackers), in the order an iPhone chose, without the ones it hid,
+each *large* (the whole width) or *small* (half of it: two small tiles in a row share it, a small one
+before a large one stays alone on its half; Recently added and Wanted small until chosen otherwise).
+Arranged on the Home itself: a tile's long press resizes or hides it, or edits the Home, where tiles
+are dragged onto one another to move. Part of its preferences. A tile with nothing to show stays out wherever it is placed, but Services, which always
+has the services' state to show. To fix, Requests and Alerts aren't tiles: they are the Home counts.
+_Avoid_: dashboard, widgets
+
+**Home counts** (`HomeCount`, `HomeCountsRow`). The row under the Home's title, only when something
+needs you: "2 to fix", "1 request", "1 alert", each a button to its screen (To fix, Requests,
+Alerts). A count at zero isn't shown; with nothing to count, there's no row.
+_Avoid_: badges, notifications
+
+**Jellyfin device** (`JellyfinDevice`). A TV, a player, a browser Jellyfin plays on, by the name
+Jellyfin gives it. A playback flow's filter lists the ones it follows. Never an iPhone of Quai's.
+
+**Requester** (`seerrUserId`). The Seerr user an iPhone requests titles as; Seerr's admin (the
+owner of Quai Home's key) when it chose none.
+
+## Flows and Live Activities
+
+**Flow** (`Flow`, `IphoneFlow`). The description of one kind of Live Activity: its subject and
+filter, its steps, and when it ends. Each paired iPhone's own: it starts with its copies of the
+built-in flows (Download, Jellyfin playback, Requests, Today's releases), edits, deletes and resets
+them, makes its own from the same pieces, and its activities go to it alone. The engine runs every
+iPhone's flows, each by its owned id (`<deviceId>:<flowId>`).
+_Avoid_: automation, rule, workflow
+
+**Subject** (`FlowSubject`). What one activity follows: a title's download (*media*), a Jellyfin
+*playback*, a Seerr *request*, or a *day*.
+
+**Step** (`FlowStep`). One stage of a flow, entered by one catalog event, with what it shows
+(progress, timer, list…) and the actions it offers. 1 to 6 per flow.
+
+**Event** (`EventType`, the catalog). Something a service did, normalized by its integration
+(`media.grabbed`, `playback.started`, `request.pending`). A *step event* moves an activity to its
+step; a *data event* only updates the current step's values. Not a journal line, and not a service's
+own events (Cleanuparr's `QueueItemDeleted`).
+
+**Action** (`ActionType`). A button a step offers on the Live Activity (Play/Pause, Stop, Approve,
+Decline), run by the service through Quai Home. Not a fix's buttons.
+_Avoid_: intent, command
+
+**Activity** (`Activity`, `RunningActivity`). One run of a flow for one subject, kept by Quai Home:
+its step, its values, its tone (*active*, *stalled*, *done*). At most one per flow and subject,
+so one per iPhone whose flow follows it.
+
+**Live Activity**. An activity as its iPhone shows it, on the Lock Screen and in the Dynamic
+Island, kept up to date by pushes.
+
+**Channel** (`Channels`, `channels`, `input-push-channel`). An APNs broadcast channel one Live
+Activity starts on, on one iPhone: Quai Home has the Cloud open it for the start (sent to the
+iPhone's push-to-start token), broadcasts the activity's updates and end on it, and has it closed
+once the Live Activity is over (its end off the screen, or swiped away), or after 12 hours whatever
+happened. A Live Activity that started always gets its end: nothing comes back from the iPhone
+first. APNs keeps at most 10,000 per app, for every home a Cloud serves: the Cloud lets a home hold
+32 at once, never use another home's, and closes those of a home gone 12 hours (`HomeChannels`, in
+memory). Replaced the *activity
+token* the app used to report (an older app still sends it; it's left).
+
+**Quiet** (`quiet`, `QuietFilter.swift`). An iPhone on which a Focus with Quai's Focus filter is on
+(Sleep, say). A download starts no Live Activity on it; one already on screen goes on to its end.
+Other flows are unchanged. The filter tells Quai Home when a Focus starts or ends, and the app tells
+it again each time it opens; the journal says each time an iPhone turns quiet on or off
+(`quiet.on`, `quiet.off`).
+
+**Pending report** (`PendingReports`, `ReportQueue`). What an iPhone tells Quai Home with no screen
+(quiet), kept on the iPhone until Quai Home got it and sent again whenever the
+app runs: at launch, each time it opens, at a background refresh.
+
+**Ready notification** (`notifiesReady`). The plain notification "<title> · Ready to watch" for a
+download that ended ready on an iPhone with no Live Activity of it to say so: quiet, no
+push-to-start token, or Apple refused the start (or forgot its channel). Not sent when it was swiped
+away, or the flow is off there.
+
+**Test notification** (`sendTestNotification`). The plain notification an iPhone asks for from the
+app's Settings → Alerts, to see the whole way work: Quai Home, Quai Cloud, Apple, the iPhone.
+It fails with why (`NoNotificationToken`, `NotificationRefused`) rather than going nowhere.
+
+**Stalled**. An activity whose progress hasn't moved for the flow's time, or whose import is
+blocked: drawn grey until it moves again.
+
+**Engine** (`Engine`). The pure rules that turn events into activities: start, move forward, end,
+stall, expire.
+
+**Integration** (`Integration`, `packages/domain/src/integrations/`). Everything Quai knows about
+one service: its webhook reader, its watches, its actions, its alert sources.
+
+**Hub** (`Hub`). What runs the integrations for one home: it sets the watch list, hands snapshots
+and webhooks to their integration and the events to the engine, and beats on `heartbeat`.
+
+**Live bar** (`LiveBar`). The bar above the app's tab bar while something plays or downloads, one
+running activity at a time.
+
+## Titles and the stack
+
+**Title**. A movie or a series, as Radarr, Sonarr, Seerr and Jellyfin know it, matched across them
+by its TMDB, TVDB or IMDb id.
+_Avoid_: media, item (in words people read)
+
+**Library** (`Library`). The titles Radarr and Sonarr hold, with their status (available,
+downloading, wanted…), read in the app.
+
+**Disk readings**. Each media disk's free space, read every hour and kept for good, so a cleanup
+can be told from a grab. Shown in the app's **Storage** screen, opened from the Home's storage tile.
+_Avoid_: disk history (history is the *arr's)
+
+**Media disk**. A disk that holds a Radarr or Sonarr root folder. Radarr and Sonarr list every
+mount they see, the same disk several times: two mounts of the same size and free space are one
+disk. The disk low alert and the disk readings are per media disk.
+
+**Disk mark**. Something that happened, placed on the disk readings so a rise or a drop can be read:
+a *gone* (what Upcoming showed as going, done), or an *arrived* (a title's files imported, one mark
+per title and day). Only what a service said it did; a change no mark explains stays unexplained.
+
+**Request** (`MediaRequest`). A Seerr request for a title. The Requests flow and screen follow the
+ones *pending*: waiting for an approval. One Seerr approved on its own never waits and isn't shown.
+
+**Download**. A release grabbed for a title, in the download client and in Radarr's or Sonarr's
+queue until it is imported. Its download id is the torrent's hash (or the SABnzbd job).
+_Avoid_: torrent (when it isn't qBittorrent's side), queue item
+
+**Release**. What an indexer offers for a title, to grab: one torrent or NZB with its quality,
+size and seeders. "Search releases" lists them.
+_Avoid_: result, torrent. Not a release day.
+
+**Tracker** (`TrackerAdapter`, `packages/domain/src/trackers`). A private site the home has an account on: a Prowlarr indexer searches it, the
+torrents grabbed from it announce to it, and it keeps the account's ratio. Not every indexer is a
+tracker: a public one has no account.
+_Avoid_: indexer (the entry in Prowlarr, Radarr or Sonarr that searches it), tracker account
+
+**Freeleech**. A **Tracker** not counting, for now, what the account downloads, whether the whole
+site is freeleech or the account alone. Said by the trackers that tell it.
+_Avoid_: free leech, FL
+
+**Ratio readings**. Each **Tracker**'s ratio, with its upload and download when it gives them, read
+every hour and kept for good. Shown in the app's **Trackers** screen, opened from the Home's trackers
+tile.
+_Avoid_: ratio history (history is the *arr's)
+
+**Release day**. The day a title comes out: an episode airing, a movie out digitally or on disc (a
+cinema release doesn't count). What Today's releases and Upcoming's *coming* rows are made of.
+_Avoid_: "release" alone, airing, calendar entry
+
+**Today's releases**. The built-in flow of subject *day*: one activity for the home's day, listing
+its release days and how many already have their file ("2 of 5 here").
+
+**Home time**. The time zone a home's day follows: the one the most recently seen iPhone reports,
+else Quai Home's `QUAI_TZ`, else UTC.
+
+## What can go wrong
+
+**Journal** (`Journal`, `packages/api/src/Journal.ts`). What Quai did, one plain line per thing:
+a webhook and what it meant, an activity's steps and the iPhones it reached, Apple's refusals, a
+service that stopped answering and came back, Quai Home linked or gone, a button pressed and how it
+went. Never a token or a key. The domain keeps the last 200 lines in memory for the console's live
+view and hands them to Quai Home's own journal in batches; Quai Home keeps 7 days, at most 5000
+lines, in `/data/journal/` (one JSON line per entry, one file per UTC day), with its own lines
+(webhooks in, services it can't reach). The console reads pages back from there.
+_Avoid_: log, history (that is the *arr's)
+
+**Metadata** (`JournalEntry.metadata`). What a journal line leaves out, as labelled values the
+service said, raw and in order: a grab's indexer ("C411 (Prowlarr)"), release and quality. The line
+stays one short sentence; the app shows the metadata under it, the console as tags, and a search
+looks in their values too.
+_Avoid_: details, facts
+
+**Alert** (`Alerts`, `packages/api/src/Alerts.ts`, `packages/domain/src/alerts/`). Something wrong that
+may last: a service that stopped answering (*service down*), the media disk under a share of free
+space (*disk low*), a problem Radarr, Sonarr or Prowlarr report on their System > Status page (*arr
+health*). Not a Live Activity: one notification when it starts, one when it's
+over. What is an alert is the home's (Settings → Alerts → This home): which kinds Quai watches and
+their thresholds, the same on every iPhone. Each iPhone only chooses which kinds notify it (This
+iPhone · Notify me when); an alert not notified still shows on its Home.
+_Avoid_: incident, warning
+
+**Indexer alert** (`indexerAlerts`, `packages/domain/src/integrations/indexerAlert.ts`). An *arr health
+alert about one indexer failing, whichever of Prowlarr, Radarr and Sonarr leave it out: one alert
+(`arrHealth:indexers:<what>`) instead of one per *arr. The same indexer across them is the Prowlarr
+indexer it is (synced ones have a `baseUrl` ending with its id), else the same `baseUrl`, else the
+same kind and name (`implementation`, `name`) for one without a `baseUrl`. It
+lasts while one of them still leaves it out.
+
+**Test again** (`testAgain`, `AlertAction`). An alert's button, on an *arr health alert about
+providers failing (indexers, indexer proxies, download clients): the *arr tests every provider of
+that kind (`testall`); on an indexer alert, each *arr reached, Prowlarr first. One that passes
+is no longer failing, and the alert ends at the next read.
+
+**To fix** (`Fixes`). The app's list of what needs a decision from someone, worked out each time
+it is read, from fixed rules. Nothing is kept but what the user hid, and which kinds the home
+watches (`FixSettings`, Settings → To fix → This home): a kind not watched isn't on the list, and
+notifies no iPhone.
+
+**Fix notified** (`FixNotices`, `fixes` in an iPhone's preferences). A new fix, told once to each
+iPhone that wants its kind (Settings → To fix): by default a planned deletion (when it's planned and
+on its last day), an import blocked, a stuck removal, a low ratio and a ratio back. Tapping it opens To fix. Not an alert:
+nothing is broken, someone has a decision to make.
+
+**Fix** (`Fix`, `FixKind`). One entry on the To fix list: *import blocked*, *no source*, *not
+monitored*, *planned deletion*, *stuck removal*, *low ratio*, *ratio back*. Its buttons are its actions (`FixAction`).
+_Avoid_: problem, issue
+
+**Import blocked**. A download Radarr or Sonarr won't import without someone: a manual
+interaction, or a pending import with a warning.
+
+**No source**. A monitored title out for 2 hours, with no file, nothing in the queue and no grab.
+
+**Not monitored** (`notMonitored`). What nothing will ever download: a movie Radarr doesn't
+monitor, with no file and nothing in the queue; a series Sonarr doesn't monitor, with aired
+episodes missing (specials aside). A monitored series is followed, even with no season monitored:
+it isn't one.
+
+**Low ratio** (`lowRatio`). A **Tracker** whose last ratio is under the home's threshold for it
+(Settings → To fix → This home; else the tracker's own warning, else 1), its indexer still enabled
+in Prowlarr. A ratio not read last time decides nothing.
+
+**Ratio back** (`ratioBack`). A **Tracker** Quai disabled for a low ratio whose ratio is back over
+its threshold by 0.10, so it doesn't come and go. One disabled by hand in Prowlarr never is.
+
+**Disable** (`disable`). Turning a low ratio tracker's indexer off in Prowlarr: Radarr and Sonarr
+stop downloading from it. Quai remembers it disabled it.
+
+**Enable** (`enable`). Turning a tracker's indexer back on in Prowlarr: from a ratio back, or at any
+time from the Trackers screen.
+
+**Monitor** (`monitor`). Monitoring a not monitored movie, or the seasons chosen of a series, and
+searching for them.
+
+**Delete** (`delete`). Deleting a not monitored title from Radarr or Sonarr. Its files, if any,
+stay on disk.
+
+**Ignore and wait** (`ignoreAndWait`). Hiding a fix until a release is grabbed for it, or for some days.
+_Avoid_: snooze
+
+**Let it go** (`letGo`). Letting a planned deletion or a stuck removal happen, or a movie stay not
+monitored, and hiding its fix for good.
+_Avoid_: dismiss
+
+**Keep**. Stopping a planned deletion (Reclaimerr protects the title) or a stuck removal (Cleanuparr
+ignores the download), for good.
+
+## Upcoming
+
+**Upcoming**. What the stack will do on its own, by date, read in the app. It shows two kinds of
+things: what is *coming* (the release days of titles without a file) and what is *going* (planned
+deletions, stuck removals, seed cleanups). It only shows; acting on one of them happens where it
+already can (To fix). Not the queue: what downloads now is an activity.
+
+**Planned deletion**. Reclaimerr removing a title from the library, on its own, at a date it
+planned. It is a fix (notified), and an Upcoming row, then *gone* once Reclaimerr did it.
+_Avoid_: deletion, scheduled deletion, candidate
+
+**Stuck removal**. Cleanuparr's queue cleaner taking a download that doesn't move out of an *arr
+queue once it has enough strikes.
+_Avoid_: removal planned, planned removal, strike
+
+**Seed cleanup**. Cleanuparr's download cleaner taking a finished torrent out of qBittorrent once it
+has seeded long enough (or reached its ratio), with its files.
+_Avoid_: stuck removal (that is the queue cleaner)
+
+**Space back**. When a title's room on the disk really comes back: once its copy in the library and
+every torrent seeding the same files (cross-seeds too) are gone. With hardlinks, a planned deletion
+or a seed cleanup alone may give nothing back.
+_Avoid_: freed space, reclaimed space
+
+**Gone**. What Upcoming showed as *going* that the stack has now done on its own: a planned
+deletion Reclaimerr carried out, a stuck removal or a seed cleanup Cleanuparr made. One
+notification each, turned on per iPhone and per kind, even for what was let go. Not an alert:
+nothing is wrong and nothing lasts.
+_Avoid_: deleted, removed, cleanup done

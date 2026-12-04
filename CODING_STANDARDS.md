@@ -1,6 +1,6 @@
 # Coding standards
 
-The rules of this repo are ESLint's, the tests' and the few in `AGENTS.md` no check catches. This file says how a
+The rules of this repo are ESLint's, the tests' and the few in `AGENTS.md` no check catches, in `GLOSSARY.md`'s words. This file says how a
 reviewer, human or AI, applies them.
 
 ## Reviewing a diff
