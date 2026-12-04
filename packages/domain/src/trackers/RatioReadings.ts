@@ -135,7 +135,7 @@ export const followedAdapters = (followed: ReadonlyArray<TrackerId>): ReadonlyAr
   trackerAdapters.filter((adapter) => followed.includes(adapter.id))
 
 /**
- * The ratio readings: each followed tracker's account read every hour through Quai Home,
+ * The ratio readings (GLOSSARY): each followed tracker's account read every hour through Quai Home,
  * kept for good as home documents, for the app's Trackers tile and screen. A read that fails is
  * kept as such (the screen says why) and journaled once; reading never fails.
  */

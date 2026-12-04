@@ -84,8 +84,8 @@ extension Components.Schemas.StorageDisk {
     }
 }
 
-/// Storage: each media disk's free space over time, and what changed it. One card per disk, the
-/// fullest first; the selected one lists its marks
+/// Storage: each media disk's free space over time, and what changed it (GLOSSARY: disk
+/// readings, disk marks). One card per disk, the fullest first; the selected one lists its marks
 /// below, and a mark tapped there (or on the chart) shows on the chart.
 struct StorageView: View {
     @Environment(Connection.self) private var connection

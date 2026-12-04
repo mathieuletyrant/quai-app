@@ -9,7 +9,7 @@ export const AlertKind = Schema.Literals(["serviceDown", "diskLow", "arrHealth"]
 export type AlertKind = typeof AlertKind.Type
 
 /**
- * What can be gone: what Upcoming showed as going, done by the stack on its own. A
+ * What can be gone (GLOSSARY): what Upcoming showed as going, done by the stack on its own. A
  * planned deletion Reclaimerr carried out (or moved), a stuck removal or a seed cleanup Cleanuparr made.
  */
 export const GoneKind = Schema.Literals(["plannedDeletion", "stuckRemoval", "seedCleanup"]).annotate({

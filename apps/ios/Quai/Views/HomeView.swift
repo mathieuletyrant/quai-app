@@ -56,7 +56,7 @@ struct HomeView: View {
     @Binding var tab: AppTab
     @Binding var libraryFilter: LibraryFilter
     @State private var taps = NotificationTaps.shared
-    /// The Home is being arranged: its tiles wobble, move, resize and hide.
+    /// The Home is being arranged: its tiles wobble, move, resize and hide (GLOSSARY: Home tiles).
     @State private var editing: Bool
     /// Why the last change to the Home wasn't saved.
     @State private var editStatus: String?

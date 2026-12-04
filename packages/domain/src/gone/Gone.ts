@@ -6,7 +6,7 @@ import { Apns } from "../push/Apns.ts"
 import { sendPlain } from "../push/PlainNotification.ts"
 
 /**
- * Something gone: what Upcoming showed as going, done by the stack on its own. An
+ * Something gone (GLOSSARY): what Upcoming showed as going, done by the stack on its own. An
  * integration's reading, as an alert's state is: the integration logs what happened, Gone notifies.
  */
 export interface GoneItem {

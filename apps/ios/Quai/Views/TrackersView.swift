@@ -25,7 +25,7 @@ struct RatioChange: Equatable {
 }
 
 extension Components.Schemas.TrackerRatio {
-    /// Freeleech at its last reading, a reading that still stands.
+    /// Freeleech at its last reading, a reading that still stands (GLOSSARY: Freeleech).
     var isFreeleech: Bool { freeleech == true && notRead == nil }
 
     /// The tile's figure: "2.41"; "Not read" when the last read failed and none came before; "Not yet" before the first.
@@ -45,7 +45,7 @@ extension Components.Schemas.TrackerRatio {
         return RatioChange(amount: amount, span: period.span, isUp: hundredths > 0)
     }
 
-    /// Its indexer is disabled in Prowlarr: Radarr and Sonarr don't download from it.
+    /// Its indexer is disabled in Prowlarr (GLOSSARY: Tracker): Radarr and Sonarr don't download from it.
     var isDisabled: Bool { disabled == true }
 
     /// Under the tile's ratio: "Not read" (in the to-fix color), "Disabled", or the change over the tile's period; nothing without one.
@@ -109,7 +109,7 @@ extension Date {
 }
 
 /// The Home's Trackers tile: a row per tracker followed, its curve over `period` and its ratio, up to
-/// `rows`; the header says the period once, for every row. When they were read is the Trackers screen's to say. Opens Trackers.
+/// `rows`; the header says the period once, for every row. When they were read is the Trackers screen's to say. Opens Trackers (GLOSSARY: Ratio readings).
 struct TrackersTile: View {
     let trackers: [TrackerRatio]
     /// Small: the ratios alone, without curves, up to `smallRows`.
@@ -283,8 +283,8 @@ private struct RatioSparkline: View {
     }
 }
 
-/// Trackers: each tracker's ratio over time, with its upload and download. One card per tracker
-/// followed, in the console's order.
+/// Trackers: each tracker's ratio over time, with its upload and download (GLOSSARY: Ratio
+/// readings). One card per tracker followed, in the console's order.
 struct TrackersView: View {
     @Environment(Connection.self) private var connection
     @Environment(\.dismiss) private var dismiss

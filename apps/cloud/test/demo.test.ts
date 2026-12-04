@@ -17,7 +17,7 @@ const files = (directory: string): ReadonlyArray<string> =>
     entry.isDirectory() ? files(join(directory, entry.name)) : [join(directory, entry.name)]
   )
 
-/** The demo home: what App Review sees, without a stack. */
+/** The demo home (GLOSSARY): what App Review sees, without a stack. */
 describe("the demo home", () => {
   it("shows no image but the open movies' posters on quai.stream", () => {
     const urls = files(demoFixtures).flatMap((path) =>

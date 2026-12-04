@@ -1,7 +1,7 @@
 import { builtInFlows, type DeviceId, type Flow } from "@quai/api"
 
 /**
- * A flow belongs to one iPhone. The engine runs every iPhone's flows together, so
+ * A flow belongs to one iPhone (GLOSSARY: Flow). The engine runs every iPhone's flows together, so
  * the id it knows a flow by is its iPhone's and its own: `<deviceId>:<flowId>`. Its activities are
  * that iPhone's alone; two iPhones following one title each have their own.
  */

@@ -77,7 +77,7 @@ export const trackerCheck = (adapter: TrackerAdapter, status: number, body: stri
 const unknownTracker = (id: TrackerId) => new InvalidTracker({ message: `Quai doesn't read ${id}` })
 
 /**
- * The trackers whose ratio Quai reads, with the account's key on each, saved
+ * The trackers whose ratio Quai reads (GLOSSARY: Tracker), with the account's key on each, saved
  * from the console's Trackers page in `/data/trackers.json`. A key is sent to its tracker's own
  * address only (its adapter's `origin`), never to the Cloud. A change is published to `changes`.
  */

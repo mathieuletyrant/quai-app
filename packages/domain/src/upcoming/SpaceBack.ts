@@ -1,5 +1,5 @@
 /**
- * Space back: when a title's room on the disk really comes back. With hardlinks, the
+ * Space back (GLOSSARY): when a title's room on the disk really comes back. With hardlinks, the
  * library's copy and every torrent seeding the same files (cross-seeds too) are one set of files:
  * the space comes back when the last of them goes, and only then. Pure: the caller reads the
  * services, this decides. Whatever Quai can't be sure of gives no space at all: a row says "+X GB"

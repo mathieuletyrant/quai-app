@@ -138,7 +138,7 @@ export const ShownActivities = Schema.Struct({
 }).annotate({ identifier: "ShownActivities" })
 
 /**
- * The Home tab's tiles as this iPhone set them, by name: `toFix`, `requests`,
+ * The Home tab's tiles as this iPhone set them (GLOSSARY: Home tiles), by name: `toFix`, `requests`,
  * `upcoming`, `alerts`, `recentlyAdded`, `wanted`, `storage`, `services`, `trackers`. Names, not a closed list: an app that
  * doesn't know one skips it, and a tile missing from `order` goes last.
  */
@@ -389,7 +389,7 @@ export class InvalidFlow extends Schema.TaggedError<InvalidFlow>()("InvalidFlow"
 }, { httpApiStatus: 400 }) {}
 
 /**
- * This iPhone's flows, edited in the app: the list, the catalog to build them
+ * This iPhone's flows (GLOSSARY: Flow), edited in the app: the list, the catalog to build them
  * from, and saving, deleting, resetting and testing one. Each iPhone has its own, kept by Quai Home
  * and run for it alone: another iPhone's flow is not found.
  */

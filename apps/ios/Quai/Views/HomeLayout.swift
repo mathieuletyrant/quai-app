@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One tile of the Home tab, by the name the iPhone's preferences keep.
+/// One tile of the Home tab, by the name the iPhone's preferences keep (GLOSSARY: Home tiles).
 enum HomeTile: String, CaseIterable, Identifiable {
     case upcoming, recentlyAdded, wanted, storage, services, trackers
 
@@ -18,7 +18,7 @@ enum HomeTile: String, CaseIterable, Identifiable {
     }
 }
 
-/// The Home as this iPhone arranged it, on the Home itself: its tiles in
+/// The Home as this iPhone arranged it, on the Home itself (GLOSSARY: Home tiles): its tiles in
 /// order, the ones it hid, and the ones it shows small, half the width.
 struct HomeLayout: Equatable {
     /// Every tile, top to bottom, hidden ones included where they were.

@@ -56,7 +56,7 @@ export const storageDisk = (
 }
 
 /**
- * The Storage screen: the media disks now, read through Quai Home, with
+ * The Storage screen (GLOSSARY: disk readings): the media disks now, read through Quai Home, with
  * their kept readings and marks. A disk its service didn't answer for shows its last reading.
  */
 export class Storage extends Context.Service<Storage, {
