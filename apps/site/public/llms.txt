@@ -207,7 +207,7 @@ Every service can be set in the console's **Services** page instead of the envir
 
 - Quai Home: `ghcr.io/mathieuletyrant/quai-home` (tags `latest`, `X.Y`, `X.Y.Z`), linux/amd64 and linux/arm64.
 - Quai Cloud: `ghcr.io/mathieuletyrant/quai` (same tags).
-- Update a self-hosted Quai Cloud before, or together with, Quai Home: they speak a versioned protocol, and a Quai Cloud older than its Quai Home refuses it (Quai Home's journal says so, and the app can't reach it until the Cloud is updated). A Quai Cloud refuses a Quai Home older than 2.4, which doesn't run Quai itself: update it. The hosted Cloud follows each release.
+- Update a self-hosted Quai Cloud before, or together with, Quai Home: they speak a versioned protocol, and a Quai Cloud older than its Quai Home refuses it (Quai Home's journal says so, and the app can't reach it until the Cloud is updated). A Quai Cloud refuses a Quai Home older than 2.4, which doesn't run Quai itself: update it. The hosted Cloud follows each release that changes it.
 - A newer Quai Home is out when the Quai Cloud it links to is on a newer release (they are released together): the console says so at the top of every page, with its release notes, and the app in Settings. While a Quai Cloud refuses a Quai Home for its version, the app says which of the two to update instead of "Quai Home isn't connected".
 
 ## Troubleshooting

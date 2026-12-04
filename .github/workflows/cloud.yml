@@ -1,5 +1,8 @@
-# The hosted Quai Cloud on Cloudflare (deploy/cloudflare-cloud): deployed by each release, checked
-# on pull requests that touch it. The APNs key and the status token come from the repository's secrets.
+# The hosted Quai Cloud on Cloudflare (deploy/cloudflare-cloud): deployed by a release that changes
+# what it runs, checked on pull requests that touch it. A deployment drops every Quai Home's link
+# while the container rolls, so a release that leaves the Cloud as it is doesn't deploy it
+# (scripts/decide.ts); a run by hand always does. The APNs key and the status token come from the
+# repository's secrets.
 name: cloud
 
 on:
@@ -40,7 +43,14 @@ jobs:
       - if: github.event_name == 'pull_request'
         run: pnpm exec wrangler deploy --dry-run --containers-rollout=none
       - if: github.event_name != 'pull_request'
-        name: Deploy
+        name: Build what the Cloud runs
+        working-directory: .
+        run: pnpm --filter @quai/cloud build
+      - if: github.event_name != 'pull_request'
+        name: Bundle the Worker
+        run: pnpm exec wrangler deploy --dry-run --containers-rollout=none --outdir "$RUNNER_TEMP/worker"
+      - if: github.event_name != 'pull_request'
+        name: Deploy if what the Cloud runs changed
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           QUAI_APNS_KEY: ${{ secrets.QUAI_APNS_KEY }}
@@ -48,12 +58,23 @@ jobs:
           QUAI_APNS_TEAM_ID: ${{ secrets.QUAI_APNS_TEAM_ID }}
           QUAI_STATUS_TOKEN: ${{ secrets.QUAI_STATUS_TOKEN }}
           VERSION: ${{ inputs.version }}
+          FORCED: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
           secrets="$RUNNER_TEMP/quai-cloud-secrets.json"
           jq -n '{QUAI_APNS_KEY: env.QUAI_APNS_KEY, QUAI_APNS_KEY_ID: env.QUAI_APNS_KEY_ID, QUAI_APNS_TEAM_ID: env.QUAI_APNS_TEAM_ID, QUAI_STATUS_TOKEN: env.QUAI_STATUS_TOKEN}
             | with_entries(select(.value != null and .value != ""))' > "$secrets"
+          # The secrets are fingerprinted with the rest (only their digest leaves the runner), so a
+          # changed key still deploys.
+          node scripts/decide.ts --version "$VERSION" --forced "$FORCED" \
+            "bundle=../../apps/cloud/dist/main.js" "image=../../Dockerfile" "settings=wrangler.jsonc" \
+            "worker=$RUNNER_TEMP/worker/index.js" "secrets=$secrets" | tee "$RUNNER_TEMP/decision.txt"
+          if grep -q '^Not deploying' "$RUNNER_TEMP/decision.txt"; then
+            rm "$secrets"
+            exit 0
+          fi
+          message="$(tail -n 1 "$RUNNER_TEMP/decision.txt")"
           # The version is built into the image: a container the rollout restarts shows its own.
           jq --arg v "$VERSION" '.containers[0].image_vars = { QUAI_VERSION: $v }' wrangler.jsonc > "$RUNNER_TEMP/wrangler.json"
           mv "$RUNNER_TEMP/wrangler.json" wrangler.jsonc
-          pnpm exec wrangler deploy --secrets-file "$secrets"
+          pnpm exec wrangler deploy --secrets-file "$secrets" --message "$message"
           rm "$secrets"
