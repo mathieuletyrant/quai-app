@@ -1,7 +1,7 @@
 # Coding standards
 
-The rules of this repo are in `AGENTS.md` (and the `AGENTS.md` nearest a changed file), `GLOSSARY.md` and
-`docs/adr/`. This file says how a reviewer, human or AI, applies them.
+The rules of this repo are ESLint's, the tests' and the few in `AGENTS.md` no check catches, in `GLOSSARY.md`'s words. This file says how a
+reviewer, human or AI, applies them.
 
 ## Reviewing a diff
 
@@ -15,14 +15,14 @@ The rules of this repo are in `AGENTS.md` (and the `AGENTS.md` nearest a changed
 
 A finding that matches one of these is dropped.
 
-- **Intent.** Behaviour the description, an issue or an ADR asks for is the spec, not a bug.
+- **Intent.** Behaviour the description or an issue asks for is the spec, not a bug.
 - **Premise.** A claim about a library (Effect, the *arr APIs, React) is checked against the installed version's
   source (`node_modules/<pkg>`) or a recorded fixture first.
 - **Path.** A finding about an impossible-looking state names the caller or input that reaches it.
 - **Scope.** A gap the diff does not touch is pre-existing. Code the diff leaves behaviourally as it was is not renamed,
   extracted or deleted by this PR.
 - **Tooling.** What `tsc` or the formatter reports on its own is no finding.
-- **Accepted risk.** A race or a ceiling recorded in an ADR or a `ponytail:` comment stays, unless one conditional write
+- **Accepted risk.** A race or a ceiling recorded in a `ponytail:` comment stays, unless one conditional write
   closes it.
 
 A security finding stays a finding even when an earlier reply waved the same class away.

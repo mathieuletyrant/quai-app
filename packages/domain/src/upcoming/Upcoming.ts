@@ -235,7 +235,7 @@ export const spaceBackOfCarriedOut = (
   })
 
 /**
- * Upcoming (docs/upcoming.md): what the stack will do on its own, read when the app asks. This reads
+ * Upcoming: what the stack will do on its own, read when the app asks. This reads
  * and puts together: the rows are made in `Rows.ts`, the space that comes back is decided in
  * `SpaceBack.ts` from what `SpaceInputs.ts` makes of the reads. All it keeps is the space back it
  * showed for each planned deletion (`ShownSpaceBack.ts`), for Gone once the deletion is carried out.

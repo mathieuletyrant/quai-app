@@ -55,8 +55,8 @@ export const glanceOf = (transfer: Option.Option<Transfer>, sessions: Option.Opt
 }
 
 /**
- * The Home's Services tile (ADR 4): whether each service Quai Home reaches answers, read now, a
- * line of figures, and where each service's site opens (ADR 5). It acts on nothing.
+ * The Home's Services tile: whether each service Quai Home reaches answers, read now, a
+ * line of figures, and where each service's site opens. It acts on nothing.
  */
 export class Services extends Context.Service<Services, {
   readonly overview: Effect.Effect<ServicesOverview, HomeOffline>

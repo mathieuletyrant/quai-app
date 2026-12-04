@@ -1,7 +1,6 @@
 /**
- * How an iPhone signs its requests with its device key
- * ([ADR 3](../../../docs/adr/0003-quai-home-runs-quai.md)): what goes on the wire, for the app and
- * the home to agree on. Quai Cloud carries a request and can neither make one nor play one again.
+ * How an iPhone signs its requests with its device key: what goes on the wire, for the app and the
+ * home to agree on. Quai Cloud carries a request and can neither make one nor play one again.
  *
  * The app sends three headers with each request: its clock (`time`, epoch milliseconds), a random
  * `nonce`, and the Ed25519 `signature` (base64) of `signedPayload`, made with the device key. The

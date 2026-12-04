@@ -14,16 +14,15 @@ _Avoid_: tenant, account, server
 and keys. It runs Quai for its home (the domain): it calls and watches the services itself, takes
 their webhooks, keeps the home's documents (paired iPhones, flows,
 activities) on its `/data` volume, and serves the console. It opens one WebSocket to Quai Cloud,
-to be reached by the app and to have its pushes sent
-([ADR 3](docs/adr/0003-quai-home-runs-quai.md)). Always named in full.
+to be reached by the app and to have its pushes sent. Always named in full.
 _Avoid_: "home" alone for the server, the agent, the bridge
 
 **Quai Cloud** (`apps/cloud`). The server the app talks to. It is each home's public address and
 its push sender, nothing more: it relays the app's requests (the app relay) and sends the pushes
 Quai Home asks for (push requests) with the APNs key. It serves no interface, calls no service and
 keeps nothing: no database, nothing on disk (in memory, the homes linked and those it refused
-lately). One Quai Cloud serves many homes. It refuses a Quai Home from before ADR 3 (protocol 12
-and under), which doesn't run Quai itself, once it proved its key: its app is told to update it.
+lately). One Quai Cloud serves many homes. It refuses a Quai Home older than protocol 13
+(`HomeProtocol.minProtocolVersion`), which doesn't run Quai itself, once it proved its key: its app is told to update it.
 _Avoid_: the backend, the server (when it could be Quai Home)
 
 **Home documents** (`HomeStore`). What Quai keeps for a home (iPhones, flows, running activities,
@@ -54,12 +53,11 @@ _Avoid_: dashboard, admin
 
 **Console relay** (`LocalHome.console`, `answerRelayed`). Quai Home answers the console's
 `/console-api` requests with the domain's own routes, in place, its session checked first: they
-never leave home, and the Cloud relays no console path. See [ADR 1](docs/adr/0001-console-served-by-quai-home.md).
+never leave home, and the Cloud relays no console path.
 
 **Domain** (`@quai/domain`, `packages/domain`). Everything Quai does for one home: its integrations,
 its flows and engine, its alerts, its journal, the app's pages. One package, so Quai Home can run it
-at home and Quai Cloud only carry what comes out of it
-([ADR 3](docs/adr/0003-quai-home-runs-quai.md)). Quai Home runs it on its home answered in place
+at home and Quai Cloud only carry what comes out of it. Quai Home runs it on its home answered in place
 (`LocalHome`).
 What an image adds around it (its HTTP server, the WebSocket, APNs) stays in its app.
 _Avoid_: core, shared
@@ -68,13 +66,13 @@ _Avoid_: core, shared
 device token names, over the home link, and sends back what Quai Home answered: the console relay
 the other way round. The Cloud reads the home id and the path, to relay the API's routes only, and
 nothing else. A pairing carries a code and no token: Quai Home tells the Cloud the hashes of its
-open pairing codes (`PairingCodes`), so the request finds its home (ADR 3).
+open pairing codes (`PairingCodes`), so the request finds its home.
 
 **Push request** (`PushRequest`, `BroadcastRequest`, `OpenChannel`, `CloseChannel`, `PushResponse`).
 Quai Home asking Quai Cloud for one thing of APNs: a push it built (a Live Activity's start, a
 notification) to one iPhone's APNs token, a Live Activity's update or end broadcast on its channel,
 a channel opened or closed. The Cloud does it with the APNs key and answers what APNs said, within
-a limit a minute per home (ADR 3).
+a limit a minute per home.
 
 **Home link** (`HomeLink`, `LocalHome`). What the domain reaches its home through: the calls to
 its services, the watches, the documents, the journal, the events. Quai Home answers it in place
@@ -158,7 +156,7 @@ by its device token alone until it is paired again.
 **Signed request** (`RequestSignature`, `InvalidSignature`). A request of an iPhone that has a
 device key: it carries the iPhone's clock, a nonce and the key's signature of the request (method,
 path, time, nonce, the body's hash). Its home answers it once, and only within 5 minutes of its
-own clock: Quai Cloud, which carries the requests, can't make one or play one again (ADR 3). One
+own clock: Quai Cloud, which carries the requests, can't make one or play one again. One
 that fails is `InvalidSignature`, with what to do, never `Unauthorized`: the iPhone is still
 paired.
 
@@ -173,7 +171,8 @@ own (its notifications, its flows, its Home tiles, its requester).
 **Notify me when**. The section of Settings → Alerts, To fix and Upcoming where this iPhone chooses,
 kind by kind, what notifies it. Off: no notification on this iPhone; what it is about still shows
 in the app. Each kind has one name, the same on every screen: *Service down*, *Disk low*, *\*arr
-health*; *Planned deletion*, *Import blocked*, *Stuck removal*, *No source*, *Not monitored*;
+health*; *Planned deletion*, *Import blocked*, *Stuck removal*, *No source*, *Not monitored*, *Low ratio*,
+*Ratio back*;
 *Planned deletion*, *Stuck removal*, *Seed cleanup* (gone).
 
 **Home tiles** (`homeTiles`, `HomeLayout`). The tiles of the app's Home tab (Upcoming, Recently
@@ -220,7 +219,7 @@ own events (Cleanuparr's `QueueItemDeleted`).
 Decline), run by the service through Quai Home. Not a fix's buttons.
 _Avoid_: intent, command
 
-**Activity** (`Activity`, `RunningActivity`). One run of a flow for one subject, kept by the Cloud:
+**Activity** (`Activity`, `RunningActivity`). One run of a flow for one subject, kept by Quai Home:
 its step, its values, its tone (*active*, *stalled*, *done*). At most one per flow and subject,
 so one per iPhone whose flow follows it.
 
@@ -262,11 +261,11 @@ blocked: drawn grey until it moves again.
 **Engine** (`Engine`). The pure rules that turn events into activities: start, move forward, end,
 stall, expire.
 
-**Integration** (`Integration`, `packages/domain/src/integrations/`). Everything Quai Cloud knows about
+**Integration** (`Integration`, `packages/domain/src/integrations/`). Everything Quai knows about
 one service: its webhook reader, its watches, its actions, its alert sources.
 
 **Hub** (`Hub`). What runs the integrations for one home: it sets the watch list, hands snapshots
-and webhooks to their integration and the events to the engine, and beats every 15 s.
+and webhooks to their integration and the events to the engine, and beats on `heartbeat`.
 
 **Live bar** (`LiveBar`). The bar above the app's tab bar while something plays or downloads, one
 running activity at a time.
@@ -350,7 +349,7 @@ space (*disk low*), a problem Radarr, Sonarr or Prowlarr report on their System 
 health*). Not a Live Activity: one notification when it starts, one when it's
 over. What is an alert is the home's (Settings → Alerts → This home): which kinds Quai watches and
 their thresholds, the same on every iPhone. Each iPhone only chooses which kinds notify it (This
-iPhone · Notify me when); an alert not notified still shows on its Home. See [docs/alerts.md](docs/alerts.md).
+iPhone · Notify me when); an alert not notified still shows on its Home.
 _Avoid_: incident, warning
 
 **Indexer alert** (`indexerAlerts`, `packages/domain/src/integrations/indexerAlert.ts`). An *arr health

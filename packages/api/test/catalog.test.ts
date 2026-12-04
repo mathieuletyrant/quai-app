@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { builtInFlows, flowProblem, stepShows } from "../src/index.ts"
+import { actionCatalog, ActionType, builtInFlows, catalog, EventType, flowProblem, stepShows } from "../src/index.ts"
 
 const download = builtInFlows.find((flow) => flow.id === "download")!
 
@@ -32,5 +32,12 @@ describe("request flows", () => {
     const request = builtInFlows.find((flow) => flow.id === "request")!
     expect(flowProblem(request)).toBeNull()
     expect(flowProblem({ ...request, expireAfterMinutes: 1440 })).toMatch(/not after no news/)
+  })
+})
+
+describe("the catalogs", () => {
+  it("name every event and every action once: subjectOf and actionSubject find each", () => {
+    expect(catalog.map((event) => event.type).sort()).toEqual([...EventType.literals].sort())
+    expect(actionCatalog.map((action) => action.type).sort()).toEqual([...ActionType.literals].sort())
   })
 })

@@ -3,8 +3,8 @@ import { signatureHeaders } from "./RequestSignature.ts"
 import { Service } from "./Service.ts"
 
 /**
- * The Quai Home ↔ Quai Cloud protocol (docs/spec-v2-hosted.md). Quai Home runs Quai for its home,
- * next to the services, and opens one WebSocket to the Cloud ([ADR 3](../../../docs/adr/0003-quai-home-runs-quai.md)).
+ * The Quai Home ↔ Quai Cloud protocol. Quai Home runs Quai for its home,
+ * next to the services, and opens one WebSocket to the Cloud.
  * Over it the Cloud only relays the app's requests to the home (`AppRequest`, answered
  * `AppResponse`) and does what it asks of APNs with the key (`PushRequest`, `BroadcastRequest`,
  * `OpenChannel`, `CloseChannel`, each answered `PushResponse`); the home tells it its open pairing codes' hashes (`PairingCodes`), so a pairing

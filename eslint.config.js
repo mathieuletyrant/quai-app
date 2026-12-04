@@ -7,6 +7,22 @@ import tseslint from "typescript-eslint"
 
 // typescript-eslint parses with the root's TypeScript 5 (`typescript` in the root package.json): the packages build
 // with TypeScript 7, which has no JavaScript API.
+const serverSyntax = [
+  {
+    selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']",
+    message: "Time goes through Clock (Clock.currentTimeMillis), so TestClock moves it."
+  },
+  { selector: "ThrowStatement", message: "Fail with a Data.TaggedError (Effect.fail), never throw." },
+  { selector: ":function[async=true]", message: "No async on the server: write an Effect." },
+  { selector: "NewExpression[callee.name='Promise']", message: "No Promise on the server: write an Effect." },
+  {
+    selector: "CallExpression[callee.property.name='then']",
+    message: "No Promise on the server: write an Effect."
+  }
+]
+const fixIdPrefix =
+  "/^(blocked|missing-movie|unmonitored-(movie|series)|missing-season|deletion|low-ratio|ratio-back|removal)-/"
+
 export default tseslint.config(
   { ignores: ["**/node_modules/", "**/dist/", ".claude/worktrees/", "apps/ios/", "apps/site/public/", "**/*.json"] },
   js.configs.recommended,
@@ -26,7 +42,7 @@ export default tseslint.config(
           "arrowFunction.useParentheses": "force"
         }
       }],
-      // AGENTS.md, Code: names say what a value is. Uppercase type parameters (`<A, E>`) aren't checked.
+      // Names say what a value is. Uppercase type parameters (`<A, E>`) aren't checked.
       "id-length": ["error", { min: 2, exceptions: ["_"], properties: "never" }],
       // A leading underscore marks a value left out on purpose (`const { detail: _, ...rest } = alert`).
       "@typescript-eslint/no-unused-vars": ["error", {
@@ -92,27 +108,25 @@ export default tseslint.config(
       "packages/api/src/**/*.ts",
       "packages/domain/src/**/*.ts"
     ],
-    // AGENTS.md, Effect: everything is an Effect, errors are tagged, time goes through Clock.
+    // Everything is an Effect, errors are tagged, time goes through Clock.
+    rules: { "no-restricted-syntax": ["error", ...serverSyntax] }
+  },
+  {
+    files: ["packages/domain/src/**/*.ts"],
+    ignores: ["packages/domain/src/fixes/FixId.ts"],
+    // A fix id the server mints and reads back is made and parsed in FixId.ts only.
     rules: {
       "no-restricted-syntax": [
         "error",
-        {
-          selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']",
-          message: "Time goes through Clock (Clock.currentTimeMillis), so TestClock moves it."
-        },
-        { selector: "ThrowStatement", message: "Fail with a Data.TaggedError (Effect.fail), never throw." },
-        { selector: ":function[async=true]", message: "No async on the server: write an Effect." },
-        { selector: "NewExpression[callee.name='Promise']", message: "No Promise on the server: write an Effect." },
-        {
-          selector: "CallExpression[callee.property.name='then']",
-          message: "No Promise on the server: write an Effect."
-        }
+        ...serverSyntax,
+        ...[`Literal[value=${fixIdPrefix}]`, `TemplateElement[value.raw=${fixIdPrefix}]`]
+          .map((selector) => ({ selector, message: "Make or parse a fix id with fixes/FixId.ts." }))
       ]
     }
   },
   {
     files: ["apps/console/src/**/*.tsx"],
-    // AGENTS.md, Console: theme tokens only, no arbitrary colour, type size or radius.
+    // Theme tokens only, no arbitrary colour, type size or radius.
     rules: {
       "no-restricted-syntax": [
         "error",
@@ -123,8 +137,81 @@ export default tseslint.config(
         {
           selector: "TemplateElement[value.raw=/\\[#[0-9a-fA-F]{3,8}\\]|text-\\[\\d+px\\]|rounded-\\[\\d+px\\]/]",
           message: "Use a theme token from styles.css (add one if needed), not an arbitrary value."
+        },
+        {
+          // States go through <Async> and early returns.
+          selector: "JSXExpressionContainer ConditionalExpression > ConditionalExpression.alternate",
+          message: "No ternary chain in markup: <Async> for loading/offline/failed, an early return for the rest."
         }
       ]
+    }
+  },
+  {
+    files: ["packages/domain/src/**/*.ts"],
+    // The domain runs on a home link, in whichever image provides it: nothing of an image (server, WebSocket, disk).
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          regex: "^(@quai/(cloud|home)|@effect/platform|ws$|node:(?!crypto$))",
+          message:
+            "The domain holds nothing of an image: the server, the WebSocket and the disk are apps/cloud's or apps/home's."
+        }]
+      }]
+    }
+  },
+  {
+    files: ["apps/cloud/src/**/*.ts"],
+    // Quai Cloud relays and pushes for many homes: it computes nothing for one and keeps nothing on disk.
+    rules: {
+      "no-restricted-imports": ["error", {
+        paths: [
+          {
+            name: "node:fs",
+            importNames: [
+              "writeFile",
+              "writeFileSync",
+              "appendFile",
+              "appendFileSync",
+              "mkdir",
+              "mkdirSync",
+              "createWriteStream",
+              "rm",
+              "rmSync",
+              "unlink",
+              "unlinkSync",
+              "renameSync",
+              "copyFileSync"
+            ],
+            message: "Quai Cloud stores nothing on disk: a home's data lives in Quai Home."
+          },
+          { name: "node:fs/promises", message: "Quai Cloud stores nothing on disk: a home's data lives in Quai Home." }
+        ],
+        patterns: [
+          { regex: "sql|sqlite", message: "Quai Cloud has no database: a home's data lives in Quai Home." },
+          {
+            regex: "^@quai/domain/(?!(home|push)/|PublicAccess\\.ts$|Version\\.ts$)",
+            message:
+              "Quai Cloud computes nothing for a home: services, flows and pages are the domain's, run by Quai Home."
+          }
+        ]
+      }]
+    }
+  },
+  {
+    files: ["apps/console/src/pages/**/*.{ts,tsx}", "apps/console/src/*.{ts,tsx}"],
+    // ui/ is the single source of the look, re-exported by ui/index.ts.
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{ regex: "/ui/.+", message: "Import from \"../ui\" (ui/index.ts), not a ui/ file." }]
+      }]
+    }
+  },
+  {
+    files: ["apps/cloud/test/**/*.ts", "apps/home/test/**/*.ts", "packages/*/test/**/*.ts"],
+    // Time in tests moves with TestClock.adjust: a real wait is slow and flaky.
+    rules: {
+      "no-restricted-globals": ["error", { name: "setTimeout", message: "Move time with TestClock.adjust." }],
+      "no-restricted-properties": ["error", { object: "vi", property: "useFakeTimers", message: "Use TestClock." }]
     }
   },
   { files: [".github/**/*.mjs"], languageOptions: { globals: globals.node } },

@@ -62,8 +62,7 @@ Quai has two parts.
   It sets up the Radarr and Sonarr webhooks and polls only what's needed. It connects out: no port
   to open.
 - ☁️ **Quai Cloud** is how the app reaches your Quai Home from anywhere, and what sends its pushes
-  through Apple, signed with the push key. It relays, computes nothing and stores nothing
-  ([why](docs/adr/0003-quai-home-runs-quai.md)). Each iPhone signs its requests with a key made at
+  through Apple, signed with the push key. It relays, computes nothing and stores nothing. Each iPhone signs its requests with a key made at
   pairing that never leaves it, so the Cloud can carry a request but not make one.
 
 ```
@@ -81,8 +80,7 @@ Quai has two parts.
 
 A Play/Pause tap on the Lock Screen goes iPhone → Cloud → Home, and Home calls Jellyfin.
 
-Use our hosted Quai Cloud and you only run Quai Home; or run your own Cloud too
-([spec](docs/spec-v2-hosted.md)).
+Use our hosted Quai Cloud and you only run Quai Home; or run your own Cloud too.
 
 ## 🚀 Install
 
@@ -211,7 +209,7 @@ iOS: `cd apps/ios && xcodegen generate && open Quai.xcodeproj`.
 Releases are automatic from [Conventional Commits](https://www.conventionalcommits.org): merging
 the release PR publishes the Docker images and uploads the app to TestFlight.
 
-📖 More: [flows](docs/flows.md) · [Home and Cloud](docs/spec-v2-hosted.md) · [behind a proxy](docs/proxy.md) · [rules for coding agents](AGENTS.md)
+📖 More: [the full guide](apps/site/public/llms.txt) · [behind a proxy](docs/proxy.md) · [rules for coding agents](AGENTS.md)
 
 ## 📄 License
 

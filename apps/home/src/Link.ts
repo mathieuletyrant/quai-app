@@ -68,7 +68,7 @@ export interface LinkDiagnostics {
 }
 
 /**
- * The one WebSocket to Quai Cloud. Quai Home runs Quai for its home (ADR 3): over the link it only
+ * The one WebSocket to Quai Cloud. Quai Home runs Quai for its home: over the link it only
  * proves the home key, answers the app's requests the Cloud relays, asks the Cloud to send its
  * pushes, and says which pairing codes are open. It reconnects on its own.
  */

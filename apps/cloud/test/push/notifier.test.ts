@@ -582,6 +582,7 @@ describe("channels", () => {
 
 /** Waits, in real time, for the fake server to see what a forked send did. */
 const untilReal = (done: () => boolean): Effect.Effect<void> =>
+  // eslint-disable-next-line no-restricted-globals -- the fake APNs server answers in real time, not on TestClock
   done() ? Effect.void : Effect.callback<void>((resume) => void setTimeout(() => resume(Effect.void), 5)).pipe(
     Effect.andThen(() => untilReal(done))
   )

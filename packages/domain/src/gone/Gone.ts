@@ -51,7 +51,7 @@ export const spaceBackText = (bytes: number | undefined) =>
   bytes === undefined || bytes <= 0 ? "" : ` · ${sizeText(bytes)} back`
 
 /**
- * Gone (docs/adr/0002-gone-is-not-an-alert.md): a notification to the iPhones that turned its kind
+ * Gone: a notification to the iPhones that turned its kind
  * on, when it is fresh (its journal line is the integration's). Never fails: an offline home or a
  * refused push is logged.
  */

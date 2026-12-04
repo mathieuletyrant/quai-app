@@ -159,7 +159,7 @@ struct HomeView: View {
         case .upcoming: upcoming?.items.contains { $0.at != nil } == true
         case .recentlyAdded, .wanted: highlights.map { !$0.isEmpty } ?? false
         case .storage: connection.library?.disk != nil
-        // Always there once read (ADR 4): the one tile that says all is well.
+        // Always there once read: the one tile that says all is well.
         case .services: !(connection.services?.items.isEmpty ?? true)
         case .trackers: !(connection.trackersTile?.isEmpty ?? true)
         }
@@ -206,7 +206,7 @@ struct HomeView: View {
         }
     }
 
-    /// It opens the services' sites (ADR 5).
+    /// It opens the services' sites.
     @ViewBuilder private func servicesTile(small: Bool) -> some View {
         if let services = connection.services {
             NavigationLink { ServicesView() } label: { ServicesTile(overview: services, small: small) }
