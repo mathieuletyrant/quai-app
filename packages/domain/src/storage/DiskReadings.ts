@@ -206,7 +206,7 @@ export const shownMark = (mark: StoredMark): DiskMark => ({
 })
 
 /**
- * The disk readings and their marks (GLOSSARY), kept as home documents: a reading an hour per media
+ * The disk readings and their marks, kept as home documents: a reading an hour per media
  * disk and every mark, for good. Recording never fails: an offline home is logged and skipped.
  */
 export class DiskReadings extends Context.Service<DiskReadings, {

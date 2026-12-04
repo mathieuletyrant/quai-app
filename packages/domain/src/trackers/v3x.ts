@@ -16,7 +16,7 @@ const Me = Schema.Struct({
 const warningOf = (me: typeof Me.Type): { readonly warning?: number } =>
   me.ratioFloor?.warnAt === undefined ? {} : { warning: me.ratioFloor.warnAt }
 
-/** GLOSSARY: Freeleech: the account's or the site's; absent when V3X says neither. */
+/** Freeleech: the account's or the site's; absent when V3X says neither. */
 const freeleechOf = (me: typeof Me.Type): { readonly freeleech?: boolean } => {
   const said = [me.freeleech, me.globalFreeleech].filter((value) => typeof value === "boolean")
   return said.length === 0 ? {} : { freeleech: said.includes(true) }

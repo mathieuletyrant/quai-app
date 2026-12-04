@@ -26,7 +26,7 @@ export const ServicesOverview = Schema.Struct({
 }).annotate({ identifier: "ServicesOverview" })
 export type ServicesOverview = typeof ServicesOverview.Type
 
-/** The app's Services tile: whether each service answers (ADR 4), and where its site opens (ADR 5). */
+/** The app's Services tile: whether each service answers, and where its site opens. */
 export class ServicesTileGroup extends HttpApiGroup.make("servicesTile")
   .add(
     HttpApiEndpoint.get("overview", "/services", { success: ServicesOverview })

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What arranging the Home does (GLOSSARY: Home tiles): start or end editing, a tile resized,
+/// What arranging the Home does: start or end editing, a tile resized,
 /// hidden, shown again, or moved to where another one is.
 enum HomeEdit {
     case start, done, reset

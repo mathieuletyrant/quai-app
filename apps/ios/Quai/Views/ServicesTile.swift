@@ -37,10 +37,10 @@ extension Components.Schemas.ServicesOverview {
     }
 }
 
-/// The Home's Services tile (ADR 4): large, a dot per service Quai Home reaches, how many answer,
+/// The Home's Services tile: large, a dot per service Quai Home reaches, how many answer,
 /// and a line of figures; small, how many answer out of how many, the first that doesn't by name,
 /// and the dots. Always on the Home, unless this iPhone hid it. It opens the Services screen,
-/// where each service's site is one tap away (ADR 5).
+/// where each service's site is one tap away.
 struct ServicesTile: View {
     let overview: Components.Schemas.ServicesOverview
     var small = false
@@ -109,7 +109,7 @@ struct ServicesTile: View {
     }
 }
 
-/// The Services screen, behind the tile (ADR 5): each service Quai Home reaches, whether it
+/// The Services screen, behind the tile: each service Quai Home reaches, whether it
 /// answers, and its site in one tap, at its address at home when it answers there, else from outside.
 struct ServicesView: View {
     @Environment(Connection.self) private var connection

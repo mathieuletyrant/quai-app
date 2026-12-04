@@ -70,7 +70,7 @@ const HomeServerInfo = Layer.effect(
 ).pipe(Layer.provide(ServerInfo.layer))
 
 /**
- * Quai, run by Quai Home for its home (ADR 3): the domain's services and routes on the home
+ * Quai, run by Quai Home for its home: the domain's services and routes on the home
  * answered in place (`LocalHome`), with Quai Cloud for the pushes. Its routes are on a router of
  * their own, on no port: they answer the console's requests (`LocalHome.console`) and the app's,
  * which Quai Cloud relays over the link.

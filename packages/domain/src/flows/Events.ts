@@ -101,7 +101,7 @@ export interface Values {
 }
 
 /**
- * A normalized event from the stack (docs/flows.md, Event catalog). Step events carry a subject;
+ * A normalized event from the stack. Step events carry a subject;
  * `download.progress` is routed by torrent id instead.
  */
 export interface FlowEvent {

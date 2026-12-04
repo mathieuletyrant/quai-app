@@ -38,7 +38,7 @@ const keyParts = (key: string): { readonly deviceId: string; readonly id: string
 }
 
 /**
- * Every iPhone's flows, kept as home documents (GLOSSARY: Flow). A paired iPhone starts with its
+ * Every iPhone's flows, kept as home documents. A paired iPhone starts with its
  * own copies of the built-in flows; it edits, deletes and resets its own, and only its own. The
  * engine runs them all together, each by its owned id (`ownedFlowId`), so an activity is one
  * iPhone's.

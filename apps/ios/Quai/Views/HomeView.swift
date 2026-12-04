@@ -56,7 +56,7 @@ struct HomeView: View {
     @Binding var tab: AppTab
     @Binding var libraryFilter: LibraryFilter
     @State private var taps = NotificationTaps.shared
-    /// The Home is being arranged: its tiles wobble, move, resize and hide (GLOSSARY: Home tiles).
+    /// The Home is being arranged: its tiles wobble, move, resize and hide.
     @State private var editing: Bool
     /// Why the last change to the Home wasn't saved.
     @State private var editStatus: String?
@@ -159,7 +159,7 @@ struct HomeView: View {
         case .upcoming: upcoming?.items.contains { $0.at != nil } == true
         case .recentlyAdded, .wanted: highlights.map { !$0.isEmpty } ?? false
         case .storage: connection.library?.disk != nil
-        // Always there once read (ADR 4): the one tile that says all is well.
+        // Always there once read: the one tile that says all is well.
         case .services: !(connection.services?.items.isEmpty ?? true)
         case .trackers: !(connection.trackersTile?.isEmpty ?? true)
         }
@@ -206,7 +206,7 @@ struct HomeView: View {
         }
     }
 
-    /// It opens the services' sites (ADR 5).
+    /// It opens the services' sites.
     @ViewBuilder private func servicesTile(small: Bool) -> some View {
         if let services = connection.services {
             NavigationLink { ServicesView() } label: { ServicesTile(overview: services, small: small) }

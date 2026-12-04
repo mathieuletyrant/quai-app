@@ -1,7 +1,7 @@
 import ActivityKit
 import Foundation
 
-/// The one Live Activity type for every flow (docs/flows.md, What the iPhone receives). The
+/// The one Live Activity type for every flow. The
 /// server describes it entirely, so a new flow never needs an app update.
 /// Field names must match `ActivityAttributes` / `ActivityContent` in packages/api.
 struct QuaiActivityAttributes: ActivityAttributes {

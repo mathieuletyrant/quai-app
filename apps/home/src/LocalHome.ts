@@ -34,7 +34,7 @@ export const openPairingHashes = (documents: ReadonlyMap<string, unknown>, now: 
   }).sort()
 
 /**
- * The home, for the domain that runs in Quai Home (ADR 3): its home link answered in place. The
+ * The home, for the domain that runs in Quai Home: its home link answered in place. The
  * calls go to the services on the LAN (`Calls`, as many at once as are asked), a tracker's account
  * to its site with its key (`TrackerAccounts`), the watches are polled here
  * (`Watches`), the documents are the home store's, the journal is Quai Home's own. Nothing crosses

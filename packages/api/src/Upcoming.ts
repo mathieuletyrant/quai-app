@@ -4,7 +4,7 @@ import { DeviceAuth, HomeRequired } from "./Devices.ts"
 import { Service } from "./Service.ts"
 
 /**
- * What a row of Upcoming is (docs/upcoming.md):
+ * What a row of Upcoming is:
  * - `releaseDay`: a monitored movie or episode without its file, out on that day (coming);
  * - `plannedDeletion`: a title Reclaimerr deletes on its own (going);
  * - `stuckRemoval`: a download Cleanuparr's queue cleaner takes out at its next strike, if it's still stuck (going);

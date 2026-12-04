@@ -7,14 +7,14 @@ export interface TrackerAccount {
   /** Bytes. */
   readonly uploadedBytes?: number
   readonly downloadedBytes?: number
-  /** GLOSSARY: Freeleech. Absent when the tracker doesn't say. */
+  /** Freeleech. Absent when the tracker doesn't say. */
   readonly freeleech?: boolean
   /** The ratio under which the tracker warns the account, when it says one: Low ratio's threshold until the home sets one. */
   readonly warning?: number
 }
 
 /**
- * One tracker Quai reads a ratio from (GLOSSARY: Tracker). Adding a tracker is writing its adapter
+ * One tracker Quai reads a ratio from. Adding a tracker is writing its adapter
  * and listing it in `trackerAdapters` (`All.ts`), with a test on a recorded answer: the console,
  * Quai Home and the app follow. A UNIT3D site is one `unit3d(…)` line.
  */

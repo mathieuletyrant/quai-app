@@ -4,7 +4,7 @@ import { DeviceAuth, HomeRequired } from "./Devices.ts"
 import { StoragePeriod } from "./Storage.ts"
 
 /**
- * A tracker Quai can read a ratio from (GLOSSARY: Tracker), by its adapter's id: `c411`,
+ * A tracker Quai can read a ratio from, by its adapter's id: `c411`,
  * `theoldschool`. Not a closed list: adding a tracker is adding its adapter in the domain
  * (`packages/domain/src/trackers`), the contract stays.
  */
@@ -40,7 +40,7 @@ export const TrackerRatio = Schema.Struct({
   /** Bytes, at the last reading, when the tracker gives them. */
   uploadedBytes: Schema.optionalKey(Schema.Finite),
   downloadedBytes: Schema.optionalKey(Schema.Finite),
-  /** GLOSSARY: Freeleech, at the last reading; absent when the tracker doesn't say. */
+  /** Freeleech, at the last reading; absent when the tracker doesn't say. */
   freeleech: Schema.optionalKey(Schema.Boolean),
   /** Epoch milliseconds of the last reading. */
   readAt: Schema.optionalKey(Schema.Finite),
@@ -69,7 +69,7 @@ export class TrackerActionFailed extends Schema.TaggedError<TrackerActionFailed>
   message: Schema.String
 }, { httpApiStatus: 502 }) {}
 
-/** The trackers' ratio readings (GLOSSARY), for the app's Trackers tile and screen. */
+/** The trackers' ratio readings, for the app's Trackers tile and screen. */
 export class TrackersGroup extends HttpApiGroup.make("trackers")
   .add(
     HttpApiEndpoint.get("trackers", "/trackers", {

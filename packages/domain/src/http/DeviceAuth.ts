@@ -14,8 +14,8 @@ const bodyOf = (request: HttpServerRequest.HttpServerRequest) =>
 
 /**
  * Checks the iPhone's token against the paired iPhones of the home (a hash, never the token), and,
- * for an iPhone paired with a device key, that it signed this request, now, and for the first time
- * (ADR 3): what carries the request, Quai Cloud, can't make one or play one again. An iPhone paired
+ * for an iPhone paired with a device key, that it signed this request, now, and for the first time:
+ * what carries the request, Quai Cloud, can't make one or play one again. An iPhone paired
  * without a key is known by its token alone, until it is paired again.
  */
 export const DeviceAuthLive = Layer.effect(

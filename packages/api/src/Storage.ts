@@ -30,7 +30,7 @@ export const DiskMarkService = Service.pick(["radarr", "sonarr", "reclaimerr", "
 })
 export type DiskMarkService = typeof DiskMarkService.Type
 
-/** Something that happened, placed on a disk's readings (GLOSSARY: disk mark). */
+/** Something that happened, placed on a disk's readings. */
 export const DiskMark = Schema.Struct({
   /** Stable across reads, to select it. */
   id: Schema.String,

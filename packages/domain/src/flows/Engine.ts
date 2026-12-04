@@ -1,7 +1,7 @@
 import { type Flow, type FlowStep, isDataEvent } from "@quai/api"
 import { type FlowEvent, type MediaLookup, narrowsLookup, type Subject, type Values, widenLookup } from "./Events.ts"
 
-/** Timings from the spec (docs/flows.md, Limits). */
+/** Timings from the spec. */
 export const Timing = {
   /** At most one data update per activity every 5 s (the heartbeat flushes what it held back). */
   throttleMs: 5_000

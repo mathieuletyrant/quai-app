@@ -170,7 +170,7 @@ const endProblem = (flow: Flow) => {
 }
 
 /**
- * The rules the schema alone can't check (docs/flows.md, Model), or null when the flow is valid.
+ * The rules the schema alone can't check, or null when the flow is valid.
  * The server refuses a flow that breaks one, and the app says it on save. The first broken
  * rule is the one told.
  */

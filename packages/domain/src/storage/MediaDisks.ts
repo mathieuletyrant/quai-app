@@ -35,7 +35,7 @@ export interface DiskView {
   readonly roots?: RootFolders
 }
 
-/** A disk that holds a Radarr or Sonarr root folder (GLOSSARY: media disk). */
+/** A disk that holds a Radarr or Sonarr root folder. */
 export interface MediaDisk extends DiskSpace {
   /** Stable while the disk is the same: from its size, which no service names differently. */
   readonly id: string
