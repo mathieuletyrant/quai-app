@@ -48,3 +48,22 @@ export const containerEnvironment = (settings: CloudSettings): Record<string, st
   }
   return environment
 }
+
+/**
+ * What the container's environment is, as a digest: kept when the container starts, to tell
+ * whether it runs with the settings the Worker holds now. Order-independent; no value in clear.
+ */
+export const settingsFingerprint = async (environment: Record<string, string>): Promise<string> => {
+  const sorted = Object.keys(environment).sort().map((name) => [name, environment[name]])
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(sorted)))
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("")
+}
+
+/**
+ * Whether the running container must start again to see the Worker's settings: a rollout starts the
+ * new image with the environment the container was first started with, so a secret added since (the
+ * status token) only reaches a container this Durable Object starts. Unknown (`undefined`): started
+ * before its settings were kept, so started again once.
+ */
+export const needsRestart = (startedWith: string | undefined, wanted: string, running: boolean): boolean =>
+  running && startedWith !== wanted
