@@ -9,7 +9,7 @@ export const AlertKind = Schema.Literals(["serviceDown", "diskLow", "arrHealth"]
 export type AlertKind = typeof AlertKind.Type
 
 /**
- * What can be gone (GLOSSARY): what Upcoming showed as going, done by the stack on its own. A
+ * What can be gone: what Upcoming showed as going, done by the stack on its own. A
  * planned deletion Reclaimerr carried out (or moved), a stuck removal or a seed cleanup Cleanuparr made.
  */
 export const GoneKind = Schema.Literals(["plannedDeletion", "stuckRemoval", "seedCleanup"]).annotate({
@@ -19,19 +19,15 @@ export type GoneKind = typeof GoneKind.Type
 export const goneKinds: ReadonlyArray<GoneKind> = GoneKind.literals
 
 /**
- * What a fix is about, on the To fix list (Fixes.ts):
+ * What a fix is about, on the To fix list. Each is decided in one place in the domain, its rule
+ * stated and tested there, not here:
  *
  * - `importBlocked`: a finished download Radarr or Sonarr won't import.
  * - `plannedDeletion`: a title Reclaimerr is going to delete.
- * - `stuckRemoval`: a download Cleanuparr removes from the queue at its next strike.
- * - `noSource`: a monitored title still without a file, and no release grabbed for it, 2 hours
- *   after it was added or became available (aired, for an episode).
- * - `notMonitored`: a movie Radarr doesn't monitor, without a file; a series Sonarr doesn't
- *   monitor, with aired episodes missing (specials aside). Nothing will ever download them. A
- *   monitored series with no season monitored is followed: not one.
- * - `lowRatio`: a tracker followed whose last ratio is under the home's threshold for it, its
- *   indexer still enabled in Prowlarr.
- * - `ratioBack`: a tracker Quai disabled for its ratio, back above its threshold by 0.10.
+ * - `stuckRemoval`: a download Cleanuparr is about to remove from the queue.
+ * - `noSource`: a title nothing was grabbed for (`moviesWithoutSource`, `episodesWithoutSource`).
+ * - `notMonitored`: what nothing will ever download (`moviesNotMonitored`, `unmonitoredCandidate`).
+ * - `lowRatio`, `ratioBack`: a tracker's indexer to disable for its ratio, or to enable again (`ratioFixes`).
  */
 export const FixKind = Schema.Literals([
   "importBlocked",
@@ -66,7 +62,7 @@ export const FlowSubject = Schema.Literals(["media", "playback", "request", "day
 })
 export type FlowSubject = typeof FlowSubject.Type
 
-/** The normalized events flows are built from (docs/flows.md, Event catalog). */
+/** The normalized events flows are built from. */
 export const EventType = Schema.Literals([
   "media.added",
   "media.grabbed",
@@ -101,7 +97,7 @@ export type ServiceName = typeof ServiceName.Type
 /** What an integration is for on the server: a service, or Quai's own checks (alerts, the day's end). */
 export type IntegrationSource = Service | "quai"
 
-/** Buttons a step can offer on the Live Activity (docs/flows.md, Actions). */
+/** Buttons a step can offer on the Live Activity. */
 export const ActionType = Schema.Literals(["playback.playPause", "playback.stop", "request.approve", "request.decline"])
   .annotate({ identifier: "ActionType" })
 export type ActionType = typeof ActionType.Type

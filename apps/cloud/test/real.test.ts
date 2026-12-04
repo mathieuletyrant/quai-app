@@ -58,6 +58,8 @@ import {
 import { dayReleases } from "@quai/domain/releases/ReleaseDays.ts"
 import { DiskSpaces, mediaDisks } from "@quai/domain/storage/MediaDisks.ts"
 import { Schema } from "effect"
+import { readdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 import { fixture } from "./fixtures.ts"
 
 const real = <A, I>(schema: Schema.Codec<A, I>, path: string) =>
@@ -287,5 +289,34 @@ describe("requests", () => {
       id: 2,
       name: "admin"
     }])
+  })
+})
+
+/** Every file recorded from a real home or a real tracker account. */
+const recorded = ["real", "trackers", "jellyfin"].flatMap((dir) =>
+  readdirSync(join(import.meta.dirname, "fixtures", dir), { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".json"))
+    .map((file) => join(import.meta.dirname, "fixtures", dir, file))
+)
+/** Public sites the services link to: nothing of the home. */
+const publicHosts = new Set([
+  "artworks.thetvdb.com",
+  "github.com",
+  "image.tmdb.org",
+  "linuxserver.io",
+  "www.linuxserver.io"
+])
+
+describe("the recorded answers are anonymized", () => {
+  it("no email but example.com's, no host of the home but a container name or an example domain", () => {
+    const leaks = recorded.flatMap((file) => {
+      const text = readFileSync(file, "utf8")
+      const emails = [...text.matchAll(/[\w.%+-]+@([\w.-]+\.[a-z]{2,})/g)].filter((match) => match[1] !== "example.com")
+      const hosts = [...text.matchAll(/https?:\/\/([^"/:\s)]+)/g)].map((match) => match[1] ?? "").filter((host) =>
+        host.includes(".") && !publicHosts.has(host) && !/(^|\.)example(\.com)?$/.test(host)
+      )
+      return [...emails.map((match) => match[0]), ...hosts].map((leak) => `${file}: ${leak}`)
+    })
+    expect(leaks).toEqual([])
   })
 })
