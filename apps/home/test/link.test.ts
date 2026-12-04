@@ -10,7 +10,16 @@ import { CloudSeen } from "../src/CloudSeen.ts"
 import { HomeKey } from "../src/HomeKey.ts"
 import { HomeStore } from "../src/HomeStore.ts"
 import { Journal } from "../src/Journal.ts"
-import { Link, notLinkedMessage, oldCloudMessage, pushTimeoutMs, unreachableAfterMs } from "../src/Link.ts"
+import {
+  Link,
+  notLinkedMessage,
+  oldCloudMessage,
+  pushTimeoutMs,
+  Reconnect,
+  reconnectDelayMs,
+  spreadDelayMs,
+  unreachableAfterMs
+} from "../src/Link.ts"
 import { LocalHome, startingMessage } from "../src/LocalHome.ts"
 import { ServiceSettings } from "../src/ServiceSettings.ts"
 import { Watches } from "../src/Watches.ts"
@@ -344,7 +353,7 @@ describe("link", () => {
         const second = yield* linked(connections)
         expect(yield* said).toEqual([])
 
-        // Out of reach: each try fails, 1 s, 2 s, 4 s… apart.
+        // Out of reach: each try fails, 1 s, 2 s, 4 s, then 5 s apart.
         yield* Queue.offer(second.incoming, close)
         for (let waited = 0; waited < unreachableAfterMs + 64_000; waited += 1_000) {
           yield* TestClock.adjust("1 second")
@@ -397,26 +406,50 @@ describe("link", () => {
       })
     ))
 
-  it.effect("reconnects after 1 s, 2 s, 4 s…, and starts over after a Welcome", () =>
+  it.effect("reconnects within 1 s, 2 s, 4 s…, at most 5 s apart while the Cloud restarts, and starts over after a Welcome", () =>
     withLink(({ connections }) =>
       Effect.gen(function*() {
-        const reconnectsAfter = (seconds: number) =>
+        // Each wait is spread between half and all of it: no try before half, one by the end.
+        const reconnectsWithin = (seconds: number) =>
           Effect.gen(function*() {
-            yield* TestClock.adjust(`${seconds * 1000 - 1} millis`)
+            yield* TestClock.adjust(`${seconds * 500 - 1} millis`)
             expect(yield* noConnection(connections)).toBe(true)
-            yield* TestClock.adjust("1 millis")
+            yield* TestClock.adjust(`${seconds * 500 + 1} millis`)
             return yield* Queue.take(connections)
           })
         const first = yield* Queue.take(connections)
         yield* Queue.offer(first.incoming, close)
-        const second = yield* reconnectsAfter(1)
-        yield* Queue.offer(second.incoming, close)
-        const third = yield* reconnectsAfter(2)
-        yield* Queue.offer(third.incoming, close)
-        const fourth = yield* reconnectsAfter(4)
-        yield* cloud(fourth, welcomeOf((yield* HomeKey).homeId))
-        yield* Queue.offer(fourth.incoming, close)
-        yield* reconnectsAfter(1)
+        let attempt = yield* reconnectsWithin(1)
+        for (const seconds of [2, 4, 5, 5]) {
+          yield* Queue.offer(attempt.incoming, close)
+          attempt = yield* reconnectsWithin(seconds)
+        }
+        yield* cloud(attempt, welcomeOf((yield* HomeKey).homeId))
+        yield* Queue.offer(attempt.incoming, close)
+        yield* reconnectsWithin(1)
+      })
+    ))
+
+  it.effect("tries at most every 5 s for the first 5 minutes down, then backs off to a minute", () =>
+    withLink(({ connections }) =>
+      Effect.gen(function*() {
+        const tries: Array<number> = []
+        const first = yield* Queue.take(connections)
+        yield* Queue.offer(first.incoming, close)
+        for (let waited = 0; waited < Reconnect.quickForMs + 10 * 60_000; waited += 250) {
+          yield* TestClock.adjust("250 millis")
+          const next = yield* Queue.poll(connections)
+          if (Option.isSome(next)) {
+            tries.push(waited + 250)
+            yield* Queue.offer(next.value.incoming, close)
+          }
+        }
+        const gaps = tries.slice(1).map((at, index) => at - tries[index]!)
+        const quickGaps = gaps.filter((_, index) => tries[index + 1]! <= Reconnect.quickForMs)
+        expect(Math.max(...quickGaps)).toBeLessThanOrEqual(Reconnect.quickMaxMs)
+        // Past five minutes, the waits grow to a minute, never past it.
+        expect(Math.max(...gaps)).toBeGreaterThan(Reconnect.quickMaxMs)
+        expect(Math.max(...gaps)).toBeLessThanOrEqual(Reconnect.slowMaxMs)
       })
     ))
 
@@ -481,4 +514,35 @@ describe("link", () => {
         expect(yield* nothingSent(connection)).toBe(true)
       })
     ))
+})
+
+describe("reconnectDelayMs", () => {
+  it("doubles from 1 s, to 5 s while the link is down for less than 5 minutes", () => {
+    expect([0, 1, 2, 3, 4, 10].map((failures) => reconnectDelayMs(failures, 0))).toEqual([
+      1_000,
+      2_000,
+      4_000,
+      5_000,
+      5_000,
+      5_000
+    ])
+    expect(reconnectDelayMs(10, Reconnect.quickForMs - 1)).toBe(Reconnect.quickMaxMs)
+  })
+
+  it("doubles to a minute once down for 5 minutes", () => {
+    expect([3, 5, 6, 20].map((failures) => reconnectDelayMs(failures, Reconnect.quickForMs))).toEqual([
+      8_000,
+      32_000,
+      60_000,
+      60_000
+    ])
+  })
+})
+
+describe("spreadDelayMs", () => {
+  it("spreads a wait between half and all of it", () => {
+    expect(spreadDelayMs(4_000, 0)).toBe(2_000)
+    expect(spreadDelayMs(4_000, 0.5)).toBe(3_000)
+    expect(spreadDelayMs(4_000, 0.9999)).toBeLessThanOrEqual(4_000)
+  })
 })

@@ -1,7 +1,7 @@
 import { type ApnsEnvironment, HomeProtocol } from "@quai/api"
 import type { RelayedAnswer } from "@quai/domain/home/ConsoleRelay.ts"
 import { ApnsError, type ApnsRequest, type BroadcastRequest } from "@quai/domain/push/Apns.ts"
-import { Clock, Context, Deferred, Effect, Layer, Ref, Schema, type Scope, Semaphore } from "effect"
+import { Clock, Context, Deferred, Effect, Layer, Random, Ref, Schema, type Scope, Semaphore } from "effect"
 import { Socket } from "effect/socket"
 import { CloudSeen } from "./CloudSeen.ts"
 import { HomeKey } from "./HomeKey.ts"
@@ -21,8 +21,28 @@ const CloudJson = Schema.fromJsonString(HomeProtocol.CloudMessage)
 /** Reads a frame from the cloud; anything we can't read is None. */
 export const decodeCloudMessage = Schema.decodeUnknownOption(CloudJson)
 
-/** Wait before reconnecting: 1 s doubling to 1 min. A Welcome starts over from 1 s. */
-export const reconnectDelayMs = (failures: number) => Math.min(1_000 * 2 ** failures, 60_000)
+export const Reconnect = {
+  /**
+   * Down less than this, the link tries again at least every `quickMaxMs`: a Quai Cloud that
+   * restarts (a deployment, a rollout of its container) drops every home at once and refuses them
+   * until it is up again, for a few minutes at most. Backing off to a minute there would keep a home
+   * unlinked up to a minute after the Cloud is back.
+   */
+  quickForMs: 5 * 60_000,
+  quickMaxMs: 5_000,
+  /** Down longer: the Cloud or the network is out, tries every minute at most. */
+  slowMaxMs: 60_000
+} as const
+
+/** Wait before the next try: 1 s doubling, to 5 s while down for less than 5 min, then to 1 min. A Welcome starts over. */
+export const reconnectDelayMs = (failures: number, downForMs: number) =>
+  Math.min(1_000 * 2 ** failures, downForMs < Reconnect.quickForMs ? Reconnect.quickMaxMs : Reconnect.slowMaxMs)
+
+/**
+ * A wait spread between half and all of it, by `random` in [0, 1): the homes a restart of the
+ * Cloud dropped together don't all knock at the same moment on a container just starting.
+ */
+export const spreadDelayMs = (delayMs: number, random: number) => Math.round(delayMs * (0.5 + random / 2))
 
 /** The cloud pings every 20 s: this long without one, the link is dead even if the socket isn't closed. */
 export const heartbeatTimeoutMs = 60_000
@@ -353,7 +373,13 @@ export class Link extends Context.Service<Link, {
             yield* Effect.sleep(`${seconds} seconds`)
           } else {
             yield* Effect.logInfo(`link to the cloud down: ${outcome.reason}`)
-            const delayMs = reconnectDelayMs(yield* Ref.getAndUpdate(failures, (count) => count + 1))
+            // `unreachable` just set when the link went down.
+            const now = yield* Clock.currentTimeMillis
+            const downForMs = now - (downSince ?? now)
+            const delayMs = spreadDelayMs(
+              reconnectDelayMs(yield* Ref.getAndUpdate(failures, (count) => count + 1), downForMs),
+              yield* Random.next
+            )
             yield* tried(outcome, delayMs / 1000)
             yield* Effect.sleep(delayMs)
           }
