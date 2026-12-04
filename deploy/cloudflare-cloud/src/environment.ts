@@ -7,6 +7,7 @@ export interface CloudSettings {
   readonly QUAI_APNS_KEY?: string
   readonly QUAI_APNS_KEY_ID?: string
   readonly QUAI_APNS_TEAM_ID?: string
+  readonly QUAI_STATUS_TOKEN?: string
 }
 
 /**
@@ -20,7 +21,8 @@ const names = [
   "QUAI_APNS_TOPIC",
   "QUAI_APNS_KEY",
   "QUAI_APNS_KEY_ID",
-  "QUAI_APNS_TEAM_ID"
+  "QUAI_APNS_TEAM_ID",
+  "QUAI_STATUS_TOKEN"
 ] as const satisfies ReadonlyArray<keyof CloudSettings>
 
 /**

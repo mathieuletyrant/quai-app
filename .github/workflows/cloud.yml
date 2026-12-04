@@ -1,5 +1,5 @@
 # The hosted Quai Cloud on Cloudflare (deploy/cloudflare-cloud): deployed by each release, checked
-# on pull requests that touch it. The APNs key comes from the repository's secrets.
+# on pull requests that touch it. The APNs key and the status token come from the repository's secrets.
 name: cloud
 
 on:
@@ -46,10 +46,11 @@ jobs:
           QUAI_APNS_KEY: ${{ secrets.QUAI_APNS_KEY }}
           QUAI_APNS_KEY_ID: ${{ secrets.QUAI_APNS_KEY_ID }}
           QUAI_APNS_TEAM_ID: ${{ secrets.QUAI_APNS_TEAM_ID }}
+          QUAI_STATUS_TOKEN: ${{ secrets.QUAI_STATUS_TOKEN }}
           VERSION: ${{ inputs.version }}
         run: |
           secrets="$RUNNER_TEMP/quai-cloud-secrets.json"
-          jq -n '{QUAI_APNS_KEY: env.QUAI_APNS_KEY, QUAI_APNS_KEY_ID: env.QUAI_APNS_KEY_ID, QUAI_APNS_TEAM_ID: env.QUAI_APNS_TEAM_ID}
+          jq -n '{QUAI_APNS_KEY: env.QUAI_APNS_KEY, QUAI_APNS_KEY_ID: env.QUAI_APNS_KEY_ID, QUAI_APNS_TEAM_ID: env.QUAI_APNS_TEAM_ID, QUAI_STATUS_TOKEN: env.QUAI_STATUS_TOKEN}
             | with_entries(select(.value != null and .value != ""))' > "$secrets"
           # The version is built into the image: a container the rollout restarts shows its own.
           jq --arg v "$VERSION" '.containers[0].image_vars = { QUAI_VERSION: $v }' wrangler.jsonc > "$RUNNER_TEMP/wrangler.json"

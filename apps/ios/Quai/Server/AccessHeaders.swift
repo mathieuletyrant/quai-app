@@ -122,6 +122,13 @@ extension Error {
         }
     }
 
+    /// About the server rather than the call: out of reach, or refused by Quai Cloud for its
+    /// version. Said once, as the server's status; only the first is worth trying again.
+    var isServerFailure: Bool {
+        if case .updateRequired? = quaiError as? ConnectionError { return true }
+        return isConnectionFailure
+    }
+
     var isBlockedByProxy: Bool {
         if case .blockedByProxy? = quaiError as? ConnectionError { return true }
         return false

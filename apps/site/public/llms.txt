@@ -201,12 +201,14 @@ Every service can be set in the console's **Services** page instead of the envir
 | `QUAI_CLOUD_PUBLIC_HEADERS` | | Headers your reverse proxy requires from the app: `Name: value` pairs separated by `;`. |
 | `QUAI_HOME_ID` | | The only Quai Homes served, comma-separated; any other is refused. |
 | `QUAI_MAX_HOMES` | | How many Quai Homes may be linked at once. |
+| `QUAI_STATUS_TOKEN` | | Turns on `GET /status`, for whoever runs the Cloud, with `Authorization: Bearer <token>`: the Quai Homes linked (id, version, protocol, since when) and those refused lately (why, how often). Without it, there is no such page. |
 
 ### Images
 
 - Quai Home: `ghcr.io/mathieuletyrant/quai-home` (tags `latest`, `X.Y`, `X.Y.Z`), linux/amd64 and linux/arm64.
 - Quai Cloud: `ghcr.io/mathieuletyrant/quai` (same tags).
 - Update a self-hosted Quai Cloud before, or together with, Quai Home: they speak a versioned protocol, and a Quai Cloud older than its Quai Home refuses it (Quai Home's journal says so, and the app can't reach it until the Cloud is updated). A Quai Cloud refuses a Quai Home older than 2.4, which doesn't run Quai itself: update it. The hosted Cloud follows each release.
+- A newer Quai Home is out when the Quai Cloud it links to is on a newer release (they are released together): the console says so at the top of every page, with its release notes, and the app in Settings. While a Quai Cloud refuses a Quai Home for its version, the app says which of the two to update instead of "Quai Home isn't connected".
 
 ## Troubleshooting
 
@@ -216,6 +218,7 @@ Every service can be set in the console's **Services** page instead of the envir
 - **A service isn't connected**: check its address (as Quai Home reaches it, inside Docker) and its API key under Services. A service marked "Env" is set in Quai Home's environment, which wins over the page.
 - **Seerr requests arrive late**: if Seerr's webhook already posts somewhere else, Quai leaves it and checks requests regularly instead. The Journal says so.
 - **"Quai Cloud isn't reachable" in the Journal**: Quai Home lost its link to Quai Cloud for more than a minute (shorter drops, which happen a few times a day with the hosted Cloud, are reconnections and aren't logged). Meanwhile the app can't reach your home from outside and nothing is pushed; Quai Home keeps following your downloads, and the Journal says when the Cloud is reachable again. Check that Quai Home is running and reaches the internet.
+- **The app says "This home's Quai Home … is too old for Quai Cloud"**: Quai Cloud refuses your Quai Home for its version. Update Quai Home where you installed it (your server's app store, or pull `ghcr.io/mathieuletyrant/quai-home` and restart it); the app reaches it again once it links. The console's Settings → This home says why the Cloud refused it and when Quai Home tries again. "Quai Cloud … is too old" means the other way round: update your own Quai Cloud.
 - **"This iPhone's clock and your server's are more than 5 minutes apart"**: an iPhone paired with app 2.4 or later signs its requests with the time, and Quai Home refuses one too far from its own clock. Set the iPhone's date and time to automatic, and check your server's clock (NTP).
 - **"This iPhone signs its requests, and this one wasn't signed"**: the pairing was restored from a backup onto another iPhone, without its key, which never leaves the iPhone it was made on. Pair this iPhone again.
 - **A Live Activity stays on a step it's past**: each Live Activity starts on an Apple broadcast channel, where its updates and end go, so it needs nothing back from the iPhone. One that stays behind most likely missed pushes while the iPhone was offline, or iOS held them back (see below); the Journal says when Apple refused one. With your own Quai Cloud, check that it's up to date: a Quai Cloud older than Quai Home's channels starts no Live Activity (the Journal says "Quai Cloud is too old for Live Activities"). A home holds at most 32 Live Activities at once, all its iPhones together; past that one doesn't start ("too many channels open" in the Journal) and the download is notified once ready.
@@ -228,12 +231,13 @@ Every service can be set in the console's **Services** page instead of the envir
 - **"Open the console" is missing in the app, or doesn't work away from home**: set `QUAI_CONSOLE_PUBLIC_URL` on Quai Home to the console's address from outside, then pair the iPhone again from the console.
 - **Remove Quai**: remove each iPhone under iPhones, then uninstall Quai Home (it removes its webhooks from your services), and delete the app.
 
-Ask on the Discord (https://discord.gg/ytrjjGXTKZ) or write to support@quai.stream. When reporting a bug, include the app's version (App Store) or build number (TestFlight), Quai Home's version (bottom of the console), whether the Cloud is hosted or self-hosted, what you did and what you expected, and the Journal lines from around that time.
+Ask on the Discord (https://discord.gg/ytrjjGXTKZ) or write to support@quai.stream. When reporting a bug, include the app's version (App Store) or build number (TestFlight), Quai Home's version (bottom of the console), whether the Cloud is hosted or self-hosted, what you did and what you expected, and the Journal lines from around that time. **Copy diagnostics** gives most of it in one go: in the console's Settings → This home (versions, home id, the link to Quai Cloud, why it last dropped or was refused), and in the app's Settings → About (the app's build, the versions, the connection, the last error).
 
 ## Privacy
 
 - Your services' addresses, API keys, library and journal stay in Quai Home, on your server. Quai Home never sends addresses or keys to any Quai Cloud.
 - A tracker's key (Trackers page) is kept by Quai Home and sent to that tracker's own site only, once an hour, to read your account's ratio.
+- In memory only, the hosted Quai Cloud knows which Quai Homes are linked (their id and version) and, for a day, those it refused and why, so the app of a Quai Home too old for it says to update it.
 - The hosted Quai Cloud carries, and keeps none of: the content of each push (a title, an episode, a step, a percentage, the name of a service that is down) with the Apple push token or Live Activity channel it goes to, and what the app asks your Quai Home and what it answers, as it passes (the screens you open, the iPhone's token). It forwards pushes to Apple and writes nothing to disk. It runs on Cloudflare, in the European Union; Cloudflare keeps a technical log of each request for a few days (time, address asked, IP address, country, app version).
 - No account, no analytics, no ads, no tracking, no third-party SDK in the app.
 - The website, quai.stream, counts its visits with Cloudflare Web Analytics, without cookies.

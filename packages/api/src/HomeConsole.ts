@@ -9,6 +9,7 @@ import {
   HttpApiSecurity
 } from "effect/http-api"
 import { HomeService } from "./Home.ts"
+import { HomeUpdate } from "./System.ts"
 import { TrackerId } from "./Trackers.ts"
 
 /**
@@ -51,6 +52,21 @@ export class SessionGroup extends HttpApiGroup.make("session")
   .prefix("/home-api")
 {}
 
+/** Something that happened to the link to Quai Cloud: in words, and when (epoch milliseconds). */
+export const LinkEvent = Schema.Struct({
+  reason: Schema.String,
+  at: Schema.Finite
+}).annotate({ identifier: "LinkEvent" })
+export type LinkEvent = typeof LinkEvent.Type
+
+/** Quai Cloud turned this home away at its handshake: why, when, and when Quai Home tries again. */
+export const LinkRefusal = Schema.Struct({
+  reason: Schema.String,
+  at: Schema.Finite,
+  retryAt: Schema.Finite
+}).annotate({ identifier: "LinkRefusal" })
+export type LinkRefusal = typeof LinkRefusal.Type
+
 /** The Quai Cloud this home links to: `QUAI_CLOUD_URL`, set on Quai Home only. */
 export const CloudLink = Schema.Struct({
   /** Whether `QUAI_CLOUD_URL` is set. */
@@ -68,7 +84,15 @@ export const CloudLink = Schema.Struct({
    * The Cloud this home linked to before, when it isn't this one: the paired iPhones still talk to
    * that one, and must be paired again. Gone once acknowledged.
    */
-  previousUrl: Schema.optionalKey(Schema.String)
+  previousUrl: Schema.optionalKey(Schema.String),
+  /** Since when the current connection is linked (epoch milliseconds). */
+  linkedSince: Schema.optionalKey(Schema.Finite),
+  /** Why the link last went down, and when. */
+  lastDrop: Schema.optionalKey(LinkEvent),
+  /** Quai Cloud refused this home the last time it tried; gone once welcomed. */
+  refused: Schema.optionalKey(LinkRefusal),
+  /** How many times Quai Home tried to link since it was last welcomed. */
+  attempts: Schema.optionalKey(Schema.Int)
 }).annotate({ identifier: "CloudLink" })
 export type CloudLink = typeof CloudLink.Type
 
@@ -81,6 +105,10 @@ export const isHostedCloud = (cloud: CloudLink): boolean => cloud.url?.replace(/
 export const HomeOverview = Schema.Struct({
   homeId: Schema.String,
   version: Schema.String,
+  /** The Quai Home ↔ Quai Cloud protocol this Quai Home speaks (`HomeProtocol.protocolVersion`). */
+  protocol: Schema.Int,
+  /** A newer Quai Home is out. */
+  update: Schema.optionalKey(HomeUpdate),
   cloud: CloudLink,
   /**
    * Where the console is reached from outside the home, `QUAI_CONSOLE_PUBLIC_URL`: the pairing code

@@ -42,9 +42,22 @@ export class HomeOffline extends Schema.TaggedError<HomeOffline>()("HomeOffline"
   message: Schema.String
 }, { httpApiStatus: 503 }) {}
 
-/** Every route that reads or writes the home's data: answers `HomeOffline` while Quai Home isn't connected. */
+/**
+ * Quai Cloud refused this home's Quai Home at its handshake: one of the two is too old for the
+ * other's protocol (`outdated` says which to update), so nothing reaches the home until it is
+ * updated. Answered by Quai Cloud instead of `HomeOffline`, with what to do in `message`.
+ */
+export class UpdateRequired extends Schema.TaggedError<UpdateRequired>()("UpdateRequired", {
+  message: Schema.String,
+  outdated: Schema.Literals(["quaiHome", "quaiCloud"])
+}, { httpApiStatus: 503 }) {}
+
+/**
+ * Every route that reads or writes the home's data: answers `HomeOffline` while Quai Home isn't
+ * connected, `UpdateRequired` when Quai Cloud refused it for its version.
+ */
 export class HomeRequired extends HttpApiMiddleware.Service<HomeRequired>()("quai/HomeRequired", {
-  error: HomeOffline
+  error: [HomeOffline, UpdateRequired]
 }) {}
 
 /**
@@ -62,7 +75,7 @@ export class InvalidSignature extends Schema.TaggedError<InvalidSignature>()("In
  */
 export class DeviceAuth
   extends HttpApiMiddleware.Service<DeviceAuth, { provides: CurrentDevice }>()("quai/DeviceAuth", {
-    error: [HttpApiError.Unauthorized, InvalidSignature, HomeOffline],
+    error: [HttpApiError.Unauthorized, InvalidSignature, HomeOffline, UpdateRequired],
     security: { bearer: HttpApiSecurity.bearer }
   })
 {}

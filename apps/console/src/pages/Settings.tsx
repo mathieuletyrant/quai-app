@@ -1,9 +1,11 @@
-import type { CloudLink, ConnectionSettings, PushSettings } from "@quai/api"
-import type { ReactNode } from "react"
+import type { CloudLink, ConnectionSettings, HomeOverview, PushSettings } from "@quai/api"
+import { type ReactNode, useState } from "react"
 import { call, type LinkStatus, useLink } from "../client.ts"
 import { useLoad } from "../load.ts"
+import { useNow } from "../now.ts"
 import {
   Async,
+  Button,
   Callout,
   Code,
   ErrorCallout,
@@ -17,7 +19,9 @@ import {
   Skeleton,
   Status
 } from "../ui"
+import { ago, diagnosticsReport, eventText, refusalText } from "./diagnostics.ts"
 import { loadOverview } from "./setup.tsx"
+import { needsSettings, versionLabel } from "./shell.ts"
 
 function LoadingRows({ labels }: { labels: ReadonlyArray<string> }) {
   return (
@@ -220,13 +224,109 @@ function OwnCloudSettingsPanel() {
   )
 }
 
+/** This Quai Home's version, and the update when one is out. */
+function HomeVersion({ overview }: { overview: HomeOverview }) {
+  if (overview.update === undefined) return <Mono>{versionLabel(overview.version)}</Mono>
+  return (
+    <span className="flex items-center gap-2">
+      <Mono>{versionLabel(overview.version)}</Mono>
+      <Status tone="warn">{versionLabel(overview.update.version)} is out</Status>
+    </span>
+  )
+}
+
+/** Since when the link is up, or why it isn't. */
+function LinkState({ cloud, now }: { cloud: CloudLink; now: number }) {
+  if (!cloud.configured) return <Status tone="warn">Not set</Status>
+  if (cloud.refused !== undefined) return <Status tone="danger">Refused</Status>
+  if (!cloud.linked) return <Status tone="danger">Not connected</Status>
+  const since = cloud.linkedSince === undefined ? "Connected" : `Connected ${ago(cloud.linkedSince, now)}`
+  return <Status tone="ok">{since}</Status>
+}
+
+/** Copies the diagnostics report, and says so for a moment. */
+function CopyDiagnostics({ overview }: { overview: HomeOverview }) {
+  const [copied, setCopied] = useState(false)
+  const copy = () =>
+    void navigator.clipboard.writeText(diagnosticsReport(overview, Date.now())).then(() => {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    })
+  return (
+    <Button variant="secondary" size="sm" icon={copied ? "check" : "journal"} onClick={copy}>
+      {copied ? "Copied" : "Copy diagnostics"}
+    </Button>
+  )
+}
+
+/** The rows of the link that only show when there is something to say. */
+function LinkHistory({ cloud, now }: { cloud: CloudLink; now: number }) {
+  return (
+    <>
+      {cloud.refused !== undefined && <Row label="Refused">{refusalText(cloud.refused, now)}</Row>}
+      {cloud.lastDrop !== undefined && <Row label="Last drop">{eventText(cloud.lastDrop, now)}</Row>}
+      {cloud.attempts !== undefined && cloud.attempts > 0 && <Row label="Tries">{cloud.attempts}</Row>}
+    </>
+  )
+}
+
+const diagnosticsDescription = "Where Quai Home and its link to Quai Cloud stand. Copy it into a bug report."
+
+/** This home: versions, the link's history, and a report to copy. */
+function HomePanel() {
+  const { epoch } = useLink()
+  const overview = useLoad(loadOverview, [epoch])
+  const now = useNow()
+  return (
+    <Async
+      state={overview}
+      loading={
+        <Panel title="This home">
+          <LoadingRows labels={["Quai Home", "Home id", "Link"]} />
+        </Panel>
+      }
+      failed={failed}
+    >
+      {(home) => (
+        <Panel title="This home" description={diagnosticsDescription} actions={<CopyDiagnostics overview={home} />}>
+          <Rows>
+            <Row label="Quai Home">
+              <HomeVersion overview={home} />
+            </Row>
+            <Row label="Protocol">
+              <Mono>{home.protocol}</Mono>
+            </Row>
+            <Row label="Home id">
+              <Mono>{home.homeId}</Mono>
+            </Row>
+            <Row label="Quai Cloud">{cloudVersion(home.cloud)}</Row>
+            <Row label="Link">
+              <LinkState cloud={home.cloud} now={now} />
+            </Row>
+            <LinkHistory cloud={home.cloud} now={now} />
+          </Rows>
+        </Panel>
+      )}
+    </Async>
+  )
+}
+
+/** The Cloud's own settings, for a Cloud of one's own or none set yet: Quai's hosted Cloud has nothing to set. */
+function OwnCloudPanels() {
+  const { epoch } = useLink()
+  const overview = useLoad(loadOverview, [epoch])
+  if (overview.data !== null && !needsSettings(overview.data.cloud)) return null
+  return <CloudPanel />
+}
+
 export function SettingsPage() {
   return (
     <>
-      <PageBar title="Settings" subtitle="Your own Quai Cloud, as Quai Home links to it." />
+      <PageBar title="Settings" subtitle="This home, and the Quai Cloud it links to." />
       <PageBody>
         <div className="grid items-start gap-6 lg:grid-cols-2">
-          <CloudPanel />
+          <HomePanel />
+          <OwnCloudPanels />
         </div>
       </PageBody>
     </>

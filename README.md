@@ -182,6 +182,7 @@ Signed in to the console, `/home-api/openapi.json` lists everything Quai Home an
 | `QUAI_CLOUD_PUBLIC_HEADERS` | | Headers your reverse proxy requires from the app ([docs](docs/proxy.md)) |
 | `QUAI_HOME_ID` | | The only Quai Homes served, comma-separated (the id each logs as `linked as home …`); any other is refused ([docs](docs/proxy.md#quai_home_id)) |
 | `QUAI_MAX_HOMES` | | How many Quai Homes may be linked at once; past it, a new one is refused |
+| `QUAI_STATUS_TOKEN` | | Turns on `GET /status` (`Authorization: Bearer <token>`): the Quai Homes linked, their versions, and those refused lately with why |
 
 </details>
 

@@ -20,6 +20,7 @@ const fakeLink = Layer.mergeAll(
   Layer.succeed(Link, {
     linked: Effect.succeed(true),
     welcome: () => null,
+    diagnostics: () => ({ attempts: 0 }),
     push: () => Effect.die(new Error("not in this test")),
     broadcast: () => Effect.die(new Error("not in this test")),
     openChannel: () => Effect.die(new Error("not in this test")),

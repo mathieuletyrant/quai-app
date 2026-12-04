@@ -10,6 +10,7 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Socket } from "effect/socket"
 import { createPublicKey, randomBytes, verify } from "node:crypto"
 import { makeChannelLedger, maxChannelsPerHome } from "./HomeChannels.ts"
+import { makeRefusalLedger, type Outdated, outdatedSide, type Refusal } from "./Refusals.ts"
 
 type HomeMessage = HomeProtocol.HomeMessage
 type CloudMessage = HomeProtocol.CloudMessage
@@ -50,6 +51,12 @@ export type AppRelay = (request: AppRelayRequest) => Effect.Effect<AppRelayRespo
 /** One live connection from a Quai Home, past its handshake. */
 interface Connection {
   readonly homeId: string
+  /** What its Hello said of itself. */
+  readonly homeVersion: string
+  readonly protocol: number
+  readonly connectedAt: number
+  /** When it last sent anything, its Pongs included. */
+  lastHeardAt: number
   readonly send: (message: CloudMessage) => Effect.Effect<void>
   /** The app's requests relayed on this connection, waiting for the home's answer. */
   readonly relayed: Map<string, Deferred.Deferred<HomeProtocol.AppResponse, HomeError>>
@@ -61,9 +68,46 @@ interface Connection {
   readonly replaced: Deferred.Deferred<void>
 }
 
+/** What the Hello said, for the logs and the status: nothing of it when none came. */
+interface Introduced {
+  readonly homeVersion: string
+  readonly protocol: number
+}
+
 type HandshakeOutcome =
-  | { readonly _tag: "Accepted"; readonly homeId: string }
-  | { readonly _tag: "Refused"; readonly reason: string; readonly retryAfterSeconds: number }
+  | { readonly _tag: "Accepted"; readonly homeId: string; readonly introduced: Introduced }
+  | {
+    readonly _tag: "Refused"
+    readonly reason: string
+    readonly retryAfterSeconds: number
+    /** Known once the home proved its key. */
+    readonly homeId: string | null
+    readonly introduced: Introduced
+    readonly outdated: Outdated | null
+  }
+
+/** One connected home, as the Cloud's status shows it. */
+export interface LinkedHomeStatus {
+  readonly homeId: string
+  readonly homeVersion: string
+  readonly protocol: number
+  readonly connectedAt: number
+  readonly lastHeardAt: number
+  /** The app's requests relayed to it, waiting for its answer. */
+  readonly waiting: number
+  /** The pushes it asked for in the last minute. */
+  readonly pushesLastMinute: number
+  /** The APNs channels it holds. */
+  readonly channels: number
+  /** The pairing codes it said are open. */
+  readonly pairingCodes: number
+}
+
+/** Where every home stands, in memory: who is linked, who was turned away lately. */
+export interface LinksStatus {
+  readonly linked: ReadonlyArray<LinkedHomeStatus>
+  readonly refused: ReadonlyArray<Refusal>
+}
 
 /** Verifies a Proof: an Ed25519 signature of `challengePayload(nonce)` by the Hello's public key. */
 export const verifyProof = (publicKey: string, nonce: string, signature: string): boolean => {
@@ -90,6 +134,10 @@ export class HomeLinks extends Context.Service<HomeLinks, {
   readonly pairingHome: (code: string) => Effect.Effect<Option.Option<string>>
   /** The connected homes. */
   readonly homeIds: Effect.Effect<ReadonlyArray<string>>
+  /** The home's last refusal while its protocol is the reason: its app is told to update. */
+  readonly outdatedOf: (homeId: string) => Effect.Effect<Option.Option<Refusal>>
+  /** Every home linked, and those refused lately. */
+  readonly status: Effect.Effect<LinksStatus>
 }>()("quai/HomeLinks") {
   /**
    * `QUAI_HOME_ID`, when set, lists the only homes served (comma-separated): any other is refused at
@@ -164,6 +212,7 @@ export class HomeLinks extends Context.Service<HomeLinks, {
     }
 
     const channels = makeChannelLedger()
+    const refusals = makeRefusalLedger()
     const refusal = (reason: string, tokenGone = false) => new ApnsError({ status: null, reason, tokenGone })
     /** A channel APNs no longer holds is no home's any more. */
     const releasedIfGone = (channelId: string) => (error: ApnsError) =>
@@ -273,54 +322,81 @@ export class HomeLinks extends Context.Service<HomeLinks, {
               : Option.none()
           }).pipe(Effect.timeoutOption(Timing.handshakeMs), Effect.map(Option.flatten))
 
+        /**
+         * Hello, then the proof of its key, then whether it is served. A protocol out of range is
+         * refused after the proof, so the refusal names its home and its app hears what to update;
+         * a home that doesn't prove its key is refused for its protocol all the same.
+         */
         const handshake = Effect.gen(function*(): Effect.fn.Return<HandshakeOutcome, Socket.SocketError> {
           const hello = yield* expect("Hello")
-          if (Option.isNone(hello)) return { _tag: "Refused", reason: "expected a Hello", retryAfterSeconds: 60 }
-          const protocol = hello.value.protocol
-          if (protocol < HomeProtocol.minProtocolVersion || protocol > HomeProtocol.protocolVersion) {
+          if (Option.isNone(hello)) {
             return {
               _tag: "Refused",
-              reason:
-                `this Cloud speaks protocols ${HomeProtocol.minProtocolVersion} to ${HomeProtocol.protocolVersion}, this Quai Home ${protocol}`,
-              retryAfterSeconds: 3600
+              reason: "expected a Hello",
+              retryAfterSeconds: 60,
+              homeId: null,
+              introduced: { homeVersion: "unknown", protocol: 0 },
+              outdated: null
             }
           }
+          const { protocol, homeVersion, publicKey } = hello.value
+          const introduced = { homeVersion, protocol }
+          const refused = (reason: string, retryAfterSeconds: number, homeId: string | null) =>
+            ({ _tag: "Refused", reason, retryAfterSeconds, homeId, introduced, outdated }) as const
+          const outdated = outdatedSide(protocol, {
+            min: HomeProtocol.minProtocolVersion,
+            max: HomeProtocol.protocolVersion
+          })
+          const protocolReason =
+            `this Cloud speaks protocols ${HomeProtocol.minProtocolVersion} to ${HomeProtocol.protocolVersion}, this Quai Home ${protocol}`
           const nonce = randomBytes(32).toString("base64")
           yield* send(HomeProtocol.Challenge.make({ nonce }))
           const proof = yield* expect("Proof")
-          if (Option.isNone(proof) || !verifyProof(hello.value.publicKey, nonce, proof.value.signature)) {
-            return { _tag: "Refused", reason: "the proof doesn't match the public key", retryAfterSeconds: 60 }
+          if (Option.isNone(proof) || !verifyProof(publicKey, nonce, proof.value.signature)) {
+            return outdated === null
+              ? refused("the proof doesn't match the public key", 60, null)
+              : refused(protocolReason, 3600, null)
           }
-          const homeId = HomeId.homeId(hello.value.publicKey)
+          const homeId = HomeId.homeId(publicKey)
+          if (outdated !== null) return refused(protocolReason, 3600, homeId)
           if (Option.isSome(expectedHomeIds) && !expectedHomeIds.value.includes(homeId)) {
-            return {
-              _tag: "Refused",
-              reason: `this Cloud serves ${expectedHomeIds.value.join(", ")} only (QUAI_HOME_ID), not ${homeId}`,
-              retryAfterSeconds: 3600
-            }
+            return refused(
+              `this Cloud serves ${expectedHomeIds.value.join(", ")} only (QUAI_HOME_ID), not ${homeId}`,
+              3600,
+              homeId
+            )
           }
           if (Option.isSome(maxHomes) && connectedCount(homeId) >= maxHomes.value) {
-            return {
-              _tag: "Refused",
-              reason: `this Cloud serves ${maxHomes.value} home${maxHomes.value === 1 ? "" : "s"} at most`,
-              retryAfterSeconds: 300
-            }
+            return refused(
+              `this Cloud serves ${maxHomes.value} home${maxHomes.value === 1 ? "" : "s"} at most`,
+              300,
+              homeId
+            )
           }
-          return { _tag: "Accepted", homeId }
+          return { _tag: "Accepted", homeId, introduced }
         })
 
         const outcome = yield* handshake
+        const now = yield* Clock.currentTimeMillis
         if (outcome._tag === "Refused") {
-          yield* Effect.logInfo(`refused a Quai Home: ${outcome.reason}`)
-          yield* send(
-            HomeProtocol.Refused.make({ reason: outcome.reason, retryAfterSeconds: outcome.retryAfterSeconds })
-          )
-          return yield* close(1008, outcome.reason)
+          const { homeId, introduced, outdated, reason } = outcome
+          const refusal = refusals.refused({ homeId, ...introduced, reason, outdated }, now)
+          yield* Effect.logInfo(
+            `refused ${
+              homeId === null ? "a Quai Home" : `home ${homeId}`
+            } (Quai Home ${introduced.homeVersion}, protocol ${introduced.protocol}): ${reason}`
+          ).pipe(Effect.annotateLogs({ refusals: refusal.count }))
+          yield* send(HomeProtocol.Refused.make({ reason, retryAfterSeconds: outcome.retryAfterSeconds }))
+          return yield* close(1008, reason)
         }
 
-        const { homeId } = outcome
+        const { homeId, introduced } = outcome
+        refusals.welcomed(homeId)
         const connection: Connection = {
           homeId,
+          ...introduced,
+          connectedAt: now,
+          lastHeardAt: now,
           send,
           relayed: new Map(),
           pushedAt: [],
@@ -344,7 +420,9 @@ export class HomeLinks extends Context.Service<HomeLinks, {
         )
 
         yield* send(welcomeOf(homeId))
-        yield* Effect.logInfo(`home ${homeId} connected`)
+        yield* Effect.logInfo(
+          `home ${homeId} connected (Quai Home ${introduced.homeVersion}, protocol ${introduced.protocol})`
+        )
 
         const read = Effect.forever(Effect.gen(function*() {
           const decoded = yield* next
@@ -353,6 +431,7 @@ export class HomeLinks extends Context.Service<HomeLinks, {
             return yield* Effect.logDebug("ignored a message from Quai Home that isn't part of the protocol")
           }
           const message = decoded.value
+          connection.lastHeardAt = yield* Ref.get(lastHeard)
           switch (message._tag) {
             case "AppResponse": {
               const answer = connection.relayed.get(message.id)
@@ -411,7 +490,23 @@ export class HomeLinks extends Context.Service<HomeLinks, {
           const holder = [...connections].find(([, connection]) => connection.pairingHashes.has(hash))
           return Option.fromNullishOr(holder?.[0])
         }),
-      homeIds: Effect.sync(() => [...connections.keys()])
+      homeIds: Effect.sync(() => [...connections.keys()]),
+      outdatedOf: (homeId) =>
+        Effect.map(Clock.currentTimeMillis, (now) => Option.fromNullishOr(refusals.outdatedOf(homeId, now))),
+      status: Effect.map(Clock.currentTimeMillis, (now) => ({
+        linked: [...connections.values()].map((connection) => ({
+          homeId: connection.homeId,
+          homeVersion: connection.homeVersion,
+          protocol: connection.protocol,
+          connectedAt: connection.connectedAt,
+          lastHeardAt: connection.lastHeardAt,
+          waiting: connection.relayed.size,
+          pushesLastMinute: connection.pushedAt.filter((at) => now - at < Timing.pushWindowMs).length,
+          channels: channels.countOf(connection.homeId),
+          pairingCodes: connection.pairingHashes.size
+        })),
+        refused: refusals.recent(now)
+      }))
     } satisfies HomeLinks["Service"]
   })
 

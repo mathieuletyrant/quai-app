@@ -27,6 +27,8 @@ export interface LinkedHomeOptions {
   readonly answerApp?: (request: HomeProtocol.AppRequest) => AppAnswer | "silent"
   /** Default: the current protocol. */
   readonly protocol?: number
+  /** What its Hello says of its version. Default: "test". */
+  readonly homeVersion?: string
   /** Signs with another key than the one in Hello. */
   readonly badProof?: boolean
   /** Another home: its own key. Default: `linkedHomeKey`. */
@@ -157,7 +159,7 @@ export const makeLinkedHome = (options: LinkedHomeOptions = {}) =>
         JSON.stringify(
           HomeProtocol.Hello.make({
             protocol: options.protocol ?? HomeProtocol.protocolVersion,
-            homeVersion: "test",
+            homeVersion: options.homeVersion ?? "test",
             publicKey
           })
         )

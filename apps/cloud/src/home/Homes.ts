@@ -5,6 +5,7 @@ import { ServerInfo } from "@quai/domain/Version.ts"
 import { Clock, Context, Effect, Layer, Option } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { type AppRelay, HomeLinks } from "./HomeLinks.ts"
+import { type Refusal, updateMessage } from "./Refusals.ts"
 
 type HomeHttp = Effect.Effect<HttpServerResponse.HttpServerResponse, never, HttpServerRequest.HttpServerRequest>
 
@@ -41,6 +42,17 @@ const homeOffline = (message: string) =>
   HttpServerResponse.jsonUnsafe({ _tag: "HomeOffline", message }, { status: 503 })
 
 /**
+ * What the app is told while Quai Cloud refuses its home for its protocol: the API's
+ * `UpdateRequired`, 503, saying which side to update. An app from before it shows the message.
+ */
+const updateRequired = (refusal: Refusal, cloudVersion: string) =>
+  HttpServerResponse.jsonUnsafe({
+    _tag: "UpdateRequired",
+    message: updateMessage(refusal, cloudVersion),
+    outdated: refusal.outdated
+  }, { status: 503 })
+
+/**
  * The app's request, passed to its home and answered with what it answered. The Cloud reads the
  * path, to relay the API's routes only, and nothing else.
  */
@@ -74,8 +86,9 @@ export const relayed = (relay: AppRelay): HomeHttp =>
  * Where each request of the app goes: to the home it is for, relayed (`relayed`). An iPhone's by
  * its token's home id, a pairing by the home that said its code is open. A token from before
  * several homes, or a request that names none, goes to the only home connected, when there is
- * exactly one. With no home to send it to, the app is told its home is offline (503); the Cloud's
- * own health (`/api/health` naming no home) answers here.
+ * exactly one. With no home to send it to, the app is told its home is offline (503), or to update
+ * when the Cloud refused its home for its protocol; the Cloud's own health (`/api/health` naming no
+ * home) answers here.
  */
 export class Homes extends Context.Service<Homes, {
   /** The routes that answer this request. */
@@ -124,7 +137,11 @@ export class Homes extends Context.Service<Homes, {
         const token = bearerOf(request)
         if (Option.isSome(token)) {
           const named = DeviceToken.homeOf(token.value)
-          return relayedTo(yield* Option.isSome(named) ? links.relayOf(named.value) : onlyHome)
+          if (Option.isNone(named)) return relayedTo(yield* onlyHome)
+          const relay = yield* links.relayOf(named.value)
+          if (Option.isSome(relay)) return relayed(relay.value)
+          const outdated = yield* links.outdatedOf(named.value)
+          return Option.isSome(outdated) ? Effect.succeed(updateRequired(outdated.value, info.version)) : offline
         }
         const code = yield* pairingCodeOf(request)
         if (Option.isSome(code)) return relayedTo(yield* pairingHome(code.value))

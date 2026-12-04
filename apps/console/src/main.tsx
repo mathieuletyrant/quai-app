@@ -3,16 +3,19 @@ import { type ReactNode, StrictMode, useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { callHome, type LinkStatus, probeLink, refreshSession, useLink, useLinkProbe, useSession } from "./client.ts"
 import { useLoad } from "./load.ts"
+import { useNow } from "./now.ts"
+import { refusalText, releaseNotesUrl, updateTitle } from "./pages/diagnostics.ts"
 import { IphonesPage } from "./pages/Iphones.tsx"
 import { JournalPage } from "./pages/journal/JournalPage.tsx"
 import { ServicesPage } from "./pages/Services.tsx"
 import { HostedPushWarning, SettingsPage } from "./pages/Settings.tsx"
 import { CloudChanged, loadOverview, SetupChecklist } from "./pages/setup.tsx"
-import { cloudStateOf, needsSettings, versionLabel } from "./pages/shell.ts"
+import { cloudStateOf, homeStateOf, versionLabel } from "./pages/shell.ts"
 import { LockedPage, SignInPage } from "./pages/SignIn.tsx"
 import { TrackersPage } from "./pages/Trackers.tsx"
 import {
   Button,
+  Callout,
   Drawer,
   Icon,
   type IconName,
@@ -45,15 +48,13 @@ const fromHash = (): Page => {
 const cloudDotLabel = (status: LinkStatus, overview: HomeOverview | null) =>
   `Quai Cloud: ${cloudStateOf(status, overview?.cloud ?? null).text}`
 
-/** Every destination, in the order Quai is set up; Settings only while there is something to set. */
-const navItemsFor = (overview: HomeOverview | null): ReadonlyArray<NavItem> =>
-  (Object.keys(pages) as Array<Page>)
-    .filter((id) => id !== "settings" || needsSettings(overview?.cloud ?? null))
-    .map((id) => ({ id, label: pages[id].label, icon: pages[id].icon }))
+/** Every destination, in the order Quai is set up. */
+const navItems: ReadonlyArray<NavItem> = (Object.keys(pages) as Array<Page>)
+  .map((id) => ({ id, label: pages[id].label, icon: pages[id].icon }))
 
-/** Quai Home serves this console, so it runs: its version once it answered. */
+/** Quai Home serves this console, so it runs: its version once it answered, and the update when one is out. */
 const homeVersion = (overview: HomeOverview | null) =>
-  overview === null ? "…" : <span className="font-mono text-mini">{versionLabel(overview.version)}</span>
+  overview === null ? "…" : <span className="font-mono text-mini">{homeStateOf(overview).text}</span>
 
 /** One of Quai's two parts, its icon and where it stands. */
 function Part(
@@ -90,7 +91,9 @@ function Connection({ overview }: { overview: HomeOverview | null }) {
     : cloud.text
   return (
     <div className="flex flex-col gap-2.5 rounded-card border border-line bg-panel p-3">
-      <Part icon="home" name="Quai Home" tone="ok">{homeVersion(overview)}</Part>
+      <Part icon="home" name="Quai Home" tone={overview === null ? "ok" : homeStateOf(overview).tone}>
+        {homeVersion(overview)}
+      </Part>
       <div className="border-t border-line pt-2.5">
         <Part icon="cloud" name="Quai Cloud" tone={cloud.tone} pulse={status === "online"}>{text}</Part>
       </div>
@@ -115,8 +118,22 @@ function Brand() {
   )
 }
 
-/** Across the top of every page while Quai Home isn't linked to its Quai Cloud: what that stops, and a retry. */
-function OfflineBanner() {
+/** Why the link is down, when Quai Cloud said: its refusal and the next try. */
+function OfflineReason({ cloud }: { cloud: CloudLink }) {
+  const now = useNow()
+  if (cloud.refused === undefined) {
+    return (
+      <span className="hidden text-muted sm:inline">
+        Everything here still works. Until Quai Home links to it again, the app can't reach this home from outside and
+        nothing is pushed.
+      </span>
+    )
+  }
+  return <span className="text-muted">Quai Cloud refused this Quai Home: {refusalText(cloud.refused, now)}.</span>
+}
+
+/** Across the top of every page while Quai Home isn't linked to its Quai Cloud: why, what that stops, and a retry. */
+function OfflineBanner({ cloud }: { cloud: CloudLink }) {
   const [checking, setChecking] = useState(false)
   return (
     <div
@@ -125,11 +142,7 @@ function OfflineBanner() {
     >
       <Icon name="unlink" size={16} className="text-danger-text" />
       <p className="min-w-0 flex-1 text-body text-text-2">
-        <span className="font-semibold text-text">Quai Cloud isn't reachable.</span>{" "}
-        <span className="hidden text-muted sm:inline">
-          Everything here still works. Until Quai Home links to it again, the app can't reach this home from outside and
-          nothing is pushed.
-        </span>
+        <span className="font-semibold text-text">Quai Cloud isn't reachable.</span> <OfflineReason cloud={cloud} />
       </p>
       <Button
         variant="secondary"
@@ -147,14 +160,38 @@ function OfflineBanner() {
   )
 }
 
+/** A newer Quai Home is out: which, where its notes are, and how to take it. */
+function UpdateNotice({ overview }: { overview: HomeOverview }) {
+  if (overview.update === undefined) return null
+  const notes = (
+    <a
+      href={releaseNotesUrl(overview.update)}
+      target="_blank"
+      rel="noreferrer"
+      className="text-body font-semibold text-accent hover:underline"
+    >
+      What's new
+    </a>
+  )
+  return (
+    <Callout icon="download" title={updateTitle(overview.update)} action={notes}>
+      This home runs{" "}
+      {versionLabel(overview.version)}. Update Quai Home where you installed it: your server's app store, or pull its
+      new image and restart it. Your settings, iPhones and flows are kept.
+    </Callout>
+  )
+}
+
 /**
- * What needs doing, above every page, and only then: the first steps until Quai is set up, the
- * iPhones to pair again after a change of Cloud, notifications off on Quai's Cloud.
+ * What needs doing, above every page, and only then: the first steps until Quai is set up, a newer
+ * Quai Home, the iPhones to pair again after a change of Cloud, notifications off on Quai's Cloud.
  */
-function Notices({ cloud, onDone }: { cloud: CloudLink; onDone: () => void }) {
+function Notices({ overview, onDone }: { overview: HomeOverview; onDone: () => void }) {
+  const { cloud } = overview
   return (
     <div className="flex flex-col gap-3 px-4 pt-4 empty:hidden md:px-8 md:pt-6">
       <SetupChecklist />
+      <UpdateNotice overview={overview} />
       <CloudChanged cloud={cloud} onDone={onDone} />
       {isHostedCloud(cloud) && <HostedPushWarning />}
     </div>
@@ -184,9 +221,7 @@ function App() {
     return () => window.removeEventListener("hashchange", onHash)
   }, [])
 
-  const navItems = navItemsFor(overview.data)
-  // The hosted Cloud has no Settings page: whoever lands there is taken to the first page there is.
-  const shown = navItems.some((item) => item.id === page) ? page : navItems[0]!.id as Page
+  const shown = page
   const nav = (onNavigate?: () => void) => (
     <NavList label="Console" items={navItems} current={shown} onNavigate={onNavigate} />
   )
@@ -216,8 +251,10 @@ function App() {
       </Drawer>
 
       <main className="flex min-w-0 flex-1 flex-col">
-        {status === "offline" && overview.data?.cloud.configured === true && <OfflineBanner />}
-        {overview.data !== null && <Notices cloud={overview.data.cloud} onDone={overview.refresh} />}
+        {status === "offline" && overview.data?.cloud.configured === true && (
+          <OfflineBanner cloud={overview.data.cloud} />
+        )}
+        {overview.data !== null && <Notices overview={overview.data} onDone={overview.refresh} />}
         <div key={shown} className="flex min-w-0 flex-1 flex-col">{pages[shown].render()}</div>
       </main>
     </div>

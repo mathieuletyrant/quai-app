@@ -221,6 +221,40 @@ describe("the app relay", () => {
       expect((yield* request("GET", "/api/library", { token })).status).toBe(503)
     }).pipe(Effect.provide(Cloud)))
 
+  it.effect("tells the app to update its Quai Home while the Cloud refuses it for its protocol, until it links", () =>
+    Effect.gen(function*() {
+      const old = yield* makeLinkedHome({ protocol: HomeProtocol.minProtocolVersion - 1, homeVersion: "2.3.1" })
+      yield* old.open
+      const token = DeviceToken.make(old.homeId)
+      const refused = yield* request("GET", "/api/library", { token })
+      expect(refused.status).toBe(503)
+      expect(json(refused.text)).toEqual({
+        _tag: "UpdateRequired",
+        message: "This home's Quai Home 2.3.1 is too old for Quai Cloud test: update Quai Home on your server.",
+        outdated: "quaiHome"
+      })
+      // Another home isn't told so: its own is only offline.
+      const other = yield* request("GET", "/api/library", { token: DeviceToken.make("b".repeat(32)) })
+      expect(json(other.text)).toMatchObject({ _tag: "HomeOffline" })
+
+      const updated = yield* homeRunningQuai({ privateKey: old.privateKey, answerApp: echo })
+      expect(json((yield* request("GET", "/api/library", { token })).text)).toMatchObject({ path: "/api/library" })
+      yield* updated.disconnect
+      expect(json((yield* request("GET", "/api/library", { token })).text)).toMatchObject({ _tag: "HomeOffline" })
+    }).pipe(Effect.provide(Cloud)))
+
+  it.effect("tells the app Quai Cloud is the one to update when its Quai Home is newer", () =>
+    Effect.gen(function*() {
+      const ahead = yield* makeLinkedHome({ protocol: HomeProtocol.protocolVersion + 1, homeVersion: "9.0.0" })
+      yield* ahead.open
+      const answer = yield* request("GET", "/api/alerts", { token: DeviceToken.make(ahead.homeId) })
+      expect(json(answer.text)).toEqual({
+        _tag: "UpdateRequired",
+        message: "Quai Cloud test is too old for this home's Quai Home 9.0.0: update Quai Cloud.",
+        outdated: "quaiCloud"
+      })
+    }).pipe(Effect.provide(Cloud)))
+
   it.effect("the Cloud's own health needs no home", () =>
     Effect.gen(function*() {
       const home = yield* homeRunningQuai({ answerApp: echo })

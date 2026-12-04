@@ -49,7 +49,8 @@ describe("home link", () => {
             `this Cloud speaks protocols ${HomeProtocol.minProtocolVersion} to ${HomeProtocol.protocolVersion}, this Quai Home ${protocol}`,
           retryAfterSeconds: 3600
         })
-        expect(refused.received.some((message) => message._tag === "Challenge")).toBe(false)
+        // Refused once it proved its key: the refusal names its home.
+        expect(refused.received.some((message) => message._tag === "Challenge")).toBe(true)
       }
       expect(yield* homeIds).toEqual([])
 
@@ -62,6 +63,80 @@ describe("home link", () => {
       yield* second.disconnect
       expect(yield* homeIds).toEqual([first.homeId])
       expect(yield* (yield* HomeLinks).relayOf(second.homeId)).toEqual(Option.none())
+    }).pipe(Effect.provide(Links)))
+
+  it.effect("a home refused for its protocol is remembered under its id, with the side to update", () =>
+    Effect.gen(function*() {
+      const links = yield* HomeLinks
+      const old = yield* makeLinkedHome({ protocol: HomeProtocol.minProtocolVersion - 1, homeVersion: "2.3.1" })
+      yield* old.open
+      yield* old.open
+      const ahead = yield* makeLinkedHome({ protocol: HomeProtocol.protocolVersion + 1, privateKey: otherHomeKey() })
+      yield* ahead.open
+
+      const refusal = yield* links.outdatedOf(old.homeId)
+      expect(Option.getOrThrow(refusal)).toMatchObject({
+        homeId: old.homeId,
+        homeVersion: "2.3.1",
+        protocol: HomeProtocol.minProtocolVersion - 1,
+        outdated: "quaiHome",
+        count: 2
+      })
+      expect(Option.getOrThrow(yield* links.outdatedOf(ahead.homeId)).outdated).toBe("quaiCloud")
+      const { refused } = yield* links.status
+      expect(refused.map((entry) => entry.homeId)).toEqual([ahead.homeId, old.homeId])
+    }).pipe(Effect.provide(Links)))
+
+  it.effect("a home that doesn't prove its key is refused for its protocol all the same, under no home", () =>
+    Effect.gen(function*() {
+      const links = yield* HomeLinks
+      const old = yield* makeLinkedHome({ protocol: HomeProtocol.minProtocolVersion - 1, badProof: true })
+      yield* old.open
+      expect(old.state.refused?.retryAfterSeconds).toBe(3600)
+      expect(old.state.refused?.reason).toContain(`this Quai Home ${HomeProtocol.minProtocolVersion - 1}`)
+      expect(yield* links.outdatedOf(old.homeId)).toEqual(Option.none())
+      const { refused } = yield* links.status
+      expect(refused).toMatchObject([{ homeId: null, outdated: "quaiHome", count: 1 }])
+    }).pipe(Effect.provide(Links)))
+
+  it.effect("a home welcomed forgets its refusal; the status says its version, protocol and since when", () =>
+    Effect.gen(function*() {
+      const links = yield* HomeLinks
+      const old = yield* makeLinkedHome({ protocol: HomeProtocol.minProtocolVersion - 1 })
+      yield* old.open
+      yield* TestClock.adjust("5 seconds")
+      const updated = yield* makeLinkedHome({ homeVersion: "3.16.0" })
+      yield* updated.connect
+      expect(yield* links.outdatedOf(old.homeId)).toEqual(Option.none())
+      const status = yield* links.status
+      expect(status.refused).toEqual([])
+      expect(status.linked).toEqual([{
+        homeId: updated.homeId,
+        homeVersion: "3.16.0",
+        protocol: HomeProtocol.protocolVersion,
+        connectedAt: 5000,
+        lastHeardAt: 5000,
+        waiting: 0,
+        pushesLastMinute: 0,
+        channels: 0,
+        pairingCodes: 0
+      }])
+      yield* updated.pairingCodes(["a", "b"])
+      yield* TestClock.adjust("20 seconds")
+      const [later] = (yield* links.status).linked
+      expect(later).toMatchObject({ pairingCodes: 2, lastHeardAt: 25_000 })
+    }).pipe(Effect.provide(Links)))
+
+  it.effect("forgets a refusal a day after the home last tried", () =>
+    Effect.gen(function*() {
+      const links = yield* HomeLinks
+      const old = yield* makeLinkedHome({ protocol: HomeProtocol.minProtocolVersion - 1 })
+      yield* old.open
+      yield* TestClock.adjust("23 hours")
+      expect(Option.isSome(yield* links.outdatedOf(old.homeId))).toBe(true)
+      yield* TestClock.adjust("1 hour")
+      expect(yield* links.outdatedOf(old.homeId)).toEqual(Option.none())
+      expect((yield* links.status).refused).toEqual([])
     }).pipe(Effect.provide(Links)))
 
   it.effect("with QUAI_HOME_ID, only the homes it lists are served", () => {
@@ -230,7 +305,17 @@ describe("home link over a WebSocket", () => {
       )
       expect(refusedProof).toMatchObject({ _tag: "Refused", retryAfterSeconds: 60 })
 
-      const refusedProtocol = yield* overWebSocket(({ send, next }) => Effect.andThen(send(hello(99)), next))
+      const refusedProtocol = yield* overWebSocket(({ send, next }) =>
+        Effect.gen(function*() {
+          yield* send(hello(99))
+          const challenge = yield* next
+          if (challenge._tag !== "Challenge") return yield* Effect.die("no challenge")
+          const signature = sign(null, Buffer.from(HomeProtocol.challengePayload(challenge.nonce)), privateKey)
+            .toString("base64")
+          yield* send({ _tag: "Proof", signature })
+          return yield* next
+        })
+      )
       expect(refusedProtocol).toMatchObject({ _tag: "Refused", retryAfterSeconds: 3600 })
 
       yield* overWebSocket(({ send, next }) =>

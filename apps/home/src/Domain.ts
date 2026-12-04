@@ -57,6 +57,19 @@ const CloudPublicAccess = Layer.effect(
 )
 
 /**
+ * The process's facts, and the version of the Quai Cloud that last welcomed this home: the app's
+ * health says both, and the update a newer Cloud means.
+ */
+const HomeServerInfo = Layer.effect(
+  ServerInfo,
+  Effect.gen(function*() {
+    const info = yield* ServerInfo
+    const link = yield* Link
+    return { ...info, cloudVersion: () => link.welcome()?.version }
+  })
+).pipe(Layer.provide(ServerInfo.layer))
+
+/**
  * Quai, run by Quai Home for its home (ADR 3): the domain's services and routes on the home
  * answered in place (`LocalHome`), with Quai Cloud for the pushes. Its routes are on a router of
  * their own, on no port: they answer the console's requests (`LocalHome.console`) and the app's,
@@ -76,6 +89,6 @@ export const DomainLive = Layer.effectDiscard(
     Layer.effect(HomeLink, Effect.map(Effect.service(LocalHome), (local) => local.link)),
     CloudApns,
     CloudPublicAccess,
-    ServerInfo.layer
+    HomeServerInfo
   ))
 )

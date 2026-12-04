@@ -249,6 +249,14 @@ struct AppScreenshots {
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .settings), connection)
         try await Self.settle(5)
         Self.screenshot(window, "04-settings")
+        // Its end: About, with the versions Quai Home said and Copy diagnostics.
+        try await Self.until("Quai Home's health") { connection.health != nil }
+        if let scroll = Self.scrollView(in: window) {
+            let bottom = scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom
+            scroll.setContentOffset(CGPoint(x: 0, y: max(0, bottom)), animated: false)
+        }
+        try await Self.settle()
+        Self.screenshot(window, "04-settings-about")
 
         let notifications = try Self.show(
             NavigationStack { NotificationSettingsView(page: .alerts) }.tint(.quaiAccent).preferredColorScheme(.dark),

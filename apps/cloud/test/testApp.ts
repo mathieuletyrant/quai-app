@@ -42,7 +42,8 @@ import { memoryApns } from "./push/fakeApns.ts"
 export const testAppWith = <E>(
   publicAccess: Layer.Layer<PublicAccess, E>,
   link: Layer.Layer<HomeLink | FakeLinks> = testLink,
-  apns: Layer.Layer<Apns> = Layer.effect(Apns, makeApns(null))
+  apns: Layer.Layer<Apns> = Layer.effect(Apns, makeApns(null)),
+  serverInfo: ServerInfo["Service"] = { version: "test", startedAt: 0 }
 ) =>
   Layer.mergeAll(
     SystemHandlers,
@@ -82,7 +83,7 @@ export const testAppWith = <E>(
     Layer.provideMerge(cloud(IntegrationsLive, link)),
     Layer.provideMerge(apns),
     Layer.provideMerge(publicAccess),
-    Layer.provideMerge(Layer.succeed(ServerInfo, { version: "test", startedAt: 0 })),
+    Layer.provideMerge(Layer.succeed(ServerInfo, serverInfo)),
     Layer.provideMerge(NodeHttpServer.layerTest)
   )
 
