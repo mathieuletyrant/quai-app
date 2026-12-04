@@ -16,7 +16,7 @@ import { Link } from "../src/Link.ts"
 import { LocalHome } from "../src/LocalHome.ts"
 import { ServiceSettings } from "../src/ServiceSettings.ts"
 import { Watches } from "../src/Watches.ts"
-import { configLayer, journalLayer, NodeFileSystem, tempDir, trackerAccountsLayer } from "./config.ts"
+import { configLayer, journalLayer, NodeFileSystem, serviceKey, tempDir, trackerAccountsLayer } from "./config.ts"
 import { cloud, type Connection, fakeSocket, settle, welcomeOf } from "./fakeCloud.ts"
 
 const movies = [{ id: 7, title: "Dune", year: 2021, tmdbId: 438631, hasFile: true, monitored: true, sizeOnDisk: 42 }]
@@ -92,6 +92,7 @@ const sentAsTimePasses = (connection: Connection, tag: string) =>
       waiting.push(...(yield* Queue.clear(connection.sent)))
       const index = waiting.findIndex((message) => message._tag === tag)
       if (index !== -1) return waiting.splice(index, 1)[0]
+      // eslint-disable-next-line no-restricted-globals -- the store writes to disk in real time, not on TestClock
       yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 5)))
       yield* TestClock.adjust("1 second")
     }
@@ -258,6 +259,32 @@ describe("Quai, run by Quai Home", () => {
         expect(library.status).toBe(200)
         expect(library.json.items).toMatchObject([{ id: "movie:7", title: "Dune", status: "available" }])
         expect(called).toContain("radarr GET /api/v3/movie")
+      })
+    ))
+
+  it.effect("never sends the Cloud a service's key, whatever the app asks", () =>
+    linkedHome((connection) =>
+      Effect.gen(function*() {
+        const { token } = yield* pair(connection)
+        const answers = []
+        for (
+          const path of [
+            "/api/services",
+            "/api/library",
+            "/api/fixes",
+            "/api/upcoming",
+            "/api/storage?period=7d",
+            "/api/trackers",
+            "/api/alerts",
+            "/api/flows",
+            "/api/journal",
+            "/api/devices/me/preferences"
+          ]
+        ) {
+          answers.push(yield* app(connection, "GET", path, { token }))
+        }
+        const sent = [...answers, ...(unread.get(connection) ?? []), ...(yield* Queue.clear(connection.sent))]
+        expect(JSON.stringify(sent)).not.toContain(serviceKey)
       })
     ))
 

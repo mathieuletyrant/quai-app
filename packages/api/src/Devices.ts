@@ -321,7 +321,7 @@ export const DeviceSummary = Schema.Struct({
   lastSeenAt: Schema.optionalKey(Schema.DateTimeUtcFromString)
 }).annotate({ identifier: "DeviceSummary" })
 
-/** Routes only the console calls. They stay behind the host's login (Umbrel, Cloudflare Access). */
+/** Routes only the console calls. They stay behind Quai Home's console sign-in. */
 export class ConsoleGroup extends HttpApiGroup.make("console")
   .add(
     HttpApiEndpoint.post("createPairingCode", "/pairing-codes", {

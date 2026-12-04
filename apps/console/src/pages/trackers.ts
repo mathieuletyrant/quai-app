@@ -1,5 +1,5 @@
 import type { TrackerCheck, TrackerSetup, TrackerSetups } from "@quai/api"
-import type { Tone } from "../ui/status.tsx"
+import type { Tone } from "../ui"
 
 /** "3 followed · ratios read every hour", or what the page is for until Quai Home answered. */
 export const trackersSubtitle = (setups: TrackerSetups | null) =>
@@ -48,8 +48,10 @@ export const trackerState = (
 }
 
 /** The row's one action: follow it, edit its key, or close the form. */
-export const trackerActionLabel = (setup: TrackerSetup, open: boolean) =>
-  open ? "Close" : setup.followed ? "Edit" : "Follow"
+export const trackerActionLabel = (setup: TrackerSetup, open: boolean) => {
+  if (open) return "Close"
+  return setup.followed ? "Edit" : "Follow"
+}
 
 /** The key is never read back: a followed tracker's field only replaces it. */
 export const keyPlaceholder = (setup: TrackerSetup) =>

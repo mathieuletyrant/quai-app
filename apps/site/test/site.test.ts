@@ -68,7 +68,7 @@ describe("site", () => {
     expect(text).not.toMatch(/YOUR-CODE|\[[A-Z][A-Z :]+\]/)
   })
 
-  it("documents in llms.txt every QUAI_* variable Quai Home and Quai Cloud read", () => {
+  it("documents in llms.txt and the README every QUAI_* variable Quai Home and Quai Cloud read", () => {
     const text = read("llms.txt")
     const repo = join(import.meta.dirname, "..", "..", "..")
     // The domain is what both run for a home: its variables are theirs.
@@ -80,5 +80,7 @@ describe("site", () => {
     )
     variables.delete("QUAI_CONSOLE_DIR") // set by the Dockerfile, never by the user
     expect([...variables].filter((name) => !text.includes(name))).toEqual([])
+    const readme = readFileSync(join(repo, "README.md"), "utf8")
+    expect([...variables].filter((name) => !readme.includes(name)), "the README's settings table").toEqual([])
   })
 })

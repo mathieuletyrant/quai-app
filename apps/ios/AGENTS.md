@@ -1,12 +1,14 @@
 # iOS app
 
-Rules for agents working in `apps/ios`, on top of the root [`AGENTS.md`](../../AGENTS.md).
-
-- Quai's refusals become a `ConnectionError` in `QuaiErrorsMiddleware` only (from the answer's `_tag` and `message`), proxy refusals in `AccessHeadersMiddleware`. A call reads only its success with the generated throwing accessors (`try await client.listFixes().ok.body.json`, `.noContent`): no `switch` over an `Output`, no error message per route.
-- A request is signed in `SigningMiddleware` only, with the session's `DeviceKey`; what it signs is the server's `RequestSignature.signedPayload`, and `RequestSigningTests` holds the same known key and signature as the server's tests. Change one side, change the other.
-- Without a Mac, the `verify` skill's `ios` scenario (`.claude/skills/verify/ios/`) is the loop: `pnpm test` checks the contract for the generated client (`packages/api/test/ios.test.ts`), the CI generates it (`ios-client`, Linux), the preview server (`pnpm --filter @quai/cloud preview`: real Quai Cloud, fake Quai Home on the fixtures) serves the app, and the `ios` CI job builds, tests and posts screenshots of the views paired to it (`QuaiTests/AppScreenshots.swift`) (open the PR, a draft is fine: the CI runs on PRs only). A view change is done when its screenshot looks right.
-- Swift is formatted by SwiftFormat (`apps/ios/.swiftformat`): run `apps/ios/scripts/format.sh` before pushing Swift; the CI's `swift-lint` job runs it with `--lint` and fails on a difference. SwiftFormat and SwiftLint are pinned in `apps/ios/tools.env` and run as static Linux binaries, no Swift toolchain needed: the scripts use the ones on PATH at those versions (an environment's setup script runs `apps/ios/scripts/install-tools.sh /usr/local/bin`), else download them into `apps/ios/.tools`.
-- Swift is linted by SwiftLint (`apps/ios/.swiftlint.yml`, an explicit `only_rules` list): `apps/ios/scripts/lint.sh` must pass before pushing Swift (the CI runs it with `--strict`). Fix a violation rather than silence it; a real exception is `// swiftlint:disable:next rule - reason`.
-- The App Store screenshots are made from `AppStore/index.html` by `AppStore/render.mjs` ([`AppStore/README.md`](AppStore/README.md)): change the template and render it again, never edit a PNG by hand.
-- The TestFlight build (`.github/workflows/testflight.yml`) is archived unsigned, so the CI makes no development certificate; `scripts/sign-archive.sh` then signs the archived app ad hoc with `Quai/Quai.entitlements`, because the export only keeps the entitlements it finds in the app (an unsigned archive has none, and without `aps-environment` iOS gives the app no notification token). `scripts/check-entitlements.sh` fails the upload unless the exported app carries `aps-environment` = `production` and the App Intents extension shares the app's Keychain. A new entitlement goes in `project.yml` and reaches the build that way (an extension's: in `sign-archive.sh` too).
-- `QuaiIntents` is the App Intents extension: iOS runs the Focus filter (`QuietFilter`) there when the app isn't running. It builds the few `Quai/Server` files it needs (listed in `project.yml`) and reads the session and the pending reports from the Keychain it shares with the app (`keychain-access-groups`: the app's own group), so what it needs lives in the Keychain, never in UserDefaults. Code only the app runs (`BGTaskScheduler`) sits under `#if !INTENTS_EXTENSION`.
+- Quai's refusals become a `ConnectionError` in `QuaiErrorsMiddleware` only, proxy refusals in
+  `AccessHeadersMiddleware`. A call reads only its success (`try await client.listFixes().ok.body.json`): no `switch`
+  over an `Output`, no error message per route.
+- A request is signed in `SigningMiddleware` only; `RequestSigningTests` holds the same key and signature as the
+  server's tests: change one side, change the other.
+- Without a Mac: `pnpm test` checks the generated client's contract, then open the PR (a draft): the `ios` CI job
+  builds, tests and posts screenshots (`QuaiTests/AppScreenshots.swift`). A view change is done when its screenshot
+  looks right. Before pushing Swift: `scripts/format.sh` and `scripts/lint.sh`.
+- App Store screenshots: change `AppStore/index.html`, render with `AppStore/render.mjs`; never edit a PNG.
+- A new entitlement goes in `project.yml` (an extension's: in `scripts/sign-archive.sh` too).
+- `QuaiIntents` runs when the app doesn't: what it needs lives in the shared Keychain, never UserDefaults; code only the
+  app runs sits under `#if !INTENTS_EXTENSION`.

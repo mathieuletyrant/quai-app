@@ -1,13 +1,8 @@
 # Console
 
-Rules for agents working in `apps/console`, on top of the root [`AGENTS.md`](../../AGENTS.md).
-
-`apps/console/src` (React 19, Tailwind v4). A page reads as a short list of sections; the look lives in `ui/`.
-
-- **Served by Quai Home** ([ADR 1](../../docs/adr/0001-console-served-by-quai-home.md)). `callHome` reaches Quai Home's own routes (`/home-api`: sign-in, the home and its link to Quai Cloud, the services); `call` reaches Quai's (`/console-api`, `/api/health`), which Quai Home answers itself, with the domain it runs ([ADR 3](../../docs/adr/0003-quai-home-runs-quai.md)). Nothing in the console needs Quai Cloud: the link's state (`useLink`, from `/home-api/home`) is only shown. A route answers `HomeOffline` only while Quai Home starts (`isNotReady`): the pages read again a moment later. A new route of the contract needs nothing in Quai Home; one the console must never reach stays out of `HomeProtocol.isConsolePath`.
-- **The app to live with Quai, the console to set it up.** The console only has setup pages (Settings, Services, Trackers, iPhones) and the Journal, to see what Quai did. What's used day to day (requests, fixes, today's releases, the library), and what each iPhone sets (its flows, alerts, notifications), lives in the iOS app only: no console page, no `/console-api` route for it.
-- `ui/` is the single source of the look, one file per job (buttons, layout, feedback, forms, menus, nav, log, status, table, checklist, icons), re-exported by `ui/index.ts`: import `from "../ui"`. A page that needs a new look adds or extends a `ui/` component; delete what nothing imports.
-- Loading, offline, failed and ready go through one primitive: read with `useLoad` (`load.ts`), show with `<Async state loading offline failed>{(data) => …}</Async>`, report with `<ErrorCallout unlessOffline>`. Data-specific states (empty, not configured) are early returns in the component that gets the data. No ternary chains for states.
-- Rows and items are named components with explicit props (`DeviceName`).
-- Theme tokens only: colours, the type scale (`text-caption`, `text-body`, `text-subhead`…), tracking, radii and shadows are `@theme` tokens in `styles.css`. No arbitrary `[#hex]`, `text-[Npx]` or `rounded-[Npx]`; add a token instead. Arbitrary values are kept for one-off layout calcs (`grid-cols-[minmax(0,1fr)_300px]`, `h-[calc(100vh-4rem)]`). In JS styles use `var(--color-…)`; hex only for data (a flow's colour) or a library that takes hex.
-- Text and logic stay out of the markup: subtitles, facts and labels are small named functions next to the page, or in `format.ts` when pages share them (`duration`, `shortMinutes`). No multi-line expressions in props.
+- The console sets Quai up (Settings, Services, Trackers, iPhones) and shows the Journal. What's used day to day, and
+  what each iPhone sets, lives in the iOS app only: no console page, no `/console-api` route for it.
+- A page reads as a short list of sections; a new look adds or extends a `ui/` component; delete what nothing imports.
+- Read with `useLoad`, show with `<Async state loading offline failed>`, report with `<ErrorCallout unlessOffline>`;
+  empty and not-configured are early returns. Rows are named components with explicit props.
+- Text and logic stay out of the markup: labels are small named functions next to the page, or in `format.ts`.

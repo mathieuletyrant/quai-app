@@ -6,7 +6,9 @@ import { Journal } from "../src/Journal.ts"
 import { TrackerAccounts } from "../src/TrackerAccounts.ts"
 import { fakeHttp } from "./fakeHttp.ts"
 
-const key = Redacted.make("masked")
+/** Every service's key in these tests: the Cloud must never see it. */
+export const serviceKey = "masked"
+const key = Redacted.make(serviceKey)
 
 /** Every service configured, with fake hosts. */
 export const testConfig = {
