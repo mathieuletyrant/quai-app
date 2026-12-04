@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.16.0](https://github.com/mathieuletyrant/quai-app/compare/v3.15.2...v3.16.0) (2026-12-04)
+
+
+### ✨ Features
+
+* say when a newer Quai Home is out, what to update when the Cloud refuses it, and diagnostics ([#248](https://github.com/mathieuletyrant/quai-app/issues/248)) ([16d0f5a](https://github.com/mathieuletyrant/quai-app/commit/16d0f5a9a04ff1ccc3db9fe00f49e9bec5c13f21))
+
 ## [3.15.2](https://github.com/mathieuletyrant/quai-app/compare/v3.15.1...v3.15.2) (2026-12-03)
 
 
