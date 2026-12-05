@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.16.2](https://github.com/mathieuletyrant/quai-app/compare/v3.16.1...v3.16.2) (2026-12-04)
+
+
+### 🐛 Fixes
+
+* **home:** reconnect within seconds once Quai Cloud is back from a restart ([#254](https://github.com/mathieuletyrant/quai-app/issues/254)) ([9b97eda](https://github.com/mathieuletyrant/quai-app/commit/9b97eda1ef3ba442099f2dcac43cdf3d3fd072d6))
+
 ## [3.16.1](https://github.com/mathieuletyrant/quai-app/compare/v3.16.0...v3.16.1) (2026-12-04)
 
 
