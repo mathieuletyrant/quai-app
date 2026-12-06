@@ -720,12 +720,14 @@ enum Format {
         Int64(bytes).formatted(.byteCount(style: .file))
     }
 
-    /// "2.41": a tracker's ratio, always two decimals.
     /// A count, whole and grouped: "18,240".
     static func count(_ count: Double, locale: Locale = .current) -> String {
-        Int(count.rounded()).formatted(.number.locale(locale))
+        // A tracker says what it likes, and a number past Int's range traps the conversion (Double(Int.max)
+        // rounds up past it, so the cap is lower).
+        Int(min(max(count, 0), Double(Int.max / 2)).rounded()).formatted(.number.locale(locale))
     }
 
+    /// "2.41": a tracker's ratio, always two decimals.
     static func ratio(_ ratio: Double, locale: Locale = .current) -> String {
         ratio.formatted(.number.precision(.fractionLength(2)).locale(locale))
     }

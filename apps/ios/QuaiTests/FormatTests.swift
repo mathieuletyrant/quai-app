@@ -19,3 +19,18 @@ struct FormatDayTests {
         #expect(Format.day("2026-11-17-extra", locale: british) == nil)
     }
 }
+
+struct FormatCountTests {
+    private let american = Locale(identifier: "en_US")
+
+    @Test func aCountIsWholeAndGrouped() {
+        #expect(Format.count(18_240, locale: american) == "18,240")
+        #expect(Format.count(4_315.38, locale: american) == "4,315")
+        #expect(Format.count(0, locale: american) == "0")
+    }
+
+    @Test func aCountPastWhatAnIntHoldsOrBelowZeroDoesNotTrap() {
+        #expect(Format.count(1e21, locale: american).hasPrefix("4,611,686,018"))
+        #expect(Format.count(-5, locale: american) == "0")
+    }
+}

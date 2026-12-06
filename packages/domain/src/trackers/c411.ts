@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect"
-import { accountOf, decodedAccount, ratioFrom, seedingOf, type TrackerAdapter } from "./TrackerAdapter.ts"
+import { accountOf, bonusPointsAndSeedingOf, decodedAccount, ratioFrom, type TrackerAdapter } from "./TrackerAdapter.ts"
 
 /** What C411 counted one way: `total`, the real transfer plus credits, is what its ratio is made of (the ratio its site shows: checked on a real account). */
 const Counted = Schema.Struct({ total: Schema.Finite })
@@ -26,7 +26,7 @@ export const c411: TrackerAdapter = {
     return Option.map(accountOf(ratioFrom(uploaded, downloaded), uploaded, downloaded), (counted) => ({
       ...counted,
       ...(freeleech === undefined ? {} : { freeleech: freeleech.active }),
-      ...seedingOf({ bonusPoints: zen?.balance })
+      ...bonusPointsAndSeedingOf({ bonusPoints: zen?.balance })
     }))
   })
 }

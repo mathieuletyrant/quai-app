@@ -1,5 +1,12 @@
 import { Option, Schema } from "effect"
-import { accountOf, bytesOf, decodedAccount, ratioOf, seedingOf, type TrackerAdapter } from "./TrackerAdapter.ts"
+import {
+  accountOf,
+  bonusPointsAndSeedingOf,
+  bytesOf,
+  decodedAccount,
+  ratioOf,
+  type TrackerAdapter
+} from "./TrackerAdapter.ts"
 
 const Me = Schema.Struct({
   ratio: Schema.Unknown,
@@ -45,7 +52,11 @@ export const v3x: TrackerAdapter = {
         ...account,
         ...freeleechOf(me),
         ...warningOf(me),
-        ...seedingOf({ bonusPoints: me.bonusPoints, bonusPointsPerHour: me.pointsPerHour, seeding: me.seeding })
+        ...bonusPointsAndSeedingOf({
+          bonusPoints: me.bonusPoints,
+          bonusPointsPerHour: me.pointsPerHour,
+          seeding: me.seeding
+        })
       })
     )
   })

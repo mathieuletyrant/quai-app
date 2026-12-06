@@ -323,6 +323,7 @@ _Avoid_: free leech, FL
 **Ratio readings**. Each **Tracker**'s ratio, with its upload and download when it gives them, read
 every hour and kept for good, its bonus points with it. Shown in the app's **Trackers** screen, opened
 from the Home's trackers tile.
+_Avoid_: ratio history (history is the *arr's)
 
 **Bonus points** (`bonusPoints`). What a **Tracker** gives the account for seeding, to spend on the
 site (upload credit, freeleech): V3X's bonus points, a UNIT3D site's seed bonus, C411's zen. Earned
@@ -330,7 +331,6 @@ every hour for each torrent seeded, whether or not anyone downloads it. Read wit
 tracker gives them, with what they earn an hour when it says (V3X) and how many torrents it counts
 seeded.
 _Avoid_: BON, seed bonus, zen, points alone (a tracker's XP and levels are points too)
-_Avoid_: ratio history (history is the *arr's)
 
 **Release day**. The day a title comes out: an episode airing, a movie out digitally or on disc (a
 cinema release doesn't count). What Today's releases and Upcoming's *coming* rows are made of.

@@ -85,7 +85,7 @@ export const numberOf = (value: unknown): number | undefined => {
 export const ratioOf = numberOf
 
 /** What a tracker says of its bonus points and seeds, those it says: the rest is left out. */
-export const seedingOf = (said: {
+export const bonusPointsAndSeedingOf = (said: {
   readonly bonusPoints?: unknown
   readonly bonusPointsPerHour?: unknown
   readonly seeding?: unknown

@@ -1,5 +1,12 @@
 import { Option, Schema } from "effect"
-import { accountOf, bytesOf, decodedAccount, ratioOf, seedingOf, type TrackerAdapter } from "./TrackerAdapter.ts"
+import {
+  accountOf,
+  bonusPointsAndSeedingOf,
+  bytesOf,
+  decodedAccount,
+  ratioOf,
+  type TrackerAdapter
+} from "./TrackerAdapter.ts"
 
 /**
  * UNIT3D's `GET /api/user` (`UserResource`, unwrapped; UNIT3D 8 and after): sizes as it writes them
@@ -23,7 +30,10 @@ export const unit3d = (tracker: Omit<TrackerAdapter, "path" | "account">): Track
     (user) =>
       Option.map(
         accountOf(ratioOf(user.ratio), bytesOf(user.uploaded), bytesOf(user.downloaded)),
-        (account) => ({ ...account, ...seedingOf({ bonusPoints: user.seedbonus, seeding: user.seeding }) })
+        (account) => ({
+          ...account,
+          ...bonusPointsAndSeedingOf({ bonusPoints: user.seedbonus, seeding: user.seeding })
+        })
       )
   )
 })
