@@ -47,7 +47,9 @@ struct HomeTileCell<Content: View>: View {
     }
 
     private var editable: some View {
-        wobbling(content.allowsHitTesting(false))
+        // Nothing in the tile opens while the Home is edited, yet the tile still takes the finger:
+        // where no view takes a touch, the drag never begins.
+        wobbling(content.allowsHitTesting(false).contentShape(Rectangle()))
             // − on the top left corner, the size arrows on the bottom right one: both just outside the
             // tile, so they hide nothing of it, and two small tiles side by side keep them apart.
             .overlay(alignment: .topLeading) {

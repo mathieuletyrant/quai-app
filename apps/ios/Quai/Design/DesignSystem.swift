@@ -27,10 +27,16 @@ enum Metrics {
 
 // MARK: Screen
 
-/// A tab's root: dark background, the large header, then the content, scrolling together.
+/// A page: dark background, the large header, then the content, scrolling together. A tab's root
+/// has no navigation bar; a pushed page keeps the system's, for its back button and the swipe back
+/// from the edge and from anywhere on the page, which UIKit turns off once the bar is hidden.
 struct Screen<Header: View, Content: View>: View {
+    /// The root of a sheet's own stack: presented, yet with nothing to go back to, so no bar either.
+    var isSheetRoot = false
     @ViewBuilder var header: Header
     @ViewBuilder var content: Content
+    /// True on a pushed page, and on a sheet's root: SwiftUI tells the two apart no further.
+    @Environment(\.isPresented) private var isPresented
 
     var body: some View {
         ScrollView {
@@ -53,7 +59,8 @@ struct Screen<Header: View, Content: View>: View {
                 .ignoresSafeArea(edges: .top)
                 .allowsHitTesting(false)
         }
-        .toolbar(.hidden, for: .navigationBar)
+        .toolbar(isPresented && !isSheetRoot ? .visible : .hidden, for: .navigationBar)
+        .toolbarBackground(.hidden, for: .navigationBar)
     }
 }
 
@@ -420,7 +427,7 @@ struct PosterThumbnail<Fallback: View>: View {
     }
 }
 
-/// A round glass button: a sheet's close, a pushed screen's back.
+/// A round glass button: a sheet's close.
 struct GlassIconButton: View {
     var systemImage: String
     var label: String

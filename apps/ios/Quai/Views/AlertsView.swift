@@ -4,7 +4,6 @@ import SwiftUI
 /// applies. Read while the screen is open, as the Home does.
 struct AlertsView: View {
     @Environment(Connection.self) private var connection
-    @Environment(\.dismiss) private var dismiss
 
     private var alerts: [Components.Schemas.ActiveAlert] { connection.alerts?.items ?? [] }
 
@@ -15,10 +14,6 @@ struct AlertsView: View {
 
     var body: some View {
         Screen {
-            HStack {
-                GlassIconButton(systemImage: "chevron.left", label: "Back") { dismiss() }
-                Spacer()
-            }
             ScreenHeader(title: "Alerts", subtitle: summary)
         } content: {
             if connection.alerts == nil {

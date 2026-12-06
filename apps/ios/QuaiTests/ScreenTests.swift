@@ -1,0 +1,81 @@
+import SwiftUI
+import Testing
+import UIKit
+@testable import Quai
+
+@MainActor
+struct ScreenTests {
+    /// A pushed page keeps the system's navigation bar: its back button, and the swipe back from
+    /// the edge and from anywhere on the page, which UIKit turns off while the bar is hidden.
+    /// A tab's root has none.
+    @Test func aPushedPageKeepsTheNavigationBarATabsRootHidesIt() async throws {
+        let pages = Pages()
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: RootAndPushed(pages: pages))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        let stack = try await Self.stack(in: window)
+        #expect(stack.isNavigationBarHidden)
+        pages.path.append(1)
+        try await Task.sleep(for: .seconds(1))
+        #expect(stack.viewControllers.count == 2)
+        #expect(!stack.isNavigationBarHidden)
+    }
+
+    /// A sheet's own stack (Storage's All marks) has nothing to go back to: no bar there either.
+    @Test func aSheetsRootHidesTheNavigationBar() async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: SheetOverRoot())
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        var sheet: UINavigationController?
+        for _ in 0..<30 where sheet == nil {
+            try await Task.sleep(for: .milliseconds(100))
+            sheet = window.rootViewController?.presentedViewController.flatMap { Self.find(in: $0) }
+        }
+        let stack = try #require(sheet, "no sheet")
+        #expect(stack.isNavigationBarHidden)
+    }
+
+    private static func stack(in window: UIWindow) async throws -> UINavigationController {
+        for _ in 0..<20 {
+            if let root = window.rootViewController, let stack = find(in: root) { return stack }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        return try #require(nil as UINavigationController?, "no navigation stack")
+    }
+
+    private static func find(in controller: UIViewController) -> UINavigationController? {
+        (controller as? UINavigationController) ?? controller.children.lazy.compactMap { find(in: $0) }.first
+    }
+}
+
+@MainActor @Observable
+private final class Pages {
+    var path: [Int] = []
+}
+
+/// A sheet with a stack of its own, shown over a page.
+private struct SheetOverRoot: View {
+    @State private var shows = true
+
+    var body: some View {
+        Color.clear.sheet(isPresented: $shows) {
+            NavigationStack { Screen(isSheetRoot: true) { Text("Sheet") } content: { EmptyView() } }
+        }
+    }
+}
+
+/// A tab's root page, and the pages pushed on it.
+private struct RootAndPushed: View {
+    @Bindable var pages: Pages
+
+    var body: some View {
+        NavigationStack(path: $pages.path) {
+            Screen { Text("Root") } content: { EmptyView() }
+                .navigationDestination(for: Int.self) { _ in Screen { Text("Pushed") } content: { EmptyView() } }
+        }
+    }
+}

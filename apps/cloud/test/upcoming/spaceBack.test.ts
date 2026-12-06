@@ -41,6 +41,15 @@ describe("the copy that surely goes last", () => {
     expect(surelyLast([exact(1), { row: { torrent: "never" }, earliest: Infinity, latest: Infinity }])).toBeUndefined()
     expect(surelyLast([])).toBeUndefined()
   })
+
+  it("is the same whatever order the copies come in, when two go at the same latest", () => {
+    const exact = (torrent: string) => ({ row: { torrent }, earliest: 3, latest: 3 })
+    const by = { row: { torrent: "by" }, earliest: -Infinity, latest: 3 }
+    // The exact one goes no sooner than the other can: it is surely last, listed first or not.
+    expect(surelyLast([exact("at"), by])?.row).toEqual({ torrent: "at" })
+    expect(surelyLast([by, exact("at")])?.row).toEqual({ torrent: "at" })
+    expect(surelyLast([exact("a"), exact("b")])?.row).toEqual(surelyLast([exact("b"), exact("a")])?.row)
+  })
 })
 
 describe("space back, with hardlinks", () => {

@@ -201,7 +201,6 @@ struct UpcomingSchedule {
 /// cleanups), with the space that really comes back. Read only: a deletion or a removal opens To fix.
 struct UpcomingView: View {
     @Environment(Connection.self) private var connection
-    @Environment(\.dismiss) private var dismiss
     @State private var filter: UpcomingFilter = .all
     @State private var selected: LibraryItem?
 
@@ -220,10 +219,6 @@ struct UpcomingView: View {
 
     var body: some View {
         Screen {
-            HStack {
-                GlassIconButton(systemImage: "chevron.left", label: "Back") { dismiss() }
-                Spacer()
-            }
             ScreenHeader(title: "Upcoming", subtitle: summary)
         } content: {
             if let error = connection.upcomingError {

@@ -89,7 +89,6 @@ extension Components.Schemas.StorageDisk {
 /// below, and a mark tapped there (or on the chart) shows on the chart.
 struct StorageView: View {
     @Environment(Connection.self) private var connection
-    @Environment(\.dismiss) private var dismiss
     @State private var period: StoragePeriod = .month
     @State private var selectedDisk: String?
     @State private var selectedMark: String?
@@ -102,10 +101,6 @@ struct StorageView: View {
 
     var body: some View {
         Screen {
-            HStack {
-                GlassIconButton(systemImage: "chevron.left", label: "Back") { dismiss() }
-                Spacer()
-            }
             ScreenHeader(title: "Storage")
         } content: {
             Picker("Period", selection: $period) {
@@ -324,7 +319,7 @@ struct AllMarksView: View {
 
     var body: some View {
         NavigationStack {
-            Screen {
+            Screen(isSheetRoot: true) {
                 ScreenHeader(title: "\(disk.name)", subtitle: "\(Int(disk.allMarks)) marks")
             } content: {
                 if let error {
