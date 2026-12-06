@@ -16,7 +16,7 @@ import {
   isProwlarrIndexer,
   type Readout
 } from "./indexerAlert.ts"
-import { type Integration, readSnapshot, type Snapshot, type WatchContext, watchOf } from "./Integration.ts"
+import { type Integration, readJson, readSnapshot, type Snapshot, type WatchContext, watchOf } from "./Integration.ts"
 
 /** One line of an *arr's System > Status page. */
 const HealthCheck = Schema.Struct({
@@ -67,6 +67,47 @@ export const testAgainCall = (service: ArrService, source: string): CallRequest 
     ? undefined
     : { service, method: "POST", path: `${apiBase[service]}/${provider}/testall` }
 }
+
+/**
+ * The checks an *arr only runs again at its health check, whatever a test said: Prowlarr keeps no
+ * failure for a proxy, and tests them live on its own timer (hours) or at startup. Radarr's and
+ * Sonarr's indexers and download clients don't need it: a test that passes clears their failure,
+ * which runs their check again.
+ */
+const checkedAtHealthOnly: ReadonlySet<string> = new Set(["IndexerProxyStatusCheck"])
+
+/** The *arr whose health check runs again after *Test again* on an alert, in its scope; undefined when its tests suffice. */
+export const healthCheckedAfter = (scope: string, what: string): ArrService | undefined =>
+  isArr(scope) && checkedAtHealthOnly.has(what) ? scope : undefined
+
+/** `CheckHealth`: the *arr runs every health check now, as its System > Tasks does. */
+export const checkHealthCall = (service: ArrService): CallRequest => ({
+  service,
+  method: "POST",
+  path: `${apiBase[service]}/command`,
+  body: { name: "CheckHealth" }
+})
+
+/** A command of an *arr, as it answers when it takes it and when asked how it goes. */
+const ArrCommand = Schema.Struct({ id: Schema.Finite, status: Schema.optional(Schema.String) })
+
+/** The command's id, from its answer; undefined when there is none to follow. */
+export const commandIdOf = (body: string): number | undefined =>
+  Option.getOrUndefined(Option.map(readJson(ArrCommand, body), (command) => command.id))
+
+/** Where a command says how it goes. */
+export const commandCall = (service: ArrService, id: number): CallRequest => ({
+  service,
+  method: "GET",
+  path: `${apiBase[service]}/command/${id}`
+})
+
+/** Whether a command's answer says it's over (completed, failed, aborted…); an answer Quai can't read isn't. */
+export const commandOver = (body: string): boolean =>
+  Option.match(readJson(ArrCommand, body), {
+    onNone: () => false,
+    onSome: (command) => command.status !== undefined && !["queued", "started"].includes(command.status)
+  })
 
 const actionsOf = (service: ArrService, check: HealthCheck): ReadonlyArray<AlertAction> =>
   check.source !== undefined && testAgainCall(service, check.source) !== undefined ? ["testAgain"] : []
