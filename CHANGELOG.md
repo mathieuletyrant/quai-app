@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.16.4](https://github.com/mathieuletyrant/quai-app/compare/v3.16.3...v3.16.4) (2026-12-06)
+
+
+### 🐛 Fixes
+
+* **ios:** Home's tiles drag again in edit mode ([6304c6d](https://github.com/mathieuletyrant/quai-app/commit/6304c6d3f17cbbba77c444916704ae4fcd7e24b5))
+* **ios:** to fix, requests and alerts stay on one line on Home ([6304c6d](https://github.com/mathieuletyrant/quai-app/commit/6304c6d3f17cbbba77c444916704ae4fcd7e24b5))
+
 ## [3.16.3](https://github.com/mathieuletyrant/quai-app/compare/v3.16.2...v3.16.3) (2026-12-06)
 
 
