@@ -24,7 +24,7 @@ struct ScreenTests {
     }
 
     private static func stack(in window: UIWindow) async throws -> UINavigationController {
-        for _ in 0 ..< 20 {
+        for _ in 0..<20 {
             if let root = window.rootViewController, let stack = find(in: root) { return stack }
             try await Task.sleep(for: .milliseconds(100))
         }
