@@ -24,7 +24,8 @@ export const AlertService = Service.annotate({ identifier: "Service" })
 
 /**
  * A button an alert offers on the app's Home. `testAgain`: the *arr tests its indexers (or proxies,
- * download clients) again, which clears their failure when they answer now.
+ * download clients) again. A test that passes clears an indexer's or a download client's failure;
+ * Prowlarr's proxies are cleared by its health check, which it then runs.
  */
 export const AlertAction = Schema.Literal("testAgain").annotate({ identifier: "AlertAction" })
 export type AlertAction = typeof AlertAction.Type

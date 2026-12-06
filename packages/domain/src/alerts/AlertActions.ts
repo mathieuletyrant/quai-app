@@ -2,18 +2,58 @@ import { AlertActionFailed, type HomeOffline, journalSourceNames } from "@quai/a
 import { Context, Effect, Layer, Option } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { HomeReads } from "../home/HomeReads.ts"
-import { isArr, testAgainCalls } from "../integrations/arrHealth.ts"
+import {
+  type ArrService,
+  checkHealthCall,
+  commandCall,
+  commandIdOf,
+  commandOver,
+  healthCheckedAfter,
+  isArr,
+  testAgainCalls
+} from "../integrations/arrHealth.ts"
 import { Hub } from "../integrations/Hub.ts"
 import { Journal } from "../journal/Journal.ts"
 import { Alerts, whatOf } from "./Alerts.ts"
 
 type AlertActionError = HomeOffline | HttpApiError.NotFound | AlertActionFailed
 
+/** How often a health check running is asked how it goes. */
+const healthCheckPollMs = 1_000
+/**
+ * How long it is followed at most, however long each ask takes: a proxy that doesn't answer takes
+ * its timeout (FlareSolverr's: about 30 s) before the check ends, and the app waits a minute for
+ * its answer.
+ */
+const healthCheckFollowedFor = "1 minute"
+
+/**
+ * The *arr's health check, run now and followed until it's over, or for a minute at most: a check
+ * still running then is read later, at the next watch. Refused: the *arr's reason.
+ */
+const checkHealth = (reads: HomeReads["Service"], arr: ArrService, refused: (message: string) => AlertActionFailed) =>
+  Effect.gen(function*() {
+    const id = commandIdOf(yield* reads.write(checkHealthCall(arr), refused))
+    if (id === undefined) return
+    // Its answer comes from `write`, never kept: each ask reads how it goes now.
+    const over = reads.write(commandCall(arr, id), refused).pipe(
+      Effect.map(commandOver),
+      Effect.catchTag("AlertActionFailed", () => Effect.succeed(false))
+    )
+    yield* Effect.timeoutOption(
+      Effect.gen(function*() {
+        while (!(yield* over)) yield* Effect.sleep(healthCheckPollMs)
+      }),
+      healthCheckFollowedFor
+    )
+  })
+
 /** The buttons of the alerts on the app's Home. */
 export class AlertActions extends Context.Service<AlertActions, {
   /**
    * *Test again*: the *arr tests the providers its alert is about (on an indexer alert, each *arr
-   * reached, Prowlarr first, stopping at the first still failing); not found when it's over or doesn't offer it.
+   * reached, Prowlarr first, stopping at the first still failing), then runs its health check when
+   * only that clears the alert (Prowlarr's proxies); not found when it's over or doesn't offer it.
    */
   readonly testAgain: (id: string) => Effect.Effect<void, AlertActionError>
 }>()("quai/AlertActions") {
@@ -40,9 +80,13 @@ export class AlertActions extends Context.Service<AlertActions, {
               new AlertActionFailed({
                 message: calls.length > 1 && isArr(arr) ? `${journalSourceNames[arr]}: ${message}` : message
               })
+            const checked = healthCheckedAfter(alert.scope, whatOf(alert))
             yield* journal.outcome(
               { level: "info", source: service, kind: "alert.testAgain", text: `Tested again: ${alert.title}` },
-              Effect.forEach(calls, (call) => reads.write(call, refused(call.service)), { discard: true })
+              Effect.gen(function*() {
+                yield* Effect.forEach(calls, (call) => reads.write(call, refused(call.service)), { discard: true })
+                if (checked !== undefined) yield* checkHealth(reads, checked, refused(checked))
+              })
             )
             // Its health is read again now: a provider that passed is no longer failing.
             yield* hub.refresh(service)

@@ -579,7 +579,8 @@ final class Connection {
     }
 
     /// The *arr tests the indexers (proxies, download clients) its alert is about again; a test that
-    /// passes clears the failure, and the alert goes at the next read.
+    /// passes clears an indexer's or a download client's failure, Prowlarr's health check (which
+    /// Quai Home then runs) a proxy's, and the alert goes at the next read.
     func testAgain(_ alert: Components.Schemas.ActiveAlert) async throws {
         _ = try await requiredClient().testAlertAgain(path: .init(id: alert.id)).noContent
         await loadAlerts()

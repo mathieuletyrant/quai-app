@@ -11,6 +11,7 @@ import {
   type ArrReadings,
   type ArrService,
   type HealthCheck,
+  healthCheckedAfter,
   testAgainCalls
 } from "@quai/domain/integrations/arrHealth.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
@@ -308,6 +309,15 @@ describe("indexer alerts", () => {
     expect(paths("indexers", "nonsense", allThree)).toEqual([])
     expect(paths("radarr", "IndexerStatusCheck", allThree)).toEqual(["radarr /api/v3/indexer/testall"])
     expect(paths("prowlarr", "UpdateCheck", allThree)).toEqual([])
+  })
+
+  it("the health check runs again after Test again on Prowlarr's proxies alone", () => {
+    expect(healthCheckedAfter("prowlarr", "IndexerProxyStatusCheck")).toBe("prowlarr")
+    // Radarr's and Sonarr's tests clear their failures themselves.
+    expect(healthCheckedAfter("radarr", "IndexerProxyStatusCheck")).toBeUndefined()
+    expect(healthCheckedAfter("sonarr", "IndexerProxyStatusCheck")).toBeUndefined()
+    expect(healthCheckedAfter("prowlarr", "IndexerStatusCheck")).toBeUndefined()
+    expect(healthCheckedAfter("indexers", "prowlarr-5")).toBeUndefined()
   })
 })
 
