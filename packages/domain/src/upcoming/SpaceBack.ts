@@ -132,13 +132,25 @@ export const torrentGoing = (torrent: TorrentInput): Going => {
   return { row, earliest: cleanup.timing === "at" ? cleanup.at : -Infinity, latest: cleanup.at }
 }
 
+const rowKey = (row: Going["row"]) => "deletion" in row ? `deletion:${row.deletion}` : `torrent:${row.torrent}`
+
+/** Whether `copy` goes after `other`: later at its latest, then at its earliest, then by its row. */
+const goesAfter = (copy: Going, other: Going) =>
+  copy.latest !== other.latest
+    ? copy.latest > other.latest
+    : copy.earliest !== other.earliest
+    ? copy.earliest > other.earliest
+    : rowKey(copy.row) < rowKey(other.row)
+
 /**
  * The copy that surely goes last, if one does: every copy goes at a bounded time, and its earliest
  * is no sooner than every other's latest. A single copy is always its own last.
  */
 export const surelyLast = (copies: ReadonlyArray<Going>): Going | undefined => {
   if (copies.length === 0 || copies.some((copy) => !Number.isFinite(copy.latest))) return undefined
-  const last = copies.reduce((latest, copy) => copy.latest > latest.latest ? copy : latest)
+  // Of the copies that go at the same latest, the one that goes no sooner than the others can, then
+  // one row named the same whatever order qBittorrent lists the torrents in.
+  const last = copies.reduce((latest, copy) => goesAfter(copy, latest) ? copy : latest)
   if (copies.length === 1) return last
   return copies.every((copy) => copy === last || copy.latest <= last.earliest) ? last : undefined
 }
