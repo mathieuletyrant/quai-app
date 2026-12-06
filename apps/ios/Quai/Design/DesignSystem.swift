@@ -721,6 +721,11 @@ enum Format {
     }
 
     /// "2.41": a tracker's ratio, always two decimals.
+    /// A count, whole and grouped: "18,240".
+    static func count(_ count: Double, locale: Locale = .current) -> String {
+        Int(count.rounded()).formatted(.number.locale(locale))
+    }
+
     static func ratio(_ ratio: Double, locale: Locale = .current) -> String {
         ratio.formatted(.number.precision(.fractionLength(2)).locale(locale))
     }

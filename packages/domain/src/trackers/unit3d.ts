@@ -1,5 +1,5 @@
-import { Schema } from "effect"
-import { accountOf, bytesOf, decodedAccount, ratioOf, type TrackerAdapter } from "./TrackerAdapter.ts"
+import { Option, Schema } from "effect"
+import { accountOf, bytesOf, decodedAccount, ratioOf, seedingOf, type TrackerAdapter } from "./TrackerAdapter.ts"
 
 /**
  * UNIT3D's `GET /api/user` (`UserResource`, unwrapped; UNIT3D 8 and after): sizes as it writes them
@@ -8,7 +8,10 @@ import { accountOf, bytesOf, decodedAccount, ratioOf, type TrackerAdapter } from
 const User = Schema.Struct({
   ratio: Schema.Unknown,
   uploaded: Schema.optionalKey(Schema.Unknown),
-  downloaded: Schema.optionalKey(Schema.Unknown)
+  downloaded: Schema.optionalKey(Schema.Unknown),
+  /** GLOSSARY: Bonus points, as text ("4315.38"), and how many torrents the account seeds. */
+  seedbonus: Schema.optionalKey(Schema.Unknown),
+  seeding: Schema.optionalKey(Schema.Unknown)
 })
 
 /** A tracker running UNIT3D: its key is the API token of the user's settings. */
@@ -17,6 +20,10 @@ export const unit3d = (tracker: Omit<TrackerAdapter, "path" | "account">): Track
   path: "/api/user",
   account: decodedAccount(
     User,
-    (user) => accountOf(ratioOf(user.ratio), bytesOf(user.uploaded), bytesOf(user.downloaded))
+    (user) =>
+      Option.map(
+        accountOf(ratioOf(user.ratio), bytesOf(user.uploaded), bytesOf(user.downloaded)),
+        (account) => ({ ...account, ...seedingOf({ bonusPoints: user.seedbonus, seeding: user.seeding }) })
+      )
   )
 })

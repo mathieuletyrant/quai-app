@@ -129,6 +129,21 @@ struct TrackersTests {
         #expect(try tracker(ratios: []).transfer == nil)
     }
 
+    @Test func theBonusPointsTheirGainOverThePeriodPerHourAndSeedsWhatTheTrackerGives() throws {
+        let readings = #"[{"at":0,"ratio":2,"bonusPoints":1440},{"at":3600000,"ratio":2},{"at":7200000,"ratio":2.1,"bonusPoints":18240.4}]"#
+        let all = try tracker(
+            #"{"tracker":"v3x","name":"V3X","bonusPoints":18240.4,"bonusPointsPerHour":58,"seeding":64,"readings":\#(readings)}"#
+        )
+        #expect(all.seedNote(over: .month, locale: english) == "18,240 bonus points · +16,800 this month · 58 an hour · seeding 64")
+        // One reading with them: no gain to say.
+        let once = try tracker(ratios: [2], extra: #""bonusPoints":4315.38,"seeding":13,"#)
+        #expect(once.seedNote(over: .week, locale: english) == "4,315 bonus points · seeding 13")
+        // Points spent: no gain said.
+        let spent = try tracker(#"{"tracker":"c411","name":"C411","bonusPoints":47,"readings":[{"at":0,"ratio":2,"bonusPoints":300},{"at":1,"ratio":2,"bonusPoints":47}]}"#)
+        #expect(spent.seedNote(over: .month, locale: english) == "47 bonus points")
+        #expect(try tracker(ratios: [2, 3]).seedNote(over: .month) == nil)
+    }
+
     /// The ratio is drawn by the disks' chart: its scale, without the marks' lane, never under 0.
     @Test func theChartHasRoomAroundTheCurveNeverBelowZero() throws {
         let scale = try ChartScale(ratios: tracker(ratios: [2.2, 2.4]).points.map(\.value))

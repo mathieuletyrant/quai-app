@@ -210,39 +210,62 @@ export const previewTrackers = ["demo-aurora", "demo-lantern", "demo-oldreel"] a
 
 export const previewTrackerAnswer = (tracker: string) =>
   tracker === "demo-aurora"
-    ? { json: { ratio: "2.41", uploaded: "4.38 TiB", downloaded: "1.82 TiB" } }
+    ? { json: { ratio: "2.41", uploaded: "4.38 TiB", downloaded: "1.82 TiB", seedbonus: "18240.00", seeding: 64 } }
     : tracker === "demo-lantern"
-    ? { json: { ratio: "1.12", uploaded: "893.03 GiB", downloaded: "797.34 GiB" } }
+    ? { json: { ratio: "1.12", uploaded: "893.03 GiB", downloaded: "797.34 GiB", seedbonus: "2310.00", seeding: 9 } }
     : { status: 403, json: {} }
 
 /**
  * Their ratio readings: 40 days, hourly. Aurora climbing to 2.41, Lantern slipping to 1.12, Old Reel
- * not read for 3 days (its key refused), at 1.87 before.
+ * not read for 3 days (its key refused), at 1.87 before. Aurora's and Lantern's bonus points (GLOSSARY)
+ * grow with their seeds, Aurora's faster; Old Reel's site never gave any.
  */
 export const trackersHistory = (now: number) => {
   const hour = 3600_000
   const last = now - (now % hour)
   const span = 40 * 24 * hour
-  const curves: Record<(typeof previewTrackers)[number], { from: number; to: number; until: number }> = {
-    "demo-aurora": { from: 2.12, to: 2.41, until: last },
-    "demo-lantern": { from: 1.17, to: 1.12, until: last },
+  const curves: Record<
+    (typeof previewTrackers)[number],
+    { from: number; to: number; until: number; bonusPoints?: { from: number; to: number } }
+  > = {
+    "demo-aurora": { from: 2.12, to: 2.41, until: last, bonusPoints: { from: 1440, to: 18240 } },
+    "demo-lantern": { from: 1.17, to: 1.12, until: last, bonusPoints: { from: 1150, to: 2310 } },
     "demo-oldreel": { from: 1.79, to: 1.87, until: last - 3 * 24 * hour }
   }
   return previewTrackers.flatMap((tracker) => {
-    const { from, to, until } = curves[tracker]
-    const byMonth = new Map<string, Array<[number, number]>>()
+    const { bonusPoints, from, to, until } = curves[tracker]
+    const byMonth = new Map<string, Array<[number, number] | [number, number, number]>>()
     for (let at = last - span; at <= until; at += hour) {
       const share = (at - (last - span)) / span
       // A slow drift with a small daily wave, rounded as a tracker shows it.
       const ratio = Math.round((from + (to - from) * share + 0.01 * Math.sin(at / (24 * hour))) * 100) / 100
       const month = new Date(at).toISOString().slice(0, 7)
-      byMonth.set(month, [...(byMonth.get(month) ?? []), [at, ratio]])
+      const reading: [number, number] | [number, number, number] = bonusPoints === undefined
+        ? [at, ratio]
+        : [at, ratio, Math.round(bonusPoints.from + (bonusPoints.to - bonusPoints.from) * share)]
+      byMonth.set(month, [...(byMonth.get(month) ?? []), reading])
     }
     const status = tracker === "demo-oldreel"
       ? { triedAt: last, readAt: until, ratio: to, notRead: { reason: "Key refused (HTTP 403)", since: until + hour } }
       : tracker === "demo-aurora"
-      ? { triedAt: last, readAt: last, ratio: to, uploadedBytes: 4.82e12, downloadedBytes: 2e12 }
-      : { triedAt: last, readAt: last, ratio: to, uploadedBytes: 958876345958, downloadedBytes: 856139594606 }
+      ? {
+        triedAt: last,
+        readAt: last,
+        ratio: to,
+        uploadedBytes: 4.82e12,
+        downloadedBytes: 2e12,
+        bonusPoints: 18240,
+        seeding: 64
+      }
+      : {
+        triedAt: last,
+        readAt: last,
+        ratio: to,
+        uploadedBytes: 958876345958,
+        downloadedBytes: 856139594606,
+        bonusPoints: 2310,
+        seeding: 9
+      }
     return [
       [`trackers/status/${tracker}`, status] as const,
       ...[...byMonth].map(([month, list]) => [`trackers/readings/${tracker}/${month}`, { readings: list }] as const)

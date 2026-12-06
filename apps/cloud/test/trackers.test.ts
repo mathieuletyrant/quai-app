@@ -11,9 +11,9 @@ import {
   readNote,
   statusAfter,
   trackerRatio,
-  withRatio
+  withReading
 } from "@quai/domain/trackers/RatioReadings.ts"
-import { bytesOf, ratioOf, trackerRead } from "@quai/domain/trackers/TrackerAdapter.ts"
+import { bytesOf, numberOf, ratioOf, trackerRead } from "@quai/domain/trackers/TrackerAdapter.ts"
 import { v3x } from "@quai/domain/trackers/v3x.ts"
 import { Effect, Exit, Option } from "effect"
 import { HttpClientRequest } from "effect/http"
@@ -34,7 +34,9 @@ describe("the trackers' adapters", () => {
       ratio: 641520625733 / 166286952111,
       uploadedBytes: 641520625733,
       downloadedBytes: 166286952111,
-      freeleech: false
+      freeleech: false,
+      // Its zen: C411's bonus points.
+      bonusPoints: 47
     }))
     // Freeleech on: said; an answer without it says nothing of it.
     const counted = { transfer: { uploaded: { total: 300 }, downloaded: { total: 100 } } }
@@ -58,7 +60,11 @@ describe("the trackers' adapters", () => {
       downloadedBytes: 137738031944,
       freeleech: false,
       // Where V3X starts warning: Low ratio's threshold until the home sets one.
-      warning: 0.7
+      warning: 0.7,
+      bonusPoints: 11411,
+      // V3X says what its seeds earn an hour, and how many there are.
+      bonusPointsPerHour: 58,
+      seeding: 77
     }))
     // The site's freeleech, or the account's alone: freeleech either way.
     expect(Option.getOrThrow(v3x.account({ ratio: 1, freeleech: false, globalFreeleech: true })).freeleech).toBe(true)
@@ -76,8 +82,13 @@ describe("the trackers' adapters", () => {
     expect(theOldSchool.account(fixture("trackers/theoldschool-user.json"))).toEqual(Option.some({
       ratio: 51.45,
       uploadedBytes: Math.round(183.94 * 2 ** 30),
-      downloadedBytes: Math.round(3.58 * 2 ** 30)
+      downloadedBytes: Math.round(3.58 * 2 ** 30),
+      // UNIT3D writes its seed bonus as text.
+      bonusPoints: 4315.38,
+      seeding: 13
     }))
+    // A seed bonus or a count Quai can't read is left out, the ratio still read.
+    expect(theOldSchool.account({ ratio: "2", seedbonus: "lots", seeding: -1 })).toEqual(Option.some({ ratio: 2 }))
     // Nothing downloaded: UNIT3D writes an infinite ratio, which is no ratio.
     expect(theOldSchool.account({ ratio: "∞", uploaded: "1 GiB", downloaded: "0 B" })).toEqual(Option.none())
   })
@@ -97,6 +108,11 @@ describe("the trackers' adapters", () => {
     expect(ratioOf("Inf")).toBeUndefined()
     expect(ratioOf("")).toBeUndefined()
     expect(ratioOf(Number.POSITIVE_INFINITY)).toBeUndefined()
+    expect(numberOf("4315.38")).toBe(4315.38)
+    expect(numberOf("12,5")).toBe(12.5)
+    expect(numberOf(77)).toBe(77)
+    expect(numberOf(-3)).toBeUndefined()
+    expect(numberOf(null)).toBeUndefined()
   })
 
   it("what an answer means: the account, the key refused, or another failure", () => {
@@ -144,10 +160,13 @@ describe("the ratio readings, worked out", () => {
     expect(isDue({ triedAt: now - hour }, now)).toBe(true)
   })
 
-  it("one reading an hour, the first kept", () => {
-    const month = withRatio({ readings: [] }, now, 1.5)!
-    expect(withRatio(month, now + 10 * 60_000, 1.6)).toBeNull()
-    expect(withRatio(month, now + hour, 1.6)?.readings).toEqual([[now, 1.5], [now + hour, 1.6]])
+  it("one reading an hour, the first kept, with its bonus points when the tracker gives them", () => {
+    const month = withReading({ readings: [] }, now, { ratio: 1.5 })!
+    expect(withReading(month, now + 10 * 60_000, { ratio: 1.6 })).toBeNull()
+    expect(withReading(month, now + hour, { ratio: 1.6, bonusPoints: 120 })?.readings).toEqual([
+      [now, 1.5],
+      [now + hour, 1.6, 120]
+    ])
   })
 
   it("a failure is kept since its first time, with the last reading; a reading clears it", () => {
@@ -155,6 +174,12 @@ describe("the ratio readings, worked out", () => {
     const failed = { _tag: "NotRead", reason: "Key refused (HTTP 403)", refused: true } as const
     const first = statusAfter(undefined, read, now)
     expect(first).toEqual({ triedAt: now, readAt: now, ratio: 2, uploadedBytes: 20 })
+    const pointed = { ratio: 2, bonusPoints: 11411, bonusPointsPerHour: 58, seeding: 77 }
+    expect(statusAfter(undefined, { _tag: "Read", account: pointed }, now)).toEqual({
+      triedAt: now,
+      readAt: now,
+      ...pointed
+    })
     expect(statusAfter(first, { _tag: "Read", account: { ratio: 2, freeleech: true } }, now + hour).freeleech).toBe(
       true
     )
@@ -199,6 +224,27 @@ describe("the ratio readings, worked out", () => {
       freeleech: true,
       notRead: { reason: "Unreachable", since: now }
     }
+    expect(
+      trackerRatio(v3x, {
+        triedAt: now,
+        readAt: now,
+        ratio: 3,
+        bonusPoints: 11411,
+        bonusPointsPerHour: 58,
+        seeding: 77
+      }, [
+        { at: now, ratio: 3, bonusPoints: 11411 }
+      ])
+    ).toEqual({
+      tracker: "v3x",
+      name: "V3X",
+      ratio: 3,
+      readAt: now,
+      bonusPoints: 11411,
+      bonusPointsPerHour: 58,
+      seeding: 77,
+      readings: [{ at: now, ratio: 3, bonusPoints: 11411 }]
+    })
     expect(trackerRatio(c411, status, [{ at: now - hour, ratio: 2 }])).toEqual({
       tracker: "c411",
       name: "C411",
@@ -244,7 +290,13 @@ const answering = (ratios: Array<number | "refused">) => (tracker: string) => {
   const next = ratios.shift() ?? "refused"
   return next === "refused"
     ? { status: 403, json: {} }
-    : { json: { transfer: { uploaded: { total: next * 100 }, downloaded: { total: 100 } } } }
+    : {
+      json: {
+        transfer: { uploaded: { total: next * 100 }, downloaded: { total: 100 } },
+        // Its zen grows by 10 an hour.
+        zen: { balance: Math.round(next * 100) - 150 }
+      }
+    }
 }
 
 describe("GET /api/trackers", () => {
@@ -276,14 +328,21 @@ describe("GET /api/trackers", () => {
         uploadedBytes: 241,
         downloadedBytes: 100,
         readAt: now,
+        bonusPoints: 91,
         threshold: 1,
         readings: [
-          { at: now - 2 * hour, ratio: 2 },
-          { at: now - hour, ratio: 2.25 },
-          { at: now, ratio: 2.41 }
+          { at: now - 2 * hour, ratio: 2, bonusPoints: 50 },
+          { at: now - hour, ratio: 2.25, bonusPoints: 75 },
+          { at: now, ratio: 2.41, bonusPoints: 91 }
         ]
       })
-      expect(answer.trackers[1]).toMatchObject({ name: "The Old School", ratio: 51.45, readAt: now })
+      expect(answer.trackers[1]).toMatchObject({
+        name: "The Old School",
+        ratio: 51.45,
+        readAt: now,
+        bonusPoints: 4315.38,
+        seeding: 13
+      })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a key refused: the last ratio stays, said not read since then, and the journal hears it once", () =>

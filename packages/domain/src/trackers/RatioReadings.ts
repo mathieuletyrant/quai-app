@@ -16,11 +16,11 @@ import { HomeTime } from "../home/HomeTime.ts"
 import { Journal } from "../journal/Journal.ts"
 import { hourMs, monthOf, periodStart, resolution } from "../storage/DiskReadings.ts"
 import { inPriorityOrder, trackerAdapters } from "./All.ts"
-import { type TrackerAdapter, type TrackerRead, trackerRead } from "./TrackerAdapter.ts"
+import { type TrackerAccount, type TrackerAdapter, type TrackerRead, trackerRead } from "./TrackerAdapter.ts"
 import { disabledByQuai, indexerOf, prowlarrIndexers } from "./TrackerIndexers.ts"
 
 // Documents: `trackers/status/<id>` (the last read and what it gave), `trackers/readings/<id>/<yyyy-mm>`
-// (a month of hourly ratios). A month is a few KB.
+// (a month of hourly ratios, with the bonus points when the tracker gives them). A month is a few KB.
 
 const statusKey = (id: TrackerId) => `trackers/status/${id}`
 const readingsPrefix = (id: TrackerId) => `trackers/readings/${id}/`
@@ -37,13 +37,34 @@ const TrackerStatus = Schema.Struct({
   downloadedBytes: Schema.optionalKey(Schema.Finite),
   freeleech: Schema.optionalKey(Schema.Boolean),
   warning: Schema.optionalKey(Schema.Finite),
+  bonusPoints: Schema.optionalKey(Schema.Finite),
+  bonusPointsPerHour: Schema.optionalKey(Schema.Finite),
+  seeding: Schema.optionalKey(Schema.Finite),
   notRead: Schema.optionalKey(NotRead)
 })
 export type TrackerStatus = typeof TrackerStatus.Type
 
-/** `[epoch milliseconds, ratio]`: a pair, so a year of readings stays small. */
-const Month = Schema.Struct({ readings: Schema.Array(Schema.Tuple([Schema.Finite, Schema.Finite])) })
+/**
+ * `[epoch milliseconds, ratio]`, or `[…, bonus points]` when the tracker gives them: a tuple, so a
+ * year of readings stays small. Months kept before bonus points were read are pairs.
+ */
+const StoredReading = Schema.Union([
+  Schema.Tuple([Schema.Finite, Schema.Finite]),
+  Schema.Tuple([Schema.Finite, Schema.Finite, Schema.Finite])
+])
+const Month = Schema.Struct({ readings: Schema.Array(StoredReading) })
 type Month = typeof Month.Type
+
+/** What one hour's reading keeps of the account. */
+type Kept = Pick<TrackerAccount, "ratio" | "bonusPoints">
+
+const storedReading = (at: number, kept: Kept): typeof StoredReading.Type =>
+  kept.bonusPoints === undefined ? [at, kept.ratio] : [at, kept.ratio, kept.bonusPoints]
+
+const ratioReading = (stored: typeof StoredReading.Type): RatioReading =>
+  stored.length === 3
+    ? { at: stored[0], ratio: stored[1], bonusPoints: stored[2] }
+    : { at: stored[0], ratio: stored[1] }
 
 const decodeStatus = Schema.decodeUnknownOption(TrackerStatus)
 const decodeMonth = Schema.decodeUnknownOption(Month)
@@ -56,11 +77,11 @@ export const trackerStatus = (store: HomeDocuments["Service"], id: TrackerId) =>
 export const isDue = (status: TrackerStatus | undefined, now: number) =>
   status === undefined || now - status.triedAt >= hourMs
 
-/** A month with this ratio: none twice in the same hour, the first of the hour kept. */
-export const withRatio = (month: Month, at: number, ratio: number): Month | null => {
+/** A month with this reading: none twice in the same hour, the first of the hour kept. */
+export const withReading = (month: Month, at: number, kept: Kept): Month | null => {
   const last = month.readings.at(-1)
   if (last !== undefined && Math.floor(last[0] / hourMs) >= Math.floor(at / hourMs)) return null
-  return { readings: [...month.readings, [at, ratio]] }
+  return { readings: [...month.readings, storedReading(at, kept)] }
 }
 
 /** The status after a read: the new reading, or the failure kept since its first time, the last reading kept. */
@@ -74,7 +95,10 @@ export const statusAfter = (before: TrackerStatus | undefined, read: TrackerRead
       ...(account.uploadedBytes === undefined ? {} : { uploadedBytes: account.uploadedBytes }),
       ...(account.downloadedBytes === undefined ? {} : { downloadedBytes: account.downloadedBytes }),
       ...(account.freeleech === undefined ? {} : { freeleech: account.freeleech }),
-      ...(account.warning === undefined ? {} : { warning: account.warning })
+      ...(account.warning === undefined ? {} : { warning: account.warning }),
+      ...(account.bonusPoints === undefined ? {} : { bonusPoints: account.bonusPoints }),
+      ...(account.bonusPointsPerHour === undefined ? {} : { bonusPointsPerHour: account.bonusPointsPerHour }),
+      ...(account.seeding === undefined ? {} : { seeding: account.seeding })
     }
   }
   const { notRead: _notRead, ...lastReading } = before ?? { triedAt: at }
@@ -123,6 +147,9 @@ export const trackerRatio = (
   ...(status?.downloadedBytes === undefined ? {} : { downloadedBytes: status.downloadedBytes }),
   ...(status?.readAt === undefined ? {} : { readAt: status.readAt }),
   ...(status?.freeleech === undefined ? {} : { freeleech: status.freeleech }),
+  ...(status?.bonusPoints === undefined ? {} : { bonusPoints: status.bonusPoints }),
+  ...(status?.bonusPointsPerHour === undefined ? {} : { bonusPointsPerHour: status.bonusPointsPerHour }),
+  ...(status?.seeding === undefined ? {} : { seeding: status.seeding }),
   ...(status?.notRead === undefined ? {} : { notRead: status.notRead }),
   ...(control.threshold === undefined ? {} : { threshold: control.threshold }),
   ...(control.disabled === true ? { disabled: true } : {}),
@@ -135,7 +162,7 @@ export const followedAdapters = (followed: ReadonlyArray<TrackerId>): ReadonlyAr
   trackerAdapters.filter((adapter) => followed.includes(adapter.id))
 
 /**
- * The ratio readings (GLOSSARY): each followed tracker's account read every hour through Quai Home,
+ * The ratio readings (GLOSSARY), with the bonus points: each followed tracker's account read every hour through Quai Home,
  * kept for good as home documents, for the app's Trackers tile and screen. A read that fails is
  * kept as such (the screen says why) and journaled once; reading never fails.
  */
@@ -174,7 +201,7 @@ export class RatioReadings extends Context.Service<RatioReadings, {
         if (read._tag !== "Read") return
         const key = readingsKey(adapter.id, at)
         const month = Option.getOrElse(Option.flatMap(yield* store.get(key), decodeMonth), () => ({ readings: [] }))
-        const next = withRatio(month, at, read.account.ratio)
+        const next = withReading(month, at, read.account)
         if (next !== null) yield* store.put(key, next)
       })
 
@@ -205,7 +232,7 @@ export class RatioReadings extends Context.Service<RatioReadings, {
           documents.flatMap((document) => Option.toArray(decodeMonth(document.value)))
             .flatMap((month) => month.readings)
             .filter(([at]) => at >= from)
-            .map(([at, ratio]): RatioReading => ({ at, ratio }))
+            .map(ratioReading)
       )
 
     const read = (period: StoragePeriod) =>

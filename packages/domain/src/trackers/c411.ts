@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect"
-import { accountOf, decodedAccount, ratioFrom, type TrackerAdapter } from "./TrackerAdapter.ts"
+import { accountOf, decodedAccount, ratioFrom, seedingOf, type TrackerAdapter } from "./TrackerAdapter.ts"
 
 /** What C411 counted one way: `total`, the real transfer plus credits, is what its ratio is made of (the ratio its site shows: checked on a real account). */
 const Counted = Schema.Struct({ total: Schema.Finite })
@@ -8,7 +8,9 @@ const Counted = Schema.Struct({ total: Schema.Finite })
 const Profile = Schema.Struct({
   transfer: Schema.Struct({ uploaded: Counted, downloaded: Counted }),
   /** Whether C411 counts nothing downloaded now, the whole site or the account (`sources` says which). */
-  freeleech: Schema.optionalKey(Schema.Struct({ active: Schema.Boolean }))
+  freeleech: Schema.optionalKey(Schema.Struct({ active: Schema.Boolean })),
+  /** Its zen: C411's bonus points (GLOSSARY), spent on upload credit among others. */
+  zen: Schema.optionalKey(Schema.Struct({ balance: Schema.optionalKey(Schema.Unknown) }))
 })
 
 export const c411: TrackerAdapter = {
@@ -18,12 +20,13 @@ export const c411: TrackerAdapter = {
   path: "/api/user/profile",
   definitions: ["c411"],
   keyHint: "C411, Profile → Integrations: a key with profile:read. Not the key Prowlarr searches with.",
-  account: decodedAccount(Profile, ({ freeleech, transfer }) => {
+  account: decodedAccount(Profile, ({ freeleech, transfer, zen }) => {
     const uploaded = transfer.uploaded.total
     const downloaded = transfer.downloaded.total
-    const account = accountOf(ratioFrom(uploaded, downloaded), uploaded, downloaded)
-    return freeleech === undefined
-      ? account
-      : Option.map(account, (counted) => ({ ...counted, freeleech: freeleech.active }))
+    return Option.map(accountOf(ratioFrom(uploaded, downloaded), uploaded, downloaded), (counted) => ({
+      ...counted,
+      ...(freeleech === undefined ? {} : { freeleech: freeleech.active }),
+      ...seedingOf({ bonusPoints: zen?.balance })
+    }))
   })
 }

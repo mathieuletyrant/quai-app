@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect"
-import { accountOf, bytesOf, decodedAccount, ratioOf, type TrackerAdapter } from "./TrackerAdapter.ts"
+import { accountOf, bytesOf, decodedAccount, ratioOf, seedingOf, type TrackerAdapter } from "./TrackerAdapter.ts"
 
 const Me = Schema.Struct({
   ratio: Schema.Unknown,
@@ -9,7 +9,11 @@ const Me = Schema.Struct({
   freeleech: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
   globalFreeleech: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
   /** The ratio the account must keep (`floor`), and where V3X starts warning (`warnAt`). */
-  ratioFloor: Schema.optionalKey(Schema.NullOr(Schema.Struct({ warnAt: Schema.optionalKey(Schema.Finite) })))
+  ratioFloor: Schema.optionalKey(Schema.NullOr(Schema.Struct({ warnAt: Schema.optionalKey(Schema.Finite) }))),
+  /** GLOSSARY: Bonus points, what the account's seeds earn an hour, and how many it seeds. */
+  bonusPoints: Schema.optionalKey(Schema.Unknown),
+  pointsPerHour: Schema.optionalKey(Schema.Unknown),
+  seeding: Schema.optionalKey(Schema.Unknown)
 })
 
 /** V3X's own warning level, when it says one. */
@@ -37,7 +41,12 @@ export const v3x: TrackerAdapter = {
     const me = "data" in answer ? answer.data : answer
     return Option.map(
       accountOf(ratioOf(me.ratio), bytesOf(me.uploaded), bytesOf(me.downloaded)),
-      (account) => ({ ...account, ...freeleechOf(me), ...warningOf(me) })
+      (account) => ({
+        ...account,
+        ...freeleechOf(me),
+        ...warningOf(me),
+        ...seedingOf({ bonusPoints: me.bonusPoints, bonusPointsPerHour: me.pointsPerHour, seeding: me.seeding })
+      })
     )
   })
 }
