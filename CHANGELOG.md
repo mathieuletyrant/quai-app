@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.16.6](https://github.com/mathieuletyrant/quai-app/compare/v3.16.5...v3.16.6) (2026-12-06)
+
+
+### 🐛 Fixes
+
+* **ios:** tiles drag while the Home is edited, and pushed pages swipe back ([#262](https://github.com/mathieuletyrant/quai-app/issues/262)) ([02fb5d9](https://github.com/mathieuletyrant/quai-app/commit/02fb5d9b568f82c15f7dfa7643260ab7e22f2394))
+
 ## [3.16.5](https://github.com/mathieuletyrant/quai-app/compare/v3.16.4...v3.16.5) (2026-12-06)
 
 
