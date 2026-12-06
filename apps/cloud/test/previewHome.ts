@@ -2,13 +2,13 @@ import { fixKinds } from "@quai/api"
 import { arrHealthWatchId, arrIndexerStatusWatchId, arrIndexersWatchId } from "@quai/domain/integrations/arrHealth.ts"
 import { torrentsWatchId } from "@quai/domain/integrations/qbittorrent.ts"
 import { Effect } from "effect"
-import type { FakeHome, Recording } from "./fakeHome.ts"
+import { type FakeHome, type FakeHomeOptions, recordedHome, type Recording } from "./fakeHome.ts"
 import { fixture } from "./fixtures.ts"
 
 /**
  * The home the preview server (and the demo home on demo.quai.stream) shows: the demo fixtures
- * (`fixtures/demo`: open movies by the Blender Foundation, made-up series, no other image), dates
- * moved to today.
+ * (`fixtures/demo`: open movies by the Blender Foundation, made-up series; a poster each, the films'
+ * own or one drawn with the title alone, all served by the site), dates moved to today.
  */
 
 /** The fixtures were recorded around this day. The preview moves their dates to today. */
@@ -202,18 +202,21 @@ export const indexerFailing = (home: FakeHome, now: number) =>
     }])
   })
 
-/** The trackers the preview follows, and how their sites answer: The Old School refuses its key. */
-export const previewTrackers = ["c411", "v3x", "theoldschool"] as const
+/**
+ * The trackers the preview follows, the demo home's made-up ones (`demoTrackers`), and how their
+ * sites answer: Old Reel refuses its key.
+ */
+export const previewTrackers = ["demo-aurora", "demo-lantern", "demo-oldreel"] as const
 
 export const previewTrackerAnswer = (tracker: string) =>
-  tracker === "c411"
-    ? { json: { transfer: { uploaded: { total: 4.82e12 }, downloaded: { total: 2e12 } } } }
-    : tracker === "v3x"
-    ? { json: { ratio: 1.12, uploaded: 958876345958, downloaded: 856139594606, globalFreeleech: false } }
+  tracker === "demo-aurora"
+    ? { json: { ratio: "2.41", uploaded: "4.38 TiB", downloaded: "1.82 TiB" } }
+    : tracker === "demo-lantern"
+    ? { json: { ratio: "1.12", uploaded: "893.03 GiB", downloaded: "797.34 GiB" } }
     : { status: 403, json: {} }
 
 /**
- * Their ratio readings: 40 days, hourly. C411 climbing to 2.41, V3X slipping to 1.12, The Old School
+ * Their ratio readings: 40 days, hourly. Aurora climbing to 2.41, Lantern slipping to 1.12, Old Reel
  * not read for 3 days (its key refused), at 1.87 before.
  */
 export const trackersHistory = (now: number) => {
@@ -221,9 +224,9 @@ export const trackersHistory = (now: number) => {
   const last = now - (now % hour)
   const span = 40 * 24 * hour
   const curves: Record<(typeof previewTrackers)[number], { from: number; to: number; until: number }> = {
-    c411: { from: 2.12, to: 2.41, until: last },
-    v3x: { from: 1.17, to: 1.12, until: last },
-    theoldschool: { from: 1.79, to: 1.87, until: last - 3 * 24 * hour }
+    "demo-aurora": { from: 2.12, to: 2.41, until: last },
+    "demo-lantern": { from: 1.17, to: 1.12, until: last },
+    "demo-oldreel": { from: 1.79, to: 1.87, until: last - 3 * 24 * hour }
   }
   return previewTrackers.flatMap((tracker) => {
     const { from, to, until } = curves[tracker]
@@ -235,9 +238,9 @@ export const trackersHistory = (now: number) => {
       const month = new Date(at).toISOString().slice(0, 7)
       byMonth.set(month, [...(byMonth.get(month) ?? []), [at, ratio]])
     }
-    const status = tracker === "theoldschool"
+    const status = tracker === "demo-oldreel"
       ? { triedAt: last, readAt: until, ratio: to, notRead: { reason: "Key refused (HTTP 403)", since: until + hour } }
-      : tracker === "c411"
+      : tracker === "demo-aurora"
       ? { triedAt: last, readAt: last, ratio: to, uploadedBytes: 4.82e12, downloadedBytes: 2e12 }
       : { triedAt: last, readAt: last, ratio: to, uploadedBytes: 958876345958, downloadedBytes: 856139594606 }
     return [
@@ -248,17 +251,41 @@ export const trackersHistory = (now: number) => {
 }
 
 /**
- * Prowlarr's indexers of the trackers followed: C411 disabled by Quai two days ago, its ratio back
- * since (a Ratio back fix); V3X under the home's threshold of 1.20 (a Low ratio fix).
+ * Prowlarr's indexers of the trackers followed: Aurora disabled by Quai two days ago, its ratio back
+ * since (a Ratio back fix); Lantern under the home's threshold of 1.20 (a Low ratio fix).
  */
 export const previewTrackerIndexers = [
-  { id: 7, name: "C411", definitionName: "c411", priority: 2, enable: false },
-  { id: 8, name: "V3X", definitionName: "v3x", priority: 3, enable: true },
-  { id: 2, name: "The Old School (API)", definitionName: "theoldschool-api", priority: 4, enable: true }
+  { id: 7, name: "Aurora", definitionName: "quai-demo-aurora", priority: 2, enable: false },
+  { id: 8, name: "Lantern", definitionName: "quai-demo-lantern", priority: 3, enable: true },
+  { id: 2, name: "Old Reel", definitionName: "quai-demo-oldreel", priority: 4, enable: true }
 ]
 
 export const previewTrackerSettings = (now: number) =>
   [
-    ["settings/fixes", { watched: fixKinds, ratioThresholds: [{ tracker: "v3x", threshold: 1.2 }] }],
-    ["trackers/disabled/c411", { at: now - 2 * 24 * 3600_000 }]
+    ["settings/fixes", { watched: fixKinds, ratioThresholds: [{ tracker: "demo-lantern", threshold: 1.2 }] }],
+    ["trackers/disabled/demo-aurora", { at: now - 2 * 24 * 3600_000 }]
   ] as const
+
+/**
+ * The preview's home, as the fake Quai Home takes it: its services, where an iPhone opens them,
+ * its trackers and its recorded answers, dates moved by `days`.
+ */
+export const previewHomeOptions = (days: number): FakeHomeOptions => ({
+  services: ["radarr", "sonarr", "prowlarr", "qbittorrent", "jellyfin", "seerr", "reclaimerr", "cleanuparr"],
+  webUrls: {
+    radarr: ["http://umbrel.local:7878", "https://radarr.example.com"],
+    sonarr: ["http://umbrel.local:8989"],
+    jellyfin: ["http://umbrel.local:8096", "https://jellyfin.example.com"],
+    seerr: ["https://seerr.example.com"]
+  },
+  trackers: previewTrackers,
+  answerTracker: previewTrackerAnswer,
+  answer: recordedHome(previewRoutes(days), { "prowlarr GET /api/v1/indexer": { json: previewTrackerIndexers } })
+})
+
+/** What the preview's home has kept up to `now`: its disk's and its trackers' readings, its fix settings. */
+export const previewDocuments = (now: number): ReadonlyArray<readonly [string, unknown]> => [
+  ...storageHistory(now),
+  ...trackersHistory(now),
+  ...previewTrackerSettings(now)
+]

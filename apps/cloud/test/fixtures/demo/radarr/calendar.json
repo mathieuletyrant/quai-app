@@ -68,7 +68,13 @@
     "isAvailable": true,
     "runtime": 102,
     "tmdbId": 6200,
-    "images": [],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "https://quai.stream/posters/pigeon-run.jpg",
+        "remoteUrl": "https://quai.stream/posters/pigeon-run.jpg"
+      }
+    ],
     "added": "2026-09-01T00:00:00Z",
     "qualityProfileId": 1,
     "path": "/downloads/movies/Pigeon Run",

@@ -12,7 +12,13 @@
       "tmdbId": 100052,
       "hasFile": false,
       "monitored": true,
-      "images": [],
+      "images": [
+        {
+          "coverType": "poster",
+          "url": "https://quai.stream/posters/agent-327.jpg",
+          "remoteUrl": "https://quai.stream/posters/agent-327.jpg"
+        }
+      ],
       "minimumAvailability": "released",
       "isAvailable": true,
       "added": "2026-11-19T11:00:00Z",
@@ -49,7 +55,13 @@
       "tmdbId": 100055,
       "hasFile": false,
       "monitored": true,
-      "images": [],
+      "images": [
+        {
+          "coverType": "poster",
+          "url": "https://quai.stream/posters/hero.jpg",
+          "remoteUrl": "https://quai.stream/posters/hero.jpg"
+        }
+      ],
       "minimumAvailability": "released",
       "isAvailable": true,
       "added": "2026-11-19T07:00:00Z",
@@ -64,7 +76,13 @@
       "tmdbId": 100051,
       "hasFile": false,
       "monitored": true,
-      "images": [],
+      "images": [
+        {
+          "coverType": "poster",
+          "url": "https://quai.stream/posters/elephants-dream.jpg",
+          "remoteUrl": "https://quai.stream/posters/elephants-dream.jpg"
+        }
+      ],
       "minimumAvailability": "released",
       "isAvailable": false,
       "added": "2026-11-12T10:12:03Z",
@@ -79,7 +97,13 @@
       "tmdbId": 100048,
       "hasFile": false,
       "monitored": true,
-      "images": [],
+      "images": [
+        {
+          "coverType": "poster",
+          "url": "https://quai.stream/posters/tears-of-steel.jpg",
+          "remoteUrl": "https://quai.stream/posters/tears-of-steel.jpg"
+        }
+      ],
       "minimumAvailability": "released",
       "isAvailable": true,
       "added": "2026-11-19T09:00:00Z",

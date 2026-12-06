@@ -1,16 +1,30 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
+import { demoTrackers } from "@quai/domain/trackers/demo.ts"
 import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
-import { readdirSync, readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { makeFakeHome, recordedHome } from "./fakeHome.ts"
-import { indexerFailing, previewRoutes } from "./previewHome.ts"
+import { makeFakeHome } from "./fakeHome.ts"
+import { indexerFailing, previewDocuments, previewHomeOptions } from "./previewHome.ts"
 import { TestApp } from "./testApp.ts"
 
 const demoFixtures = fileURLToPath(new URL("./fixtures/demo", import.meta.url))
+
+const sitePosters = fileURLToPath(new URL("../../site/public/posters", import.meta.url))
+
+/** A title of Radarr's or Sonarr's library, as far as its poster goes. */
+interface Titled {
+  readonly title: string
+  readonly images: ReadonlyArray<{ readonly coverType: string; readonly remoteUrl: string }>
+}
+
+const library = (): ReadonlyArray<Titled> =>
+  ["radarr/movies.json", "sonarr/series.json"].flatMap((file) =>
+    JSON.parse(readFileSync(join(demoFixtures, file), "utf8")) as ReadonlyArray<Titled>
+  )
 
 const files = (directory: string): ReadonlyArray<string> =>
   readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
@@ -19,12 +33,38 @@ const files = (directory: string): ReadonlyArray<string> =>
 
 /** The demo home (GLOSSARY): what App Review sees, without a stack. */
 describe("the demo home", () => {
-  it("shows no image but the open movies' posters on quai.stream", () => {
+  it("shows no image but the posters on quai.stream: the open movies', and the ones drawn for the rest", () => {
     const urls = files(demoFixtures).flatMap((path) =>
       [...readFileSync(path, "utf8").matchAll(/https?:\/\/[^"]+\.(?:jpe?g|png|webp)/gi)].map((match) => match[0])
     )
     expect(urls.length).toBeGreaterThan(0)
     expect(urls.filter((url) => !url.startsWith("https://quai.stream/posters/"))).toEqual([])
+  })
+
+  it("has a poster for every title of the library", () => {
+    expect(library().length).toBeGreaterThan(0)
+    expect(
+      library().filter((title) => !title.images.some((image) => image.coverType === "poster")).map((title) =>
+        title.title
+      )
+    ).toEqual([])
+  })
+
+  it("names only posters the site serves", () => {
+    const names = files(demoFixtures).flatMap((path) =>
+      [...readFileSync(path, "utf8").matchAll(/https:\/\/quai\.stream\/posters\/([^"]+)/g)].map((match) =>
+        match[1] ?? ""
+      )
+    )
+    expect([...new Set(names)].filter((name) => !existsSync(join(sitePosters, name)))).toEqual([])
+  })
+
+  it("follows trackers no Prowlarr lists and no site answers", () => {
+    expect(demoTrackers.map((tracker) => [tracker.id, tracker.origin, tracker.definitions])).toEqual([
+      ["demo-aurora", "https://demo.quai.stream", ["quai-demo-aurora"]],
+      ["demo-lantern", "https://demo.quai.stream", ["quai-demo-lantern"]],
+      ["demo-oldreel", "https://demo.quai.stream", ["quai-demo-oldreel"]]
+    ])
   })
 
   it("names nobody real: the users are Sam and Alex", () => {
@@ -39,10 +79,8 @@ describe("the demo home", () => {
   // The demo fixtures go through the real adapters: when a service's API moves, this fails with the tests.
   it.effect("fills the app's screens, every service read", () =>
     Effect.gen(function*() {
-      const home = yield* makeFakeHome({
-        services: ["radarr", "sonarr", "prowlarr", "qbittorrent", "jellyfin", "seerr", "reclaimerr", "cleanuparr"],
-        answer: recordedHome(previewRoutes(0))
-      })
+      const home = yield* makeFakeHome(previewHomeOptions(0))
+      for (const [key, value] of previewDocuments(0)) home.documents.set(key, value)
       yield* home.connect
       yield* indexerFailing(home, 0)
       const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
@@ -58,7 +96,8 @@ describe("the demo home", () => {
         "requests",
         "storage",
         "alerts",
-        "servicesTile"
+        "servicesTile",
+        "trackers"
       ]).pipe(
         Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
           next(HttpClientRequest.bearerToken(request, token))))
@@ -90,5 +129,12 @@ describe("the demo home", () => {
       const services = yield* api.servicesTile.overview()
       expect(services.items.filter((item) => !item.answers).map((item) => item.service)).toEqual([])
       expect(services.items).toHaveLength(8)
+      // The Trackers tile, on made-up trackers: no real site is named.
+      const trackers = (yield* api.trackers.trackers({ query: {} })).trackers
+      expect(trackers.map((tracker) => [tracker.name, tracker.ratio, tracker.notRead?.reason])).toEqual([
+        ["Aurora", 2.41, undefined],
+        ["Lantern", 1.12, undefined],
+        ["Old Reel", 1.87, "Key refused (HTTP 403)"]
+      ])
     }).pipe(Effect.provide(TestApp)))
 })

@@ -9,21 +9,9 @@ import { createServer } from "node:http"
 import { limitedToOneHome } from "../src/home/HomeChannels.ts"
 import { PublicAccessLive } from "../src/PublicAccess.ts"
 import { apnsHosts, credentialsFromEnvironment, makeApns } from "../src/push/ApnsClient.ts"
-import { makeFakeHome, recordedHome, testLink } from "./fakeHome.ts"
+import { makeFakeHome, testLink } from "./fakeHome.ts"
 import { fixture } from "./fixtures.ts"
-import {
-  dayMs,
-  downloading,
-  indexerFailing,
-  previewRoutes,
-  previewTrackerAnswer,
-  previewTrackerIndexers,
-  previewTrackers,
-  previewTrackerSettings,
-  recordedDay,
-  storageHistory,
-  trackersHistory
-} from "./previewHome.ts"
+import { dayMs, downloading, indexerFailing, previewDocuments, previewHomeOptions, recordedDay } from "./previewHome.ts"
 
 /**
  * Quai, as Quai Home runs it, on a real port, on the tests' fake Quai Home answering from the
@@ -34,28 +22,8 @@ import {
 const FakeHomeLinked = Layer.effectDiscard(
   Effect.gen(function*() {
     const now = yield* Effect.clockWith((clock) => clock.currentTimeMillis)
-    // Trackers are named after real private sites: only the CI's screenshots show them, never the
-    // demo home App Review sees.
-    const withTrackers = yield* Config.Boolean("QUAI_PREVIEW_TRACKERS").pipe(Config.withDefault(false))
-    const days = Math.floor((now - recordedDay) / dayMs)
-    const home = yield* makeFakeHome({
-      services: ["radarr", "sonarr", "prowlarr", "qbittorrent", "jellyfin", "seerr", "reclaimerr", "cleanuparr"],
-      webUrls: {
-        radarr: ["http://umbrel.local:7878", "https://radarr.example.com"],
-        sonarr: ["http://umbrel.local:8989"],
-        jellyfin: ["http://umbrel.local:8096", "https://jellyfin.example.com"],
-        seerr: ["https://seerr.example.com"]
-      },
-      ...(withTrackers ? { trackers: previewTrackers, answerTracker: previewTrackerAnswer } : {}),
-      answer: recordedHome(
-        previewRoutes(days),
-        withTrackers ? { "prowlarr GET /api/v1/indexer": { json: previewTrackerIndexers } } : {}
-      )
-    })
-    const trackerDocuments = withTrackers ? [...trackersHistory(now), ...previewTrackerSettings(now)] : []
-    for (const [key, value] of [...storageHistory(now), ...trackerDocuments]) {
-      home.documents.set(key, value)
-    }
+    const home = yield* makeFakeHome(previewHomeOptions(Math.floor((now - recordedDay) / dayMs)))
+    for (const [key, value] of previewDocuments(now)) home.documents.set(key, value)
     yield* home.connect
     yield* downloading(home)
     yield* indexerFailing(home, now)

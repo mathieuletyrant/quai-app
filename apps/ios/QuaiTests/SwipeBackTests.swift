@@ -17,6 +17,12 @@ struct SwipeBackTests {
         #expect(!stack.gestureRecognizerShouldBegin(swipe))
     }
 
+    @Test func aRootPageLetsEveryOtherGestureBegin() {
+        let stack = UINavigationController(rootViewController: UIViewController())
+        #expect(stack.gestureRecognizerShouldBegin(UILongPressGestureRecognizer()))
+        #expect(stack.gestureRecognizerShouldBegin(UIPanGestureRecognizer()))
+    }
+
     @Test func aPushedPageSwipesBack() throws {
         let stack = UINavigationController(rootViewController: UIViewController())
         stack.pushViewController(UIViewController(), animated: false)

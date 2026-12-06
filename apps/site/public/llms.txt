@@ -58,6 +58,10 @@ Quai Home runs Quai since version 2.4. A Quai Cloud serves Quai Home 2.4 and lat
 
 Quai Cloud asks Quai Home for nothing: it can only pass on requests, and Quai Home answers the ones of an iPhone paired with it. An iPhone paired with app 2.4 or later signs each request with a key made on the iPhone at pairing, which never leaves it (Quai Home keeps the public half): Quai Home answers a signed request once, within 5 minutes of its own clock, so a Quai Cloud taken over can neither make a request nor play one again. The console's iPhones page shows which iPhones sign ("Signed"); one paired by an older app is known by its token alone until you pair it again, and for that iPhone a Cloud taken over could do what the app does (approve or decline a request, remove a download from the queue, grab a release, a manual import, keep a title Reclaimerr plans to delete, pause a playback). In no case can it delete a movie or a series, read an API key or password, change Radarr's, Sonarr's or Seerr's settings, or reach the console, which never leaves Quai Home: Quai Cloud never calls your services, only Quai Home does, and the app's requests can only ask it for what the app does. Quai Home proves who it is with an Ed25519 key made on your server (the home id is its fingerprint) and signs the Cloud's challenge at each connection.
 
+## Try it without a server
+
+The demo home is a made-up home with no stack behind it: recorded answers, open movies and invented series. Install the app, and on its pairing screen type the Quai Cloud address `https://demo.quai.stream` and the code `QUAIDEMO` instead of scanning a QR code. Everyone who tries it shares that one home, and it starts over when its server restarts. To leave it and pair with your own Quai Home: the app's Settings → **Disconnect this iPhone**.
+
 ## Choose your setup
 
 | | Hosted Quai Cloud | Fully self-hosted |

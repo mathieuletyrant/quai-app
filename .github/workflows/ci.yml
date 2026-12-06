@@ -213,8 +213,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Started now, ready by the tests: the screenshots are of the app paired to it.
       - name: Start the preview server
-        # With the trackers, for their screenshots: the demo home App Review sees has none.
-        run: QUAI_PREVIEW_TRACKERS=true pnpm --filter @quai/cloud preview > preview.log 2>&1 &
+        run: pnpm --filter @quai/cloud preview > preview.log 2>&1 &
       # Before XcodeGen, which lists the sources it finds.
       - uses: actions/download-artifact@v4
         with:

@@ -136,7 +136,13 @@
         "tmdbId": 100055,
         "hasFile": false,
         "monitored": true,
-        "images": [],
+        "images": [
+          {
+            "coverType": "poster",
+            "url": "https://quai.stream/posters/hero.jpg",
+            "remoteUrl": "https://quai.stream/posters/hero.jpg"
+          }
+        ],
         "minimumAvailability": "released",
         "isAvailable": true
       },

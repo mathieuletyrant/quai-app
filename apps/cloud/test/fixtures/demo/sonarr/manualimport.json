@@ -13,7 +13,13 @@
       "year": 2020,
       "added": "2026-11-10T08:00:00Z",
       "monitored": true,
-      "images": [],
+      "images": [
+        {
+          "coverType": "poster",
+          "url": "https://quai.stream/posters/small-hours.jpg",
+          "remoteUrl": "https://quai.stream/posters/small-hours.jpg"
+        }
+      ],
       "tvdbId": 366286,
       "id": 9
     },
