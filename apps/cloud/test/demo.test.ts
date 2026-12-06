@@ -42,14 +42,18 @@ describe("the demo home", () => {
 
   it("has a poster for every title of the library", () => {
     expect(library().length).toBeGreaterThan(0)
-    expect(library().filter((title) => !title.images.some((image) => image.coverType === "poster")).map((title) =>
-      title.title
-    )).toEqual([])
+    expect(
+      library().filter((title) => !title.images.some((image) => image.coverType === "poster")).map((title) =>
+        title.title
+      )
+    ).toEqual([])
   })
 
   it("names only posters the site serves", () => {
     const names = files(demoFixtures).flatMap((path) =>
-      [...readFileSync(path, "utf8").matchAll(/https:\/\/quai\.stream\/posters\/([^"]+)/g)].map((match) => match[1] ?? "")
+      [...readFileSync(path, "utf8").matchAll(/https:\/\/quai\.stream\/posters\/([^"]+)/g)].map((match) =>
+        match[1] ?? ""
+      )
     )
     expect([...new Set(names)].filter((name) => !existsSync(join(sitePosters, name)))).toEqual([])
   })
