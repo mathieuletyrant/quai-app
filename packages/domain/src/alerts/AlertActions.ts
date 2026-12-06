@@ -18,10 +18,14 @@ import { Alerts, whatOf } from "./Alerts.ts"
 
 type AlertActionError = HomeOffline | HttpApiError.NotFound | AlertActionFailed
 
-/** How often a health check running is asked how it goes, and for how long at most. */
+/** How often a health check running is asked how it goes. */
 const healthCheckPollMs = 1_000
-// A proxy that doesn't answer takes its timeout (FlareSolverr's: about 30 s) before the check ends.
-const healthCheckPolls = 60
+/**
+ * How long it is followed at most, however long each ask takes: a proxy that doesn't answer takes
+ * its timeout (FlareSolverr's: about 30 s) before the check ends, and the app waits a minute for
+ * its answer.
+ */
+const healthCheckFollowedFor = "1 minute"
 
 /**
  * The *arr's health check, run now and followed until it's over, or for a minute at most: a check
@@ -36,10 +40,12 @@ const checkHealth = (reads: HomeReads["Service"], arr: ArrService, refused: (mes
       Effect.map(commandOver),
       Effect.catchTag("AlertActionFailed", () => Effect.succeed(false))
     )
-    for (let poll = 0; poll < healthCheckPolls; poll++) {
-      if (yield* over) return
-      yield* Effect.sleep(healthCheckPollMs)
-    }
+    yield* Effect.timeoutOption(
+      Effect.gen(function*() {
+        while (!(yield* over)) yield* Effect.sleep(healthCheckPollMs)
+      }),
+      healthCheckFollowedFor
+    )
   })
 
 /** The buttons of the alerts on the app's Home. */

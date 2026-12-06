@@ -224,6 +224,24 @@ describe("alert actions", () => {
       expect(watchesSent(stuck.home)).toBe(before + 1)
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("Prowlarr not saying how its health check goes: asked again, and the health read after a minute", () =>
+    Effect.gen(function*() {
+      let asked = 0
+      const { home, api } = yield* setUp({
+        "prowlarr GET /api/v1/command/41": () => (++asked, { status: 503, json: { message: "Service Unavailable" } })
+      })
+      const before = watchesSent(home)
+      const tested = yield* Effect.forkChild(
+        api.testAgain({ params: { id: "arrHealth:prowlarr:IndexerProxyStatusCheck" } })
+      )
+      yield* TestClock.adjust("30 seconds")
+      expect(watchesSent(home)).toBe(before)
+      yield* TestClock.adjust("30 seconds")
+      yield* Fiber.join(tested)
+      expect(asked).toBeGreaterThan(1)
+      expect(watchesSent(home)).toBe(before + 1)
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("a command without an id: nothing to follow, the health is read at once", () =>
     Effect.gen(function*() {
       const { home, api } = yield* setUp({ "prowlarr POST /api/v1/command": { status: 201, json: {} } })

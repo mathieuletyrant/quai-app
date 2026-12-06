@@ -76,9 +76,12 @@ export const testAgainCall = (service: ArrService, source: string): CallRequest 
  */
 const checkedAtHealthOnly: ReadonlySet<string> = new Set(["IndexerProxyStatusCheck"])
 
-/** The *arr whose health check runs again after *Test again* on an alert, in its scope; undefined when its tests suffice. */
+/**
+ * The *arr whose health check runs again after *Test again* on an alert, in its scope: Prowlarr
+ * alone; undefined when its tests suffice.
+ */
 export const healthCheckedAfter = (scope: string, what: string): ArrService | undefined =>
-  isArr(scope) && checkedAtHealthOnly.has(what) ? scope : undefined
+  scope === "prowlarr" && checkedAtHealthOnly.has(what) ? scope : undefined
 
 /** `CheckHealth`: the *arr runs every health check now, as its System > Tasks does. */
 export const checkHealthCall = (service: ArrService): CallRequest => ({

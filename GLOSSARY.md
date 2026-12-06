@@ -373,7 +373,7 @@ providers failing (indexers, indexer proxies, download clients): the *arr tests 
 that kind (`testall`); on an indexer alert, each *arr reached, Prowlarr first. One that passes
 is no longer failing, and the alert ends at the next read. Prowlarr's proxies keep no failure: its
 health check tests them live, on its own timer, so once they pass Prowlarr runs it now
-(`CheckHealth`), and Quai reads its health once that's done.
+(`CheckHealth`), and Quai reads its health once that's done, or after a minute at most.
 
 **To fix** (`Fixes`). The app's list of what needs a decision from someone, worked out each time
 it is read, from fixed rules. Nothing is kept but what the user hid, and which kinds the home
