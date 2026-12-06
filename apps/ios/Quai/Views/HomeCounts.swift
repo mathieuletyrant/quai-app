@@ -54,19 +54,22 @@ enum HomeCount: Hashable, Identifiable {
 }
 
 /// Under the Home's title, only when something needs you: a glass button per count, opening the
-/// screen that lists it. When they don't fit on one line (large text), they stack.
+/// screen that lists it. All three on one line: at their full size when they fit, tighter when they
+/// don't (three counts on a narrow iPhone, a count in two digits), and stacked only as a last resort
+/// (large text).
 struct HomeCountsRow: View {
     let counts: [HomeCount]
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { buttons }
-            VStack(alignment: .leading, spacing: 8) { buttons }
+            HStack(spacing: 8) { buttons(size: 15) }
+            HStack(spacing: 6) { buttons(size: 13) }.controlSize(.small)
+            VStack(alignment: .leading, spacing: 8) { buttons(size: 15) }
         }
         .padding(.horizontal, 4)
     }
 
-    private var buttons: some View {
+    private func buttons(size: CGFloat) -> some View {
         ForEach(counts) { count in
             NavigationLink {
                 destination(count)
@@ -78,7 +81,7 @@ struct HomeCountsRow: View {
                     Image(systemName: count.systemImage)
                         .foregroundStyle(count.color)
                 }
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: size, weight: .semibold))
                 .monospacedDigit()
                 .lineLimit(1)
             }
