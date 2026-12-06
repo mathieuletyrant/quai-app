@@ -1,13 +1,14 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
+import { demoTrackers } from "@quai/domain/trackers/demo.ts"
 import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { makeFakeHome, recordedHome } from "./fakeHome.ts"
-import { indexerFailing, previewRoutes } from "./previewHome.ts"
+import { makeFakeHome } from "./fakeHome.ts"
+import { indexerFailing, previewDocuments, previewHomeOptions } from "./previewHome.ts"
 import { TestApp } from "./testApp.ts"
 
 const demoFixtures = fileURLToPath(new URL("./fixtures/demo", import.meta.url))
@@ -58,6 +59,14 @@ describe("the demo home", () => {
     expect([...new Set(names)].filter((name) => !existsSync(join(sitePosters, name)))).toEqual([])
   })
 
+  it("follows trackers no Prowlarr lists and no site answers", () => {
+    expect(demoTrackers.map((tracker) => [tracker.id, tracker.origin, tracker.definitions])).toEqual([
+      ["demo-aurora", "https://demo.quai.stream", ["quai-demo-aurora"]],
+      ["demo-lantern", "https://demo.quai.stream", ["quai-demo-lantern"]],
+      ["demo-oldreel", "https://demo.quai.stream", ["quai-demo-oldreel"]]
+    ])
+  })
+
   it("names nobody real: the users are Sam and Alex", () => {
     const people = files(demoFixtures).flatMap((path) =>
       [...readFileSync(path, "utf8").matchAll(/"(?:displayName|jellyfinUsername|email)": "([^"]+)"/g)].map((match) =>
@@ -70,10 +79,8 @@ describe("the demo home", () => {
   // The demo fixtures go through the real adapters: when a service's API moves, this fails with the tests.
   it.effect("fills the app's screens, every service read", () =>
     Effect.gen(function*() {
-      const home = yield* makeFakeHome({
-        services: ["radarr", "sonarr", "prowlarr", "qbittorrent", "jellyfin", "seerr", "reclaimerr", "cleanuparr"],
-        answer: recordedHome(previewRoutes(0))
-      })
+      const home = yield* makeFakeHome(previewHomeOptions(0))
+      for (const [key, value] of previewDocuments(0)) home.documents.set(key, value)
       yield* home.connect
       yield* indexerFailing(home, 0)
       const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
@@ -89,7 +96,8 @@ describe("the demo home", () => {
         "requests",
         "storage",
         "alerts",
-        "servicesTile"
+        "servicesTile",
+        "trackers"
       ]).pipe(
         Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
           next(HttpClientRequest.bearerToken(request, token))))
@@ -121,5 +129,12 @@ describe("the demo home", () => {
       const services = yield* api.servicesTile.overview()
       expect(services.items.filter((item) => !item.answers).map((item) => item.service)).toEqual([])
       expect(services.items).toHaveLength(8)
+      // The Trackers tile, on made-up trackers: no real site is named.
+      const trackers = (yield* api.trackers.trackers({ query: {} })).trackers
+      expect(trackers.map((tracker) => [tracker.name, tracker.ratio, tracker.notRead?.reason])).toEqual([
+        ["Aurora", 2.41, undefined],
+        ["Lantern", 1.12, undefined],
+        ["Old Reel", 1.87, "Key refused (HTTP 403)"]
+      ])
     }).pipe(Effect.provide(TestApp)))
 })

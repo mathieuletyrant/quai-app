@@ -1,5 +1,6 @@
 import type { TrackerId } from "@quai/api"
 import { c411 } from "./c411.ts"
+import { demoTrackers } from "./demo.ts"
 import type { TrackerAdapter } from "./TrackerAdapter.ts"
 import { unit3d } from "./unit3d.ts"
 import { v3x } from "./v3x.ts"
@@ -14,7 +15,8 @@ export const trackerAdapters: ReadonlyArray<TrackerAdapter> = [
     origin: "https://theoldschool.cc",
     definitions: ["theoldschool-api", "theoldschool"],
     keyHint: "The Old School, My Settings → API Key."
-  })
+  }),
+  ...demoTrackers
 ]
 
 const byId = new Map(trackerAdapters.map((adapter) => [adapter.id, adapter]))
