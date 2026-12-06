@@ -25,7 +25,7 @@ struct FormatCountTests {
 
     @Test func aCountIsWholeAndGrouped() {
         #expect(Format.count(18_240, locale: american) == "18,240")
-        #expect(Format.count(4_315.38, locale: american) == "4,315")
+        #expect(Format.count(4315.38, locale: american) == "4,315")
         #expect(Format.count(0, locale: american) == "0")
     }
 
