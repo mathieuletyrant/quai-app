@@ -113,8 +113,8 @@ struct AppScreenshots {
         try await Self.settle()
         let drags = Self.dragInteractions(in: window)
         try #require(!drags.isEmpty, "no view of the Home takes a drag")
-        let lifted = stride(from: 200.0, to: window.bounds.height - 120, by: 20).filter { y in
-            let finger = HeldFinger(at: CGPoint(x: window.bounds.midX, y: y), in: window)
+        let lifted = stride(from: 200.0, to: window.bounds.height - 120, by: 20).filter { height in
+            let finger = HeldFinger(at: CGPoint(x: window.bounds.midX, y: height), in: window)
             return drags.contains { $0.delegate?.dragInteraction($0, itemsForBeginning: finger).isEmpty == false }
         }
         #expect(!lifted.isEmpty, "a finger held on the middle of a tile lifts nothing")
