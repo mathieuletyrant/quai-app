@@ -3,7 +3,7 @@ import { DeviceAuth, QuaiApi } from "@quai/api"
 import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
-import { readdirSync, readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { makeFakeHome, recordedHome } from "./fakeHome.ts"
@@ -12,6 +12,19 @@ import { TestApp } from "./testApp.ts"
 
 const demoFixtures = fileURLToPath(new URL("./fixtures/demo", import.meta.url))
 
+const sitePosters = fileURLToPath(new URL("../../site/public/posters", import.meta.url))
+
+/** A title of Radarr's or Sonarr's library, as far as its poster goes. */
+interface Titled {
+  readonly title: string
+  readonly images: ReadonlyArray<{ readonly coverType: string; readonly remoteUrl: string }>
+}
+
+const library = (): ReadonlyArray<Titled> =>
+  ["radarr/movies.json", "sonarr/series.json"].flatMap((file) =>
+    JSON.parse(readFileSync(join(demoFixtures, file), "utf8")) as ReadonlyArray<Titled>
+  )
+
 const files = (directory: string): ReadonlyArray<string> =>
   readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory() ? files(join(directory, entry.name)) : [join(directory, entry.name)]
@@ -19,12 +32,26 @@ const files = (directory: string): ReadonlyArray<string> =>
 
 /** The demo home (GLOSSARY): what App Review sees, without a stack. */
 describe("the demo home", () => {
-  it("shows no image but the open movies' posters on quai.stream", () => {
+  it("shows no image but the posters on quai.stream: the open movies', and the ones drawn for the rest", () => {
     const urls = files(demoFixtures).flatMap((path) =>
       [...readFileSync(path, "utf8").matchAll(/https?:\/\/[^"]+\.(?:jpe?g|png|webp)/gi)].map((match) => match[0])
     )
     expect(urls.length).toBeGreaterThan(0)
     expect(urls.filter((url) => !url.startsWith("https://quai.stream/posters/"))).toEqual([])
+  })
+
+  it("has a poster for every title of the library", () => {
+    expect(library().length).toBeGreaterThan(0)
+    expect(library().filter((title) => !title.images.some((image) => image.coverType === "poster")).map((title) =>
+      title.title
+    )).toEqual([])
+  })
+
+  it("names only posters the site serves", () => {
+    const names = files(demoFixtures).flatMap((path) =>
+      [...readFileSync(path, "utf8").matchAll(/https:\/\/quai\.stream\/posters\/([^"]+)/g)].map((match) => match[1] ?? "")
+    )
+    expect([...new Set(names)].filter((name) => !existsSync(join(sitePosters, name)))).toEqual([])
   })
 
   it("names nobody real: the users are Sam and Alex", () => {

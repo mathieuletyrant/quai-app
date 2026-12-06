@@ -7,8 +7,8 @@ import { fixture } from "./fixtures.ts"
 
 /**
  * The home the preview server (and the demo home on demo.quai.stream) shows: the demo fixtures
- * (`fixtures/demo`: open movies by the Blender Foundation, made-up series, no other image), dates
- * moved to today.
+ * (`fixtures/demo`: open movies by the Blender Foundation, made-up series; a poster each, the films'
+ * own or one drawn with the title alone, all served by the site), dates moved to today.
  */
 
 /** The fixtures were recorded around this day. The preview moves their dates to today. */

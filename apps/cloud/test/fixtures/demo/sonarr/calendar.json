@@ -22,7 +22,13 @@
       "overview": "Demo content for Quai: an open movie by the Blender Foundation, or a made-up series.",
       "network": "Demo Network",
       "airTime": "21:00",
-      "images": [],
+      "images": [
+        {
+          "coverType": "poster",
+          "url": "https://quai.stream/posters/harbor-lights.jpg",
+          "remoteUrl": "https://quai.stream/posters/harbor-lights.jpg"
+        }
+      ],
       "seasons": [],
       "year": 2022,
       "path": "/downloads/shows/Harbor Lights",
@@ -76,7 +82,13 @@
       "overview": "Demo content for Quai: an open movie by the Blender Foundation, or a made-up series.",
       "network": "Demo Network",
       "airTime": "21:00",
-      "images": [],
+      "images": [
+        {
+          "coverType": "poster",
+          "url": "https://quai.stream/posters/northbound.jpg",
+          "remoteUrl": "https://quai.stream/posters/northbound.jpg"
+        }
+      ],
       "seasons": [],
       "year": 2022,
       "path": "/downloads/shows/Northbound",

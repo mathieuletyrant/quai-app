@@ -8,7 +8,13 @@
     "overview": "Demo content for Quai: an open movie by the Blender Foundation, or a made-up series.",
     "network": "Demo Network",
     "airTime": "21:00",
-    "images": [],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "https://quai.stream/posters/harbor-lights.jpg",
+        "remoteUrl": "https://quai.stream/posters/harbor-lights.jpg"
+      }
+    ],
     "originalLanguage": {
       "id": 1,
       "name": "English"
@@ -90,7 +96,13 @@
     "overview": "Demo content for Quai: an open movie by the Blender Foundation, or a made-up series.",
     "network": "Demo Network",
     "airTime": "22:00",
-    "images": [],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "https://quai.stream/posters/northbound.jpg",
+        "remoteUrl": "https://quai.stream/posters/northbound.jpg"
+      }
+    ],
     "originalLanguage": {
       "id": 1,
       "name": "English"

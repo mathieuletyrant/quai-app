@@ -26,7 +26,13 @@
         "year": 2022,
         "added": "2024-07-01T10:00:00Z",
         "monitored": true,
-        "images": [],
+        "images": [
+          {
+            "coverType": "poster",
+            "url": "https://quai.stream/posters/northbound.jpg",
+            "remoteUrl": "https://quai.stream/posters/northbound.jpg"
+          }
+        ],
         "tvdbId": 403245,
         "id": 7
       }
@@ -52,7 +58,13 @@
         "year": 2022,
         "added": "2025-01-04T19:23:51Z",
         "monitored": true,
-        "images": [],
+        "images": [
+          {
+            "coverType": "poster",
+            "url": "https://quai.stream/posters/harbor-lights.jpg",
+            "remoteUrl": "https://quai.stream/posters/harbor-lights.jpg"
+          }
+        ],
         "tvdbId": 371980,
         "id": 3
       }
@@ -78,7 +90,13 @@
         "year": 2022,
         "added": "2025-01-04T19:23:51Z",
         "monitored": true,
-        "images": [],
+        "images": [
+          {
+            "coverType": "poster",
+            "url": "https://quai.stream/posters/harbor-lights.jpg",
+            "remoteUrl": "https://quai.stream/posters/harbor-lights.jpg"
+          }
+        ],
         "tvdbId": 371980,
         "id": 3
       }
@@ -104,7 +122,13 @@
         "year": 2022,
         "added": "2024-07-01T10:00:00Z",
         "monitored": true,
-        "images": [],
+        "images": [
+          {
+            "coverType": "poster",
+            "url": "https://quai.stream/posters/northbound.jpg",
+            "remoteUrl": "https://quai.stream/posters/northbound.jpg"
+          }
+        ],
         "tvdbId": 403245,
         "id": 7
       }

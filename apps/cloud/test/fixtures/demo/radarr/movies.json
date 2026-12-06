@@ -84,7 +84,13 @@
     "inCinemas": "2026-10-28T00:00:00Z",
     "digitalRelease": "2026-11-17T00:00:00Z",
     "releaseDate": "2026-11-17T00:00:00Z",
-    "images": [],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "https://quai.stream/posters/tears-of-steel.jpg",
+        "remoteUrl": "https://quai.stream/posters/tears-of-steel.jpg"
+      }
+    ],
     "year": 2026,
     "studio": "Blender Studio",
     "path": "/downloads/movies/Tears of Steel (2026)",
@@ -134,7 +140,13 @@
     "sizeOnDisk": 0,
     "status": "announced",
     "overview": "Demo content for Quai: an open movie by the Blender Foundation, or a made-up series.",
-    "images": [],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "https://quai.stream/posters/elephants-dream.jpg",
+        "remoteUrl": "https://quai.stream/posters/elephants-dream.jpg"
+      }
+    ],
     "year": 2027,
     "studio": "Blender Studio",
     "path": "/downloads/movies/Elephants Dream (2027)",
