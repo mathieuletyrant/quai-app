@@ -690,6 +690,74 @@ describe("Apple asks to slow down (TooManyRequests)", () => {
     )
   })
 
+  it.effect("a held end keeps its channel, even on a flow with no linger: it closes once Apple took the end", () => {
+    const sent: Array<string> = []
+    let busy = false
+    return onBusyHome(
+      busyApns(sent, () => busy),
+      Effect.gen(function*() {
+        const engine = yield* Activities
+        const notifier = yield* Notifier
+        const devices = yield* Devices
+        const channels = yield* Channels
+        yield* notifier.send(yield* engine.handle({ type: "playback.started", subject: tv, values: { paused: false } }))
+        busy = true
+        yield* notifier.send(yield* engine.handle({ type: "playback.stopped", subject: tv }))
+        yield* channels.sweep
+        expect((yield* devices.channels).map((channel) => channel.closesAt)).toEqual([null])
+
+        busy = false
+        yield* TestClock.adjust("30 seconds")
+        yield* notifier.retryHeld
+        expect(sent).toEqual(["end:0", "end:0"])
+        yield* channels.sweep
+        expect(yield* devices.channels).toEqual([])
+      })
+    )
+  })
+
+  it.effect("an end dropped after the sixth refusal closes its channel", () => {
+    const sent: Array<string> = []
+    return onBusyHome(
+      busyApns(sent, () => true),
+      Effect.gen(function*() {
+        const engine = yield* Activities
+        const notifier = yield* Notifier
+        const devices = yield* Devices
+        yield* notifier.send(yield* engine.handle(ev.added()))
+        yield* notifier.send(yield* engine.handle(ev.available()))
+        for (const wait of ["30 seconds", "1 minute", "2 minutes", "4 minutes", "5 minutes"] as const) {
+          yield* TestClock.adjust(wait)
+          yield* notifier.retryHeld
+        }
+        expect((yield* devices.channels).map((channel) => channel.closesAt !== null)).toEqual([true])
+      })
+    )
+  })
+
+  it.effect("a start Apple refused for sending too much isn't held", () => {
+    const starts: Array<string> = []
+    const apns: Apns["Service"] = {
+      ...busyApns([], () => false),
+      send: (request) =>
+        Effect.suspend(() => {
+          starts.push(request.deviceToken)
+          return Effect.fail(new ApnsError({ status: 429, reason: "TooManyRequests", tokenGone: false }))
+        })
+    }
+    return onBusyHome(
+      apns,
+      Effect.gen(function*() {
+        const engine = yield* Activities
+        const notifier = yield* Notifier
+        yield* notifier.send(yield* engine.handle(ev.added()))
+        yield* TestClock.adjust("10 minutes")
+        yield* notifier.retryHeld
+        expect(starts).toEqual(["pts-1"])
+      })
+    )
+  })
+
   it.effect("another refusal holds nothing", () => {
     const sent: Array<string> = []
     const apns: Apns["Service"] = {

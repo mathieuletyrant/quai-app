@@ -66,7 +66,7 @@ const reachOf = (outcomes: ReadonlyArray<Outcome>): Reach => ({
 /** A Live Activity's update or end, as sent on its channel. */
 type OnChannel = Extract<Delivery, { _tag: "Update" | "End" }>
 
-export const Retry = {
+const Retry = {
   /** The first wait after Apple said TooManyRequests; it doubles after each refusal, up to `maxWaitMs`. */
   firstWaitMs: 30_000,
   maxWaitMs: 5 * 60_000,
@@ -75,7 +75,7 @@ export const Retry = {
 } as const
 
 /** How long to wait after the `refusals`-th TooManyRequests in a row. */
-export const waitAfter = (refusals: number) => Math.min(Retry.firstWaitMs * 2 ** (refusals - 1), Retry.maxWaitMs)
+const waitAfter = (refusals: number) => Math.min(Retry.firstWaitMs * 2 ** (refusals - 1), Retry.maxWaitMs)
 
 /**
  * The newest push of one Live Activity on one iPhone that Apple refused for sending too much
@@ -257,6 +257,10 @@ export class Notifier extends Context.Service<Notifier, {
           if (refusals >= Retry.attempts) {
             held.delete(key)
             yield* Effect.logWarning(`dropped a ${delivery._tag} for ${target.deviceId}: refused ${refusals} times`)
+            // Its end will never come: the channel goes now, rather than after 12 hours.
+            if (delivery._tag === "End") {
+              yield* devices.closeChannel(target.deviceId, about.push.activity.key, about.now)
+            }
             return
           }
           const { flow, now, push } = about
@@ -286,7 +290,13 @@ export class Notifier extends Context.Service<Notifier, {
         const due = [...held.values()].filter((each) => each.dueAt <= now)
         yield* Effect.forEach(
           due,
-          (each) => sent(each.target, each.delivery, { push: each.push, flow: each.flow, now }),
+          (each) =>
+            Effect.gen(function*() {
+              const ok = yield* sent(each.target, each.delivery, { push: each.push, flow: each.flow, now })
+              if (ok && each.delivery._tag === "End") {
+                yield* devices.closeChannel(each.target.deviceId, each.push.activity.key, each.delivery.dismissAt)
+              }
+            }),
           { concurrency: 4, discard: true }
         )
       }).pipe(
@@ -321,7 +331,8 @@ export class Notifier extends Context.Service<Notifier, {
           if (target.dismissed !== null && (push._tag === "End" || delivery._tag === "Start")) {
             yield* devices.clearDismissed(target.deviceId, push.activity.key)
           }
-          if (push._tag === "End" && target.channel !== null) {
+          // A held end still needs its channel: it closes once Apple took the end (`retryHeld`).
+          if (push._tag === "End" && target.channel !== null && !held.has(heldKey(target, push))) {
             yield* devices.closeChannel(
               target.deviceId,
               push.activity.key,
