@@ -29,21 +29,24 @@ export interface Reach {
   readonly configured: boolean
   readonly quiet?: number
   readonly notified?: number
+  /** Apple refused this Live Activity's last push for sending too much: this one goes later. */
+  readonly held?: number
 }
 
 /** "· pushed to 2 iPhones": where an activity's change went. */
-const reach = ({ configured, notified = 0, pushed, quiet = 0 }: Reach) => {
+const reach = ({ configured, held = 0, notified = 0, pushed, quiet = 0 }: Reach) => {
   if (!configured) return " · not pushed: no APNs key"
   const parts = [
     pushed > 0 ? `pushed to ${iphones(pushed)}` : null,
     quiet > 0 ? `${iphones(quiet)} quiet` : null,
-    notified > 0 ? `${iphones(notified)} notified it's ready` : null
+    notified > 0 ? `${iphones(notified)} notified it's ready` : null,
+    held > 0 ? `held back for ${iphones(held)}: Apple asked to slow down` : null
   ].filter((part) => part !== null)
   return parts.length === 0 ? " · no iPhone to push to" : ` · ${parts.join(" · ")}`
 }
 
 /** What one push did on one iPhone, as the journal counts it. */
-type Outcome = "pushed" | "quiet" | "notified" | "none"
+type Outcome = "pushed" | "quiet" | "notified" | "held" | "none"
 
 /** Why a push went nowhere on an iPhone: quiet, it started no download there. */
 const missed = (flow: Flow, target: PushTarget): Outcome =>
@@ -56,8 +59,43 @@ const reachOf = (outcomes: ReadonlyArray<Outcome>): Reach => ({
   configured: true,
   pushed: countOf(outcomes, "pushed"),
   quiet: countOf(outcomes, "quiet"),
-  notified: countOf(outcomes, "notified")
+  notified: countOf(outcomes, "notified"),
+  held: countOf(outcomes, "held")
 })
+
+/** A Live Activity's update or end, as sent on its channel. */
+type OnChannel = Extract<Delivery, { _tag: "Update" | "End" }>
+
+const Retry = {
+  /** The first wait after Apple said TooManyRequests; it doubles after each refusal, up to `maxWaitMs`. */
+  firstWaitMs: 30_000,
+  maxWaitMs: 5 * 60_000,
+  /** Refusals in a row before a held push is dropped. */
+  attempts: 6
+} as const
+
+/** How long to wait after the `refusals`-th TooManyRequests in a row. */
+const waitAfter = (refusals: number) => Math.min(Retry.firstWaitMs * 2 ** (refusals - 1), Retry.maxWaitMs)
+
+/**
+ * The newest push of one Live Activity on one iPhone that Apple refused for sending too much
+ * (TooManyRequests), or that came while it waited: sent again once `dueAt` is past, unless a newer
+ * one replaces it. Without it, a refused end leaves the Live Activity on its last step for hours.
+ */
+interface Held {
+  readonly target: PushTarget
+  readonly delivery: OnChannel
+  readonly push: Push
+  readonly flow: Flow
+  /** TooManyRequests in a row so far. */
+  readonly refusals: number
+  readonly dueAt: number
+}
+
+const heldKey = (target: PushTarget, push: Push) => `${target.deviceId}|${push.activity.key}`
+
+/** Apple asks to send less to this Live Activity for a while: worth sending again later. */
+const slowDown = (error: ApnsError) => error.status === 429 && !error.tokenGone
 
 /** How a push is sent: to which iPhones, and whether a quiet iPhone is left alone. */
 interface Sending {
@@ -102,6 +140,8 @@ export class Notifier extends Context.Service<Notifier, {
   readonly send: (pushes: ReadonlyArray<Push>) => Effect.Effect<void>
   /** Sends to one iPhone only, or every iPhone with `null` (test buttons). */
   readonly sendTo: (deviceId: DeviceId | null, pushes: ReadonlyArray<Push>) => Effect.Effect<void>
+  /** Sends again the held pushes that are due (the heartbeat). */
+  readonly retryHeld: Effect.Effect<void>
 }>()("quai/Notifier") {
   static readonly layer = Layer.effect(
     Notifier,
@@ -113,6 +153,8 @@ export class Notifier extends Context.Service<Notifier, {
       const journal = yield* Journal
       /** The step each activity was last logged at, to log a step change once. */
       const loggedStep = new Map<string, number>()
+      /** The pushes Apple asked to send later, by iPhone and activity. */
+      const held = new Map<string, Held>()
 
       const logged = (push: Push, flow: Flow, reached: Reach) =>
         Effect.suspend(() => {
@@ -161,12 +203,17 @@ export class Notifier extends Context.Service<Notifier, {
           : ` ${Math.round(delivery.content.progress * 100)} %`
         return delivered(target, delivery, push, about.now).pipe(
           Effect.tap(() =>
-            Effect.logInfo(`push ${delivery._tag} ${push.activity.key} ${step}${progress} → ${target.deviceId}`)
+            Effect.sync(() => held.delete(heldKey(target, push))).pipe(
+              Effect.andThen(
+                Effect.logInfo(`push ${delivery._tag} ${push.activity.key} ${step}${progress} → ${target.deviceId}`)
+              )
+            )
           ),
           Effect.as(true),
           Effect.catchTag("ApnsError", (error) =>
             Effect.gen(function*() {
               yield* Effect.logWarning(`APNs refused a ${delivery._tag} for ${target.deviceId}: ${error.reason}`)
+              yield* refused(target, delivery, about, error)
               const gone = delivery._tag === "Start" ? "its token is gone" : "its channel is gone"
               yield* journal.log({
                 level: "warn",
@@ -189,6 +236,72 @@ export class Notifier extends Context.Service<Notifier, {
             }))
         )
       }
+
+      /**
+       * After a refusal: TooManyRequests holds the push to send it again later, waiting longer
+       * each time, and drops it after `Retry.attempts`; any other refusal forgets what was held.
+       */
+      const refused = (
+        target: PushTarget,
+        delivery: Exclude<Delivery, { _tag: "None" }>,
+        about: { readonly push: Push; readonly flow: Flow; readonly now: number },
+        error: ApnsError
+      ) =>
+        Effect.gen(function*() {
+          const key = heldKey(target, about.push)
+          if (delivery._tag === "Start" || !slowDown(error)) {
+            held.delete(key)
+            return
+          }
+          const refusals = (held.get(key)?.refusals ?? 0) + 1
+          if (refusals >= Retry.attempts) {
+            held.delete(key)
+            yield* Effect.logWarning(`dropped a ${delivery._tag} for ${target.deviceId}: refused ${refusals} times`)
+            // Its end will never come: the channel goes now, rather than after 12 hours.
+            if (delivery._tag === "End") {
+              yield* devices.closeChannel(target.deviceId, about.push.activity.key, about.now)
+            }
+            return
+          }
+          const { flow, now, push } = about
+          held.set(key, { target, delivery, push, flow, refusals, dueAt: now + waitAfter(refusals) })
+        })
+
+      /**
+       * While Apple waits for this Live Activity to send less, a newer update or end takes the held
+       * one's place, to go when it's due: true when it did.
+       */
+      const holds = (
+        target: PushTarget,
+        delivery: Delivery,
+        about: { readonly push: Push; readonly flow: Flow; readonly now: number }
+      ) => {
+        const key = heldKey(target, about.push)
+        const waiting = held.get(key)
+        if (waiting === undefined || waiting.dueAt <= about.now) return false
+        if (delivery._tag !== "Update" && delivery._tag !== "End") return false
+        held.set(key, { ...waiting, delivery, push: about.push, flow: about.flow })
+        return true
+      }
+
+      /** Sends again each held push that is due: the newest of its Live Activity. */
+      const retryHeld = Effect.gen(function*() {
+        const now = yield* Clock.currentTimeMillis
+        const due = [...held.values()].filter((each) => each.dueAt <= now)
+        yield* Effect.forEach(
+          due,
+          (each) =>
+            Effect.gen(function*() {
+              const ok = yield* sent(each.target, each.delivery, { push: each.push, flow: each.flow, now })
+              if (ok && each.delivery._tag === "End") {
+                yield* devices.closeChannel(each.target.deviceId, each.push.activity.key, each.delivery.dismissAt)
+              }
+            }),
+          { concurrency: 4, discard: true }
+        )
+      }).pipe(
+        Effect.catchTag("HomeOffline", (error) => Effect.logDebug(`held pushes not sent: ${error.message}`))
+      )
 
       /** The ready notification, for an iPhone with no Live Activity of the download to say it's ready. */
       const notifyReady = (push: Push, flow: Flow, target: PushTarget) =>
@@ -218,7 +331,8 @@ export class Notifier extends Context.Service<Notifier, {
           if (target.dismissed !== null && (push._tag === "End" || delivery._tag === "Start")) {
             yield* devices.clearDismissed(target.deviceId, push.activity.key)
           }
-          if (push._tag === "End" && target.channel !== null) {
+          // A held end still needs its channel: it closes once Apple took the end (`retryHeld`).
+          if (push._tag === "End" && target.channel !== null && !held.has(heldKey(target, push))) {
             yield* devices.closeChannel(
               target.deviceId,
               push.activity.key,
@@ -232,9 +346,13 @@ export class Notifier extends Context.Service<Notifier, {
           const now = sending.now
           const facts = { ...target, quiet: sending.honorsQuiet && target.quiet }
           const delivery = deliveryFor(push, flow, facts, push._tag === "End" ? push.activity.endedAt ?? now : now)
+          if (holds(target, delivery, { push, flow, now })) {
+            yield* track(push, target, delivery, now)
+            return "held" as const
+          }
           const pushed = delivery._tag === "None" ? false : yield* sent(target, delivery, { push, flow, now })
           yield* track(push, target, delivery, now)
-          if (delivery._tag !== "None") return pushed ? "pushed" as const : "none" as const
+          if (delivery._tag !== "None") return pushed ? "pushed" as const : heldOrNone(target, push)
           if (sending.only === null && notifiesReady(push, flow, facts, delivery)) {
             return yield* notifyReady(push, flow, target)
           }
@@ -263,7 +381,11 @@ export class Notifier extends Context.Service<Notifier, {
           Effect.catchTag("HomeOffline", (error) => Effect.logDebug(`push skipped: ${error.message}`))
         )
 
+      /** A push Apple just refused: held to go later, or gone. */
+      const heldOrNone = (target: PushTarget, push: Push): Outcome => held.has(heldKey(target, push)) ? "held" : "none"
+
       return {
+        retryHeld,
         send: (pushes) =>
           Effect.forEach(pushes, (push) => one(push, { only: null, honorsQuiet: true }), { discard: true }),
         sendTo: (deviceId, pushes) =>

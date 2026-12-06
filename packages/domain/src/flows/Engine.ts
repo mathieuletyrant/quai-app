@@ -4,7 +4,12 @@ import { type FlowEvent, type MediaLookup, narrowsLookup, type Subject, type Val
 /** Timings from the spec. */
 export const Timing = {
   /** At most one data update per activity every 5 s (the heartbeat flushes what it held back). */
-  throttleMs: 5_000
+  throttleMs: 5_000,
+  /**
+   * A download's progress, at most every 30 s: Apple refuses a Live Activity's pushes for a while
+   * (TooManyRequests) once it got about ten in a minute, its end included.
+   */
+  progressThrottleMs: 30_000
 } as const
 
 export type Tone = "active" | "stalled" | "done"
@@ -129,9 +134,10 @@ const minutes = (count: number) => count * 60_000
 
 const showsProgress = (step: FlowStep) => step.show.progress === true
 
-/** Pushed less than the throttle's time ago: a data update waits for the heartbeat. */
-const throttled = (activity: Activity, now: number) =>
-  activity.pushedAt !== null && now - activity.pushedAt < Timing.throttleMs
+/** Pushed less than the throttle's time ago (longer on a step that shows progress): a data update waits for the heartbeat. */
+const throttled = (activity: Activity, step: FlowStep, now: number) =>
+  activity.pushedAt !== null &&
+  now - activity.pushedAt < (showsProgress(step) ? Timing.progressThrottleMs : Timing.throttleMs)
 
 /**
  * Applies one event to every flow it concerns. Pure: the same state, flows, event and time always
@@ -156,7 +162,7 @@ const onDataEvent = (state: EngineState, flows: ReadonlyArray<Flow>, event: Flow
       continue
     }
     if (!concerns(event, activity, step)) continue
-    record(activities, pushes, dataChange(activity, event, now))
+    record(activities, pushes, dataChange(activity, step, event, now))
   }
   return { state: { activities }, pushes }
 }
@@ -170,11 +176,11 @@ const concerns = (event: FlowEvent, activity: Activity, step: FlowStep) =>
     ? event.downloadId !== undefined && activity.downloadId === event.downloadId && showsProgress(step)
     : event.subject !== undefined && activity.subjectKey === event.subject.key
 
-const dataChange = (activity: Activity, event: FlowEvent, now: number): Change => {
+const dataChange = (activity: Activity, step: FlowStep, event: FlowEvent, now: number): Change => {
   if (event.type === "download.removed") return downloadRemoved(activity, event, now)
   const next = withData(activity, event, now)
   const sends = fingerprint(next) !== activity.pushedFingerprint &&
-    (!throttled(activity, now) || urgent(activity, next, event))
+    (!throttled(activity, step, now) || urgent(activity, next, event))
   return sends ? { activity: pushed(next, now), push: "Update" } : { activity: next, push: null }
 }
 
@@ -375,7 +381,7 @@ const tickChange = (flow: Flow, step: FlowStep, activity: Activity, now: number)
   const stalledNow = stalls(flow, step, activity, now)
   const next: Activity = stalledNow ? { ...activity, tone: "stalled" } : activity
   // Turning grey goes at once; what the throttle held back goes once its time is over.
-  if ((!throttled(activity, now) || stalledNow) && fingerprint(next) !== activity.pushedFingerprint) {
+  if ((!throttled(activity, step, now) || stalledNow) && fingerprint(next) !== activity.pushedFingerprint) {
     return { activity: pushed(next, now), push: "Update" }
   }
   return stalledNow ? { activity: next, push: null } : null
