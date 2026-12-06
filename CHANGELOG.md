@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.16.5](https://github.com/mathieuletyrant/quai-app/compare/v3.16.4...v3.16.5) (2026-12-06)
+
+
+### 🐛 Fixes
+
+* **ios:** Home's tiles drag while the Home is edited ([#260](https://github.com/mathieuletyrant/quai-app/issues/260)) ([9936c7c](https://github.com/mathieuletyrant/quai-app/commit/9936c7c34c9fc398e1c36c02e37323be6ab7bd40))
+
 ## [3.16.4](https://github.com/mathieuletyrant/quai-app/compare/v3.16.3...v3.16.4) (2026-12-06)
 
 
