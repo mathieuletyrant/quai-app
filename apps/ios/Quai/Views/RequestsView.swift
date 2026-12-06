@@ -31,7 +31,6 @@ struct RequestPoster: View {
 /// Seerr's requests waiting for approval: Approve or Decline each one (Decline asks first).
 struct RequestsView: View {
     @Environment(Connection.self) private var connection
-    @Environment(\.dismiss) private var dismiss
     @State private var working: Int?
     @State private var failure: String?
 
@@ -44,10 +43,6 @@ struct RequestsView: View {
 
     var body: some View {
         Screen {
-            HStack {
-                GlassIconButton(systemImage: "chevron.left", label: "Back") { dismiss() }
-                Spacer()
-            }
             ScreenHeader(title: "Requests", subtitle: summary)
         } content: {
             if let error = connection.requestsError {

@@ -27,10 +27,13 @@ enum Metrics {
 
 // MARK: Screen
 
-/// A tab's root: dark background, the large header, then the content, scrolling together.
+/// A page: dark background, the large header, then the content, scrolling together. A tab's root
+/// has no navigation bar; a pushed page keeps the system's, for its back button and the swipe back
+/// from the edge and from anywhere on the page, which UIKit turns off once the bar is hidden.
 struct Screen<Header: View, Content: View>: View {
     @ViewBuilder var header: Header
     @ViewBuilder var content: Content
+    @Environment(\.isPresented) private var isPushed
 
     var body: some View {
         ScrollView {
@@ -53,7 +56,8 @@ struct Screen<Header: View, Content: View>: View {
                 .ignoresSafeArea(edges: .top)
                 .allowsHitTesting(false)
         }
-        .toolbar(.hidden, for: .navigationBar)
+        .toolbar(isPushed ? .visible : .hidden, for: .navigationBar)
+        .toolbarBackground(.hidden, for: .navigationBar)
     }
 }
 

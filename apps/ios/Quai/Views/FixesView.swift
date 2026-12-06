@@ -150,7 +150,6 @@ private enum FixSheet: Identifiable {
 /// The To fix screen: one card per problem, each with its one-tap fixes.
 struct FixesView: View {
     @Environment(Connection.self) private var connection
-    @Environment(\.dismiss) private var dismiss
     @State private var sheet: FixSheet?
     @State private var working: String?
     @State private var failure: String?
@@ -165,10 +164,6 @@ struct FixesView: View {
 
     var body: some View {
         Screen {
-            HStack {
-                GlassIconButton(systemImage: "chevron.left", label: "Back") { dismiss() }
-                Spacer()
-            }
             ScreenHeader(title: "To fix", subtitle: summary)
         } content: {
             if let error = connection.fixesError {

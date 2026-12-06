@@ -113,7 +113,6 @@ struct ServicesTile: View {
 /// answers, and its site in one tap, at its address at home when it answers there, else from outside.
 struct ServicesView: View {
     @Environment(Connection.self) private var connection
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var opening: String?
 
@@ -121,10 +120,6 @@ struct ServicesView: View {
 
     var body: some View {
         Screen {
-            HStack {
-                GlassIconButton(systemImage: "chevron.left", label: "Back") { dismiss() }
-                Spacer()
-            }
             ScreenHeader(title: "Services", subtitle: connection.services?.headline)
         } content: {
             if let error = connection.servicesError {

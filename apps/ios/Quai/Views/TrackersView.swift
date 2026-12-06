@@ -287,7 +287,6 @@ private struct RatioSparkline: View {
 /// readings). One card per tracker followed, in the console's order.
 struct TrackersView: View {
     @Environment(Connection.self) private var connection
-    @Environment(\.dismiss) private var dismiss
     @State private var period: StoragePeriod = .month
 
     private var trackers: [TrackerRatio] { connection.trackers?.trackers ?? [] }
@@ -303,10 +302,6 @@ struct TrackersView: View {
 
     var body: some View {
         Screen {
-            HStack {
-                GlassIconButton(systemImage: "chevron.left", label: "Back") { dismiss() }
-                Spacer()
-            }
             ScreenHeader(title: "Trackers", subtitle: subtitle)
         } content: {
             Picker("Period", selection: $period) {
