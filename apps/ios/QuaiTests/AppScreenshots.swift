@@ -103,8 +103,9 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home-editing")
     }
 
-    /// A tile of the Home being arranged can be picked up from its middle, not only from its corner
+    /// A tile of the Home being arranged is picked up from its middle, not only from its corner
     /// buttons: UIKit is asked what a finger held there would lift, down the middle of the screen.
+    /// A corner button is 44 pt high: 100 pt in a row that lift are a tile.
     @Test func homeEditingLiftsATileFromItsMiddle() async throws {
         let connection = try await Self.pairedConnection()
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home, editsHome: true), connection)
@@ -114,11 +115,12 @@ struct AppScreenshots {
         try await Self.settle()
         let drags = Self.dragInteractions(in: window)
         try #require(!drags.isEmpty, "no view of the Home takes a drag")
-        let lifted = stride(from: 200.0, to: window.bounds.height - 120, by: 20).filter { height in
+        let lifts = stride(from: 200.0, to: window.bounds.height - 120, by: 20).map { height in
             let finger = HeldFinger(at: CGPoint(x: window.bounds.midX, y: height), in: window)
             return drags.contains { $0.delegate?.dragInteraction($0, itemsForBeginning: finger).isEmpty == false }
         }
-        #expect(!lifted.isEmpty, "a finger held on the middle of a tile lifts nothing")
+        let tallest = lifts.split(separator: false).map(\.count).max() ?? 0
+        #expect(tallest > 5, "a finger held on the middle of a tile lifts nothing")
     }
 
     @Test func upcoming() async throws {
