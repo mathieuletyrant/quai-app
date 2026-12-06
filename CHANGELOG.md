@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.17.0](https://github.com/mathieuletyrant/quai-app/compare/v3.16.6...v3.17.0) (2026-12-06)
+
+
+### ✨ Features
+
+* **trackers:** keep each tracker's bonus points with its ratio readings ([#265](https://github.com/mathieuletyrant/quai-app/issues/265)) ([4b0def6](https://github.com/mathieuletyrant/quai-app/commit/4b0def6598335a8b97aaa43acdbf6bea04c6e672))
+
+
+### 🐛 Fixes
+
+* **alerts:** Test again on a Prowlarr proxy runs its health check ([#264](https://github.com/mathieuletyrant/quai-app/issues/264)) ([a8c7d14](https://github.com/mathieuletyrant/quai-app/commit/a8c7d14b503762b8bf05acb922bc93178fa5c916))
+
 ## [3.16.6](https://github.com/mathieuletyrant/quai-app/compare/v3.16.5...v3.16.6) (2026-12-06)
 
 
