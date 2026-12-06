@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.16.3](https://github.com/mathieuletyrant/quai-app/compare/v3.16.2...v3.16.3) (2026-12-06)
+
+
+### 🐛 Fixes
+
+* hold Live Activity pushes Apple refuses with TooManyRequests, push progress every 30 s ([#256](https://github.com/mathieuletyrant/quai-app/issues/256)) ([7b72a0d](https://github.com/mathieuletyrant/quai-app/commit/7b72a0d4b8f9fc47b6a03bebbb95d969e4ccc7cf))
+
 ## [3.16.2](https://github.com/mathieuletyrant/quai-app/compare/v3.16.1...v3.16.2) (2026-12-04)
 
 
