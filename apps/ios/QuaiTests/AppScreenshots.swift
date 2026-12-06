@@ -449,11 +449,12 @@ struct AppScreenshots {
         view is UISwitch || view.subviews.contains { hasSwitch(in: $0) }
     }
 
-    /// The first scroll view that scrolls vertically, depth first: a screen's content.
+    /// Every drag interaction in the view, depth first.
     private static func dragInteractions(in view: UIView) -> [UIDragInteraction] {
         view.interactions.compactMap { $0 as? UIDragInteraction } + view.subviews.flatMap { dragInteractions(in: $0) }
     }
 
+    /// The first scroll view that scrolls vertically, depth first: a screen's content.
     private static func scrollView(in view: UIView) -> UIScrollView? {
         if let scroll = view as? UIScrollView, scroll.contentSize.height > scroll.bounds.height { return scroll }
         for child in view.subviews {

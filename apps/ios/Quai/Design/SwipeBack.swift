@@ -24,7 +24,7 @@ final class SwipeBack: NSObject {
     fileprivate nonisolated(unsafe) static var kept: UInt8 = 0
 
     private unowned let stack: UINavigationController
-    /// UIKit's delegate of the gesture; the stack owns it.
+    /// UIKit's delegate of the gesture, kept here: the gesture, which held it weakly, no longer names it.
     private let system: NSObject?
 
     init(of stack: UINavigationController, behind system: (any UIGestureRecognizerDelegate)?) {
