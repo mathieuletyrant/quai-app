@@ -38,7 +38,8 @@ struct AppScreenshots {
         let connection = try await Self.pairedConnection()
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
         // The alerts too: the Home counts read them in their own loop.
-        try await Self.until("the Home's tiles and counts") {
+        // The first reads of the preview server, cold on a runner still busy with the build: slow.
+        try await Self.until("the Home's tiles and counts", timeout: .seconds(60)) {
             connection.fixes != nil && connection.requests != nil && connection.upcoming != nil && connection.alerts != nil
         }
         try await Self.settle()
@@ -100,6 +101,24 @@ struct AppScreenshots {
         }
         try await Self.settle()
         Self.screenshot(window, "01-home-editing")
+    }
+
+    /// A tile of the Home being arranged can be picked up from its middle, not only from its corner
+    /// buttons: UIKit is asked what a finger held there would lift, down the middle of the screen.
+    @Test func homeEditingLiftsATileFromItsMiddle() async throws {
+        let connection = try await Self.pairedConnection()
+        let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home, editsHome: true), connection)
+        try await Self.until("the Home's tiles and the library") {
+            connection.upcoming != nil && connection.library != nil && connection.services != nil
+        }
+        try await Self.settle()
+        let drags = Self.dragInteractions(in: window)
+        try #require(!drags.isEmpty, "no view of the Home takes a drag")
+        let lifted = stride(from: 200.0, to: window.bounds.height - 120, by: 20).filter { height in
+            let finger = HeldFinger(at: CGPoint(x: window.bounds.midX, y: height), in: window)
+            return drags.contains { $0.delegate?.dragInteraction($0, itemsForBeginning: finger).isEmpty == false }
+        }
+        #expect(!lifted.isEmpty, "a finger held on the middle of a tile lifts nothing")
     }
 
     @Test func upcoming() async throws {
@@ -430,6 +449,11 @@ struct AppScreenshots {
         view is UISwitch || view.subviews.contains { hasSwitch(in: $0) }
     }
 
+    /// Every drag interaction in the view, depth first.
+    private static func dragInteractions(in view: UIView) -> [UIDragInteraction] {
+        view.interactions.compactMap { $0 as? UIDragInteraction } + view.subviews.flatMap { dragInteractions(in: $0) }
+    }
+
     /// The first scroll view that scrolls vertically, depth first: a screen's content.
     private static func scrollView(in view: UIView) -> UIScrollView? {
         if let scroll = view as? UIScrollView, scroll.contentSize.height > scroll.bounds.height { return scroll }
@@ -468,4 +492,24 @@ struct AppScreenshots {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? image.pngData()?.write(to: folder.appending(path: "\(name).png"))
     }
+}
+
+/// A finger held at one point of a window, as the drag UIKit would start from it.
+@MainActor
+private final class HeldFinger: NSObject, UIDragSession {
+    private let point: CGPoint
+    private let window: UIWindow
+    var localContext: Any?
+    let items: [UIDragItem] = []
+    let allowsMoveOperation = true
+    let isRestrictedToDraggingApplication = false
+
+    init(at point: CGPoint, in window: UIWindow) {
+        self.point = point
+        self.window = window
+    }
+
+    func location(in view: UIView) -> CGPoint { view.convert(point, from: window) }
+    func hasItemsConforming(toTypeIdentifiers _: [String]) -> Bool { false }
+    func canLoadObjects(ofClass _: NSItemProviderReading.Type) -> Bool { false }
 }
