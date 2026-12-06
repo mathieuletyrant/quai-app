@@ -23,6 +23,22 @@ struct ScreenTests {
         #expect(!stack.isNavigationBarHidden)
     }
 
+    /// A sheet's own stack (Storage's All marks) has nothing to go back to: no bar there either.
+    @Test func aSheetsRootHidesTheNavigationBar() async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: SheetOverRoot())
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        var sheet: UINavigationController?
+        for _ in 0..<30 where sheet == nil {
+            try await Task.sleep(for: .milliseconds(100))
+            sheet = window.rootViewController?.presentedViewController.flatMap { Self.find(in: $0) }
+        }
+        let stack = try #require(sheet, "no sheet")
+        #expect(stack.isNavigationBarHidden)
+    }
+
     private static func stack(in window: UIWindow) async throws -> UINavigationController {
         for _ in 0..<20 {
             if let root = window.rootViewController, let stack = find(in: root) { return stack }
@@ -39,6 +55,17 @@ struct ScreenTests {
 @MainActor @Observable
 private final class Pages {
     var path: [Int] = []
+}
+
+/// A sheet with a stack of its own, shown over a page.
+private struct SheetOverRoot: View {
+    @State private var shows = true
+
+    var body: some View {
+        Color.clear.sheet(isPresented: $shows) {
+            NavigationStack { Screen(isSheetRoot: true) { Text("Sheet") } content: { EmptyView() } }
+        }
+    }
 }
 
 /// A tab's root page, and the pages pushed on it.

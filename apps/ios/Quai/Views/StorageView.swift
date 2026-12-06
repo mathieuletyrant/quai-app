@@ -319,7 +319,7 @@ struct AllMarksView: View {
 
     var body: some View {
         NavigationStack {
-            Screen {
+            Screen(isSheetRoot: true) {
                 ScreenHeader(title: "\(disk.name)", subtitle: "\(Int(disk.allMarks)) marks")
             } content: {
                 if let error {
