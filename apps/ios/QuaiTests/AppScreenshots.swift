@@ -38,7 +38,8 @@ struct AppScreenshots {
         let connection = try await Self.pairedConnection()
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
         // The alerts too: the Home counts read them in their own loop.
-        try await Self.until("the Home's tiles and counts") {
+        // The first reads of the preview server, cold on a runner still busy with the build: slow.
+        try await Self.until("the Home's tiles and counts", timeout: .seconds(60)) {
             connection.fixes != nil && connection.requests != nil && connection.upcoming != nil && connection.alerts != nil
         }
         try await Self.settle()

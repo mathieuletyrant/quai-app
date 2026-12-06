@@ -1,22 +1,51 @@
+import ObjectiveC
 import UIKit
 
 /// The swipe back, from the edge and (iOS 26) from anywhere on the page, on every pushed page.
 ///
-/// `Screen` hides the navigation bar to draw its own back button, and UIKit then refuses both pop
-/// gestures. Becoming their delegate lets them begin again, only when there is a page to go back to
-/// (on a root, a swipe would freeze the stack). It rules on those two gestures only: any other
-/// recognizer that asks the stack (a tile dragged on the Home, a root page) begins as it would have.
-extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
+/// `Screen` hides the navigation bar to draw its own back button, and UIKit's own delegate then
+/// refuses both pop gestures. Each gets a `SwipeBack` in front of that delegate instead.
+extension UINavigationController {
     override open func viewDidLoad() {
         super.viewDidLoad()
-        interactivePopGestureRecognizer?.delegate = self
-        interactiveContentPopGestureRecognizer?.delegate = self
+        let swipes = [interactivePopGestureRecognizer, interactiveContentPopGestureRecognizer].compactMap(\.self)
+        let delegates = swipes.map { SwipeBack(of: self, behind: $0.delegate) }
+        for (swipe, delegate) in zip(swipes, delegates) { swipe.delegate = delegate }
+        // A recognizer holds its delegate weakly: the stack keeps them.
+        objc_setAssociatedObject(self, &SwipeBack.kept, delegates, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+    }
+}
+
+/// The delegate of one pop gesture of a stack. On a pushed page it lets the swipe begin. Everything
+/// else is UIKit's own delegate's to answer, as if Quai weren't there: whether a swipe begins on a
+/// root page (there, one that began would freeze the stack), and how the swipe lives with the other
+/// gestures of the page (a tile dragged on the Home needs what UIKit says there).
+final class SwipeBack: NSObject {
+    fileprivate nonisolated(unsafe) static var kept: UInt8 = 0
+
+    private unowned let stack: UINavigationController
+    /// UIKit's delegate of the gesture; the stack owns it.
+    private let system: NSObject?
+
+    init(of stack: UINavigationController, behind system: (any UIGestureRecognizerDelegate)?) {
+        self.stack = stack
+        self.system = system as? NSObject
     }
 
-    public func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-        let swipesBack = recognizer === interactivePopGestureRecognizer
-            || recognizer === interactiveContentPopGestureRecognizer
-        guard swipesBack else { return true }
-        return viewControllers.count > 1 && transitionCoordinator == nil
+    // swiftlint:disable:next implicitly_unwrapped_optional - NSObject's own signature
+    override func responds(to selector: Selector!) -> Bool {
+        super.responds(to: selector) || system?.responds(to: selector) == true
+    }
+
+    // swiftlint:disable:next implicitly_unwrapped_optional - NSObject's own signature
+    override func forwardingTarget(for _: Selector!) -> Any? { system }
+}
+
+extension SwipeBack: UIGestureRecognizerDelegate {
+    func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+        guard stack.viewControllers.count > 1 else {
+            return (system as? any UIGestureRecognizerDelegate)?.gestureRecognizerShouldBegin?(recognizer) ?? true
+        }
+        return stack.transitionCoordinator == nil
     }
 }
