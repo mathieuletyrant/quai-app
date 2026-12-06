@@ -236,6 +236,13 @@ first. APNs keeps at most 10,000 per app, for every home a Cloud serves: the Clo
 memory). Replaced the *activity
 token* the app used to report (an older app still sends it; it's left).
 
+**Held push** (`Held`, `retryHeld`). A Live Activity's update or end that Apple refused with
+TooManyRequests (too many pushes to it lately), kept by Quai Home and sent again on the heartbeat
+once its wait is over: 30 s, doubled after each refusal up to 5 minutes, dropped after the sixth. A
+newer update or end that comes meanwhile takes its place rather than being sent. So that it comes
+less often, a download's progress is pushed every 30 s at most (`progressThrottleMs`).
+_Avoid_: retry queue, pending push
+
 **Quiet** (`quiet`, `QuietFilter.swift`). An iPhone on which a Focus with Quai's Focus filter is on
 (Sleep, say). A download starts no Live Activity on it; one already on screen goes on to its end.
 Other flows are unchanged. The filter tells Quai Home when a Focus starts or ends, and the app tells

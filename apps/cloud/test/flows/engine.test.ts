@@ -20,7 +20,7 @@ describe("download flow", () => {
       expect(tags(yield* engine.handle(ev.added()))).toEqual(["Start:0"])
       yield* TestClock.adjust("1 minute")
       expect(tags(yield* engine.handle(ev.grabbed()))).toEqual(["Update:1"])
-      yield* TestClock.adjust("20 seconds")
+      yield* TestClock.adjust("30 seconds")
       const progress = yield* engine.handle(ev.progress(0.42))
       expect(tags(progress)).toEqual(["Update:1"])
       expect(progress[0]!.activity.values.progress).toBe(0.42)
@@ -34,22 +34,22 @@ describe("download flow", () => {
       expect((yield* engine.snapshot).activities.size).toBe(0)
     })))
 
-  it.effect("one push of progress every 5 s at most, the last one flushed on tick", () =>
+  it.effect("one push of progress every 30 s at most, the last one flushed on tick", () =>
     run(Effect.gen(function*() {
       const engine = yield* Activities
       yield* engine.handle(ev.grabbed())
       const sent: Array<Push> = []
-      for (let second = 1; second <= 12; second++) {
-        yield* TestClock.adjust("1 second")
-        sent.push(...(yield* engine.handle(ev.progress(second / 100))))
+      for (let tick = 1; tick <= 13; tick++) {
+        yield* TestClock.adjust("5 seconds")
+        sent.push(...(yield* engine.handle(ev.progress(tick / 100))))
       }
-      // The grab went at 0 s: then 5 s, 10 s.
-      expect(sent.map((push) => push.activity.values.progress)).toEqual([0.05, 0.1])
-      yield* TestClock.adjust("2 seconds")
+      // The grab went at 0 s: then 30 s, 60 s.
+      expect(sent.map((push) => push.activity.values.progress)).toEqual([0.06, 0.12])
+      yield* TestClock.adjust("20 seconds")
       expect(yield* engine.tick()).toEqual([])
-      yield* TestClock.adjust("1 second")
+      yield* TestClock.adjust("5 seconds")
       const flushed = yield* engine.tick()
-      expect(flushed.map((push) => push.activity.values.progress)).toEqual([0.12])
+      expect(flushed.map((push) => push.activity.values.progress)).toEqual([0.13])
       expect(yield* engine.tick()).toEqual([])
     })))
 
@@ -57,9 +57,9 @@ describe("download flow", () => {
     run(Effect.gen(function*() {
       const engine = yield* Activities
       yield* engine.handle(ev.grabbed())
-      yield* TestClock.adjust("10 seconds")
+      yield* TestClock.adjust("30 seconds")
       expect((yield* engine.handle(ev.progress(0.3)))[0]!.activity.values.remainingSeconds).toBe(60)
-      yield* TestClock.adjust("10 seconds")
+      yield* TestClock.adjust("30 seconds")
       const paused = yield* engine.handle({
         type: "download.progress",
         downloadId: "abc",
@@ -290,6 +290,19 @@ describe("playback flow", () => {
         expect(paused.map((push) => push.activity.values.paused)).toEqual([true])
         yield* TestClock.adjust("1 second")
         expect((yield* engine.handle(position({ paused: false, startsAt: 0, endsAt: 3_000_000 }))).length).toBe(1)
+      }),
+      [playback]
+    ))
+
+  it.effect("a seek goes 5 s after the last push: only a download's progress waits 30 s", () =>
+    run(
+      Effect.gen(function*() {
+        const engine = yield* Activities
+        yield* engine.handle(playing(3_600_000))
+        yield* TestClock.adjust("4 seconds")
+        expect(yield* engine.handle(position({ paused: false, startsAt: 0, endsAt: 3_000_000 }))).toEqual([])
+        yield* TestClock.adjust("1 second")
+        expect(tags(yield* engine.tick())).toEqual(["Update:0"])
       }),
       [playback]
     ))

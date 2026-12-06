@@ -321,6 +321,7 @@ export class Hub extends Context.Service<Hub, {
         }
       }
       yield* engine.tick(notifier.send)
+      yield* notifier.retryHeld
       yield* channels.sweep
       yield* sync
     })

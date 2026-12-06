@@ -55,7 +55,7 @@ describe("end to end", () => {
         expect(steps()).toEqual(["start:0", "update:1"])
         // Quai Home now polls the torrent; its snapshot is the progress.
         expect(home.watch(torrentsWatchId)).toBeDefined()
-        yield* TestClock.adjust("15 seconds")
+        yield* TestClock.adjust("30 seconds")
         yield* home.snapshot(torrentsWatchId, (fixture("qbittorrent/torrents-info.json") as Array<object>).slice(0, 1))
         expect(steps()).toEqual(["start:0", "update:1", "update:1"])
         expect(pushes()[2]!.body.aps["content-state"]).toMatchObject({ progress: 0.4199, remainingSeconds: 683 })
