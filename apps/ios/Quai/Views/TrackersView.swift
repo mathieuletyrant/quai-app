@@ -85,6 +85,27 @@ extension Components.Schemas.TrackerRatio {
 
     /// Its ratio over the period, as its chart draws it.
     var points: [ChartPoint] { readings.map { ChartPoint(date: $0.date, value: $0.ratio) } }
+
+    /// Its bonus points (GLOSSARY) gained over the period: the last reading's less the period's first
+    /// that has them, "+16,800"; nil under two such readings, or when they didn't grow.
+    func bonusPointsGained(locale: Locale = .current) -> String? {
+        let counted = readings.compactMap(\.bonusPoints)
+        guard counted.count > 1, let first = counted.first, let last = counted.last else { return nil }
+        let gained = (last - first).rounded()
+        return gained > 0 ? "+\(Format.count(gained, locale: locale))" : nil
+    }
+
+    /// "18,240 bonus points · +16,800 this month · 58 an hour · seeding 64": what the tracker gives of
+    /// them (GLOSSARY: Bonus points); nil when it gives neither its bonus points nor its seeds.
+    func seedNote(over period: StoragePeriod, locale: Locale = .current) -> String? {
+        let parts = [
+            bonusPoints.map { "\(Format.count($0, locale: locale)) bonus points" },
+            bonusPoints == nil ? nil : bonusPointsGained(locale: locale).map { "\($0) \(period.span)" },
+            bonusPointsPerHour.map { "\(Format.count($0, locale: locale)) an hour" },
+            seeding.map { "seeding \(Format.count($0, locale: locale))" },
+        ].compactMap(\.self)
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
 }
 
 extension Collection<Components.Schemas.TrackerRatio> {
@@ -331,7 +352,8 @@ struct TrackersView: View {
 }
 
 /// One tracker: its ratio now and its change over the period, why it wasn't read, its chart with
-/// its Low ratio threshold, whether it is disabled (Enable), its upload and download.
+/// its Low ratio threshold, whether it is disabled (Enable), its upload and download, its bonus
+/// points and seeds.
 struct TrackerCard: View {
     let tracker: TrackerRatio
     let period: StoragePeriod
@@ -416,6 +438,12 @@ struct TrackerCard: View {
                 Text(transfer)
                     .font(QuaiFont.caption.monospacedDigit())
                     .foregroundStyle(Palette.secondaryText)
+            }
+            if let seedNote = tracker.seedNote(over: period) {
+                Label(seedNote, systemImage: "star.circle")
+                    .font(QuaiFont.caption.monospacedDigit())
+                    .foregroundStyle(Palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(16)

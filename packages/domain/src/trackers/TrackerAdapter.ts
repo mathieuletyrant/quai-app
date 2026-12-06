@@ -11,6 +11,12 @@ export interface TrackerAccount {
   readonly freeleech?: boolean
   /** The ratio under which the tracker warns the account, when it says one: Low ratio's threshold until the home sets one. */
   readonly warning?: number
+  /** GLOSSARY: Bonus points: the account's balance, when the tracker says it. */
+  readonly bonusPoints?: number
+  /** What its seeds earn an hour, when the tracker says it (V3X). */
+  readonly bonusPointsPerHour?: number
+  /** How many torrents the account seeds, as the tracker counts them. */
+  readonly seeding?: number
 }
 
 /**
@@ -69,10 +75,29 @@ export const bytesOf = (value: unknown): number | undefined => {
   return amount === undefined || unit === undefined ? undefined : Math.round(amount * unit)
 }
 
+/** A count or an amount as trackers write it: a number, or text ("4315.38", "12,5"); none below zero. */
+export const numberOf = (value: unknown): number | undefined => {
+  const number = typeof value === "number" ? value : typeof value === "string" ? decimalOf(value) : undefined
+  return number !== undefined && Number.isFinite(number) && number >= 0 ? number : undefined
+}
+
 /** A ratio as trackers write it: a number, or "1.87". "∞" and "Inf" (nothing downloaded) are no ratio. */
-export const ratioOf = (value: unknown): number | undefined => {
-  if (typeof value === "number") return Number.isFinite(value) && value >= 0 ? value : undefined
-  return typeof value === "string" ? decimalOf(value) : undefined
+export const ratioOf = numberOf
+
+/** What a tracker says of its bonus points and seeds, those it says: the rest is left out. */
+export const bonusPointsAndSeedingOf = (said: {
+  readonly bonusPoints?: unknown
+  readonly bonusPointsPerHour?: unknown
+  readonly seeding?: unknown
+}): Pick<TrackerAccount, "bonusPoints" | "bonusPointsPerHour" | "seeding"> => {
+  const bonusPoints = numberOf(said.bonusPoints)
+  const bonusPointsPerHour = numberOf(said.bonusPointsPerHour)
+  const seeding = numberOf(said.seeding)
+  return {
+    ...(bonusPoints === undefined ? {} : { bonusPoints }),
+    ...(bonusPointsPerHour === undefined ? {} : { bonusPointsPerHour }),
+    ...(seeding === undefined ? {} : { seeding })
+  }
 }
 
 /** The ratio from what was counted: none while nothing was downloaded. */

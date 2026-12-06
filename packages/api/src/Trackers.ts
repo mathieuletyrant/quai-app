@@ -13,11 +13,13 @@ export const TrackerId = Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-
 })
 export type TrackerId = typeof TrackerId.Type
 
-/** One ratio reading: the account's ratio at that hour. */
+/** One ratio reading: the account's ratio at that hour, and its bonus points when the tracker gives them. */
 export const RatioReading = Schema.Struct({
   /** Epoch milliseconds. */
   at: Schema.Finite,
-  ratio: Schema.Finite
+  ratio: Schema.Finite,
+  /** GLOSSARY: Bonus points; absent when the tracker doesn't say, and before Quai kept them. */
+  bonusPoints: Schema.optionalKey(Schema.Finite)
 }).annotate({ identifier: "RatioReading" })
 export type RatioReading = typeof RatioReading.Type
 
@@ -42,6 +44,12 @@ export const TrackerRatio = Schema.Struct({
   downloadedBytes: Schema.optionalKey(Schema.Finite),
   /** GLOSSARY: Freeleech, at the last reading; absent when the tracker doesn't say. */
   freeleech: Schema.optionalKey(Schema.Boolean),
+  /** GLOSSARY: Bonus points, at the last reading, when the tracker gives them. */
+  bonusPoints: Schema.optionalKey(Schema.Finite),
+  /** What its seeds earn an hour, as the tracker says it (V3X); absent when it doesn't. */
+  bonusPointsPerHour: Schema.optionalKey(Schema.Finite),
+  /** How many torrents the account seeds, at the last reading, when the tracker counts them. */
+  seeding: Schema.optionalKey(Schema.Finite),
   /** Epoch milliseconds of the last reading. */
   readAt: Schema.optionalKey(Schema.Finite),
   /** The last read failed: the ratio, if any, is older. */

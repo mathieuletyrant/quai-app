@@ -4366,6 +4366,15 @@
           "freeleech": {
             "type": "boolean"
           },
+          "bonusPoints": {
+            "type": "number"
+          },
+          "bonusPointsPerHour": {
+            "type": "number"
+          },
+          "seeding": {
+            "type": "number"
+          },
           "readAt": {
             "type": "number"
           },
@@ -4402,6 +4411,9 @@
             "type": "number"
           },
           "ratio": {
+            "type": "number"
+          },
+          "bonusPoints": {
             "type": "number"
           }
         },
