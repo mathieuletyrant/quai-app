@@ -3,7 +3,7 @@ import SwiftUI
 
 /// How a chart of readings draws its curve, with round values on its left axis ("840", "820"): a
 /// disk's free space in GB, or in TB from a terabyte free, with room under the curve for the marks'
-/// lane; a tracker's ratio as it is, never under 0.
+/// lane; a tracker's ratio as it is, never under 0; a count (a tracker's bonus points) in whole units.
 struct ChartScale: Equatable {
     /// Bytes per unit: 1e9 (GB) or 1e12 (TB), decimal like the rest of the app; 1 for a ratio.
     let divisor: Double
@@ -35,6 +35,11 @@ struct ChartScale: Equatable {
     /// A tracker's ratio: no marks, so no lane.
     init(ratios: [Double]) {
         self.init(values: ratios, divisor: 1, unit: "", fractionDigits: 2, minimumPadding: 0.05, lane: 0)
+    }
+
+    /// A count, a tracker's bonus points: whole values, no marks' lane, never under 0.
+    init(counts: [Double]) {
+        self.init(values: counts, divisor: 1, unit: "", fractionDigits: 0, minimumPadding: 1, lane: 0)
     }
 
     private init(values: [Double], divisor: Double, unit: String, fractionDigits: Int, minimumPadding: Double, lane: Double) {
@@ -73,13 +78,13 @@ struct ChartScale: Equatable {
         return values
     }
 
-    /// "840" in GB; "1.4" in TB; "2.25" for a ratio.
+    /// "840" in GB; "1.4" in TB; "2.25" for a ratio; "18,000" for a count.
     func label(_ value: Double) -> String {
         value.formatted(.number.precision(.fractionLength(0...fractionDigits)))
     }
 }
 
-/// One reading on a chart: a disk's free bytes, or a tracker's ratio, at its date.
+/// One reading on a chart: a disk's free bytes, or a tracker's ratio or bonus points, at its date.
 struct ChartPoint: Equatable {
     let date: Date
     let value: Double
@@ -139,7 +144,7 @@ struct DateAxis: Equatable {
 
 /// Readings over the period: a disk's free space, with its marks as ticks in a lane under the
 /// curve, the selected one joined to the curve by a dashed line in its service's color; a
-/// tracker's ratio. Pressed then dragged, a cursor follows the curve and says the value then;
+/// tracker's ratio, or its bonus points with a round where some were spent. Pressed then dragged, a cursor follows the curve and says the value then;
 /// a tap picks a mark.
 struct ReadingsChart: View {
     let points: [ChartPoint]
@@ -151,6 +156,8 @@ struct ReadingsChart: View {
     /// A tracker's Low ratio threshold, or a disk's disk low one: a dashed line across the chart; the
     /// scale's values include it.
     var threshold: Double?
+    /// Where a tracker's bonus points dropped (GLOSSARY: Bonus points): a hollow round on the curve.
+    var spends: [ChartPoint] = []
     var marks: [DiskMark] = []
     /// The mark to show.
     var selected: String?
@@ -189,6 +196,15 @@ struct ReadingsChart: View {
                 RuleMark(y: .value("Threshold", scale.value(threshold)))
                     .foregroundStyle(Palette.toFix)
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+            }
+            ForEach(spends, id: \.date) { spend in
+                PointMark(x: .value("Time", spend.date), y: .value("Value", scale.value(spend.value)))
+                    .symbol {
+                        Circle()
+                            .strokeBorder(Palette.primaryText, lineWidth: 2)
+                            .background(Circle().fill(Palette.tile))
+                            .frame(width: 10, height: 10)
+                    }
             }
             ForEach(marks) { mark in
                 RuleMark(

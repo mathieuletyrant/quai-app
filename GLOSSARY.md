@@ -329,7 +329,10 @@ _Avoid_: ratio history (history is the *arr's)
 site (upload credit, freeleech): V3X's bonus points, a UNIT3D site's seed bonus, C411's zen. Earned
 every hour for each torrent seeded, whether or not anyone downloads it. Read with the ratio when the
 tracker gives them, with what they earn an hour when it says (V3X) and how many torrents it counts
-seeded.
+seeded. Over a period, *earned* is the sum of their rises from one reading to the next, *spent* the
+sum of their drops of a point or more (under one is the tracker's rounding): a spend doesn't hide
+what was earned. On the Trackers screen, a tracker that gives them has two tabs, Ratio and Bonus
+points, each with its figure and its change, the one picked drawing the chart.
 _Avoid_: BON, seed bonus, zen, points alone (a tracker's XP and levels are points too)
 
 **Release day**. The day a title comes out: an episode airing, a movie out digitally or on disc (a
