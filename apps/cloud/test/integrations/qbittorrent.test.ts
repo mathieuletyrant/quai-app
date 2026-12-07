@@ -3,9 +3,12 @@ import { defaultAlertSettings } from "@quai/api"
 import type { Activity } from "@quai/domain/flows/Engine.ts"
 import type { WatchContext } from "@quai/domain/integrations/Integration.ts"
 import {
+  makeConnectionState,
   qbittorrent,
+  qbittorrentConnection,
   removedDetail,
   removedDownloads,
+  speeds,
   Torrents,
   torrentsWatchId
 } from "@quai/domain/integrations/qbittorrent.ts"
@@ -113,4 +116,90 @@ describe("qBittorrent", () => {
       // An answer qBittorrent couldn't give removes nothing.
       expect(yield* watcher.read({ watch: watch!, status: 403, body: "Forbidden" }, ctx(running))).toEqual([])
     }))
+})
+
+/** Each state as `up`, or `since:<what it says>` while it isn't connectable. */
+const said = (
+  states: ReadonlyArray<
+    { readonly raised: ReadonlyArray<{ readonly detail?: string | undefined; readonly measure?: unknown }> }
+  >
+) =>
+  states.map((state) => {
+    const raised = state.raised[0]
+    if (raised === undefined) return "up"
+    return `${(raised.measure as { readonly since: number }).since}:${raised.detail}`
+  })
+
+const firewalledDetail = "Firewalled: peers can't reach it, so it hardly seeds. Check the port forwarded to it."
+
+describe("qBittorrent's connection (Not connectable)", () => {
+  const alertCtx = (alerts = defaultAlertSettings, services: WatchContext["services"] = ["qbittorrent"]) => ({
+    ...ctx([]),
+    alerts,
+    services
+  })
+
+  it.effect("one watch of its transfer info every minute, while the home watches Not connectable and reaches it", () =>
+    Effect.gen(function*() {
+      const watcher = (yield* qbittorrentConnection).alertWatcher!
+      expect(watcher.watches(alertCtx())).toEqual([
+        { id: "qbittorrent:connection", service: "qbittorrent", path: "/api/v2/transfer/info", everySeconds: 60 }
+      ])
+      expect(
+        watcher.watches(alertCtx({ ...defaultAlertSettings, notConnectable: { enabled: false, afterMinutes: 15 } }))
+      )
+        .toEqual([])
+      expect(watcher.watches(alertCtx(defaultAlertSettings, ["radarr"]))).toEqual([])
+    }))
+
+  it("connectable on the first answer (one left from before a restart ends); not connectable since the first answer that isn't", () => {
+    const state = makeConnectionState()
+    expect(said(state.observe("connected", 0))).toEqual(["up"])
+    expect(said(state.observe("firewalled", 1000))).toEqual([`1000:${firewalledDetail}`])
+    // The streak keeps its start; what it says follows qBittorrent.
+    expect(said(state.observe("disconnected", 61_000))).toEqual([
+      "1000:Disconnected: it reaches no peer, so it neither downloads nor seeds."
+    ])
+    expect(said(state.going())).toEqual(["1000:Disconnected: it reaches no peer, so it neither downloads nor seeds."])
+    expect(state.observe("firewalled", 62_000)[0]?.raised.map((alert) => [alert.title, alert.over])).toEqual([[
+      "qBittorrent isn't connectable",
+      "qBittorrent is connectable again"
+    ]])
+    expect(said(state.observe("connected", 120_000))).toEqual(["up"])
+    expect(state.going()).toEqual([])
+    // An answer without a status (it never left one out) says nothing.
+    expect(state.observe(undefined, 130_000)).toEqual([])
+  })
+
+  it.effect("reads qBittorrent's answer; one it couldn't give, or can't be read, says nothing; the heartbeat says again what goes on", () =>
+    Effect.gen(function*() {
+      const watcher = (yield* qbittorrentConnection).alertWatcher!
+      const [watch] = watcher.watches(alertCtx())
+      yield* TestClock.adjust("1 minute")
+      const read = (status: number, body: unknown) =>
+        watcher.read({ watch: watch!, status, body: JSON.stringify(body) }, alertCtx())
+      expect(yield* watcher.tick!(alertCtx())).toEqual([])
+      expect(said(yield* read(200, fixture("qbittorrent/transfer-info-firewalled.json")))).toEqual([
+        `60000:${firewalledDetail}`
+      ])
+      expect(yield* read(403, "Forbidden")).toEqual([])
+      expect(yield* read(200, { unexpected: true })).toEqual([])
+      yield* TestClock.adjust("15 minutes")
+      expect(said(yield* watcher.tick!(alertCtx()))).toEqual([`60000:${firewalledDetail}`])
+      expect(said(yield* read(200, fixture("qbittorrent/transfer-info.json")))).toEqual(["up"])
+      expect(yield* watcher.tick!(alertCtx())).toEqual([])
+    }))
+
+  it("the Services tile says it before the speeds while it isn't connectable", () => {
+    expect(speeds({ dl_info_speed: 12_400_000, up_info_speed: 1_100_000, connection_status: "connected" })).toBe(
+      "↓ 12.4 MB/s · ↑ 1.1 MB/s"
+    )
+    expect(speeds({ dl_info_speed: 8_200_000, up_info_speed: 3000, connection_status: "firewalled" })).toBe(
+      "Firewalled · ↓ 8.2 MB/s · ↑ 3 KB/s"
+    )
+    expect(speeds({ dl_info_speed: 0, up_info_speed: 0, connection_status: "disconnected" })).toBe(
+      "Disconnected · ↓ 0 KB/s · ↑ 0 KB/s"
+    )
+    expect(speeds({ dl_info_speed: 0, up_info_speed: 0 })).toBe("↓ 0 KB/s · ↑ 0 KB/s")
+  })
 })

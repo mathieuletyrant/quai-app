@@ -1,5 +1,4 @@
 import {
-  alertKinds,
   CurrentDevice,
   InvalidPairingCode,
   type JournalNote,
@@ -10,7 +9,7 @@ import {
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { Alerts } from "../alerts/Alerts.ts"
-import { olderAppSettings } from "../alerts/Decision.ts"
+import { notifiedByPerIphoneSettings, olderAppSettings } from "../alerts/Decision.ts"
 import { ActionRunner } from "../flows/ActionRunner.ts"
 import { Activities } from "../flows/Activities.ts"
 import { FlowStore } from "../flows/FlowStore.ts"
@@ -111,7 +110,7 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
           const notifiedAlerts = chosen.notifiedAlerts ??
             (older === undefined
               ? notifiedAlertKinds(yield* devices.preferences(device.id))
-              : alertKinds.filter((kind) => older[kind].enabled))
+              : notifiedByPerIphoneSettings(older))
           return yield* devices.setPreferences(device.id, { ...chosen, notifiedAlerts })
         }))
       .handle("action", ({ payload }) =>

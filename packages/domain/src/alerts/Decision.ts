@@ -1,15 +1,23 @@
-import { type AlertKind, type AlertSettings, diskBackAbovePoints } from "@quai/api"
+import {
+  type AlertKind,
+  alertKinds,
+  type AlertSettings,
+  diskBackAbovePoints,
+  type PerIphoneAlertSettings
+} from "@quai/api"
 import { Schema } from "effect"
 
 /**
  * What the home's threshold is compared with, as a reading found it: since when a service fails,
- * how much of a media disk is free, at which level an *arr reports a problem. Absent: the condition
+ * how much of a media disk is free, at which level an *arr reports a problem, since when qBittorrent
+ * isn't connectable. Absent: the condition
  * is an alert as soon as it is raised.
  */
 export const Measure = Schema.Union([
   Schema.TaggedStruct("FailingSince", { since: Schema.Number }),
   Schema.TaggedStruct("FreePercent", { percent: Schema.Number }),
-  Schema.TaggedStruct("Level", { level: Schema.Literals(["warning", "error"]) })
+  Schema.TaggedStruct("Level", { level: Schema.Literals(["warning", "error"]) }),
+  Schema.TaggedStruct("NotConnectableSince", { since: Schema.Number })
 ])
 export type Measure = typeof Measure.Type
 
@@ -32,6 +40,8 @@ const reaches = (measure: Measure, settings: AlertSettings, wasOn: boolean, now:
       return measure.percent < settings.diskLow.belowPercent + (wasOn ? diskBackAbovePoints : 0)
     case "Level":
       return levelRank[measure.level] >= levelRank[settings.arrHealth.level]
+    case "NotConnectableSince":
+      return now - measure.since >= settings.notConnectable.afterMinutes * 60_000
   }
 }
 
@@ -79,5 +89,13 @@ export const decideAlerts = (
 export const olderAppSettings = (home: AlertSettings, notified: ReadonlyArray<AlertKind>): AlertSettings => ({
   serviceDown: { ...home.serviceDown, enabled: notified.includes("serviceDown") },
   diskLow: { ...home.diskLow, enabled: notified.includes("diskLow") },
-  arrHealth: { ...home.arrHealth, enabled: notified.includes("arrHealth") }
+  arrHealth: { ...home.arrHealth, enabled: notified.includes("arrHealth") },
+  notConnectable: { ...home.notConnectable, enabled: notified.includes("notConnectable") }
 })
+
+/**
+ * The kinds an iPhone is notified of, from the settings the app of 3.8 kept on it: each kind it had
+ * on, and those added since, which it had no switch for.
+ */
+export const notifiedByPerIphoneSettings = (settings: PerIphoneAlertSettings): ReadonlyArray<AlertKind> =>
+  alertKinds.filter((kind) => settings[kind]?.enabled ?? true)

@@ -1,4 +1,5 @@
 import { Clock, Effect, Schema } from "effect"
+import { type AlertState, alertState } from "../alerts/Alerts.ts"
 import type { Activity } from "../flows/Engine.ts"
 import type { FlowEvent } from "../flows/Events.ts"
 import type { Read } from "../home/HomeReads.ts"
@@ -44,7 +45,9 @@ export const finishedTorrentsRead: Read<ReadonlyArray<FinishedTorrent>> = {
 const Transfer = Schema.Struct({
   /** Bytes per second. */
   dl_info_speed: Schema.Number,
-  up_info_speed: Schema.Number
+  up_info_speed: Schema.Number,
+  /** `connected`; `firewalled`: peers can't reach it; `disconnected`: it reaches no one. */
+  connection_status: Schema.optional(Schema.String)
 })
 export type Transfer = typeof Transfer.Type
 
@@ -60,8 +63,15 @@ export const speed = (bytesPerSecond: number) => {
   return `${Math.round(bytesPerSecond / 1e3)} KB/s`
 }
 
-/** "↓ 12.4 MB/s · ↑ 1.1 MB/s" */
-export const speeds = (transfer: Transfer) => `↓ ${speed(transfer.dl_info_speed)} · ↑ ${speed(transfer.up_info_speed)}`
+/** What qBittorrent says of its connection when it isn't connectable, in the app's words. */
+const notConnectableWords: Record<string, string> = { firewalled: "Firewalled", disconnected: "Disconnected" }
+
+/** "↓ 12.4 MB/s · ↑ 1.1 MB/s"; "Firewalled · ↓ 12.4 MB/s · ↑ 3 KB/s" while peers can't reach it. */
+export const speeds = (transfer: Transfer) => {
+  const status = notConnectableWords[transfer.connection_status ?? "connected"]
+  const figures = `↓ ${speed(transfer.dl_info_speed)} · ↑ ${speed(transfer.up_info_speed)}`
+  return status === undefined ? figures : `${status} · ${figures}`
+}
 
 /** qBittorrent's "unknown" ETA (100 days). */
 const infiniteEta = 8_640_000
@@ -137,3 +147,76 @@ export const qbittorrent: Integration = {
   },
   actions: {}
 }
+
+// The Not connectable alert: qBittorrent firewalled or disconnected.
+
+export const connectionWatchId = "qbittorrent:connection"
+
+/** What the alert says, by what qBittorrent answered. */
+const notConnectableDetail: Record<string, string> = {
+  firewalled: "Firewalled: peers can't reach it, so it hardly seeds. Check the port forwarded to it.",
+  disconnected: "Disconnected: it reaches no peer, so it neither downloads nor seeds."
+}
+
+const notConnectable = (since: number, status: string): AlertState =>
+  alertState("notConnectable", "qbittorrent", [{
+    what: "notConnectable",
+    title: "qBittorrent isn't connectable",
+    detail: notConnectableDetail[status] ?? `qBittorrent says it is ${status}.`,
+    over: "qBittorrent is connectable again",
+    measure: { _tag: "NotConnectableSince", since }
+  }])
+
+const connectable = alertState("notConnectable", "qbittorrent", [])
+
+/**
+ * Turns qBittorrent's connection status into the condition: not connectable since the first
+ * answer of the streak that wasn't `connected` (said at each answer and each tick, so the home's
+ * minutes are reached as time passes), connectable again on the first `connected`, and on the
+ * first answer at all, which ends one left from before a restart. An answer without a status says
+ * nothing.
+ */
+export const makeConnectionState = () => {
+  let streak: { readonly since: number; readonly status: string } | undefined
+  return {
+    observe: (status: string | undefined, now: number): ReadonlyArray<AlertState> => {
+      if (status === undefined) return []
+      if (status === "connected") {
+        streak = undefined
+        return [connectable]
+      }
+      streak = { since: streak?.since ?? now, status }
+      return [notConnectable(streak.since, status)]
+    },
+    going: (): ReadonlyArray<AlertState> => streak === undefined ? [] : [notConnectable(streak.since, streak.status)]
+  }
+}
+
+/**
+ * qBittorrent's connection, read every minute while the home watches Not connectable: firewalled
+ * (the port forwarded to it is closed) or disconnected, it hardly seeds and the trackers' ratios stop
+ * growing. A qBittorrent that doesn't answer is Service down's, not this.
+ */
+export const qbittorrentConnection = Effect.sync((): Integration => {
+  const state = makeConnectionState()
+  return {
+    service: "qbittorrent",
+    alertWatcher: {
+      watches: (context) =>
+        context.alerts.notConnectable.enabled && context.services.includes("qbittorrent")
+          ? [{ id: connectionWatchId, service: "qbittorrent", path: transferRead.path, everySeconds: 60 }]
+          : [],
+      read: ({ status, body }) =>
+        Effect.gen(function*() {
+          if (status !== 200) return []
+          const transfer = readJson(Transfer, body)
+          if (transfer._tag === "None") {
+            return yield* Effect.as(Effect.logWarning("qBittorrent: could not read its connection"), [])
+          }
+          return state.observe(transfer.value.connection_status, yield* Clock.currentTimeMillis)
+        }),
+      tick: () => Effect.sync(state.going)
+    },
+    actions: {}
+  }
+})

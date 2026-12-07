@@ -192,7 +192,7 @@ describe("preferences", () => {
       const phone = yield* signedInTo(["devices", "flows"], token)
       // Its notifications as they stand, every kind until it chooses; and for the app of 3.8, its alert settings.
       expect(yield* phone.devices.preferences()).toEqual({
-        notifiedAlerts: ["serviceDown", "diskLow", "arrHealth"],
+        notifiedAlerts: ["serviceDown", "diskLow", "arrHealth", "notConnectable"],
         alerts: defaultAlertSettings
       })
       expect((yield* phone.flows.list()).map((flow) => flow.id)).toEqual(["download", "playback", "request", "today"])
@@ -240,7 +240,8 @@ describe("alerts: the home's settings, each iPhone's notifications", () => {
       const home = {
         serviceDown: { enabled: true, afterMinutes: 15 },
         diskLow: { enabled: false, belowPercent: 10 },
-        arrHealth: { enabled: true, level: "warning" as const }
+        arrHealth: { enabled: true, level: "warning" as const },
+        notConnectable: { enabled: false, afterMinutes: 30 }
       }
       expect(yield* mathieu.alerts.saveSettings({ payload: home })).toEqual(home)
       expect(yield* julie.alerts.settings()).toEqual(home)
@@ -254,7 +255,12 @@ describe("alerts: the home's settings, each iPhone's notifications", () => {
       const julie = yield* pairedPhone("Julie")
       yield* mathieu.devices.savePreferences({ payload: { notifiedAlerts: ["diskLow"] } })
       expect((yield* mathieu.devices.preferences()).notifiedAlerts).toEqual(["diskLow"])
-      expect((yield* julie.devices.preferences()).notifiedAlerts).toEqual(["serviceDown", "diskLow", "arrHealth"])
+      expect((yield* julie.devices.preferences()).notifiedAlerts).toEqual([
+        "serviceDown",
+        "diskLow",
+        "arrHealth",
+        "notConnectable"
+      ])
       // Saving something else keeps its choice.
       yield* mathieu.devices.savePreferences({ payload: { seerrUserId: 3 } })
       expect((yield* mathieu.devices.preferences()).notifiedAlerts).toEqual(["diskLow"])
@@ -275,11 +281,13 @@ describe("alerts: the home's settings, each iPhone's notifications", () => {
         }
       })
       const read = yield* older.devices.preferences()
-      expect(read.notifiedAlerts).toEqual(["diskLow", "arrHealth"])
+      // Not connectable came after it: it had no switch for it, so it is notified.
+      expect(read.notifiedAlerts).toEqual(["diskLow", "arrHealth", "notConnectable"])
       expect(read.alerts).toEqual({
         serviceDown: { enabled: false, afterMinutes: 5 },
         diskLow: { enabled: true, belowPercent: 10 },
-        arrHealth: { enabled: true, level: "error" }
+        arrHealth: { enabled: true, level: "error" },
+        notConnectable: { enabled: true, afterMinutes: 15 }
       })
       expect(yield* older.alerts.settings()).toEqual(defaultAlertSettings)
     }).pipe(Effect.provide(TestApp)))

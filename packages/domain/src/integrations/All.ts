@@ -6,7 +6,7 @@ import { disk } from "./disk.ts"
 import { health } from "./health.ts"
 import { Integrations } from "./Integration.ts"
 import { jellyfin } from "./jellyfin.ts"
-import { qbittorrent } from "./qbittorrent.ts"
+import { qbittorrent, qbittorrentConnection } from "./qbittorrent.ts"
 import { radarr } from "./radarr.ts"
 import { reclaimerrGone } from "./reclaimerrGone.ts"
 import { releases } from "./releases.ts"
@@ -23,6 +23,7 @@ export const IntegrationsLive = Layer.effect(
     radarr,
     sonarr,
     Effect.succeed(qbittorrent),
+    qbittorrentConnection,
     jellyfin,
     seerr,
     releases,

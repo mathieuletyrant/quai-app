@@ -59,7 +59,8 @@ extension Components.Schemas.AlertSettings: HomeWatching {
     static let standard = Self(
         serviceDown: .init(enabled: true, afterMinutes: 5),
         diskLow: .init(enabled: true, belowPercent: 10),
-        arrHealth: .init(enabled: true, level: .error)
+        arrHealth: .init(enabled: true, level: .error),
+        notConnectable: .init(enabled: true, afterMinutes: 15)
     )
 
     /// Whether the home watches this kind: off, it is no alert anywhere.
@@ -68,6 +69,7 @@ extension Components.Schemas.AlertSettings: HomeWatching {
         case .serviceDown: serviceDown.enabled
         case .diskLow: diskLow.enabled
         case .arrHealth: arrHealth.enabled
+        case .notConnectable: notConnectable.enabled
         }
     }
 
@@ -78,6 +80,7 @@ extension Components.Schemas.AlertSettings: HomeWatching {
         case .serviceDown: next.serviceDown.enabled = watched
         case .diskLow: next.diskLow.enabled = watched
         case .arrHealth: next.arrHealth.enabled = watched
+        case .notConnectable: next.notConnectable.enabled = watched
         }
         return next
     }
@@ -185,6 +188,10 @@ struct HomeAlertRows: View {
                 }
                 .pickerStyle(.menu)
                 .tint(Palette.secondaryText)
+            }
+        case .notConnectable:
+            Stepper(value: $settings.notConnectable.afterMinutes, in: 1...240) {
+                thresholdText("After \(settings.notConnectable.afterMinutes) min not connectable")
             }
         }
     }

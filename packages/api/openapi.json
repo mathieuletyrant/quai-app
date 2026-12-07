@@ -4581,12 +4581,31 @@
               "level"
             ],
             "additionalProperties": false
+          },
+          "notConnectable": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "afterMinutes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 240
+              }
+            },
+            "required": [
+              "enabled",
+              "afterMinutes"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
           "serviceDown",
           "diskLow",
-          "arrHealth"
+          "arrHealth",
+          "notConnectable"
         ],
         "additionalProperties": false
       },
@@ -4623,7 +4642,8 @@
         "enum": [
           "serviceDown",
           "diskLow",
-          "arrHealth"
+          "arrHealth",
+          "notConnectable"
         ]
       },
       "ActiveAlert": {
@@ -6833,7 +6853,7 @@
             }
           },
           "alerts": {
-            "$ref": "#/components/schemas/AlertSettings"
+            "$ref": "#/components/schemas/PerIphoneAlertSettings"
           },
           "mutedAlerts": {
             "type": "array",
@@ -6899,6 +6919,91 @@
           "stuckRemoval",
           "seedCleanup"
         ]
+      },
+      "PerIphoneAlertSettings": {
+        "type": "object",
+        "properties": {
+          "serviceDown": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "afterMinutes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 240
+              }
+            },
+            "required": [
+              "enabled",
+              "afterMinutes"
+            ],
+            "additionalProperties": false
+          },
+          "diskLow": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "belowPercent": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50
+              }
+            },
+            "required": [
+              "enabled",
+              "belowPercent"
+            ],
+            "additionalProperties": false
+          },
+          "arrHealth": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "level": {
+                "type": "string",
+                "enum": [
+                  "warning",
+                  "error"
+                ]
+              }
+            },
+            "required": [
+              "enabled",
+              "level"
+            ],
+            "additionalProperties": false
+          },
+          "notConnectable": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "afterMinutes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 240
+              }
+            },
+            "required": [
+              "enabled",
+              "afterMinutes"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "serviceDown",
+          "diskLow",
+          "arrHealth"
+        ],
+        "additionalProperties": false
       },
       "NotificationRefusedEncoded": {
         "type": "object",

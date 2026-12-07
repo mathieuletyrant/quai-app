@@ -1,0 +1,10 @@
+{
+  "connection_status": "firewalled",
+  "dht_nodes": 0,
+  "dl_info_data": 48213374211,
+  "dl_info_speed": 8200000,
+  "dl_rate_limit": 0,
+  "up_info_data": 91827364511,
+  "up_info_speed": 3000,
+  "up_rate_limit": 0
+}
