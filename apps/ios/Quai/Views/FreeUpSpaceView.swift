@@ -1,23 +1,42 @@
 import SwiftUI
 
 typealias SeedingOnlyTitle = Components.Schemas.SeedingOnlyTitle
+typealias SeedingTorrent = Components.Schemas.SeedingTorrent
+
+extension Components.Schemas.SeedingTorrent: Identifiable {
+    var id: String { hash }
+
+    /// "tracker.c411.org · ratio 0.53": where it seeds, and how far.
+    func detail(locale: Locale = .current) -> String {
+        let shown = "ratio " + ratio.formatted(.number.precision(.fractionLength(2)).locale(locale))
+        return [tracker, shown].compactMap(\.self).joined(separator: " · ")
+    }
+}
 
 extension Components.Schemas.SeedingOnlyTitle: Identifiable {
-    /// "tracker.c411.org + theoldschool.cc · ratio 3.10 · 2 torrents": where it seeds, its best ratio,
-    /// and why Quai is sure when it isn't simply out of the library.
-    func detail(locale: Locale = .current) -> String {
-        var trackers: [String] = []
-        for host in torrents.compactMap(\.tracker) where !trackers.contains(host) { trackers.append(host) }
-        var parts: [String] = []
-        if !trackers.isEmpty { parts.append(trackers.joined(separator: " + ")) }
-        parts.append("ratio " + (torrents.map(\.ratio).max() ?? 0).formatted(.number.precision(.fractionLength(2)).locale(locale)))
-        if torrents.count > 1 { parts.append("\(torrents.count) torrents") }
+    /// Why Quai is sure, when it isn't simply out of the library.
+    var whyText: String? {
         switch why {
-        case .unlinked: parts.append("Cleanuparr found it unlinked")
-        case .noFile: parts.append("in the library without a file")
-        case .notInLibrary: break
+        case .unlinked: "Cleanuparr found it unlinked"
+        case .noFile: "in the library without a file"
+        case .notInLibrary: nil
         }
-        return parts.joined(separator: " · ")
+    }
+
+    /// One torrent: where it seeds, its ratio, and why. Several: how many hold the same files, each
+    /// then shown on its own line (`SeedingTorrent.detail`), so none goes unseen.
+    func detail(locale: Locale = .current) -> String {
+        let head = torrents.count == 1 ? torrents[0].detail(locale: locale) : "\(torrents.count) torrents holding the same files"
+        return [head, whyText].compactMap(\.self).joined(separator: " · ")
+    }
+}
+
+extension [SeedingOnlyTitle] {
+    /// The names of every torrent that goes with these titles, one a line; past `limit`, how many more.
+    func goingNames(limit: Int = 8) -> String {
+        let names = flatMap { $0.torrents.map(\.name) }
+        let shown = names.prefix(limit).joined(separator: "\n")
+        return names.count > limit ? shown + "\nand \(names.count - limit) more" : shown
     }
 }
 
@@ -168,7 +187,7 @@ struct FreeUpSpaceSheet: View {
             Button("Remove", role: .destructive) { remove() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("They leave qBittorrent with their files: \(Format.bytes(chosenBytes)) back.")
+            Text("They leave qBittorrent with their files: \(Format.bytes(chosenBytes)) back.\n\n\(chosen.goingNames())")
         }
     }
 
@@ -218,6 +237,21 @@ private struct SeedingOnlyRow: View {
                     .font(QuaiFont.caption)
                     .foregroundStyle(Palette.secondaryText)
                     .lineLimit(2)
+                if item.torrents.count > 1 {
+                    ForEach(item.torrents) { torrent in
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(torrent.name)
+                                .font(QuaiFont.caption)
+                                .foregroundStyle(Palette.primaryText)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Text(torrent.detail())
+                                .font(QuaiFont.caption)
+                                .foregroundStyle(Palette.tertiaryText)
+                        }
+                        .padding(.top, 4)
+                    }
+                }
             }
         }
         .padding(.horizontal, 14)

@@ -10,7 +10,7 @@ struct FreeUpSpaceTests {
         try JSONDecoder().decode(Components.Schemas.SeedingOnly.self, from: Data(json.utf8))
     }
 
-    @Test func aTitleSaysItsTrackersOnceItsBestRatioAndWhyWhenNotSimplyGone() throws {
+    @Test func aTitleSaysWhereEachOfItsTorrentsSeedsAndWhyWhenNotSimplyGone() throws {
         let seeding = try list(#"""
         {"items":[
           {"id":"a","title":"About Time (2013)","sizeBytes":5249489599,"why":"notInLibrary","torrents":[
@@ -24,10 +24,26 @@ struct FreeUpSpaceTests {
           {"id":"e","title":"Runner (2026)","sizeBytes":1,"why":"noFile","torrents":[{"hash":"e","name":"Runner","ratio":2}]}
         ],"sizeBytes":26449489600,"unavailable":[]}
         """#)
-        #expect(seeding.items[0].detail(locale: english) == "tracker.c411.org · ratio 0.53 · 2 torrents")
-        #expect(seeding.items[1].detail(locale: english) == "theoldschool.cc · ratio 1.65 · 2 torrents · Cleanuparr found it unlinked")
+        #expect(seeding.items[0].detail(locale: english) == "2 torrents holding the same files")
+        #expect(seeding.items[0].torrents.map { $0.detail(locale: english) } == ["tracker.c411.org · ratio 0.53", "ratio 0.00"])
+        #expect(seeding.items[1].detail(locale: english) == "2 torrents holding the same files · Cleanuparr found it unlinked")
         #expect(seeding.items[2].detail(locale: english) == "ratio 2.00 · in the library without a file")
         #expect(seeding.note == nil)
+    }
+
+    @Test func theConfirmationNamesEveryTorrentThatGoes() throws {
+        let seeding = try list(#"""
+        {"items":[
+          {"id":"a","title":"Love Hard (2021)","sizeBytes":1,"why":"notInLibrary","torrents":[
+            {"hash":"a","name":"Love Hard.mkv","ratio":0},
+            {"hash":"b","name":"Love.Hard.2021.MULTI.1080p.mkv","ratio":1}
+          ]},
+          {"id":"c","title":"Up (2009)","sizeBytes":1,"why":"notInLibrary","torrents":[{"hash":"c","name":"Up (2009)","ratio":1}]}
+        ],"sizeBytes":2,"unavailable":[]}
+        """#)
+        #expect(seeding.items.goingNames() == "Love Hard.mkv\nLove.Hard.2021.MULTI.1080p.mkv\nUp (2009)")
+        #expect(seeding.items.goingNames(limit: 1) == "Love Hard.mkv\nand 2 more")
+        #expect([SeedingOnlyTitle]().goingNames() == "")
     }
 
     @Test func aMissingServiceIsSaidWhyNothingOrLessIsListed() throws {
