@@ -20,12 +20,15 @@ export const DiskReading = Schema.Struct({
 }).annotate({ identifier: "DiskReading" })
 export type DiskReading = typeof DiskReading.Type
 
-/** A disk mark's kind: a title's files imported (*arrived*), or something Upcoming showed as going, done (*gone*). */
+/**
+ * A disk mark's kind: a title's files imported (*arrived*), or something Upcoming showed as going,
+ * done, or a title Free up space removed (*gone*).
+ */
 export const DiskMarkKind = Schema.Literals(["arrived", "gone"]).annotate({ identifier: "DiskMarkKind" })
 export type DiskMarkKind = typeof DiskMarkKind.Type
 
 /** The services a disk mark comes from. */
-export const DiskMarkService = Service.pick(["radarr", "sonarr", "reclaimerr", "cleanuparr"]).annotate({
+export const DiskMarkService = Service.pick(["radarr", "sonarr", "reclaimerr", "cleanuparr", "qbittorrent"]).annotate({
   identifier: "DiskMarkService"
 })
 export type DiskMarkService = typeof DiskMarkService.Type
@@ -59,7 +62,10 @@ export const StorageDisk = Schema.Struct({
   low: Schema.Boolean,
   /** The disk low alert's threshold, in free bytes; absent while the home doesn't watch disk low. */
   lowBelowBytes: Schema.optionalKey(Schema.Finite),
-  /** Oldest first: hourly on 7 and 30 days, one a day (its last) beyond. */
+  /**
+   * Oldest first: hourly on 7 and 30 days, one a day (its last) beyond. A disk read now ends with
+   * now: `freeBytes` above, so the chart's last point is never an hour behind.
+   */
   readings: Schema.Array(DiskReading),
   /** The period's marks, newest first. */
   marks: Schema.Array(DiskMark),

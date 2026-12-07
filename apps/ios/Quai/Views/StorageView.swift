@@ -165,11 +165,17 @@ struct StorageView: View {
                 .presentationDragIndicator(.visible)
             }
         }
-        .sheet(isPresented: $freesUpSpace) {
+        // What was removed shows at once: the disks' free space now, and its marks.
+        .sheet(isPresented: $freesUpSpace, onDismiss: reloadDisks) {
             FreeUpSpaceSheet()
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
+    }
+
+    /// The disks again, over the period shown: after Free up space, their free space and marks.
+    private func reloadDisks() {
+        Task { await connection.loadStorage(period) }
     }
 
     /// The disk's marks of the period, newest first, then all of them.

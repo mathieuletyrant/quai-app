@@ -118,6 +118,12 @@ describe("the demo home", () => {
       expect([requests.items.length > 0, requests.status]).toEqual([true, "ok"])
       const storage = yield* api.storage.storage({ query: {} })
       expect([storage.disks.length, storage.unavailable]).toEqual([1, []])
+      // The screenshot's Free up space: a movie with a cross-seed under another name, and one alone.
+      const seedingOnly = yield* api.storage.seedingOnly()
+      expect(seedingOnly.items.map((item) => [item.title, item.torrents.length])).toEqual([
+        ["Agent 327 Operation Barbershop (2017)", 1],
+        ["Cosmos Laundromat (2015)", 2]
+      ])
       // Prowlarr's failing indexer, and its Test again, which passes.
       const prowlarr = (yield* api.alerts.active()).items.filter((alert) => alert.source === "prowlarr")
       expect(prowlarr.map((alert) => [alert.title, alert.detail, alert.actions])).toEqual([[

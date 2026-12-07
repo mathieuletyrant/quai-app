@@ -29,6 +29,20 @@ export const isLow = (disk: MediaDisk, alerts: Pick<AlertSettings, "diskLow">) =
   return threshold !== undefined && disk.freeBytes < threshold
 }
 
+/**
+ * A disk read now ends its readings with now: the readings are hourly, and a change within the hour
+ * (Free up space, a deletion) shows on the chart as it does in the free space above it.
+ */
+export const endingNow = (
+  readings: ReadonlyArray<StorageDisk["readings"][number]>,
+  disk: Pick<DiskNow, "freeBytes" | "current">,
+  now: number
+): StorageDisk["readings"] => {
+  if (!disk.current) return [...readings]
+  const last = readings.at(-1)
+  return last !== undefined && last.at >= now ? [...readings] : [...readings, { at: now, freeBytes: disk.freeBytes }]
+}
+
 /** One disk over the period: its readings at the period's resolution, its marks newest first. */
 export const storageDisk = (
   disk: MediaDisk,
@@ -103,7 +117,7 @@ export class Storage extends Context.Service<Storage, {
           const shown = yield* Effect.forEach(disks, (disk) =>
             Effect.map(kept.readings(disk.id, from), (readings) =>
               storageDisk(disk, {
-                readings: resolution(readings, period, timeZone),
+                readings: resolution(endingNow(readings, disk, now), period, timeZone),
                 marks,
                 from,
                 low: disk.current && isLow(disk, settings),

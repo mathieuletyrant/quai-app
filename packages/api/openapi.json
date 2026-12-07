@@ -6776,7 +6776,8 @@
           "radarr",
           "sonarr",
           "reclaimerr",
-          "cleanuparr"
+          "cleanuparr",
+          "qbittorrent"
         ]
       },
       "DiskMarkKind": {

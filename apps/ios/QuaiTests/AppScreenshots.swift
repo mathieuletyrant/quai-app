@@ -141,9 +141,40 @@ struct AppScreenshots {
             NavigationStack { StorageView() }.tint(.quaiAccent).preferredColorScheme(.dark),
             connection
         )
-        try await Self.until("the disks over 30 days") { connection.storage != nil }
+        // The Free up space row too, and Free up space's mark on the chart.
+        try await Self.until("the disks over 30 days, and what only seeds") {
+            connection.storage != nil && connection.seedingOnly != nil
+        }
         try await Self.settle()
         Self.screenshot(window, "01-home-storage")
+
+        // Its sheet: a movie with a cross-seed under another name, folded, and one alone.
+        let sheet = try Self.show(
+            FreeUpSpaceSheet().tint(.quaiAccent).preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.settle()
+        Self.screenshot(sheet, "01-home-storage-free-up-space")
+
+        // The cross-seed's title ticked and unfolded: each torrent, where it seeds.
+        let crossSeeded = try #require(
+            connection.seedingOnly?.items.first { $0.torrents.count > 1 },
+            "No title with a cross-seed in the preview's Free up space"
+        )
+        let unfolded = try Self.show(
+            ScrollView {
+                GroupedSection {
+                    SeedingOnlyRow(item: crossSeeded, picked: true, unfolded: true) {}
+                }
+                .padding()
+            }
+            .background(Palette.background)
+            .tint(.quaiAccent)
+            .preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.settle()
+        Self.screenshot(unfolded, "01-home-storage-free-up-space-unfolded")
     }
 
     /// Trackers from the Home's trackers tile: the preview's month of ratios, one tracker not read.

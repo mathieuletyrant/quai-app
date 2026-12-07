@@ -151,12 +151,12 @@ export const arrivedMark = (arrival: Arrival, day: string, known: StoredMark | u
   }
 }
 
-/** Something gone, as its mark. */
+/** Something gone, as its mark: Upcoming's, done, or a title Free up space removed (qBittorrent). */
 export interface Departure {
-  readonly service: "reclaimerr" | "cleanuparr"
+  readonly service: "reclaimerr" | "cleanuparr" | "qbittorrent"
   readonly at: number
   readonly title: string
-  /** "Deleted", "Seed cleanup". */
+  /** "Deleted", "Seed cleanup", "Free up space". */
   readonly detail: string
   /** Space surely back. */
   readonly bytes?: number
@@ -214,7 +214,7 @@ export class DiskReadings extends Context.Service<DiskReadings, {
   readonly record: (disks: ReadonlyArray<MediaDisk>) => Effect.Effect<void>
   /** A title's files imported. */
   readonly arrived: (arrival: Arrival) => Effect.Effect<void>
-  /** Something Upcoming showed as going, done. */
+  /** Something gone, as its mark: Upcoming's, done, or a title Free up space removed. */
   readonly gone: (departure: Departure) => Effect.Effect<void>
   /** Every disk ever read. */
   readonly disks: Effect.Effect<ReadonlyArray<StoredDisk>, HomeOffline>
