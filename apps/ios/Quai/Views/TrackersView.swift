@@ -106,15 +106,18 @@ extension Components.Schemas.TrackerRatio {
         bonusPointsSteps.reduce(0) { $0 + max(0, $1.after.value - $1.before.value) }
     }
 
-    /// What was spent over the period (upload credit, freeleech): the sum of its drops.
-    var bonusPointsSpent: Double {
-        bonusPointsSteps.reduce(0) { $0 + max(0, $1.before.value - $1.after.value) }
+    /// Its drops of a point or more: spends. Under a point is the tracker's rounding, not a spend.
+    private var bonusPointsSpendSteps: [(before: ChartPoint, after: ChartPoint)] {
+        bonusPointsSteps.filter { $0.before.value - $0.after.value >= 1 }
     }
 
-    /// Where its bonus points dropped by a point or more: a spend, marked on their chart.
-    var bonusPointsSpends: [ChartPoint] {
-        bonusPointsSteps.filter { $0.before.value - $0.after.value >= 1 }.map(\.after)
+    /// What was spent over the period (upload credit, freeleech): the sum of its spends, those its chart marks.
+    var bonusPointsSpent: Double {
+        bonusPointsSpendSteps.reduce(0) { $0 + $1.before.value - $1.after.value }
     }
+
+    /// Where its bonus points were spent: a hollow round on their chart.
+    var bonusPointsSpends: [ChartPoint] { bonusPointsSpendSteps.map(\.after) }
 
     /// Under the Bonus points tab's figure: "+16,800 this month", "Nothing earned this week"; nil under
     /// two readings that have them.

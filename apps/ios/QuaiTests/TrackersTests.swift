@@ -168,9 +168,10 @@ struct TrackersTests {
         let spent = try tracker(bonusPoints: [300, 47])
         #expect(spent.bonusPointsChange(over: .month, locale: english) == "Nothing earned this month")
         #expect(spent.seedNote(over: .month, locale: english) == "−253 spent this month")
-        // Under a point is a tracker's rounding, not a spend.
-        let rounding = try tracker(bonusPoints: [18_240.4, 18_240])
+        // Under a point is a tracker's rounding, not a spend: neither said nor marked, even summed to one.
+        let rounding = try tracker(bonusPoints: [18_240.4, 18_240, 18_240.6, 18_240])
         #expect(rounding.bonusPointsSpends.isEmpty)
+        #expect(rounding.bonusPointsSpent == 0)
         #expect(rounding.seedNote(over: .month) == nil)
         // No bonus points: no tabs, its seeds alone.
         let none = try tracker(ratios: [2, 3], extra: #""seeding":9,"#)
