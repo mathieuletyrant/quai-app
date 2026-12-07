@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.20.0](https://github.com/mathieuletyrant/quai-app/compare/v3.19.0...v3.20.0) (2026-12-07)
+
+
+### ✨ Features
+
+* Free up space marks the disk, folds each title's torrents, and Storage reads again ([#274](https://github.com/mathieuletyrant/quai-app/issues/274)) ([cd9c6f0](https://github.com/mathieuletyrant/quai-app/commit/cd9c6f0580ed07f35c3ee5ea4b8e67590ad0684f))
+
 ## [3.19.0](https://github.com/mathieuletyrant/quai-app/compare/v3.18.0...v3.19.0) (2026-12-07)
 
 
