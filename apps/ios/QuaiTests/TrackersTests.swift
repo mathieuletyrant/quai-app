@@ -129,19 +129,70 @@ struct TrackersTests {
         #expect(try tracker(ratios: []).transfer == nil)
     }
 
-    @Test func theBonusPointsTheirGainOverThePeriodPerHourAndSeedsWhatTheTrackerGives() throws {
-        let readings = #"[{"at":0,"ratio":2,"bonusPoints":1440},{"at":3600000,"ratio":2},{"at":7200000,"ratio":2.1,"bonusPoints":18240.4}]"#
-        let all = try tracker(
-            #"{"tracker":"v3x","name":"V3X","bonusPoints":18240.4,"bonusPointsPerHour":58,"seeding":64,"readings":\#(readings)}"#
-        )
-        #expect(all.seedNote(over: .month, locale: english) == "18,240 bonus points · +16,800 this month · 58 an hour · seeding 64")
-        // One reading with them: no gain to say.
-        let once = try tracker(ratios: [2], extra: #""bonusPoints":4315.38,"seeding":13,"#)
-        #expect(once.seedNote(over: .week, locale: english) == "4,315 bonus points · seeding 13")
-        // Points spent: no gain said.
-        let spent = try tracker(#"{"tracker":"c411","name":"C411","bonusPoints":47,"readings":[{"at":0,"ratio":2,"bonusPoints":300},{"at":1,"ratio":2,"bonusPoints":47}]}"#)
-        #expect(spent.seedNote(over: .month, locale: english) == "47 bonus points")
+    /// A tracker at these bonus points, an hour apart, at a ratio of 2.
+    private func tracker(bonusPoints: [Double?], extra: String = "") throws -> TrackerRatio {
+        let readings = bonusPoints.enumerated().map { reading in
+            let points = reading.element.map { #","bonusPoints":\#($0)"# } ?? ""
+            return #"{"at":\#(Double(reading.offset) * 3_600_000),"ratio":2\#(points)}"#
+        }
+        let last = bonusPoints.last.flatMap(\.self).map { #""bonusPoints":\#($0),"# } ?? ""
+        return try tracker(#"{"tracker":"c411","name":"C411",\#(last)\#(extra)"readings":[\#(readings.joined(separator: ","))]}"#)
+    }
+
+    /// Earned is the sum of the rises, spent the sum of the drops: a spend doesn't hide what was earned.
+    @Test func theBonusPointsEarnedAndSpentOverThePeriod() throws {
+        let spender = try tracker(bonusPoints: [6440, 16_000, 11_000, 18_240.4], extra: #""bonusPointsPerHour":58,"seeding":64,"#)
+        #expect(spender.hasBonusPoints)
+        #expect(spender.bonusPointsEarned.rounded() == 16_800)
+        #expect(spender.bonusPointsSpent == 5000)
+        #expect(spender.bonusPointsChange(over: .month, locale: english) == "+16,800 this month")
+        #expect(spender.seedNote(over: .month, locale: english) == "−5,000 spent this month · 58 an hour · seeding 64")
+        // The spend is marked where the curve dropped.
+        #expect(spender.bonusPointsSpends == [ChartPoint(date: Date(timeIntervalSince1970: 7200), value: 11_000)])
+        // A reading without them (before Quai kept them) is skipped, not read as 0.
+        let gap = try tracker(bonusPoints: [1440, nil, 18_240])
+        #expect(gap.bonusPointsCurve.map(\.value) == [1440, 18_240])
+        #expect(gap.bonusPointsSpends.isEmpty)
+        #expect(gap.bonusPointsChange(over: .week, locale: english) == "+16,800 this week")
+        #expect(gap.seedNote(over: .week, locale: english) == nil)
+    }
+
+    @Test func theBonusPointsEdgesOneReadingOnlySpentNoneAtAll() throws {
+        // One reading with them: their figure, no change to say.
+        let once = try tracker(bonusPoints: [4315.38], extra: #""seeding":13,"#)
+        #expect(once.hasBonusPoints)
+        #expect(once.bonusPointsChange(over: .week) == nil)
+        #expect(once.seedNote(over: .week, locale: english) == "seeding 13")
+        #expect(once.bonusPointsSpends.isEmpty)
+        // Only spent: nothing earned, the spend said under the chart.
+        let spent = try tracker(bonusPoints: [300, 47])
+        #expect(spent.bonusPointsChange(over: .month, locale: english) == "Nothing earned this month")
+        #expect(spent.seedNote(over: .month, locale: english) == "−253 spent this month")
+        // Under a point is a tracker's rounding, not a spend.
+        let rounding = try tracker(bonusPoints: [18_240.4, 18_240])
+        #expect(rounding.bonusPointsSpends.isEmpty)
+        #expect(rounding.seedNote(over: .month) == nil)
+        // No bonus points: no tabs, its seeds alone.
+        let none = try tracker(ratios: [2, 3], extra: #""seeding":9,"#)
+        #expect(!none.hasBonusPoints)
+        #expect(none.bonusPointsCurve.isEmpty)
+        #expect(none.bonusPointsChange(over: .month) == nil)
+        #expect(none.seedNote(over: .month, locale: english) == "seeding 9")
         #expect(try tracker(ratios: [2, 3]).seedNote(over: .month) == nil)
+    }
+
+    /// The bonus points' chart: whole values, never under 0, room around the curve.
+    @Test func theBonusPointsChartCountsInWholeValues() {
+        let scale = ChartScale(counts: [6440, 18_240])
+        #expect(scale.curveFloor < 6440)
+        #expect(scale.ceiling > 18_240)
+        #expect(scale.floor == scale.curveFloor)
+        #expect(scale.unit.isEmpty)
+        #expect(scale.label(18_000) == 18_000.formatted(.number.precision(.fractionLength(0))))
+        #expect(!scale.ticks.isEmpty)
+        #expect(ChartScale(counts: [1, 2]).curveFloor == 0)
+        let flat = ChartScale(counts: [500, 500])
+        #expect(flat.ceiling > flat.curveFloor)
     }
 
     /// The ratio is drawn by the disks' chart: its scale, without the marks' lane, never under 0.

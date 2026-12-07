@@ -86,21 +86,50 @@ extension Components.Schemas.TrackerRatio {
     /// Its ratio over the period, as its chart draws it.
     var points: [ChartPoint] { readings.map { ChartPoint(date: $0.date, value: $0.ratio) } }
 
-    /// Its bonus points (GLOSSARY) gained over the period: the last reading's less the period's first
-    /// that has them, "+16,800"; nil under two such readings, or when they didn't grow.
-    func bonusPointsGained(locale: Locale = .current) -> String? {
-        let counted = readings.compactMap(\.bonusPoints)
-        guard counted.count > 1, let first = counted.first, let last = counted.last else { return nil }
-        let gained = (last - first).rounded()
-        return gained > 0 ? "+\(Format.count(gained, locale: locale))" : nil
+    /// The tracker gives its bonus points (GLOSSARY): its card has the Ratio and Bonus points tabs.
+    var hasBonusPoints: Bool { bonusPoints != nil }
+
+    /// Its bonus points over the period, as their chart draws them: the readings that have them.
+    var bonusPointsCurve: [ChartPoint] {
+        readings.compactMap { reading in reading.bonusPoints.map { ChartPoint(date: reading.date, value: $0) } }
     }
 
-    /// "18,240 bonus points · +16,800 this month · 58 an hour · seeding 64": what the tracker gives of
-    /// them (GLOSSARY: Bonus points); nil when it gives neither its bonus points nor its seeds.
+    /// Each pair of its readings that have bonus points, one after the other: a rise is earned, a drop spent.
+    private var bonusPointsSteps: [(before: ChartPoint, after: ChartPoint)] {
+        let curve = bonusPointsCurve
+        return zip(curve, curve.dropFirst()).map { (before: $0, after: $1) }
+    }
+
+    /// What it earned over the period: the sum of its rises. Beyond 30 days a reading is its day's
+    /// last, so what a day spent comes off what it earned that day.
+    var bonusPointsEarned: Double {
+        bonusPointsSteps.reduce(0) { $0 + max(0, $1.after.value - $1.before.value) }
+    }
+
+    /// What was spent over the period (upload credit, freeleech): the sum of its drops.
+    var bonusPointsSpent: Double {
+        bonusPointsSteps.reduce(0) { $0 + max(0, $1.before.value - $1.after.value) }
+    }
+
+    /// Where its bonus points dropped by a point or more: a spend, marked on their chart.
+    var bonusPointsSpends: [ChartPoint] {
+        bonusPointsSteps.filter { $0.before.value - $0.after.value >= 1 }.map(\.after)
+    }
+
+    /// Under the Bonus points tab's figure: "+16,800 this month", "Nothing earned this week"; nil under
+    /// two readings that have them.
+    func bonusPointsChange(over period: StoragePeriod, locale: Locale = .current) -> String? {
+        guard bonusPointsCurve.count > 1 else { return nil }
+        let earned = bonusPointsEarned.rounded()
+        return earned > 0 ? "+\(Format.count(earned, locale: locale)) \(period.span)" : "Nothing earned \(period.span)"
+    }
+
+    /// "−5,000 spent this month · 58 an hour · seeding 64": what the tracker gives of them, under its
+    /// bonus points' chart (or seeding alone under its ratio's, when it gives no bonus points); nil when none.
     func seedNote(over period: StoragePeriod, locale: Locale = .current) -> String? {
+        let spent = bonusPointsSpent.rounded()
         let parts = [
-            bonusPoints.map { "\(Format.count($0, locale: locale)) bonus points" },
-            bonusPoints == nil ? nil : bonusPointsGained(locale: locale).map { "\($0) \(period.span)" },
+            spent > 0 ? "−\(Format.count(spent, locale: locale)) spent \(period.span)" : nil,
             bonusPointsPerHour.map { "\(Format.count($0, locale: locale)) an hour" },
             seeding.map { "seeding \(Format.count($0, locale: locale))" },
         ].compactMap(\.self)
@@ -351,15 +380,26 @@ struct TrackersView: View {
     }
 }
 
-/// One tracker: its ratio now and its change over the period, why it wasn't read, its chart with
-/// its Low ratio threshold, whether it is disabled (Enable), its upload and download, its bonus
-/// points and seeds.
+/// Which curve a tracker's card draws: its ratio, or its bonus points (GLOSSARY) when the tracker gives them.
+enum TrackerCurve {
+    case ratio
+    case bonusPoints
+}
+
+/// One tracker: its ratio now and its change over the period (beside its bonus points, each in a tab
+/// that picks the chart, when the tracker gives them), why it wasn't read, its chart (the ratio's with
+/// its Low ratio threshold, or the bonus points' with their spends), whether it is disabled (Enable),
+/// its upload and download, what it spent, earns an hour and seeds.
 struct TrackerCard: View {
     let tracker: TrackerRatio
     let period: StoragePeriod
     @Environment(Connection.self) private var connection
     @State private var enabling = false
     @State private var failure: String?
+    @State private var curve = TrackerCurve.ratio
+
+    /// The bonus points' chart, while its tab is picked and the tracker gives them.
+    private var showsBonusPoints: Bool { curve == .bonusPoints && tracker.hasBonusPoints }
 
     private var tint: Color { tracker.notRead == nil ? Palette.trackers : Palette.toFix }
     /// The curve: grey while it is disabled.
@@ -383,18 +423,7 @@ struct TrackerCard: View {
                     Badge(text: "FREELEECH", fill: Palette.accent.opacity(0.16), color: Palette.accent)
                 }
             }
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(tracker.ratio.map { Format.ratio($0) } ?? "–")
-                    .font(QuaiFont.value)
-                    .monospacedDigit()
-                    .foregroundStyle(tracker.ratio == nil ? Palette.tertiaryText : Palette.primaryText)
-                if let change = tracker.change(over: period) {
-                    Text(change.text)
-                        .font(QuaiFont.subheadline)
-                        .monospacedDigit()
-                        .foregroundStyle(change.isUp ? Palette.accent : Palette.secondaryText)
-                }
-            }
+            figures
             if let notRead = tracker.notRead {
                 VStack(alignment: .leading, spacing: 2) {
                     Label("Ratio not read: \(notRead.reason)", systemImage: "exclamationmark.triangle.fill")
@@ -405,24 +434,7 @@ struct TrackerCard: View {
                         .foregroundStyle(Palette.secondaryText)
                 }
             }
-            if tracker.readings.count > 1 {
-                ReadingsChart(
-                    points: tracker.points,
-                    // The threshold in the range, so its line shows.
-                    scale: ChartScale(ratios: tracker.readings.map(\.ratio) + [tracker.threshold].compactMap(\.self)),
-                    period: period,
-                    tint: curveTint,
-                    readout: { Format.ratio($0) },
-                    threshold: tracker.threshold
-                )
-                .frame(height: 150)
-                .accessibilityLabel("\(tracker.name): ratio over time")
-                .accessibilityValue(tracker.ratio.map { "\(Format.ratio($0)) now" } ?? "Not read")
-            } else {
-                Text("A reading every hour.")
-                    .font(QuaiFont.caption)
-                    .foregroundStyle(Palette.tertiaryText)
-            }
+            chart
             if let note = tracker.disabledNote() {
                 Text(note)
                     .font(QuaiFont.caption)
@@ -434,12 +446,13 @@ struct TrackerCard: View {
                 .buttonStyle(FixButtonStyle(prominent: false))
                 .disabled(enabling)
             }
-            if let transfer = tracker.transfer {
+            if !showsBonusPoints, let transfer = tracker.transfer {
                 Text(transfer)
                     .font(QuaiFont.caption.monospacedDigit())
                     .foregroundStyle(Palette.secondaryText)
             }
-            if let seedNote = tracker.seedNote(over: period) {
+            // With bonus points, under their chart; without, the seeds alone, under the ratio's.
+            if showsBonusPoints || !tracker.hasBonusPoints, let seedNote = tracker.seedNote(over: period) {
                 Label(seedNote, systemImage: "star.circle")
                     .font(QuaiFont.caption.monospacedDigit())
                     .foregroundStyle(Palette.secondaryText)
@@ -457,6 +470,84 @@ struct TrackerCard: View {
         }
     }
 
+    /// Its ratio and its change; beside its bonus points, each in a tab that picks the chart, when the tracker gives them.
+    @ViewBuilder private var figures: some View {
+        if let bonusPoints = tracker.bonusPoints {
+            HStack(spacing: 8) {
+                let change = tracker.change(over: period)
+                CurveTab(
+                    title: "Ratio",
+                    value: tracker.ratio.map { Format.ratio($0) } ?? "–",
+                    change: change?.text,
+                    changeColor: change?.isUp == true ? Palette.accent : Palette.secondaryText,
+                    tint: Palette.accent,
+                    isSelected: !showsBonusPoints
+                ) { curve = .ratio }
+                CurveTab(
+                    title: "Bonus points",
+                    value: Format.count(bonusPoints),
+                    change: tracker.bonusPointsChange(over: period),
+                    changeColor: tracker.bonusPointsEarned.rounded() > 0 ? Palette.trackers : Palette.secondaryText,
+                    tint: Palette.trackers,
+                    isSelected: showsBonusPoints
+                ) { curve = .bonusPoints }
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(tracker.ratio.map { Format.ratio($0) } ?? "–")
+                    .font(QuaiFont.value)
+                    .monospacedDigit()
+                    .foregroundStyle(tracker.ratio == nil ? Palette.tertiaryText : Palette.primaryText)
+                if let change = tracker.change(over: period) {
+                    Text(change.text)
+                        .font(QuaiFont.subheadline)
+                        .monospacedDigit()
+                        .foregroundStyle(change.isUp ? Palette.accent : Palette.secondaryText)
+                }
+            }
+        }
+    }
+
+    /// Its ratio's chart with its Low ratio threshold, or its bonus points' with their spends.
+    @ViewBuilder private var chart: some View {
+        if showsBonusPoints {
+            if tracker.bonusPointsCurve.count > 1 {
+                ReadingsChart(
+                    points: tracker.bonusPointsCurve,
+                    scale: ChartScale(counts: tracker.bonusPointsCurve.map(\.value)),
+                    period: period,
+                    tint: tracker.isDisabled ? Palette.secondaryText : Palette.trackers,
+                    readout: { Format.count($0) },
+                    spends: tracker.bonusPointsSpends
+                )
+                .frame(height: 150)
+                .accessibilityLabel("\(tracker.name): bonus points over time")
+                .accessibilityValue("\(Format.count(tracker.bonusPoints ?? 0)) now")
+            } else {
+                Text("A reading every hour.")
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.tertiaryText)
+            }
+        } else if tracker.readings.count > 1 {
+            ReadingsChart(
+                points: tracker.points,
+                // The threshold in the range, so its line shows.
+                scale: ChartScale(ratios: tracker.readings.map(\.ratio) + [tracker.threshold].compactMap(\.self)),
+                period: period,
+                tint: curveTint,
+                readout: { Format.ratio($0) },
+                threshold: tracker.threshold
+            )
+            .frame(height: 150)
+            .accessibilityLabel("\(tracker.name): ratio over time")
+            .accessibilityValue(tracker.ratio.map { "\(Format.ratio($0)) now" } ?? "Not read")
+        } else {
+            Text("A reading every hour.")
+                .font(QuaiFont.caption)
+                .foregroundStyle(Palette.tertiaryText)
+        }
+    }
+
     /// Enables its indexer in Prowlarr again, then reads the trackers again.
     private func enable() {
         enabling = true
@@ -464,5 +555,52 @@ struct TrackerCard: View {
             do { try await connection.enableIndexer(of: tracker, period: period) } catch { failure = error.message(replacing: failure) }
             enabling = false
         }
+    }
+}
+
+/// One of a tracker card's two tabs, Ratio or Bonus points: its figure now and its change over the
+/// period, always in sight; tapped, the card's chart draws it. Picked: raised, ringed in its color.
+private struct CurveTab: View {
+    let title: String
+    let value: String
+    let change: String?
+    let changeColor: Color
+    let tint: Color
+    let isSelected: Bool
+    let select: () -> Void
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 14, style: .continuous) }
+
+    var body: some View {
+        Button(action: select) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title.uppercased())
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Palette.secondaryText)
+                    .lineLimit(1)
+                Text(value)
+                    .font(.system(size: 26, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.primaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                if let change {
+                    Text(change)
+                        .font(.system(size: 13, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(changeColor)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(isSelected ? Palette.raised : Color.clear, in: shape)
+            .overlay(shape.strokeBorder(isSelected ? tint : Color.white.opacity(0.1), lineWidth: isSelected ? 2 : 1))
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
