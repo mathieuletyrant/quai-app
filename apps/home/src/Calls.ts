@@ -33,6 +33,11 @@ export const boundedBody = (response: HttpClientResponse.HttpClientResponse) => 
 /** Quai Home waits this long for a service, unless the call says otherwise. */
 export const defaultCallTimeoutMs = 10_000
 
+/** A body of text fields only: what a form carries. */
+const isForm = (body: unknown): body is Readonly<Record<string, string>> =>
+  typeof body === "object" && body !== null && !Array.isArray(body) &&
+  Object.values(body).every((value) => typeof value === "string")
+
 const failed = (reason: string): CallAnswer => ({ _tag: "Failed", reason })
 
 /**
@@ -81,7 +86,11 @@ export class Calls extends Context.Service<Calls, {
           : call.method === "PUT"
           ? HttpClientRequest.put(call.path)
           : HttpClientRequest.post(call.path)
-        return call.body === undefined ? request : HttpClientRequest.bodyJsonUnsafe(request, call.body)
+        if (call.body === undefined) return request
+        // qBittorrent reads a POST's parameters from a form only, never JSON nor the query.
+        return call.service === "qbittorrent" && isForm(call.body)
+          ? HttpClientRequest.bodyUrlParams(request, call.body)
+          : HttpClientRequest.bodyJsonUnsafe(request, call.body)
       }
 
       /** A call's answer, or why there's none: a too-large body is a `Failed`; what didn't answer fails. */

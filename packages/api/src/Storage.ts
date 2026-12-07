@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
+import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
 import { LibraryService } from "./Library.ts"
 import { Service } from "./Service.ts"
@@ -77,6 +77,80 @@ export const Storage = Schema.Struct({
 }).annotate({ identifier: "Storage" })
 export type Storage = typeof Storage.Type
 
+/**
+ * Why Quai is sure a title's torrents only seed (GLOSSARY: seeding only): Cleanuparr found no
+ * hardlink to them (`unlinked`), Radarr or Sonarr lists the title without a file (`noFile`), or no
+ * title in Radarr or Sonarr is named in the release (`notInLibrary`).
+ */
+export const SeedingOnlyReason = Schema.Literals(["unlinked", "noFile", "notInLibrary"]).annotate({
+  identifier: "SeedingOnlyReason"
+})
+export type SeedingOnlyReason = typeof SeedingOnlyReason.Type
+
+/** One torrent of a seeding-only title. */
+export const SeedingTorrent = Schema.Struct({
+  hash: Schema.String,
+  /** As qBittorrent names it: the release. */
+  name: Schema.String,
+  category: Schema.optionalKey(Schema.String),
+  ratio: Schema.Finite,
+  /** The host of the tracker it seeds to ("c411.org"); absent while no tracker works for it. */
+  tracker: Schema.optionalKey(Schema.String)
+}).annotate({ identifier: "SeedingTorrent" })
+export type SeedingTorrent = typeof SeedingTorrent.Type
+
+/** A title no longer in the library whose torrents (one, and its cross-seeds) still hold its files. */
+export const SeedingOnlyTitle = Schema.Struct({
+  /** Stable while its torrents last: what Remove names. */
+  id: Schema.String,
+  /** From the release's name: "About Time (2013)", "Severance · Season 1". */
+  title: Schema.String,
+  /** Its files' bytes: what comes back once its torrents go, with their files. */
+  sizeBytes: Schema.Finite,
+  why: SeedingOnlyReason,
+  /** Holding the same files: the torrent and its cross-seeds. */
+  torrents: Schema.Array(SeedingTorrent)
+}).annotate({ identifier: "SeedingOnlyTitle" })
+export type SeedingOnlyTitle = typeof SeedingOnlyTitle.Type
+
+/** The services Free up space reads. */
+export const SeedingOnlyService = Service.pick(["qbittorrent", "radarr", "sonarr", "cleanuparr"]).annotate({
+  identifier: "SeedingOnlyService"
+})
+export type SeedingOnlyService = typeof SeedingOnlyService.Type
+
+/** Free up space's list: the seeding-only titles, largest first. */
+export const SeedingOnly = Schema.Struct({
+  items: Schema.Array(SeedingOnlyTitle),
+  /** Every item's size: what comes back if all go. */
+  sizeBytes: Schema.Finite,
+  /**
+   * Services Quai Home reaches that couldn't be read this time. qBittorrent, Radarr or Sonarr
+   * missing, nothing is listed: Quai can't be sure.
+   */
+  unavailable: Schema.Array(SeedingOnlyService)
+}).annotate({ identifier: "SeedingOnly" })
+export type SeedingOnly = typeof SeedingOnly.Type
+
+export const RemoveSeedingOnly = Schema.Struct({
+  /** Items of the list (`SeedingOnlyTitle.id`): each goes whole, its torrents and their files. */
+  ids: Schema.Array(Schema.String).check(Schema.isMinLength(1))
+}).annotate({ identifier: "RemoveSeedingOnly" })
+export type RemoveSeedingOnly = typeof RemoveSeedingOnly.Type
+
+/** What Remove took out of qBittorrent. */
+export const SpaceFreed = Schema.Struct({
+  torrents: Schema.Int,
+  /** The space back. */
+  sizeBytes: Schema.Finite
+}).annotate({ identifier: "SpaceFreed" })
+export type SpaceFreed = typeof SpaceFreed.Type
+
+/** qBittorrent didn't take the torrents out, or wasn't reached: the message says why. */
+export class FreeUpSpaceFailed extends Schema.TaggedError<FreeUpSpaceFailed>()("FreeUpSpaceFailed", {
+  message: Schema.String
+}, { httpApiStatus: 502 }) {}
+
 /** The media disks' free space over time and what happened to it, for the app's Storage screen. */
 export class StorageGroup extends HttpApiGroup.make("storage")
   .add(
@@ -85,6 +159,18 @@ export class StorageGroup extends HttpApiGroup.make("storage")
       success: Storage
     })
       .annotate(OpenApi.Identifier, "getStorage")
+      .middleware(DeviceAuth),
+    // Free up space: the titles whose torrents only seed, and taking them out of qBittorrent.
+    HttpApiEndpoint.get("seedingOnly", "/storage/seeding-only", { success: SeedingOnly })
+      .annotate(OpenApi.Identifier, "getSeedingOnly")
+      .middleware(DeviceAuth),
+    HttpApiEndpoint.post("removeSeedingOnly", "/storage/seeding-only/remove", {
+      payload: RemoveSeedingOnly,
+      success: SpaceFreed,
+      // Not found: an id no longer listed (its torrents went, or its title came back).
+      error: [FreeUpSpaceFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "removeSeedingOnly")
       .middleware(DeviceAuth)
   )
   .middleware(HomeRequired)

@@ -93,6 +93,7 @@ struct StorageView: View {
     @State private var selectedDisk: String?
     @State private var selectedMark: String?
     @State private var showsAllMarks = false
+    @State private var freesUpSpace = false
 
     private var storage: Components.Schemas.Storage? { connection.storage }
     private var disks: [StorageDisk] { storage?.disks ?? [] }
@@ -136,15 +137,23 @@ struct StorageView: View {
                     select(shown, mark: picked)
                 }
             }
+            // While anything only seeds, whatever the free space: a tool for when room is wanted.
+            if let seedingOnly = connection.seedingOnly, !seedingOnly.items.isEmpty {
+                FreeUpSpaceRow(list: seedingOnly) { freesUpSpace = true }
+            }
             if let disk {
                 marks(of: disk)
             }
         }
+        .task { await connection.loadSeedingOnly() }
         .task(id: period) {
             await connection.loadStorage(period)
             if let selectedMark, disk?.marks.contains(where: { $0.id == selectedMark }) != true { self.selectedMark = nil }
         }
-        .refreshable { await connection.loadStorage(period) }
+        .refreshable {
+            await connection.loadStorage(period)
+            await connection.loadSeedingOnly()
+        }
         .sheet(isPresented: $showsAllMarks) {
             if let disk {
                 AllMarksView(disk: disk) { picked in
@@ -155,6 +164,11 @@ struct StorageView: View {
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
             }
+        }
+        .sheet(isPresented: $freesUpSpace) {
+            FreeUpSpaceSheet()
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
         }
     }
 

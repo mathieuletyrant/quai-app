@@ -781,6 +781,162 @@
         }
       }
     },
+    "/api/storage/seeding-only": {
+      "get": {
+        "tags": [
+          "storage"
+        ],
+        "operationId": "getSeedingOnly",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SeedingOnly",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeedingOnly"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/storage/seeding-only/remove": {
+      "post": {
+        "tags": [
+          "storage"
+        ],
+        "operationId": "removeSeedingOnly",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SpaceFreed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpaceFreed"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "FreeUpSpaceFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreeUpSpaceFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveSeedingOnly"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/api/fixes": {
       "get": {
         "tags": [
@@ -6335,6 +6491,159 @@
           "delete",
           "disable",
           "enable"
+        ]
+      },
+      "FreeUpSpaceFailedEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": {
+            "type": "string",
+            "enum": [
+              "FreeUpSpaceFailed"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "_tag",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "SpaceFreed": {
+        "type": "object",
+        "properties": {
+          "torrents": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "sizeBytes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "torrents",
+          "sizeBytes"
+        ],
+        "additionalProperties": false
+      },
+      "RemoveSeedingOnly": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false
+      },
+      "SeedingOnly": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeedingOnlyTitle"
+            }
+          },
+          "sizeBytes": {
+            "type": "number"
+          },
+          "unavailable": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeedingOnlyService"
+            }
+          }
+        },
+        "required": [
+          "items",
+          "sizeBytes",
+          "unavailable"
+        ],
+        "additionalProperties": false
+      },
+      "SeedingOnlyService": {
+        "type": "string",
+        "enum": [
+          "qbittorrent",
+          "radarr",
+          "sonarr",
+          "cleanuparr"
+        ]
+      },
+      "SeedingOnlyTitle": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "number"
+          },
+          "why": {
+            "$ref": "#/components/schemas/SeedingOnlyReason"
+          },
+          "torrents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeedingTorrent"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "sizeBytes",
+          "why",
+          "torrents"
+        ],
+        "additionalProperties": false
+      },
+      "SeedingTorrent": {
+        "type": "object",
+        "properties": {
+          "hash": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "ratio": {
+            "type": "number"
+          },
+          "tracker": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "hash",
+          "name",
+          "ratio"
+        ],
+        "additionalProperties": false
+      },
+      "SeedingOnlyReason": {
+        "type": "string",
+        "enum": [
+          "unlinked",
+          "noFile",
+          "notInLibrary"
         ]
       },
       "Storage": {

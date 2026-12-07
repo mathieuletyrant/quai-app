@@ -128,6 +128,8 @@ export const radarr = Effect.gen(function*() {
 const LibraryMovie = Schema.Struct({
   id: Schema.Number,
   title: Schema.String,
+  /** The title in its own language ("About Time" for "Il était temps"): release names often use it. */
+  originalTitle: Schema.optional(Schema.String),
   year: Schema.optional(Schema.Number),
   tmdbId: Schema.Number,
   /** The movie's page in Radarr's web UI is `/movie/<titleSlug>`. */
@@ -140,6 +142,11 @@ const LibraryMovie = Schema.Struct({
   digitalRelease: Schema.optional(Schema.String),
   physicalRelease: Schema.optional(Schema.String),
   sizeOnDisk: Schema.optional(Schema.Number),
+  /** Its file: the name it was imported under (often the release's) and its bytes. */
+  movieFile: Schema.optional(Schema.Struct({
+    relativePath: Schema.optional(Schema.String),
+    size: Schema.optional(Schema.Number)
+  })),
   overview: Schema.optional(Schema.String),
   images: Schema.optional(Schema.Array(ArrImage))
 })

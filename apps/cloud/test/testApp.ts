@@ -28,6 +28,7 @@ import { PublicAccess } from "@quai/domain/PublicAccess.ts"
 import { Apns, type ApnsError, type ApnsRequest } from "@quai/domain/push/Apns.ts"
 import { Requests } from "@quai/domain/requests/Requests.ts"
 import { Services } from "@quai/domain/services/Services.ts"
+import { FreeUpSpace } from "@quai/domain/storage/FreeUpSpace.ts"
 import { Storage } from "@quai/domain/storage/Storage.ts"
 import { RatioReadings } from "@quai/domain/trackers/RatioReadings.ts"
 import { Upcoming } from "@quai/domain/upcoming/Upcoming.ts"
@@ -71,6 +72,7 @@ export const testAppWith = <E>(
         TestRunner.layer,
         Library.layer,
         Storage.layer,
+        FreeUpSpace.layer,
         Fixes.layer,
         Requests.layer.pipe(Layer.provide(Seerr.layer)),
         Upcoming.layer,

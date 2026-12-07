@@ -44,6 +44,9 @@ final class Connection {
     /// The media disks over the Storage screen's period, once loaded.
     private(set) var storage: Components.Schemas.Storage?
     private(set) var storageError: String?
+    /// Free up space's titles, those whose torrents only seed, once loaded.
+    private(set) var seedingOnly: Components.Schemas.SeedingOnly?
+    private(set) var seedingOnlyError: String?
     /// The trackers' ratios over the Trackers screen's period, once loaded.
     private(set) var trackers: Components.Schemas.Trackers?
     private(set) var trackersError: String?
@@ -203,6 +206,8 @@ final class Connection {
         upcomingError = nil
         storage = nil
         storageError = nil
+        seedingOnly = nil
+        seedingOnlyError = nil
         trackers = nil
         trackersError = nil
         trackersTile = nil
@@ -527,6 +532,20 @@ final class Connection {
     /// The disks over a period, without touching what the Storage screen shows (its All marks).
     func storage(_ period: StoragePeriod) async throws -> Components.Schemas.Storage {
         try await reading { try await $0.getStorage(query: .init(period: period.api)).ok.body.json }
+    }
+
+    // MARK: Free up space
+
+    /// The titles no longer in the library whose torrents only seed: Storage's row and its sheet.
+    func loadSeedingOnly() async {
+        await read(\.seedingOnly, failure: \.seedingOnlyError) { try await $0.getSeedingOnly().ok.body.json }
+    }
+
+    /// Takes the titles chosen out of qBittorrent, their files with them; then reads the list again.
+    func removeSeedingOnly(_ ids: [String]) async throws -> Components.Schemas.SpaceFreed {
+        let freed = try await requiredClient().removeSeedingOnly(body: .json(.init(ids: ids))).ok.body.json
+        await loadSeedingOnly()
+        return freed
     }
 
     // MARK: Trackers

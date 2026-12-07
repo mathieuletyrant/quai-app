@@ -415,7 +415,7 @@ struct FixButtonLabel: ViewModifier {
 }
 
 /// A sheet's title row, with its close button.
-private struct SheetHeader: View {
+struct SheetHeader: View {
     let title: String
     let subtitle: String
     @Environment(\.dismiss) private var dismiss
