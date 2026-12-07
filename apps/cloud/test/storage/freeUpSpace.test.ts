@@ -2,10 +2,12 @@ import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
+import { maxGrabLookbackMs } from "@quai/domain/upcoming/Upcoming.ts"
 import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
+import { readFileSync } from "node:fs"
 import { type FakeHomeOptions, makeFakeHome, recordedHome, type Recording } from "../fakeHome.ts"
 import { TestApp } from "../testApp.ts"
 
@@ -23,6 +25,10 @@ const routes: Readonly<Record<string, Recording>> = {
   "sonarr GET /api/v3/series/lookup": "sonarr/series-lookup.json",
   "qbittorrent POST /api/v2/torrents/delete": { status: 200, body: "" }
 }
+const torrentsInfo = JSON.parse(
+  readFileSync(new URL("../fixtures/qbittorrent/torrents-seeding-only.json", import.meta.url), "utf8")
+) as ReadonlyArray<Record<string, unknown>>
+
 const services = ["radarr", "sonarr", "qbittorrent", "cleanuparr"] as const
 
 const aboutTime = "98837c62eaa560c180fe34bd96c4af93cfc0c623"
@@ -69,6 +75,22 @@ describe("GET /api/storage/seeding-only", () => {
       // Up's folder is within 1% of its .mkv: its files, read once, say it holds that file.
       expect(home.calls.filter((call) => call.path.startsWith("/api/v2/torrents/files")).map((call) => call.path))
         .toEqual([`/api/v2/torrents/files?hash=${upFolder}`])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the grabs read as far back as Quai looks: a torrent re-added to qBittorrent is newer there than its grab", () =>
+    Effect.gen(function*() {
+      // Moved from another client a week ago, grabbed by Radarr months before.
+      const readded = [{ ...torrentsInfo[0], added_on: now / 1000 - 7 * 86400 }]
+      const { api, home } = yield* phoneOn({
+        answer: recordedHome(routes, { "qbittorrent GET /api/v2/torrents/info": { json: readded } })
+      })
+      yield* api.seedingOnly({ query: {} })
+      const since = encodeURIComponent(new Date(now - maxGrabLookbackMs).toISOString())
+      expect(home.calls.filter((call) => call.path.startsWith("/api/v3/history/since")).map((call) => call.path))
+        .toEqual([
+          `/api/v3/history/since?date=${since}&eventType=grabbed`,
+          `/api/v3/history/since?date=${since}&eventType=grabbed`
+        ])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("posters, for an app that asks: each title looked up by name, a movie's of its year", () =>

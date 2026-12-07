@@ -143,6 +143,14 @@ describe("seeding only", () => {
       series: [show(9, "The Office (US)")],
       torrents: [torrent("a", "The.Office.S01.1080p.WEB")]
     }))).toEqual([])
+    // Releases drop a title's apostrophes: "Don't" is "Dont", "L'Odyssée" is "L.Odyssee" or "LOdyssee".
+    const glhf = movie(30, "Good Luck, Have Fun, Don't Die")
+    const supply = "Good.Luck.Have.Fun.Dont.Die.2026.READNFO.MULTi.1080p.WEB.H264-SUPPLY"
+    expect(seedingOnly(input({ movies: [glhf], torrents: [torrent("a", supply)] }))).toEqual([])
+    const odyssey = movie(31, "L'Odyssée")
+    for (const name of ["L.Odyssee.2026.MULTi.1080p.WEB", "LOdyssee.2026.MULTi.1080p.WEB"]) {
+      expect(seedingOnly(input({ movies: [odyssey], torrents: [torrent("a", name)] }))).toEqual([])
+    }
     const imported = movie(20, "Il était temps", { movieFile: { relativePath: aboutTime, size: 1 } })
     expect(seedingOnly(input({ movies: [imported], torrents: [torrent("a", aboutTime)] }))).toEqual([])
     const sameSize = movie(20, "Il était temps", { movieFile: { relativePath: "Il.etait.temps.mkv", size: 5e9 } })

@@ -18,7 +18,7 @@ import { sonarrGrabsRead, sonarrSeriesRead } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
 import { filesToRead } from "../upcoming/SpaceBack.ts"
 import { grabsByHash, libraryHolds, releasesOf } from "../upcoming/SpaceInputs.ts"
-import { grabsSince } from "../upcoming/Upcoming.ts"
+import { maxGrabLookbackMs } from "../upcoming/Upcoming.ts"
 import { DiskReadings } from "./DiskReadings.ts"
 import { posterLookup, seedingOnly } from "./SeedingOnly.ts"
 
@@ -109,8 +109,10 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
           })
           if (Option.isNone(client.values.torrents)) return nothing(ofSeedingOnly(client.unavailable))
           const torrents = client.values.torrents.value
-          // The grabs as far back as the oldest torrent: a title deleted took its grabs with it.
-          const since = grabsSince(torrents.flatMap((torrent) => torrent.added_on ?? []), now)
+          // As far back as Quai looks, not from the oldest torrent: one re-added to qBittorrent (moved from
+          // another client, injected again by cross-seed) is newer there than its grab, and a grab missed
+          // would list a title the library still holds.
+          const since = now - maxGrabLookbackMs
           const library = yield* reads.all({
             movies: radarrMoviesRead,
             series: sonarrSeriesRead,

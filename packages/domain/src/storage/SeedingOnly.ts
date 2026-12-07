@@ -73,12 +73,15 @@ const namingWords = (title: string): ReadonlyArray<string> => {
   return telling.length > 0 ? telling : tokens
 }
 
-/** The library's titles, each as the words a release may name it by. */
+/** Apostrophes, typed or typographic: a release spells "Don't" "Dont", "L'Odyssée" "L.Odyssee" or "LOdyssee". */
+const apostrophes = /['\u2019\u02bc]/g
+
+/** The library's titles, each as the words a release may name it by: its apostrophes split or dropped. */
 const libraryNames = (input: Pick<SeedingOnlyInput, "movies" | "series">) =>
   [
     ...(input.movies ?? []).flatMap((movie) => [movie.title, movie.originalTitle ?? ""]),
     ...(input.series ?? []).map((show) => show.title)
-  ].map(namingWords).filter((words) => words.length > 0)
+  ].flatMap((title) => [title, title.replace(apostrophes, "")]).map(namingWords).filter((words) => words.length > 0)
 
 /** The movie files' names (as releases) and sizes: a torrent holding one is the library's. */
 const movieFiles = (movies: ReadonlyArray<RadarrMovie>) => {
