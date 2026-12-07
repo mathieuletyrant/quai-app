@@ -171,6 +171,35 @@ describe("qBittorrent's connection (Not connectable)", () => {
     expect(state.observe(undefined, 130_000)).toEqual([])
   })
 
+  it("qBittorrent no longer answering ends the streak silently: marked, then over at the next tick", () => {
+    const state = makeConnectionState()
+    expect(state.notAnswering()).toEqual([])
+    state.observe("firewalled", 1000)
+    const [silenced] = state.notAnswering()
+    expect(silenced?.raised.map((alert) => [alert.silentOver, alert.over])).toEqual([[
+      true,
+      "qBittorrent no longer answers: its connection isn't read"
+    ]])
+    expect(said(state.going())).toEqual(["up"])
+    expect(state.going()).toEqual([])
+    // Back, still firewalled: a new streak from then.
+    expect(said(state.observe("firewalled", 90_000))).toEqual([`90000:${firewalledDetail}`])
+  })
+
+  it.effect("a 5xx or a failed read is qBittorrent not answering", () =>
+    Effect.gen(function*() {
+      const watcher = (yield* qbittorrentConnection).alertWatcher!
+      const [watch] = watcher.watches(alertCtx())
+      const firewalled = JSON.stringify(fixture("qbittorrent/transfer-info-firewalled.json"))
+      yield* watcher.read({ watch: watch!, status: 200, body: firewalled }, alertCtx())
+      const [silenced] = yield* watcher.read({ watch: watch!, status: 502, body: "Bad Gateway" }, alertCtx())
+      expect(silenced?.raised[0]?.silentOver).toBe(true)
+      expect(said(yield* watcher.tick!(alertCtx()))).toEqual(["up"])
+      yield* watcher.read({ watch: watch!, status: 200, body: firewalled }, alertCtx())
+      const [failed] = yield* watcher.failed!(watch!, "unreachable", alertCtx())
+      expect(failed?.raised[0]?.silentOver).toBe(true)
+    }))
+
   it.effect("reads qBittorrent's answer; one it couldn't give, or can't be read, says nothing; the heartbeat says again what goes on", () =>
     Effect.gen(function*() {
       const watcher = (yield* qbittorrentConnection).alertWatcher!
@@ -182,6 +211,7 @@ describe("qBittorrent's connection (Not connectable)", () => {
       expect(said(yield* read(200, fixture("qbittorrent/transfer-info-firewalled.json")))).toEqual([
         `60000:${firewalledDetail}`
       ])
+      // A refusal while it logs in again, or an answer it can't read, says nothing.
       expect(yield* read(403, "Forbidden")).toEqual([])
       expect(yield* read(200, { unexpected: true })).toEqual([])
       yield* TestClock.adjust("15 minutes")

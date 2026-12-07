@@ -371,11 +371,12 @@ their thresholds, the same on every iPhone. Each iPhone only chooses which kinds
 iPhone · Notify me when); an alert not notified still shows on its Home.
 _Avoid_: incident, warning
 
-**Not connectable** (`notConnectable`). qBittorrent saying it is *firewalled* (the port forwarded to
-it is closed: peers can't reach it) or *disconnected*, for the home's minutes (15 by default): it
-hardly seeds, so the trackers' ratios and bonus points stop growing. Read every minute from its
-transfer info, which the Services tile also shows (Firewalled before the speeds). A qBittorrent that
-doesn't answer is *service down*, not this.
+**Not connectable** (`notConnectable`). The download client (qBittorrent, for now the only one)
+answering Quai but out of reach of the other peers, for the home's minutes (15 by default): it
+hardly seeds, so the trackers' ratios and bonus points stop growing. Each client says it its own
+way, read by its integration: qBittorrent's transfer info, every minute, *firewalled* (the port
+forwarded to it is closed) or *disconnected*, which the Services tile also shows before the speeds.
+A client that doesn't answer is *service down*, not this: the alert then ends without a word.
 _Avoid_: firewalled alone (that is what qBittorrent says), unreachable, port closed
 
 **Indexer alert** (`indexerAlerts`, `packages/domain/src/integrations/indexerAlert.ts`). An *arr health

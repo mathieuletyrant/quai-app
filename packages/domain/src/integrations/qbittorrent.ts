@@ -3,6 +3,7 @@ import { type AlertState, alertState } from "../alerts/Alerts.ts"
 import type { Activity } from "../flows/Engine.ts"
 import type { FlowEvent } from "../flows/Events.ts"
 import type { Read } from "../home/HomeReads.ts"
+import { probes } from "./health.ts"
 import { type Integration, readJson, runningWhere, type WatchContext } from "./Integration.ts"
 
 const Torrent = Schema.Struct({
@@ -152,35 +153,44 @@ export const qbittorrent: Integration = {
 
 export const connectionWatchId = "qbittorrent:connection"
 
+const service = "qbittorrent"
+
 /** What the alert says, by what qBittorrent answered. */
 const notConnectableDetail: Record<string, string> = {
   firewalled: "Firewalled: peers can't reach it, so it hardly seeds. Check the port forwarded to it.",
   disconnected: "Disconnected: it reaches no peer, so it neither downloads nor seeds."
 }
 
-const notConnectable = (since: number, status: string): AlertState =>
-  alertState("notConnectable", "qbittorrent", [{
+/** `silenced`: ending next without a notification, qBittorrent no longer answering (Service down's). */
+const notConnectable = (since: number, status: string, silenced = false): AlertState =>
+  alertState("notConnectable", service, [{
     what: "notConnectable",
-    title: "qBittorrent isn't connectable",
-    detail: notConnectableDetail[status] ?? `qBittorrent says it is ${status}.`,
-    over: "qBittorrent is connectable again",
-    measure: { _tag: "NotConnectableSince", since }
+    title: `${probes[service].title} isn't connectable`,
+    detail: notConnectableDetail[status] ?? `${probes[service].title} says it is ${status}.`,
+    over: silenced
+      ? `${probes[service].title} no longer answers: its connection isn't read`
+      : `${probes[service].title} is connectable again`,
+    measure: { _tag: "NotConnectableSince", since },
+    ...(silenced ? { silentOver: true } : {})
   }])
 
-const connectable = alertState("notConnectable", "qbittorrent", [])
+const connectable = alertState("notConnectable", service, [])
 
 /**
  * Turns qBittorrent's connection status into the condition: not connectable since the first
  * answer of the streak that wasn't `connected` (said at each answer and each tick, so the home's
  * minutes are reached as time passes), connectable again on the first `connected`, and on the
  * first answer at all, which ends one left from before a restart. An answer without a status says
- * nothing.
+ * nothing. qBittorrent no longer answering ends the streak without a notification, in two steps
+ * (marked silent, then over at the next tick): Service down tells it, not both.
  */
 export const makeConnectionState = () => {
   let streak: { readonly since: number; readonly status: string } | undefined
+  let ending = false
   return {
     observe: (status: string | undefined, now: number): ReadonlyArray<AlertState> => {
       if (status === undefined) return []
+      ending = false
       if (status === "connected") {
         streak = undefined
         return [connectable]
@@ -188,26 +198,41 @@ export const makeConnectionState = () => {
       streak = { since: streak?.since ?? now, status }
       return [notConnectable(streak.since, status)]
     },
-    going: (): ReadonlyArray<AlertState> => streak === undefined ? [] : [notConnectable(streak.since, streak.status)]
+    notAnswering: (): ReadonlyArray<AlertState> => {
+      if (streak === undefined) return []
+      const silenced = notConnectable(streak.since, streak.status, true)
+      streak = undefined
+      ending = true
+      return [silenced]
+    },
+    going: (): ReadonlyArray<AlertState> => {
+      if (ending) {
+        ending = false
+        return [connectable]
+      }
+      return streak === undefined ? [] : [notConnectable(streak.since, streak.status)]
+    }
   }
 }
 
 /**
  * qBittorrent's connection, read every minute while the home watches Not connectable: firewalled
  * (the port forwarded to it is closed) or disconnected, it hardly seeds and the trackers' ratios stop
- * growing. A qBittorrent that doesn't answer is Service down's, not this.
+ * growing. A 5xx or a failed read is qBittorrent not answering, Service down's: the alert ends
+ * without a word. Another refusal (a 403 while it logs in again) says nothing.
  */
 export const qbittorrentConnection = Effect.sync((): Integration => {
   const state = makeConnectionState()
   return {
-    service: "qbittorrent",
+    service,
     alertWatcher: {
       watches: (context) =>
-        context.alerts.notConnectable.enabled && context.services.includes("qbittorrent")
-          ? [{ id: connectionWatchId, service: "qbittorrent", path: transferRead.path, everySeconds: 60 }]
+        context.alerts.notConnectable.enabled && context.services.includes(service)
+          ? [{ id: connectionWatchId, service, path: transferRead.path, everySeconds: 60 }]
           : [],
       read: ({ status, body }) =>
         Effect.gen(function*() {
+          if (status >= 500) return state.notAnswering()
           if (status !== 200) return []
           const transfer = readJson(Transfer, body)
           if (transfer._tag === "None") {
@@ -215,6 +240,7 @@ export const qbittorrentConnection = Effect.sync((): Integration => {
           }
           return state.observe(transfer.value.connection_status, yield* Clock.currentTimeMillis)
         }),
+      failed: () => Effect.sync(state.notAnswering),
       tick: () => Effect.sync(state.going)
     },
     actions: {}
