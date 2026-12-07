@@ -18,6 +18,21 @@ describe("an alert, the home's thresholds deciding", () => {
     expect(detailFor(down, with_({ serviceDown: { enabled: true, afterMinutes: 1 } }))).toBe("No answer for 1 minute")
   })
 
+  it("qBittorrent not connectable: for the home's minutes or more, its words kept", () => {
+    const firewalled = {
+      kind: "notConnectable" as const,
+      measure: { _tag: "NotConnectableSince" as const, since: 0 },
+      detail: "Firewalled"
+    }
+    expect(isAlert(firewalled, defaultAlertSettings, false, 15 * minute - 1)).toBe(false)
+    expect(isAlert(firewalled, defaultAlertSettings, false, 15 * minute)).toBe(true)
+    expect(isAlert(firewalled, with_({ notConnectable: { enabled: true, afterMinutes: 1 } }), false, minute)).toBe(true)
+    expect(isAlert(firewalled, with_({ notConnectable: { enabled: false, afterMinutes: 1 } }), false, minute)).toBe(
+      false
+    )
+    expect(detailFor(firewalled, defaultAlertSettings)).toBe("Firewalled")
+  })
+
   it("a disk: low under its percent, over only 2 points above it", () => {
     const at = (percent: number) => ({
       kind: "diskLow" as const,
@@ -107,14 +122,22 @@ describe("an iPhone's notifications", () => {
 
   it("before: each kind it had on while alerts were per iPhone", () => {
     const own = with_({ serviceDown: { enabled: false, afterMinutes: 30 } })
-    expect(notifiedAlertKinds({ alerts: own, mutedAlerts: ["diskLow"] })).toEqual(["diskLow", "arrHealth"])
+    expect(notifiedAlertKinds({ alerts: own, mutedAlerts: ["diskLow"] })).toEqual([
+      "diskLow",
+      "arrHealth",
+      "notConnectable"
+    ])
+    // Kept by the app of 3.8, before Not connectable: notified of it, which it had no switch for.
+    const { notConnectable: _, ...before } = own
+    expect(notifiedAlertKinds({ alerts: before })).toEqual(["diskLow", "arrHealth", "notConnectable"])
   })
 
   it("before that: every kind but those it muted; a kind no longer an alert's is ignored", () => {
-    expect(notifiedAlertKinds({})).toEqual(["serviceDown", "diskLow", "arrHealth"])
+    expect(notifiedAlertKinds({})).toEqual(["serviceDown", "diskLow", "arrHealth", "notConnectable"])
     expect(notifiedAlertKinds({ mutedAlerts: ["diskLow", "plannedDeletion", "deletionPlanned"] })).toEqual([
       "serviceDown",
-      "arrHealth"
+      "arrHealth",
+      "notConnectable"
     ])
   })
 
@@ -123,7 +146,8 @@ describe("an iPhone's notifications", () => {
     expect(olderAppSettings(home, ["diskLow"])).toEqual({
       serviceDown: { enabled: false, afterMinutes: 5 },
       diskLow: { enabled: true, belowPercent: 7 },
-      arrHealth: { enabled: false, level: "error" }
+      arrHealth: { enabled: false, level: "error" },
+      notConnectable: { enabled: false, afterMinutes: 15 }
     })
   })
 })

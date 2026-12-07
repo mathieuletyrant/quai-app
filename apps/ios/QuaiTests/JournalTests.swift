@@ -78,7 +78,7 @@ struct AlertTests {
         let alerts = try JSONDecoder().decode(Components.Schemas.ActiveAlerts.self, from: Data(json.utf8))
         #expect(alerts.items.map(\.kind) == [.diskLow])
         #expect(alerts.enabled == [.serviceDown, .diskLow])
-        #expect(AlertKind.allCases.count == 3)
+        #expect(AlertKind.allCases.count == 4)
     }
 
     @Test func namesWhatEachNotificationIsAbout() {
@@ -102,6 +102,8 @@ struct NotificationRowsTests {
         let alerts = NotificationRows.alerts(home: home)
         #expect(alerts.map(\.kind) == [.serviceDown, .diskLow, .arrHealth])
         #expect(alerts.map(\.services) == [[], ["radarr"], ["radarr", "prowlarr"]])
+        // qBittorrent reached: Not connectable is on offer.
+        #expect(NotificationRows.alerts(home: ["qbittorrent"]).map(\.kind) == [.serviceDown, .notConnectable])
         #expect(NotificationRows.gone(home: home).map(\.kind) == [.stuckRemoval, .seedCleanup])
         // Prowlarr reached: the ratio fixes are on offer.
         #expect(NotificationRows.fixes(home: home).map(\.kind) == [.importBlocked, .stuckRemoval, .noSource, .notMonitored, .lowRatio, .ratioBack])
@@ -169,7 +171,7 @@ struct NotificationRowsTests {
     }
 
     @Test func eachKindHasOneName() {
-        #expect(AlertKind.allCases.map(\.label) == ["Service down", "Disk low", "*arr health"])
+        #expect(AlertKind.allCases.map(\.label) == ["Service down", "Disk low", "*arr health", "Not connectable"])
         #expect(FixKind.plannedDeletion.label == GoneKind.plannedDeletion.label)
         #expect(GoneKind.seedCleanup.label == "Seed cleanup")
     }

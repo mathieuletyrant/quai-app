@@ -27,6 +27,7 @@ extension AlertKind: NotificationTopic {
         case .serviceDown: []
         case .diskLow: ["radarr", "sonarr"]
         case .arrHealth: ["radarr", "sonarr", "prowlarr"]
+        case .notConnectable: ["qbittorrent"]
         }
     }
 
@@ -35,6 +36,7 @@ extension AlertKind: NotificationTopic {
         case .serviceDown: "Service down"
         case .diskLow: "Disk low"
         case .arrHealth: "*arr health"
+        case .notConnectable: "Not connectable"
         }
     }
 }

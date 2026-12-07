@@ -16,6 +16,7 @@ import {
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
 import { createHash, randomBytes, randomUUID } from "node:crypto"
+import { notifiedByPerIphoneSettings } from "../alerts/Decision.ts"
 import { isTimeZone } from "./Day.ts"
 import * as DeviceToken from "./DeviceToken.ts"
 import { HomeDocuments, toOffline } from "./HomeLink.ts"
@@ -159,7 +160,7 @@ const recipientOf = (device: DeviceDocument): Option.Option<AlertRecipient> =>
 export const notifiedAlertKinds = (preferences: DevicePreferences): ReadonlyArray<AlertKind> => {
   if (preferences.notifiedAlerts !== undefined) return preferences.notifiedAlerts
   const own = preferences.alerts
-  if (own !== undefined) return alertKinds.filter((kind) => own[kind].enabled)
+  if (own !== undefined) return notifiedByPerIphoneSettings(own)
   const muted = new Set((preferences.mutedAlerts ?? []).filter(isAlertKind))
   return alertKinds.filter((kind) => !muted.has(kind))
 }

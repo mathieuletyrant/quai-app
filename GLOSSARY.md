@@ -173,7 +173,7 @@ own (its notifications, its flows, its Home tiles, its requester).
 **Notify me when**. The section of Settings → Alerts, To fix and Upcoming where this iPhone chooses,
 kind by kind, what notifies it. Off: no notification on this iPhone; what it is about still shows
 in the app. Each kind has one name, the same on every screen: *Service down*, *Disk low*, *\*arr
-health*; *Planned deletion*, *Import blocked*, *Stuck removal*, *No source*, *Not monitored*, *Low ratio*,
+health*, *Not connectable*; *Planned deletion*, *Import blocked*, *Stuck removal*, *No source*, *Not monitored*, *Low ratio*,
 *Ratio back*;
 *Planned deletion*, *Stuck removal*, *Seed cleanup* (gone).
 
@@ -365,11 +365,19 @@ _Avoid_: details, facts
 **Alert** (`Alerts`, `packages/api/src/Alerts.ts`, `packages/domain/src/alerts/`). Something wrong that
 may last: a service that stopped answering (*service down*), the media disk under a share of free
 space (*disk low*), a problem Radarr, Sonarr or Prowlarr report on their System > Status page (*arr
-health*). Not a Live Activity: one notification when it starts, one when it's
+health*), qBittorrent that peers can't reach (*not connectable*). Not a Live Activity: one notification when it starts, one when it's
 over. What is an alert is the home's (Settings → Alerts → This home): which kinds Quai watches and
 their thresholds, the same on every iPhone. Each iPhone only chooses which kinds notify it (This
 iPhone · Notify me when); an alert not notified still shows on its Home.
 _Avoid_: incident, warning
+
+**Not connectable** (`notConnectable`). The download client (qBittorrent, for now the only one)
+answering Quai but out of reach of the other peers, for the home's minutes (15 by default): it
+hardly seeds, so the trackers' ratios and bonus points stop growing. Each client says it its own
+way, read by its integration: qBittorrent's transfer info, every minute, *firewalled* (the port
+forwarded to it is closed) or *disconnected*, which the Services tile also shows before the speeds.
+A client that doesn't answer is *service down*, not this: the alert then ends without a word.
+_Avoid_: firewalled alone (that is what qBittorrent says), unreachable, port closed
 
 **Indexer alert** (`indexerAlerts`, `packages/domain/src/integrations/indexerAlert.ts`). An *arr health
 alert about one indexer failing, whichever of Prowlarr, Radarr and Sonarr leave it out: one alert

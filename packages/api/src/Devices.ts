@@ -12,12 +12,12 @@ import {
   ActivityAttributes,
   ActivityContent,
   AlertKind,
-  AlertSettings,
   CatalogAction,
   CatalogEvent,
   FixKind,
   Flow,
-  GoneKind
+  GoneKind,
+  PerIphoneAlertSettings
 } from "./Activity.ts"
 
 /** Which APNs server reaches this iPhone: builds from Xcode use development, TestFlight production. */
@@ -163,7 +163,7 @@ export const DevicePreferences = Schema.Struct({
    * Its alert settings while they were per iPhone (app 3.8): read only, for `notifiedAlerts` (each
    * kind's `enabled`). Answered with the home's thresholds and this iPhone's notifications, for that app.
    */
-  alerts: Schema.optionalKey(AlertSettings),
+  alerts: Schema.optionalKey(PerIphoneAlertSettings),
   /**
    * Alerts this iPhone muted before it had its own settings: read only, for `notifiedAlerts`. Kinds
    * as they were then: those no longer an alert's (`plannedDeletion`) are ignored.

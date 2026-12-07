@@ -2,8 +2,11 @@ import { Schema } from "effect"
 import { Service } from "./Service.ts"
 
 /** What one activity follows. */
-/** What an alert is about (Alerts.ts): a service down, the media disk low, a problem an *arr reports. */
-export const AlertKind = Schema.Literals(["serviceDown", "diskLow", "arrHealth"]).annotate({
+/**
+ * What an alert is about (Alerts.ts): a service down, the media disk low, a problem an *arr reports,
+ * qBittorrent not connectable.
+ */
+export const AlertKind = Schema.Literals(["serviceDown", "diskLow", "arrHealth", "notConnectable"]).annotate({
   identifier: "AlertKind"
 })
 export type AlertKind = typeof AlertKind.Type
@@ -268,14 +271,30 @@ export const AlertSettings = Schema.Struct({
     enabled: Schema.Boolean,
     /** What Radarr, Sonarr and Prowlarr report on their System > Status page, from this level up. */
     level: Schema.Literals(["warning", "error"])
+  }),
+  notConnectable: Schema.Struct({
+    enabled: Schema.Boolean,
+    /** qBittorrent firewalled or disconnected for this long: peers can't reach it, it hardly seeds. */
+    afterMinutes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 240 }))
   })
 }).annotate({ identifier: "AlertSettings" })
 export type AlertSettings = typeof AlertSettings.Type
 
+/**
+ * Alert settings as the app of 3.8 kept them, per iPhone: the kinds added since (`notConnectable`)
+ * are absent, and an iPhone that kept them was notified of those by default.
+ */
+export const PerIphoneAlertSettings = AlertSettings.mapFields((fields) => ({
+  ...fields,
+  notConnectable: Schema.optionalKey(fields.notConnectable)
+})).annotate({ identifier: "PerIphoneAlertSettings" })
+export type PerIphoneAlertSettings = typeof PerIphoneAlertSettings.Type
+
 export const defaultAlertSettings: AlertSettings = {
   serviceDown: { enabled: true, afterMinutes: 5 },
   diskLow: { enabled: true, belowPercent: 10 },
-  arrHealth: { enabled: true, level: "error" }
+  arrHealth: { enabled: true, level: "error" },
+  notConnectable: { enabled: true, afterMinutes: 15 }
 }
 
 /** The free space, in points above the threshold, at which a low disk is over: it doesn't flap around it. */

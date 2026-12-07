@@ -10,7 +10,17 @@ struct AlertSettingsTests {
         #expect(!off.isWatched(.serviceDown))
         #expect(off.serviceDown.afterMinutes == 15)
         #expect(off.watching(.serviceDown, true).isWatched(.serviceDown))
-        #expect(off.isWatched(.diskLow) && off.isWatched(.arrHealth))
+        #expect(off.isWatched(.diskLow) && off.isWatched(.arrHealth) && off.isWatched(.notConnectable))
+    }
+
+    @Test func notConnectableAfterItsMinutes() {
+        var settings = Components.Schemas.AlertSettings.standard
+        #expect(settings.notConnectable.afterMinutes == 15)
+        settings.notConnectable.afterMinutes = 30
+        let off = settings.watching(.notConnectable, false)
+        #expect(!off.isWatched(.notConnectable))
+        #expect(off.notConnectable.afterMinutes == 30)
+        #expect(off.isWatched(.serviceDown))
     }
 
     @Test func warningsTooOrErrorsOnly() {

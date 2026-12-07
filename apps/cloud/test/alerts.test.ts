@@ -7,6 +7,7 @@ import { IntegrationsLive } from "@quai/domain/integrations/All.ts"
 import { arrHealthState, HealthChecks } from "@quai/domain/integrations/arrHealth.ts"
 import { diskDetail, diskState, diskStates, mountsWatchId } from "@quai/domain/integrations/disk.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
+import { makeConnectionState } from "@quai/domain/integrations/qbittorrent.ts"
 import { reasonSummary } from "@quai/domain/integrations/reclaimerr.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Apns } from "@quai/domain/push/Apns.ts"
@@ -162,7 +163,7 @@ describe("alerts", () => {
         yield* alerts.saveSettings(off)
         yield* hub.sync
         expect(health()).toEqual([])
-        expect(yield* alerts.active).toMatchObject({ items: [], enabled: ["diskLow", "arrHealth"] })
+        expect(yield* alerts.active).toMatchObject({ items: [], enabled: ["diskLow", "arrHealth", "notConnectable"] })
         expect(home.documents.get("alerts/active")).toEqual([])
         // Not over, only no longer looked at: no notification, no journal line.
         expect(apple.hits).toHaveLength(1)
@@ -416,6 +417,50 @@ describe("alerts", () => {
         const alerts = yield* Alerts
         yield* alerts.apply(radarrDown)
         expect(apple.hits).toEqual([])
+      }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.succeed(Apns, apns)))))
+    }))
+
+  it.effect("qBittorrent not connectable for the home's minutes is told; once it stops answering, it ends without a word", () =>
+    Effect.gen(function*() {
+      const apple = yield* fakeApns
+      const apns = yield* makeApns({
+        keyPem: Redacted.make(keyPem),
+        keyId: "KEY123",
+        teamId: "TEAM456",
+        topic: "com.mathieuletyrant.quai"
+      }, { development: apple.url, production: apple.url })
+      yield* Effect.gen(function*() {
+        const home = yield* makeFakeHome({ services: ["qbittorrent"] })
+        yield* home.connect
+        yield* pairIphone("Mathieu", "note-mathieu")
+        const alerts = yield* Alerts
+        const state = makeConnectionState()
+        const titles = () => apple.hits.map((hit) => hit.body.aps.alert.title)
+        for (const reading of state.observe("connected", -1_200_000)) yield* alerts.apply(reading)
+        // Firewalled 10 minutes ago: not yet the default 15.
+        for (const reading of state.observe("firewalled", -600_000)) yield* alerts.apply(reading)
+        expect(titles()).toEqual([])
+        yield* TestClock.adjust("5 minutes")
+        for (const reading of state.going()) yield* alerts.apply(reading)
+        expect(titles()).toEqual(["qBittorrent isn't connectable"])
+        // qBittorrent stops answering: Service down's to tell, this one ends silently.
+        for (const reading of state.notAnswering()) yield* alerts.apply(reading)
+        for (const reading of state.going()) yield* alerts.apply(reading)
+        expect((yield* alerts.active).items).toEqual([])
+        expect(titles()).toEqual(["qBittorrent isn't connectable"])
+        const lines = (yield* (yield* Journal).history({ limit: 50 })).entries.map((entry) => entry.text)
+        expect(lines).toContain("qBittorrent no longer answers: its connection isn't read")
+        // Back and still firewalled: a new streak, told again after the home's minutes.
+        for (const reading of state.observe("firewalled", 300_000)) yield* alerts.apply(reading)
+        yield* TestClock.adjust("15 minutes")
+        for (const reading of state.going()) yield* alerts.apply(reading)
+        expect(titles()).toEqual(["qBittorrent isn't connectable", "qBittorrent isn't connectable"])
+        for (const reading of state.observe("connected", 1_200_000)) yield* alerts.apply(reading)
+        expect(titles()).toEqual([
+          "qBittorrent isn't connectable",
+          "qBittorrent isn't connectable",
+          "qBittorrent is connectable again"
+        ])
       }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.succeed(Apns, apns)))))
     }))
 
