@@ -158,17 +158,14 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
             }, (message) => new FreeUpSpaceFailed({ message }))
           )
           // Each title a gone mark, on every media disk: Quai can't tell which disk qBittorrent keeps it on.
+          // Items of one title (a folder whose files weren't read, apart from its file) are one mark.
           const at = yield* Clock.currentTimeMillis
+          const byTitle = new Map<string, number>()
+          for (const item of titles) byTitle.set(item.title, (byTitle.get(item.title) ?? 0) + item.sizeBytes)
           yield* Effect.forEach(
-            titles,
-            (item) =>
-              diskReadings.gone({
-                service: "qbittorrent",
-                at,
-                title: item.title,
-                detail: "Free up space",
-                bytes: item.sizeBytes
-              }),
+            byTitle,
+            ([title, bytes]) =>
+              diskReadings.gone({ service: "qbittorrent", at, title, detail: "Free up space", bytes }),
             { discard: true }
           )
           return { torrents: hashes.length, sizeBytes }

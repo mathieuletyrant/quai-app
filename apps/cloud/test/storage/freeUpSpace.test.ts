@@ -156,6 +156,17 @@ describe("POST /api/storage/seeding-only/remove", () => {
       expect(deletes(home)).toMatchObject([{ body: { hashes: `${up}|${upFolder}`, deleteFiles: "true" } }])
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("two items of one title: one mark, with the space of both", () =>
+    Effect.gen(function*() {
+      // Up's folder unread: it and its .mkv are listed apart, both "Up (2009)".
+      const { api } = yield* phoneOn({
+        answer: recordedHome(routes, { "qbittorrent GET /api/v2/torrents/files": { status: 500 } })
+      })
+      yield* api.removeSeedingOnly({ payload: { ids: [up, upFolder] } })
+      const marks = yield* (yield* DiskReadings).marks
+      expect(marks.map((mark) => [mark.title, mark.bytes])).toEqual([["Up (2009)", 2_811_140_526 + 2_813_560_401]])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("an id no longer listed: a 404, and nothing goes", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: recordedHome(routes) })
