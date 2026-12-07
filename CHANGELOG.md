@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.21.0](https://github.com/mathieuletyrant/quai-app/compare/v3.20.1...v3.21.0) (2026-12-07)
+
+
+### ✨ Features
+
+* Free up space shows each title's poster ([#278](https://github.com/mathieuletyrant/quai-app/issues/278)) ([24aca27](https://github.com/mathieuletyrant/quai-app/commit/24aca2735c04f909bc0a14ebf119601d4528a37f))
+
 ## [3.20.1](https://github.com/mathieuletyrant/quai-app/compare/v3.20.0...v3.20.1) (2026-12-07)
 
 
