@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.19.0](https://github.com/mathieuletyrant/quai-app/compare/v3.18.0...v3.19.0) (2026-12-07)
+
+
+### ✨ Features
+
+* **alerts:** Not connectable, qBittorrent firewalled or disconnected for the home's minutes ([#270](https://github.com/mathieuletyrant/quai-app/issues/270)) ([c581e02](https://github.com/mathieuletyrant/quai-app/commit/c581e027c3996528c826bdd007f11bf06ee70fed))
+* Free up space, the titles whose torrents only seed, removed from qBittorrent in one go ([#273](https://github.com/mathieuletyrant/quai-app/issues/273)) ([17574a4](https://github.com/mathieuletyrant/quai-app/commit/17574a45c52201d1da1fd30bd3489f3ceeb2efa2))
+
+
+### 🐛 Fixes
+
+* **ci:** skip the jobs only on the release App's own release PR ([#271](https://github.com/mathieuletyrant/quai-app/issues/271)) ([21a11f2](https://github.com/mathieuletyrant/quai-app/commit/21a11f2a7f865311544b3195f2603cd5d3ebc35e))
+
 ## [3.18.0](https://github.com/mathieuletyrant/quai-app/compare/v3.17.0...v3.18.0) (2026-12-07)
 
 
