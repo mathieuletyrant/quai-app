@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.20.1](https://github.com/mathieuletyrant/quai-app/compare/v3.20.0...v3.20.1) (2026-12-07)
+
+
+### 🐛 Fixes
+
+* Free up space's cross-seeds unfold as an activity does; its marks only to apps that read them ([#276](https://github.com/mathieuletyrant/quai-app/issues/276)) ([0ff2fba](https://github.com/mathieuletyrant/quai-app/commit/0ff2fba9fa21107450d6dada5bbd4852ddc1a396))
+
 ## [3.20.0](https://github.com/mathieuletyrant/quai-app/compare/v3.19.0...v3.20.0) (2026-12-07)
 
 
