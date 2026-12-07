@@ -14,6 +14,7 @@ import {
   importBlockedDetail,
   knownYear,
   posterOf,
+  QueuePage,
   queuePageSize
 } from "./arr.ts"
 import type { Integration } from "./Integration.ts"
@@ -323,4 +324,8 @@ export const SonarrCalendar = Schema.Array(Schema.Struct({
 export type SonarrCalendarEpisode = (typeof SonarrCalendar.Type)[number]
 
 /** The queue's rows, without the series and episodes: which episode, and whether it downloads. */
-export const sonarrCalendarQueuePath = `/api/v3/queue?page=1&pageSize=${queuePageSize}`
+export const sonarrQueueRowsRead: Read<typeof QueuePage.Type> & { readonly service: "sonarr" } = {
+  service: "sonarr",
+  path: `/api/v3/queue?page=1&pageSize=${queuePageSize}`,
+  schema: QueuePage
+}

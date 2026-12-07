@@ -14,6 +14,7 @@ import {
   importBlockedDetail,
   knownYear,
   posterOf,
+  QueuePage,
   queuePageSize
 } from "./arr.ts"
 import type { Integration } from "./Integration.ts"
@@ -280,4 +281,9 @@ export const RadarrCalendar = Schema.Array(Schema.Struct({
 }))
 export type RadarrCalendarMovie = (typeof RadarrCalendar.Type)[number]
 
-export const radarrCalendarQueuePath = `/api/v3/queue?page=1&pageSize=${queuePageSize}`
+/** The queue's rows, without the movies: which download is whose, and how far it is. */
+export const radarrQueueRowsRead: Read<typeof QueuePage.Type> & { readonly service: "radarr" } = {
+  service: "radarr",
+  path: `/api/v3/queue?page=1&pageSize=${queuePageSize}`,
+  schema: QueuePage
+}

@@ -2,45 +2,89 @@ import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
-import { maxGrabLookbackMs } from "@quai/domain/upcoming/Upcoming.ts"
 import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
-import { readFileSync } from "node:fs"
-import { type FakeHomeOptions, makeFakeHome, recordedHome, type Recording } from "../fakeHome.ts"
+import {
+  type Answer,
+  type Call,
+  type FakeHomeOptions,
+  makeFakeHome,
+  recordedHome,
+  type Recording
+} from "../fakeHome.ts"
 import { TestApp } from "../testApp.ts"
 
 const now = Date.parse("2026-12-07T10:00:00Z")
 
+const dune = "d1e2f3a4b5c6d7e8f90112233445566778899aab"
+const aboutTime = "98837c62eaa560c180fe34bd96c4af93cfc0c623"
+const aboutTimeCrossSeed = "ac864973b4de4aaa51ff428870b97bb43517a778"
+const andor = "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567"
+const andorCrossSeed = "1b2c3d4e5f60718293a4b5c6d7e8f90123456789"
+const up = "4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f"
+const upFolder = "5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f80"
+const theBear = "f60718293a4b5c6d7e8f90123456789012345678"
+const severance = "2c3d4e5f60718293a4b5c6d7e8f9012345678901"
+const ubuntu = "3d4e5f60718293a4b5c6d7e8f90123456789012a"
+
+const upRelease = "Up (2009) MULTi VF2 [1080p] BluRay x264-PopHD"
+const aboutTimeFile = "About Time 2013 MULTi VFF 1080p BluRay AC3 x265-Winks.mkv"
+const andorFile = "Andor.S01.MULTi.1080p.WEB.H264-GRP/Andor.S01E01.mkv"
+
+/** Each torrent's files, as qBittorrent names them under its save path (`/downloads/complete/`). */
+const torrentFiles: Readonly<Record<string, ReadonlyArray<string>>> = {
+  [dune]: ["Dune.Part.Two.2024.MULTi.1080p.BluRay.x264-MASKED/Dune.Part.Two.mkv"],
+  [aboutTime]: [aboutTimeFile],
+  [aboutTimeCrossSeed]: [aboutTimeFile],
+  [up]: [`${upRelease}.mkv`],
+  [upFolder]: [`${upRelease}/${upRelease}.mkv`, `${upRelease}/${upRelease}.nfo`],
+  [andor]: [andorFile],
+  [andorCrossSeed]: [andorFile],
+  [theBear]: ["The.Bear.S03E05.1080p.WEB.h264-ETHEL.mkv"],
+  [severance]: ["Severance.S01.MULTi.1080p.WEB.H264-MASKED/Severance.S01E01.mkv"],
+  [ubuntu]: ["ubuntu-24.04.1-desktop-amd64.iso"]
+}
+const filesOf = (call: Call): Answer => {
+  const hash = new URLSearchParams(call.path.split("?")[1]).get("hash") ?? ""
+  const names = torrentFiles[hash]
+  return names === undefined ? { status: 404 } : { json: names.map((name) => ({ name, size: 1 })) }
+}
+
+const at = (name: string) => `/downloads/complete/${name}`
+/**
+ * The disk: Dune and The Bear imported (a link more), Up's .mkv linked to its folder's, the others
+ * seeded alone; Ubuntu's image out of Quai Home's sight.
+ */
+const disk: FakeHomeOptions["disk"] = {
+  [at(torrentFiles[dune]![0]!)]: { id: "dune", links: 2 },
+  [at(aboutTimeFile)]: { id: "about-time", links: 1 },
+  [at(`${upRelease}.mkv`)]: { id: "up", links: 2 },
+  [at(`${upRelease}/${upRelease}.mkv`)]: { id: "up", links: 2 },
+  [at(`${upRelease}/${upRelease}.nfo`)]: { id: "up-nfo", links: 1 },
+  [at(andorFile)]: { id: "andor", links: 1 },
+  [at(torrentFiles[theBear]![0]!)]: { id: "the-bear", links: 2 },
+  [at(torrentFiles[severance]![0]!)]: { id: "severance", links: 1 }
+}
+
 const routes: Readonly<Record<string, Recording>> = {
   "qbittorrent GET /api/v2/torrents/info": "qbittorrent/torrents-seeding-only.json",
-  "qbittorrent GET /api/v2/torrents/files": "qbittorrent/torrent-files-up.json",
-  "radarr GET /api/v3/movie": "radarr/movies.json",
-  "sonarr GET /api/v3/series": "sonarr/series.json",
-  "radarr GET /api/v3/history/since": "radarr/history-since.json",
-  "sonarr GET /api/v3/history/since": "sonarr/history-since.json",
-  "cleanuparr GET /api/configuration/download_cleaner": "cleanuparr/download-cleaner.json",
+  "qbittorrent GET /api/v2/torrents/files": filesOf,
+  // Severance waits on an import: Sonarr still has it in its queue.
+  "radarr GET /api/v3/queue": { json: { records: [] } },
+  "sonarr GET /api/v3/queue": { json: { records: [{ id: 1, downloadId: severance.toUpperCase() }] } },
   "radarr GET /api/v3/movie/lookup": "radarr/movie-lookup.json",
   "sonarr GET /api/v3/series/lookup": "sonarr/series-lookup.json",
   "qbittorrent POST /api/v2/torrents/delete": { status: 200, body: "" }
 }
-const torrentsInfo = JSON.parse(
-  readFileSync(new URL("../fixtures/qbittorrent/torrents-seeding-only.json", import.meta.url), "utf8")
-) as ReadonlyArray<Record<string, unknown>>
-
-const services = ["radarr", "sonarr", "qbittorrent", "cleanuparr"] as const
-
-const aboutTime = "98837c62eaa560c180fe34bd96c4af93cfc0c623"
-const andor = "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567"
-const up = "4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f"
-const upFolder = "5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f80"
+const services = ["radarr", "sonarr", "qbittorrent"] as const
 
 /** A paired iPhone's Storage routes, on a home answering `answer`. */
 const phoneOn = (options: FakeHomeOptions) =>
   Effect.gen(function*() {
     yield* TestClock.setTime(now)
-    const home = yield* makeFakeHome({ services: [...services], ...options })
+    const home = yield* makeFakeHome({ services: [...services], disk, ...options })
     yield* home.connect
     const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
       payload: { serverUrls: [] }
@@ -59,38 +103,33 @@ const deletes = (home: { readonly calls: ReadonlyArray<{ readonly method: string
   home.calls.filter((call) => call.method === "POST" && call.path === "/api/v2/torrents/delete")
 
 describe("GET /api/storage/seeding-only", () => {
-  it.effect("the titles no longer in the library whose torrents only seed, cross-seeds together, largest first", () =>
+  it.effect("the torrents whose files no title links any more, cross-seeds together, largest first", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: recordedHome(routes) })
       const list = yield* api.seedingOnly({ query: {} })
-      // Dune, Severance and The Bear are in the library; the Ubuntu image is no movie or series.
-      expect(list.items.map((item) => [item.id, item.title, item.why, item.torrents.length])).toEqual([
-        [andor, "Andor · Season 1", "unlinked", 2],
-        [aboutTime, "About Time (2013)", "notInLibrary", 2],
-        [up, "Up (2009)", "notInLibrary", 2]
+      // Dune and The Bear are imported; Severance waits in Sonarr's queue; Ubuntu's image isn't seen.
+      expect(list.items.map((item) => [item.id, item.title, item.torrents.map((torrent) => torrent.hash)])).toEqual([
+        [andor, "Andor · Season 1", [andor, andorCrossSeed]],
+        [aboutTime, "About Time (2013)", [aboutTimeCrossSeed, aboutTime]],
+        [up, "Up (2009)", [up, upFolder]]
       ])
+      expect(list.items.map((item) => item.why)).toEqual(["notInLibrary", "notInLibrary", "notInLibrary"])
       expect(list.items[1]?.torrents.map((torrent) => torrent.tracker)).toEqual(["tracker.c411.org", undefined])
       expect(list.sizeBytes).toBe(21_200_000_000 + 5_249_489_599 + 2_813_560_401)
       expect(list.unavailable).toEqual([])
-      // Up's folder is within 1% of its .mkv: its files, read once, say it holds that file.
-      expect(home.calls.filter((call) => call.path.startsWith("/api/v2/torrents/files")).map((call) => call.path))
-        .toEqual([`/api/v2/torrents/files?hash=${upFolder}`])
+      // Every file looked at in one go, at the path qBittorrent has it.
+      const looked = home.received.flatMap((use) => use._tag === "FilesRead" ? [use.paths] : [])
+      expect(looked).toHaveLength(1)
+      expect(looked[0]).toContain(at(`${upRelease}/${upRelease}.nfo`))
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("the grabs read as far back as Quai looks: a torrent re-added to qBittorrent is newer there than its grab", () =>
+  it.effect("each torrent's files read once: a torrent's files don't change", () =>
     Effect.gen(function*() {
-      // Moved from another client a week ago, grabbed by Radarr months before.
-      const readded = [{ ...torrentsInfo[0], added_on: now / 1000 - 7 * 86400 }]
-      const { api, home } = yield* phoneOn({
-        answer: recordedHome(routes, { "qbittorrent GET /api/v2/torrents/info": { json: readded } })
-      })
+      const { api, home } = yield* phoneOn({ answer: recordedHome(routes) })
       yield* api.seedingOnly({ query: {} })
-      const since = encodeURIComponent(new Date(now - maxGrabLookbackMs).toISOString())
-      expect(home.calls.filter((call) => call.path.startsWith("/api/v3/history/since")).map((call) => call.path))
-        .toEqual([
-          `/api/v3/history/since?date=${since}&eventType=grabbed`,
-          `/api/v3/history/since?date=${since}&eventType=grabbed`
-        ])
+      yield* api.seedingOnly({ query: {} })
+      const reads = home.calls.filter((call) => call.path.startsWith("/api/v2/torrents/files"))
+      expect(reads).toHaveLength(Object.keys(torrentFiles).length)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("posters, for an app that asks: each title looked up by name, a movie's of its year", () =>
@@ -133,27 +172,45 @@ describe("GET /api/storage/seeding-only", () => {
         ["Up (2009)", false]
       ])
       expect(list.unavailable).toEqual([])
-      // Radarr answered every read of the library: a lookup isn't its health, nothing journaled.
+      // Radarr answered its queue: a lookup isn't its health, nothing journaled.
       const { entries } = yield* (yield* Journal).since(undefined)
       expect(entries.filter((entry) => entry.kind === "service.unavailable")).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("a folder's files not read: listed apart from the file it may hold, nothing missing", () =>
+  it.effect("the downloads not mounted in Quai Home: nothing listed, nothing removed on a guess", () =>
     Effect.gen(function*() {
-      const { api } = yield* phoneOn({
-        answer: recordedHome(routes, { "qbittorrent GET /api/v2/torrents/files": { status: 500 } })
-      })
-      const list = yield* api.seedingOnly({ query: {} })
-      expect(list.items.filter((item) => item.title === "Up (2009)").map((item) => item.id)).toEqual([upFolder, up])
-      expect(list.unavailable).toEqual([])
+      const { api } = yield* phoneOn({ disk: {}, answer: recordedHome(routes) })
+      expect(yield* api.seedingOnly({ query: {} })).toEqual({ items: [], sizeBytes: 0, unavailable: [] })
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("Radarr or Sonarr not answering: nothing listed, Quai can't be sure", () =>
+  it.effect("a folder's files that didn't come back: it isn't listed, nor the cross-seed linked to it; asked again next time", () =>
     Effect.gen(function*() {
-      const { api } = yield* phoneOn({
-        answer: recordedHome(routes, { "radarr GET /api/v3/movie": { status: 500 } })
+      const { api, home } = yield* phoneOn({
+        answer: recordedHome(routes, {
+          "qbittorrent GET /api/v2/torrents/files": (call) =>
+            call.path.includes(upFolder) ? { status: 500 } : filesOf(call)
+        })
       })
+      const list = yield* api.seedingOnly({ query: {} })
+      expect(list.items.map((item) => item.title)).toEqual(["Andor · Season 1", "About Time (2013)"])
+      expect(list.unavailable).toEqual([])
+      yield* api.seedingOnly({ query: {} })
+      expect(home.calls.filter((call) => call.path.includes(`hash=${upFolder}`))).toHaveLength(2)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a queue that didn't answer: nothing listed, an import may wait on any of them", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ answer: recordedHome(routes, { "radarr GET /api/v3/queue": { status: 500 } }) })
       expect(yield* api.seedingOnly({ query: {} })).toEqual({ items: [], sizeBytes: 0, unavailable: ["radarr"] })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("no Sonarr: only qBittorrent and Radarr's queue are needed", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ services: ["radarr", "qbittorrent"], answer: recordedHome(routes) })
+      const list = yield* api.seedingOnly({ query: {} })
+      // Nothing tells Severance waits on an import now: it only seeds.
+      expect(list.items.map((item) => item.title)).toContain("Severance · Season 1")
+      expect(home.calls.filter((call) => call.service === "sonarr")).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("qBittorrent not reached: nothing to list, nothing missing", () =>
@@ -161,21 +218,6 @@ describe("GET /api/storage/seeding-only", () => {
       const { api, home } = yield* phoneOn({ services: ["radarr", "sonarr"], answer: recordedHome(routes) })
       expect(yield* api.seedingOnly({ query: {} })).toEqual({ items: [], sizeBytes: 0, unavailable: [] })
       expect(home.calls).toEqual([])
-    }).pipe(Effect.provide(TestApp)))
-
-  it.effect("Cleanuparr not answering: listed without its unlinked category, and said", () =>
-    Effect.gen(function*() {
-      const { api } = yield* phoneOn({
-        answer: recordedHome(routes, { "cleanuparr GET /api/configuration/download_cleaner": { status: 500 } })
-      })
-      const list = yield* api.seedingOnly({ query: {} })
-      // Andor is no title of the library either: listed all the same, for that.
-      expect(list.items.map((item) => [item.title, item.why])).toEqual([
-        ["Andor · Season 1", "notInLibrary"],
-        ["About Time (2013)", "notInLibrary"],
-        ["Up (2009)", "notInLibrary"]
-      ])
-      expect(list.unavailable).toEqual(["cleanuparr"])
     }).pipe(Effect.provide(TestApp)))
 })
 
@@ -188,12 +230,7 @@ describe("POST /api/storage/seeding-only/remove", () => {
       expect(deletes(home)).toMatchObject([{
         service: "qbittorrent",
         body: {
-          hashes: [
-            "ac864973b4de4aaa51ff428870b97bb43517a778",
-            aboutTime,
-            andor,
-            "1b2c3d4e5f60718293a4b5c6d7e8f90123456789"
-          ].join("|"),
+          hashes: [aboutTimeCrossSeed, aboutTime, andor, andorCrossSeed].join("|"),
           deleteFiles: "true"
         }
       }])
@@ -227,9 +264,14 @@ describe("POST /api/storage/seeding-only/remove", () => {
 
   it.effect("two items of one title: one mark, with the space of both", () =>
     Effect.gen(function*() {
-      // Up's folder unread: it and its .mkv are listed apart, both "Up (2009)".
+      // Up's .mkv a file of its own, not its folder's: two items, both "Up (2009)".
       const { api } = yield* phoneOn({
-        answer: recordedHome(routes, { "qbittorrent GET /api/v2/torrents/files": { status: 500 } })
+        disk: {
+          ...disk,
+          [at(`${upRelease}.mkv`)]: { id: "up-alone", links: 1 },
+          [at(`${upRelease}/${upRelease}.mkv`)]: { id: "up", links: 1 }
+        },
+        answer: recordedHome(routes)
       })
       yield* api.removeSeedingOnly({ payload: { ids: [up, upFolder] } })
       const marks = yield* (yield* DiskReadings).marks
@@ -239,15 +281,15 @@ describe("POST /api/storage/seeding-only/remove", () => {
   it.effect("an id no longer listed: a 404, and nothing goes", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: recordedHome(routes) })
-      const error = yield* Effect.flip(api.removeSeedingOnly({ payload: { ids: [aboutTime, "d1e2f3a4"] } }))
+      const error = yield* Effect.flip(api.removeSeedingOnly({ payload: { ids: [aboutTime, dune] } }))
       expect(error._tag).toBe("NotFound")
       expect(deletes(home)).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("Radarr not answering: refused, nothing goes", () =>
+  it.effect("Radarr's queue not answering: refused, nothing goes", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({
-        answer: recordedHome(routes, { "radarr GET /api/v3/movie": { status: 500 } })
+        answer: recordedHome(routes, { "radarr GET /api/v3/queue": { status: 500 } })
       })
       const error = yield* Effect.flip(api.removeSeedingOnly({ payload: { ids: [aboutTime] } }))
       expect(error).toMatchObject({ _tag: "FreeUpSpaceFailed", message: "radarr didn't answer" })

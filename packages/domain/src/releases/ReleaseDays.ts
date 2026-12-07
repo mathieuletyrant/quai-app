@@ -7,14 +7,14 @@ import {
   RadarrCalendar,
   type RadarrCalendarMovie,
   radarrCalendarPath,
-  radarrCalendarQueuePath
+  radarrQueueRowsRead
 } from "../integrations/radarr.ts"
 import {
   episodeCode,
   SonarrCalendar,
   type SonarrCalendarEpisode,
   sonarrCalendarPath,
-  sonarrCalendarQueuePath
+  sonarrQueueRowsRead
 } from "../integrations/sonarr.ts"
 import * as LibraryId from "../library/LibraryId.ts"
 
@@ -73,9 +73,9 @@ export const rangeReads = (firstDay: string, days: number, zone: string): DayRea
   const wide = 24 * 3600_000
   return {
     episodes: { service: "sonarr", path: sonarrCalendarPath(start, end), schema: SonarrCalendar },
-    sonarrQueue: { service: "sonarr", path: sonarrCalendarQueuePath, schema: QueuePage },
+    sonarrQueue: sonarrQueueRowsRead,
     movies: { service: "radarr", path: radarrCalendarPath(start - wide, end + wide), schema: RadarrCalendar },
-    radarrQueue: { service: "radarr", path: radarrCalendarQueuePath, schema: QueuePage }
+    radarrQueue: radarrQueueRowsRead
   }
 }
 

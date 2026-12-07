@@ -68,6 +68,16 @@ export interface CallRequest {
   readonly body?: unknown
 }
 
+/** A file as Quai Home's disk knows it. */
+export interface DiskFile {
+  /** Its device and inode: two paths of one id are one file, hardlinked. */
+  readonly id: string
+  /** How many paths the disk has for it (its hardlinks), wherever they are. */
+  readonly links: number
+  /** The path asked for, its symlinks followed: one of those `links`. */
+  readonly realPath: string
+}
+
 /** A GET Quai Home polls, sending a snapshot each time its answer changes. */
 export interface Watch {
   readonly id: string
@@ -184,6 +194,11 @@ export class HomeLink extends Context.Service<HomeLink, {
   readonly readTracker: (
     tracker: TrackerId
   ) => Effect.Effect<{ readonly status: number; readonly body: string }, HomeError>
+  /**
+   * The files at these absolute paths, in order, as Quai Home's disk knows them: undefined for one
+   * it can't see (not mounted in Quai Home, or gone). It only looks: no file is opened or changed.
+   */
+  readonly files: (paths: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<DiskFile | undefined>, HomeError>
   /** Replaces what Quai Home polls. */
   readonly setWatches: (watches: ReadonlyArray<Watch>) => Effect.Effect<void, HomeError>
   /** Hands Quai Home lines for its journal. */
@@ -206,6 +221,7 @@ export class HomeLink extends Context.Service<HomeLink, {
       home: Effect.succeed(Option.none()),
       call: () => offline,
       readTracker: () => offline,
+      files: () => offline,
       setWatches: () => offline,
       appendJournal: () => offline,
       readJournal: () => offline,

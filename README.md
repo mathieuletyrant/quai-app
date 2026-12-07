@@ -99,7 +99,10 @@ services:
       QUAI_CLOUD_URL: wss://cloud.quai.stream/home
       QUAI_HOME_PASSWORD: change-me
       QUAI_INTERNAL_URL: http://<server>:8788
-    volumes: ["./quai-home:/data"]
+    volumes:
+      - ./quai-home:/data
+      # Optional, for Free up space: the downloads, read-only, where qBittorrent sees them.
+      - /path/to/downloads:/downloads:ro
 ```
 
 Then open the console at `http://<server>:8788`, sign in with `QUAI_HOME_PASSWORD`, set the
