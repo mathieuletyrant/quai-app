@@ -526,12 +526,12 @@ final class Connection {
 
     /// The Storage screen's disks over a period: shown until the next period's answer replaces them.
     func loadStorage(_ period: StoragePeriod) async {
-        await read(\.storage, failure: \.storageError) { try await $0.getStorage(query: .init(period: period.api)).ok.body.json }
+        await read(\.storage, failure: \.storageError) { try await $0.getStorage(query: .init(period: period.api, marks: .withFreeUpSpace)).ok.body.json }
     }
 
     /// The disks over a period, without touching what the Storage screen shows (its All marks).
     func storage(_ period: StoragePeriod) async throws -> Components.Schemas.Storage {
-        try await reading { try await $0.getStorage(query: .init(period: period.api)).ok.body.json }
+        try await reading { try await $0.getStorage(query: .init(period: period.api, marks: .withFreeUpSpace)).ok.body.json }
     }
 
     // MARK: Free up space

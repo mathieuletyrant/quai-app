@@ -69,13 +69,22 @@ export const storageDisk = (
   }
 }
 
+/** Which marks the app can read: Free up space's only when it asks for them. */
+export interface MarksAsked {
+  readonly freeUpSpaceMarks: boolean
+}
+
+/** The marks an app can read: an app from before Free up space fails on a mark of qBittorrent's. */
+export const marksAsked = (marks: ReadonlyArray<StoredMark>, asked: MarksAsked): ReadonlyArray<StoredMark> =>
+  asked.freeUpSpaceMarks ? marks : marks.filter((mark) => mark.service !== "qbittorrent")
+
 /**
  * The Storage screen (GLOSSARY: disk readings): the media disks now, read through Quai Home, with
  * their kept readings and marks. A disk its service didn't answer for shows its last reading.
  */
 export class Storage extends Context.Service<Storage, {
   /** A disk is low by the asking iPhone's disk low setting. */
-  readonly read: (period: StoragePeriod) => Effect.Effect<StorageAnswer, HomeOffline>
+  readonly read: (period: StoragePeriod, asked: MarksAsked) => Effect.Effect<StorageAnswer, HomeOffline>
 }>()("quai/Storage") {
   static readonly layer = Layer.effect(
     Storage,
@@ -103,7 +112,7 @@ export class Storage extends Context.Service<Storage, {
           return [...now.map((disk): DiskNow => ({ ...disk, current: true })), ...last.flat()]
         })
 
-      const read = (period: StoragePeriod) =>
+      const read = (period: StoragePeriod, asked: MarksAsked) =>
         Effect.gen(function*() {
           const home = yield* link.home
           if (Option.isNone(home)) return yield* Effect.fail(new HomeOffline({ message: offlineMessage }))
@@ -112,7 +121,7 @@ export class Storage extends Context.Service<Storage, {
           const from = periodStart(period, now)
           const settings = yield* alerts.settings
           const timeZone = yield* time.zone
-          const marks = yield* kept.marks
+          const marks = marksAsked(yield* kept.marks, asked)
           const disks = yield* disksNow(read, unavailable.length > 0)
           const shown = yield* Effect.forEach(disks, (disk) =>
             Effect.map(kept.readings(disk.id, from), (readings) =>

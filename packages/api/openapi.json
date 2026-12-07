@@ -723,6 +723,17 @@
               "$ref": "#/components/schemas/StoragePeriod"
             },
             "required": false
+          },
+          {
+            "name": "marks",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "withFreeUpSpace"
+              ]
+            },
+            "required": false
           }
         ],
         "security": [

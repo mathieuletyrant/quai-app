@@ -9,7 +9,9 @@ export const StorageHandlers = HttpApiBuilder.group(QuaiApi, "storage", (handler
     const storage = yield* Storage
     const freeUpSpace = yield* FreeUpSpace
     return handlers
-      .handle("storage", ({ query }) => storage.read(query.period ?? "30d"))
-      .handle("seedingOnly", () => freeUpSpace.list)
+      .handle("storage", ({ query }) =>
+        storage.read(query.period ?? "30d", { freeUpSpaceMarks: query.marks === "withFreeUpSpace" }))
+      .handle("seedingOnly", () =>
+        freeUpSpace.list)
       .handle("removeSeedingOnly", ({ payload }) => freeUpSpace.remove(payload.ids))
   }))

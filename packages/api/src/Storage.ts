@@ -161,7 +161,11 @@ export class FreeUpSpaceFailed extends Schema.TaggedError<FreeUpSpaceFailed>()("
 export class StorageGroup extends HttpApiGroup.make("storage")
   .add(
     HttpApiEndpoint.get("storage", "/storage", {
-      query: { period: Schema.optionalKey(StoragePeriod) },
+      query: {
+        period: Schema.optionalKey(StoragePeriod),
+        /** Free up space's marks too. An app from before them can't read their service: without this, they aren't sent. */
+        marks: Schema.optionalKey(Schema.Literal("withFreeUpSpace"))
+      },
       success: Storage
     })
       .annotate(OpenApi.Identifier, "getStorage")

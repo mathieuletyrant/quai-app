@@ -440,6 +440,26 @@ describe("GET /api/storage", () => {
       expect(storage.disks.map((disk) => disk.id)).toEqual(["d2000000000000", "d4000000000000"])
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("Free up space's marks only to an app that asks for them: an older one can't read their service", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(now)
+      const { api } = yield* phoneOn({ answer: routes })
+      yield* (yield* DiskReadings).gone({
+        service: "qbittorrent",
+        at: now - hour,
+        title: "Caminandes (2013)",
+        detail: "Free up space",
+        bytes: 4e9
+      })
+      const older = yield* api.storage.storage({ query: { period: "7d" } })
+      expect(older.disks.map((disk) => [disk.marks.length, disk.allMarks])).toEqual([[0, 0], [0, 0]])
+      const asked = yield* api.storage.storage({ query: { period: "7d", marks: "withFreeUpSpace" } })
+      expect(asked.disks.map((disk) => [disk.marks.map((mark) => mark.title), disk.allMarks])).toEqual([
+        [["Caminandes (2013)"], 1],
+        [["Caminandes (2013)"], 1]
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("the disks are read every hour while the home doesn't watch disk low", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: routes })
