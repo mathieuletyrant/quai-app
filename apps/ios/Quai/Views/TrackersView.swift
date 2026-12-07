@@ -402,7 +402,7 @@ struct TrackerCard: View {
     private var showsBonusPoints: Bool { curve == .bonusPoints && tracker.hasBonusPoints }
 
     private var tint: Color { tracker.notRead == nil ? Palette.trackers : Palette.toFix }
-    /// The curve: grey while it is disabled.
+    /// The ratio's curve and its tab's ring: grey while it is disabled, as the bonus points' are.
     private var curveTint: Color { tracker.isDisabled ? Palette.secondaryText : Palette.accent }
 
     var body: some View {
@@ -480,7 +480,7 @@ struct TrackerCard: View {
                     value: tracker.ratio.map { Format.ratio($0) } ?? "–",
                     change: change?.text,
                     changeColor: change?.isUp == true ? Palette.accent : Palette.secondaryText,
-                    tint: Palette.accent,
+                    tint: curveTint,
                     isSelected: !showsBonusPoints
                 ) { curve = .ratio }
                 CurveTab(
@@ -488,7 +488,7 @@ struct TrackerCard: View {
                     value: Format.count(bonusPoints),
                     change: tracker.bonusPointsChange(over: period),
                     changeColor: tracker.bonusPointsEarned.rounded() > 0 ? Palette.trackers : Palette.secondaryText,
-                    tint: Palette.trackers,
+                    tint: tracker.isDisabled ? Palette.secondaryText : Palette.trackers,
                     isSelected: showsBonusPoints
                 ) { curve = .bonusPoints }
             }
