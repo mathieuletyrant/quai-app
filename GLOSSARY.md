@@ -304,7 +304,8 @@ per title and day). Only what a service said it did; a change no mark explains s
 holds any more: it only seeds, and its room comes back once it goes. Quai lists only what it is sure
 of: torrents Cleanuparr put in its unlinked category, a title the library lists without a file, or a
 movie or series release no title of the library may be (none named in it, no movie file of its name
-or size). Unsure, it isn't listed.
+or size). Unsure, it isn't listed. Its cross-seeds are the torrents whose largest file is the same
+size, to the byte, whatever their names: a folder near another torrent's size has its files read.
 _Avoid_: orphan, unlinked (that's Cleanuparr's word for its own check), dead torrent
 
 **Free up space**. The sheet that lists what is *seeding only*, largest first, to remove some in one

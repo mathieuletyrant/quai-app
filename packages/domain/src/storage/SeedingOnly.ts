@@ -24,6 +24,8 @@ export interface SeedingOnlyInput {
   readonly movies: ReadonlyArray<RadarrMovie> | undefined
   /** Sonarr's series; undefined when not read: no series can then be judged. */
   readonly series: ReadonlyArray<SonarrSeries> | undefined
+  /** The bytes of their largest file, by torrent size, for the torrents whose files were read (`filesToRead`). */
+  readonly largestFiles: ReadonlyMap<number, number>
   /** Cleanuparr's category for torrents no hardlink holds. */
   readonly unlinkedCategory: string | undefined
   /** Epoch milliseconds. */
@@ -107,9 +109,10 @@ const goneFrom = (input: SeedingOnlyInput) => (key: TitleKey): boolean => {
 
 /**
  * Why a set of torrents holding the same files only seeds, or undefined when Quai can't be sure:
- * Cleanuparr found them unlinked; their title (grabbed, or a release grabbed under that name) is in
- * the library without a file, no longer monitored; or, tied to no title, it is a movie or series release that no title
- * of the library may be (no title named in it, no movie file of its name or its size).
+ * Cleanuparr found them unlinked; their title (grabbed, or a release grabbed under one of their
+ * names) is in the library without a file, no longer monitored; or, tied to no title, they are a
+ * movie or series release that no title of the library may be (no title named in any of their
+ * names, no movie file of one of their names or of their size).
  */
 const reasonOf = (
   input: SeedingOnlyInput,
@@ -121,18 +124,30 @@ const reasonOf = (
   if (set.key !== undefined) return gone(set.key) ? "noFile" : undefined
   // Grabbed for more than one title: Quai can't place it.
   if (set.torrents.some((torrent) => input.grabs.has(torrent.hash.toLowerCase()))) return undefined
-  const torrent = set.torrents[0]!
-  const release = releaseNameOf(torrent.name)
-  const grabbed = input.releases.filter((candidate) => releaseNameOf(candidate.name) === release)
+  // A cross-seed may be named otherwise ("Love Hard.mkv"): each of their names is weighed.
+  const names = set.torrents.map((torrent) => torrent.name)
+  const releases = new Set(names.map(releaseNameOf))
+  const grabbed = input.releases.filter((candidate) => releases.has(releaseNameOf(candidate.name)))
   if (grabbed.length > 0) return grabbed.every((candidate) => gone(candidate.key)) ? "noFile" : undefined
-  const kind = releaseKindOf(torrent.name)
-  // Not a movie or series release, or the service that would hold it wasn't read.
+  const kinds = new Set(names.flatMap((name) => releaseKindOf(name) ?? []))
+  // Not a movie or series release, both, or the service that would hold it wasn't read.
+  const kind = kinds.size === 1 ? [...kinds][0] : undefined
   if (kind === undefined || (kind === "movie" ? input.movies : input.series) === undefined) return undefined
-  if (library.files.names.has(release) || set.torrents.some((member) => library.files.sizes.has(member.size))) {
+  const sizes = set.torrents.flatMap((torrent) => {
+    const largest = input.largestFiles.get(torrent.size)
+    return largest === undefined ? [torrent.size] : [torrent.size, largest]
+  })
+  if (
+    [...releases].some((release) => library.files.names.has(release)) ||
+    sizes.some((size) => library.files.sizes.has(size))
+  ) {
     return undefined
   }
-  const words = new Set(tokensOf(torrent.name))
-  return library.names.some((name) => name.every((word) => words.has(word))) ? undefined : "notInLibrary"
+  const named = names.some((name) => {
+    const words = new Set(tokensOf(name))
+    return library.names.some((title) => title.every((word) => words.has(word)))
+  })
+  return named ? undefined : "notInLibrary"
 }
 
 /**
@@ -181,7 +196,8 @@ export const seedingOnly = (
       name: torrent.name,
       size: torrent.size,
       category: torrent.category,
-      cleanup: undefined
+      cleanup: undefined,
+      largestFile: input.largestFiles.get(torrent.size)
     }))
   )
   const library = { names: libraryNames(input), files: movieFiles(input.movies ?? []) }
@@ -193,7 +209,8 @@ export const seedingOnly = (
     if (why === undefined) return []
     const item: SeedingOnlyTitle = {
       id: idOf(torrents),
-      title: shownTitle(torrents[0]!.name),
+      // The name that says what it is of: "Love.Hard.2021…" rather than its cross-seed's "Love Hard.mkv".
+      title: shownTitle((torrents.find((torrent) => releaseKindOf(torrent.name) !== undefined) ?? torrents[0]!).name),
       sizeBytes: Math.max(...torrents.map((torrent) => torrent.size)),
       why,
       torrents: torrents.map((torrent) => {

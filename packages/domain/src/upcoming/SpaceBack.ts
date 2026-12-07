@@ -38,6 +38,8 @@ export interface TorrentInput {
     /** Its files go with it (Delete, with the source files). */
     readonly freesFiles: boolean
   } | undefined
+  /** Bytes of its largest file, when its files were read (`filesToRead`). */
+  readonly largestFile?: number | undefined
 }
 
 /** A release Radarr or Sonarr grabbed, and the title it is in the library. */
@@ -80,8 +82,43 @@ const titleOf = LibraryId.titleOf
 export const covers = (deleted: TitleKey, files: TitleKey) =>
   deleted === files || (deleted === titleOf(deleted) && titleOf(files) === deleted)
 
-/** Torrents with the same name (any case) and size hold the same files: a cross-seed of the other. */
-const filesOf = (torrent: TorrentInput) => `${torrent.size}:${torrent.name.toLowerCase()}`
+/**
+ * Torrents whose largest file is the same size, to the byte, hold the same files: a cross-seed of
+ * the other. Not their names: cross-seed links a release under each tracker's name for it ("Love
+ * Hard.mkv", "Love.Hard.2021.MULTI.1080p…"), or as a folder with an .nfo more.
+ */
+const filesOf = (torrent: TorrentInput) => String(torrent.largestFile ?? torrent.size)
+
+/** A torrent named as a media file holds only that file: its size is its file's. */
+const singleFile = (name: string) => /\.(mkv|mp4|m4v|avi|ts|wmv|mov|iso)$/i.test(name)
+
+/** How near in size a folder may be to a torrent holding part of its files: an .nfo, a sample more. */
+const nearShare = 0.01
+
+/**
+ * The torrents whose files Quai reads to tell which hold the same files: one per size (torrents
+ * the same size hold the same files), for the folders within 1% of another size, as a cross-seed
+ * holding part of them is. The others hold the same files as the torrents of their size only.
+ */
+export const filesToRead = (
+  torrents: ReadonlyArray<Pick<TorrentInput, "hash" | "name" | "size">>
+): ReadonlyArray<{ readonly hash: string; readonly size: number }> => {
+  const sizes = [...new Set(torrents.map((torrent) => torrent.size))].sort((left, right) => left - right)
+  const index = new Map(sizes.map((size, at) => [size, at]))
+  const near = (size: number) => {
+    const at = index.get(size)!
+    return [sizes[at - 1], sizes[at + 1]].some((other) =>
+      other !== undefined && Math.abs(other - size) <= nearShare * Math.max(other, size)
+    )
+  }
+  const read = new Map<number, string>()
+  for (const torrent of torrents) {
+    if (!read.has(torrent.size) && !singleFile(torrent.name) && near(torrent.size)) {
+      read.set(torrent.size, torrent.hash.toLowerCase())
+    }
+  }
+  return [...read].map(([size, hash]) => ({ hash, size }))
+}
 
 /** Torrents holding the same files, and the title they are in the library. */
 export interface FileSet {

@@ -12,6 +12,7 @@ const now = Date.parse("2026-12-07T10:00:00Z")
 
 const routes: Readonly<Record<string, Recording>> = {
   "qbittorrent GET /api/v2/torrents/info": "qbittorrent/torrents-seeding-only.json",
+  "qbittorrent GET /api/v2/torrents/files": "qbittorrent/torrent-files-up.json",
   "radarr GET /api/v3/movie": "radarr/movies.json",
   "sonarr GET /api/v3/series": "sonarr/series.json",
   "radarr GET /api/v3/history/since": "radarr/history-since.json",
@@ -23,6 +24,8 @@ const services = ["radarr", "sonarr", "qbittorrent", "cleanuparr"] as const
 
 const aboutTime = "98837c62eaa560c180fe34bd96c4af93cfc0c623"
 const andor = "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567"
+const up = "4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f"
+const upFolder = "5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f80"
 
 /** A paired iPhone's Storage routes, on a home answering `answer`. */
 const phoneOn = (options: FakeHomeOptions) =>
@@ -49,15 +52,29 @@ const deletes = (home: { readonly calls: ReadonlyArray<{ readonly method: string
 describe("GET /api/storage/seeding-only", () => {
   it.effect("the titles no longer in the library whose torrents only seed, cross-seeds together, largest first", () =>
     Effect.gen(function*() {
-      const { api } = yield* phoneOn({ answer: recordedHome(routes) })
+      const { api, home } = yield* phoneOn({ answer: recordedHome(routes) })
       const list = yield* api.seedingOnly()
       // Dune, Severance and The Bear are in the library; the Ubuntu image is no movie or series.
       expect(list.items.map((item) => [item.id, item.title, item.why, item.torrents.length])).toEqual([
         [andor, "Andor · Season 1", "unlinked", 2],
-        [aboutTime, "About Time (2013)", "notInLibrary", 2]
+        [aboutTime, "About Time (2013)", "notInLibrary", 2],
+        [up, "Up (2009)", "notInLibrary", 2]
       ])
       expect(list.items[1]?.torrents.map((torrent) => torrent.tracker)).toEqual(["tracker.c411.org", undefined])
-      expect(list.sizeBytes).toBe(21_200_000_000 + 5_249_489_599)
+      expect(list.sizeBytes).toBe(21_200_000_000 + 5_249_489_599 + 2_813_560_401)
+      expect(list.unavailable).toEqual([])
+      // Up's folder is within 1% of its .mkv: its files, read once, say it holds that file.
+      expect(home.calls.filter((call) => call.path.startsWith("/api/v2/torrents/files")).map((call) => call.path))
+        .toEqual([`/api/v2/torrents/files?hash=${upFolder}`])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a folder's files not read: listed apart from the file it may hold, nothing missing", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({
+        answer: recordedHome(routes, { "qbittorrent GET /api/v2/torrents/files": { status: 500 } })
+      })
+      const list = yield* api.seedingOnly()
+      expect(list.items.filter((item) => item.title === "Up (2009)").map((item) => item.id)).toEqual([upFolder, up])
       expect(list.unavailable).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
@@ -85,7 +102,8 @@ describe("GET /api/storage/seeding-only", () => {
       // Andor is no title of the library either: listed all the same, for that.
       expect(list.items.map((item) => [item.title, item.why])).toEqual([
         ["Andor · Season 1", "notInLibrary"],
-        ["About Time (2013)", "notInLibrary"]
+        ["About Time (2013)", "notInLibrary"],
+        ["Up (2009)", "notInLibrary"]
       ])
       expect(list.unavailable).toEqual(["cleanuparr"])
     }).pipe(Effect.provide(TestApp)))
@@ -117,6 +135,16 @@ describe("POST /api/storage/seeding-only/remove", () => {
         text: "Removed 4 torrents that only seeded: About Time (2013) and Andor · Season 1 · 26 GB back",
         deviceName: "iPhone"
       })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a cross-seed under another name goes with it: the .mkv and the folder holding it", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: recordedHome(routes) })
+      expect(yield* api.removeSeedingOnly({ payload: { ids: [up] } })).toEqual({
+        torrents: 2,
+        sizeBytes: 2_813_560_401
+      })
+      expect(deletes(home)).toMatchObject([{ body: { hashes: `${up}|${upFolder}`, deleteFiles: "true" } }])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("an id no longer listed: a 404, and nothing goes", () =>

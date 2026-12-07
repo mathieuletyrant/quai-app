@@ -1,5 +1,11 @@
 import { describe, expect, it } from "@effect/vitest"
-import { spaceBack, type SpaceBackInput, surelyLast, type TorrentInput } from "@quai/domain/upcoming/SpaceBack.ts"
+import {
+  filesToRead,
+  spaceBack,
+  type SpaceBackInput,
+  surelyLast,
+  type TorrentInput
+} from "@quai/domain/upcoming/SpaceBack.ts"
 
 const day = 24 * 3600_000
 const T1 = Date.parse("2026-11-30T10:00:00Z")
@@ -102,6 +108,23 @@ describe("space back, with hardlinks", () => {
     expect(claims(base({ deletions: [], inLibrary: () => false, torrents: [movieTorrent(), forever] }))).toEqual(
       nothing
     )
+  })
+
+  it("a cross-seed under another name holds the same files: its size, or its largest file's, says so", () => {
+    const renamed = movieTorrent({
+      hash: "bbb",
+      name: "Dune.Part.One.2021.MULTi.1080p.mkv",
+      category: "cross-seed-link",
+      cleanup: { at: T2 + day, timing: "at", freesFiles: true }
+    })
+    const both = base({ deletions: [], inLibrary: () => false, torrents: [movieTorrent(), renamed] })
+    expect(claims(both)).toEqual({ deletions: [], torrents: [["bbb", 58e9]] })
+    // A folder with an .nfo more: the same file, once its files are read.
+    const folder = { ...renamed, name: "Dune.Part.One.2021.MULTi.1080p", size: 58e9 + 4096, largestFile: 58e9 }
+    expect(claims({ ...both, torrents: [movieTorrent(), folder] })).toEqual({
+      deletions: [],
+      torrents: [["bbb", 58e9 + 4096]]
+    })
   })
 
   it("a torrent Quai can't place that may hold the title keeps its deletion from freeing anything", () => {
@@ -236,5 +259,28 @@ describe("space back says nothing it can't be sure of", () => {
         })
       )
     ).toEqual(nothing)
+  })
+})
+
+describe("the torrents whose files are read", () => {
+  const torrent = (hash: string, name: string, size: number) => ({ hash, name, size })
+
+  it("a folder within 1% of another size: once per size", () => {
+    expect(filesToRead([
+      torrent("A", "Up (2009) MULTi VF2 [1080p] BluRay x264-PopHD", 2_813_560_401),
+      torrent("b", "Up (2009) MULTi VF2 [1080p] BluRay x264-PopHD", 2_813_560_401),
+      torrent("c", "Up (2009) MULTi VF2 [1080p] BluRay x264-PopHD.mkv", 2_811_140_526)
+    ])).toEqual([{ hash: "a", size: 2_813_560_401 }])
+  })
+
+  it("none for a media file, a size alone, or one far from any other", () => {
+    expect(filesToRead([])).toEqual([])
+    expect(filesToRead([torrent("a", "Severance.S01.MULTi.1080p.WEB.H264-GRP", 58e9)])).toEqual([])
+    expect(filesToRead([
+      torrent("a", "Severance.S01.MULTi.1080p.WEB.H264-GRP", 58e9),
+      torrent("b", "Severance.S02.MULTi.1080p.WEB.H264-GRP", 61e9),
+      torrent("c", "Love.Hard.2021.MULTI.1080p.mkv", 3_184_876_222),
+      torrent("d", "Love Hard.mkv", 3_184_876_300)
+    ])).toEqual([])
   })
 })

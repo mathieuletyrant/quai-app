@@ -49,6 +49,7 @@ const input = (overrides: Partial<SeedingOnlyInput>): SeedingOnlyInput => {
     torrents: [],
     grabs: new Map(),
     releases: [],
+    largestFiles: new Map(),
     unlinkedCategory: undefined,
     now,
     ...overrides,
@@ -106,6 +107,29 @@ describe("seeding only", () => {
         { hash: "aaa", name: aboutTime, category: "cross-seed-link", ratio: 0 }
       ]
     }])
+  })
+
+  it("a cross-seed under another name: one item, by the name that says what it is", () => {
+    const named = torrent("b", "Love.Hard.2021.MULTI.1080p.BluRay.x264.EAC3-NoTag.mkv", { category: "cross-seed-link" })
+    const renamed = [torrent("a", "Love Hard.mkv", { category: "cross-seed-link" }), named]
+    expect(seedingOnly(input({ torrents: renamed })).map((item) => [item.id, item.title, item.torrents.length]))
+      .toEqual([["a", "Love Hard (2021)", 2]])
+    // Its other name names a title of the library: not listed.
+    expect(seedingOnly(input({ movies: [movie(7, "Love Hard")], torrents: renamed }))).toEqual([])
+  })
+
+  it("a folder with an .nfo more holds the same file: one item once its files are read, its size the folder's", () => {
+    const up = [
+      torrent("a", "Up (2009) MULTi VF2 [1080p] BluRay x264-PopHD.mkv", { size: 2_811_140_526 }),
+      torrent("b", "Up (2009) MULTi VF2 [1080p] BluRay x264-PopHD", { size: 2_813_560_401 })
+    ]
+    expect(seedingOnly(input({ torrents: up })).map((item) => item.torrents.length)).toEqual([1, 1])
+    const read = seedingOnly(input({ torrents: up, largestFiles: new Map([[2_813_560_401, 2_811_140_526]]) }))
+    expect(read.map((item) => [item.title, item.sizeBytes, item.torrents.length])).toEqual([[
+      "Up (2009)",
+      2_813_560_401,
+      2
+    ]])
   })
 
   it("a title the library may hold isn't listed: named in it (its original title too), or a movie file of its name or size", () => {

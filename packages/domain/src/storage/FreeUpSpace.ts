@@ -10,10 +10,11 @@ import { HttpApiError } from "effect/http-api"
 import { sizeText } from "../gone/Gone.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { downloadCleanerRead, unlinkedCategory } from "../integrations/cleanuparr.ts"
-import { finishedTorrentsRead } from "../integrations/qbittorrent.ts"
+import { finishedTorrentsRead, type TorrentFile, torrentFilesRead } from "../integrations/qbittorrent.ts"
 import { radarrGrabsRead, radarrMoviesRead } from "../integrations/radarr.ts"
 import { sonarrGrabsRead, sonarrSeriesRead } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
+import { filesToRead } from "../upcoming/SpaceBack.ts"
 import { grabsByHash, libraryHolds, releasesOf } from "../upcoming/SpaceInputs.ts"
 import { grabsSince } from "../upcoming/Upcoming.ts"
 import { seedingOnly } from "./SeedingOnly.ts"
@@ -30,6 +31,10 @@ const nothing = (unavailable: ReadonlyArray<SeedingOnlyService>): SeedingOnlyLis
   sizeBytes: 0,
   unavailable: [...unavailable]
 })
+
+/** The bytes of a torrent's largest file; undefined when it has none. */
+const largestOf = (files: ReadonlyArray<TorrentFile>) =>
+  files.length === 0 ? undefined : Math.max(...files.map((file) => file.size))
 
 /** "About Time (2013)", "About Time (2013) and Andor · Season 1", "About Time (2013) and 2 more". */
 const titlesText = (titles: ReadonlyArray<string>) =>
@@ -52,6 +57,26 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
     Effect.gen(function*() {
       const reads = yield* HomeReads
       const journal = yield* Journal
+
+      /**
+       * The largest file of the torrents `filesToRead` names, by torrent size. One not read is left
+       * out: its torrent is then held with those of its size only.
+       */
+      const largestFiles = (
+        torrents: ReadonlyArray<{ readonly hash: string; readonly name: string; readonly size: number }>
+      ) =>
+        Effect.map(
+          Effect.forEach(
+            filesToRead(torrents),
+            ({ hash, size }) =>
+              Effect.map(reads.read(torrentFilesRead(hash)), (files) => {
+                const largest = Option.isSome(files) ? largestOf(files.value) : undefined
+                return largest === undefined ? [] : [[size, largest] as const]
+              }),
+            { concurrency: 4 }
+          ),
+          (found) => new Map(found.flat())
+        )
 
       const list = Effect.gen(function*() {
         const now = yield* Clock.currentTimeMillis
@@ -81,6 +106,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         }
         const items = seedingOnly({
           torrents,
+          largestFiles: yield* largestFiles(torrents),
           grabs: grabsByHash(grabs),
           releases: releasesOf(grabs),
           inLibrary: libraryHolds({ movies, series }),

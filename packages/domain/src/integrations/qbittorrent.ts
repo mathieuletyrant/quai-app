@@ -45,6 +45,20 @@ export const finishedTorrentsRead: Read<ReadonlyArray<FinishedTorrent>> = {
   schema: Schema.Array(FinishedTorrent)
 }
 
+const TorrentFile = Schema.Struct({
+  name: Schema.String,
+  /** Bytes. */
+  size: Schema.Number
+})
+export type TorrentFile = typeof TorrentFile.Type
+
+/** A torrent's files: what tells a cross-seed holding part of another's files. */
+export const torrentFilesRead = (hash: string): Read<ReadonlyArray<TorrentFile>> => ({
+  service: "qbittorrent",
+  path: `/api/v2/torrents/files?hash=${encodeURIComponent(hash)}`,
+  schema: Schema.Array(TorrentFile)
+})
+
 // The Home's Services tile: qBittorrent's speeds.
 
 const Transfer = Schema.Struct({
