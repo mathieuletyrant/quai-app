@@ -24,17 +24,10 @@ extension Components.Schemas.SeedingOnlyTitle: Identifiable {
     }
 
     /// One torrent: where it seeds, its ratio, and why. Several: how many, and why (each torrent then
-    /// unfolds in `torrentLines`).
+    /// unfolds in `SeedingTorrents`).
     func detail(locale: Locale = .current) -> String {
         let first = torrents.count == 1 ? torrents[0].detail(locale: locale) : "\(torrents.count) torrents"
         return [first, whyText].compactMap(\.self).joined(separator: " · ")
-    }
-
-    /// Its torrents unfolded, as an activity's details: each one's name, whole, then where it seeds.
-    func torrentLines(locale: Locale = .current) -> [Components.Schemas.JournalMetadatum] {
-        torrents.flatMap { torrent in
-            [.init(label: "Torrent", value: torrent.name), .init(label: "Seeds", value: torrent.detail(locale: locale))]
-        }
     }
 }
 
@@ -289,7 +282,7 @@ struct SeedingOnlyRow: View {
                 .foregroundStyle(Palette.secondaryText)
                 .lineLimit(2)
             if unfolded {
-                JournalMetadata(metadata: item.torrentLines())
+                SeedingTorrents(torrents: item.torrents)
                     .padding(.top, 6)
                     .transition(.opacity)
             }
@@ -297,5 +290,30 @@ struct SeedingOnlyRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A title's torrents unfolded, in an activity's details box: each one's name, whole, over where it
+/// seeds and its ratio.
+struct SeedingTorrents: View {
+    let torrents: [SeedingTorrent]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(torrents.enumerated()), id: \.element.id) { index, torrent in
+                if index > 0 { Rectangle().fill(Palette.separator).frame(height: 1) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(torrent.name)
+                        .font(QuaiFont.caption)
+                        .foregroundStyle(Palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                    Text(torrent.detail())
+                        .font(QuaiFont.caption)
+                        .foregroundStyle(Palette.tertiaryText)
+                }
+            }
+        }
+        .detailsBox()
     }
 }

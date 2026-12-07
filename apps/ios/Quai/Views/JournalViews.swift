@@ -209,9 +209,16 @@ struct JournalMetadata: View {
                 }
             }
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .detailsBox()
+    }
+}
+
+extension View {
+    /// The box a row's details unfold in: an activity's metadata, a title's torrents in Free up space.
+    func detailsBox() -> some View {
+        padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 
