@@ -24,7 +24,8 @@ jobs:
     steps:
       # The release PR is opened and updated as the mathieu-release GitHub App, not with GITHUB_TOKEN: what GITHUB_TOKEN
       # does starts no workflow, and a bot's pull_request run waits for an approval. As the App, the PR gets its ci
-      # run (and `required`) like any other; ci skips its jobs on a release-please branch, so it passes in seconds.
+      # run (and `required`) like any other; ci skips its jobs on a PR this App opened (`not-the-release-pr` in
+      # ci.yml), so it passes in seconds.
       - uses: actions/create-github-app-token@v2
         id: app
         with:
