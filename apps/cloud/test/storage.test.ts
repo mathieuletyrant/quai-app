@@ -18,7 +18,7 @@ import {
   withReading
 } from "@quai/domain/storage/DiskReadings.ts"
 import { type DiskView, mediaDisks, mountOf } from "@quai/domain/storage/MediaDisks.ts"
-import { isLow, lowBelowBytes, storageDisk } from "@quai/domain/storage/Storage.ts"
+import { endingNow, isLow, lowBelowBytes, storageDisk } from "@quai/domain/storage/Storage.ts"
 import { Effect, Exit, Layer } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
@@ -318,6 +318,25 @@ const phoneOn = (options: FakeHomeOptions) =>
     return { home, api }
   })
 
+describe("a disk's readings end now", () => {
+  const at = Date.parse("2026-12-07T10:20:00Z")
+  const hourly = [{ at: at - 80 * 60_000, freeBytes: 1e11 }, { at: at - 20 * 60_000, freeBytes: 1e11 }]
+
+  it("read now: its free space now after the last hourly reading, none read yet too", () => {
+    expect(endingNow(hourly, { freeBytes: 1.3e11, current: true }, at)).toEqual([
+      ...hourly,
+      { at, freeBytes: 1.3e11 }
+    ])
+    expect(endingNow([], { freeBytes: 1.3e11, current: true }, at)).toEqual([{ at, freeBytes: 1.3e11 }])
+  })
+
+  it("not read now, or a reading at now already: as kept", () => {
+    expect(endingNow(hourly, { freeBytes: 1.3e11, current: false }, at)).toEqual(hourly)
+    const atNow = [...hourly, { at, freeBytes: 1e11 }]
+    expect(endingNow(atNow, { freeBytes: 1.3e11, current: true }, at)).toEqual(atNow)
+  })
+})
+
 describe("GET /api/storage", () => {
   it.effect("each media disk now, with its hourly readings and its marks, the fullest first", () =>
     Effect.gen(function*() {
@@ -354,7 +373,12 @@ describe("GET /api/storage", () => {
       expect([shows?.name, shows?.low, shows?.freeBytes]).toEqual(["Shows", true, 1.6e11])
       // The home's 10 %, in free bytes: where the app draws its line.
       expect([shows?.lowBelowBytes, movies?.lowBelowBytes]).toEqual([2e11, 4e11])
-      expect(shows?.readings.map((reading) => reading.freeBytes)).toEqual([1.6e11, 1.5e11])
+      // The hourly readings, then now: the chart ends where the free space above it says.
+      expect(shows?.readings.map((reading) => [reading.at, reading.freeBytes])).toEqual([
+        [now - 2 * hour, 1.6e11],
+        [now - hour, 1.5e11],
+        [now, 1.6e11]
+      ])
       expect(shows?.marks.map((mark) => [mark.kind, mark.service, mark.title, mark.detail])).toEqual([
         ["arrived", "sonarr", "Severance S02", "2 episodes imported"],
         ["gone", "cleanuparr", "A torrent", "Seed cleanup"]
