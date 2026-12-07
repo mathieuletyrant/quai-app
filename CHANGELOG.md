@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.18.0](https://github.com/mathieuletyrant/quai-app/compare/v3.17.0...v3.18.0) (2026-12-07)
+
+
+### ✨ Features
+
+* **trackers:** Ratio and Bonus points tabs, with a chart of the bonus points ([#267](https://github.com/mathieuletyrant/quai-app/issues/267)) ([3bbd719](https://github.com/mathieuletyrant/quai-app/commit/3bbd719bc0c1cad2abab83112dbdbe26916f9724))
+
 ## [3.17.0](https://github.com/mathieuletyrant/quai-app/compare/v3.16.6...v3.17.0) (2026-12-06)
 
 
