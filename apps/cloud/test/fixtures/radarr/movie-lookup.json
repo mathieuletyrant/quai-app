@@ -1,0 +1,39 @@
+[
+  {
+    "title": "About Time",
+    "originalTitle": "About Time",
+    "year": 2023,
+    "tmdbId": 1171394,
+    "images": [
+      { "coverType": "poster", "url": "/MediaCoverProxy/0b2c/poster.jpg", "remoteUrl": "https://image.tmdb.org/t/p/original/aboutTime2023poster.jpg" }
+    ],
+    "remotePoster": "https://image.tmdb.org/t/p/original/aboutTime2023poster.jpg",
+    "monitored": false,
+    "hasFile": false
+  },
+  {
+    "title": "About Time",
+    "originalTitle": "About Time",
+    "year": 2013,
+    "tmdbId": 122906,
+    "images": [
+      { "coverType": "fanart", "url": "/MediaCoverProxy/6d1e/fanart.jpg", "remoteUrl": "https://image.tmdb.org/t/p/original/6xhNr9kO7xhB1fQ1ILXgNY0uEJK.jpg" },
+      { "coverType": "poster", "url": "/MediaCoverProxy/9e1a/poster.jpg", "remoteUrl": "https://image.tmdb.org/t/p/original/iR1bVfURbN7r1C46WHFbwCkVve.jpg" }
+    ],
+    "remotePoster": "https://image.tmdb.org/t/p/original/iR1bVfURbN7r1C46WHFbwCkVve.jpg",
+    "monitored": false,
+    "hasFile": false
+  },
+  {
+    "title": "Up",
+    "originalTitle": "Up",
+    "year": 2009,
+    "tmdbId": 14160,
+    "images": [
+      { "coverType": "poster", "url": "/MediaCoverProxy/4f2b/poster.jpg", "remoteUrl": "https://image.tmdb.org/t/p/original/mFvoEwSfLqbcWwFsDjQebn9bzFe.jpg" }
+    ],
+    "remotePoster": "https://image.tmdb.org/t/p/original/mFvoEwSfLqbcWwFsDjQebn9bzFe.jpg",
+    "monitored": false,
+    "hasFile": false
+  }
+]

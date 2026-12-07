@@ -1,10 +1,12 @@
 import { describe, expect, it } from "@effect/vitest"
+import { lookedUpPoster } from "@quai/domain/integrations/arr.ts"
 import type { FinishedTorrent } from "@quai/domain/integrations/qbittorrent.ts"
 import type { RadarrMovie } from "@quai/domain/integrations/radarr.ts"
 import type { SonarrSeries } from "@quai/domain/integrations/sonarr.ts"
 import * as LibraryId from "@quai/domain/library/LibraryId.ts"
 import {
   importWindowMs,
+  posterLookup,
   releaseKindOf,
   seedingOnly,
   type SeedingOnlyInput,
@@ -213,5 +215,51 @@ describe("seeding only", () => {
       ]
     }))
     expect(items.map((item) => item.title)).toEqual(["Andor · Season 1", "Past Lives (2023)", "About Time (2013)"])
+  })
+})
+
+describe("a seeding-only title's poster", () => {
+  const seeding = (title: string, ...names: ReadonlyArray<string>) => ({
+    title,
+    torrents: names.map((name, index) => ({ hash: String(index), name, ratio: 1 }))
+  })
+
+  it("looked up by the name it is shown by: a movie with its year, a series without its season", () => {
+    expect(posterLookup(seeding("About Time (2013)", "About.Time.2013.1080p.mkv"))).toEqual({
+      kind: "movie",
+      term: "About Time",
+      year: 2013
+    })
+    expect(posterLookup(seeding("Andor · Season 1", "Andor.S01.1080p"))).toEqual({
+      kind: "series",
+      term: "Andor",
+      year: undefined
+    })
+    expect(posterLookup(seeding("Tracker (2024) · S04E03", "Tracker.2024.S04E03.1080p"))).toEqual({
+      kind: "series",
+      term: "Tracker",
+      year: 2024
+    })
+    // A cross-seed renamed: the release that says what it is decides.
+    expect(posterLookup(seeding("Love Hard (2021)", "Love Hard.mkv", "Love.Hard.2021.MULTi.1080p.mkv"))?.kind)
+      .toBe("movie")
+  })
+
+  it("a release that says neither movie nor series: nothing looked up", () => {
+    expect(posterLookup(seeding("ubuntu-24.04-desktop-amd64.iso", "ubuntu-24.04-desktop-amd64.iso"))).toBeUndefined()
+  })
+
+  it("the first title found, or the first of the year asked; none of another year, none found, none public", () => {
+    const poster = (url: string) => [{ coverType: "poster", remoteUrl: url }]
+    const found = [
+      { title: "About Time", year: 2023, images: poster("https://image.tmdb.org/2023.jpg") },
+      { title: "About Time", year: 2013, images: poster("https://image.tmdb.org/2013.jpg") }
+    ]
+    expect(lookedUpPoster(found, 2013)).toBe("https://image.tmdb.org/2013.jpg")
+    expect(lookedUpPoster(found, undefined)).toBe("https://image.tmdb.org/2023.jpg")
+    expect(lookedUpPoster(found, 1999)).toBeUndefined()
+    expect(lookedUpPoster([], undefined)).toBeUndefined()
+    expect(lookedUpPoster([{ title: "Up", year: 2009, images: poster("/MediaCover/1/poster.jpg") }], 2009))
+      .toBeUndefined()
   })
 })

@@ -798,7 +798,19 @@
           "storage"
         ],
         "operationId": "getSeedingOnly",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "with",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "posters"
+              ]
+            },
+            "required": false
+          }
+        ],
         "security": [
           {
             "bearer": []
@@ -6599,6 +6611,9 @@
             "type": "string"
           },
           "title": {
+            "type": "string"
+          },
+          "posterUrl": {
             "type": "string"
           },
           "sizeBytes": {

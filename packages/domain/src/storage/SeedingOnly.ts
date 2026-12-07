@@ -170,6 +170,22 @@ export const shownTitle = (release: string): string => {
     : `${titled} · S${season[1]!.padStart(2, "0")}${episodes}`
 }
 
+/**
+ * What a title's poster is looked up by: a movie or a series (by its release's name), the name it is
+ * shown by without its season or year, and the year when it says one. Undefined when its release
+ * says neither.
+ */
+export const posterLookup = (
+  item: Pick<SeedingOnlyTitle, "title" | "torrents">
+): { readonly kind: "movie" | "series"; readonly term: string; readonly year: number | undefined } | undefined => {
+  const kind = item.torrents.map((torrent) => releaseKindOf(torrent.name)).find((found) => found !== undefined)
+  if (kind === undefined) return undefined
+  const head = item.title.split(" · ")[0]!
+  const year = /\s\(((?:19|20)\d\d)\)$/.exec(head)
+  const term = year === null ? head : head.slice(0, year.index)
+  return term === "" ? undefined : { kind, term, year: year === null ? undefined : Number(year[1]) }
+}
+
 /** "c411.org" from its announce URL (its passkey left out); undefined when none works. */
 export const trackerHost = (announce: string | undefined): string | undefined => {
   if (announce === undefined || announce === "") return undefined

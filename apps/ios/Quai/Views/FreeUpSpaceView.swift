@@ -23,6 +23,9 @@ extension Components.Schemas.SeedingOnlyTitle: Identifiable {
         }
     }
 
+    /// A series' title names its season or episode after a "·" ("Andor · Season 1"): a TV; a film otherwise.
+    var symbol: String { title.contains(" · ") ? "tv" : "film" }
+
     /// One torrent: where it seeds, its ratio, and why. Several: how many, and why (each torrent then
     /// unfolds in `SeedingTorrents`).
     func detail(locale: Locale = .current) -> String {
@@ -228,68 +231,91 @@ struct SeedingOnlyRow: View {
 
     private var unfolds: Bool { item.torrents.count > 1 }
 
+    /// The box of its torrents starts under its poster: past the tick and the gap.
+    private let indent: CGFloat = 34
+
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Button(action: pick) {
-                Image(systemName: picked ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 22))
-                    .foregroundStyle(picked ? Palette.accent : Palette.tertiaryText)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(item.title)
-            .accessibilityAddTraits(picked ? [.isSelected] : [])
-            if unfolds {
-                Button {
-                    withAnimation(.snappy) { unfolded.toggle() }
-                } label: {
-                    lines
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                Button(action: pick) {
+                    Image(systemName: picked ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 22))
+                        .foregroundStyle(picked ? Palette.accent : Palette.tertiaryText)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint(unfolded ? "Hides its torrents" : "Shows its torrents")
-            } else {
-                Button(action: pick) { lines }
+                .accessibilityLabel(item.title)
+                .accessibilityAddTraits(picked ? [.isSelected] : [])
+                if unfolds {
+                    Button {
+                        withAnimation(.snappy) { unfolded.toggle() }
+                    } label: {
+                        summary
+                    }
                     .buttonStyle(.plain)
-                    .accessibilityAddTraits(picked ? [.isSelected] : [])
+                    .accessibilityHint(unfolded ? "Hides its torrents" : "Shows its torrents")
+                } else {
+                    Button(action: pick) { summary }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(picked ? [.isSelected] : [])
+                }
+            }
+            if unfolded {
+                SeedingTorrents(torrents: item.torrents)
+                    .padding(.leading, indent)
+                    .transition(.opacity)
             }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
     }
 
-    private var lines: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(item.title)
-                    .font(QuaiFont.bodyEmphasized)
-                    .foregroundStyle(Palette.primaryText)
-                    .lineLimit(1)
-                Spacer(minLength: 8)
-                Text(Format.bytes(item.sizeBytes))
-                    .font(QuaiFont.subheadline.monospacedDigit())
-                    .fontWeight(.semibold)
-                    .foregroundStyle(Palette.storage)
-                if unfolds {
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Palette.tertiaryText)
-                        .rotationEffect(.degrees(unfolded ? 180 : 0))
-                        .accessibilityHidden(true)
+    /// Its poster, then its name and size over how many torrents hold it or where it seeds.
+    private var summary: some View {
+        HStack(spacing: 12) {
+            SeedingPoster(item: item)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(item.title)
+                        .font(QuaiFont.bodyEmphasized)
+                        .foregroundStyle(Palette.primaryText)
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    Text(Format.bytes(item.sizeBytes))
+                        .font(QuaiFont.subheadline.monospacedDigit())
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Palette.storage)
+                    if unfolds {
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Palette.tertiaryText)
+                            .rotationEffect(.degrees(unfolded ? 180 : 0))
+                            .accessibilityHidden(true)
+                    }
                 }
-            }
-            Text(item.detail())
-                .font(QuaiFont.caption)
-                .foregroundStyle(Palette.secondaryText)
-                .lineLimit(2)
-            if unfolded {
-                SeedingTorrents(torrents: item.torrents)
-                    .padding(.top, 6)
-                    .transition(.opacity)
+                Text(item.detail())
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.secondaryText)
+                    .lineLimit(2)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A seeding-only title's poster, as Radarr or Sonarr found it by name; a film or a TV on its square
+/// without one.
+struct SeedingPoster: View {
+    let item: SeedingOnlyTitle
+    var width: CGFloat = 40
+
+    var body: some View {
+        PosterThumbnail(url: PosterSize.small.url(item.posterUrl), width: width, cornerRadius: width * 0.2) {
+            SymbolSquare(systemImage: item.symbol, color: Palette.storage, size: width)
+        }
+        .frame(width: width, height: width * 1.5)
     }
 }
 

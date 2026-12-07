@@ -3,12 +3,14 @@ import {
   type HomeOffline,
   type SeedingOnly as SeedingOnlyList,
   SeedingOnlyService,
+  type SeedingOnlyTitle,
   type SpaceFreed
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { sizeText } from "../gone/Gone.ts"
 import { HomeReads } from "../home/HomeReads.ts"
+import { lookedUpPoster, lookupRead } from "../integrations/arr.ts"
 import { downloadCleanerRead, unlinkedCategory } from "../integrations/cleanuparr.ts"
 import { finishedTorrentsRead, type TorrentFile, torrentFilesRead } from "../integrations/qbittorrent.ts"
 import { radarrGrabsRead, radarrMoviesRead } from "../integrations/radarr.ts"
@@ -18,7 +20,7 @@ import { filesToRead } from "../upcoming/SpaceBack.ts"
 import { grabsByHash, libraryHolds, releasesOf } from "../upcoming/SpaceInputs.ts"
 import { grabsSince } from "../upcoming/Upcoming.ts"
 import { DiskReadings } from "./DiskReadings.ts"
-import { seedingOnly } from "./SeedingOnly.ts"
+import { posterLookup, seedingOnly } from "./SeedingOnly.ts"
 
 /** Without one of these, nothing is listed: Quai can't be sure what the library holds. */
 const needed: ReadonlyArray<SeedingOnlyService> = ["qbittorrent", "radarr", "sonarr"]
@@ -47,7 +49,8 @@ const titlesText = (titles: ReadonlyArray<string>) =>
  * kept: the list is worked out again each time, and before a removal.
  */
 export class FreeUpSpace extends Context.Service<FreeUpSpace, {
-  readonly list: Effect.Effect<SeedingOnlyList, HomeOffline>
+  /** `posters`: each title's, looked up in Radarr or Sonarr; an app from before them can't read them. */
+  readonly list: (asked: { readonly posters: boolean }) => Effect.Effect<SeedingOnlyList, HomeOffline>
   /** Each item whole: its torrents and their files. An id no longer listed is a 404, and nothing goes. */
   readonly remove: (
     ids: ReadonlyArray<string>
@@ -80,49 +83,65 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
           (found) => new Map(found.flat())
         )
 
-      const list = Effect.gen(function*() {
-        const now = yield* Clock.currentTimeMillis
-        const reached = yield* reads.services
-        if (!reached.includes("qbittorrent")) return nothing([])
-        const client = yield* reads.all({
-          torrents: finishedTorrentsRead,
-          cleaner: reached.includes("cleanuparr") ? downloadCleanerRead : null
+      /** Each title with its poster, when Radarr or Sonarr finds it by name; without, otherwise. */
+      const withPosters = (items: ReadonlyArray<SeedingOnlyTitle>) =>
+        Effect.forEach(
+          items,
+          (item) => {
+            const lookup = posterLookup(item)
+            if (lookup === undefined) return Effect.succeed(item)
+            return Effect.map(reads.read(lookupRead(lookup.kind, lookup.term)), (found) => {
+              const posterUrl = Option.isSome(found) ? lookedUpPoster(found.value, lookup.year) : undefined
+              return posterUrl === undefined ? item : { ...item, posterUrl }
+            })
+          },
+          { concurrency: 4 }
+        )
+
+      const list = (asked: { readonly posters: boolean }) =>
+        Effect.gen(function*() {
+          const now = yield* Clock.currentTimeMillis
+          const reached = yield* reads.services
+          if (!reached.includes("qbittorrent")) return nothing([])
+          const client = yield* reads.all({
+            torrents: finishedTorrentsRead,
+            cleaner: reached.includes("cleanuparr") ? downloadCleanerRead : null
+          })
+          if (Option.isNone(client.values.torrents)) return nothing(ofSeedingOnly(client.unavailable))
+          const torrents = client.values.torrents.value
+          // The grabs as far back as the oldest torrent: a title deleted took its grabs with it.
+          const since = grabsSince(torrents.flatMap((torrent) => torrent.added_on ?? []), now)
+          const library = yield* reads.all({
+            movies: radarrMoviesRead,
+            series: sonarrSeriesRead,
+            radarrGrabs: radarrGrabsRead(since),
+            sonarrGrabs: sonarrGrabsRead(since)
+          })
+          const unavailable = ofSeedingOnly([...client.unavailable, ...library.unavailable])
+          if (unavailable.some((service) => needed.includes(service))) return nothing(unavailable)
+          const movies = Option.getOrUndefined(library.values.movies)
+          const series = Option.getOrUndefined(library.values.series)
+          const grabs = {
+            radarr: Option.getOrUndefined(library.values.radarrGrabs),
+            sonarr: Option.getOrUndefined(library.values.sonarrGrabs)
+          }
+          const items = seedingOnly({
+            torrents,
+            largestFiles: yield* largestFiles(torrents),
+            grabs: grabsByHash(grabs),
+            releases: releasesOf(grabs),
+            inLibrary: libraryHolds({ movies, series }),
+            movies,
+            series,
+            unlinkedCategory: Option.getOrUndefined(Option.map(client.values.cleaner, unlinkedCategory)),
+            now
+          })
+          return {
+            items: asked.posters ? [...yield* withPosters(items)] : [...items],
+            sizeBytes: items.reduce((total, item) => total + item.sizeBytes, 0),
+            unavailable
+          }
         })
-        if (Option.isNone(client.values.torrents)) return nothing(ofSeedingOnly(client.unavailable))
-        const torrents = client.values.torrents.value
-        // The grabs as far back as the oldest torrent: a title deleted took its grabs with it.
-        const since = grabsSince(torrents.flatMap((torrent) => torrent.added_on ?? []), now)
-        const library = yield* reads.all({
-          movies: radarrMoviesRead,
-          series: sonarrSeriesRead,
-          radarrGrabs: radarrGrabsRead(since),
-          sonarrGrabs: sonarrGrabsRead(since)
-        })
-        const unavailable = ofSeedingOnly([...client.unavailable, ...library.unavailable])
-        if (unavailable.some((service) => needed.includes(service))) return nothing(unavailable)
-        const movies = Option.getOrUndefined(library.values.movies)
-        const series = Option.getOrUndefined(library.values.series)
-        const grabs = {
-          radarr: Option.getOrUndefined(library.values.radarrGrabs),
-          sonarr: Option.getOrUndefined(library.values.sonarrGrabs)
-        }
-        const items = seedingOnly({
-          torrents,
-          largestFiles: yield* largestFiles(torrents),
-          grabs: grabsByHash(grabs),
-          releases: releasesOf(grabs),
-          inLibrary: libraryHolds({ movies, series }),
-          movies,
-          series,
-          unlinkedCategory: Option.getOrUndefined(Option.map(client.values.cleaner, unlinkedCategory)),
-          now
-        })
-        return {
-          items: [...items],
-          sizeBytes: items.reduce((total, item) => total + item.sizeBytes, 0),
-          unavailable
-        }
-      })
 
       const remove = (ids: ReadonlyArray<string>) =>
         Effect.gen(function*() {
@@ -130,7 +149,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
           if (!(yield* reads.services).includes("qbittorrent")) {
             return yield* Effect.fail(new FreeUpSpaceFailed({ message: "qbittorrent isn't reached" }))
           }
-          const { items, unavailable } = yield* list
+          const { items, unavailable } = yield* list({ posters: false })
           const missing = unavailable.filter((service) => needed.includes(service))
           if (missing.length > 0) {
             return yield* Effect.fail(new FreeUpSpaceFailed({ message: `${missing.join(", ")} didn't answer` }))

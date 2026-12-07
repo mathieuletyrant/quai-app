@@ -1,0 +1,15 @@
+[
+  {
+    "title": "Andor",
+    "sortTitle": "andor",
+    "status": "ended",
+    "year": 2022,
+    "tvdbId": 393189,
+    "images": [
+      { "coverType": "banner", "url": "/MediaCoverProxy/1a2b/banner.jpg", "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/393189/banners/andor-banner.jpg" },
+      { "coverType": "poster", "url": "/MediaCoverProxy/3c4d/poster.jpg", "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/393189/posters/andor-poster.jpg" }
+    ],
+    "remotePoster": "https://artworks.thetvdb.com/banners/v4/series/393189/posters/andor-poster.jpg",
+    "monitored": false
+  }
+]

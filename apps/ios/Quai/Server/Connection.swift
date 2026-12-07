@@ -538,7 +538,7 @@ final class Connection {
 
     /// The titles no longer in the library whose torrents only seed: Storage's row and its sheet.
     func loadSeedingOnly() async {
-        await read(\.seedingOnly, failure: \.seedingOnlyError) { try await $0.getSeedingOnly().ok.body.json }
+        await read(\.seedingOnly, failure: \.seedingOnlyError) { try await $0.getSeedingOnly(query: .init(with: .posters)).ok.body.json }
     }
 
     /// Takes the titles chosen out of qBittorrent, their files with them; then reads the list again.
