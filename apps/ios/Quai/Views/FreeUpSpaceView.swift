@@ -212,11 +212,19 @@ struct FreeUpSpaceSheet: View {
 
 /// One title: ticked or not (a tap on it), its name and size, where it seeds. Held by several
 /// torrents (a cross-seed), they unfold under it in a tap on "N torrents", folded at first.
-private struct SeedingOnlyRow: View {
+struct SeedingOnlyRow: View {
     let item: SeedingOnlyTitle
     let picked: Bool
     let pick: () -> Void
-    @State private var unfolded = false
+    @State private var unfolded: Bool
+
+    /// `unfolded`: its torrents shown at first (the screenshots); folded otherwise.
+    init(item: SeedingOnlyTitle, picked: Bool, unfolded: Bool = false, pick: @escaping () -> Void) {
+        self.item = item
+        self.picked = picked
+        self.pick = pick
+        _unfolded = State(initialValue: unfolded)
+    }
 
     /// Under the tick, aligned with the title.
     private let indent: CGFloat = 34

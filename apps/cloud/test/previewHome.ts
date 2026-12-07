@@ -99,7 +99,7 @@ const previewDisk = {
 
 /**
  * Forty days of hourly readings of the media disk, ending at the fixtures' free space, and what
- * changed it: imports drain it, a deletion and a seed cleanup give some back, one gives nothing.
+ * changed it: imports drain it, a deletion, a seed cleanup and Free up space give some back, one gives nothing.
  */
 export const storageHistory = (now: number): ReadonlyArray<readonly [string, unknown]> => {
   const hour = 3600_000
@@ -139,6 +139,14 @@ export const storageHistory = (now: number): ReadonlyArray<readonly [string, unk
       title: "Northbound S03",
       detail: "Seed cleanup",
       bytes: 6e9
+    },
+    {
+      daysAgo: 1,
+      kind: "gone",
+      service: "qbittorrent",
+      title: "Caminandes (2013)",
+      detail: "Free up space",
+      bytes: 4.1e9
     }
   ].map(({ daysAgo, ...mark }) => {
     const at = now - daysAgo * 24 * hour
