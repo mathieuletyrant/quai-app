@@ -7,8 +7,8 @@ reviewer, human or AI, applies them.
 
 1. Read the title and the description: they are the spec.
 2. Read the diff, then the whole file around each hunk, then the callers of what changed.
-3. Apply every rule of `AGENTS.md` that touches a changed file, including "Tests" and "Before finishing a task"
-   (`openapi.json` regenerated, `llms.txt` and the README's settings table updated).
+3. Apply every rule of `AGENTS.md` that touches a changed file: "Rules no check catches" (tests with every change,
+   `llms.txt` and the README's settings table updated) and "Done" (`openapi.json` regenerated).
 4. Run each finding through "Before you flag".
 
 ## Before you flag
@@ -29,6 +29,6 @@ A security finding stays a finding even when an earlier reply waved the same cla
 
 ## Comments
 
-`AGENTS.md`'s "Code" section is the rule: a comment carries what the code can't (why, a service's quirk, a unit, a
-gotcha), and an export keeps its one-line doc. A comment that only restates the code or the name next to it is a
-finding, quoting both.
+`AGENTS.md`'s "Rules no check catches" is the rule: a comment carries what the code can't (why, a service's quirk, a
+unit, a gotcha), and an export keeps its one-line doc. A comment that only restates the code or the name next to it is
+a finding, quoting both.
