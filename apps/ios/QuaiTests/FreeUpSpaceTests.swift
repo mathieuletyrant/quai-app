@@ -24,9 +24,12 @@ struct FreeUpSpaceTests {
           {"id":"e","title":"Runner (2026)","sizeBytes":1,"why":"noFile","torrents":[{"hash":"e","name":"Runner","ratio":2}]}
         ],"sizeBytes":26449489600,"unavailable":[]}
         """#)
-        #expect(seeding.items[0].detail(locale: english) == nil)
-        #expect(seeding.items[0].torrents.map { $0.detail(locale: english) } == ["tracker.c411.org · ratio 0.53", "ratio 0.00"])
-        #expect(seeding.items[1].detail(locale: english) == "Cleanuparr found it unlinked")
+        #expect(seeding.items[0].detail(locale: english) == "2 torrents")
+        #expect(seeding.items[0].torrentLines(locale: english).map { [$0.label, $0.value] } == [
+            ["Torrent", "About.Time"], ["Seeds", "tracker.c411.org · ratio 0.53"],
+            ["Torrent", "About.Time"], ["Seeds", "ratio 0.00"],
+        ])
+        #expect(seeding.items[1].detail(locale: english) == "2 torrents · Cleanuparr found it unlinked")
         #expect(seeding.items[2].detail(locale: english) == "ratio 2.00 · in the library without a file")
         #expect(seeding.note == nil)
     }
