@@ -305,7 +305,7 @@ struct SeedingTorrents: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(torrent.name)
                         .font(QuaiFont.caption)
-                        .foregroundStyle(Palette.secondaryText)
+                        .foregroundStyle(Palette.primaryText)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                     Text(torrent.detail())
