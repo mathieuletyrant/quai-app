@@ -32,7 +32,7 @@ export const LookupTitles = Schema.Array(LookupTitle)
 
 /**
  * `GET /api/v3/movie/lookup` (Radarr) or `/api/v3/series/lookup` (Sonarr): a title by its name,
- * found through their metadata (TMDB, TheTVDB), in the library or not.
+ * found through their metadata (TMDB, TheTVDB), in the library or not. Its failure is tolerated.
  */
 export const lookupRead = (
   kind: "movie" | "series",
@@ -40,7 +40,9 @@ export const lookupRead = (
 ): Read<typeof LookupTitles.Type> & { readonly service: "radarr" | "sonarr" } => ({
   service: kind === "movie" ? "radarr" : "sonarr",
   path: `/api/v3/${kind}/lookup?term=${encodeURIComponent(term)}`,
-  schema: LookupTitles
+  schema: LookupTitles,
+  // It goes on to TMDB or TheTVDB: their being down isn't Radarr's or Sonarr's.
+  tolerated: true
 })
 
 /**

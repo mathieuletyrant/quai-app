@@ -99,7 +99,7 @@ describe("GET /api/storage/seeding-only", () => {
       expect(home.calls.filter((call) => call.path.includes("/lookup"))).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("a lookup that didn't answer: the title listed without its poster, nothing missing", () =>
+  it.effect("a lookup that didn't answer: the title listed without its poster, nothing missing nor journaled", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({
         answer: recordedHome(routes, { "radarr GET /api/v3/movie/lookup": { status: 500 } })
@@ -111,6 +111,9 @@ describe("GET /api/storage/seeding-only", () => {
         ["Up (2009)", false]
       ])
       expect(list.unavailable).toEqual([])
+      // Radarr answered every read of the library: a lookup isn't its health, nothing journaled.
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.filter((entry) => entry.kind === "service.unavailable")).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a folder's files not read: listed apart from the file it may hold, nothing missing", () =>

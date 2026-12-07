@@ -51,7 +51,7 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "radarr GET /api/v3/release": "demo/radarr/release.json",
   "radarr GET /api/v3/manualimport": "demo/radarr/manualimport.json",
   "radarr GET /api/v3/calendar": shifted("demo/radarr/calendar.json", days),
-  // Free up space's posters: Agent 327 and Cosmos Laundromat are found; the series, not (their symbol).
+  // Free up space's posters: Agent 327 and Cosmos Laundromat are found; Open House and Half Light, not (their symbol).
   "radarr GET /api/v3/movie/lookup": lookedUp("demo/radarr/movie-lookup.json"),
   "sonarr GET /api/v3/series/lookup": { json: [] },
   "sonarr GET /api/v3/queue": shifted("demo/sonarr/queue.json", days),
