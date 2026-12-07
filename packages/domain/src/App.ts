@@ -23,6 +23,7 @@ import { Notifier } from "./push/Notifier.ts"
 import { Requests } from "./requests/Requests.ts"
 import { Services } from "./services/Services.ts"
 import { DiskReadings } from "./storage/DiskReadings.ts"
+import { FreeUpSpace } from "./storage/FreeUpSpace.ts"
 import { Storage } from "./storage/Storage.ts"
 import { RatioReadings } from "./trackers/RatioReadings.ts"
 import { ShownSpaceBack } from "./upcoming/ShownSpaceBack.ts"
@@ -52,6 +53,7 @@ export const HomeServices = Layer.mergeAll(
         TestRunner.layer,
         Library.layer,
         Storage.layer,
+        FreeUpSpace.layer,
         Fixes.layer,
         Upcoming.layer,
         Services.layer

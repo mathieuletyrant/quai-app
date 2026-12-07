@@ -300,6 +300,18 @@ disk. The disk low alert and the disk readings are per media disk.
 a *gone* (what Upcoming showed as going, done), or an *arrived* (a title's files imported, one mark
 per title and day). Only what a service said it did; a change no mark explains stays unexplained.
 
+**Seeding only**. A finished torrent, with its cross-seeds, whose files no title in Radarr or Sonarr
+holds any more: it only seeds, and its room comes back once it goes. Quai lists only what it is sure
+of: torrents Cleanuparr put in its unlinked category, a title the library lists without a file, or a
+movie or series release no title of the library may be (none named in it, no movie file of its name
+or size). Unsure, it isn't listed.
+_Avoid_: orphan, unlinked (that's Cleanuparr's word for its own check), dead torrent
+
+**Free up space**. The sheet that lists what is *seeding only*, largest first, to remove some in one
+go: their torrents leave qBittorrent with their files. Opened from Storage (a row there while anything
+only seeds, whatever the free space) and from a Disk low alert. A tool, not a fix: nothing notifies.
+_Avoid_: make room, cleanup (Cleanuparr's), reclaim
+
 **Request** (`MediaRequest`). A Seerr request for a title. The Requests flow and screen follow the
 ones *pending*: waiting for an approval. One Seerr approved on its own never waits and isn't shown.
 

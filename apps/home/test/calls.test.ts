@@ -290,6 +290,26 @@ describe("qBittorrent session", () => {
     }).pipe(Effect.provide(callsWith(route, seen)))
   })
 
+  it.effect("a body to qBittorrent goes as a form, the only way its API reads it; to the others, JSON", () => {
+    const seen: Array<Seen> = []
+    return Effect.gen(function*() {
+      const calls = yield* Calls
+      const removed = yield* calls.run(request({
+        service: "qbittorrent",
+        method: "POST",
+        path: "/api/v2/torrents/delete",
+        body: { hashes: "a|b", deleteFiles: "true" }
+      }))
+      expect(removed).toMatchObject({ _tag: "Answered", status: 200 })
+      expect(seen[0]!.headers["content-type"]).toBe("application/x-www-form-urlencoded")
+      expect(new URLSearchParams(seen[0]!.body!).get("hashes")).toBe("a|b")
+      expect(new URLSearchParams(seen[0]!.body!).get("deleteFiles")).toBe("true")
+      yield* calls.run(request({ service: "radarr", method: "POST", path: "/api/v3/command", body: { name: "x" } }))
+      expect(seen[1]!.headers["content-type"]).toBe("application/json")
+      expect(JSON.parse(seen[1]!.body!)).toEqual({ name: "x" })
+    }).pipe(Effect.provide(callsWith(() => ({ status: 200 }), seen)))
+  })
+
   it.effect("calls that get a 403 together log in once, and all use the new cookie", () => {
     const seen: Array<Seen> = []
     const route: Route = (incoming) => {

@@ -1,0 +1,134 @@
+import {
+  FreeUpSpaceFailed,
+  type HomeOffline,
+  type SeedingOnly as SeedingOnlyList,
+  SeedingOnlyService,
+  type SpaceFreed
+} from "@quai/api"
+import { Clock, Context, Effect, Layer, Option } from "effect"
+import { HttpApiError } from "effect/http-api"
+import { sizeText } from "../gone/Gone.ts"
+import { HomeReads } from "../home/HomeReads.ts"
+import { downloadCleanerRead, unlinkedCategory } from "../integrations/cleanuparr.ts"
+import { finishedTorrentsRead } from "../integrations/qbittorrent.ts"
+import { radarrGrabsRead, radarrMoviesRead } from "../integrations/radarr.ts"
+import { sonarrGrabsRead, sonarrSeriesRead } from "../integrations/sonarr.ts"
+import { Journal } from "../journal/Journal.ts"
+import { grabsByHash, libraryHolds, releasesOf } from "../upcoming/SpaceInputs.ts"
+import { grabsSince } from "../upcoming/Upcoming.ts"
+import { seedingOnly } from "./SeedingOnly.ts"
+
+/** Without one of these, nothing is listed: Quai can't be sure what the library holds. */
+const needed: ReadonlyArray<SeedingOnlyService> = ["qbittorrent", "radarr", "sonarr"]
+
+/** The services of `unavailable` that Free up space reads, in order. */
+const ofSeedingOnly = (services: ReadonlyArray<string>): Array<SeedingOnlyService> =>
+  SeedingOnlyService.literals.filter((service) => services.includes(service))
+
+const nothing = (unavailable: ReadonlyArray<SeedingOnlyService>): SeedingOnlyList => ({
+  items: [],
+  sizeBytes: 0,
+  unavailable: [...unavailable]
+})
+
+/** "About Time (2013)", "About Time (2013) and Andor · Season 1", "About Time (2013) and 2 more". */
+const titlesText = (titles: ReadonlyArray<string>) =>
+  titles.length <= 2 ? titles.join(" and ") : `${titles[0]} and ${titles.length - 1} more`
+
+/**
+ * Free up space (GLOSSARY): the titles whose torrents only seed (`SeedingOnly.ts`), read when
+ * asked, and Remove, which takes the chosen ones out of qBittorrent with their files. Nothing is
+ * kept: the list is worked out again each time, and before a removal.
+ */
+export class FreeUpSpace extends Context.Service<FreeUpSpace, {
+  readonly list: Effect.Effect<SeedingOnlyList, HomeOffline>
+  /** Each item whole: its torrents and their files. An id no longer listed is a 404, and nothing goes. */
+  readonly remove: (
+    ids: ReadonlyArray<string>
+  ) => Effect.Effect<SpaceFreed, HomeOffline | FreeUpSpaceFailed | HttpApiError.NotFound>
+}>()("quai/FreeUpSpace") {
+  static readonly layer = Layer.effect(
+    FreeUpSpace,
+    Effect.gen(function*() {
+      const reads = yield* HomeReads
+      const journal = yield* Journal
+
+      const list = Effect.gen(function*() {
+        const now = yield* Clock.currentTimeMillis
+        const reached = yield* reads.services
+        if (!reached.includes("qbittorrent")) return nothing([])
+        const client = yield* reads.all({
+          torrents: finishedTorrentsRead,
+          cleaner: reached.includes("cleanuparr") ? downloadCleanerRead : null
+        })
+        if (Option.isNone(client.values.torrents)) return nothing(ofSeedingOnly(client.unavailable))
+        const torrents = client.values.torrents.value
+        // The grabs as far back as the oldest torrent: a title deleted took its grabs with it.
+        const since = grabsSince(torrents.flatMap((torrent) => torrent.added_on ?? []), now)
+        const library = yield* reads.all({
+          movies: radarrMoviesRead,
+          series: sonarrSeriesRead,
+          radarrGrabs: radarrGrabsRead(since),
+          sonarrGrabs: sonarrGrabsRead(since)
+        })
+        const unavailable = ofSeedingOnly([...client.unavailable, ...library.unavailable])
+        if (unavailable.some((service) => needed.includes(service))) return nothing(unavailable)
+        const movies = Option.getOrUndefined(library.values.movies)
+        const series = Option.getOrUndefined(library.values.series)
+        const grabs = {
+          radarr: Option.getOrUndefined(library.values.radarrGrabs),
+          sonarr: Option.getOrUndefined(library.values.sonarrGrabs)
+        }
+        const items = seedingOnly({
+          torrents,
+          grabs: grabsByHash(grabs),
+          releases: releasesOf(grabs),
+          inLibrary: libraryHolds({ movies, series }),
+          movies,
+          series,
+          unlinkedCategory: Option.getOrUndefined(Option.map(client.values.cleaner, unlinkedCategory)),
+          now
+        })
+        return {
+          items: [...items],
+          sizeBytes: items.reduce((total, item) => total + item.sizeBytes, 0),
+          unavailable
+        }
+      })
+
+      const remove = (ids: ReadonlyArray<string>) =>
+        Effect.gen(function*() {
+          const { items, unavailable } = yield* list
+          const missing = unavailable.filter((service) => needed.includes(service))
+          if (missing.length > 0) {
+            return yield* Effect.fail(new FreeUpSpaceFailed({ message: `${missing.join(", ")} didn't answer` }))
+          }
+          const chosen = [...new Set(ids)].map((id) => items.find((item) => item.id === id))
+          if (chosen.some((item) => item === undefined)) return yield* Effect.fail(new HttpApiError.NotFound())
+          const titles = chosen.flatMap((item) => item === undefined ? [] : [item])
+          const hashes = titles.flatMap((item) => item.torrents.map((torrent) => torrent.hash))
+          const sizeBytes = titles.reduce((total, item) => total + item.sizeBytes, 0)
+          yield* journal.outcome(
+            {
+              level: "info",
+              source: "qbittorrent",
+              kind: "storage.freeUpSpace",
+              text: `Removed ${hashes.length} torrent${hashes.length === 1 ? "" : "s"} that only seeded: ${
+                titlesText(titles.map((item) => item.title))
+              } · ${sizeText(sizeBytes)} back`
+            },
+            // qBittorrent takes a form, which Quai Home makes of the body; with the files, what frees the space.
+            reads.write({
+              service: "qbittorrent",
+              method: "POST",
+              path: "/api/v2/torrents/delete",
+              body: { hashes: hashes.join("|"), deleteFiles: "true" }
+            }, (message) => new FreeUpSpaceFailed({ message }))
+          )
+          return { torrents: hashes.length, sizeBytes }
+        })
+
+      return { list, remove }
+    })
+  )
+}

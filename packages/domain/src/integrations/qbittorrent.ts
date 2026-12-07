@@ -30,7 +30,11 @@ const FinishedTorrent = Schema.Struct({
   /** Bytes of the files it holds (those selected). */
   size: Schema.Number,
   /** Epoch seconds it was added. */
-  added_on: Schema.optional(Schema.Number)
+  added_on: Schema.optional(Schema.Number),
+  /** Epoch seconds it finished downloading; 0 or less while it hasn't. */
+  completion_on: Schema.optional(Schema.Number),
+  /** The first tracker that works for it (its announce URL); empty when none does. */
+  tracker: Schema.optional(Schema.String)
 })
 export type FinishedTorrent = typeof FinishedTorrent.Type
 

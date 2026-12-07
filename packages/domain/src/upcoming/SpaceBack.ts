@@ -162,11 +162,11 @@ export const surelyLast = (copies: ReadonlyArray<Going>): Going | undefined => {
 const sameReleaseShare = 0.001
 
 /** The words of a title or a release name, lowercase, without accents. */
-const tokensOf = (text: string) =>
+export const tokensOf = (text: string) =>
   text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter((word) => word !== "")
 
 /** A release or torrent name as both spell it: a single-file torrent adds the file's extension. */
-const releaseNameOf = (name: string) => tokensOf(name.replace(/\.(mkv|mp4|m4v|avi|ts)$/i, "")).join(".")
+export const releaseNameOf = (name: string) => tokensOf(name.replace(/\.(mkv|mp4|m4v|avi|ts)$/i, "")).join(".")
 
 /** A title's telling words: no years or one-letter words, unless that's all it has ("1917", "X"). */
 const titleWords = (title: string) => {

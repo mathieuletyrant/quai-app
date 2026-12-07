@@ -1,0 +1,158 @@
+import { describe, expect, it } from "@effect/vitest"
+import { DeviceAuth, QuaiApi } from "@quai/api"
+import { Journal } from "@quai/domain/journal/Journal.ts"
+import { Effect } from "effect"
+import { HttpClientRequest } from "effect/http"
+import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
+import { TestClock } from "effect/testing"
+import { type FakeHomeOptions, makeFakeHome, recordedHome, type Recording } from "../fakeHome.ts"
+import { TestApp } from "../testApp.ts"
+
+const now = Date.parse("2026-12-07T10:00:00Z")
+
+const routes: Readonly<Record<string, Recording>> = {
+  "qbittorrent GET /api/v2/torrents/info": "qbittorrent/torrents-seeding-only.json",
+  "radarr GET /api/v3/movie": "radarr/movies.json",
+  "sonarr GET /api/v3/series": "sonarr/series.json",
+  "radarr GET /api/v3/history/since": "radarr/history-since.json",
+  "sonarr GET /api/v3/history/since": "sonarr/history-since.json",
+  "cleanuparr GET /api/configuration/download_cleaner": "cleanuparr/download-cleaner.json",
+  "qbittorrent POST /api/v2/torrents/delete": { status: 200, body: "" }
+}
+const services = ["radarr", "sonarr", "qbittorrent", "cleanuparr"] as const
+
+const aboutTime = "98837c62eaa560c180fe34bd96c4af93cfc0c623"
+const andor = "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567"
+
+/** A paired iPhone's Storage routes, on a home answering `answer`. */
+const phoneOn = (options: FakeHomeOptions) =>
+  Effect.gen(function*() {
+    yield* TestClock.setTime(now)
+    const home = yield* makeFakeHome({ services: [...services], ...options })
+    yield* home.connect
+    const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+      payload: { serverUrls: [] }
+    })
+    const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+      payload: { name: "iPhone", apnsEnvironment: "development", code: qr.code }
+    })
+    const client = yield* HttpApiTest.groups(QuaiApi, ["storage"]).pipe(
+      Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
+        next(HttpClientRequest.bearerToken(request, token))))
+    )
+    return { home, api: client.storage }
+  })
+
+const deletes = (home: { readonly calls: ReadonlyArray<{ readonly method: string; readonly path: string }> }) =>
+  home.calls.filter((call) => call.method === "POST" && call.path === "/api/v2/torrents/delete")
+
+describe("GET /api/storage/seeding-only", () => {
+  it.effect("the titles no longer in the library whose torrents only seed, cross-seeds together, largest first", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ answer: recordedHome(routes) })
+      const list = yield* api.seedingOnly()
+      // Dune, Severance and The Bear are in the library; the Ubuntu image is no movie or series.
+      expect(list.items.map((item) => [item.id, item.title, item.why, item.torrents.length])).toEqual([
+        [andor, "Andor · Season 1", "unlinked", 2],
+        [aboutTime, "About Time (2013)", "notInLibrary", 2]
+      ])
+      expect(list.items[1]?.torrents.map((torrent) => torrent.tracker)).toEqual(["tracker.c411.org", undefined])
+      expect(list.sizeBytes).toBe(21_200_000_000 + 5_249_489_599)
+      expect(list.unavailable).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Radarr or Sonarr not answering: nothing listed, Quai can't be sure", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({
+        answer: recordedHome(routes, { "radarr GET /api/v3/movie": { status: 500 } })
+      })
+      expect(yield* api.seedingOnly()).toEqual({ items: [], sizeBytes: 0, unavailable: ["radarr"] })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("qBittorrent not reached: nothing to list, nothing missing", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ services: ["radarr", "sonarr"], answer: recordedHome(routes) })
+      expect(yield* api.seedingOnly()).toEqual({ items: [], sizeBytes: 0, unavailable: [] })
+      expect(home.calls).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Cleanuparr not answering: listed without its unlinked category, and said", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({
+        answer: recordedHome(routes, { "cleanuparr GET /api/configuration/download_cleaner": { status: 500 } })
+      })
+      const list = yield* api.seedingOnly()
+      // Andor is no title of the library either: listed all the same, for that.
+      expect(list.items.map((item) => [item.title, item.why])).toEqual([
+        ["Andor · Season 1", "notInLibrary"],
+        ["About Time (2013)", "notInLibrary"]
+      ])
+      expect(list.unavailable).toEqual(["cleanuparr"])
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("POST /api/storage/seeding-only/remove", () => {
+  it.effect("every torrent of the titles chosen, with their files, in one call; the space back, in the journal", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: recordedHome(routes) })
+      const freed = yield* api.removeSeedingOnly({ payload: { ids: [aboutTime, andor, aboutTime] } })
+      expect(freed).toEqual({ torrents: 4, sizeBytes: 21_200_000_000 + 5_249_489_599 })
+      expect(deletes(home)).toMatchObject([{
+        service: "qbittorrent",
+        body: {
+          hashes: [
+            "ac864973b4de4aaa51ff428870b97bb43517a778",
+            aboutTime,
+            andor,
+            "1b2c3d4e5f60718293a4b5c6d7e8f90123456789"
+          ].join("|"),
+          deleteFiles: "true"
+        }
+      }])
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.at(-1)).toMatchObject({
+        level: "info",
+        source: "qbittorrent",
+        kind: "storage.freeUpSpace",
+        text: "Removed 4 torrents that only seeded: About Time (2013) and Andor · Season 1 · 26 GB back",
+        deviceName: "iPhone"
+      })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an id no longer listed: a 404, and nothing goes", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: recordedHome(routes) })
+      const error = yield* Effect.flip(api.removeSeedingOnly({ payload: { ids: [aboutTime, "d1e2f3a4"] } }))
+      expect(error._tag).toBe("NotFound")
+      expect(deletes(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Radarr not answering: refused, nothing goes", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({
+        answer: recordedHome(routes, { "radarr GET /api/v3/movie": { status: 500 } })
+      })
+      const error = yield* Effect.flip(api.removeSeedingOnly({ payload: { ids: [aboutTime] } }))
+      expect(error).toMatchObject({ _tag: "FreeUpSpaceFailed", message: "radarr didn't answer" })
+      expect(deletes(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("qBittorrent refusing: a FreeUpSpaceFailed, and a warning in the journal", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({
+        answer: recordedHome(routes, { "qbittorrent POST /api/v2/torrents/delete": { status: 403, body: "Forbidden" } })
+      })
+      const error = yield* Effect.flip(api.removeSeedingOnly({ payload: { ids: [aboutTime] } }))
+      expect(error._tag).toBe("FreeUpSpaceFailed")
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.at(-1)).toMatchObject({ level: "warn", kind: "storage.freeUpSpace.failed" })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("no id: refused by the contract", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: recordedHome(routes) })
+      const error = yield* Effect.flip(api.removeSeedingOnly({ payload: { ids: [] } }))
+      expect(error._tag).not.toBe("FreeUpSpaceFailed")
+      expect(deletes(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+})
