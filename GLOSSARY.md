@@ -297,8 +297,8 @@ mount they see, the same disk several times: two mounts of the same size and fre
 disk. The disk low alert and the disk readings are per media disk.
 
 **Disk mark**. Something that happened, placed on the disk readings so a rise or a drop can be read:
-a *gone* (what Upcoming showed as going, done), or an *arrived* (a title's files imported, one mark
-per title and day). Only what a service said it did; a change no mark explains stays unexplained.
+a *gone* (what Upcoming showed as going, done, or a title *Free up space* removed), or an *arrived*
+(a title's files imported, one mark per title and day). Only what a service said it did; a change no mark explains stays unexplained.
 
 **Seeding only**. A finished torrent, with its cross-seeds, whose files no title in Radarr or Sonarr
 holds any more: it only seeds, and its room comes back once it goes. Quai lists only what it is sure

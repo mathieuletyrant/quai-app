@@ -20,12 +20,15 @@ export const DiskReading = Schema.Struct({
 }).annotate({ identifier: "DiskReading" })
 export type DiskReading = typeof DiskReading.Type
 
-/** A disk mark's kind: a title's files imported (*arrived*), or something Upcoming showed as going, done (*gone*). */
+/**
+ * A disk mark's kind: a title's files imported (*arrived*), or something Upcoming showed as going,
+ * done, or a title Free up space removed (*gone*).
+ */
 export const DiskMarkKind = Schema.Literals(["arrived", "gone"]).annotate({ identifier: "DiskMarkKind" })
 export type DiskMarkKind = typeof DiskMarkKind.Type
 
 /** The services a disk mark comes from. */
-export const DiskMarkService = Service.pick(["radarr", "sonarr", "reclaimerr", "cleanuparr"]).annotate({
+export const DiskMarkService = Service.pick(["radarr", "sonarr", "reclaimerr", "cleanuparr", "qbittorrent"]).annotate({
   identifier: "DiskMarkService"
 })
 export type DiskMarkService = typeof DiskMarkService.Type

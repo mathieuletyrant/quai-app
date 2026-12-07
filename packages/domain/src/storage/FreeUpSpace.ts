@@ -17,6 +17,7 @@ import { Journal } from "../journal/Journal.ts"
 import { filesToRead } from "../upcoming/SpaceBack.ts"
 import { grabsByHash, libraryHolds, releasesOf } from "../upcoming/SpaceInputs.ts"
 import { grabsSince } from "../upcoming/Upcoming.ts"
+import { DiskReadings } from "./DiskReadings.ts"
 import { seedingOnly } from "./SeedingOnly.ts"
 
 /** Without one of these, nothing is listed: Quai can't be sure what the library holds. */
@@ -57,6 +58,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
     Effect.gen(function*() {
       const reads = yield* HomeReads
       const journal = yield* Journal
+      const diskReadings = yield* DiskReadings
 
       /**
        * The largest file of the torrents `filesToRead` names, by torrent size. One not read is left
@@ -154,6 +156,20 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
               path: "/api/v2/torrents/delete",
               body: { hashes: hashes.join("|"), deleteFiles: "true" }
             }, (message) => new FreeUpSpaceFailed({ message }))
+          )
+          // Each title a gone mark, on every media disk: Quai can't tell which disk qBittorrent keeps it on.
+          const at = yield* Clock.currentTimeMillis
+          yield* Effect.forEach(
+            titles,
+            (item) =>
+              diskReadings.gone({
+                service: "qbittorrent",
+                at,
+                title: item.title,
+                detail: "Free up space",
+                bytes: item.sizeBytes
+              }),
+            { discard: true }
           )
           return { torrents: hashes.length, sizeBytes }
         })

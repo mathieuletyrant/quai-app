@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
 import { Journal } from "@quai/domain/journal/Journal.ts"
+import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
 import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
@@ -135,6 +136,14 @@ describe("POST /api/storage/seeding-only/remove", () => {
         text: "Removed 4 torrents that only seeded: About Time (2013) and Andor · Season 1 · 26 GB back",
         deviceName: "iPhone"
       })
+      // Each title a gone mark on every media disk, its space back beside it.
+      const marks = yield* (yield* DiskReadings).marks
+      expect(marks.map((mark) => [mark.kind, mark.service, mark.title, mark.detail, mark.bytes, mark.at, mark.holds]))
+        .toEqual(expect.arrayContaining([
+          ["gone", "qbittorrent", "About Time (2013)", "Free up space", 5_249_489_599, now, undefined],
+          ["gone", "qbittorrent", "Andor · Season 1", "Free up space", 21_200_000_000, now, undefined]
+        ]))
+      expect(marks).toHaveLength(2)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a cross-seed under another name goes with it: the .mkv and the folder holding it", () =>
@@ -163,6 +172,7 @@ describe("POST /api/storage/seeding-only/remove", () => {
       const error = yield* Effect.flip(api.removeSeedingOnly({ payload: { ids: [aboutTime] } }))
       expect(error).toMatchObject({ _tag: "FreeUpSpaceFailed", message: "radarr didn't answer" })
       expect(deletes(home)).toEqual([])
+      expect(yield* (yield* DiskReadings).marks).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("qBittorrent not reached: refused for that, not a 404, and nothing goes", () =>
@@ -182,6 +192,8 @@ describe("POST /api/storage/seeding-only/remove", () => {
       expect(error._tag).toBe("FreeUpSpaceFailed")
       const { entries } = yield* (yield* Journal).since(undefined)
       expect(entries.at(-1)).toMatchObject({ level: "warn", kind: "storage.freeUpSpace.failed" })
+      // Nothing went: no mark.
+      expect(yield* (yield* DiskReadings).marks).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("no id: refused by the contract", () =>

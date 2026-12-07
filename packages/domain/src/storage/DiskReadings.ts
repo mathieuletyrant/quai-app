@@ -151,12 +151,12 @@ export const arrivedMark = (arrival: Arrival, day: string, known: StoredMark | u
   }
 }
 
-/** Something gone, as its mark. */
+/** Something gone, as its mark: Upcoming's, done, or a title Free up space removed (qBittorrent). */
 export interface Departure {
-  readonly service: "reclaimerr" | "cleanuparr"
+  readonly service: "reclaimerr" | "cleanuparr" | "qbittorrent"
   readonly at: number
   readonly title: string
-  /** "Deleted", "Seed cleanup". */
+  /** "Deleted", "Seed cleanup", "Free up space". */
   readonly detail: string
   /** Space surely back. */
   readonly bytes?: number

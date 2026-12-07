@@ -23,11 +23,11 @@ extension Components.Schemas.SeedingOnlyTitle: Identifiable {
         }
     }
 
-    /// One torrent: where it seeds, its ratio, and why. Several: how many hold the same files, each
-    /// then shown on its own line (`SeedingTorrent.detail`), so none goes unseen.
-    func detail(locale: Locale = .current) -> String {
-        let head = torrents.count == 1 ? torrents[0].detail(locale: locale) : "\(torrents.count) torrents holding the same files"
-        return [head, whyText].compactMap(\.self).joined(separator: " · ")
+    /// One torrent: where it seeds, its ratio, and why. Several: why alone (none when it is simply
+    /// out of the library), each torrent then unfolding on its own line (`SeedingTorrent.detail`).
+    func detail(locale: Locale = .current) -> String? {
+        let parts = [torrents.count == 1 ? torrents[0].detail(locale: locale) : nil, whyText].compactMap(\.self)
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
 
@@ -140,8 +140,7 @@ struct FreeUpSpaceSheet: View {
                     } else if !list.items.isEmpty {
                         GroupedSection(footer: "Their trackers' ratio and bonus points stop growing once they go.") {
                             ForEach(items) { item in
-                                Button { toggle(item) } label: { SeedingOnlyRow(item: item, picked: picked.contains(item.id)) }
-                                    .buttonStyle(.plain)
+                                SeedingOnlyRow(item: item, picked: picked.contains(item.id)) { toggle(item) }
                                     .disabled(removing)
                             }
                         }
@@ -211,53 +210,92 @@ struct FreeUpSpaceSheet: View {
     }
 }
 
-/// One title: ticked or not, its name and size, where its torrents seed.
+/// One title: ticked or not (a tap on it), its name and size, where it seeds. Held by several
+/// torrents (a cross-seed), they unfold under it in a tap on "N torrents", folded at first.
 private struct SeedingOnlyRow: View {
     let item: SeedingOnlyTitle
     let picked: Bool
+    let pick: () -> Void
+    @State private var unfolded = false
+
+    /// Under the tick, aligned with the title.
+    private let indent: CGFloat = 34
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: picked ? "checkmark.circle.fill" : "circle")
-                .font(.system(size: 22))
-                .foregroundStyle(picked ? Palette.accent : Palette.tertiaryText)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(item.title)
-                        .font(QuaiFont.bodyEmphasized)
-                        .foregroundStyle(Palette.primaryText)
-                        .lineLimit(1)
-                    Spacer(minLength: 8)
-                    Text(Format.bytes(item.sizeBytes))
-                        .font(QuaiFont.subheadline.monospacedDigit())
-                        .fontWeight(.semibold)
-                        .foregroundStyle(Palette.storage)
-                }
-                Text(item.detail())
-                    .font(QuaiFont.caption)
-                    .foregroundStyle(Palette.secondaryText)
-                    .lineLimit(2)
-                if item.torrents.count > 1 {
-                    ForEach(item.torrents) { torrent in
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(torrent.name)
-                                .font(QuaiFont.caption)
+        VStack(alignment: .leading, spacing: 0) {
+            Button(action: pick) {
+                HStack(spacing: 12) {
+                    Image(systemName: picked ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 22))
+                        .foregroundStyle(picked ? Palette.accent : Palette.tertiaryText)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(item.title)
+                                .font(QuaiFont.bodyEmphasized)
                                 .foregroundStyle(Palette.primaryText)
                                 .lineLimit(1)
-                                .truncationMode(.middle)
-                            Text(torrent.detail())
-                                .font(QuaiFont.caption)
-                                .foregroundStyle(Palette.tertiaryText)
+                            Spacer(minLength: 8)
+                            Text(Format.bytes(item.sizeBytes))
+                                .font(QuaiFont.subheadline.monospacedDigit())
+                                .fontWeight(.semibold)
+                                .foregroundStyle(Palette.storage)
                         }
-                        .padding(.top, 4)
+                        if let detail = item.detail() {
+                            Text(detail)
+                                .font(QuaiFont.caption)
+                                .foregroundStyle(Palette.secondaryText)
+                                .lineLimit(2)
+                        }
                     }
                 }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(picked ? [.isSelected] : [])
+            if item.torrents.count > 1 {
+                torrents
             }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(picked ? [.isSelected] : [])
+    }
+
+    private var torrents: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(.snappy) { unfolded.toggle() }
+            } label: {
+                HStack(spacing: 4) {
+                    Text("\(item.torrents.count) torrents")
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 10, weight: .semibold))
+                        .rotationEffect(.degrees(unfolded ? 180 : 0))
+                }
+                .font(QuaiFont.caption.weight(.semibold))
+                .foregroundStyle(Palette.accent)
+                .padding(.top, 4)
+                .padding(.bottom, 2)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(unfolded ? "Hides its torrents" : "Shows its torrents")
+            if unfolded {
+                ForEach(item.torrents) { torrent in
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(torrent.name)
+                            .font(QuaiFont.caption)
+                            .foregroundStyle(Palette.primaryText)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Text(torrent.detail())
+                            .font(QuaiFont.caption)
+                            .foregroundStyle(Palette.tertiaryText)
+                    }
+                    .padding(.top, 4)
+                }
+            }
+        }
+        .padding(.leading, indent)
     }
 }
