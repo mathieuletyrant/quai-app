@@ -12,6 +12,11 @@ export interface Read<A> {
   readonly schema: Schema.Codec<A, unknown>
   /** What a 404 means, when it means something (a request deleted). Otherwise a 404 is None. */
   readonly notFound?: A
+  /**
+   * Its failure says nothing of the service's health (a lookup through its metadata servers): only
+   * logged, never journaled as the service not answering.
+   */
+  readonly tolerated?: boolean
 }
 
 type Reads = Readonly<Record<string, Read<unknown> | null>>
@@ -288,7 +293,7 @@ export class HomeReads extends Context.Service<HomeReads, {
             const path = spec.path.split("?")[0]!
             const why = whyUnread(answer)
             yield* Effect.logWarning(`${spec.service} ${path}: ${why}`)
-            if (countsAgainstService(answer)) yield* observed(spec.service, { why, path })
+            if (countsAgainstService(answer) && spec.tolerated !== true) yield* observed(spec.service, { why, path })
           }
           return value
         })

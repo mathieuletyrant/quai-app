@@ -19,6 +19,8 @@ const routes: Readonly<Record<string, Recording>> = {
   "radarr GET /api/v3/history/since": "radarr/history-since.json",
   "sonarr GET /api/v3/history/since": "sonarr/history-since.json",
   "cleanuparr GET /api/configuration/download_cleaner": "cleanuparr/download-cleaner.json",
+  "radarr GET /api/v3/movie/lookup": "radarr/movie-lookup.json",
+  "sonarr GET /api/v3/series/lookup": "sonarr/series-lookup.json",
   "qbittorrent POST /api/v2/torrents/delete": { status: 200, body: "" }
 }
 const services = ["radarr", "sonarr", "qbittorrent", "cleanuparr"] as const
@@ -54,7 +56,7 @@ describe("GET /api/storage/seeding-only", () => {
   it.effect("the titles no longer in the library whose torrents only seed, cross-seeds together, largest first", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: recordedHome(routes) })
-      const list = yield* api.seedingOnly()
+      const list = yield* api.seedingOnly({ query: {} })
       // Dune, Severance and The Bear are in the library; the Ubuntu image is no movie or series.
       expect(list.items.map((item) => [item.id, item.title, item.why, item.torrents.length])).toEqual([
         [andor, "Andor · Season 1", "unlinked", 2],
@@ -69,12 +71,57 @@ describe("GET /api/storage/seeding-only", () => {
         .toEqual([`/api/v2/torrents/files?hash=${upFolder}`])
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("posters, for an app that asks: each title looked up by name, a movie's of its year", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: recordedHome(routes) })
+      const list = yield* api.seedingOnly({ query: { with: "posters" } })
+      // Radarr finds About Time (2023) first: the release says 2013.
+      expect(list.items.map((item) => [item.title, item.posterUrl])).toEqual([
+        ["Andor · Season 1", "https://artworks.thetvdb.com/banners/v4/series/393189/posters/andor-poster.jpg"],
+        ["About Time (2013)", "https://image.tmdb.org/t/p/original/iR1bVfURbN7r1C46WHFbwCkVve.jpg"],
+        ["Up (2009)", "https://image.tmdb.org/t/p/original/mFvoEwSfLqbcWwFsDjQebn9bzFe.jpg"]
+      ])
+      expect(
+        home.calls.filter((call) => call.path.includes("/lookup")).map((call) => `${call.service} ${call.path}`).sort()
+      )
+        .toEqual([
+          "radarr /api/v3/movie/lookup?term=About%20Time",
+          "radarr /api/v3/movie/lookup?term=Up",
+          "sonarr /api/v3/series/lookup?term=Andor"
+        ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("no posters unless asked: an older app can't read them, and nothing is looked up", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: recordedHome(routes) })
+      const list = yield* api.seedingOnly({ query: {} })
+      expect(list.items.map((item) => "posterUrl" in item)).toEqual([false, false, false])
+      expect(home.calls.filter((call) => call.path.includes("/lookup"))).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a lookup that didn't answer: the title listed without its poster, nothing missing nor journaled", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({
+        answer: recordedHome(routes, { "radarr GET /api/v3/movie/lookup": { status: 500 } })
+      })
+      const list = yield* api.seedingOnly({ query: { with: "posters" } })
+      expect(list.items.map((item) => [item.title, item.posterUrl !== undefined])).toEqual([
+        ["Andor · Season 1", true],
+        ["About Time (2013)", false],
+        ["Up (2009)", false]
+      ])
+      expect(list.unavailable).toEqual([])
+      // Radarr answered every read of the library: a lookup isn't its health, nothing journaled.
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.filter((entry) => entry.kind === "service.unavailable")).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("a folder's files not read: listed apart from the file it may hold, nothing missing", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({
         answer: recordedHome(routes, { "qbittorrent GET /api/v2/torrents/files": { status: 500 } })
       })
-      const list = yield* api.seedingOnly()
+      const list = yield* api.seedingOnly({ query: {} })
       expect(list.items.filter((item) => item.title === "Up (2009)").map((item) => item.id)).toEqual([upFolder, up])
       expect(list.unavailable).toEqual([])
     }).pipe(Effect.provide(TestApp)))
@@ -84,13 +131,13 @@ describe("GET /api/storage/seeding-only", () => {
       const { api } = yield* phoneOn({
         answer: recordedHome(routes, { "radarr GET /api/v3/movie": { status: 500 } })
       })
-      expect(yield* api.seedingOnly()).toEqual({ items: [], sizeBytes: 0, unavailable: ["radarr"] })
+      expect(yield* api.seedingOnly({ query: {} })).toEqual({ items: [], sizeBytes: 0, unavailable: ["radarr"] })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("qBittorrent not reached: nothing to list, nothing missing", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ services: ["radarr", "sonarr"], answer: recordedHome(routes) })
-      expect(yield* api.seedingOnly()).toEqual({ items: [], sizeBytes: 0, unavailable: [] })
+      expect(yield* api.seedingOnly({ query: {} })).toEqual({ items: [], sizeBytes: 0, unavailable: [] })
       expect(home.calls).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
@@ -99,7 +146,7 @@ describe("GET /api/storage/seeding-only", () => {
       const { api } = yield* phoneOn({
         answer: recordedHome(routes, { "cleanuparr GET /api/configuration/download_cleaner": { status: 500 } })
       })
-      const list = yield* api.seedingOnly()
+      const list = yield* api.seedingOnly({ query: {} })
       // Andor is no title of the library either: listed all the same, for that.
       expect(list.items.map((item) => [item.title, item.why])).toEqual([
         ["Andor · Season 1", "notInLibrary"],

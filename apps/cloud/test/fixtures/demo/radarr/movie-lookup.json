@@ -1,0 +1,18 @@
+[
+  {
+    "title": "Agent 327: Operation Barbershop",
+    "year": 2017,
+    "images": [
+      { "coverType": "poster", "url": "/MediaCoverProxy/a327/poster.jpg", "remoteUrl": "https://quai.stream/posters/agent-327.jpg" }
+    ],
+    "remotePoster": "https://quai.stream/posters/agent-327.jpg"
+  },
+  {
+    "title": "Cosmos Laundromat",
+    "year": 2015,
+    "images": [
+      { "coverType": "poster", "url": "/MediaCoverProxy/c0sm/poster.jpg", "remoteUrl": "https://quai.stream/posters/cosmos-laundromat.jpg" }
+    ],
+    "remotePoster": "https://quai.stream/posters/cosmos-laundromat.jpg"
+  }
+]

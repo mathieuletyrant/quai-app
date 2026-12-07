@@ -111,6 +111,8 @@ export const SeedingOnlyTitle = Schema.Struct({
   id: Schema.String,
   /** From the release's name: "About Time (2013)", "Severance · Season 1". */
   title: Schema.String,
+  /** The poster's public URL (TMDB, TheTVDB), as Radarr or Sonarr find the title by name; only when asked. */
+  posterUrl: Schema.optionalKey(Schema.String),
   /** Its files' bytes: what comes back once its torrents go, with their files. */
   sizeBytes: Schema.Finite,
   why: SeedingOnlyReason,
@@ -171,7 +173,13 @@ export class StorageGroup extends HttpApiGroup.make("storage")
       .annotate(OpenApi.Identifier, "getStorage")
       .middleware(DeviceAuth),
     // Free up space: the titles whose torrents only seed, and taking them out of qBittorrent.
-    HttpApiEndpoint.get("seedingOnly", "/storage/seeding-only", { success: SeedingOnly })
+    HttpApiEndpoint.get("seedingOnly", "/storage/seeding-only", {
+      query: {
+        /** Each title's poster too. An app from before them can't read the field: without this, it isn't sent. */
+        with: Schema.optionalKey(Schema.Literal("posters"))
+      },
+      success: SeedingOnly
+    })
       .annotate(OpenApi.Identifier, "getSeedingOnly")
       .middleware(DeviceAuth),
     HttpApiEndpoint.post("removeSeedingOnly", "/storage/seeding-only/remove", {

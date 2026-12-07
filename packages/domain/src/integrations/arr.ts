@@ -22,6 +22,39 @@ export const posterOf = (images: ReadonlyArray<typeof ArrImage.Type> | undefined
   return remote !== undefined && /^https:\/\//.test(remote) ? remote : undefined
 }
 
+/** A title Radarr or Sonarr found by its name: only what its poster is picked by. */
+export const LookupTitle = Schema.Struct({
+  title: Schema.String,
+  year: Schema.optional(Schema.Number),
+  images: Images
+})
+export const LookupTitles = Schema.Array(LookupTitle)
+
+/**
+ * `GET /api/v3/movie/lookup` (Radarr) or `/api/v3/series/lookup` (Sonarr): a title by its name,
+ * found through their metadata (TMDB, TheTVDB), in the library or not. Its failure is tolerated.
+ */
+export const lookupRead = (
+  kind: "movie" | "series",
+  term: string
+): Read<typeof LookupTitles.Type> & { readonly service: "radarr" | "sonarr" } => ({
+  service: kind === "movie" ? "radarr" : "sonarr",
+  path: `/api/v3/${kind}/lookup?term=${encodeURIComponent(term)}`,
+  schema: LookupTitles,
+  // It goes on to TMDB or TheTVDB: their being down isn't Radarr's or Sonarr's.
+  tolerated: true
+})
+
+/**
+ * The poster of the title a lookup found: the first one, or the first of the year asked; none
+ * when no title of that year was found, rather than another title's.
+ */
+export const lookedUpPoster = (
+  found: ReadonlyArray<typeof LookupTitle.Type>,
+  year: number | undefined
+): string | undefined =>
+  posterOf((year === undefined ? found[0] : found.find((title) => knownYear(title.year) === year))?.images)
+
 /** Epoch seconds of an *arr date; their "unknown" is year 1 (`0001-01-01T00:00:00Z`). */
 export const epochSeconds = (iso: string | undefined): number | undefined => {
   if (iso === undefined) return undefined

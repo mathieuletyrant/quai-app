@@ -31,6 +31,18 @@ struct FreeUpSpaceTests {
         #expect(seeding.note == nil)
     }
 
+    @Test func aTitleHasItsPosterOrTheSymbolOfWhatItIs() throws {
+        let seeding = try list(#"""
+        {"items":[
+          {"id":"a","title":"About Time (2013)","posterUrl":"https://image.tmdb.org/t/p/original/about.jpg","sizeBytes":1,"why":"notInLibrary","torrents":[{"hash":"a","name":"About.Time.2013.mkv","ratio":1}]},
+          {"id":"b","title":"Andor · Season 1","sizeBytes":1,"why":"notInLibrary","torrents":[{"hash":"b","name":"Andor.S01","ratio":1}]}
+        ],"sizeBytes":2,"unavailable":[]}
+        """#)
+        #expect(PosterSize.small.url(seeding.items[0].posterUrl)?.absoluteString == "https://image.tmdb.org/t/p/w185/about.jpg")
+        #expect(seeding.items.map(\.symbol) == ["film", "tv"])
+        #expect(seeding.items[1].posterUrl == nil)
+    }
+
     @Test func theConfirmationNamesEveryTorrentThatGoes() throws {
         let seeding = try list(#"""
         {"items":[
