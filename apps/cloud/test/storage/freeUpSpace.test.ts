@@ -165,6 +165,14 @@ describe("POST /api/storage/seeding-only/remove", () => {
       expect(deletes(home)).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("qBittorrent not reached: refused for that, not a 404, and nothing goes", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ services: ["radarr", "sonarr"], answer: recordedHome(routes) })
+      const error = yield* Effect.flip(api.removeSeedingOnly({ payload: { ids: [aboutTime] } }))
+      expect(error).toMatchObject({ _tag: "FreeUpSpaceFailed", message: "qbittorrent isn't reached" })
+      expect(home.calls).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("qBittorrent refusing: a FreeUpSpaceFailed, and a warning in the journal", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({

@@ -124,6 +124,10 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
 
       const remove = (ids: ReadonlyArray<string>) =>
         Effect.gen(function*() {
+          // Unreached, the list is empty, not unsure: said here, not as ids no longer listed.
+          if (!(yield* reads.services).includes("qbittorrent")) {
+            return yield* Effect.fail(new FreeUpSpaceFailed({ message: "qbittorrent isn't reached" }))
+          }
           const { items, unavailable } = yield* list
           const missing = unavailable.filter((service) => needed.includes(service))
           if (missing.length > 0) {
