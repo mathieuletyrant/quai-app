@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.23.0](https://github.com/mathieuletyrant/quai-app/compare/v3.22.0...v3.23.0) (2026-12-08)
+
+
+### ✨ Features
+
+* Free up space worked out every 15 minutes, shown at once ([#283](https://github.com/mathieuletyrant/quai-app/issues/283)) ([22a4015](https://github.com/mathieuletyrant/quai-app/commit/22a4015349f28135e1d8a263bc9c05dd7aa00d75))
+
+
+### 🐛 Fixes
+
+* indexer alerts read only Prowlarr, Radarr 7 and Sonarr 4 have no /indexerstatus ([#282](https://github.com/mathieuletyrant/quai-app/issues/282)) ([686ff80](https://github.com/mathieuletyrant/quai-app/commit/686ff80566f8afabbd5b2bddb62bad1368d1daae))
+
 ## [3.22.0](https://github.com/mathieuletyrant/quai-app/compare/v3.21.0...v3.22.0) (2026-12-08)
 
 
