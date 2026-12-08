@@ -125,7 +125,7 @@ struct FreeUpSpaceTests {
 
     @Test func aMissingServiceIsSaidWhyNothingOrLessIsListed() throws {
         let unsure = try list(#"{"items":[],"sizeBytes":0,"unavailable":["radarr","cleanuparr"]}"#)
-        #expect(unsure.note == "Radarr didn't answer: nothing is listed, Quai can't be sure what the library holds. Pull to try again.")
+        #expect(unsure.note == "Radarr didn't answer: nothing is listed, Quai can't be sure what the library holds. Tap Refresh to try again.")
         let lessSure = try list(#"{"items":[],"sizeBytes":0,"unavailable":["cleanuparr"]}"#)
         #expect(lessSure.note == "Cleanuparr didn't answer: what it found unlinked may be missing.")
     }
@@ -136,6 +136,6 @@ struct FreeUpSpaceTests {
          "sizeBytes":1,"unavailable":["radarr"],"unavailableSince":[{"service":"radarr","since":1800000000}]}
         """#)
         let time = Date(timeIntervalSince1970: 1_800_000_000).formatted(date: .omitted, time: .shortened)
-        #expect(kept.note == "Radarr didn't answer since \(time): the titles are as they were then. Pull to try again.")
+        #expect(kept.note == "Radarr didn't answer since \(time): the titles are as they were then. Tap Refresh to try again.")
     }
 }

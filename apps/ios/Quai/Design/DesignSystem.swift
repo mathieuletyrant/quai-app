@@ -64,6 +64,38 @@ struct Screen<Header: View, Content: View>: View {
     }
 }
 
+// MARK: Sheet bar
+
+extension View {
+    /// A sheet's bar, as iOS draws it: the title and its subtitle inline, the system's close button
+    /// beside them. It stays put while the sheet scrolls; a swipe down closes the sheet too.
+    func sheetBar(_ title: String, subtitle: String) -> some View {
+        modifier(SheetBar(title: title, subtitle: subtitle))
+    }
+}
+
+/// The stack `sheetBar` puts the sheet in: it is what gives the sheet a navigation bar.
+private struct SheetBar: ViewModifier {
+    let title: String
+    let subtitle: String
+    // Read outside the stack: the sheet's own dismiss, not a page's pop.
+    @Environment(\.dismiss) private var dismiss
+
+    func body(content: Content) -> some View {
+        NavigationStack {
+            content
+                .navigationTitle(title)
+                .navigationSubtitle(subtitle)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(role: .close) { dismiss() }
+                    }
+                }
+        }
+    }
+}
+
 /// The large title of a screen, with its secondary date (or count) above or below it.
 struct ScreenHeader<Trailing: View>: View {
     var eyebrow: String?

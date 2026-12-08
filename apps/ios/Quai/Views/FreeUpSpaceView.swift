@@ -68,9 +68,9 @@ extension Components.Schemas.SeedingOnly {
             let since = (unavailableSince ?? []).filter { needed.contains($0.service) }.map(\.since).min()
             if let since, !items.isEmpty {
                 let time = Date(timeIntervalSince1970: since).formatted(date: .omitted, time: .shortened)
-                return "\(names) didn't answer since \(time): the titles are as they were then. Pull to try again."
+                return "\(names) didn't answer since \(time): the titles are as they were then. Tap Refresh to try again."
             }
-            return "\(names) didn't answer: nothing is listed, Quai can't be sure what the library holds. Pull to try again."
+            return "\(names) didn't answer: nothing is listed, Quai can't be sure what the library holds. Tap Refresh to try again."
         }
         return unavailable.isEmpty ? nil : "Cleanuparr didn't answer: what it found unlinked may be missing."
     }
@@ -127,6 +127,7 @@ struct FreeUpSpaceSheet: View {
     @State private var picked: Set<String> = []
     @State private var confirming = false
     @State private var removing = false
+    @State private var refreshing = false
     @State private var failure: String?
     @State private var freed: Components.Schemas.SpaceFreed?
 
@@ -136,12 +137,15 @@ struct FreeUpSpaceSheet: View {
     private var chosenBytes: Double { chosen.reduce(0) { $0 + $1.sizeBytes } }
 
     var body: some View {
+        // Every minute: a sheet left open doesn't say "now" for a quarter of an hour.
+        TimelineView(.everyMinute) { context in
+            page.sheetBar("Free up space", subtitle: list?.checkedText(now: context.date) ?? "Titles no longer in Radarr or Sonarr")
+        }
+    }
+
+    private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                // Every minute: a sheet left open doesn't say "now" for a quarter of an hour.
-                TimelineView(.everyMinute) { context in
-                    SheetHeader(title: "Free up space", subtitle: list?.checkedText(now: context.date) ?? "Titles no longer in Radarr or Sonarr")
-                }
                 if let failure {
                     MessageTile(title: "Couldn't remove them", message: failure, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
                 }
@@ -196,8 +200,29 @@ struct FreeUpSpaceSheet: View {
                     .padding(.vertical, 8)
             }
         }
-        .refreshable { await connection.loadSeedingOnly(now: true) }
-        .task { await connection.loadSeedingOnly() }
+        // No pull to refresh: in a sheet it takes the swipe down that closes it. A fresh read on
+        // opening, and the bar's button for another.
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) { refreshButton }
+        }
+        .task { await refresh() }
+    }
+
+    /// Asks Quai Home to read the torrents again, not to answer from its last check.
+    private var refreshButton: some View {
+        Button {
+            Task { await refresh() }
+        } label: {
+            if refreshing { ProgressView() } else { Image(systemName: "arrow.clockwise") }
+        }
+        .disabled(refreshing || removing)
+        .accessibilityLabel("Refresh")
+    }
+
+    private func refresh() async {
+        refreshing = true
+        await connection.loadSeedingOnly(now: true)
+        refreshing = false
     }
 
     private var removeLabel: String {

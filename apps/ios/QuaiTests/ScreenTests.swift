@@ -39,6 +39,61 @@ struct ScreenTests {
         #expect(stack.isNavigationBarHidden)
     }
 
+    /// A sheet given `sheetBar` keeps the system's bar there: its title, and the close button beside it.
+    @Test func aSheetBarShowsTheSystemsBarWithItsTitleAndClose() async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: SheetWithBar())
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        var sheet: UINavigationController?
+        for _ in 0..<30 where sheet == nil {
+            try await Task.sleep(for: .milliseconds(100))
+            sheet = window.rootViewController?.presentedViewController.flatMap { Self.find(in: $0) }
+        }
+        let stack = try #require(sheet, "no sheet")
+        #expect(!stack.isNavigationBarHidden)
+        let item = try #require(stack.topViewController?.navigationItem)
+        #expect(item.title == "Free up space")
+        #expect(!Self.items(item.trailingItemGroups, item.rightBarButtonItems).isEmpty, "\(Self.classes(in: stack.navigationBar))")
+    }
+
+    /// Free up space closes on a swipe down from anywhere: no pull to refresh to take the swipe,
+    /// its refresh button in the bar instead.
+    @Test func freeUpSpaceRefreshesFromItsBarNotOnAPull() async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: FreeUpSpaceOverRoot().environment(Connection()))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        var sheet: UINavigationController?
+        for _ in 0..<30 where sheet == nil {
+            try await Task.sleep(for: .milliseconds(100))
+            sheet = window.rootViewController?.presentedViewController.flatMap { Self.find(in: $0) }
+        }
+        let stack = try #require(sheet, "no sheet")
+        try await Task.sleep(for: .milliseconds(500))
+        let item = try #require(stack.topViewController?.navigationItem)
+        #expect(!Self.items(item.leadingItemGroups, item.leftBarButtonItems).isEmpty, "\(Self.classes(in: stack.navigationBar))")
+        let scrolls = Self.scrollViews(in: stack.view)
+        #expect(!scrolls.isEmpty)
+        #expect(scrolls.allSatisfy { $0.refreshControl == nil })
+    }
+
+    /// A side of the bar's items: SwiftUI puts a toolbar's in item groups, not in the bar button items.
+    private static func items(_ groups: [UIBarButtonItemGroup], _ items: [UIBarButtonItem]?) -> [UIBarButtonItem] {
+        groups.flatMap(\.barButtonItems) + (items ?? [])
+    }
+
+    /// The views in a bar, by class: what a failure shows of how SwiftUI drew it.
+    private static func classes(in view: UIView) -> [String] {
+        [String(describing: type(of: view))] + view.subviews.flatMap { classes(in: $0) }
+    }
+
+    private static func scrollViews(in view: UIView) -> [UIScrollView] {
+        ((view as? UIScrollView).map { [$0] } ?? []) + view.subviews.flatMap { scrollViews(in: $0) }
+    }
+
     private static func stack(in window: UIWindow) async throws -> UINavigationController {
         for _ in 0..<20 {
             if let root = window.rootViewController, let stack = find(in: root) { return stack }
@@ -65,6 +120,26 @@ private struct SheetOverRoot: View {
         Color.clear.sheet(isPresented: $shows) {
             NavigationStack { Screen(isSheetRoot: true) { Text("Sheet") } content: { EmptyView() } }
         }
+    }
+}
+
+/// A sheet with its bar, shown over a page.
+private struct SheetWithBar: View {
+    @State private var shows = true
+
+    var body: some View {
+        Color.clear.sheet(isPresented: $shows) {
+            ScrollView { Text("Sheet") }.sheetBar("Free up space", subtitle: "Checked now")
+        }
+    }
+}
+
+/// Free up space, opened over a page.
+private struct FreeUpSpaceOverRoot: View {
+    @State private var shows = true
+
+    var body: some View {
+        Color.clear.sheet(isPresented: $shows) { FreeUpSpaceSheet() }
     }
 }
 

@@ -421,24 +421,6 @@ struct FixButtonLabel: ViewModifier {
     }
 }
 
-/// A sheet's title row, with its close button.
-struct SheetHeader: View {
-    let title: String
-    let subtitle: String
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(QuaiFont.title).tracking(-0.3).foregroundStyle(Palette.primaryText)
-                Text(subtitle).font(QuaiFont.subheadline).foregroundStyle(Palette.secondaryText)
-            }
-            Spacer(minLength: 12)
-            GlassIconButton(systemImage: "xmark", label: "Close") { dismiss() }
-        }
-    }
-}
-
 /// The releases the indexers have for a title without a file; Grab one.
 private struct ReleasesSheet: View {
     let fix: Fix
@@ -452,7 +434,6 @@ private struct ReleasesSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                SheetHeader(title: "Releases", subtitle: fix.title)
                 if let failure {
                     MessageTile(title: "Couldn't search", message: failure, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
                 }
@@ -486,6 +467,7 @@ private struct ReleasesSheet: View {
         }
         .scrollIndicators(.hidden)
         .background(Palette.background.ignoresSafeArea())
+        .sheetBar("Releases", subtitle: fix.title)
         .task {
             do { releases = try await connection.releases(fix) } catch { failure = error.message(replacing: failure) }
         }
@@ -580,7 +562,6 @@ private struct MonitorSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                SheetHeader(title: "Monitor", subtitle: fix.title)
                 if let failure {
                     MessageTile(title: "Couldn't monitor", message: failure, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
                 }
@@ -626,6 +607,7 @@ private struct MonitorSheet: View {
         }
         .scrollIndicators(.hidden)
         .background(Palette.background.ignoresSafeArea())
+        .sheetBar("Monitor", subtitle: fix.title)
     }
 
     private func runMonitor() {
@@ -667,7 +649,6 @@ private struct ImportSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                SheetHeader(title: "Import anyway", subtitle: fix.title)
                 if let failure {
                     MessageTile(title: "Couldn't import", message: failure, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
                 }
@@ -719,6 +700,7 @@ private struct ImportSheet: View {
         }
         .scrollIndicators(.hidden)
         .background(Palette.background.ignoresSafeArea())
+        .sheetBar("Import anyway", subtitle: fix.title)
         .task {
             do { preview = try await connection.importPreview(fix) } catch { failure = error.message(replacing: failure) }
         }
