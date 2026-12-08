@@ -110,20 +110,40 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
           return files
         })
 
+      /**
+       * Each lookup's poster (none when the title wasn't found), kept once Radarr or Sonarr
+       * answered: a lookup goes on to TMDB or TheTVDB, seconds each, and a title's poster doesn't
+       * change. Forgotten once no title listed asks it; one that didn't answer is asked again next time.
+       */
+      const posters = new Map<string, string | undefined>()
+
       /** Each title with its poster, when Radarr or Sonarr finds it by name; without, otherwise. */
       const withPosters = (items: ReadonlyArray<SeedingOnlyTitle>) =>
-        Effect.forEach(
-          items,
-          (item) => {
+        Effect.gen(function*() {
+          const lookups = items.map((item) => {
             const lookup = posterLookup(item)
-            if (lookup === undefined) return Effect.succeed(item)
-            return Effect.map(reads.read(lookupRead(lookup.kind, lookup.term)), (found) => {
-              const posterUrl = Option.isSome(found) ? lookedUpPoster(found.value, lookup.year) : undefined
-              return posterUrl === undefined ? item : { ...item, posterUrl }
-            })
-          },
-          { concurrency: 4 }
-        )
+            return lookup === undefined ? undefined : { ...lookup, key: `${lookup.kind} ${lookup.year} ${lookup.term}` }
+          })
+          const asked = new Set(lookups.flatMap((lookup) => lookup === undefined ? [] : [lookup.key]))
+          for (const key of posters.keys()) if (!asked.has(key)) posters.delete(key)
+          return yield* Effect.forEach(
+            items,
+            (item, index) => {
+              const lookup = lookups[index]
+              if (lookup === undefined) return Effect.succeed(item)
+              const withPoster = (posterUrl: string | undefined) =>
+                posterUrl === undefined ? item : { ...item, posterUrl }
+              if (posters.has(lookup.key)) return Effect.succeed(withPoster(posters.get(lookup.key)))
+              return Effect.map(reads.read(lookupRead(lookup.kind, lookup.term)), (found) => {
+                if (Option.isNone(found)) return item
+                const posterUrl = lookedUpPoster(found.value, lookup.year)
+                posters.set(lookup.key, posterUrl)
+                return withPoster(posterUrl)
+              })
+            },
+            { concurrency: 4 }
+          )
+        })
 
       const list = (asked: { readonly posters: boolean }) =>
         Effect.gen(function*() {

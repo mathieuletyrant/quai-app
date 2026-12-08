@@ -537,8 +537,13 @@ final class Connection {
     // MARK: Free up space
 
     /// The titles no longer in the library whose torrents only seed: Storage's row and its sheet.
-    func loadSeedingOnly() async {
-        await read(\.seedingOnly, failure: \.seedingOnlyError) { try await $0.getSeedingOnly(query: .init(with: .posters)).ok.body.json }
+    /// Without `posters` (Storage's row, which only says how much), the answer doesn't wait on a
+    /// lookup in Radarr or Sonarr for each title, and the posters already shown stay.
+    func loadSeedingOnly(posters: Bool = true) async {
+        await read(\.seedingOnly, failure: \.seedingOnlyError) {
+            let list = try await $0.getSeedingOnly(query: .init(with: posters ? .posters : nil)).ok.body.json
+            return posters ? list : list.keepingPosters(of: self.seedingOnly)
+        }
     }
 
     /// Takes the titles chosen out of qBittorrent, their files with them; then reads the list again.

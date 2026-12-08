@@ -58,6 +58,20 @@ extension Components.Schemas.SeedingOnly {
         }
         return unavailable.isEmpty ? nil : "Cleanuparr didn't answer: what it found unlinked may be missing."
     }
+
+    /// This list with the posters `shown` has for the same titles: read without them (Storage's
+    /// row), it doesn't take away what the sheet shows.
+    func keepingPosters(of shown: Self?) -> Self {
+        guard let shown else { return self }
+        let posters = Dictionary(shown.items.compactMap { item in item.posterUrl.map { (item.id, $0) } }) { first, _ in first }
+        var kept = self
+        kept.items = items.map { item in
+            var item = item
+            item.posterUrl = item.posterUrl ?? posters[item.id]
+            return item
+        }
+        return kept
+    }
 }
 
 /// Storage's way into Free up space: how much only seeds. There while anything does.

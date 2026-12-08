@@ -14,6 +14,7 @@ import {
   recordedHome,
   type Recording
 } from "../fakeHome.ts"
+import { fixture } from "../fixtures.ts"
 import { TestApp } from "../testApp.ts"
 
 const now = Date.parse("2026-12-07T10:00:00Z")
@@ -150,6 +151,50 @@ describe("GET /api/storage/seeding-only", () => {
           "radarr /api/v3/movie/lookup?term=Up",
           "sonarr /api/v3/series/lookup?term=Andor"
         ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("each title looked up once: a poster doesn't change, and the list comes back without waiting on TMDB", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: recordedHome(routes) })
+      const first = yield* api.seedingOnly({ query: { with: "posters" } })
+      // Past the minute the app's screens are served the same answers.
+      yield* TestClock.adjust("2 minutes")
+      const again = yield* api.seedingOnly({ query: { with: "posters" } })
+      expect(again.items.map((item) => item.posterUrl)).toEqual(first.items.map((item) => item.posterUrl))
+      expect(home.calls.filter((call) => call.path.includes("/lookup"))).toHaveLength(3)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a title found without a poster isn't looked up again either", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({
+        answer: recordedHome(routes, { "radarr GET /api/v3/movie/lookup": { json: [] } })
+      })
+      yield* api.seedingOnly({ query: { with: "posters" } })
+      yield* TestClock.adjust("2 minutes")
+      const again = yield* api.seedingOnly({ query: { with: "posters" } })
+      expect(again.items.map((item) => [item.title, item.posterUrl !== undefined])).toEqual([
+        ["Andor · Season 1", true],
+        ["About Time (2013)", false],
+        ["Up (2009)", false]
+      ])
+      expect(home.calls.filter((call) => call.path.includes("/lookup"))).toHaveLength(3)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a lookup that didn't answer is asked again next time, and its poster then shows", () =>
+    Effect.gen(function*() {
+      let answers = 0
+      const { api, home } = yield* phoneOn({
+        answer: recordedHome(routes, {
+          "radarr GET /api/v3/movie/lookup": () =>
+            answers++ < 2 ? { status: 500 } : { json: fixture("radarr/movie-lookup.json") }
+        })
+      })
+      const first = yield* api.seedingOnly({ query: { with: "posters" } })
+      yield* TestClock.adjust("2 minutes")
+      const again = yield* api.seedingOnly({ query: { with: "posters" } })
+      expect(first.items.map((item) => item.posterUrl !== undefined)).toEqual([true, false, false])
+      expect(again.items.map((item) => item.posterUrl !== undefined)).toEqual([true, true, true])
+      expect(home.calls.filter((call) => call.service === "radarr" && call.path.includes("/lookup"))).toHaveLength(4)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("no posters unless asked: an older app can't read them, and nothing is looked up", () =>

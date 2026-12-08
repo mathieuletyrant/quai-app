@@ -145,14 +145,15 @@ struct StorageView: View {
                 marks(of: disk)
             }
         }
-        .task { await connection.loadSeedingOnly() }
+        // Only how much: the sheet reads the posters once opened.
+        .task { await connection.loadSeedingOnly(posters: false) }
         .task(id: period) {
             await connection.loadStorage(period)
             if let selectedMark, disk?.marks.contains(where: { $0.id == selectedMark }) != true { self.selectedMark = nil }
         }
         .refreshable {
             await connection.loadStorage(period)
-            await connection.loadSeedingOnly()
+            await connection.loadSeedingOnly(posters: false)
         }
         .sheet(isPresented: $showsAllMarks) {
             if let disk {
