@@ -37,7 +37,6 @@ const lookedUp = (path: string): Recording => (call) => {
   }
 }
 
-/** Every route the preview's Quai Home answers. */
 /** The finished torrents (`torrents-real.json`), each with its one file. */
 const previewTorrents = fixture("demo/qbittorrent/torrents-real.json") as ReadonlyArray<{
   readonly hash: string
@@ -65,6 +64,7 @@ const previewFiles: FakeHomeOptions["disk"] = Object.fromEntries(previewTorrents
   return [`${torrent.save_path}/${fileNameOf(torrent.name)}`, { id: alone ?? torrent.hash, links }]
 }))
 
+/** Every route the preview's Quai Home answers. */
 export const previewRoutes = (days: number): Readonly<Record<string, Recording>> => ({
   "radarr GET /api/v3/movie": "demo/radarr/movies.json",
   "radarr GET /api/v3/diskspace": "demo/radarr/diskspace.json",

@@ -12,7 +12,7 @@ import {
 } from "@quai/domain/home/HomeLink.ts"
 import { Clock, Context, Effect, FileSystem, Layer, Option, PubSub, Queue, Ref, Schema } from "effect"
 import { Calls } from "./Calls.ts"
-import { configuredServices } from "./Config.ts"
+import { configuredServices, HomeConfig } from "./Config.ts"
 import { diskFiles } from "./Disk.ts"
 import { HomeKey } from "./HomeKey.ts"
 import { HomeStore } from "./HomeStore.ts"
@@ -66,6 +66,7 @@ export class LocalHome extends Context.Service<LocalHome, {
       const store = yield* HomeStore
       const journal = yield* Journal
       const fs = yield* FileSystem.FileSystem
+      const { downloadsDir } = yield* HomeConfig
 
       const events = yield* Queue.unbounded<HomeEvent>()
       const pairingChanges = yield* Queue.sliding<void>(1)
@@ -122,7 +123,7 @@ export class LocalHome extends Context.Service<LocalHome, {
               ? Effect.fail(new HomeError({ reason: "failed", message: answer.reason }))
               : Effect.succeed({ status: answer.status, body: answer.body })),
         readTracker: (tracker) => accounts.read(tracker),
-        files: diskFiles(fs),
+        files: diskFiles(fs, downloadsDir),
         setWatches: (list) => watcher.set(list),
         appendJournal: (entries) => journal.append(entries),
         readJournal: (query) => journal.read(query),

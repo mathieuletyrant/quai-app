@@ -156,6 +156,7 @@ app's own developer account: a Cloud of your own means building the app with you
 | `QUAI_CONSOLE_PUBLIC_URL` | The console's address from outside, behind your own proxy or tunnel. Added to the pairing QR code: the app's "Open the console" opens it when the console's address at home doesn't answer |
 | `QUAI_INTERNAL_URL` | How Radarr and Sonarr reach Home, for the webhooks it sets up |
 | `QUAI_DATA_DIR` | Where Home keeps its data (default `./data`, `/data` in the image) |
+| `QUAI_DOWNLOADS_DIR` | Where the downloads are mounted, read-only, at the path qBittorrent has them (default `/downloads`): the only folder Free up space looks at |
 | `QUAI_TZ` | Time zone for "today", until an iPhone reports its own (default `UTC`) |
 | `QUAI_RADARR_URL`, `QUAI_RADARR_API_KEY` | Radarr (Settings → General). Each service can be set in the console's Services page instead; a variable set here wins |
 | `QUAI_SONARR_URL`, `QUAI_SONARR_API_KEY` | Sonarr (Settings → General) |
