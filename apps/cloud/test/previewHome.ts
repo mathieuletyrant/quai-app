@@ -1,5 +1,9 @@
 import { fixKinds } from "@quai/api"
-import { arrHealthWatchId, arrIndexerStatusWatchId, arrIndexersWatchId } from "@quai/domain/integrations/arrHealth.ts"
+import {
+  arrHealthWatchId,
+  prowlarrIndexerStatusWatchId,
+  prowlarrIndexersWatchId
+} from "@quai/domain/integrations/arrHealth.ts"
 import { torrentsWatchId } from "@quai/domain/integrations/qbittorrent.ts"
 import { Effect } from "effect"
 import { type FakeHome, type FakeHomeOptions, recordedHome, type Recording } from "./fakeHome.ts"
@@ -245,8 +249,8 @@ export const indexerFailing = (home: FakeHome, now: number) =>
     yield* home.snapshot(arrHealthWatchId("radarr"), [])
     yield* home.snapshot(arrHealthWatchId("sonarr"), [])
     yield* home.snapshot(arrHealthWatchId("prowlarr"), fixture("demo/prowlarr/health.json"))
-    yield* home.snapshot(arrIndexersWatchId("prowlarr"), fixture("demo/prowlarr/indexer.json"))
-    yield* home.snapshot(arrIndexerStatusWatchId("prowlarr"), [{
+    yield* home.snapshot(prowlarrIndexersWatchId, fixture("demo/prowlarr/indexer.json"))
+    yield* home.snapshot(prowlarrIndexerStatusWatchId, [{
       indexerId: 1,
       disabledTill: new Date(now + 6 * 3600_000).toISOString()
     }])

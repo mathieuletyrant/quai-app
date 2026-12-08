@@ -1,6 +1,10 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
-import { arrHealthWatchId, arrIndexerStatusWatchId, arrIndexersWatchId } from "@quai/domain/integrations/arrHealth.ts"
+import {
+  arrHealthWatchId,
+  prowlarrIndexerStatusWatchId,
+  prowlarrIndexersWatchId
+} from "@quai/domain/integrations/arrHealth.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Effect, Fiber } from "effect"
@@ -29,13 +33,8 @@ const radarrHealth = [{
   message: "Indexers unavailable due to failures for more than 6 hours: TR4KER (Prowlarr)"
 }]
 
-/** TR4KER, Prowlarr's indexer 5, synced to Radarr as its indexer 1: both leave it out. */
+/** TR4KER, Prowlarr's indexer 5: Prowlarr leaves it out, and Radarr, which searches it through Prowlarr, too. */
 const prowlarrIndexers = [{ id: 5, name: "TR4KER" }]
-const radarrIndexers = [{
-  id: 1,
-  name: "TR4KER (Prowlarr)",
-  fields: [{ name: "baseUrl", value: "http://prowlarr:9696/5/" }]
-}]
 const leftOut = (indexerId: number) => [{ indexerId, disabledTill: "2026-11-29T18:00:00Z" }]
 
 const passed = { json: [{ id: 5, isValid: true, isWarning: false, validationFailures: [] }] }
@@ -64,10 +63,8 @@ const setUp = (overrides: Readonly<Record<string, Recording>> = {}) =>
       payload: { ...iphone, code: qr.code }
     })
     yield* (yield* Hub).sync
-    yield* home.snapshot(arrIndexersWatchId("prowlarr"), prowlarrIndexers)
-    yield* home.snapshot(arrIndexersWatchId("radarr"), radarrIndexers)
-    yield* home.snapshot(arrIndexerStatusWatchId("prowlarr"), leftOut(5))
-    yield* home.snapshot(arrIndexerStatusWatchId("radarr"), leftOut(1))
+    yield* home.snapshot(prowlarrIndexersWatchId, prowlarrIndexers)
+    yield* home.snapshot(prowlarrIndexerStatusWatchId, leftOut(5))
     yield* home.snapshot(arrHealthWatchId("prowlarr"), prowlarrHealth)
     yield* home.snapshot(arrHealthWatchId("radarr"), radarrHealth)
     const api = yield* HttpApiTest.groups(QuaiApi, ["alerts"]).pipe(
@@ -90,7 +87,9 @@ describe("alert actions", () => {
       expect(items.map((alert) => [alert.id, alert.title, alert.actions])).toEqual([
         ["arrHealth:prowlarr:IndexerProxyStatusCheck", "Prowlarr reports a problem", ["testAgain"]],
         ["arrHealth:prowlarr:UpdateCheck", "Prowlarr reports a problem", undefined],
-        ["arrHealth:indexers:prowlarr-5", "TR4KER is failing", ["testAgain"]]
+        ["arrHealth:indexers:prowlarr-5", "TR4KER is failing", ["testAgain"]],
+        // Radarr's own backoff on it: its own alert, as Radarr words it.
+        ["arrHealth:radarr:IndexerLongTermStatusCheck", "Radarr reports a problem", ["testAgain"]]
       ])
     }).pipe(Effect.provide(TestApp)))
 
