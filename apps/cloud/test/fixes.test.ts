@@ -1,9 +1,12 @@
 import { describe, expect, it } from "@effect/vitest"
-import { defaultFixSettings, DeviceAuth, QuaiApi } from "@quai/api"
+import { defaultFixSettings, DeviceAuth, type DeviceId, QuaiApi } from "@quai/api"
 import { noSourceAfterMs } from "@quai/domain/fixes/Detected.ts"
+import { Fixes } from "@quai/domain/fixes/Fixes.ts"
 import { blockedMovie, moviesNotMonitored, moviesWithoutSource } from "@quai/domain/fixes/movies.ts"
 import { blockedEpisodes, episodesWithoutSource } from "@quai/domain/fixes/series.ts"
 import { fixSettingsKey } from "@quai/domain/fixes/settings.ts"
+import { workedOutEveryMs } from "@quai/domain/fixes/WorkedOut.ts"
+import { Devices } from "@quai/domain/home/Devices.ts"
 import { screenAnswerKeptMs } from "@quai/domain/home/HomeReads.ts"
 import { isImportBlocked, QueuePage } from "@quai/domain/integrations/arr.ts"
 import { RadarrGrabs, RadarrMissing, RadarrMovies } from "@quai/domain/integrations/radarr.ts"
@@ -15,13 +18,14 @@ import {
 } from "@quai/domain/integrations/reclaimerr.ts"
 import { SonarrGrabs, SonarrMissing, SonarrSeries } from "@quai/domain/integrations/sonarr.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
+import type { ApnsRequest } from "@quai/domain/push/Apns.ts"
 import { Effect, Exit, Fiber, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { type FakeHome, type FakeHomeOptions, makeFakeHome, recordedHome, type Recording } from "./fakeHome.ts"
 import { fixture } from "./fixtures.ts"
-import { TestApp, testAppDroppingOn } from "./testApp.ts"
+import { TestApp, testAppDroppingOn, testAppPushingTo } from "./testApp.ts"
 
 /** The fixtures' "now": Thursday Nov 19, 2026, noon UTC. */
 const now = Date.parse("2026-11-19T12:00:00Z")
@@ -139,14 +143,14 @@ const setUp = (options: FakeHomeOptions = {}) =>
     yield* home.connect
     const console = yield* HttpApiTest.groups(QuaiApi, ["console"])
     const qr = yield* console.console.createPairingCode({ payload: { serverUrls: [] } })
-    const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+    const { deviceId, token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
       payload: { ...iphone, code: qr.code }
     })
     const api = yield* HttpApiTest.groups(QuaiApi, ["fixes"]).pipe(
       Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
         next(HttpClientRequest.bearerToken(request, token))))
     )
-    return { home, api: api.fixes }
+    return { home, api: api.fixes, deviceId }
   })
 
 const writes = (home: FakeHome) =>
@@ -372,7 +376,7 @@ describe("GET /api/fixes", () => {
   it.effect("lists deletions, titles without a source, then blocked imports", () =>
     Effect.gen(function*() {
       const { api } = yield* setUp()
-      const list = yield* api.list()
+      const list = yield* api.list({ query: {} })
       expect(list.items.map((fix) => fix.id)).toEqual([
         "deletion-43",
         "deletion-42",
@@ -392,7 +396,7 @@ describe("GET /api/fixes", () => {
       const { home, api } = yield* setUp({
         answer: recorded({ "radarr GET /api/v3/movie": () => ({ json: moviesWithCandidates() }) })
       })
-      const list = yield* api.list()
+      const list = yield* api.list({ query: {} })
       expect(list.items.filter((fix) => fix.kind === "plannedDeletion").map((fix) => [fix.id, fix.posterUrl])).toEqual([
         ["deletion-43", carsPoster],
         ["deletion-42", upPoster]
@@ -406,7 +410,7 @@ describe("GET /api/fixes", () => {
   it.effect("without Radarr's library, the deletions still show, without a poster", () =>
     Effect.gen(function*() {
       const { api } = yield* setUp({ answer: recorded({ "radarr GET /api/v3/movie": { failed: "unreachable" } }) })
-      const list = yield* api.list()
+      const list = yield* api.list({ query: {} })
       const deletions = list.items.filter((fix) => fix.kind === "plannedDeletion")
       expect(deletions.map((fix) => fix.id)).toEqual(["deletion-43", "deletion-42"])
       expect(deletions.every((fix) => fix.posterUrl === undefined)).toBe(true)
@@ -417,15 +421,15 @@ describe("GET /api/fixes", () => {
   it.effect("Quai Home going offline while Radarr's library is read fails the list", () =>
     Effect.gen(function*() {
       const { api } = yield* setUp()
-      expect((yield* Effect.flip(api.list()))._tag).toBe("HomeOffline")
+      expect((yield* Effect.flip(api.list({ query: {} })))._tag).toBe("HomeOffline")
     }).pipe(Effect.provide(testAppDroppingOn("radarr GET /api/v3/movie"))))
 
   it.effect("a title without a source shows up 2 hours after it was added", () =>
     Effect.gen(function*() {
       const { api } = yield* setUp()
-      expect((yield* api.list()).items.map((fix) => fix.id)).not.toContain("missing-movie-52")
+      expect((yield* api.list({ query: {} })).items.map((fix) => fix.id)).not.toContain("missing-movie-52")
       yield* TestClock.adjust("1 hour")
-      expect((yield* api.list()).items.map((fix) => fix.id)).toContain("missing-movie-52")
+      expect((yield* api.list({ query: {} })).items.map((fix) => fix.id)).toContain("missing-movie-52")
     }).pipe(Effect.provide(TestApp)))
 
   // What isn't reached or doesn't answer is HomeReads' (test/home/reads.test.ts): one smoke test here.
@@ -434,7 +438,7 @@ describe("GET /api/fixes", () => {
       const { api } = yield* setUp({
         answer: recorded({ "sonarr GET /api/v3/wanted/missing": { failed: "unreachable" } })
       })
-      const list = yield* api.list()
+      const list = yield* api.list({ query: {} })
       expect(list.unavailable).toEqual(["sonarr"])
       expect(list.items.some((fix) => fix.service === "sonarr")).toBe(false)
       expect(list.items.some((fix) => fix.service === "radarr")).toBe(true)
@@ -444,9 +448,129 @@ describe("GET /api/fixes", () => {
     Effect.gen(function*() {
       const { api } = yield* setUp()
       const anonymous = yield* HttpApiTest.groups(QuaiApi, ["fixes"])
-      expect(Exit.isFailure(yield* Effect.exit(anonymous.fixes.list()))).toBe(true)
-      expect((yield* api.list()).items).toHaveLength(8)
+      expect(Exit.isFailure(yield* Effect.exit(anonymous.fixes.list({ query: {} })))).toBe(true)
+      expect((yield* api.list({ query: {} })).items).toHaveLength(8)
     }).pipe(Effect.provide(TestApp)))
+})
+
+describe("the To fix list, a worked-out list", () => {
+  const reads = (home: FakeHome) => home.calls.filter((call) => call.method === "GET").length
+  const ids = (list: { readonly items: ReadonlyArray<{ readonly id: string }> }) => list.items.map((fix) => fix.id)
+
+  it.effect("read again within the minute, the last working out: no service is read; a minute on, worked out again", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* setUp()
+      const first = yield* api.list({ query: {} })
+      const after = reads(home)
+      expect(after).toBeGreaterThan(0)
+      yield* TestClock.adjust(workedOutEveryMs - 1)
+      expect(yield* api.list({ query: {} })).toEqual(first)
+      expect(reads(home)).toBe(after)
+      yield* TestClock.adjust(1)
+      yield* api.list({ query: {} })
+      expect(reads(home)).toBeGreaterThan(after)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a pull works it out now, every service read again, even what a screen read a moment ago", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* setUp()
+      yield* api.list({ query: {} })
+      const queues = () => home.calls.filter((call) => call.path.startsWith("/api/v3/queue")).length
+      const before = queues()
+      yield* api.list({ query: { read: "now" } })
+      expect(queues()).toBe(2 * before)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an action works it out again: what it settled is off the list at once", () =>
+    Effect.gen(function*() {
+      let removed = false
+      const { api } = yield* setUp({
+        answer: recorded({
+          "radarr GET /api/v3/queue": () => {
+            const page = fixture("radarr/queue.json") as { records: Array<{ id: number }> }
+            return { json: removed ? { ...page, records: page.records.filter((record) => record.id !== 41) } : page }
+          },
+          "radarr DELETE /api/v3/queue/41": () => {
+            removed = true
+            return { json: {} }
+          }
+        })
+      })
+      expect(ids(yield* api.list({ query: {} }))).toContain("blocked-radarr-41")
+      yield* api.remove({ params: { id: "blocked-radarr-41" }, payload: { blocklist: false } })
+      expect(ids(yield* api.list({ query: {} }))).not.toContain("blocked-radarr-41")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a service that stops answering keeps what it gave last, with since when; back, it says again", () =>
+    Effect.gen(function*() {
+      let down = false
+      const { api } = yield* setUp({
+        answer: recorded({
+          "sonarr GET /api/v3/wanted/missing": (call) => down ? { failed: "unreachable" } : recorded()(call)
+        })
+      })
+      const sonarr = (list: { readonly items: ReadonlyArray<{ readonly id: string; readonly service: string }> }) =>
+        list.items.filter((fix) => fix.service === "sonarr").map((fix) => fix.id)
+      const before = yield* api.list({ query: { unavailable: "since" } })
+      expect(before.unavailableSince).toEqual([])
+      expect(sonarr(before).length).toBeGreaterThan(0)
+
+      down = true
+      yield* TestClock.adjust(workedOutEveryMs)
+      const silent = yield* api.list({ query: { unavailable: "since" } })
+      expect(silent.unavailable).toEqual(["sonarr"])
+      expect(sonarr(silent)).toEqual(sonarr(before))
+      const since = (now + workedOutEveryMs) / 1000
+      expect(silent.unavailableSince).toEqual([{ service: "sonarr", since }])
+      // An app from before the field isn't sent it.
+      expect(Object.keys(yield* api.list({ query: {} }))).not.toContain("unavailableSince")
+
+      yield* TestClock.adjust(workedOutEveryMs)
+      expect((yield* api.list({ query: { unavailable: "since" } })).unavailableSince).toEqual([{
+        service: "sonarr",
+        since
+      }])
+
+      down = false
+      yield* TestClock.adjust(workedOutEveryMs)
+      const back = yield* api.list({ query: { unavailable: "since" } })
+      expect([back.unavailable, back.unavailableSince]).toEqual([[], []])
+      expect(sonarr(back)).toEqual(sonarr(before))
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("each working out notifies what's new on it, but not to the iPhone that pulled and sees it", () => {
+    const sent: Array<ApnsRequest> = []
+    return Effect.gen(function*() {
+      let planned = false
+      const { api, deviceId } = yield* setUp({
+        answer: recorded({
+          "reclaimerr GET /api/v1/candidates": () => {
+            const page = fixture("reclaimerr/candidates.json") as { items: Array<{ id: number }> }
+            return { json: planned ? page : { ...page, items: page.items.filter((item) => item.id !== 42) } }
+          }
+        })
+      })
+      const devices = yield* Devices
+      yield* devices.update(deviceId, { notificationToken: "tok-puller" })
+      const { code } = yield* devices.createPairingCode
+      const other = yield* devices.pair({ code, name: "Other", apnsEnvironment: "development" })
+      if (other._tag === "None") return yield* Effect.die("pairing failed")
+      yield* devices.update(other.value.deviceId as DeviceId, { notificationToken: "tok-other" })
+
+      const fixes = yield* Fixes
+      yield* fixes.check
+      expect(sent).toEqual([])
+      planned = true
+      yield* api.list({ query: { read: "now" } })
+      expect(sent.map((request) => [request.deviceToken, (request.body as any).aps.alert.title])).toEqual([
+        ["tok-other", "Up will be deleted in 5 days"]
+      ])
+      // Known now: Quai Home's own next working out tells no one.
+      yield* TestClock.adjust(workedOutEveryMs)
+      yield* fixes.check
+      expect(sent).toHaveLength(1)
+    }).pipe(Effect.provide(testAppPushingTo(sent)))
+  })
 })
 
 describe("the home's To fix kinds", () => {
@@ -455,19 +579,19 @@ describe("the home's To fix kinds", () => {
       const { api } = yield* setUp()
       expect(yield* api.settings()).toEqual(defaultFixSettings)
       yield* api.letGo({ params: { id: "deletion-42" } })
-      expect((yield* api.list()).hidden).toBe(1)
+      expect((yield* api.list({ query: {} })).hidden).toBe(1)
 
       // Saved in the kinds' order, each once.
       const saved = yield* api.saveSettings({ payload: { watched: ["importBlocked", "noSource", "noSource"] } })
       expect(saved).toEqual({ watched: ["importBlocked", "noSource"] })
       expect(yield* api.settings()).toEqual(saved)
-      const list = yield* api.list()
+      const list = yield* api.list({ query: {} })
       expect(new Set(list.items.map((fix) => fix.kind))).toEqual(new Set(["importBlocked", "noSource"]))
       expect(list.hidden).toBe(0)
 
       // Watched again: the deletion let go is still hidden.
       yield* api.saveSettings({ payload: defaultFixSettings })
-      const back = yield* api.list()
+      const back = yield* api.list({ query: {} })
       expect(back.items.map((fix) => fix.id)).toContain("deletion-43")
       expect(back.items.map((fix) => fix.id)).not.toContain("deletion-42")
       expect(back.hidden).toBe(1)
@@ -477,7 +601,7 @@ describe("the home's To fix kinds", () => {
     Effect.gen(function*() {
       const { api } = yield* setUp()
       yield* api.saveSettings({ payload: { watched: [] } })
-      expect((yield* api.list()).items).toEqual([])
+      expect((yield* api.list({ query: {} })).items).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a kind Quai doesn't know is refused; settings stored unreadable read as the defaults", () =>
@@ -514,13 +638,13 @@ describe("ignore and wait, let go", () => {
       })
       yield* api.ignoreAndWait({ params: { id: "missing-movie-48" }, payload: {} })
       expect(home.documents.get("fixes/snoozed/missing-movie-48")).toEqual({ at: now })
-      const hidden = yield* api.list()
+      const hidden = yield* api.list({ query: {} })
       expect(hidden.items.map((fix) => fix.id)).not.toContain("missing-movie-48")
       expect(hidden.hidden).toBe(1)
 
       grabbed = true
       yield* TestClock.adjust("1 hour")
-      const after = yield* api.list()
+      const after = yield* api.list({ query: {} })
       expect(after.hidden).toBe(0)
       expect(home.documents.has("fixes/snoozed/missing-movie-48")).toBe(false)
     }).pipe(Effect.provide(TestApp)))
@@ -531,9 +655,9 @@ describe("ignore and wait, let go", () => {
       yield* api.ignoreAndWait({ params: { id: "missing-season-3-2" }, payload: { days: 3 } })
       expect(home.documents.get("fixes/snoozed/missing-season-3-2")).toEqual({ at: now, until: now + 3 * 86_400_000 })
       yield* TestClock.adjust("2 days")
-      expect((yield* api.list()).items.map((fix) => fix.id)).not.toContain("missing-season-3-2")
+      expect((yield* api.list({ query: {} })).items.map((fix) => fix.id)).not.toContain("missing-season-3-2")
       yield* TestClock.adjust("1 day")
-      expect((yield* api.list()).items.map((fix) => fix.id)).toContain("missing-season-3-2")
+      expect((yield* api.list({ query: {} })).items.map((fix) => fix.id)).toContain("missing-season-3-2")
       expect(home.documents.has("fixes/snoozed/missing-season-3-2")).toBe(false)
     }).pipe(Effect.provide(TestApp)))
 
@@ -547,7 +671,7 @@ describe("ignore and wait, let go", () => {
       down = true
       // Past what a screen's reads keep: the queue is asked again, and Sonarr doesn't answer.
       yield* TestClock.adjust(screenAnswerKeptMs)
-      expect((yield* api.list()).unavailable).toEqual(["sonarr"])
+      expect((yield* api.list({ query: {} })).unavailable).toEqual(["sonarr"])
       expect(home.documents.has("fixes/snoozed/missing-season-3-2")).toBe(true)
     }).pipe(Effect.provide(TestApp)))
 
@@ -556,7 +680,7 @@ describe("ignore and wait, let go", () => {
       const { home, api } = yield* setUp()
       yield* api.letGo({ params: { id: "deletion-42" } })
       expect(home.documents.get("fixes/dismissed/deletion-42")).toEqual({ at: now })
-      expect((yield* api.list()).items.map((fix) => fix.id)).not.toContain("deletion-42")
+      expect((yield* api.list({ query: {} })).items.map((fix) => fix.id)).not.toContain("deletion-42")
       expect(writes(home)).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
@@ -597,7 +721,7 @@ describe("not monitored", () => {
   it.effect("listed with Monitor, Delete and Let it go", () =>
     Effect.gen(function*() {
       const { api } = yield* setUp({ answer: withNotMonitored() })
-      const list = yield* api.list()
+      const list = yield* api.list({ query: {} })
       const notMonitored = list.items.filter((fix) => fix.kind === "notMonitored" && fix.service === "radarr")
       expect(notMonitored.map((fix) => [fix.id, fix.title, fix.actions])).toEqual([
         // The oldest first.
@@ -681,7 +805,7 @@ describe("not monitored", () => {
   it.effect("a series nothing downloads: its seasons to choose; only its episodes are read", () =>
     Effect.gen(function*() {
       const { home, api } = yield* setUp({ answer: withNotMonitored() })
-      const list = yield* api.list()
+      const list = yield* api.list({ query: {} })
       const theBear = list.items.find((fix) => fix.id === "unmonitored-series-7")
       expect(theBear).toMatchObject({
         kind: "notMonitored",
@@ -701,7 +825,7 @@ describe("not monitored", () => {
       const { api } = yield* setUp({
         answer: withNotMonitored({ "sonarr GET /api/v3/episode": { failed: "unreachable" } })
       })
-      const list = yield* api.list()
+      const list = yield* api.list({ query: {} })
       expect(list.unavailable).toEqual(["sonarr"])
       expect(list.items.some((fix) => fix.service === "sonarr")).toBe(false)
     }).pipe(Effect.provide(TestApp)))
@@ -751,7 +875,7 @@ describe("not monitored", () => {
       yield* api.letGo({ params: { id: "unmonitored-movie-60" } })
       expect(home.documents.get("fixes/dismissed/unmonitored-movie-60")).toEqual({ at: now })
       yield* TestClock.adjust("30 days")
-      const list = yield* api.list()
+      const list = yield* api.list({ query: {} })
       expect(list.items.map((fix) => fix.id)).not.toContain("unmonitored-movie-60")
       expect(list.hidden).toBe(1)
       expect(writes(home)).toEqual([])
@@ -763,7 +887,10 @@ describe("fixes", () => {
     Effect.gen(function*() {
       const { home, api } = yield* setUp()
       yield* api.keep({ params: { id: "deletion-42" } })
-      expect(home.calls.some((call) => call.path.startsWith("/api/v3/movie"))).toBe(false)
+      // Finding the deletion needs no poster; the list worked out again after it reads the library.
+      const protect = home.calls.findIndex((call) => call.method === "POST")
+      expect(home.calls.slice(0, protect).some((call) => call.path.startsWith("/api/v3/movie"))).toBe(false)
+      expect(home.calls.slice(protect).some((call) => call.path.startsWith("/api/v3/movie"))).toBe(true)
       expect(writes(home)).toEqual([{
         service: "reclaimerr",
         method: "POST",
@@ -973,7 +1100,7 @@ describe("Cleanuparr's planned removals", () => {
   it.effect("a download a strike from its limit, still in a queue: the *arr's title, its strikes, Cleanuparr's next run", () =>
     Effect.gen(function*() {
       const { api } = yield* setUp({ services: withCleanuparr })
-      const list = yield* api.list()
+      const list = yield* api.list({ query: {} })
       const removals = list.items.filter((fix) => fix.kind === "stuckRemoval")
       // Mouse has 1 strike of 3, Dune only dry-run ones, Night of the Living Dead left the queue, Old Movie is removed.
       expect(removals.map((fix) => fix.id)).toEqual([amazingStories, wildRobot])
@@ -1014,7 +1141,9 @@ describe("Cleanuparr's planned removals", () => {
           })
         })
       })
-      expect((yield* ignored.api.list()).items.filter((fix) => fix.kind === "stuckRemoval").map((fix) => fix.id))
+      expect(
+        (yield* ignored.api.list({ query: {} })).items.filter((fix) => fix.kind === "stuckRemoval").map((fix) => fix.id)
+      )
         .toEqual([amazingStories])
     }).pipe(Effect.provide(TestApp)))
 
@@ -1026,7 +1155,7 @@ describe("Cleanuparr's planned removals", () => {
           "cleanuparr GET /api/configuration/queue_cleaner": () => ({ json: { ...settings(), enabled: false } })
         })
       })
-      const list = yield* api.list()
+      const list = yield* api.list({ query: {} })
       expect(list.items.some((fix) => fix.kind === "stuckRemoval")).toBe(false)
       expect(home.calls.filter((call) => call.service === "radarr" && call.path.startsWith("/api/v3/queue")))
         .toHaveLength(1)
@@ -1038,7 +1167,7 @@ describe("Cleanuparr's planned removals", () => {
         services: withCleanuparr,
         answer: recorded({ "cleanuparr GET /api/strikes": { status: 401, body: "" } })
       })
-      const list = yield* api.list()
+      const list = yield* api.list({ query: {} })
       expect(list.unavailable).toEqual(["cleanuparr"])
       expect(list.items.some((fix) => fix.service === "cleanuparr")).toBe(false)
       expect(list.items.some((fix) => fix.service === "radarr")).toBe(true)
@@ -1111,7 +1240,7 @@ describe("Cleanuparr's planned removals", () => {
       const { home, api } = yield* setUp({ services: withCleanuparr })
       yield* api.letGo({ params: { id: wildRobot } })
       expect(home.documents.get(`fixes/dismissed/${wildRobot}`)).toEqual({ at: now })
-      const list = yield* api.list()
+      const list = yield* api.list({ query: {} })
       expect(list.items.map((fix) => fix.id)).not.toContain(wildRobot)
       expect(list.hidden).toBe(1)
       expect(writes(home)).toEqual([])

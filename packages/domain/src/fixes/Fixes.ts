@@ -1,4 +1,6 @@
 import {
+  CurrentDevice,
+  type DeviceId,
   type Fix,
   type Fixes as FixList,
   FixFailed,
@@ -9,7 +11,7 @@ import {
   InvalidFix,
   type Releases
 } from "@quai/api"
-import { Clock, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
+import { Clock, Context, Effect, Layer, Option, Schedule, Schema, Semaphore } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { type CallRequest, HomeDocuments, HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
@@ -29,6 +31,7 @@ import { followedAdapters, trackerStatus } from "../trackers/RatioReadings.ts"
 import { disabledByQuai, prowlarrIndexers, setIndexerEnabled } from "../trackers/TrackerIndexers.ts"
 import type { Detected, FixTarget, RemovalTarget } from "./Detected.ts"
 import * as FixId from "./FixId.ts"
+import { FixNotices } from "./FixNotices.ts"
 import {
   type ImportAssignments,
   importFiles,
@@ -45,6 +48,14 @@ import { deletionsWithPosters, stuckRemovalsRead } from "./Planned.ts"
 import { ratioFixes } from "./ratio.ts"
 import { series } from "./series.ts"
 import { fixSettingsKey, inKindOrder, readFixSettings } from "./settings.ts"
+import {
+  byUrgency,
+  carryOver,
+  type Detection,
+  unavailableSince,
+  type WorkedOut,
+  workedOutEveryMs
+} from "./WorkedOut.ts"
 
 /**
  * Where what the user hid is kept, at home: `fixes/snoozed/<fix id>` (ignored for now),
@@ -65,20 +76,8 @@ const releaseSearchTimeoutMs = 55_000
 
 type FixError = HomeOffline | HttpApiError.NotFound | InvalidFix | FixFailed
 
-const order: Record<Fix["kind"], number> = {
-  lowRatio: 0,
-  plannedDeletion: 1,
-  stuckRemoval: 2,
-  noSource: 3,
-  notMonitored: 4,
-  importBlocked: 5,
-  ratioBack: 6
-}
-const goesAt = (fix: Fix) => fix.deletion?.deletesAt ?? fix.removal?.removesAt ?? 0
-const byUrgency = (left: Detected, right: Detected) =>
-  order[left.fix.kind] - order[right.fix.kind] ||
-  goesAt(left.fix) - goesAt(right.fix) ||
-  (left.fix.since ?? 0) - (right.fix.since ?? 0)
+/** The services the To fix rules read: a pull reads them all again. */
+const fixServices: ReadonlyArray<FixService> = ["radarr", "sonarr", "reclaimerr", "cleanuparr", "prowlarr"]
 
 /** The media adapters, in the order their problems are listed and their services reported. */
 const media = [movies, series] as const
@@ -90,26 +89,40 @@ const withMedia = <R>(
 ): R | undefined =>
   target.kind === "movie" ? apply(movies, target) : target.kind === "series" ? apply(series, target) : undefined
 
-interface Detection {
-  readonly detected: ReadonlyArray<Detected>
-  /** The services read in full this time. */
-  readonly read: ReadonlyArray<FixService>
-  readonly unavailable: ReadonlyArray<FixService>
-}
+/**
+ * Why the list is worked out:
+ * - `served`: an iPhone reads it, and the last working out is a minute old or more (or there's none yet);
+ * - `pull`: an iPhone pulled to refresh: every service is read again;
+ * - `change`: an action changed what it lists;
+ * - `check`: Quai Home's own, every minute.
+ */
+export type WorkingOut = "served" | "pull" | "change" | "check"
 
 /**
- * The To fix list (packages/api `Fixes.ts`): fixed rules run on what Quai Home reads, when asked.
- * The rules of movies and series are their adapters' (`movies.ts`, `series.ts`); this runs what
- * they share. Nothing about the problems is kept; what the user hid lives in home documents, and
- * those whose problem is gone are cleared as the list is read.
+ * The To fix list (packages/api `Fixes.ts`): fixed rules run on what Quai Home reads, a worked-out
+ * list (GLOSSARY). Quai Home works it out every minute, after an action and on a pull; the app reads
+ * the last one, and each fix new on it is notified then (`FixNotices`), to every iPhone but the one
+ * that asked for that working out. The rules of movies and series are their adapters' (`movies.ts`,
+ * `series.ts`); this runs what they share. What the user hid lives in home documents, and those
+ * whose problem is gone are cleared as the list is worked out.
  */
 export class Fixes extends Context.Service<Fixes, {
   /** The kinds the home watches, the same for every iPhone. */
   readonly settings: Effect.Effect<FixSettings, HomeOffline>
   /** Saves them: a kind turned off leaves the list, and so notifies no one. */
   readonly saveSettings: (settings: FixSettings) => Effect.Effect<FixSettings, HomeOffline>
-  /** The fixes of the kinds the home watches, those hidden left out. */
-  readonly list: Effect.Effect<FixList, HomeOffline>
+  /**
+   * The fixes of the kinds the home watches, those hidden left out, as last worked out (`pull`:
+   * worked out now). `since`: with since when each service that didn't answer hasn't.
+   */
+  readonly list: (asked?: { readonly pull?: boolean; readonly since?: boolean }) => Effect.Effect<FixList, HomeOffline>
+  /**
+   * The last working out, whatever the home watches or the user hid: Upcoming's planned deletions
+   * and stuck removals. Worked out now on a `pull`, or when the last is a minute old or more.
+   */
+  readonly workedOut: (asked?: { readonly pull?: boolean }) => Effect.Effect<WorkedOut, HomeOffline>
+  /** Works the list out, as Quai Home does every minute. Never fails: offline, the next one. */
+  readonly check: Effect.Effect<void>
   readonly remove: (id: string, blocklist: boolean) => Effect.Effect<void, FixError>
   readonly importPreview: (id: string) => Effect.Effect<ImportPreview, FixError>
   readonly importDownload: (id: string, assignments: ImportAssignments) => Effect.Effect<void, FixError>
@@ -127,13 +140,15 @@ export class Fixes extends Context.Service<Fixes, {
     release: { readonly guid: string; readonly indexerId: number }
   ) => Effect.Effect<void, FixError>
 }>()("quai/Fixes") {
-  static readonly layer = Layer.effect(
+  /** Without its own loop: tests work the list out themselves. */
+  static readonly layerWithoutLoop = Layer.effect(
     Fixes,
     Effect.gen(function*() {
       const reads = yield* HomeReads
       const documents = yield* HomeDocuments
       const link = yield* HomeLink
       const journal = yield* Journal
+      const notices = yield* FixNotices
 
       /** A write (or a read that must succeed) through Quai Home: its failure, or the service's refusal, in words. */
       const write = (call: CallRequest, options?: { readonly timeoutMs?: number }) =>
@@ -192,7 +207,7 @@ export class Fixes extends Context.Service<Fixes, {
             (only === undefined || only === service) && reached.includes(service) &&
             (service !== "prowlarr" || followsTrackers)
           const none = Effect.succeed(Option.none<never>())
-          const [candidates, task, planned, ratio, ...found] = yield* Effect.all([
+          const [candidates, task, removals, ratio, ...found] = yield* Effect.all([
             asked("reclaimerr") ? reads.read(candidatesRead) : none,
             asked("reclaimerr") ? readDeletionTask(reads) : Effect.succeed(undefined),
             asked("cleanuparr") ? stuckRemovalsRead(reads) : none,
@@ -201,7 +216,7 @@ export class Fixes extends Context.Service<Fixes, {
           ], { concurrency: "unbounded" })
           const outcomes: ReadonlyArray<readonly [FixService, Option.Option<unknown>]> = [
             ["reclaimerr", candidates],
-            ["cleanuparr", planned],
+            ["cleanuparr", removals],
             ["prowlarr", ratio],
             ...media.map((adapter, index) => [adapter.service, found[index]!] as const)
           ]
@@ -222,10 +237,11 @@ export class Fixes extends Context.Service<Fixes, {
           return {
             detected: [
               ...deletions,
-              ...Option.getOrElse(planned, () => []),
+              ...Option.getOrElse(removals, () => []),
               ...Option.getOrElse(ratio, () => []),
               ...detected
             ].sort(byUrgency),
+            planned: due,
             read: outcomes.flatMap(([service]) => asked(service) && !unavailable.includes(service) ? [service] : []),
             unavailable
           }
@@ -267,34 +283,102 @@ export class Fixes extends Context.Service<Fixes, {
           return saved
         })
 
-      const list = Effect.gen(function*() {
-        const { detected, read: complete, unavailable } = yield* detect()
-        const { watched } = yield* settings
-        const nowMs = yield* Clock.currentTimeMillis
-        const hidden = yield* Effect.mapError(documents.list(hiddenPrefix), toOffline)
-        const present = new Set(detected.map((entry) => entry.fix.id))
-        const hiddenIds = new Set<string>()
-        const stale: Array<string> = []
-        for (const document of hidden) {
-          const id = hiddenIdOf(document.key) ?? ""
-          const value = decodeHidden(document.value)
-          const service = FixId.serviceOf(id)
-          const expired = Option.isSome(value) && value.value.until !== undefined && value.value.until <= nowMs
-          // Its problem is gone (a release was grabbed, the title deleted): forget it, unless its
-          // service couldn't be read this time.
-          const gone = !present.has(id) && service !== undefined && complete.includes(service)
-          if (Option.isNone(value) || expired || gone) stale.push(document.key)
-          else if (present.has(id)) hiddenIds.add(id)
-        }
-        yield* Effect.forEach(stale, (key) => Effect.ignore(documents.delete(key)), { discard: true })
-        // Hidden documents of a kind not watched stay: they hold again once it is watched.
-        const shown = detected.filter((entry) => watched.includes(entry.fix.kind))
-        return {
-          items: shown.filter((entry) => !hiddenIds.has(entry.fix.id)).map((entry) => entry.fix),
-          hidden: shown.filter((entry) => hiddenIds.has(entry.fix.id)).length,
-          unavailable
-        }
-      })
+      /**
+       * A working out as the app shows it: the kinds the home watches, those the user hid left out.
+       * What the user hid whose problem is gone, or whose time is over, is forgotten here. Also
+       * gives every fix the user hides, as the notifications take them.
+       */
+      const shownOf = (workedOut: WorkedOut) =>
+        Effect.gen(function*() {
+          const { watched } = yield* settings
+          const nowMs = yield* Clock.currentTimeMillis
+          const hidden = yield* Effect.mapError(documents.list(hiddenPrefix), toOffline)
+          const present = new Set(workedOut.detected.map((entry) => entry.fix.id))
+          const hiddenIds = new Set<string>()
+          const kept: Array<string> = []
+          const stale: Array<string> = []
+          for (const document of hidden) {
+            const id = hiddenIdOf(document.key) ?? ""
+            const value = decodeHidden(document.value)
+            const service = FixId.serviceOf(id)
+            const expired = Option.isSome(value) && value.value.until !== undefined && value.value.until <= nowMs
+            // Its problem is gone (a release was grabbed, the title deleted): forget it, unless its
+            // service couldn't be read this time.
+            const gone = !present.has(id) && service !== undefined && workedOut.read.includes(service)
+            if (Option.isNone(value) || expired || gone) {
+              stale.push(document.key)
+            } else {
+              kept.push(id)
+              if (present.has(id)) hiddenIds.add(id)
+            }
+          }
+          yield* Effect.forEach(stale, (key) => Effect.ignore(documents.delete(key)), { discard: true })
+          // Hidden documents of a kind not watched stay: they hold again once it is watched.
+          const shown = workedOut.detected.filter((entry) => watched.includes(entry.fix.kind))
+          const list: FixList = {
+            items: shown.filter((entry) => !hiddenIds.has(entry.fix.id)).map((entry) => entry.fix),
+            hidden: shown.filter((entry) => hiddenIds.has(entry.fix.id)).length,
+            unavailable: workedOut.unavailable
+          }
+          return { list, hidden: kept }
+        })
+
+      /** The last working out, and how many have begun: one begun after a reader asked is new enough for it. */
+      let kept: { readonly workedOut: WorkedOut; readonly number: number } | undefined
+      let begun = 0
+      const oneAtATime = yield* Semaphore.make(1)
+
+      /**
+       * Works the list out, keeps it and notifies what's new on it, one at a time. Whoever waited
+       * for another takes it when it began after they asked, or, merely reading it, when it is
+       * recent enough. The iPhone that asked sees what's new: it isn't notified of it.
+       */
+      const workOut = (why: WorkingOut) =>
+        Effect.gen(function*() {
+          const askedAfter = begun
+          return yield* Semaphore.withPermit(oneAtATime)(Effect.gen(function*() {
+            const startedAt = yield* Clock.currentTimeMillis
+            if (kept !== undefined && (kept.number > askedAfter || (why === "served" && isRecent(kept, startedAt)))) {
+              return kept.workedOut
+            }
+            begun += 1
+            const number = begun
+            // A pull reads every service again: what was read a moment ago may be what it pulls for.
+            if (why === "pull") yield* Effect.forEach(fixServices, reads.forget, { discard: true })
+            const next = carryOver(kept?.workedOut, yield* detect(), startedAt)
+            kept = { workedOut: next, number }
+            const shown = yield* shownOf(next)
+            const device = yield* Effect.serviceOption(CurrentDevice)
+            const seenBy: DeviceId | undefined = why === "check" ? undefined : Option.getOrUndefined(device)?.id
+            yield* notices.after({ list: shown.list, hidden: shown.hidden, seenBy })
+            return next
+          }))
+        })
+
+      const isRecent = (last: { readonly workedOut: WorkedOut }, now: number) =>
+        now - last.workedOut.startedAt < workedOutEveryMs
+
+      const workedOut = (asked?: { readonly pull?: boolean }) =>
+        Effect.gen(function*() {
+          const now = yield* Clock.currentTimeMillis
+          if (asked?.pull !== true && kept !== undefined && isRecent(kept, now)) return kept.workedOut
+          return yield* workOut(asked?.pull === true ? "pull" : "served")
+        })
+
+      const list = (asked?: { readonly pull?: boolean; readonly since?: boolean }) =>
+        Effect.gen(function*() {
+          const last = yield* workedOut(asked)
+          const { list: shown } = yield* shownOf(last)
+          return asked?.since === true ? { ...shown, unavailableSince: unavailableSince(last) } : shown
+        })
+
+      /** An action that changes what the list holds: worked out again once it's done, whatever came of it. */
+      const changing = <A, E>(effect: Effect.Effect<A, E>) => Effect.ensuring(effect, Effect.ignore(workOut("change")))
+
+      const check = workOut("check").pipe(
+        Effect.asVoid,
+        Effect.catch((error) => Effect.logDebug(`fixes not worked out: ${error.message}`))
+      )
 
       /** The files of a blocked download, as the *arr's manual import matches them now, with its id. */
       const importRows = <T extends MediaTarget>(adapter: MediaFixes<T>, target: QueuedOf<T>) =>
@@ -396,11 +480,13 @@ export class Fixes extends Context.Service<Fixes, {
 
       return {
         settings,
-        saveSettings,
+        saveSettings: (next) => changing(saveSettings(next)),
         list,
+        workedOut,
+        check,
 
         remove: (id, blocklist) =>
-          Effect.flatMap(
+          changing(Effect.flatMap(
             offering(id, "remove"),
             (found) =>
               acted(
@@ -418,7 +504,7 @@ export class Fixes extends Context.Service<Fixes, {
                     }))
                     : undefined)
               )
-          ),
+          )),
 
         importPreview: (id) =>
           Effect.flatMap(
@@ -429,7 +515,7 @@ export class Fixes extends Context.Service<Fixes, {
           ),
 
         importDownload: (id, assignments) =>
-          Effect.flatMap(
+          changing(Effect.flatMap(
             offering(id, "importAnyway"),
             (found) =>
               acted(
@@ -442,10 +528,10 @@ export class Fixes extends Context.Service<Fixes, {
                   (adapter, target) => isQueued(target) ? importDownload(adapter, target, assignments) : undefined
                 )
               )
-          ),
+          )),
 
         keep: (id) =>
-          Effect.gen(function*() {
+          changing(Effect.gen(function*() {
             const found = yield* offering(id, "keep")
             const { target } = found
             switch (target.kind) {
@@ -469,17 +555,17 @@ export class Fixes extends Context.Service<Fixes, {
               case "series":
                 return yield* Effect.fail(new InvalidFix({ message: "nothing to keep" }))
             }
-          }),
+          })),
 
         letGo: (id) =>
-          Effect.gen(function*() {
+          changing(Effect.gen(function*() {
             const found = yield* offering(id, "letGo")
             const at = yield* Clock.currentTimeMillis
             yield* acted("letGo", "Let go", found, Effect.mapError(documents.put(letGoKey(id), { at }), toOffline))
-          }),
+          })),
 
         ignoreAndWait: (id, days) =>
-          Effect.gen(function*() {
+          changing(Effect.gen(function*() {
             const found = yield* offering(id, "ignoreAndWait")
             const at = yield* Clock.currentTimeMillis
             yield* acted(
@@ -493,10 +579,10 @@ export class Fixes extends Context.Service<Fixes, {
                 toOffline
               )
             )
-          }),
+          })),
 
         monitor: (id, seasons) =>
-          Effect.flatMap(
+          changing(Effect.flatMap(
             offering(id, "monitor"),
             (found) =>
               acted(
@@ -512,10 +598,10 @@ export class Fixes extends Context.Service<Fixes, {
                     )
                     : undefined)
               )
-          ),
+          )),
 
         deleteTitle: (id) =>
-          Effect.flatMap(
+          changing(Effect.flatMap(
             offering(id, "delete"),
             (found) =>
               acted(
@@ -527,7 +613,7 @@ export class Fixes extends Context.Service<Fixes, {
                     ? Effect.forEach(adapter.delete(target), (call) => write(call), { discard: true })
                     : undefined)
               )
-          ),
+          )),
 
         releases: (id) =>
           Effect.flatMap(
@@ -537,29 +623,40 @@ export class Fixes extends Context.Service<Fixes, {
                 isMissing(target) ? searchReleases(adapter, target) : undefined)
           ),
 
-        disable: (id) => onTracker(id, "disable", "Disabled in Prowlarr for its ratio"),
-        enable: (id) => onTracker(id, "enable", "Enabled again in Prowlarr"),
+        disable: (id) => changing(onTracker(id, "disable", "Disabled in Prowlarr for its ratio")),
+        enable: (id) => changing(onTracker(id, "enable", "Enabled again in Prowlarr")),
 
         grab: (id, release) =>
-          // Still without a file now: a title that got one in the meantime is no longer a problem (404).
-          Effect.flatMap(offering(id, "searchReleases"), (found) =>
-            acted(
-              "grab",
-              "Grabbed a release",
-              found,
-              onMedia(found, "nothing to search for", (adapter, target) =>
-                isMissing(target)
-                  ? Effect.asVoid(
-                    write({
-                      service: adapter.service,
-                      method: "POST",
-                      path: "/api/v3/release",
-                      body: { guid: release.guid, indexerId: release.indexerId }
-                    })
-                  )
-                  : undefined)
-            ))
+          changing( // Still without a file now: a title that got one in the meantime is no longer a problem (404).
+            Effect.flatMap(offering(id, "searchReleases"), (found) =>
+              acted(
+                "grab",
+                "Grabbed a release",
+                found,
+                onMedia(found, "nothing to search for", (adapter, target) =>
+                  isMissing(target)
+                    ? Effect.asVoid(
+                      write({
+                        service: adapter.service,
+                        method: "POST",
+                        path: "/api/v3/release",
+                        body: { guid: release.guid, indexerId: release.indexerId }
+                      })
+                    )
+                    : undefined)
+              ))
+          )
       } satisfies Fixes["Service"]
     })
   )
+
+  /** Worked out at once, then every minute (`workedOutEveryMs`), whether an iPhone wants it notified or not. */
+  static readonly layer = Layer.effectDiscard(
+    Effect.flatMap(Effect.service(Fixes), (fixes) =>
+      fixes.check.pipe(
+        Effect.catchCause((cause) => Effect.logError("fixes not worked out", cause)),
+        Effect.repeat(Schedule.spaced(workedOutEveryMs)),
+        Effect.forkScoped
+      ))
+  ).pipe(Layer.provideMerge(Fixes.layerWithoutLoop))
 }

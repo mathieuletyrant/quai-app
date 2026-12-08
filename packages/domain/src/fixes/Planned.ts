@@ -20,8 +20,9 @@ import { movies } from "./movies.ts"
 import { series } from "./series.ts"
 
 /**
- * What the services plan on their own, read once for the To fix list and Upcoming: the deletions
- * Reclaimerr plans and the downloads Cleanuparr's queue cleaner removes at its next strike.
+ * What the services plan on their own, read by the To fix list (Upcoming shows them from its working
+ * out): the deletions Reclaimerr plans and the downloads Cleanuparr's queue cleaner removes at its
+ * next strike.
  */
 
 /**

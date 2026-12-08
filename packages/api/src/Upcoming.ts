@@ -1,6 +1,7 @@
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
+import { UnavailableSince, WorkedOutQuery } from "./Fixes.ts"
 import { Service } from "./Service.ts"
 
 /**
@@ -61,8 +62,16 @@ export const Upcoming = Schema.Struct({
   timeZone: Schema.String,
   /** Releases cover the next 14 days, what goes every date known; by `at`, undated last. */
   items: Schema.Array(UpcomingItem),
-  /** Services Quai Home reaches that couldn't be read this time: what they plan is missing. */
+  /**
+   * Services Quai Home reaches that couldn't be read this time: what they plan is missing, but
+   * Reclaimerr's and Cleanuparr's, which are the To fix list's, as they gave it last.
+   */
   unavailable: Schema.Array(UpcomingService),
+  /**
+   * Since when Reclaimerr and Cleanuparr haven't answered, when they are in `unavailable` (the To
+   * fix list's working out). Sent when asked (`unavailable=since`).
+   */
+  unavailableSince: Schema.optionalKey(Schema.Array(UnavailableSince)),
   /** Always false now (a Quai Home too old to read seed cleanups no longer links); kept for the apps that read it. */
   homeOutdated: Schema.Boolean
 }).annotate({ identifier: "Upcoming" })
@@ -73,7 +82,11 @@ export const upcomingReleaseDays = 14
 
 /** What the stack will do on its own, by date. Read only. */
 export class UpcomingGroup extends HttpApiGroup.make("upcoming")
-  .add(HttpApiEndpoint.get("list", "/upcoming", { success: Upcoming }).annotate(OpenApi.Identifier, "getUpcoming"))
+  .add(
+    // `read=now` (a pull): the To fix list is worked out again too, its planned deletions and stuck removals with it.
+    HttpApiEndpoint.get("list", "/upcoming", { query: WorkedOutQuery, success: Upcoming })
+      .annotate(OpenApi.Identifier, "getUpcoming")
+  )
   .middleware(DeviceAuth)
   .middleware(HomeRequired)
   .prefix("/api")

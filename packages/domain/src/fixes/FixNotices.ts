@@ -1,26 +1,17 @@
-import { type Fix, type Fixes as FixList, FixKind, type FixService, type JournalNote } from "@quai/api"
-import { Clock, Context, Effect, Layer, Option, Schedule, Schema, Semaphore } from "effect"
+import { type DeviceId, type Fix, type Fixes as FixList, FixKind, type FixService, type JournalNote } from "@quai/api"
+import { Clock, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
 import { Devices } from "../home/Devices.ts"
 import { HomeDocuments, toOffline } from "../home/HomeLink.ts"
 import { Journal } from "../journal/Journal.ts"
 import { Apns } from "../push/Apns.ts"
 import { type Plain, sendPlain } from "../push/PlainNotification.ts"
-import { Fixes, hiddenIdOf, hiddenPrefix } from "./Fixes.ts"
+import { readFixSettings } from "./settings.ts"
 
 /**
  * `notices/fixes`: which fixes Quai Home already knows of, a home document, so a restart notifies
  * nothing again. Not under `fixes/`, where what the user hid is kept and read as such.
  */
 export const noticesKey = "notices/fixes"
-
-/**
- * How often the To fix list is worked out while an iPhone wants a kind notified. One cadence for
- * every kind: the list is one computation over Radarr's, Sonarr's, Reclaimerr's and Cleanuparr's
- * reads (no source reads 30 days of grab history). Every 10 minutes: a planned deletion is days
- * ahead, a stuck removal one queue cleaning or more, an import blocked waits for someone; none needs
- * the minute, and the reads stay a handful an hour.
- */
-export const checkEveryMs = 10 * 60_000
 
 const dayMs = 24 * 3600_000
 
@@ -33,7 +24,8 @@ const Notices = Schema.Struct({
   known: Schema.Array(KnownFix),
   /** The planned deletions whose last day was notified. */
   reminded: Schema.Array(Schema.String),
-  checkedAt: Schema.Number
+  /** Written until the list was worked out every minute; no longer read. */
+  checkedAt: Schema.optionalKey(Schema.Number)
 })
 export type Notices = typeof Notices.Type
 const decodeNotices = Schema.decodeUnknownOption(Notices)
@@ -91,11 +83,14 @@ export const noticesOf = (
         ...carried,
         ...hidden.filter((id) => !listed.has(id)).map((id) => ({ id }))
       ],
-      reminded: remindedNext,
-      checkedAt: now
+      reminded: remindedNext
     }
   }
 }
+
+/** Whether two notices hold the same: the kinds, the fixes known and those reminded. */
+const sameNotices = (left: Notices, right: Notices) =>
+  JSON.stringify([left.kinds, left.known, left.reminded]) === JSON.stringify([right.kinds, right.known, right.reminded])
 
 const dayOf = (deletesAtMs: number, now: number) => {
   const days = Math.ceil((deletesAtMs - now) / dayMs)
@@ -154,74 +149,70 @@ export const noticeNote = (notice: FixNotice, now: number): JournalNote => ({
 })
 
 /**
- * The fixes notified (Settings → To fix in the app): Quai Home works out the To fix list on its own,
- * every `checkEveryMs` while an iPhone that can be notified wants a kind, and sends each new fix to
+ * The fixes notified (Settings → To fix in the app): each working out of the To fix list (`Fixes`,
+ * every minute, after an action, on a pull) tells this what it lists, and each fix new on it goes to
  * the iPhones that want its kind, once. Tapping one opens the To fix list.
  */
 export class FixNotices extends Context.Service<FixNotices, {
-  /** Works the list out if it's time and an iPhone wants a kind; never fails (offline: next time). */
-  readonly check: Effect.Effect<void>
+  /**
+   * Notifies what a working out of the To fix list brings. `seenBy`: the iPhone that asked for it
+   * (a pull, an action, the app reading a list too old), which sees what's new and isn't notified of
+   * it. Never fails: offline, nothing is sent, and the next working out tells it.
+   */
+  readonly after: (reading: {
+    readonly list: FixList
+    /** The fixes the user hid, from their documents. */
+    readonly hidden: ReadonlyArray<string>
+    readonly seenBy?: DeviceId | undefined
+  }) => Effect.Effect<void>
 }>()("quai/FixNotices") {
-  static readonly make = Effect.gen(function*() {
-    const fixes = yield* Fixes
-    const devices = yield* Devices
-    const documents = yield* HomeDocuments
-    const journal = yield* Journal
-    const apns = yield* Apns
-    const lock = yield* Semaphore.make(1)
+  static readonly layer = Layer.effect(
+    FixNotices,
+    Effect.gen(function*() {
+      const devices = yield* Devices
+      const documents = yield* HomeDocuments
+      const journal = yield* Journal
+      const apns = yield* Apns
+      const lock = yield* Semaphore.make(1)
 
-    const stored = Effect.map(
-      Effect.mapError(documents.get(noticesKey), toOffline),
-      (doc) => Option.getOrUndefined(Option.flatMap(doc, decodeNotices))
-    )
-    const hiddenIds = Effect.map(
-      Effect.mapError(documents.list(hiddenPrefix), toOffline),
-      (docs) => docs.flatMap((doc) => Option.toArray(Option.fromNullishOr(hiddenIdOf(doc.key))))
-    )
+      const stored = Effect.map(
+        Effect.mapError(documents.get(noticesKey), toOffline),
+        (doc) => Option.getOrUndefined(Option.flatMap(doc, decodeNotices))
+      )
 
-    const notify = (notice: FixNotice, now: number) =>
-      Effect.gen(function*() {
-        const recipients = yield* devices.fixRecipients(notice.fix.kind)
-        yield* journal.log(noticeNote(notice, now))
-        yield* sendPlain({ apns, devices, journal }, recipients, noticePlain(notice, now))
-      })
+      const notify = (notice: FixNotice, now: number, seenBy: DeviceId | undefined) =>
+        Effect.gen(function*() {
+          const recipients = yield* devices.fixRecipients(notice.fix.kind)
+          yield* journal.log(noticeNote(notice, now))
+          yield* sendPlain(
+            { apns, devices, journal },
+            recipients.filter((recipient) => recipient.deviceId !== seenBy),
+            noticePlain(notice, now)
+          )
+        })
 
-    const check = Semaphore.withPermits(lock, 1)(Effect.gen(function*() {
-      const now = yield* Clock.currentTimeMillis
-      // A kind the home doesn't watch is off the list: watched again, it starts from what is there.
-      const { watched } = yield* fixes.settings
-      const wanted = (yield* devices.fixesWanted).filter((kind) => watched.includes(kind))
-      const before = yield* stored
-      if (wanted.length === 0) {
-        // Remembered as wanting nothing: a kind wanted or watched again starts from what is there.
-        if (before !== undefined && before.kinds.length > 0) {
-          yield* Effect.mapError(documents.put(noticesKey, { ...before, kinds: [] }), toOffline)
-        }
-        return
-      }
-      if (before !== undefined && now - before.checkedAt < checkEveryMs) return
-      const hidden = yield* hiddenIds
-      const list = yield* fixes.list
-      const { next, notices } = noticesOf(before, { list, hidden, wanted, now })
-      yield* Effect.mapError(documents.put(noticesKey, next), toOffline)
-      yield* Effect.forEach(notices, (notice) => notify(notice, now), { discard: true })
-    })).pipe(
-      Effect.catchTag("HomeOffline", (error) => Effect.logDebug(`fixes not checked: ${error.message}`))
-    )
+      const after = ({ hidden, list, seenBy }: {
+        readonly list: FixList
+        readonly hidden: ReadonlyArray<string>
+        readonly seenBy?: DeviceId | undefined
+      }) =>
+        Semaphore.withPermits(lock, 1)(Effect.gen(function*() {
+          const now = yield* Clock.currentTimeMillis
+          // A kind the home doesn't watch is off the list: watched again, it starts from what is there.
+          const { watched } = yield* readFixSettings(documents)
+          const wanted = (yield* devices.fixesWanted).filter((kind) => watched.includes(kind))
+          const before = yield* stored
+          const { next, notices } = noticesOf(before, { list, hidden, wanted, now })
+          // Written when it changes: a list that stays as it is costs nothing every minute.
+          if (before === undefined || !sameNotices(before, next)) {
+            yield* Effect.mapError(documents.put(noticesKey, next), toOffline)
+          }
+          yield* Effect.forEach(notices, (notice) => notify(notice, now, seenBy), { discard: true })
+        })).pipe(
+          Effect.catchTag("HomeOffline", (error) => Effect.logDebug(`fixes not notified: ${error.message}`))
+        )
 
-    return { check }
-  })
-
-  /** Without its own loop: tests call `check` themselves. */
-  static readonly layerWithoutLoop = Layer.effect(FixNotices, FixNotices.make)
-
-  /** Checked every minute; `check` works the list out every `checkEveryMs`. */
-  static readonly layer = Layer.effectDiscard(
-    Effect.flatMap(Effect.service(FixNotices), (notices) =>
-      notices.check.pipe(
-        Effect.catchCause((cause) => Effect.logError("fixes not checked", cause)),
-        Effect.repeat(Schedule.spaced("1 minute")),
-        Effect.forkScoped
-      ))
-  ).pipe(Layer.provideMerge(FixNotices.layerWithoutLoop))
+      return { after }
+    })
+  )
 }

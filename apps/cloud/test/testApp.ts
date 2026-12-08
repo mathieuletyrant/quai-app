@@ -65,7 +65,7 @@ export const testAppWith = <E>(
     TrackersHandlers
   ).pipe(
     Layer.provideMerge(
-      Layer.mergeAll(DeviceAuthLive, HomeRequiredLive, FixNotices.layerWithoutLoop, RatioReadings.layerWithoutLoop)
+      Layer.mergeAll(DeviceAuthLive, HomeRequiredLive, RatioReadings.layerWithoutLoop)
     ),
     Layer.provideMerge(
       Layer.mergeAll(
@@ -73,13 +73,15 @@ export const testAppWith = <E>(
         Library.layer,
         Storage.layer,
         FreeUpSpace.layerWithoutLoop,
-        Fixes.layer,
         Requests.layer.pipe(Layer.provide(Seerr.layer)),
         Upcoming.layer,
         AlertActions.layer,
         Services.layer
       )
     ),
+    // Without its loop: a test works the list out by reading it, or with `check`.
+    Layer.provideMerge(Fixes.layerWithoutLoop),
+    Layer.provideMerge(FixNotices.layer),
     // Actions have their own tests (flows/actions.test.ts); the routes here don't need Jellyfin.
     Layer.provideMerge(Layer.succeed(ActionRunner, { run: () => Effect.fail(new HttpApiError.NotFound()) })),
     Layer.provideMerge(cloud(IntegrationsLive, link)),

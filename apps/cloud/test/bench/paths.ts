@@ -20,7 +20,14 @@ import { rangeReleases } from "@quai/domain/releases/ReleaseDays.ts"
 import { plannedDeletionItems, releaseItems, seedItems } from "@quai/domain/upcoming/Rows.ts"
 import { spaceBack } from "@quai/domain/upcoming/SpaceBack.ts"
 import { spaceInputs, type SpaceReads } from "@quai/domain/upcoming/SpaceInputs.ts"
-import { type Gathered, plansOf, reachOf, type StackReads, upcomingOf } from "@quai/domain/upcoming/Upcoming.ts"
+import {
+  type Gathered,
+  plansOf,
+  reachOf,
+  type StackReads,
+  type ToFix,
+  upcomingOf
+} from "@quai/domain/upcoming/Upcoming.ts"
 import { Option } from "effect"
 import { type BigHome, bigHome, recordedAt, recordedDay, recordedZone } from "../bigHome.ts"
 
@@ -79,12 +86,20 @@ export const gatheredOf = (home: BigHome): Gathered => {
       values: { episodes: Option.some(home.sonarrCalendar), movies: Option.some(home.radarrCalendar) },
       unavailable: []
     },
-    candidates: Option.some({ items: home.candidates }),
-    deletionTask: undefined,
-    removals: Option.some(removalsOf(home)),
     cleaner: Option.some(home.downloadCleaner),
     job: Option.some({ nextRunTime: new Date(nextRunAt).toISOString() }),
     finished: Option.some(home.torrents)
+  }
+  const planned = plannedDeletions(home.candidates, undefined)
+  // The To fix list's working out: its planned deletions with their posters, its stuck removals.
+  const toFix: ToFix = {
+    detected: [
+      ...plannedDeletionFixes(planned, { movies: home.movies, series: home.series }),
+      ...removalsOf(home)
+    ],
+    planned,
+    unavailable: [],
+    since: []
   }
   const hardlinks = Option.some({ copyUsingHardlinks: true })
   return {
@@ -93,7 +108,8 @@ export const gatheredOf = (home: BigHome): Gathered => {
     today: recordedDay,
     now,
     stack,
-    plans: plansOf(stack, now),
+    toFix,
+    plans: plansOf(toFix, stack, now),
     library: {
       movies: Option.some(home.movies),
       series: Option.some(home.series),

@@ -43,7 +43,6 @@ export const HomeServices = Layer.mergeAll(
   ActionRunner.layer,
   Requests.layer,
   AlertActions.layer,
-  FixNotices.layer,
   RatioReadings.layer
 )
   .pipe(
@@ -54,12 +53,13 @@ export const HomeServices = Layer.mergeAll(
         Library.layer,
         Storage.layer,
         FreeUpSpace.layer,
-        Fixes.layer,
         Upcoming.layer,
         Services.layer
       )
     ),
-    Layer.provideMerge(Layer.mergeAll(Notifier.layer, Alerts.layer, Gone.layer)),
+    // Upcoming's planned deletions and stuck removals are the To fix list's.
+    Layer.provideMerge(Fixes.layer),
+    Layer.provideMerge(Layer.mergeAll(Notifier.layer, Alerts.layer, Gone.layer, FixNotices.layer)),
     Layer.provideMerge(Layer.mergeAll(Activities.layer, Channels.layer)),
     Layer.provideMerge(IntegrationsLive),
     Layer.provideMerge(Layer.mergeAll(DiskReadings.layer, ShownSpaceBack.layer)),

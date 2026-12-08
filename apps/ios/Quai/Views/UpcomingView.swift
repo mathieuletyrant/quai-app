@@ -262,7 +262,7 @@ struct UpcomingView: View {
             }
         }
         .refreshable {
-            await connection.loadUpcoming()
+            await connection.loadUpcoming(now: true)
             if connection.library == nil { await connection.loadLibrary() }
         }
         .task {
@@ -294,9 +294,15 @@ struct UpcomingView: View {
     private var notes: [String] {
         guard let upcoming = connection.upcoming else { return [] }
         var notes: [String] = []
-        let silent = upcoming.unavailable.filter { $0 != .qbittorrent }.map(\.name)
-        if !silent.isEmpty {
-            notes.append("\(silent.joined(separator: " and ")) didn't answer: \(silent.count == 1 ? "its" : "their") plans are missing. Pull to try again.")
+        let since = upcoming.unavailableSince ?? []
+        for service in upcoming.unavailable where service != .qbittorrent {
+            // Reclaimerr's and Cleanuparr's plans are the To fix list's: kept as they were while silent.
+            if let at = since.first(where: { $0.service.rawValue == service.rawValue })?.since {
+                let time = Date(timeIntervalSince1970: at).formatted(date: .omitted, time: .shortened)
+                notes.append("\(service.name) didn't answer since \(time): its plans are as they were then. Pull to try again.")
+            } else {
+                notes.append("\(service.name) didn't answer: its plans are missing. Pull to try again.")
+            }
         }
         if upcoming.unavailable.contains(.qbittorrent) {
             notes.append("qBittorrent didn't answer: some of the space back is unknown.")

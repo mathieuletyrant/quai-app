@@ -3,12 +3,16 @@ import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { Fixes } from "../fixes/Fixes.ts"
 
-/** The To fix list for the app: `/api/fixes`, behind the iPhone's token. */
+/**
+ * The To fix list for the app: `/api/fixes`, behind the iPhone's token. The list as Quai Home last
+ * worked it out, or worked out now on a pull (`read=now`): the iPhone that pulled isn't notified of
+ * what it sees.
+ */
 export const FixesHandlers = HttpApiBuilder.group(QuaiApi, "fixes", (handlers) =>
   Effect.gen(function*() {
     const fixes = yield* Fixes
     return handlers
-      .handle("list", () => fixes.list)
+      .handle("list", ({ query }) => fixes.list({ pull: query.read === "now", since: query.unavailable === "since" }))
       .handle("settings", () => fixes.settings)
       .handle("saveSettings", ({ payload }) => fixes.saveSettings(payload))
       .handle("remove", ({ params, payload }) => fixes.remove(params.id, payload.blocklist))

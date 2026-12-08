@@ -169,8 +169,8 @@ struct FixesView: View {
             if let error = connection.fixesError {
                 MessageTile(title: "Can't load the list", message: error, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
             }
-            if let unavailable = connection.fixes?.unavailable, !unavailable.isEmpty {
-                Text(unavailableNote(unavailable))
+            if let fixes = connection.fixes, !fixes.unavailable.isEmpty {
+                Text(unavailableNote(fixes.unavailable, since: fixes.unavailableSince ?? []))
                     .font(QuaiFont.caption)
                     .foregroundStyle(Palette.secondaryText)
                     .padding(.horizontal, 4)
@@ -189,7 +189,7 @@ struct FixesView: View {
                 FixCard(fix: fix, busy: working == fix.id) { action in perform(action, on: fix) }
             }
         }
-        .refreshable { await connection.loadFixes() }
+        .refreshable { await connection.loadFixes(now: true) }
         .task { await connection.loadFixes() }
         .sheet(item: $sheet) { sheet in
             switch sheet {
@@ -251,9 +251,16 @@ struct FixesView: View {
         }
     }
 
-    private func unavailableNote(_ services: [Components.Schemas.FixService]) -> String {
-        let names = services.map(\.name)
-        return "\(names.joined(separator: " and ")) didn't answer: \(services.count == 1 ? "its" : "their") problems are missing. Pull to try again."
+    /// A silent service keeps the problems it had: the note says since when it is silent.
+    private func unavailableNote(_ services: [Components.Schemas.FixService], since: [Components.Schemas.UnavailableSince]) -> String {
+        services.map { service in
+            guard let at = since.first(where: { $0.service == service })?.since else {
+                return "\(service.name) didn't answer: its problems may be missing. Pull to try again."
+            }
+            let time = Date(timeIntervalSince1970: at).formatted(date: .omitted, time: .shortened)
+            return "\(service.name) didn't answer since \(time): its problems are as they were then. Pull to try again."
+        }
+        .joined(separator: "\n")
     }
 }
 

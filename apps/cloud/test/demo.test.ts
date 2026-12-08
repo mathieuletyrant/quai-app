@@ -104,9 +104,9 @@ describe("the demo home", () => {
       )
       const library = yield* api.library.library()
       expect([library.items.length > 0, library.unavailable]).toEqual([true, []])
-      const upcoming = yield* api.upcoming.list()
+      const upcoming = yield* api.upcoming.list({ query: {} })
       expect(upcoming.unavailable).toEqual([])
-      const fixes = yield* api.fixes.list()
+      const fixes = yield* api.fixes.list({ query: {} })
       expect([fixes.items.length > 0, fixes.unavailable]).toEqual([true, []])
       // The screenshot's Not monitored card.
       expect(
