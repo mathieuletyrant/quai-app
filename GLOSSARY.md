@@ -203,6 +203,12 @@ _Avoid_: badges, notifications
 **Jellyfin device** (`JellyfinDevice`). A TV, a player, a browser Jellyfin plays on, by the name
 Jellyfin gives it. A playback flow's filter lists the ones it follows. Never an iPhone of Quai's.
 
+**Appearance** (`Appearance`). How the app is drawn on an iPhone: *Automatic* (as the iPhone is,
+Settings → Display & Brightness), *Light* or *Dark*. Chosen in Settings → On this iPhone, kept on
+the iPhone alone: its home never sees it, so it isn't one of its iPhone preferences. The icon and the
+Live Activity follow the iPhone whatever the app is set to.
+_Avoid_: theme, mode, design
+
 **Requester** (`seerrUserId`). The Seerr user an iPhone requests titles as; Seerr's admin (the
 owner of Quai Home's key) when it chose none.
 
