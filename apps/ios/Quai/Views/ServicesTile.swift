@@ -56,19 +56,13 @@ struct ServicesTile: View {
         SquareTile {
             TileLabel(title: "Services", systemImage: "server.rack", color: color)
             Spacer(minLength: 8)
-            HStack(alignment: .firstTextBaseline, spacing: 1) {
-                Text("\(overview.items.count - overview.notAnswering.count)")
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
-                    .foregroundStyle(color)
-                Text("/\(overview.items.count)")
-                    .font(.system(size: 20, weight: .bold, design: .rounded))
-                    .foregroundStyle(Palette.tertiaryText)
-            }
-            .monospacedDigit()
-            Text(overview.notAnswering.first.map { "\($0.name) down" } ?? "answer")
-                .font(QuaiFont.subheadline.weight(overview.notAnswering.isEmpty ? .regular : .semibold))
-                .foregroundStyle(overview.notAnswering.isEmpty ? Palette.secondaryText : Palette.alert)
-                .lineLimit(1)
+            TileFigure(
+                count: overview.items.count - overview.notAnswering.count,
+                total: overview.items.count,
+                color: color,
+                caption: overview.notAnswering.first.map { "\($0.name) down" } ?? "answer",
+                alert: !overview.notAnswering.isEmpty
+            )
             HStack(spacing: 5) {
                 ForEach(overview.items) { item in
                     Circle().fill(item.answers ? Palette.ok : Palette.alert).frame(width: 8, height: 8)

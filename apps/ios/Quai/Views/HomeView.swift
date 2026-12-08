@@ -503,9 +503,8 @@ private struct WantedTile: View {
                     .foregroundStyle(color)
             } else {
                 Text("\(count)")
-                    .font(.system(size: 52, weight: .bold, design: .rounded))
+                    .font(QuaiFont.figure)
                     .monospacedDigit()
-                    .tracking(-1)
                     .foregroundStyle(color)
             }
             Text(LibraryHighlights.wantedCaption(count))

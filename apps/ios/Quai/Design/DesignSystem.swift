@@ -12,6 +12,10 @@ enum QuaiFont {
     static let bodyEmphasized = Font.system(size: 16, weight: .semibold)
     static let subheadline = Font.system(size: 15)
     static let caption = Font.system(size: 13)
+    /// A small tile's count: large and rounded, in the color of what the tile is about.
+    static let figure = Font.system(size: 44, weight: .bold, design: .rounded)
+    /// What a small tile's count is out of ("/8"), after it.
+    static let figureTotal = Font.system(size: 22, weight: .semibold, design: .rounded)
     /// A service's name over a title, in small capitals.
     static let tag = Font.system(size: 11, weight: .bold)
 }
@@ -320,6 +324,38 @@ struct Card<Content: View>: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+    }
+}
+
+/// A small tile's count, large, with what it's out of after it when it is a share ("8/8"), and
+/// what it counts under it: the number in the tile's color, everything else in the captions' grey,
+/// as on every other small tile.
+struct TileFigure: View {
+    let count: Int
+    var total: Int?
+    let color: Color
+    let caption: String
+    /// The caption says something is wrong: in the alert red, semibold.
+    var alert = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 1) {
+                Text("\(count)")
+                    .font(QuaiFont.figure)
+                    .foregroundStyle(color)
+                if let total {
+                    Text("/\(total)")
+                        .font(QuaiFont.figureTotal)
+                        .foregroundStyle(Palette.secondaryText)
+                }
+            }
+            .monospacedDigit()
+            Text(caption)
+                .font(alert ? QuaiFont.caption.weight(.semibold) : QuaiFont.caption)
+                .foregroundStyle(alert ? Palette.alert : Palette.secondaryText)
+                .lineLimit(1)
+        }
     }
 }
 

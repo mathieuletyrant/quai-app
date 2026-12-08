@@ -379,25 +379,6 @@ struct UpcomingRow: View {
     }
 }
 
-/// One side of the small Upcoming tile: how many, large, and what they do.
-private struct WeekCount: View {
-    let count: Int
-    let label: String
-    let color: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("\(count)")
-                .font(.system(size: 40, weight: .bold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(count == 0 ? Palette.tertiaryText : color)
-            Text(label)
-                .font(QuaiFont.subheadline)
-                .foregroundStyle(Palette.secondaryText)
-        }
-    }
-}
-
 /// The Home's Upcoming tile: large, the three soonest rows, whatever their day, and what goes this
 /// week; small, how many come and how many go this week. Hidden when nothing is planned.
 struct UpcomingTile: View {
@@ -426,8 +407,8 @@ struct UpcomingTile: View {
             }
             Spacer(minLength: 8)
             HStack(alignment: .top, spacing: 20) {
-                WeekCount(count: week.coming, label: "coming", color: Palette.releases)
-                WeekCount(count: week.going, label: "going", color: Palette.toFix)
+                TileFigure(count: week.coming, color: week.coming == 0 ? Palette.tertiaryText : Palette.releases, caption: "coming")
+                TileFigure(count: week.going, color: week.going == 0 ? Palette.tertiaryText : Palette.toFix, caption: "going")
             }
         }
         .accessibilityElement(children: .combine)
