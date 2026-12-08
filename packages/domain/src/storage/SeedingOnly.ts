@@ -154,7 +154,8 @@ const itemOf = (torrents: Torrents): SeedingOnlyTitle => ({
       name: torrent.name,
       ...(torrent.category === undefined || torrent.category === "" ? {} : { category: torrent.category }),
       ratio: torrent.ratio,
-      ...(tracker === undefined ? {} : { tracker })
+      ...(tracker === undefined ? {} : { tracker }),
+      seedingSeconds: torrent.seeding_time
     }
   })
 })

@@ -248,6 +248,8 @@ struct StorageTile: View {
     /// The Low disk space alert is going on.
     var isLow = false
     var small = false
+    /// Large, its own tile; unframed, the top of one that holds Free up space's line under it.
+    var framed = true
 
     private var color: Color { isLow ? Palette.toFix : Palette.storage }
 
@@ -278,29 +280,42 @@ struct StorageTile: View {
         .accessibilityHint("Opens Storage: the disks over time")
     }
 
-    private var largeBody: some View {
-        Tile {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: "internaldrive.fill")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(color)
-                Text(reading.free)
-                    .font(.system(size: 15, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(isLow ? Palette.toFix : Palette.primaryText)
-                Text(reading.ofTotal)
-                    .font(QuaiFont.caption)
-                    .foregroundStyle(Palette.secondaryText)
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Palette.tertiaryText)
-            }
-            ProgressBar(value: reading.usedShare, color: color)
-                .accessibilityHidden(true)
+    @ViewBuilder private var largeBody: some View {
+        if framed {
+            Tile { largeContent }
+                .contentShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
+                .accessibilityElement(children: .combine)
+                .accessibilityHint("Opens Storage: the disks over time")
+        } else {
+            VStack(alignment: .leading, spacing: 10) { largeContent }
+                .padding(.horizontal, 16)
+                .padding(.top, 16)
+                .padding(.bottom, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .combine)
+                .accessibilityHint("Opens Storage: the disks over time")
         }
-        .contentShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens Storage: the disks over time")
+    }
+
+    @ViewBuilder private var largeContent: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "internaldrive.fill")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(color)
+            Text(reading.free)
+                .font(.system(size: 15, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(isLow ? Palette.toFix : Palette.primaryText)
+            Text(reading.ofTotal)
+                .font(QuaiFont.caption)
+                .foregroundStyle(Palette.secondaryText)
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Palette.tertiaryText)
+        }
+        ProgressBar(value: reading.usedShare, color: color)
+            .accessibilityHidden(true)
     }
 }

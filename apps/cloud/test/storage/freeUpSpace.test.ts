@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi } from "@quai/api"
+import { DeviceAuth, QuaiApi, type SeedingOnly } from "@quai/api"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
 import { FreeUpSpace } from "@quai/domain/storage/FreeUpSpace.ts"
@@ -333,6 +333,32 @@ describe("the list worked out every 15 minutes", () => {
       expect((yield* api.seedingOnly({ query: { with: "posters", checked: "at" } })).checkedAt).toBe(now)
       const pulled = yield* api.seedingOnly({ query: { with: "posters", read: "now", checked: "at" } })
       expect(pulled.checkedAt).toBe(now + 4 * 60_000)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("each torrent's seed time, for an app that asks: a cross-seed added later has seeded less", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ answer: recordedHome(routes) })
+      yield* (yield* FreeUpSpace).check
+      const seedTimes = (list: typeof SeedingOnly.Type) =>
+        list.items.map((item) => [item.title, item.torrents.map((torrent) => torrent.seedingSeconds)])
+      const expected = [
+        ["Andor · Season 1", [3_400_000, 3_400_000]],
+        ["About Time (2013)", [259_200, 3_400_000]],
+        ["Up (2009)", [3_400_000, 3_400_000]]
+      ]
+      expect(seedTimes(yield* api.seedingOnly({ query: { with: "posters", seed: "time" } }))).toEqual(expected)
+      expect(seedTimes(yield* api.seedingOnly({ query: { read: "now", seed: "time" } }))).toEqual(expected)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("no seed time unless asked: an older app can't read it", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ answer: recordedHome(routes) })
+      yield* (yield* FreeUpSpace).check
+      for (const query of [{ with: "posters" }, { read: "now" }] as const) {
+        const torrents = (yield* api.seedingOnly({ query })).items.flatMap((item) => item.torrents)
+        expect(torrents.length).toBeGreaterThan(0)
+        expect(torrents.some((torrent) => "seedingSeconds" in torrent)).toBe(false)
+      }
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("no time of the check unless asked: an older app can't read it", () =>
