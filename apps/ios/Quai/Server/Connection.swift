@@ -384,22 +384,23 @@ final class Connection {
     // MARK: Tabs
 
     /// Reads again what a tab shows, each time it opens and each time the app comes back to the
-    /// front on it: a status changed elsewhere shows without pulling. The reads run together.
-    func reload(_ tab: AppTab) async {
+    /// front on it: a status changed elsewhere shows without pulling. The reads run together;
+    /// `now` (a pull) has the worked-out lists worked out again.
+    func reload(_ tab: AppTab, now: Bool = false) async {
         guard session != nil else { return }
         await withDiscardingTaskGroup { group in
             for read in tab.reads {
-                group.addTask { await self.load(read) }
+                group.addTask { await self.load(read, now: now) }
             }
         }
     }
 
-    private func load(_ read: TabRead) async {
+    private func load(_ read: TabRead, now: Bool) async {
         switch read {
-        case .fixes: await loadFixes()
+        case .fixes: await loadFixes(now: now)
         case .homeTiles: await loadPreferences()
         case .requests: await loadRequests()
-        case .upcoming: await loadUpcoming()
+        case .upcoming: await loadUpcoming(now: now)
         case .library: await loadLibrary()
         case .journal: await loadJournal()
         case .services: await loadServices()
@@ -425,8 +426,12 @@ final class Connection {
 
     // MARK: To fix
 
-    func loadFixes() async {
-        await read(\.fixes, failure: \.fixesError) { try await $0.listFixes().ok.body.json }
+    /// The To fix list, as Quai Home last worked it out (every minute, and after each action);
+    /// `now` (a pull) has it worked out again, every service read anew.
+    func loadFixes(now: Bool = false) async {
+        await read(\.fixes, failure: \.fixesError) {
+            try await $0.listFixes(query: .init(read: now ? .now : nil, unavailable: .since)).ok.body.json
+        }
     }
 
     /// Reads the kinds the home watches again, kept in `fixSettings`; a save made meanwhile wins.
@@ -518,8 +523,11 @@ final class Connection {
 
     // MARK: Upcoming
 
-    func loadUpcoming() async {
-        await read(\.upcoming, failure: \.upcomingError) { try await $0.getUpcoming().ok.body.json }
+    /// What comes and goes; what goes is the To fix list's. `now` (a pull) reads every service again.
+    func loadUpcoming(now: Bool = false) async {
+        await read(\.upcoming, failure: \.upcomingError) {
+            try await $0.getUpcoming(query: .init(read: now ? .now : nil, unavailable: .since)).ok.body.json
+        }
     }
 
     // MARK: Storage
@@ -725,7 +733,12 @@ final class Connection {
     /// Drops the fixed problem at once, then reads the list again.
     private func didFix(_ fix: Components.Schemas.Fix) async {
         if let current = fixes {
-            fixes = .init(items: current.items.filter { $0.id != fix.id }, hidden: current.hidden, unavailable: current.unavailable)
+            fixes = .init(
+                items: current.items.filter { $0.id != fix.id },
+                hidden: current.hidden,
+                unavailable: current.unavailable,
+                unavailableSince: current.unavailableSince
+            )
         }
         await loadFixes()
     }

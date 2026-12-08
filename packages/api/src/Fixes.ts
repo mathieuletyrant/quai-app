@@ -7,9 +7,10 @@ import { TrackerId } from "./Trackers.ts"
 
 /**
  * The To fix list: problems found by fixed rules (no AI) in what Quai Home reads, each with its own
- * one-tap fix (its kinds: `FixKind`, Activity.ts). Worked out when asked, and every few minutes
- * while an iPhone wants a kind notified; of the problems, only which were notified is kept, and what
- * the user chose to hide (ignored for now, let go) is kept at home.
+ * one-tap fix (its kinds: `FixKind`, Activity.ts). A worked-out list: Quai Home works it out every
+ * minute, after an action and on a pull, and the app and the notifications read that one list. Of
+ * the problems, only which were notified is kept at home, with what the user chose to hide (ignored
+ * for now, let go).
  */
 
 export const FixService = Service.pick(["radarr", "sonarr", "reclaimerr", "cleanuparr", "prowlarr"]).annotate({
@@ -149,12 +150,24 @@ export const Fix = Schema.Struct({
 }).annotate({ identifier: "Fix" })
 export type Fix = typeof Fix.Type
 
+/** A service that didn't answer, and since when (epoch seconds): what it gave last is still listed. */
+export const UnavailableSince = Schema.Struct({
+  service: FixService,
+  since: Schema.Finite
+}).annotate({ identifier: "UnavailableSince" })
+export type UnavailableSince = typeof UnavailableSince.Type
+
 export const Fixes = Schema.Struct({
   items: Schema.Array(Fix),
   /** How many fixes are hidden for now (ignored for now, or let go). */
   hidden: Schema.Int,
-  /** Services Quai Home reaches that couldn't be read this time: their problems are missing. */
-  unavailable: Schema.Array(FixService)
+  /**
+   * Services Quai Home reaches that didn't answer the last working out: their problems are those
+   * they gave last, if any.
+   */
+  unavailable: Schema.Array(FixService),
+  /** Since when each of `unavailable` hasn't answered, in its order. Sent when asked (`unavailable=since`). */
+  unavailableSince: Schema.optionalKey(Schema.Array(UnavailableSince))
 }).annotate({ identifier: "Fixes" })
 export type Fixes = typeof Fixes.Type
 
@@ -295,10 +308,22 @@ export class FixFailed extends Schema.TaggedError<FixFailed>()("FixFailed", {
 
 const id = { id: Schema.String }
 
+/**
+ * How a worked-out list is asked for. `read=now`: worked out now, every service read again, as on
+ * a pull; otherwise the list Quai Home last worked out. `unavailable=since`: with since when each
+ * service that didn't answer hasn't (`unavailableSince`); an app from before it can't read the
+ * field: without this, it isn't sent.
+ */
+export const WorkedOutQuery = {
+  read: Schema.optionalKey(Schema.Literal("now")),
+  unavailable: Schema.optionalKey(Schema.Literal("since"))
+}
+
 /** The To fix list, for the app. */
 export class FixesGroup extends HttpApiGroup.make("fixes")
   .add(
-    HttpApiEndpoint.get("list", "/fixes", { success: Fixes }).annotate(OpenApi.Identifier, "listFixes"),
+    HttpApiEndpoint.get("list", "/fixes", { query: WorkedOutQuery, success: Fixes })
+      .annotate(OpenApi.Identifier, "listFixes"),
     HttpApiEndpoint.get("settings", "/fixes/settings", { success: FixSettings })
       .annotate(OpenApi.Identifier, "getFixSettings"),
     // For every iPhone: a kind turned off leaves the list, and notifies no one.

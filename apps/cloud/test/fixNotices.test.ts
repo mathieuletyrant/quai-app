@@ -1,8 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { defaultNotifiedFixKinds, type DeviceId, type Fix, type Fixes as FixList, type FixKind } from "@quai/api"
-import { Fixes, letGoKey } from "@quai/domain/fixes/Fixes.ts"
 import {
-  checkEveryMs,
   FixNotices,
   noticePlain,
   type Notices,
@@ -10,13 +8,13 @@ import {
   noticesOf as noticesOfReading,
   noticeText
 } from "@quai/domain/fixes/FixNotices.ts"
+import { fixSettingsKey } from "@quai/domain/fixes/settings.ts"
 import { Devices, notifiedFixKinds } from "@quai/domain/home/Devices.ts"
 import { HomeDocuments } from "@quai/domain/home/HomeLink.ts"
 import { IntegrationsLive } from "@quai/domain/integrations/All.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Apns, type ApnsRequest } from "@quai/domain/push/Apns.ts"
 import { Effect, Layer, Option } from "effect"
-import { TestClock } from "effect/testing"
 import { cloud, makeFakeHome } from "./fakeHome.ts"
 import { memoryApns } from "./push/fakeApns.ts"
 
@@ -163,20 +161,7 @@ describe("which fixes are notified", () => {
 
 describe("the fixes notified, on a home", () => {
   const sent: Array<ApnsRequest> = []
-  let current: FixList = listOf([])
-  let reads = 0
-  let watched: ReadonlyArray<FixKind> = all
-  const layer = FixNotices.layerWithoutLoop.pipe(
-    Layer.provideMerge(Layer.succeed(
-      Fixes,
-      {
-        settings: Effect.sync(() => ({ watched })),
-        list: Effect.sync(() => {
-          reads++
-          return current
-        })
-      } as unknown as Fixes["Service"]
-    )),
+  const layer = FixNotices.layer.pipe(
     Layer.provideMerge(cloud(IntegrationsLive)),
     Layer.provideMerge(Layer.succeed(Apns, memoryApns(sent)))
   )
@@ -193,45 +178,43 @@ describe("the fixes notified, on a home", () => {
       return id
     })
 
-  it.effect("each new fix once, to the iPhones that want its kind; every 10 minutes; not again after a restart", () =>
+  /** A working out of the list, as `Fixes` tells it: nothing hidden unless said. */
+  const workedOut = (items: ReadonlyArray<Fix>, options: { hidden?: ReadonlyArray<string>; seenBy?: DeviceId } = {}) =>
+    Effect.gen(function*() {
+      const notices = yield* FixNotices
+      yield* notices.after({ list: listOf(items), hidden: options.hidden ?? [], seenBy: options.seenBy })
+    })
+
+  const titles = () =>
+    sent.map((request) => [request.deviceToken, (request.body as any).aps.alert.title, (request.body as any).open])
+
+  const watch = (watched: ReadonlyArray<FixKind>) =>
+    Effect.gen(function*() {
+      yield* (yield* HomeDocuments).put(fixSettingsKey, { watched })
+    })
+
+  it.effect("each new fix once, to the iPhones that want its kind; not again after a restart", () =>
     Effect.gen(function*() {
       sent.length = 0
-      reads = 0
-      watched = all
-      current = listOf([fix("a", "importBlocked")])
       const home = yield* makeFakeHome({ services: ["radarr", "reclaimerr"] })
       yield* home.connect
-      const notices = yield* FixNotices
-      // No iPhone to tell: the list isn't worked out.
-      yield* notices.check
-      expect(reads).toBe(0)
-
       yield* pairIphone("Mathieu", "tok-mathieu")
       yield* pairIphone("Julie", "tok-julie", ["noSource"])
-      yield* notices.check
-      expect(reads).toBe(1)
+      // The first working out only learns what is there.
+      yield* workedOut([fix("a", "importBlocked")])
       expect(sent).toEqual([])
 
-      current = listOf([fix("a", "importBlocked"), fix("b", "importBlocked"), fix("n", "noSource")])
-      // Within 10 minutes: not worked out again.
-      yield* TestClock.adjust("5 minutes")
-      yield* notices.check
-      expect(reads).toBe(1)
-      yield* TestClock.adjust(checkEveryMs)
-      yield* notices.check
-      expect(
-        sent.map((request) => [request.deviceToken, (request.body as any).aps.alert.title, (request.body as any).open])
-      )
-        .toEqual([
-          ["tok-mathieu", "Import blocked · b", "fixes"],
-          ["tok-julie", "No source · n", "fixes"]
-        ])
+      yield* workedOut([fix("a", "importBlocked"), fix("b", "importBlocked"), fix("n", "noSource")])
+      expect(titles()).toEqual([
+        ["tok-mathieu", "Import blocked · b", "fixes"],
+        ["tok-julie", "No source · n", "fixes"]
+      ])
       expect((sent[0]?.body as any).aps["thread-id"]).toBe("fix.importBlocked")
       const journal = yield* Journal
       expect(
-        (yield* journal.history({ limit: 10 })).entries.filter((entry) => entry.kind === "fix.found").map((
-          entry
-        ) => entry.text)
+        (yield* journal.history({ limit: 10 })).entries.filter((entry) => entry.kind === "fix.found").map((entry) =>
+          entry.text
+        )
       ).toEqual(["To fix · No source · n", "To fix · Import blocked · b"])
 
       // Kept at home: the same list after a restart notifies nothing.
@@ -241,89 +224,94 @@ describe("the fixes notified, on a home", () => {
         "b",
         "n"
       ])
-      yield* TestClock.adjust(checkEveryMs)
-      yield* notices.check
+      yield* workedOut([fix("a", "importBlocked"), fix("b", "importBlocked"), fix("n", "noSource")])
       expect(sent).toHaveLength(2)
+    }).pipe(Effect.provide(layer)))
+
+  it.effect("the iPhone that asked for the working out sees what's new: the others are notified, not it", () =>
+    Effect.gen(function*() {
+      sent.length = 0
+      const home = yield* makeFakeHome({ services: ["reclaimerr"] })
+      yield* home.connect
+      const mathieu = yield* pairIphone("Mathieu", "tok-mathieu")
+      yield* pairIphone("Julie", "tok-julie")
+      yield* workedOut([])
+      yield* workedOut([deletion("Up", 5 * day)], { seenBy: mathieu })
+      expect(titles()).toEqual([["tok-julie", "Up will be deleted in 5 days", "fixes"]])
+      // Known since: the next working out tells Mathieu nothing either.
+      yield* workedOut([deletion("Up", 5 * day)])
+      expect(sent).toHaveLength(1)
     }).pipe(Effect.provide(layer)))
 
   it.effect("a planned deletion reaches Apple with its buttons' category and the fix they act on", () =>
     Effect.gen(function*() {
       sent.length = 0
-      current = listOf([])
       const home = yield* makeFakeHome({ services: ["reclaimerr"] })
       yield* home.connect
-      const notices = yield* FixNotices
       yield* pairIphone("Mathieu", "tok-mathieu", ["plannedDeletion"])
-      yield* notices.check
-      current = listOf([deletion("Up", 5 * day)])
-      yield* TestClock.adjust(checkEveryMs)
-      yield* notices.check
+      yield* workedOut([])
+      yield* workedOut([deletion("Up", 5 * day)])
       const body = sent[0]?.body as any
       expect(body.aps.category).toBe("fix.plannedDeletion")
       expect(body.fix).toBe("Up")
       expect(body.open).toBe("fixes")
     }).pipe(Effect.provide(layer)))
 
-  it.effect("what the user hid stays known; nothing is read while no iPhone wants a kind", () =>
+  it.effect("what the user hid stays known: shown again, it says nothing", () =>
     Effect.gen(function*() {
       sent.length = 0
-      reads = 0
-      current = listOf([])
       const home = yield* makeFakeHome({ services: ["radarr"] })
       yield* home.connect
-      const notices = yield* FixNotices
-      const iphone = yield* pairIphone("Mathieu", "tok-mathieu", ["importBlocked"])
-      yield* notices.check
-      yield* (yield* HomeDocuments).put(letGoKey("h"), { at: 0 })
-      yield* TestClock.adjust(checkEveryMs)
-      yield* notices.check
-      // No longer hidden: it shows, and says nothing.
-      current = listOf([fix("h", "importBlocked")])
-      yield* TestClock.adjust(checkEveryMs)
-      yield* notices.check
+      yield* pairIphone("Mathieu", "tok-mathieu", ["importBlocked"])
+      yield* workedOut([])
+      yield* workedOut([], { hidden: ["h"] })
+      yield* workedOut([fix("h", "importBlocked")])
       expect(sent).toEqual([])
+    }).pipe(Effect.provide(layer)))
 
-      yield* (yield* Devices).setPreferences(iphone, { fixes: [] })
-      const before = reads
-      yield* TestClock.adjust(checkEveryMs)
-      yield* notices.check
-      expect(reads).toBe(before)
+  it.effect("no iPhone that wants a kind: nothing is sent, and a list that stays the same isn't written again", () =>
+    Effect.gen(function*() {
+      sent.length = 0
+      const home = yield* makeFakeHome({ services: ["radarr"] })
+      yield* home.connect
+      const iphone = yield* pairIphone("Mathieu", "tok-mathieu", [])
+      yield* workedOut([fix("a", "importBlocked")])
+      yield* workedOut([fix("a", "importBlocked"), fix("b", "importBlocked")])
+      expect(sent).toEqual([])
+      const documents = yield* HomeDocuments
+      yield* documents.delete(noticesKey).pipe(Effect.andThen(workedOut([fix("a", "importBlocked")])))
+      const written = home.documents.get(noticesKey)
+      yield* workedOut([fix("a", "importBlocked")])
+      expect(home.documents.get(noticesKey)).toBe(written)
+
+      // Wanted since: it starts from what is there, then hears what's new.
+      yield* (yield* Devices).setPreferences(iphone, { fixes: ["importBlocked"] })
+      yield* workedOut([fix("a", "importBlocked")])
+      yield* workedOut([fix("a", "importBlocked"), fix("c", "importBlocked")])
+      expect(titles()).toEqual([["tok-mathieu", "Import blocked · c", "fixes"]])
     }).pipe(Effect.provide(layer)))
 
   it.effect("a kind the home doesn't watch notifies no one; watched again, it starts from what is there", () =>
     Effect.gen(function*() {
       sent.length = 0
-      reads = 0
-      watched = ["importBlocked"]
-      current = listOf([])
       const home = yield* makeFakeHome({ services: ["radarr"] })
       yield* home.connect
-      const notices = yield* FixNotices
+      yield* watch(["importBlocked"])
       yield* pairIphone("Mathieu", "tok-mathieu", ["noSource"])
-      // The only kind this iPhone wants isn't watched: the list isn't worked out.
-      yield* notices.check
-      expect(reads).toBe(0)
+      yield* workedOut([])
 
-      watched = ["importBlocked", "noSource"]
-      current = listOf([fix("n", "noSource")])
-      yield* TestClock.adjust(checkEveryMs)
-      yield* notices.check
-      expect(reads).toBe(1)
+      yield* watch(["importBlocked", "noSource"])
+      yield* workedOut([fix("n", "noSource")])
       expect(sent).toEqual([])
-      current = listOf([fix("n", "noSource"), fix("m", "noSource")])
-      yield* TestClock.adjust(checkEveryMs)
-      yield* notices.check
+      yield* workedOut([fix("n", "noSource"), fix("m", "noSource")])
       expect(sent.map((request) => (request.body as any).aps.alert.title)).toEqual(["No source · m"])
 
       // Not watched again, then watched: what appeared meanwhile isn't notified.
       sent.length = 0
-      watched = ["importBlocked"]
-      yield* TestClock.adjust(checkEveryMs)
-      yield* notices.check
-      current = listOf([fix("n", "noSource"), fix("m", "noSource"), fix("o", "noSource")])
-      watched = ["importBlocked", "noSource"]
-      yield* TestClock.adjust(checkEveryMs)
-      yield* notices.check
+      yield* watch(["importBlocked"])
+      yield* workedOut([])
+      yield* watch(["importBlocked", "noSource"])
+      yield* workedOut([fix("n", "noSource"), fix("m", "noSource"), fix("o", "noSource")])
       expect(sent).toEqual([])
     }).pipe(Effect.provide(layer)))
 })

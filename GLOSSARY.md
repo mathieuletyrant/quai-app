@@ -101,6 +101,13 @@ that service's: what changed is read again.
 answer changes. The Hub sets the list.
 _Avoid_: subscription, poller
 
+**Worked-out list**. A list Quai Home works out on its own, at its own pace, again after an action
+that changes it and on a pull, and that every screen and notification about it reads as it is:
+what the app shows and what is notified come from one working out. *To fix* (every minute) and
+*Free up space* (every 15 minutes) are; Upcoming's deletions and removals are the To fix list's. A
+service that didn't answer keeps its last items, with since when it is silent.
+_Avoid_: snapshot (a watch's), cache, kept list
+
 **Offline** (`HomeOffline`, 503). Quai Home and Quai Cloud aren't linked (no `QUAI_CLOUD_URL`, the
 Cloud down, or the link dropped during the request). Nothing can be read: the whole answer fails,
 it is never a partial one. The console says "Quai Cloud isn't reachable".
@@ -406,13 +413,13 @@ is no longer failing, and the alert ends at the next read. Prowlarr's proxies ke
 health check tests them live, on its own timer, so once they pass Prowlarr runs it now
 (`CheckHealth`), and Quai reads its health once that's done, or after a minute at most.
 
-**To fix** (`Fixes`). The app's list of what needs a decision from someone, worked out each time
-it is read, from fixed rules. Nothing is kept but what the user hid, and which kinds the home
-watches (`FixSettings`, Settings → To fix → This home): a kind not watched isn't on the list, and
-notifies no iPhone.
+**To fix** (`Fixes`). The app's list of what needs a decision from someone, from fixed rules: a
+worked-out list, worked out every minute. Nothing is kept for good but what the user hid, and which
+kinds the home watches (`FixSettings`, Settings → To fix → This home): a kind not watched isn't on
+the list, and notifies no iPhone.
 
-**Fix notified** (`FixNotices`, `fixes` in an iPhone's preferences). A new fix, told once to each
-iPhone that wants its kind (Settings → To fix): by default a planned deletion (when it's planned and
+**Fix notified** (`FixNotices`, `fixes` in an iPhone's preferences). A fix that enters the To fix list,
+told once to each iPhone that wants its kind (Settings → To fix), but the one whose pull found it: by default a planned deletion (when it's planned and
 on its last day), an import blocked, a stuck removal, a low ratio and a ratio back. Tapping it opens To fix. Not an alert:
 nothing is broken, someone has a decision to make.
 

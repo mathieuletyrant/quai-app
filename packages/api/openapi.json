@@ -988,7 +988,30 @@
           "fixes"
         ],
         "operationId": "listFixes",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "read",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "now"
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "unavailable",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "since"
+              ]
+            },
+            "required": false
+          }
+        ],
         "security": [
           {
             "bearer": []
@@ -2938,7 +2961,30 @@
           "upcoming"
         ],
         "operationId": "getUpcoming",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "read",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "now"
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "unavailable",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "since"
+              ]
+            },
+            "required": false
+          }
+        ],
         "security": [
           {
             "bearer": []
@@ -5526,6 +5572,12 @@
               "$ref": "#/components/schemas/UpcomingService"
             }
           },
+          "unavailableSince": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnavailableSince"
+            }
+          },
           "homeOutdated": {
             "type": "boolean"
           }
@@ -5537,6 +5589,32 @@
           "homeOutdated"
         ],
         "additionalProperties": false
+      },
+      "UnavailableSince": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "$ref": "#/components/schemas/FixService"
+          },
+          "since": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "service",
+          "since"
+        ],
+        "additionalProperties": false
+      },
+      "FixService": {
+        "type": "string",
+        "enum": [
+          "radarr",
+          "sonarr",
+          "reclaimerr",
+          "cleanuparr",
+          "prowlarr"
+        ]
       },
       "UpcomingService": {
         "type": "string",
@@ -6289,6 +6367,12 @@
             "items": {
               "$ref": "#/components/schemas/FixService"
             }
+          },
+          "unavailableSince": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnavailableSince"
+            }
           }
         },
         "required": [
@@ -6297,16 +6381,6 @@
           "unavailable"
         ],
         "additionalProperties": false
-      },
-      "FixService": {
-        "type": "string",
-        "enum": [
-          "radarr",
-          "sonarr",
-          "reclaimerr",
-          "cleanuparr",
-          "prowlarr"
-        ]
       },
       "Fix": {
         "type": "object",

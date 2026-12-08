@@ -1,5 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi, type UpcomingItem } from "@quai/api"
+import { Fixes } from "@quai/domain/fixes/Fixes.ts"
+import { workedOutEveryMs } from "@quai/domain/fixes/WorkedOut.ts"
 import { screenAnswerKeptMs } from "@quai/domain/home/HomeReads.ts"
 import { ShownSpaceBack } from "@quai/domain/upcoming/ShownSpaceBack.ts"
 import { Effect } from "effect"
@@ -7,6 +9,7 @@ import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { makeFakeHome, recordedHome, type Recording } from "../fakeHome.ts"
+import { fixture } from "../fixtures.ts"
 import { TestApp, testAppDroppingOn } from "../testApp.ts"
 
 const paris = "Europe/Paris"
@@ -67,7 +70,7 @@ describe("upcoming route", () => {
       const home = yield* makeFakeHome({ services: [...everything], answer: recordedHome(realHome) })
       yield* home.connect
       const api = yield* pairedApi
-      const upcoming = yield* api.upcoming.list()
+      const upcoming = yield* api.upcoming.list({ query: {} })
       expect(upcoming.timeZone).toBe(paris)
       expect(upcoming.unavailable).toEqual([])
       expect(upcoming.homeOutdated).toBe(false)
@@ -111,7 +114,7 @@ describe("upcoming route", () => {
       const home = yield* makeFakeHome({ services: ["sonarr", "qbittorrent", "reclaimerr"], answer: vampireHome })
       yield* home.connect
       const api = yield* pairedApi
-      const upcoming = yield* api.upcoming.list()
+      const upcoming = yield* api.upcoming.list({ query: {} })
       const deletion = upcoming.items.find((item) => item.title === "Vampire Diaries S06")!
       expect(deletion.freesBytes).toBe(24_491_050_987)
       const shown = yield* ShownSpaceBack
@@ -126,17 +129,17 @@ describe("upcoming route", () => {
       const home = yield* makeFakeHome({ services: [...everything], answer: recordedHome(realHome) })
       yield* home.connect
       const api = yield* pairedApi
-      const first = yield* api.upcoming.list()
+      const first = yield* api.upcoming.list({ query: {} })
       const asked = home.calls.length
       expect(asked).toBeGreaterThan(10)
       yield* TestClock.adjust(screenAnswerKeptMs - 1_000)
       // The same lists, read at another moment: the same rows.
-      expect(kinds((yield* api.upcoming.list()).items)).toEqual(kinds(first.items))
+      expect(kinds((yield* api.upcoming.list({ query: {} })).items)).toEqual(kinds(first.items))
       expect(home.calls).toHaveLength(asked)
 
       // Radarr says something changed: its lists are read again, the others' are kept.
       yield* home.webhook("radarr", { eventType: "Test" })
-      yield* api.upcoming.list()
+      yield* api.upcoming.list({ query: {} })
       const again = home.calls.slice(asked).map((call) => call.service)
       expect(again.length).toBeGreaterThan(0)
       expect(new Set(again)).toEqual(new Set(["radarr"]))
@@ -144,7 +147,7 @@ describe("upcoming route", () => {
       // Past the minute, everything is read again.
       yield* TestClock.adjust(screenAnswerKeptMs)
       const before = home.calls.length
-      yield* api.upcoming.list()
+      yield* api.upcoming.list({ query: {} })
       expect(new Set(home.calls.slice(before).map((call) => call.service))).toEqual(new Set(everything))
     }).pipe(Effect.provide(TestApp)))
 
@@ -159,7 +162,7 @@ describe("upcoming route", () => {
         })
       })
       yield* home.connect
-      const upcoming = yield* (yield* pairedApi).upcoming.list()
+      const upcoming = yield* (yield* pairedApi).upcoming.list({ query: {} })
       expect(upcoming.unavailable).toEqual(["reclaimerr", "qbittorrent"])
       expect(upcoming.items.some((item) => item.kind === "releaseDay")).toBe(true)
       expect(upcoming.items.filter((item) => item.kind === "seedCleanup" || item.kind === "plannedDeletion")).toEqual(
@@ -168,12 +171,57 @@ describe("upcoming route", () => {
       expect(upcoming.items.filter((item) => item.freesBytes !== undefined)).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("what goes is the To fix list's: let go there, still shown; Reclaimerr silent, kept with since when", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(now)
+      let silent = false
+      const home = yield* makeFakeHome({
+        services: [...everything],
+        answer: recordedHome(realHome, {
+          "reclaimerr GET /api/v1/candidates": () =>
+            silent ? { status: 500 } : { json: fixture("real/reclaimerr/candidates.json") }
+        })
+      })
+      yield* home.connect
+      const api = yield* pairedApi
+      const going = (items: ReadonlyArray<UpcomingItem>) =>
+        items.filter((item) => item.kind === "plannedDeletion").map((item) => item.title)
+      const before = going((yield* api.upcoming.list({ query: {} })).items)
+      expect(before).toContain("Runner")
+
+      // Let go in To fix: Reclaimerr deletes it all the same.
+      yield* (yield* Fixes).letGo("deletion-9")
+      expect(going((yield* api.upcoming.list({ query: {} })).items)).toEqual(before)
+
+      silent = true
+      yield* TestClock.adjust(workedOutEveryMs)
+      const upcoming = yield* api.upcoming.list({ query: { unavailable: "since" } })
+      expect(upcoming.unavailable).toEqual(["reclaimerr"])
+      expect(going(upcoming.items)).toEqual(before)
+      expect(upcoming.unavailableSince).toEqual([{ service: "reclaimerr", since: (now + workedOutEveryMs) / 1000 }])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a pull reads every service again, the To fix list's with them", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(now)
+      const home = yield* makeFakeHome({ services: [...everything], answer: recordedHome(realHome) })
+      yield* home.connect
+      const api = yield* pairedApi
+      yield* api.upcoming.list({ query: {} })
+      const before = home.calls.length
+      yield* api.upcoming.list({ query: { read: "now" } })
+      const again = new Set(home.calls.slice(before).map((call) => `${call.service} ${call.path.split("?")[0]}`))
+      expect(new Set([...again].map((call) => call.split(" ")[0]))).toEqual(new Set(everything))
+      expect(again).toContain("reclaimerr /api/v1/candidates")
+      expect(again).toContain("radarr /api/v3/calendar")
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("a service Quai Home doesn't reach is never mentioned", () =>
     Effect.gen(function*() {
       yield* TestClock.setTime(now)
       const home = yield* makeFakeHome({ services: ["radarr"], answer: recordedHome(realHome) })
       yield* home.connect
-      const upcoming = yield* (yield* pairedApi).upcoming.list()
+      const upcoming = yield* (yield* pairedApi).upcoming.list({ query: {} })
       expect(upcoming.unavailable).toEqual([])
       expect(upcoming.items.map((item) => item.kind)).toEqual(["releaseDay"])
     }).pipe(Effect.provide(TestApp)))
@@ -182,6 +230,6 @@ describe("upcoming route", () => {
     Effect.gen(function*() {
       const home = yield* makeFakeHome({ services: ["radarr", "sonarr"], answer: recordedHome(realHome) })
       yield* home.connect
-      expect((yield* Effect.flip((yield* pairedApi).upcoming.list()))._tag).toBe("HomeOffline")
+      expect((yield* Effect.flip((yield* pairedApi).upcoming.list({ query: {} })))._tag).toBe("HomeOffline")
     }).pipe(Effect.provide(testAppDroppingOn("radarr GET /api/v3/calendar"))))
 })

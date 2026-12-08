@@ -1,0 +1,32 @@
+# Worked-out lists
+
+A list the app shows and Quai Home notifies about (To fix, Free up space, and those to come) is a
+worked-out list: Quai Home works it out on its own and keeps it, and every screen and every
+notification reads that one working out. Worked out each time it was read, with notifications from a
+separate check every 10 minutes, a fix could show on To fix minutes before its notification came,
+and the app and the notifications could disagree about the same fix.
+
+The rules each worked-out list follows:
+
+1. Its own pace, chosen by what it costs to read: every minute for To fix, every 15 minutes for Free
+   up space.
+2. Worked out at startup; the app waits for that first working out rather than seeing an empty list.
+3. Worked out again right after an action that changes it (Keep, Let it go, hide, the kinds
+   watched…).
+4. A pull works it out again, reading the services anew. The other iPhones are notified of what's
+   new; the one that pulled isn't: it has just seen it.
+5. A service that didn't answer keeps its last items, with since when it is silent, and isn't
+   notified again when it answers. A service removed from the configuration loses its items at once.
+6. An item is notified when it enters the list, to each iPhone that wants its kind. A planned
+   deletion's last-day reminder stays.
+7. It is worked out even while no iPhone wants a notification; an iPhone that starts wanting one
+   starts from the list as it is, without a notification for what is already there.
+
+Upcoming's deletions and stuck removals are the To fix list's, so both screens show the same.
+
+## Considered Options
+
+- **Worked out on each read, notifications from their own check**: what To fix did. Cheap when
+  nobody looks, but two workings out of one list, minutes apart.
+- **A watch's snapshot**: alerts already follow the model (a watch keeps what it last saw); they stay
+  as they are.

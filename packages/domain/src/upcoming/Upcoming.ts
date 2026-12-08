@@ -6,7 +6,8 @@ import {
   type UpcomingService
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option } from "effect"
-import { stuckRemovalsRead } from "../fixes/Planned.ts"
+import { Fixes } from "../fixes/Fixes.ts"
+import { unavailableSince, type WorkedOut } from "../fixes/WorkedOut.ts"
 import { dayOf } from "../home/Day.ts"
 import { HomeLink, type LinkedHome, offlineMessage } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
@@ -21,13 +22,7 @@ import {
 } from "../integrations/cleanuparr.ts"
 import { finishedTorrentsRead } from "../integrations/qbittorrent.ts"
 import { radarrGrabsRead, radarrMoviesRead } from "../integrations/radarr.ts"
-import {
-  candidatesRead,
-  type PlannedCandidate,
-  plannedDeletionFixes,
-  plannedDeletions,
-  readDeletionTask
-} from "../integrations/reclaimerr.ts"
+import type { PlannedCandidate } from "../integrations/reclaimerr.ts"
 import { sonarrGrabsRead, sonarrSeriesRead } from "../integrations/sonarr.ts"
 import { type DayReads, rangeReads, rangeReleases } from "../releases/ReleaseDays.ts"
 import { byDate, plannedDeletionItems, releaseItems, seedItems, stuckRemovalItems } from "./Rows.ts"
@@ -60,14 +55,14 @@ export const reachOf = (home: Pick<LinkedHome, "services">): Reach => {
   return { has, cleaning: has("cleanuparr") && has("qbittorrent") }
 }
 
-/** The reads Upcoming always makes, at once: the calendars, and what each service plans to remove. */
+/**
+ * The reads Upcoming always makes, at once: the calendars, and what the download cleaner plans.
+ * Reclaimerr's planned deletions and Cleanuparr's stuck removals are the To fix list's (`ToFix`).
+ */
 const readStack = (reads: HomeReads["Service"], reach: Reach, calendar: DayReads) => {
   const none = Effect.succeed(Option.none<never>())
   return Effect.all({
     calendars: reads.all({ episodes: calendar.episodes, movies: calendar.movies }),
-    candidates: reach.has("reclaimerr") ? reads.read(candidatesRead) : none,
-    deletionTask: reach.has("reclaimerr") ? readDeletionTask(reads) : Effect.succeed(undefined),
-    removals: reach.has("cleanuparr") ? stuckRemovalsRead(reads) : none,
     cleaner: reach.cleaning ? reads.read(downloadCleanerRead) : none,
     job: reach.cleaning ? reads.read(downloadCleanerJobRead) : none,
     finished: reach.has("qbittorrent") ? reads.read(finishedTorrentsRead) : none
@@ -75,6 +70,13 @@ const readStack = (reads: HomeReads["Service"], reach: Reach, calendar: DayReads
 }
 
 export type StackReads = Effect.Success<ReturnType<typeof readStack>>
+
+/**
+ * What Upcoming takes of the To fix list's last working out: its planned deletions and stuck
+ * removals (whatever the home watches or the user hid: they happen all the same), Reclaimerr's
+ * plans, and the services that didn't answer it, since when.
+ */
+export type ToFix = Pick<WorkedOut, "detected" | "planned" | "unavailable" | "since">
 
 /** The library, its grabs since `since` and its hardlink settings: what space back is decided on. */
 const readLibrary = (reads: HomeReads["Service"], reach: Reach, since: number) =>
@@ -113,11 +115,8 @@ const cleanupsOf = (stack: Pick<StackReads, "cleaner" | "finished" | "job">, now
     : []
 }
 
-export const plansOf = (stack: StackReads, now: number): Plans => ({
-  planned: Option.match(stack.candidates, {
-    onNone: () => [],
-    onSome: (page) => plannedDeletions(page.items, stack.deletionTask)
-  }),
+export const plansOf = (toFix: Pick<ToFix, "planned">, stack: StackReads, now: number): Plans => ({
+  planned: toFix.planned,
   cleanups: cleanupsOf(stack, now)
 })
 
@@ -135,6 +134,7 @@ export interface Gathered {
   readonly today: string
   readonly now: number
   readonly stack: StackReads
+  readonly toFix: ToFix
   readonly plans: Plans
   /** Undefined when nothing frees space, so it wasn't read. */
   readonly library: LibraryReads | undefined
@@ -173,18 +173,15 @@ export const spaceFreed = ({ library, now, plans, reach, stack }: SpaceSources):
   }))
 }
 
-const postersOf = (library: LibraryReads | undefined) =>
-  library === undefined
-    ? {}
-    : { movies: Option.getOrUndefined(library.movies), series: Option.getOrUndefined(library.series) }
-
 /** The services reached that didn't answer, in the order the app shows them. */
-export const unavailableOf = ({ reach, stack }: Pick<Gathered, "reach" | "stack">): Array<UpcomingService> => {
-  const cleanuparrDown = Option.isNone(stack.removals) || (reach.cleaning && Option.isNone(stack.cleaner))
+export const unavailableOf = (
+  { reach, stack, toFix }: Pick<Gathered, "reach" | "stack" | "toFix">
+): Array<UpcomingService> => {
+  const cleanuparrDown = toFix.unavailable.includes("cleanuparr") || (reach.cleaning && Option.isNone(stack.cleaner))
   const down: ReadonlyArray<readonly [UpcomingService, boolean]> = [
     ["radarr", stack.calendars.unavailable.includes("radarr")],
     ["sonarr", stack.calendars.unavailable.includes("sonarr")],
-    ["reclaimerr", reach.has("reclaimerr") && Option.isNone(stack.candidates)],
+    ["reclaimerr", reach.has("reclaimerr") && toFix.unavailable.includes("reclaimerr")],
     ["cleanuparr", reach.has("cleanuparr") && cleanuparrDown],
     ["qbittorrent", reach.has("qbittorrent") && Option.isNone(stack.finished)]
   ]
@@ -193,7 +190,7 @@ export const unavailableOf = ({ reach, stack }: Pick<Gathered, "reach" | "stack"
 
 /** Upcoming's rows, by date, from what was read and the space back worked out from it. Pure. */
 export const upcomingOf = (gathered: Gathered, frees: SpaceBack = spaceFreed(gathered)): UpcomingList => {
-  const { library, now, plans, stack, today, zone } = gathered
+  const { now, plans, stack, toFix, today, zone } = gathered
   const releases = rangeReleases(today, upcomingReleaseDays, zone, {
     episodes: Option.getOrUndefined(stack.calendars.values.episodes),
     movies: Option.getOrUndefined(stack.calendars.values.movies)
@@ -202,8 +199,8 @@ export const upcomingOf = (gathered: Gathered, frees: SpaceBack = spaceFreed(gat
     timeZone: zone,
     items: [
       ...releaseItems(releases, zone),
-      ...plannedDeletionItems(plannedDeletionFixes(plans.planned, postersOf(library)), now, frees.deletions),
-      ...stuckRemovalItems(Option.getOrElse(stack.removals, () => []), now),
+      ...plannedDeletionItems(toFix.detected, now, frees.deletions),
+      ...stuckRemovalItems(toFix.detected, now),
       ...seedItems(plans.cleanups, zone, frees.torrents)
     ].sort(byDate),
     unavailable: unavailableOf(gathered),
@@ -234,14 +231,25 @@ export const spaceBackOfCarriedOut = (
     return spaceFreed({ reach, now, plans, stack, library }).deletions.get(planned.candidate.id)
   })
 
+/** The services Upcoming reads of its own, beside the To fix list: a pull reads them again. */
+const ownServices: ReadonlyArray<HomeProtocol.HomeService> = ["radarr", "sonarr", "cleanuparr", "qbittorrent"]
+
 /**
- * Upcoming: what the stack will do on its own, read when the app asks. This reads
- * and puts together: the rows are made in `Rows.ts`, the space that comes back is decided in
- * `SpaceBack.ts` from what `SpaceInputs.ts` makes of the reads. All it keeps is the space back it
- * showed for each planned deletion (`ShownSpaceBack.ts`), for Gone once the deletion is carried out.
+ * Upcoming: what the stack will do on its own. Its planned deletions and stuck removals are the To
+ * fix list's last working out (`Fixes`, a worked-out list), so both screens show the same; the
+ * releases and seed cleanups are read when the app asks. This reads and puts together: the rows are
+ * made in `Rows.ts`, the space that comes back is decided in `SpaceBack.ts` from what
+ * `SpaceInputs.ts` makes of the reads. All it keeps is the space back it showed for each planned
+ * deletion (`ShownSpaceBack.ts`), for Gone once the deletion is carried out.
  */
 export class Upcoming extends Context.Service<Upcoming, {
-  readonly list: Effect.Effect<UpcomingList, HomeOffline>
+  /**
+   * `pull`: every service read again, and the To fix list worked out again. `since`: with since
+   * when Reclaimerr or Cleanuparr haven't answered.
+   */
+  readonly list: (
+    asked?: { readonly pull?: boolean; readonly since?: boolean }
+  ) => Effect.Effect<UpcomingList, HomeOffline>
 }>()("quai/Upcoming") {
   static readonly layer = Layer.effect(
     Upcoming,
@@ -250,24 +258,34 @@ export class Upcoming extends Context.Service<Upcoming, {
       const link = yield* HomeLink
       const time = yield* HomeTime
       const shown = yield* ShownSpaceBack
+      const fixes = yield* Fixes
 
-      const list = Effect.gen(function*(): Effect.fn.Return<UpcomingList, HomeOffline> {
-        const home = yield* link.home
-        if (Option.isNone(home)) return yield* Effect.fail(new HomeOffline({ message: offlineMessage }))
-        const zone = yield* time.zone
-        const now = yield* Clock.currentTimeMillis
-        const today = dayOf(now, zone)
-        const reach = reachOf(home.value)
-        const stack = yield* readStack(reads, reach, rangeReads(today, upcomingReleaseDays, zone))
-        const plans = plansOf(stack, now)
-        const library = freesSpace(plans)
-          ? yield* readLibrary(reads, reach, grabsSince(addedOnOf(stack.finished), now))
-          : undefined
-        const gathered = { reach, zone, today, now, stack, plans, library }
-        const frees = spaceFreed(gathered)
-        yield* shown.remember(frees.deletions)
-        return upcomingOf(gathered, frees)
-      })
+      const list = (asked?: { readonly pull?: boolean; readonly since?: boolean }) =>
+        Effect.gen(function*(): Effect.fn.Return<UpcomingList, HomeOffline> {
+          const home = yield* link.home
+          if (Option.isNone(home)) return yield* Effect.fail(new HomeOffline({ message: offlineMessage }))
+          if (asked?.pull === true) yield* Effect.forEach(ownServices, reads.forget, { discard: true })
+          const toFix = yield* fixes.workedOut({ pull: asked?.pull === true })
+          const zone = yield* time.zone
+          const now = yield* Clock.currentTimeMillis
+          const today = dayOf(now, zone)
+          const reach = reachOf(home.value)
+          const stack = yield* readStack(reads, reach, rangeReads(today, upcomingReleaseDays, zone))
+          const plans = plansOf(toFix, stack, now)
+          const library = freesSpace(plans)
+            ? yield* readLibrary(reads, reach, grabsSince(addedOnOf(stack.finished), now))
+            : undefined
+          const gathered = { reach, zone, today, now, stack, toFix, plans, library }
+          const frees = spaceFreed(gathered)
+          yield* shown.remember(frees.deletions)
+          const upcoming = upcomingOf(gathered, frees)
+          if (asked?.since !== true) return upcoming
+          // Only what Upcoming takes of the To fix list: Reclaimerr's and Cleanuparr's.
+          const since = unavailableSince(toFix).filter((entry) =>
+            entry.service === "reclaimerr" || entry.service === "cleanuparr"
+          )
+          return { ...upcoming, unavailableSince: since }
+        })
 
       return { list }
     })

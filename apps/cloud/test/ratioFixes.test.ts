@@ -186,7 +186,7 @@ describe("the ratio fixes, on To fix", () => {
     Effect.gen(function*() {
       const enabled: Record<number, boolean> = {}
       const { api, home } = yield* setUp({ answer: prowlarr(enabled) })
-      const list = yield* api.fixes.list()
+      const list = yield* api.fixes.list({ query: {} })
       expect(list.items.map((fix) => fix.id)).toEqual(["low-ratio-v3x"])
       expect(list.unavailable).toEqual([])
 
@@ -201,20 +201,20 @@ describe("the ratio fixes, on To fix", () => {
       ])
       expect(home.documents.get("trackers/disabled/v3x")).toEqual({ at: now })
       // Disabled: no longer a Low ratio, not yet back.
-      expect((yield* api.fixes.list()).items).toEqual([])
+      expect((yield* api.fixes.list({ query: {} })).items).toEqual([])
       const shown = (yield* api.trackers.trackers({ query: {} })).trackers.find((tracker) => tracker.tracker === "v3x")
       expect(shown).toMatchObject({ disabled: true, disabledAt: now, threshold: 1 })
 
       // Its ratio climbs back while it seeds.
       yield* TestClock.adjust("2 days")
       home.documents.set("trackers/status/v3x", read(1.12))
-      const back = yield* api.fixes.list()
+      const back = yield* api.fixes.list({ query: {} })
       expect(back.items.map((fix) => [fix.id, fix.actions])).toEqual([["ratio-back-v3x", ["enable"]]])
 
       yield* api.fixes.enable({ params: { id: "ratio-back-v3x" } })
       expect(enabled[8]).toBe(true)
       expect(home.documents.has("trackers/disabled/v3x")).toBe(false)
-      expect((yield* api.fixes.list()).items).toEqual([])
+      expect((yield* api.fixes.list({ query: {} })).items).toEqual([])
       yield* (yield* Journal).flush
       expect(home.journal.filter((entry) => entry.kind.startsWith("fix.")).map((entry) => entry.text)).toEqual([
         "Disabled in Prowlarr for its ratio: V3X",
@@ -249,14 +249,14 @@ describe("the ratio fixes, on To fix", () => {
   it.effect("no tracker followed: Prowlarr isn't read for To fix", () =>
     Effect.gen(function*() {
       const { api, home } = yield* setUp({ answer: () => ({ status: 500 }), trackers: [] })
-      expect((yield* api.fixes.list()).unavailable).toEqual([])
+      expect((yield* api.fixes.list({ query: {} })).unavailable).toEqual([])
       expect(home.calls.some((call) => call.service === "prowlarr")).toBe(false)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Prowlarr not answering: its fixes are missing, and it says so", () =>
     Effect.gen(function*() {
       const { api } = yield* setUp({ answer: () => ({ status: 500 }) })
-      expect((yield* api.fixes.list()).unavailable).toContain("prowlarr")
+      expect((yield* api.fixes.list({ query: {} })).unavailable).toContain("prowlarr")
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("the thresholds are saved with the kinds; an app that sends the kinds alone keeps them", () =>
@@ -269,7 +269,7 @@ describe("the ratio fixes, on To fix", () => {
         watched: ["lowRatio", "ratioBack"],
         ratioThresholds: [{ tracker: "c411", threshold: 2.5 }]
       })
-      expect((yield* api.fixes.list()).items.map((fix) => fix.id)).toEqual(["low-ratio-c411"])
+      expect((yield* api.fixes.list({ query: {} })).items.map((fix) => fix.id)).toEqual(["low-ratio-c411"])
       yield* api.fixes.saveSettings({ payload: { watched: ["lowRatio"] } })
       expect((yield* api.fixes.settings()).ratioThresholds).toEqual([{ tracker: "c411", threshold: 2.5 }])
     }).pipe(Effect.provide(TestApp)))
