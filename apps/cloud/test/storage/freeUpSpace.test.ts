@@ -370,6 +370,16 @@ describe("the list worked out every 15 minutes", () => {
       expect(list.items).toHaveLength(3)
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("a check without qBittorrent reached isn't kept: once it is, the read lists what only seeds", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ services: ["radarr", "sonarr"], answer: recordedHome(routes) })
+      yield* (yield* FreeUpSpace).check
+      yield* home.servicesChanged([...services])
+      yield* TestClock.adjust("2 minutes")
+      const list = yield* api.seedingOnly({ query: { with: "posters" } })
+      expect(list.items.map((item) => item.title)).toEqual(["Andor · Season 1", "About Time (2013)", "Up (2009)"])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("no check yet (Quai Home just started): worked out on the read, and kept", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: recordedHome(routes) })

@@ -204,8 +204,10 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
     /** The list worked out with its posters, kept to serve. */
     const workOutAndKeep = Effect.gen(function*() {
       const before = removals
+      // qBittorrent not reached, the list is empty, not worked out: kept, it would hide what only seeds once it is.
+      const reached = (yield* reads.services).includes("qbittorrent")
       const list = yield* workOut({ posters: true })
-      if (removals === before) kept = list
+      if (reached && removals === before) kept = list
       return list
     })
 

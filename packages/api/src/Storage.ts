@@ -182,7 +182,10 @@ export class StorageGroup extends HttpApiGroup.make("storage")
       query: {
         /** Each title's poster too. An app from before them can't read the field: without this, it isn't sent. */
         with: Schema.optionalKey(Schema.Literal("posters")),
-        /** Worked out now, as on a pull: otherwise the list Quai Home worked out within the last 15 minutes. */
+        /**
+         * Worked out now, as on a pull: otherwise the list Quai Home worked out every 15 minutes, up to
+         * 30 minutes old (a check missed is still served).
+         */
         read: Schema.optionalKey(Schema.Literal("now")),
         /** When the list was worked out too (`checkedAt`). An app from before it can't read the field: without this, it isn't sent. */
         checked: Schema.optionalKey(Schema.Literal("at"))
