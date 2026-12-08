@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.26.0](https://github.com/mathieuletyrant/quai-app/compare/v3.25.1...v3.26.0) (2026-12-08)
+
+
+### ✨ Features
+
+* **ios:** a design system for the Home tiles ([#297](https://github.com/mathieuletyrant/quai-app/issues/297)) ([7aff490](https://github.com/mathieuletyrant/quai-app/commit/7aff490808cb4705bbd90d340c0918ad642b2530))
+
 ## [3.25.1](https://github.com/mathieuletyrant/quai-app/compare/v3.25.0...v3.25.1) (2026-12-08)
 
 
