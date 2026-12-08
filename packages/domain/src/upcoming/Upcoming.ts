@@ -242,11 +242,11 @@ export type OwnService = "radarr" | "sonarr" | "cleanuparr" | "qbittorrent"
 const ownServices: ReadonlyArray<OwnService> = ["radarr", "sonarr", "cleanuparr", "qbittorrent"]
 
 /**
- * How often Quai Home works Upcoming's own reads out: every 5 minutes. They are the calendars, the
- * torrents, the download cleaner, and, when something frees space, the library and its grabs: more
- * than To fix reads, and what they plan moves by the hour. What goes is the To fix list's, every minute.
+ * How often Quai Home works Upcoming's own reads out: every 10 minutes. They are the calendars, the
+ * torrents, the download cleaner, and, when something frees space, the library and its grabs: what
+ * they plan moves by the hour. What goes is the To fix list's, every 2 minutes.
  */
-export const upcomingWorkedOutEveryMs = 5 * 60_000
+export const upcomingWorkedOutEveryMs = 10 * 60_000
 
 /** Upcoming's own reads as last worked out: what the services plan, and which were silent since when. */
 export interface OwnReads {
@@ -337,7 +337,7 @@ export const upcomingSinceOf = (
 /**
  * Upcoming: what the stack will do on its own. Its planned deletions and stuck removals are the To
  * fix list's last working out (`Fixes`), so both screens show the same; the releases, the seed
- * cleanups and what space back is decided on are Upcoming's own reads, a worked-out list every 5
+ * cleanups and what space back is decided on are Upcoming's own reads, a worked-out list every 10
  * minutes. The rows are put together when served, from both. This reads and puts together: the
  * rows are made in `Rows.ts`, the space that comes back is decided in `SpaceBack.ts` from what
  * `SpaceInputs.ts` makes of the reads. It also keeps the space back it showed for each planned
@@ -432,7 +432,7 @@ export class Upcoming extends Context.Service<Upcoming, {
     })
   )
 
-  /** Worked out at once, then every 5 minutes. */
+  /** Worked out at once, then every 10 minutes. */
   static readonly layer = Layer.effectDiscard(
     Effect.flatMap(Effect.service(Upcoming), (upcoming) =>
       upcoming.check.pipe(

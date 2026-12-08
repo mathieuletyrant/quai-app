@@ -7,7 +7,6 @@ import {
   epochSeconds,
   fileOf,
   grabbedSince,
-  grabLookbackMs,
   isImportBlocked,
   knownYear,
   latestGrabs,
@@ -42,6 +41,7 @@ import {
   type MediaFixes,
   type QueuedMedia
 } from "./MediaFixes.ts"
+import { grabsLookedBackFrom, slowly } from "./WorkedOut.ts"
 
 /** What a series' problem acts on: its blocked download, or a season's episodes without a source. */
 export type SeriesTarget =
@@ -366,17 +366,20 @@ export const series: MediaFixes<SeriesTarget> = {
   queued: queuedEpisodes,
   detect: (reads, nowMs) =>
     Effect.gen(function*() {
-      const { values } = yield* reads.all({
-        queue: sonarrQueue,
-        missing: { service: "sonarr", path: sonarrMissingPath, schema: SonarrMissing },
-        grabs: sonarrGrabsRead(nowMs - grabLookbackMs),
-        series: sonarrSeriesRead
-      })
+      const [queuePage, { values }] = yield* Effect.all([
+        reads.read(sonarrQueue),
+        // What's missing, the grabs and the library move least: read as old as To fix allows.
+        slowly(reads.all({
+          missing: { service: "sonarr", path: sonarrMissingPath, schema: SonarrMissing },
+          grabs: sonarrGrabsRead(grabsLookedBackFrom(nowMs)),
+          series: sonarrSeriesRead
+        }))
+      ], { concurrency: "unbounded" })
       // The rules need every read, the episodes of the series nothing downloads too.
-      const read = Option.all([values.queue, values.missing, values.grabs, values.series])
+      const read = Option.all([queuePage, values.missing, values.grabs, values.series])
       if (Option.isNone(read)) return Option.none()
       const [queue, missing, grabs, shows] = read.value
-      const notMonitored = yield* readNotMonitored(reads, shows)
+      const notMonitored = yield* slowly(readNotMonitored(reads, shows))
       return Option.map(notMonitored, ({ episodesOf, shows: candidates }) => [
         ...queue.records.filter(isImportBlocked).map(blockedEpisodes),
         ...episodesWithoutSource(missing.records, queue.records, grabs, nowMs),

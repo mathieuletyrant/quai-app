@@ -27,10 +27,11 @@ type RequestError = HomeOffline | HttpApiError.NotFound | RequestFailed
 const maxQueryLength = 200
 
 /**
- * How often Quai Home works the requests waiting out on its own: every minute, one read of Seerr
- * (each title's details are kept once read).
+ * How often Quai Home works the requests waiting out on its own: every 2 minutes, one read of
+ * Seerr (each title's details are kept once read). A new request comes at once all the same:
+ * Seerr's webhook starts its Live Activity, and a decision works the list out again.
  */
-export const requestsWorkedOutEveryMs = 60_000
+export const requestsWorkedOutEveryMs = 2 * 60_000
 
 /** The requests waiting as last worked out, and since when (epoch milliseconds) Seerr is silent. */
 export interface RequestsWorkedOut {
@@ -242,7 +243,7 @@ export class Requests extends Context.Service<Requests, {
     })
   )
 
-  /** Worked out at once, then every minute. */
+  /** Worked out at once, then every 2 minutes. */
   static readonly layer = Layer.effectDiscard(
     Effect.flatMap(Effect.service(Requests), (requests) =>
       requests.check.pipe(

@@ -98,7 +98,7 @@ const withMedia = <R>(
 
 /**
  * The To fix list (packages/api `Fixes.ts`): fixed rules run on what Quai Home reads, a worked-out
- * list (GLOSSARY). Quai Home works it out every minute, after an action and on a pull; the app reads
+ * list (GLOSSARY). Quai Home works it out every 2 minutes, after an action and on a pull; the app reads
  * the last one, and each fix new on it is notified then (`FixNotices`), to every iPhone but the one
  * that asked for that working out. The rules of movies and series are their adapters' (`movies.ts`,
  * `series.ts`); this runs what they share. What the user hid lives in home documents, and those
@@ -116,10 +116,10 @@ export class Fixes extends Context.Service<Fixes, {
   readonly list: (asked?: { readonly pull?: boolean; readonly since?: boolean }) => Effect.Effect<FixList, HomeOffline>
   /**
    * The last working out, whatever the home watches or the user hid: Upcoming's planned deletions
-   * and stuck removals. Worked out now on a `pull`, or when the last is a minute old or more.
+   * and stuck removals. Worked out now on a `pull`, or when the last is `workedOutEveryMs` old or more.
    */
   readonly workedOut: (asked?: { readonly pull?: boolean }) => Effect.Effect<WorkedOut, HomeOffline>
-  /** Works the list out, as Quai Home does every minute. Never fails: offline, the next one. */
+  /** Works the list out, as Quai Home does every 2 minutes. Never fails: offline, the next one. */
   readonly check: Effect.Effect<void>
   readonly remove: (id: string, blocklist: boolean) => Effect.Effect<void, FixError>
   readonly importPreview: (id: string) => Effect.Effect<ImportPreview, FixError>
@@ -627,7 +627,7 @@ export class Fixes extends Context.Service<Fixes, {
     })
   )
 
-  /** Worked out at once, then every minute (`workedOutEveryMs`), whether an iPhone wants it notified or not. */
+  /** Worked out at once, then every 2 minutes (`workedOutEveryMs`), whether an iPhone wants it notified or not. */
   static readonly layer = Layer.effectDiscard(
     Effect.flatMap(Effect.service(Fixes), (fixes) =>
       fixes.check.pipe(

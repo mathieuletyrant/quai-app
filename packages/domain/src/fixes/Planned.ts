@@ -18,6 +18,7 @@ import { sonarrSeriesRead } from "../integrations/sonarr.ts"
 import type { Detected } from "./Detected.ts"
 import { movies } from "./movies.ts"
 import { series } from "./series.ts"
+import { slowly } from "./WorkedOut.ts"
 
 /**
  * What the services plan on their own, read by the To fix list (Upcoming shows them from its working
@@ -33,10 +34,11 @@ import { series } from "./series.ts"
 export const deletionsWithPosters = (reads: HomeReads["Service"], planned: ReadonlyArray<PlannedCandidate>) =>
   Effect.gen(function*(): Effect.fn.Return<ReadonlyArray<Detected>, HomeOffline> {
     if (planned.length === 0) return []
-    const { values } = yield* reads.all({
+    // The libraries, for their posters, move least: read as old as To fix allows.
+    const { values } = yield* slowly(reads.all({
       movies: planned.some((entry) => isMovie(entry.candidate)) ? radarrMoviesRead : null,
       series: planned.some((entry) => !isMovie(entry.candidate)) ? sonarrSeriesRead : null
-    }, { optional: ["movies", "series"] })
+    }, { optional: ["movies", "series"] }))
     return plannedDeletionFixes(planned, {
       movies: Option.getOrUndefined(values.movies),
       series: Option.getOrUndefined(values.series)
@@ -50,14 +52,12 @@ export const deletionsWithPosters = (reads: HomeReads["Service"], planned: Reado
  */
 export const stuckRemovalsRead = (reads: HomeReads["Service"]) =>
   Effect.gen(function*(): Effect.fn.Return<Option.Option<ReadonlyArray<Detected>>, HomeOffline> {
-    const { values } = yield* reads.all({
-      strikes: strikesRead,
-      settings: settingsRead,
-      stallRules: stallRulesRead,
-      slowRules: slowRulesRead,
-      job: queueCleanerJobRead
-    }, { optional: ["job"] })
-    const needed = Option.all([values.strikes, values.settings, values.stallRules, values.slowRules])
+    const [{ values }, rules] = yield* Effect.all([
+      reads.all({ strikes: strikesRead, job: queueCleanerJobRead }, { optional: ["job"] }),
+      // Its settings and rules move least: read as old as To fix allows.
+      slowly(reads.all({ settings: settingsRead, stallRules: stallRulesRead, slowRules: slowRulesRead }))
+    ], { concurrency: "unbounded" })
+    const needed = Option.all([values.strikes, rules.values.settings, rules.values.stallRules, rules.values.slowRules])
     if (Option.isNone(needed)) return Option.none()
     const [strikes, settings, stallRules, slowRules] = needed.value
     if (struckDownloads({ downloads: strikes.items, settings }).length === 0) return Option.some([])

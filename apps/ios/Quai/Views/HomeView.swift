@@ -121,7 +121,7 @@ struct HomeView: View {
             // A fix notified, tapped: its list.
             .navigationDestination(isPresented: $taps.opensFixes) { FixesView() }
             // The tiles are read each time the tab opens (`RootView`), not polled: Quai Home works the
-            // To fix list out every minute; a pull has it worked out again.
+            // To fix list out every 2 minutes; a pull has it worked out again.
             .refreshable {
                 async let activities: Void = connection.refresh()
                 async let alerts: Void = connection.loadAlerts()

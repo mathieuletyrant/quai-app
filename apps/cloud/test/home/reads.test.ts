@@ -314,7 +314,7 @@ describe("the answers kept", () => {
   it("serve a GET on its way to every reader, then its answer to those that find it recent enough", () => {
     const gets = makeKeptGets<string>(60_000)
     expect(gets.find("radarr", "/movie", now, 5_000)).toBeUndefined()
-    const settle = gets.begin("radarr", "/movie", "answer", now)
+    const settle = gets.begin("radarr", "/movie", "answer", { now })
     // On its way: whatever the reader allows, it waits for this one.
     expect(gets.find("radarr", "/movie", now + 90_000, 0)).toBe("answer")
     settle(now + 100, true)
@@ -328,16 +328,16 @@ describe("the answers kept", () => {
 
   it("forget a GET that came back with nothing to keep", () => {
     const gets = makeKeptGets<string>()
-    gets.begin("radarr", "/movie", "failed", now)(now + 100, false)
+    gets.begin("radarr", "/movie", "failed", { now })(now + 100, false)
     expect(gets.find("radarr", "/movie", now + 100, 60_000)).toBeUndefined()
     expect(gets.size()).toBe(0)
   })
 
   it("leave a newer GET alone when an older one of the same comes back late", () => {
     const gets = makeKeptGets<string>()
-    const first = gets.begin("radarr", "/movie", "first", now)
+    const first = gets.begin("radarr", "/movie", "first", { now })
     gets.forget()
-    const second = gets.begin("radarr", "/movie", "second", now + 10)
+    const second = gets.begin("radarr", "/movie", "second", { now: now + 10 })
     first(now + 20, false)
     expect(gets.find("radarr", "/movie", now + 20, 0)).toBe("second")
     second(now + 30, true)
@@ -347,9 +347,9 @@ describe("the answers kept", () => {
 
   it("forget one service's, or all", () => {
     const gets = makeKeptGets<string>()
-    gets.begin("radarr", "/movie", "movies", now)(now, true)
-    gets.begin("radarr", "/queue", "queue", now)(now, true)
-    gets.begin("sonarr", "/series", "series", now)(now, true)
+    gets.begin("radarr", "/movie", "movies", { now })(now, true)
+    gets.begin("radarr", "/queue", "queue", { now })(now, true)
+    gets.begin("sonarr", "/series", "series", { now })(now, true)
     gets.forget("radarr")
     expect(gets.size()).toBe(1)
     expect(gets.find("sonarr", "/series", now, 60_000)).toBe("series")
@@ -357,16 +357,28 @@ describe("the answers kept", () => {
     expect(gets.size()).toBe(0)
   })
 
+  it("kept as long as the reader that asked it allows, when longer (a worked-out list's slow reads)", () => {
+    const gets = makeKeptGets<string>(60_000)
+    gets.begin("radarr", "/movie", "movies", { now, allows: 600_000 })(now, true)
+    gets.begin("radarr", "/queue", "queue", { now })(now, true)
+    // Another GET, 5 minutes on, clears what is too old: the queue goes, the library stays.
+    const later = now + 5 * 60_000
+    gets.begin("sonarr", "/queue", "queue", { now: later })(later, true)
+    expect(gets.find("radarr", "/movie", later, 600_000)).toBe("movies")
+    expect(gets.find("radarr", "/movie", later, 60_000)).toBeUndefined()
+    expect(gets.find("radarr", "/queue", later, 600_000)).toBeUndefined()
+  })
+
   it("don't pile up: a path asked once (a history since a moment) goes when it is too old for anyone", () => {
     const gets = makeKeptGets<string>(60_000)
     for (let minute = 0; minute < 100; minute++) {
       const at = now + minute * 60_000
-      gets.begin("radarr", `/history/since?date=${at}`, "grabs", at)(at, true)
+      gets.begin("radarr", `/history/since?date=${at}`, "grabs", { now: at })(at, true)
     }
     expect(gets.size()).toBe(1)
     // One still on its way is never dropped, however long it takes.
-    gets.begin("sonarr", "/slow", "waiting", now)
-    gets.begin("radarr", "/movie", "movies", now + 10 * 3_600_000)
+    gets.begin("sonarr", "/slow", "waiting", { now })
+    gets.begin("radarr", "/movie", "movies", { now: now + 10 * 3_600_000 })
     expect(gets.find("sonarr", "/slow", now + 10 * 3_600_000, 0)).toBe("waiting")
   })
 })
