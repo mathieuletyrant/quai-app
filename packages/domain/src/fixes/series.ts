@@ -7,7 +7,6 @@ import {
   epochSeconds,
   fileOf,
   grabbedSince,
-  grabLookbackMs,
   isImportBlocked,
   knownYear,
   latestGrabs,
@@ -42,7 +41,7 @@ import {
   type MediaFixes,
   type QueuedMedia
 } from "./MediaFixes.ts"
-import { slowly } from "./WorkedOut.ts"
+import { grabsLookedBackFrom, slowly } from "./WorkedOut.ts"
 
 /** What a series' problem acts on: its blocked download, or a season's episodes without a source. */
 export type SeriesTarget =
@@ -372,7 +371,7 @@ export const series: MediaFixes<SeriesTarget> = {
         // What's missing, the grabs and the library move least: read as old as To fix allows.
         slowly(reads.all({
           missing: { service: "sonarr", path: sonarrMissingPath, schema: SonarrMissing },
-          grabs: sonarrGrabsRead(nowMs - grabLookbackMs),
+          grabs: sonarrGrabsRead(grabsLookedBackFrom(nowMs)),
           series: sonarrSeriesRead
         }))
       ], { concurrency: "unbounded" })

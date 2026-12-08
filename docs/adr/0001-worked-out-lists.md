@@ -12,7 +12,7 @@ The rules each worked-out list follows:
 1. Its own pace, chosen by what it costs to read and how fast it moves: every 2 minutes for To fix
    and the requests waiting, every 10 minutes for Upcoming's own reads, every 15 minutes for Free up
    space. Within a list, what moves least (To fix's libraries, what's missing, the grabs) is read
-   again every 10 minutes only. A pull, an action and a service's webhook read it all anew.
+   again every 10 minutes only. A pull and an action read it all anew; a service's webhook reads its own anew.
 2. Worked out at startup; the app waits for that first working out rather than seeing an empty list.
 3. Worked out again right after an action that changes it (Keep, Let it go, hide, the kinds
    watched…).

@@ -6,7 +6,6 @@ import {
   epochSeconds,
   fileOf,
   grabbedSince,
-  grabLookbackMs,
   isImportBlocked,
   knownYear,
   latestGrabs,
@@ -34,7 +33,7 @@ import {
   type MediaFixes,
   type QueuedMedia
 } from "./MediaFixes.ts"
-import { slowly } from "./WorkedOut.ts"
+import { grabsLookedBackFrom, slowly } from "./WorkedOut.ts"
 
 /** What a movie's problem acts on: its blocked download, the movie without a source, or not monitored. */
 export type MovieTarget =
@@ -212,7 +211,7 @@ export const movies: MediaFixes<MovieTarget> = {
         // What's missing, the grabs and the library move least: read as old as To fix allows.
         slowly(reads.all({
           missing: { service: "radarr", path: radarrMissingPath, schema: RadarrMissing },
-          grabs: radarrGrabsRead(nowMs - grabLookbackMs),
+          grabs: radarrGrabsRead(grabsLookedBackFrom(nowMs)),
           movies: radarrMoviesRead
         }))
       ], { concurrency: "unbounded" }),

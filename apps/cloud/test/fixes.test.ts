@@ -584,11 +584,20 @@ describe("To fix's reads, by what moves", () => {
       expect(asked(before)).toEqual(expect.arrayContaining(["radarr /api/v3/queue", "sonarr /api/v3/queue"]))
       expect(asked(before)).not.toContain("radarr /api/v3/movie")
       expect(asked(before)).not.toContain("sonarr /api/v3/wanted/missing")
+      expect(asked(before)).not.toContain("radarr /api/v3/history/since")
+      expect(asked(before)).not.toContain("sonarr /api/v3/history/since")
 
       before = home.calls.length
       yield* TestClock.adjust(slowReadsKeptMs)
       yield* (yield* Fixes).check
-      expect(asked(before)).toEqual(expect.arrayContaining(["radarr /api/v3/movie", "sonarr /api/v3/wanted/missing"]))
+      expect(asked(before)).toEqual(
+        expect.arrayContaining([
+          "radarr /api/v3/movie",
+          "sonarr /api/v3/wanted/missing",
+          "radarr /api/v3/history/since",
+          "sonarr /api/v3/history/since"
+        ])
+      )
 
       before = home.calls.length
       yield* api.list({ query: { read: "now" } })

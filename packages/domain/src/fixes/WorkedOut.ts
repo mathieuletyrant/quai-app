@@ -1,6 +1,7 @@
 import type { Fix, FixService, UnavailableSince } from "@quai/api"
 import { Effect } from "effect"
 import { AnswersKeptFor } from "../home/HomeReads.ts"
+import { grabLookbackMs } from "../integrations/arr.ts"
 import type { PlannedCandidate } from "../integrations/reclaimerr.ts"
 import type { Detected } from "./Detected.ts"
 
@@ -14,9 +15,15 @@ export const workedOutEveryMs = 2 * 60_000
 /**
  * How old To fix's slow reads may be: the libraries, what's missing, the grabs and Cleanuparr's
  * settings, the heaviest and what moves least. The queues, the strikes and Reclaimerr's plans
- * are read at each working out; a pull, a write and a service's webhook read everything anew.
+ * are read at each working out; a pull and a write read everything anew, a service's webhook its own.
  */
 export const slowReadsKeptMs = 10 * 60_000
+
+/**
+ * Since when To fix reads the grabs: `grabLookbackMs` back, on the hour. The grabs' path holds
+ * that instant, and an answer is kept by its path: one moving each working out would never be.
+ */
+export const grabsLookedBackFrom = (nowMs: number) => Math.floor((nowMs - grabLookbackMs) / 3600_000) * 3600_000
 
 /** Reads To fix's slow lists, as old as `slowReadsKeptMs` allows. */
 export const slowly = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
