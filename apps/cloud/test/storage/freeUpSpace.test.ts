@@ -198,12 +198,11 @@ describe("GET /api/storage/seeding-only", () => {
       expect(home.calls.filter((call) => call.service === "radarr" && call.path.includes("/lookup"))).toHaveLength(4)
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("no posters unless asked: an older app can't read them, and nothing is looked up", () =>
+  it.effect("no posters unless asked: an older app can't read them", () =>
     Effect.gen(function*() {
-      const { api, home } = yield* phoneOn({ answer: recordedHome(routes) })
+      const { api } = yield* phoneOn({ answer: recordedHome(routes) })
       const list = yield* api.seedingOnly({ query: {} })
       expect(list.items.map((item) => "posterUrl" in item)).toEqual([false, false, false])
-      expect(home.calls.filter((call) => call.path.includes("/lookup"))).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a lookup that didn't answer: the title listed without its poster, nothing missing nor journaled", () =>
@@ -240,7 +239,7 @@ describe("GET /api/storage/seeding-only", () => {
       const list = yield* api.seedingOnly({ query: {} })
       expect(list.items.map((item) => item.title)).toEqual(["Andor · Season 1", "About Time (2013)"])
       expect(list.unavailable).toEqual([])
-      yield* api.seedingOnly({ query: {} })
+      yield* api.seedingOnly({ query: { read: "now" } })
       expect(home.calls.filter((call) => call.path.includes(`hash=${upFolder}`))).toHaveLength(2)
     }).pipe(Effect.provide(TestApp)))
 
@@ -257,6 +256,17 @@ describe("GET /api/storage/seeding-only", () => {
       // Nothing tells Severance waits on an import now: it only seeds.
       expect(list.items.map((item) => item.title)).toContain("Severance · Season 1")
       expect(home.calls.filter((call) => call.service === "sonarr")).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("no Sonarr, posters asked: no series looked up, listed without its poster", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ services: ["radarr", "qbittorrent"], answer: recordedHome(routes) })
+      const list = yield* api.seedingOnly({ query: { with: "posters" } })
+      const severanceItem = list.items.find((item) => item.title === "Severance · Season 1")
+      expect([severanceItem?.posterUrl, home.calls.filter((call) => call.service === "sonarr")]).toEqual([
+        undefined,
+        []
+      ])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("qBittorrent not reached: nothing to list, nothing missing", () =>
@@ -371,29 +381,52 @@ describe("the list worked out every 15 minutes", () => {
       })
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("a check missed (Quai Home offline): past 30 minutes, worked out on the read", () =>
+  it.effect("a check missed (Quai Home offline): past 15 minutes, worked out on the read", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: recordedHome(routes) })
       yield* (yield* FreeUpSpace).check
-      yield* TestClock.adjust("31 minutes")
+      yield* TestClock.adjust("15 minutes")
       const before = stackReads(home)
       yield* api.seedingOnly({ query: { with: "posters" } })
       expect(stackReads(home)).toBeGreaterThan(before)
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("a service that didn't answer the check: worked out on the read, not served as unsure", () =>
+  it.effect("a service that didn't answer: the titles of the check before, with since when", () =>
     Effect.gen(function*() {
-      let queueDown = true
+      let queueDown = false
       const { api } = yield* phoneOn({
         answer: recordedHome(routes, {
           "radarr GET /api/v3/queue": () => queueDown ? { status: 500 } : { json: { records: [] } }
         })
       })
       yield* (yield* FreeUpSpace).check
+      queueDown = true
+      yield* TestClock.adjust("15 minutes")
+      yield* (yield* FreeUpSpace).check
+      const kept = yield* api.seedingOnly({ query: { with: "posters", unavailable: "since" } })
+      expect([kept.unavailable, kept.items.length, kept.unavailableSince]).toEqual([
+        ["radarr"],
+        3,
+        [{ service: "radarr", since: (now + 15 * 60_000) / 1000 }]
+      ])
+      // Not asked, not sent: an older app can't read it.
+      expect("unavailableSince" in (yield* api.seedingOnly({ query: { with: "posters" } }))).toBe(false)
       queueDown = false
-      const list = yield* api.seedingOnly({ query: { with: "posters" } })
-      expect(list.unavailable).toEqual([])
-      expect(list.items).toHaveLength(3)
+      const back = yield* api.seedingOnly({ query: { with: "posters", read: "now", unavailable: "since" } })
+      expect([back.unavailable, back.items.length, back.unavailableSince]).toEqual([[], 3, undefined])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a service that didn't answer the first check: nothing listed, Quai can't be sure", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ answer: recordedHome(routes, { "radarr GET /api/v3/queue": { status: 500 } }) })
+      yield* (yield* FreeUpSpace).check
+      const list = yield* api.seedingOnly({ query: { unavailable: "since" } })
+      expect(list).toEqual({
+        items: [],
+        sizeBytes: 0,
+        unavailable: ["radarr"],
+        unavailableSince: [{ service: "radarr", since: now / 1000 }]
+      })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a check without qBittorrent reached isn't kept: once it is, the read lists what only seeds", () =>
@@ -416,7 +449,7 @@ describe("the list worked out every 15 minutes", () => {
       expect(stackReads(home)).toBe(before)
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("without posters and nothing kept: no lookup, and nothing kept that would miss them", () =>
+  it.effect("without posters and nothing kept: worked out with them all the same, for the next app", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: recordedHome(routes) })
       yield* api.seedingOnly({ query: {} })
@@ -483,6 +516,28 @@ describe("POST /api/storage/seeding-only/remove", () => {
       yield* api.removeSeedingOnly({ payload: { ids: [[up, upFolder].sort()[0]!] } })
       const list = yield* api.seedingOnly({ query: { with: "posters" } })
       expect(list.items.map((item) => item.title)).toEqual(["Andor · Season 1", "About Time (2013)"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a removal, then a queue that didn't answer: what went isn't listed again from the check before", () =>
+    Effect.gen(function*() {
+      let deleted: ReadonlyArray<string> = []
+      const torrents = fixture("qbittorrent/torrents-seeding-only.json") as ReadonlyArray<{ readonly hash: string }>
+      const { api } = yield* phoneOn({
+        answer: recordedHome(routes, {
+          "qbittorrent GET /api/v2/torrents/info": () => ({
+            json: torrents.filter((torrent) => !deleted.includes(torrent.hash))
+          }),
+          "radarr GET /api/v3/queue": () => deleted.length > 0 ? { status: 500 } : { json: { records: [] } },
+          "qbittorrent POST /api/v2/torrents/delete": () => {
+            deleted = [up, upFolder]
+            return { status: 200, body: "" }
+          }
+        })
+      })
+      yield* (yield* FreeUpSpace).check
+      yield* api.removeSeedingOnly({ payload: { ids: [[up, upFolder].sort()[0]!] } })
+      const list = yield* api.seedingOnly({ query: { with: "posters", unavailable: "since" } })
+      expect([list.items, list.unavailable]).toEqual([[], ["radarr"]])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a cross-seed under another name goes with it: the .mkv and the folder holding it", () =>

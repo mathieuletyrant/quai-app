@@ -11,6 +11,7 @@ import { HttpApiError } from "effect/http-api"
 import { sizeText } from "../gone/Gone.ts"
 import { HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
+import { workedOutList, type WorkingOut } from "../home/WorkedOutList.ts"
 import { lookedUpPoster, lookupRead } from "../integrations/arr.ts"
 import { type FinishedTorrent, finishedTorrentsRead, torrentFilesRead } from "../integrations/qbittorrent.ts"
 import { radarrQueueRowsRead } from "../integrations/radarr.ts"
@@ -31,12 +32,15 @@ const nothing = (unavailable: ReadonlyArray<SeedingOnlyService>): SeedingOnlyLis
 
 /** How often Quai Home works out what only seeds, so the app shows it at once. */
 export const seedingOnlyCheckedEvery = "15 minutes"
-
-/** How old a list worked out may be to be served: past two checks, one was missed (Quai Home offline). */
-export const seedingOnlyKeptMs = 30 * 60_000
+const seedingOnlyCheckedEveryMs = 15 * 60_000
 
 /** What an app asks of the list beyond its items: each field one an app from before it can't read. */
-type Asked = { readonly posters: boolean; readonly checkedAt: boolean; readonly seedTime: boolean }
+type Asked = {
+  readonly posters: boolean
+  readonly checkedAt: boolean
+  readonly since: boolean
+  readonly seedTime: boolean
+}
 
 /** A title as the app asked it: without its poster or its torrents' seed time, for an app that can't read them. */
 const titleAsAsked = ({ posterUrl, torrents, ...title }: SeedingOnlyTitle, asked: Asked): SeedingOnlyTitle => ({
@@ -45,12 +49,44 @@ const titleAsAsked = ({ posterUrl, torrents, ...title }: SeedingOnlyTitle, asked
   torrents: asked.seedTime ? torrents : torrents.map(({ seedingSeconds: _, ...torrent }) => torrent)
 })
 
-/** The list as the app asked it: without the posters, the seed times or the time of its check, for an app that can't read them. */
-const asAsked = ({ checkedAt, ...list }: SeedingOnlyList, asked: Asked): SeedingOnlyList => ({
+/**
+ * The list as the app asked it: without the posters, the seed times, the time of its check or
+ * since when, for an app that can't read them.
+ */
+const asAsked = ({ checkedAt, unavailableSince, ...list }: SeedingOnlyList, asked: Asked): SeedingOnlyList => ({
   ...list,
   items: list.items.map((item) => titleAsAsked(item, asked)),
-  ...(asked.checkedAt && checkedAt !== undefined ? { checkedAt } : {})
+  ...(asked.checkedAt && checkedAt !== undefined ? { checkedAt } : {}),
+  ...(asked.since && unavailableSince !== undefined ? { unavailableSince } : {})
 })
+
+/** The list as last worked out, and whether qBittorrent was reached for it. */
+export interface SeedingOnlyWorkedOut {
+  readonly list: SeedingOnlyList
+  readonly reached: boolean
+}
+
+/**
+ * This working out, or, when a service didn't answer it (nothing is listed: Quai can't be sure),
+ * the titles of the last one (GLOSSARY: worked-out list), with since when each is silent.
+ * Without qBittorrent, nothing is kept; after a removal (`change`), no title: the last one may
+ * hold what was just removed.
+ */
+export const carryOverSeedingOnly = (
+  before: SeedingOnlyWorkedOut | undefined,
+  next: SeedingOnlyWorkedOut,
+  at: { readonly startedAt: number; readonly why: WorkingOut }
+): SeedingOnlyWorkedOut => {
+  const { startedAt, why } = at
+  if (next.list.unavailable.length === 0 || !next.reached) return next
+  const sinceBefore = new Map((before?.list.unavailableSince ?? []).map((entry) => [entry.service, entry.since]))
+  const unavailableSince = next.list.unavailable.map((service) => ({
+    service,
+    since: sinceBefore.get(service) ?? Math.floor(startedAt / 1000)
+  }))
+  const kept = before?.reached === true && next.list.items.length === 0 && why !== "change" ? before.list : next.list
+  return { reached: true, list: { ...next.list, items: kept.items, sizeBytes: kept.sizeBytes, unavailableSince } }
+}
 
 /** "About Time (2013)", "About Time (2013) and Andor · Season 1", "About Time (2013) and 2 more". */
 const titlesText = (titles: ReadonlyArray<string>) =>
@@ -66,18 +102,19 @@ const queuedHashes = (records: ReadonlyArray<{ readonly downloadId?: string | nu
 /**
  * Free up space (GLOSSARY): the titles whose torrents only seed (`SeedingOnly.ts`), and Remove,
  * which takes the chosen ones out of qBittorrent with their files. Quai Home's disk says which
- * files only torrents hold: without the downloads mounted, nothing is listed. The list is worked
- * out every 15 minutes with its posters, and served as it is: each title's lookup takes seconds.
- * It is worked out again when asked (a pull), when the last one missed a service or is too old,
- * after a removal, and before one.
+ * files only torrents hold: without the downloads mounted, nothing is listed. The list is a
+ * worked-out list, every 15 minutes with its posters, served as it is: each title's lookup takes
+ * seconds. It is worked out again on a pull, after a removal, and once qBittorrent is reached or
+ * no longer; a removal reads it anew first.
  */
 export class FreeUpSpace extends Context.Service<FreeUpSpace, {
   /** Works out the list, with its posters, and keeps it to serve. Never fails: offline, next time. */
   readonly check: Effect.Effect<void>
   /**
    * `posters`: each title's, looked up in Radarr or Sonarr; an app from before them can't read them.
-   * `now`: worked out now (a pull), not the list kept. `checkedAt`: when it was worked out; an app
-   * from before it can't read it. `seedTime`: each torrent's (GLOSSARY: seed time); an app from before it can't read it.
+   * `now`: worked out now (a pull), not the list kept. `checkedAt`: when it was worked out;
+   * `since`: since when a service that didn't answer is silent; `seedTime`: each torrent's
+   * (GLOSSARY: seed time). An app from before them can't read them.
    */
   readonly list: (asked: Asked & { readonly now: boolean }) => Effect.Effect<SeedingOnlyList, HomeOffline>
   /** Each item whole: its torrents and their files. An id no longer listed is a 404, and nothing goes. */
@@ -145,12 +182,14 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
      */
     const posters = new Map<string, string | undefined>()
 
-    /** Each title with its poster, when Radarr or Sonarr finds it by name; without, otherwise. */
-    const withPosters = (items: ReadonlyArray<SeedingOnlyTitle>) =>
+    /** Each title with its poster, when Radarr or Sonarr (reached) finds it by name; without, otherwise. */
+    const withPosters = (items: ReadonlyArray<SeedingOnlyTitle>, reached: ReadonlyArray<string>) =>
       Effect.gen(function*() {
         const lookups = items.map((item) => {
           const lookup = posterLookup(item)
-          return lookup === undefined ? undefined : { ...lookup, key: `${lookup.kind} ${lookup.year} ${lookup.term}` }
+          // A movie is looked up in Radarr, a series in Sonarr: one Quai Home doesn't reach, no poster.
+          if (lookup === undefined || !reached.includes(lookup.kind === "movie" ? "radarr" : "sonarr")) return undefined
+          return { ...lookup, key: `${lookup.kind} ${lookup.year} ${lookup.term}` }
         })
         const asked = new Set(lookups.flatMap((lookup) => lookup === undefined ? [] : [lookup.key]))
         for (const key of posters.keys()) if (!asked.has(key)) posters.delete(key)
@@ -194,52 +233,39 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         )
         const items = seedingOnly({ torrents, files: yield* filesOnDisk(torrents), queued: new Set(queued), now })
         return {
-          items: asked.posters ? [...yield* withPosters(items)] : [...items],
+          items: asked.posters ? [...yield* withPosters(items, reached)] : [...items],
           sizeBytes: items.reduce((total, item) => total + item.sizeBytes, 0),
           unavailable,
           checkedAt: now
         }
       })
 
-    /** The last list worked out with its posters (`checkedAt`: when). */
-    let kept: SeedingOnlyList | undefined
-    /** Removals so far: a list worked out while one was made may still hold what went. */
-    let removals = 0
-
-    /** The list worked out with its posters, kept to serve. */
-    const workOutAndKeep = Effect.gen(function*() {
-      const before = removals
-      // qBittorrent not reached, the list is empty, not worked out: kept, it would hide what only seeds once it is.
-      const reached = (yield* reads.services).includes("qbittorrent")
-      const list = yield* workOut({ posters: true })
-      if (reached && removals === before) kept = list
-      return list
+    /** The list worked out with its posters, kept to serve (GLOSSARY: worked-out list). */
+    const kept = yield* workedOutList<SeedingOnlyWorkedOut, HomeOffline, never>({
+      everyMs: seedingOnlyCheckedEveryMs,
+      workOut: (why, before, startedAt) =>
+        Effect.gen(function*() {
+          // A pull reads again what was read a moment ago: what it pulls for may be there.
+          if (why === "pull") yield* Effect.forEach(["qbittorrent", "radarr", "sonarr"] as const, reads.forget)
+          const reached = (yield* reads.services).includes("qbittorrent")
+          const list = yield* workOut({ posters: true })
+          return carryOverSeedingOnly(before?.value, { list, reached }, { startedAt, why })
+        })
     })
-
-    /** The list kept, while every service answered it and no check was missed. */
-    const servable = Effect.map(
-      Clock.currentTimeMillis,
-      (now) =>
-        kept !== undefined && kept.unavailable.length === 0 && now - (kept.checkedAt ?? 0) < seedingOnlyKeptMs
-          ? kept
-          : undefined
-    )
-
     const list = (asked: Asked & { readonly now: boolean }) =>
       Effect.gen(function*() {
-        const served = asked.now ? undefined : yield* servable
-        if (served !== undefined) return asAsked(served, asked)
-        // Without posters, nothing waits on a lookup, and nothing is kept: the next app would miss them.
-        return asAsked(asked.posters ? yield* workOutAndKeep : yield* workOut({ posters: false }), asked)
+        const reached = (yield* reads.services).includes("qbittorrent")
+        const last = (yield* kept.latest({ pull: asked.now })).value
+        // qBittorrent reached since, or no longer: the list kept can't say.
+        const served = last.reached === reached ? last : yield* kept.workOut("change")
+        return asAsked(served.list, asked)
       })
-
-    const check = workOutAndKeep.pipe(
+    const check = kept.workOut("check").pipe(
       Effect.asVoid,
       Effect.catch((error) => Effect.logDebug(`seeding only not worked out: ${error.message}`))
     )
-
     const remove = (ids: ReadonlyArray<string>) =>
-      Effect.gen(function*() {
+      kept.changing(Effect.gen(function*() {
         // Unreached, the list is empty, not unsure: said here, not as ids no longer listed.
         if (!(yield* reads.services).includes("qbittorrent")) {
           return yield* Effect.fail(new FreeUpSpaceFailed({ message: "qbittorrent isn't reached" }))
@@ -270,9 +296,6 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
             body: { hashes: hashes.join("|"), deleteFiles: "true" }
           }, (message) => new FreeUpSpaceFailed({ message }))
         )
-        // What went would still be listed: the next list is worked out anew.
-        kept = undefined
-        removals += 1
         // Each title a gone mark, on every media disk: Quai can't tell which disk qBittorrent keeps it on.
         // Items of one title (two of its releases, each with its cross-seeds) are one mark.
         const at = yield* Clock.currentTimeMillis
@@ -284,7 +307,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
           { discard: true }
         )
         return { torrents: hashes.length, sizeBytes }
-      })
+      }))
 
     return { check, list, remove }
   })

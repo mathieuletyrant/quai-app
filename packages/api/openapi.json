@@ -833,6 +833,17 @@
             "required": false
           },
           {
+            "name": "unavailable",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "since"
+              ]
+            },
+            "required": false
+          },
+          {
             "name": "seed",
             "in": "query",
             "schema": {
@@ -6736,6 +6747,12 @@
               "$ref": "#/components/schemas/SeedingOnlyService"
             }
           },
+          "unavailableSince": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeedingOnlyUnavailableSince"
+            }
+          },
           "checkedAt": {
             "type": "number"
           }
@@ -6744,6 +6761,22 @@
           "items",
           "sizeBytes",
           "unavailable"
+        ],
+        "additionalProperties": false
+      },
+      "SeedingOnlyUnavailableSince": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "$ref": "#/components/schemas/SeedingOnlyService"
+          },
+          "since": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "service",
+          "since"
         ],
         "additionalProperties": false
       },

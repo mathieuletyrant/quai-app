@@ -64,6 +64,12 @@ extension Components.Schemas.SeedingOnly {
         let needed = unavailable.filter { $0 != .cleanuparr }
         if !needed.isEmpty {
             let names = needed.map { ServiceLook.name($0.rawValue) }.joined(separator: " and ")
+            // Silent, a service keeps the titles of the check before: the note says since when.
+            let since = (unavailableSince ?? []).filter { needed.contains($0.service) }.map(\.since).min()
+            if let since, !items.isEmpty {
+                let time = Date(timeIntervalSince1970: since).formatted(date: .omitted, time: .shortened)
+                return "\(names) didn't answer since \(time): the titles are as they were then. Pull to try again."
+            }
             return "\(names) didn't answer: nothing is listed, Quai can't be sure what the library holds. Pull to try again."
         }
         return unavailable.isEmpty ? nil : "Cleanuparr didn't answer: what it found unlinked may be missing."
