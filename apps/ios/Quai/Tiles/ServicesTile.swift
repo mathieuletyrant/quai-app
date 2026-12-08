@@ -1,0 +1,64 @@
+import SwiftUI
+
+/// The Home's Services tile: large, a dot per service Quai Home reaches, how many answer,
+/// and a line of figures; small, how many answer out of how many, the first that doesn't by name,
+/// and the dots. Always on the Home, unless this iPhone hid it. It opens the Services screen,
+/// where each service's site is one tap away.
+struct ServicesTile: View {
+    let overview: Components.Schemas.ServicesOverview
+    var small = false
+
+    private var color: Color { overview.notAnswering.isEmpty ? Palette.ok : Palette.alert }
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .leading), count: 4)
+
+    var body: some View {
+        if small { smallBody } else { largeBody }
+    }
+
+    private var smallBody: some View {
+        SquareTile {
+            TileHeader(title: "Services", systemImage: "server.rack", color: color)
+            Spacer(minLength: 8)
+            TileFigure(
+                count: overview.items.count - overview.notAnswering.count,
+                total: overview.items.count,
+                color: color,
+                caption: overview.notAnswering.first.map { "\($0.name) down" } ?? "answer",
+                alert: !overview.notAnswering.isEmpty
+            )
+            HStack(spacing: 5) {
+                ForEach(overview.items) { item in
+                    Circle().fill(item.answers ? Palette.ok : Palette.alert).frame(width: 8, height: 8)
+                }
+            }
+            .padding(.top, 8)
+            .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var largeBody: some View {
+        Tile {
+            TileHeader(title: "Services", systemImage: "server.rack", color: color, opens: true)
+            Text(overview.headline)
+                .font(TileFont.headline)
+                .foregroundStyle(TileInk.text)
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
+                ForEach(overview.items) { item in
+                    HStack(spacing: 6) {
+                        Circle().fill(item.answers ? Palette.ok : Palette.alert).frame(width: 8, height: 8)
+                        Text(item.name)
+                            .font(TileFont.caption)
+                            .foregroundStyle(item.answers ? TileInk.muted : TileInk.alert)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                }
+            }
+            if let footnote = overview.footnote {
+                TileFootnote(text: footnote.text, color: footnote.color)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
