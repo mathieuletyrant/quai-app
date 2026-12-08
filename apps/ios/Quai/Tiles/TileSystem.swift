@@ -1,8 +1,8 @@
 import SwiftUI
 
 // The Home tiles' design system: every tile in Quai/Tiles is built from these, and only these, so
-// that they all line up. SwiftLint's `tile_*` rules hold the folder to it: no font, text grey or
-// chevron of its own. A new need is a new entry here, named for its role, not a one-off in a tile.
+// that they all line up. `scripts/lint.sh` holds the folder to it: no font, text grey or chevron
+// of its own. A new need is a new entry here, named for its role, not a one-off in a tile.
 //
 // A tile, top to bottom:
 //   TileHeader   the label (symbol in the tile's color, title in grey), "· detail" in the faint

@@ -250,8 +250,6 @@ extension Date {
 
 // MARK: Cards
 
-// The Home tiles' parts are in Quai/Tiles/TileSystem.swift.
-
 /// A block of content on a detail screen.
 struct Card<Content: View>: View {
     var spacing: CGFloat = 14
