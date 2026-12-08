@@ -56,7 +56,7 @@ struct FreeUpSpaceTests {
           {"hash":"q","name":"Up.mkv","ratio":0.9,"seedingSeconds":864000}
         ]}],"sizeBytes":1,"unavailable":[]}
         """#)
-        #expect(paused.items[0].seedTime == 86400)
+        #expect(paused.items[0].seedTime == 86_400)
         // A Quai Home from before seed times: none shown, nothing else changes.
         #expect(seeding.items[1].seedTime == nil)
         #expect(seeding.items[1].torrents.map { $0.detail(locale: english) } == ["ratio 1.00"])
