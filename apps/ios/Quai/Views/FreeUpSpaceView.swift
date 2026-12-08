@@ -136,12 +136,15 @@ struct FreeUpSpaceSheet: View {
     private var chosenBytes: Double { chosen.reduce(0) { $0 + $1.sizeBytes } }
 
     var body: some View {
+        // Every minute: a sheet left open doesn't say "now" for a quarter of an hour.
+        TimelineView(.everyMinute) { context in
+            page.sheetBar("Free up space", subtitle: list?.checkedText(now: context.date) ?? "Titles no longer in Radarr or Sonarr")
+        }
+    }
+
+    private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                // Every minute: a sheet left open doesn't say "now" for a quarter of an hour.
-                TimelineView(.everyMinute) { context in
-                    SheetHeader(title: "Free up space", subtitle: list?.checkedText(now: context.date) ?? "Titles no longer in Radarr or Sonarr")
-                }
                 if let failure {
                     MessageTile(title: "Couldn't remove them", message: failure, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
                 }

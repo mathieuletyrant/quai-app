@@ -39,6 +39,25 @@ struct ScreenTests {
         #expect(stack.isNavigationBarHidden)
     }
 
+    /// A sheet given `sheetBar` keeps the system's bar there: its title, and the close button beside it.
+    @Test func aSheetBarShowsTheSystemsBarWithItsTitleAndClose() async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: SheetWithBar())
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        var sheet: UINavigationController?
+        for _ in 0..<30 where sheet == nil {
+            try await Task.sleep(for: .milliseconds(100))
+            sheet = window.rootViewController?.presentedViewController.flatMap { Self.find(in: $0) }
+        }
+        let stack = try #require(sheet, "no sheet")
+        #expect(!stack.isNavigationBarHidden)
+        let item = try #require(stack.topViewController?.navigationItem)
+        #expect(item.title == "Free up space")
+        #expect(item.rightBarButtonItems?.isEmpty == false)
+    }
+
     private static func stack(in window: UIWindow) async throws -> UINavigationController {
         for _ in 0..<20 {
             if let root = window.rootViewController, let stack = find(in: root) { return stack }
@@ -64,6 +83,17 @@ private struct SheetOverRoot: View {
     var body: some View {
         Color.clear.sheet(isPresented: $shows) {
             NavigationStack { Screen(isSheetRoot: true) { Text("Sheet") } content: { EmptyView() } }
+        }
+    }
+}
+
+/// A sheet with its bar, shown over a page.
+private struct SheetWithBar: View {
+    @State private var shows = true
+
+    var body: some View {
+        Color.clear.sheet(isPresented: $shows) {
+            ScrollView { Text("Sheet") }.sheetBar("Free up space", subtitle: "Checked now")
         }
     }
 }
