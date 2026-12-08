@@ -72,7 +72,7 @@ export const testAppWith = <E>(
         TestRunner.layer,
         Library.layer,
         Storage.layer,
-        FreeUpSpace.layer,
+        FreeUpSpace.layerWithoutLoop,
         Fixes.layer,
         Requests.layer.pipe(Layer.provide(Seerr.layer)),
         Upcoming.layer,

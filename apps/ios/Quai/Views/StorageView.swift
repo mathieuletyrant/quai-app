@@ -152,7 +152,7 @@ struct StorageView: View {
         }
         .refreshable {
             await connection.loadStorage(period)
-            await connection.loadSeedingOnly()
+            await connection.loadSeedingOnly(now: true)
         }
         .sheet(isPresented: $showsAllMarks) {
             if let disk {

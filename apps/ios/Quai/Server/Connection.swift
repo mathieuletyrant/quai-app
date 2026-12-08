@@ -536,9 +536,13 @@ final class Connection {
 
     // MARK: Free up space
 
-    /// The titles no longer in the library whose torrents only seed: Storage's row and its sheet.
-    func loadSeedingOnly() async {
-        await read(\.seedingOnly, failure: \.seedingOnlyError) { try await $0.getSeedingOnly(query: .init(with: .posters)).ok.body.json }
+    /// The titles no longer in the library whose torrents only seed, with their posters: Storage's
+    /// row and its sheet. Quai Home works the list out every 15 minutes and serves it at once;
+    /// `now` (a pull) works it out again.
+    func loadSeedingOnly(now: Bool = false) async {
+        await read(\.seedingOnly, failure: \.seedingOnlyError) {
+            try await $0.getSeedingOnly(query: .init(with: .posters, read: now ? .now : nil, checked: .at)).ok.body.json
+        }
     }
 
     /// Takes the titles chosen out of qBittorrent, their files with them; then reads the list again.
