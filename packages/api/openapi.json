@@ -831,6 +831,17 @@
               ]
             },
             "required": false
+          },
+          {
+            "name": "seed",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "time"
+              ]
+            },
+            "required": false
           }
         ],
         "security": [
@@ -6780,6 +6791,9 @@
           },
           "tracker": {
             "type": "string"
+          },
+          "seedingSeconds": {
+            "type": "number"
           }
         },
         "required": [
