@@ -117,6 +117,26 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home-small-bottom")
     }
 
+    /// The Home as a home arranges it, Services and Trackers side by side first: the App Store's
+    /// and the README's Home (apps/ios/AppStore/screens/home.png).
+    @Test func homeArranged() async throws {
+        let connection = try await Self.pairedConnection()
+        var preferences = try await connection.preferences()
+        preferences.homeTiles = HomeLayout(
+            order: [.services, .trackers, .storage, .upcoming, .recentlyAdded, .wanted],
+            hidden: [],
+            small: [.services, .trackers, .recentlyAdded, .wanted]
+        ).preferences
+        try await connection.save(preferences)
+        let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
+        try await Self.until("the Home's tiles, the library and the trackers", timeout: .seconds(60)) {
+            connection.upcoming != nil && connection.library != nil && connection.trackersTile != nil
+                && connection.services != nil && connection.fixes != nil && connection.requests != nil && connection.alerts != nil
+        }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-arranged")
+    }
+
     /// The Home being arranged: wobbling tiles with their corner buttons, Done, and Trackers hidden.
     @Test func homeEditing() async throws {
         let connection = try await Self.pairedConnection()
