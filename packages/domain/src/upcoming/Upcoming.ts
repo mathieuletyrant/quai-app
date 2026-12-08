@@ -7,7 +7,7 @@ import {
   type UpcomingUnavailableSince
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schedule } from "effect"
-import { Fixes } from "../fixes/Fixes.ts"
+import { Fixes, ReaderSeesToFix } from "../fixes/Fixes.ts"
 import type { WorkedOut } from "../fixes/WorkedOut.ts"
 import { dayOf } from "../home/Day.ts"
 import { HomeLink, type LinkedHome, offlineMessage } from "../home/HomeLink.ts"
@@ -384,7 +384,7 @@ export class Upcoming extends Context.Service<Upcoming, {
             if (why === "pull") yield* Effect.forEach(ownServices, reads.forget, { discard: true })
             const day = yield* today
             const stack = yield* readStack(reads, reach, rangeReads(day.today, upcomingReleaseDays, day.zone))
-            const toFix = yield* fixes.workedOut()
+            const toFix = yield* fixes.workedOut().pipe(Effect.provideService(ReaderSeesToFix, false))
             // Once space was decided on, the library is read each time: a plan may come between two.
             const library = freesSpace(plansOf(toFix, stack, day.now)) || before?.value.library !== undefined
               ? yield* libraryFor(reach, stack, day.now)
@@ -401,7 +401,10 @@ export class Upcoming extends Context.Service<Upcoming, {
       const list = (asked?: { readonly pull?: boolean; readonly since?: boolean }) =>
         Effect.gen(function*(): Effect.fn.Return<UpcomingList, HomeOffline> {
           const reach = yield* linked
-          const toFix = yield* fixes.workedOut({ pull: asked?.pull === true })
+          // Upcoming shows only part of the To fix list: its reader is still notified of the rest.
+          const toFix = yield* fixes.workedOut({ pull: asked?.pull === true }).pipe(
+            Effect.provideService(ReaderSeesToFix, false)
+          )
           const day = yield* today
           let reads = (yield* own.latest(asked)).value
           // A new day: the calendars are read from it.
