@@ -150,7 +150,7 @@ const setUp = (options: FakeHomeOptions = {}) =>
       Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
         next(HttpClientRequest.bearerToken(request, token))))
     )
-    return { home, api: api.fixes, deviceId }
+    return { home, api: api.fixes, deviceId, token }
   })
 
 const writes = (home: FakeHome) =>
@@ -569,6 +569,37 @@ describe("the To fix list, a worked-out list", () => {
       yield* TestClock.adjust(workedOutEveryMs)
       yield* fixes.check
       expect(sent).toHaveLength(1)
+    }).pipe(Effect.provide(testAppPushingTo(sent)))
+  })
+})
+
+describe("an iPhone that read Upcoming only", () => {
+  it.effect("hasn't seen the To fix list: Upcoming working it out still notifies it", () => {
+    const sent: Array<ApnsRequest> = []
+    return Effect.gen(function*() {
+      let planned = false
+      const { deviceId, token } = yield* setUp({
+        answer: recorded({
+          "reclaimerr GET /api/v1/candidates": () => {
+            const page = fixture("reclaimerr/candidates.json") as { items: Array<{ id: number }> }
+            return { json: planned ? page : { ...page, items: page.items.filter((item) => item.id !== 42) } }
+          }
+        })
+      })
+      yield* (yield* Devices).update(deviceId, { notificationToken: "tok-reader" })
+      const upcoming = yield* HttpApiTest.groups(QuaiApi, ["upcoming"]).pipe(
+        Effect.provide(
+          HttpApiMiddleware.layerClient(
+            DeviceAuth,
+            ({ request, next }) => next(HttpClientRequest.bearerToken(request, token))
+          )
+        )
+      )
+      yield* (yield* Fixes).check
+      planned = true
+      yield* TestClock.adjust(workedOutEveryMs)
+      yield* upcoming.upcoming.list({ query: {} })
+      expect(sent.map((request) => request.deviceToken)).toEqual(["tok-reader"])
     }).pipe(Effect.provide(testAppPushingTo(sent)))
   })
 })

@@ -80,6 +80,12 @@ type FixError = HomeOffline | HttpApiError.NotFound | InvalidFix | FixFailed
 /** The services the To fix rules read: a pull reads them all again. */
 const fixServices: ReadonlyArray<FixService> = ["radarr", "sonarr", "reclaimerr", "cleanuparr", "prowlarr"]
 
+/**
+ * Whether the iPhone asking sees the To fix list it has worked out: what's new on it isn't
+ * notified to that iPhone. Off for another screen built on it (Upcoming), which shows only part.
+ */
+export const ReaderSeesToFix = Context.Reference<boolean>("quai/ReaderSeesToFix", { defaultValue: () => true })
+
 /** The media adapters, in the order their problems are listed and their services reported. */
 const media = [movies, series] as const
 
@@ -328,7 +334,8 @@ export class Fixes extends Context.Service<Fixes, {
             const next = carryOver(before?.value, yield* detect(), startedAt)
             const shown = yield* shownOf(next)
             const device = yield* Effect.serviceOption(CurrentDevice)
-            const seenBy: DeviceId | undefined = why === "check" ? undefined : Option.getOrUndefined(device)?.id
+            const sees = why !== "check" && (yield* ReaderSeesToFix)
+            const seenBy: DeviceId | undefined = sees ? Option.getOrUndefined(device)?.id : undefined
             yield* notices.after({ list: shown.list, hidden: shown.hidden, seenBy })
             return next
           })
