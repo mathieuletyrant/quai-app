@@ -91,21 +91,41 @@ enum Palette {
     static func lightTwin(of hex: String) -> String {
         let key = hex.uppercased()
         if let twin = lightTwins[key] { return twin }
-        guard let rgb = rgb(key) else { return lightTwins["#6FD3C2"]! }
-        return String(format: "#%02X%02X%02X", Int(Double(rgb.r) * 0.62), Int(Double(rgb.g) * 0.62), Int(Double(rgb.b) * 0.62))
+        guard let rgb = RGB(hex: key) else { return accentLight }
+        return String(format: "#%02X%02X%02X", Int(Double(rgb.red) * 0.62), Int(Double(rgb.green) * 0.62), Int(Double(rgb.blue) * 0.62))
     }
+
+    private static let accentLight = "#0E8070"
 
     private static let lightTwins = [
         "#FFC230": "#A86400", "#FF8A3D": "#C2500A", "#FF6B5B": "#D2362B", "#B57EDC": "#8A45BC",
-        "#8B8CF8": "#5251D6", "#4FC3F7": "#0A72B0", "#6FD3C2": "#0E8070", "#F78FB3": "#C73B74",
+        "#8B8CF8": "#5251D6", "#4FC3F7": "#0A72B0", "#6FD3C2": accentLight, "#F78FB3": "#C73B74",
         "#8FA8C8": "#55708F", "#A3E635": "#4A7F00",
     ]
+}
 
-    /// "#RRGGBB" as its three channels; nil when it isn't one.
-    static func rgb(_ hex: String) -> (r: Int, g: Int, b: Int)? {
+/// A color's three channels, 0 to 255.
+struct RGB: Equatable {
+    let red: Int
+    let green: Int
+    let blue: Int
+
+    /// "#RRGGBB"; nil when it isn't one.
+    init?(hex: String) {
         let digits = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
         guard digits.count == 6, let value = UInt32(digits, radix: 16) else { return nil }
-        return (Int(value >> 16 & 0xFF), Int(value >> 8 & 0xFF), Int(value & 0xFF))
+        red = Int(value >> 16 & 0xFF)
+        green = Int(value >> 8 & 0xFF)
+        blue = Int(value & 0xFF)
+    }
+
+    /// Quai's teal, for a color that isn't one.
+    static let teal = RGB(red: 0x6F, green: 0xD3, blue: 0xC2)
+
+    private init(red: Int, green: Int, blue: Int) {
+        self.red = red
+        self.green = green
+        self.blue = blue
     }
 }
 
@@ -130,7 +150,7 @@ extension Color {
 extension UIColor {
     /// "#RRGGBB"; falls back to Quai's teal.
     convenience init(hex: String) {
-        let rgb = Palette.rgb(hex) ?? (0x6F, 0xD3, 0xC2)
-        self.init(red: CGFloat(rgb.r) / 255, green: CGFloat(rgb.g) / 255, blue: CGFloat(rgb.b) / 255, alpha: 1)
+        let rgb = RGB(hex: hex) ?? .teal
+        self.init(red: CGFloat(rgb.red) / 255, green: CGFloat(rgb.green) / 255, blue: CGFloat(rgb.blue) / 255, alpha: 1)
     }
 }

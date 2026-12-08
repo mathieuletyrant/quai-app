@@ -19,8 +19,8 @@ struct PaletteTests {
     @Test func aColorThatIsNoHexIsQuaisGreen() {
         #expect(Palette.lightTwin(of: "") == "#0E8070")
         #expect(Palette.lightTwin(of: "teal") == "#0E8070")
-        #expect(Palette.rgb("#12345") == nil)
-        #expect(Palette.rgb("#GGGGGG") == nil)
+        #expect(RGB(hex: "#12345") == nil)
+        #expect(RGB(hex: "#GGGGGG") == nil)
     }
 
     @Test func aColorFollowsTheAppearance() {
