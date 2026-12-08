@@ -15,7 +15,8 @@ export const StorageHandlers = HttpApiBuilder.group(QuaiApi, "storage", (handler
         freeUpSpace.list({
           posters: query.with === "posters",
           now: query.read === "now",
-          checkedAt: query.checked === "at"
+          checkedAt: query.checked === "at",
+          since: query.unavailable === "since"
         }))
       .handle("removeSeedingOnly", ({ payload }) =>
         freeUpSpace.remove(payload.ids))

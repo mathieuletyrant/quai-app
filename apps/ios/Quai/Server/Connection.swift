@@ -549,7 +549,7 @@ final class Connection {
     /// `now` (a pull) works it out again.
     func loadSeedingOnly(now: Bool = false) async {
         await read(\.seedingOnly, failure: \.seedingOnlyError) {
-            try await $0.getSeedingOnly(query: .init(with: .posters, read: now ? .now : nil, checked: .at)).ok.body.json
+            try await $0.getSeedingOnly(query: .init(with: .posters, read: now ? .now : nil, checked: .at, unavailable: .since)).ok.body.json
         }
     }
 

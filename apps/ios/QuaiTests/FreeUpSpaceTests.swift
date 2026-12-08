@@ -76,4 +76,13 @@ struct FreeUpSpaceTests {
         let lessSure = try list(#"{"items":[],"sizeBytes":0,"unavailable":["cleanuparr"]}"#)
         #expect(lessSure.note == "Cleanuparr didn't answer: what it found unlinked may be missing.")
     }
+
+    @Test func aSilentServiceKeepsTheTitlesOfTheCheckBeforeSayingSinceWhen() throws {
+        let kept = try list(#"""
+        {"items":[{"id":"c","title":"Up (2009)","sizeBytes":1,"why":"notInLibrary","torrents":[{"hash":"c","name":"Up (2009)","ratio":1}]}],
+         "sizeBytes":1,"unavailable":["radarr"],"unavailableSince":[{"service":"radarr","since":1800000000}]}
+        """#)
+        let time = Date(timeIntervalSince1970: 1_800_000_000).formatted(date: .omitted, time: .shortened)
+        #expect(kept.note == "Radarr didn't answer since \(time): the titles are as they were then. Pull to try again.")
+    }
 }
