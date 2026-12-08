@@ -16,6 +16,8 @@ enum QuaiFont {
     static let figure = Font.system(size: 44, weight: .bold, design: .rounded)
     /// What a small tile's count is out of ("/8"), after it.
     static let figureTotal = Font.system(size: 22, weight: .semibold, design: .rounded)
+    /// A small tile's reading that is more than a count ("813 GB"): the figures' face, smaller.
+    static let reading = Font.system(size: 26, weight: .bold, design: .rounded)
     /// A service's name over a title, in small capitals.
     static let tag = Font.system(size: 11, weight: .bold)
 }
@@ -300,6 +302,34 @@ struct TileLabel: View {
             Image(systemName: systemImage).foregroundStyle(color)
         }
         .labelStyle(TileLabelStyle())
+    }
+}
+
+/// A tile's first line, the same on every tile: its label, what it shows in a word ("· ratio") in
+/// the tertiary grey, and on a large tile the chevron saying a tap opens it.
+struct TileHeader: View {
+    var title: String
+    var systemImage: String
+    var color: Color
+    var detail: String?
+    var opens = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            TileLabel(title: title, systemImage: systemImage, color: color)
+            if let detail {
+                Text("· \(detail)")
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.tertiaryText)
+                    .lineLimit(1)
+            }
+            if opens {
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.tertiaryText)
+            }
+        }
     }
 }
 

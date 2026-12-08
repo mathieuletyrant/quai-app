@@ -460,7 +460,7 @@ struct FreeUpSpaceLine: View {
                 Text("\(Text(Format.bytes(list.sizeBytes)).fontWeight(.semibold).foregroundStyle(color)) to win back · \(list.titlesText)")
                     .font(QuaiFont.caption)
                     .monospacedDigit()
-                    .foregroundStyle(Palette.primaryText)
+                    .foregroundStyle(Palette.secondaryText)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: 8)

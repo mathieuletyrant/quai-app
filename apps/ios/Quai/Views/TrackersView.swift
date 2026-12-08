@@ -182,13 +182,7 @@ struct TrackersTile: View {
     /// Each tracker's ratio, with how it moved this week: what the large tile's curves say, in a word.
     private var smallBody: some View {
         SquareTile {
-            HStack(spacing: 6) {
-                TileLabel(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers)
-                Text("· ratio")
-                    .font(QuaiFont.caption)
-                    .foregroundStyle(Palette.tertiaryText)
-                    .lineLimit(1)
-            }
+            TileHeader(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers, detail: "ratio")
             Spacer(minLength: 8)
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(trackers.prefix(Self.smallRows)) { tracker in
@@ -236,16 +230,7 @@ struct TrackersTile: View {
 
     private var largeBody: some View {
         Tile {
-            HStack {
-                TileLabel(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers)
-                Text("· \(Self.periodLabel)")
-                    .font(QuaiFont.caption)
-                    .foregroundStyle(Palette.tertiaryText)
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Palette.tertiaryText)
-            }
+            TileHeader(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers, detail: Self.periodLabel, opens: true)
             VStack(spacing: 4) {
                 ForEach(trackers.prefix(Self.rows)) { tracker in
                     TrackerTileRow(tracker: tracker)

@@ -417,13 +417,7 @@ struct UpcomingTile: View {
 
     private var largeBody: some View {
         Tile {
-            HStack {
-                TileLabel(title: "Upcoming", systemImage: "calendar", color: Palette.releases)
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Palette.tertiaryText)
-            }
+            TileHeader(title: "Upcoming", systemImage: "calendar", color: Palette.releases, opens: true)
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(soonest) { item in
                     UpcomingRow(item: item, when: schedule.when(item), compact: true)

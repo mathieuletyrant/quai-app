@@ -76,7 +76,7 @@ struct ServicesTile: View {
 
     private var largeBody: some View {
         Tile {
-            TileLabel(title: "Services", systemImage: "server.rack", color: color)
+            TileHeader(title: "Services", systemImage: "server.rack", color: color, opens: true)
             Text(overview.headline)
                 .font(QuaiFont.headline)
                 .foregroundStyle(Palette.primaryText)

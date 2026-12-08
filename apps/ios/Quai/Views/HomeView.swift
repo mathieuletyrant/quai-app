@@ -363,13 +363,7 @@ private struct RecentlyAddedTile: View {
 
     private var largeBody: some View {
         Tile {
-            HStack {
-                TileLabel(title: "Recently added", systemImage: "sparkles", color: Palette.library)
-                Text("· \(highlights.recentCaption)")
-                    .font(QuaiFont.caption)
-                    .foregroundStyle(Palette.tertiaryText)
-                    .lineLimit(1)
-            }
+            TileHeader(title: "Recently added", systemImage: "sparkles", color: Palette.library, detail: highlights.recentCaption, opens: true)
             HStack(alignment: .top, spacing: 10) {
                 ForEach(highlights.latest) { item in
                     VStack(alignment: .leading, spacing: 6) {
@@ -399,7 +393,7 @@ private struct RecentlyAddedTile: View {
                 .frame(maxWidth: .infinity)
             Spacer(minLength: 8)
             Text(highlights.latest.first?.title ?? "")
-                .font(.system(size: 15, weight: .semibold))
+                .font(QuaiFont.subheadline.weight(.semibold))
                 .foregroundStyle(Palette.primaryText)
                 .lineLimit(1)
             Text(highlights.recentCaption)
@@ -459,12 +453,7 @@ private struct WantedTile: View {
 
     private var largeBody: some View {
         Tile {
-            HStack(spacing: 6) {
-                TileLabel(title: "Wanted", systemImage: "magnifyingglass", color: color)
-                Text(count == 0 ? "· Nothing missing" : "· \(count) missing")
-                    .font(QuaiFont.caption)
-                    .foregroundStyle(Palette.tertiaryText)
-            }
+            TileHeader(title: "Wanted", systemImage: "magnifyingglass", color: color, detail: count == 0 ? "Nothing missing" : "\(count) missing", opens: true)
             if highlights.wantedItems.isEmpty {
                 Label("Everything wanted is in the library", systemImage: "checkmark.circle.fill")
                     .font(QuaiFont.subheadline)
