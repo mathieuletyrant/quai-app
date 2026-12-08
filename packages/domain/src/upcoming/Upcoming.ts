@@ -3,15 +3,17 @@ import {
   HomeProtocol,
   type Upcoming as UpcomingList,
   upcomingReleaseDays,
-  type UpcomingService
+  type UpcomingService,
+  type UpcomingUnavailableSince
 } from "@quai/api"
-import { Clock, Context, Effect, Layer, Option } from "effect"
+import { Clock, Context, Effect, Layer, Option, Schedule } from "effect"
 import { Fixes } from "../fixes/Fixes.ts"
-import { unavailableSince, type WorkedOut } from "../fixes/WorkedOut.ts"
+import type { WorkedOut } from "../fixes/WorkedOut.ts"
 import { dayOf } from "../home/Day.ts"
 import { HomeLink, type LinkedHome, offlineMessage } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { HomeTime } from "../home/HomeTime.ts"
+import { workedOutList } from "../home/WorkedOutList.ts"
 import { epochSeconds, mediaManagementRead } from "../integrations/arr.ts"
 import {
   downloadCleanerJobRead,
@@ -134,6 +136,8 @@ export interface Gathered {
   readonly today: string
   readonly now: number
   readonly stack: StackReads
+  /** Upcoming's own services that didn't answer its last working out: what `stack` holds of them is older. */
+  readonly silent: ReadonlyArray<OwnService>
   readonly toFix: ToFix
   readonly plans: Plans
   /** Undefined when nothing frees space, so it wasn't read. */
@@ -175,15 +179,17 @@ export const spaceFreed = ({ library, now, plans, reach, stack }: SpaceSources):
 
 /** The services reached that didn't answer, in the order the app shows them. */
 export const unavailableOf = (
-  { reach, stack, toFix }: Pick<Gathered, "reach" | "stack" | "toFix">
+  { reach, silent, toFix }: Pick<Gathered, "reach" | "silent" | "toFix">
 ): Array<UpcomingService> => {
-  const cleanuparrDown = toFix.unavailable.includes("cleanuparr") || (reach.cleaning && Option.isNone(stack.cleaner))
   const down: ReadonlyArray<readonly [UpcomingService, boolean]> = [
-    ["radarr", stack.calendars.unavailable.includes("radarr")],
-    ["sonarr", stack.calendars.unavailable.includes("sonarr")],
+    ["radarr", silent.includes("radarr")],
+    ["sonarr", silent.includes("sonarr")],
     ["reclaimerr", reach.has("reclaimerr") && toFix.unavailable.includes("reclaimerr")],
-    ["cleanuparr", reach.has("cleanuparr") && cleanuparrDown],
-    ["qbittorrent", reach.has("qbittorrent") && Option.isNone(stack.finished)]
+    [
+      "cleanuparr",
+      silent.includes("cleanuparr") || (reach.has("cleanuparr") && toFix.unavailable.includes("cleanuparr"))
+    ],
+    ["qbittorrent", silent.includes("qbittorrent")]
   ]
   return down.flatMap(([service, isDown]) => isDown ? [service] : [])
 }
@@ -231,27 +237,125 @@ export const spaceBackOfCarriedOut = (
     return spaceFreed({ reach, now, plans, stack, library }).deletions.get(planned.candidate.id)
   })
 
-/** The services Upcoming reads of its own, beside the To fix list: a pull reads them again. */
-const ownServices: ReadonlyArray<HomeProtocol.HomeService> = ["radarr", "sonarr", "cleanuparr", "qbittorrent"]
+/** The services Upcoming reads of its own, beside the To fix list. */
+export type OwnService = "radarr" | "sonarr" | "cleanuparr" | "qbittorrent"
+const ownServices: ReadonlyArray<OwnService> = ["radarr", "sonarr", "cleanuparr", "qbittorrent"]
+
+/**
+ * How often Quai Home works Upcoming's own reads out: every 5 minutes. They are the calendars, the
+ * torrents, the download cleaner, and, when something frees space, the library and its grabs: more
+ * than To fix reads, and what they plan moves by the hour. What goes is the To fix list's, every minute.
+ */
+export const upcomingWorkedOutEveryMs = 5 * 60_000
+
+/** Upcoming's own reads as last worked out: what the services plan, and which were silent since when. */
+export interface OwnReads {
+  readonly today: string
+  readonly stack: StackReads
+  /** Read once something freed space; kept for the working outs after. */
+  readonly library: LibraryReads | undefined
+  readonly silent: ReadonlyArray<OwnService>
+  /** Since when (epoch milliseconds) each service of `silent` hasn't answered, in its order. */
+  readonly since: ReadonlyArray<{ readonly service: OwnService; readonly at: number }>
+}
+
+/** Upcoming's own services, reached, that didn't answer this reading. */
+export const silentOf = (reach: Reach, stack: StackReads): Array<OwnService> => {
+  const silent: ReadonlyArray<readonly [OwnService, boolean]> = [
+    ["radarr", stack.calendars.unavailable.includes("radarr")],
+    ["sonarr", stack.calendars.unavailable.includes("sonarr")],
+    ["cleanuparr", reach.cleaning && Option.isNone(stack.cleaner)],
+    ["qbittorrent", reach.has("qbittorrent") && Option.isNone(stack.finished)]
+  ]
+  return silent.flatMap(([service, isSilent]) => isSilent ? [service] : [])
+}
+
+const orBefore = <A>(silent: boolean, now: Option.Option<A>, before: Option.Option<A> | undefined) =>
+  silent && Option.isNone(now) && before !== undefined ? before : now
+
+/**
+ * This reading, a silent service's part as it was last read (GLOSSARY: worked-out list), and
+ * since when it is silent. A service no longer reached isn't read, nor kept.
+ */
+export const carryOverReads = (
+  before: OwnReads | undefined,
+  reading: Omit<OwnReads, "silent" | "since">,
+  silent: ReadonlyArray<OwnService>,
+  startedAt: number
+): OwnReads => {
+  const is = (service: OwnService) => silent.includes(service)
+  const last = before?.stack
+  const stack: StackReads = {
+    calendars: {
+      values: {
+        movies: orBefore(is("radarr"), reading.stack.calendars.values.movies, last?.calendars.values.movies),
+        episodes: orBefore(is("sonarr"), reading.stack.calendars.values.episodes, last?.calendars.values.episodes)
+      },
+      unavailable: reading.stack.calendars.unavailable
+    },
+    cleaner: orBefore(is("cleanuparr"), reading.stack.cleaner, last?.cleaner),
+    job: orBefore(is("cleanuparr"), reading.stack.job, last?.job),
+    finished: orBefore(is("qbittorrent"), reading.stack.finished, last?.finished)
+  }
+  const was = before?.library
+  const library = reading.library === undefined || was === undefined ? reading.library : {
+    movies: orBefore(is("radarr"), reading.library.movies, was.movies),
+    series: orBefore(is("sonarr"), reading.library.series, was.series),
+    radarrGrabs: orBefore(is("radarr"), reading.library.radarrGrabs, was.radarrGrabs),
+    sonarrGrabs: orBefore(is("sonarr"), reading.library.sonarrGrabs, was.sonarrGrabs),
+    radarrSettings: orBefore(is("radarr"), reading.library.radarrSettings, was.radarrSettings),
+    sonarrSettings: orBefore(is("sonarr"), reading.library.sonarrSettings, was.sonarrSettings)
+  }
+  const sinceBefore = new Map((before?.since ?? []).map((entry) => [entry.service, entry.at]))
+  return {
+    today: reading.today,
+    stack,
+    library,
+    silent,
+    since: silent.map((service) => ({ service, at: sinceBefore.get(service) ?? startedAt }))
+  }
+}
+
+/**
+ * Since when (epoch seconds) each service of `unavailable` hasn't answered: as Upcoming read it,
+ * and, for Reclaimerr and Cleanuparr, whose plans are the To fix list's, as To fix did (the first).
+ */
+export const upcomingSinceOf = (
+  unavailable: ReadonlyArray<UpcomingService>,
+  own: OwnReads,
+  toFix: Pick<ToFix, "since">
+): Array<UpcomingUnavailableSince> =>
+  unavailable.flatMap((service) => {
+    const fromToFix = service === "reclaimerr" || service === "cleanuparr"
+    const at = [
+      ...own.since.filter((entry) => entry.service === service),
+      ...(fromToFix ? toFix.since.filter((entry) => entry.service === service) : [])
+    ].map((entry) => entry.at)
+    return at.length === 0 ? [] : [{ service, since: Math.floor(Math.min(...at) / 1000) }]
+  })
 
 /**
  * Upcoming: what the stack will do on its own. Its planned deletions and stuck removals are the To
- * fix list's last working out (`Fixes`, a worked-out list), so both screens show the same; the
- * releases and seed cleanups are read when the app asks. This reads and puts together: the rows are
- * made in `Rows.ts`, the space that comes back is decided in `SpaceBack.ts` from what
- * `SpaceInputs.ts` makes of the reads. All it keeps is the space back it showed for each planned
+ * fix list's last working out (`Fixes`), so both screens show the same; the releases, the seed
+ * cleanups and what space back is decided on are Upcoming's own reads, a worked-out list every 5
+ * minutes. The rows are put together when served, from both. This reads and puts together: the
+ * rows are made in `Rows.ts`, the space that comes back is decided in `SpaceBack.ts` from what
+ * `SpaceInputs.ts` makes of the reads. It also keeps the space back it showed for each planned
  * deletion (`ShownSpaceBack.ts`), for Gone once the deletion is carried out.
  */
 export class Upcoming extends Context.Service<Upcoming, {
   /**
    * `pull`: every service read again, and the To fix list worked out again. `since`: with since
-   * when Reclaimerr or Cleanuparr haven't answered.
+   * when each service in `unavailable` hasn't answered.
    */
   readonly list: (
     asked?: { readonly pull?: boolean; readonly since?: boolean }
   ) => Effect.Effect<UpcomingList, HomeOffline>
+  /** Works Upcoming's own reads out, on Quai Home's own pace. Never fails: offline, next time. */
+  readonly check: Effect.Effect<void>
 }>()("quai/Upcoming") {
-  static readonly layer = Layer.effect(
+  /** Without its own loop: tests work the list out themselves. */
+  static readonly layerWithoutLoop = Layer.effect(
     Upcoming,
     Effect.gen(function*() {
       const reads = yield* HomeReads
@@ -260,34 +364,78 @@ export class Upcoming extends Context.Service<Upcoming, {
       const shown = yield* ShownSpaceBack
       const fixes = yield* Fixes
 
+      const linked = Effect.flatMap(link.home, (home) =>
+        Option.isNone(home)
+          ? Effect.fail(new HomeOffline({ message: offlineMessage }))
+          : Effect.succeed(reachOf(home.value)))
+      const today = Effect.gen(function*() {
+        const zone = yield* time.zone
+        const now = yield* Clock.currentTimeMillis
+        return { zone, now, today: dayOf(now, zone) }
+      })
+      const libraryFor = (reach: Reach, stack: StackReads, now: number) =>
+        readLibrary(reads, reach, grabsSince(addedOnOf(stack.finished), now))
+
+      const own = yield* workedOutList<OwnReads, HomeOffline, never>({
+        everyMs: upcomingWorkedOutEveryMs,
+        workOut: (why, before, startedAt) =>
+          Effect.gen(function*() {
+            const reach = yield* linked
+            if (why === "pull") yield* Effect.forEach(ownServices, reads.forget, { discard: true })
+            const day = yield* today
+            const stack = yield* readStack(reads, reach, rangeReads(day.today, upcomingReleaseDays, day.zone))
+            const toFix = yield* fixes.workedOut()
+            // Once space was decided on, the library is read each time: a plan may come between two.
+            const library = freesSpace(plansOf(toFix, stack, day.now)) || before?.value.library !== undefined
+              ? yield* libraryFor(reach, stack, day.now)
+              : undefined
+            return carryOverReads(
+              before?.value,
+              { today: day.today, stack, library },
+              silentOf(reach, stack),
+              startedAt
+            )
+          })
+      })
+
       const list = (asked?: { readonly pull?: boolean; readonly since?: boolean }) =>
         Effect.gen(function*(): Effect.fn.Return<UpcomingList, HomeOffline> {
-          const home = yield* link.home
-          if (Option.isNone(home)) return yield* Effect.fail(new HomeOffline({ message: offlineMessage }))
-          if (asked?.pull === true) yield* Effect.forEach(ownServices, reads.forget, { discard: true })
+          const reach = yield* linked
           const toFix = yield* fixes.workedOut({ pull: asked?.pull === true })
-          const zone = yield* time.zone
-          const now = yield* Clock.currentTimeMillis
-          const today = dayOf(now, zone)
-          const reach = reachOf(home.value)
-          const stack = yield* readStack(reads, reach, rangeReads(today, upcomingReleaseDays, zone))
-          const plans = plansOf(toFix, stack, now)
-          const library = freesSpace(plans)
-            ? yield* readLibrary(reads, reach, grabsSince(addedOnOf(stack.finished), now))
-            : undefined
-          const gathered = { reach, zone, today, now, stack, toFix, plans, library }
+          const day = yield* today
+          let reads = (yield* own.latest(asked)).value
+          // A new day: the calendars are read from it.
+          if (reads.today !== day.today) reads = yield* own.workOut("served")
+          const plans = plansOf(toFix, reads.stack, day.now)
+          // A plan To fix found since the last working out, and nothing read yet to decide its space on.
+          const library = reads.library === undefined && freesSpace(plans)
+            ? yield* libraryFor(reach, reads.stack, day.now)
+            : reads.library
+          const gathered = { ...day, reach, stack: reads.stack, silent: reads.silent, toFix, plans, library }
           const frees = spaceFreed(gathered)
           yield* shown.remember(frees.deletions)
           const upcoming = upcomingOf(gathered, frees)
-          if (asked?.since !== true) return upcoming
-          // Only what Upcoming takes of the To fix list: Reclaimerr's and Cleanuparr's.
-          const since = unavailableSince(toFix).filter((entry) =>
-            entry.service === "reclaimerr" || entry.service === "cleanuparr"
-          )
-          return { ...upcoming, unavailableSince: since }
+          return asked?.since === true
+            ? { ...upcoming, unavailableSince: upcomingSinceOf(upcoming.unavailable, reads, toFix) }
+            : upcoming
         })
 
-      return { list }
+      const check = own.workOut("check").pipe(
+        Effect.asVoid,
+        Effect.catch((error) => Effect.logDebug(`upcoming not worked out: ${error.message}`))
+      )
+
+      return { list, check }
     })
   )
+
+  /** Worked out at once, then every 5 minutes. */
+  static readonly layer = Layer.effectDiscard(
+    Effect.flatMap(Effect.service(Upcoming), (upcoming) =>
+      upcoming.check.pipe(
+        Effect.catchCause((cause) => Effect.logError("upcoming not worked out", cause)),
+        Effect.repeat(Schedule.spaced(upcomingWorkedOutEveryMs)),
+        Effect.forkScoped
+      ))
+  ).pipe(Layer.provideMerge(Upcoming.layerWithoutLoop))
 }

@@ -1,7 +1,7 @@
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
-import { UnavailableSince, WorkedOutQuery } from "./Fixes.ts"
+import { WorkedOutQuery } from "./Fixes.ts"
 import { Service } from "./Service.ts"
 
 /**
@@ -57,21 +57,24 @@ export const UpcomingItem = Schema.Struct({
 }).annotate({ identifier: "UpcomingItem" })
 export type UpcomingItem = typeof UpcomingItem.Type
 
+/** Since when (epoch seconds) a service Upcoming reads hasn't answered. */
+export const UpcomingUnavailableSince = Schema.Struct({ service: UpcomingService, since: Schema.Finite }).annotate({
+  identifier: "UpcomingUnavailableSince"
+})
+export type UpcomingUnavailableSince = typeof UpcomingUnavailableSince.Type
+
 export const Upcoming = Schema.Struct({
   /** The time zone the days are read in: the iPhones' (IANA), else Quai Home's `QUAI_TZ`, else UTC. */
   timeZone: Schema.String,
   /** Releases cover the next 14 days, what goes every date known; by `at`, undated last. */
   items: Schema.Array(UpcomingItem),
   /**
-   * Services Quai Home reaches that couldn't be read this time: what they plan is missing, but
-   * Reclaimerr's and Cleanuparr's, which are the To fix list's, as they gave it last.
+   * Services Quai Home reaches that didn't answer the last working out: what they plan is as they
+   * gave it last.
    */
   unavailable: Schema.Array(UpcomingService),
-  /**
-   * Since when Reclaimerr and Cleanuparr haven't answered, when they are in `unavailable` (the To
-   * fix list's working out). Sent when asked (`unavailable=since`).
-   */
-  unavailableSince: Schema.optionalKey(Schema.Array(UnavailableSince)),
+  /** Since when each service of `unavailable` hasn't answered. Sent when asked (`unavailable=since`). */
+  unavailableSince: Schema.optionalKey(Schema.Array(UpcomingUnavailableSince)),
   /** Always false now (a Quai Home too old to read seed cleanups no longer links); kept for the apps that read it. */
   homeOutdated: Schema.Boolean
 }).annotate({ identifier: "Upcoming" })

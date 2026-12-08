@@ -2,8 +2,8 @@ import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi, type UpcomingItem } from "@quai/api"
 import { Fixes } from "@quai/domain/fixes/Fixes.ts"
 import { workedOutEveryMs } from "@quai/domain/fixes/WorkedOut.ts"
-import { screenAnswerKeptMs } from "@quai/domain/home/HomeReads.ts"
 import { ShownSpaceBack } from "@quai/domain/upcoming/ShownSpaceBack.ts"
+import { upcomingWorkedOutEveryMs } from "@quai/domain/upcoming/Upcoming.ts"
 import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
@@ -123,7 +123,7 @@ describe("upcoming route", () => {
       expect(yield* shown.of(9)).toBeUndefined()
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("opened again within the minute, reads nothing again; a service's webhook has its lists read again", () =>
+  it.effect("a worked-out list: opened again, reads nothing of its own until its next working out", () =>
     Effect.gen(function*() {
       yield* TestClock.setTime(now)
       const home = yield* makeFakeHome({ services: [...everything], answer: recordedHome(realHome) })
@@ -132,23 +132,48 @@ describe("upcoming route", () => {
       const first = yield* api.upcoming.list({ query: {} })
       const asked = home.calls.length
       expect(asked).toBeGreaterThan(10)
-      yield* TestClock.adjust(screenAnswerKeptMs - 1_000)
-      // The same lists, read at another moment: the same rows.
+      const ownCalls = (from: number) =>
+        new Set(home.calls.slice(from).map((call) => call.service).filter((service) => service !== "reclaimerr"))
+
+      // Past the To fix list's minute: it is worked out again, Upcoming's own reads aren't.
+      yield* TestClock.adjust(workedOutEveryMs)
       expect(kinds((yield* api.upcoming.list({ query: {} })).items)).toEqual(kinds(first.items))
-      expect(home.calls).toHaveLength(asked)
+      const fixesOnly = home.calls.slice(asked).map((call) => `${call.service} ${call.path.split("?")[0]}`)
+      expect(fixesOnly).not.toContain("radarr /api/v3/calendar")
+      expect(fixesOnly).not.toContain("qbittorrent /api/v2/torrents/info")
 
-      // Radarr says something changed: its lists are read again, the others' are kept.
-      yield* home.webhook("radarr", { eventType: "Test" })
-      yield* api.upcoming.list({ query: {} })
-      const again = home.calls.slice(asked).map((call) => call.service)
-      expect(again.length).toBeGreaterThan(0)
-      expect(new Set(again)).toEqual(new Set(["radarr"]))
-
-      // Past the minute, everything is read again.
-      yield* TestClock.adjust(screenAnswerKeptMs)
+      // Past its 5 minutes, everything is read again.
+      yield* TestClock.adjust(upcomingWorkedOutEveryMs)
       const before = home.calls.length
       yield* api.upcoming.list({ query: {} })
-      expect(new Set(home.calls.slice(before).map((call) => call.service))).toEqual(new Set(everything))
+      expect(ownCalls(before)).toEqual(new Set(everything.filter((service) => service !== "reclaimerr")))
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a silent service keeps what it planned, with since when; answering again, it is forgotten", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(now)
+      let silent = false
+      const home = yield* makeFakeHome({
+        services: [...everything],
+        answer: (call) =>
+          silent && (call.service === "radarr" || call.service === "qbittorrent")
+            ? { failed: "unreachable" }
+            : recordedHome(realHome)(call)
+      })
+      yield* home.connect
+      const api = yield* pairedApi
+      const first = yield* api.upcoming.list({ query: {} })
+      expect(first.unavailable).toEqual([])
+      silent = true
+      yield* TestClock.adjust(upcomingWorkedOutEveryMs)
+      const kept = yield* api.upcoming.list({ query: { unavailable: "since" } })
+      expect(kept.unavailable).toEqual(["radarr", "qbittorrent"])
+      expect(kinds(kept.items)).toEqual(kinds(first.items))
+      const since = (now + upcomingWorkedOutEveryMs) / 1000
+      expect(kept.unavailableSince).toEqual([{ service: "radarr", since }, { service: "qbittorrent", since }])
+      silent = false
+      const back = yield* api.upcoming.list({ query: { read: "now", unavailable: "since" } })
+      expect([back.unavailable, back.unavailableSince]).toEqual([[], []])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a service that didn't answer is unavailable, the rest still shows", () =>

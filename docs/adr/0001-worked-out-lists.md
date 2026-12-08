@@ -8,8 +8,8 @@ and the app and the notifications could disagree about the same fix.
 
 The rules each worked-out list follows:
 
-1. Its own pace, chosen by what it costs to read: every minute for To fix, every 15 minutes for Free
-   up space.
+1. Its own pace, chosen by what it costs to read: every minute for To fix and the requests waiting,
+   every 5 minutes for Upcoming's own reads, every 15 minutes for Free up space.
 2. Worked out at startup; the app waits for that first working out rather than seeing an empty list.
 3. Worked out again right after an action that changes it (Keep, Let it go, hide, the kinds
    watched…).
@@ -22,7 +22,9 @@ The rules each worked-out list follows:
 7. It is worked out even while no iPhone wants a notification; an iPhone that starts wanting one
    starts from the list as it is, without a notification for what is already there.
 
-Upcoming's deletions and stuck removals are the To fix list's, so both screens show the same.
+Upcoming's deletions and stuck removals are the To fix list's, so both screens show the same; its
+rows are put together when served, from its own reads and the To fix list as each was last worked
+out. A service's webhook no longer has Upcoming read again before its next working out: a pull does.
 
 ## Considered Options
 
