@@ -47,7 +47,7 @@ struct FreeUpSpaceTests {
         #expect(seeding.items[0].seedTime == 259_200)
         #expect(seeding.items[0].torrents.map { $0.detail(locale: english) } == [
             "c411.org · ratio 2.10 · seeded 7 months",
-            "lantern.example · ratio 0.04 · seeded 3 days"
+            "lantern.example · ratio 0.04 · seeded 3 days",
         ])
         // A Quai Home from before seed times: none shown, nothing else changes.
         #expect(seeding.items[1].seedTime == nil)
