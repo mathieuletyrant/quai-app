@@ -312,7 +312,7 @@ describe("To fix rules", () => {
     ])
     expect(deletions[1]!.fix).toMatchObject({
       id: "deletion-42",
-      reason: "Unwatched for a year · Last watched more than 365 days ago",
+      reason: "Last watched more than 365 days ago",
       actions: ["keep", "letGo"]
     })
     expect(deletions.every((detected) => detected.fix.posterUrl === undefined)).toBe(true)

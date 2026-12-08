@@ -66,21 +66,19 @@ export const candidatesRead: Read<typeof CandidatePage.Type> = {
 }
 
 /**
- * A candidate's reason, readable: Reclaimerr writes its rule's name, then each condition with what it
- * found, `Watched movies not revisited: Library matches any f137… (f137…), Never watched is false
- * (9 views; last watched 2026-11-04 21:35:11.102901), Days since watched > 15 (16)`. Kept: the rule's
- * name and what each condition found, `Watched movies not revisited · 9 views; last watched
- * 2026-11-04 · 16 days since watched`. Library conditions say nothing to the reader; a condition
- * Quai can't read is kept as written.
+ * A candidate's reason, in words: what Reclaimerr found that a reader can weigh, `Watched 9 times ·
+ * Not watched for 16 days`. Reclaimerr writes its rule's name, then each condition with what it found,
+ * `Watched movies not revisited: Library matches any f137… (f137…), Never watched is false (9 views;
+ * last watched 2026-11-04 21:35:11.102901), Days since watched > 15 (16)`. What only selects (a
+ * library, a user, a season number) says nothing to the reader, nor does the rule's name once the
+ * facts are there; a condition written in words is kept. Nothing to say in words: the rule's name.
  */
 export const reasonSummary = (reason: string): string => {
   const colon = reason.indexOf(": ")
-  if (colon < 0) return withDays(reason)
-  const rule = reason.slice(0, colon)
-  const facts = conditionsOf(reason.slice(colon + 2))
-    .filter((condition) => !condition.startsWith("Library "))
-    .map(factOf)
-  return [rule, ...facts].map(withDays).join(" · ")
+  const conditions = conditionsOf(colon < 0 ? reason : reason.slice(colon + 2))
+  const facts = conditions.flatMap(factsOf)
+  if (facts.length > 0) return facts.map(capitalized).join(" · ")
+  return colon < 0 ? reason : reason.slice(0, colon)
 }
 
 /** Conditions are separated by ", " or " | ", but never inside the parentheses of what was found. */
@@ -107,18 +105,43 @@ const conditionsOf = (text: string): ReadonlyArray<string> => {
 
 const conditionPattern = /^(.+?) (is|is not|>|>=|<|<=|=|!=) (.+?) \((.+)\)$/
 
-/** "Days since watched > 15 (16)" → "16 days since watched"; "Never watched is false (9 views…)" → "9 views…". */
-const factOf = (condition: string): string => {
-  const match = conditionPattern.exec(condition)
-  if (match === null) return condition
-  const [, label, operator, , found] = match as unknown as [string, string, string, string, string]
-  if (label.startsWith("Days since ")) return `${found} days since ${label.slice("Days since ".length).toLowerCase()}`
-  if (operator === "is" || operator === "is not") return found
-  return `${label}: ${found}`
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+const daysText = (found: string) => `${found} day${found === "1" ? "" : "s"}`
+
+/** "Days since watched > 15 (16)" → "not watched for 16 days"; undefined for a span Quai can't word. */
+const daysSince = (span: string, found: string): string | undefined => {
+  if (span === "watched") return `not watched for ${daysText(found)}`
+  if (span === "playback activity") return `no playback for ${daysText(found)}`
+  if (span === "added") return `added ${daysText(found)} ago`
+  return undefined
 }
 
-/** "2026-11-04 21:35:11.102901" → "2026-11-04". */
-const withDays = (text: string) => text.replace(/(\d{4}-\d{2}-\d{2})[ T]\d{2}:\d{2}:\d{2}(\.\d+)?/g, "$1")
+/** "Never watched is false (9 views; last watched …)" → "watched 9 times"; "is true" → "never watched". */
+const viewsOf = (neverWatched: boolean, found: string): string => {
+  const views = /^(\d+) views?/.exec(found)?.[1]
+  if (neverWatched || views === "0") return "never watched"
+  if (views === undefined) return "watched"
+  return views === "1" ? "watched once" : `watched ${views} times`
+}
+
+/**
+ * What a condition found, in words: none for one that only selects ("Library matches any …",
+ * "Season number > 0 (6)") or that Quai can't word; as written when it is words already.
+ */
+const factsOf = (condition: string): ReadonlyArray<string> => {
+  if (condition.startsWith("Fully watched by users ")) return ["fully watched"]
+  const match = conditionPattern.exec(condition)
+  if (match === null) return /\(.*\)| matches /.test(condition) ? [] : [condition]
+  const [, label, operator, value, found] = match as unknown as [string, string, string, string, string]
+  if (label.startsWith("Days since ")) {
+    const fact = daysSince(label.slice("Days since ".length).toLowerCase(), found)
+    return fact === undefined ? [] : [fact]
+  }
+  if (label === "Never watched") return [viewsOf((operator === "is") === (value === "true"), found)]
+  if (label === "Rating") return [`rated ${found}`]
+  return []
+}
 
 /** Reclaimerr's task that deletes the candidates whose delay is over: once a day by default, at 02:00. */
 export const deletionTaskPath = "/api/v1/tasks/delete_cleanup_candidates"

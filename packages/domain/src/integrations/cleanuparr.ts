@@ -16,6 +16,7 @@ import { eventFeed, unseenSince } from "./EventFeed.ts"
  */
 export const isDownloadId = (value: unknown) =>
   typeof value === "string" && (/^[0-9a-fA-F]{40}$/.test(value) || /^SABnzbd_nzo_[A-Za-z0-9_]{1,80}$/.test(value))
+import { shownTitle } from "../storage/SeedingOnly.ts"
 import { type Integration, readSnapshot, watchOf } from "./Integration.ts"
 
 /**
@@ -602,25 +603,25 @@ const seedingTimeText = (hours: number) => {
   return `${Math.round(hours / 24)} days`
 }
 
-/** A removal, gone: "Cleanuparr took it out of the queue: stalled". */
+/** A removal, gone: "Old Movie (1999)", its release's title, "Cleanuparr took it out of the queue: stalled". */
 export const removalGone = (event: RemovalEvent, at: number): GoneItem => {
   const why = removedBecause[event.deleteReason ?? ""]
   return goneItem({
     kind: "stuckRemoval",
     source: "cleanuparr",
     at,
-    title: event.itemTitle ?? "A download",
+    title: event.itemTitle ? shownTitle(event.itemTitle) : "A download",
     detail: `Cleanuparr took it out of the queue${why === undefined ? "" : `: ${why}`}`
   })
 }
 
-/** A seed cleanup, gone: "Cleanuparr took it out of qBittorrent after seeding". */
+/** A seed cleanup, gone: "Fool Night · Season 1", "Cleanuparr took it out of qBittorrent after seeding". */
 export const cleanedGone = (event: CleanedEvent, at: number): GoneItem =>
   goneItem({
     kind: "seedCleanup",
     source: "cleanuparr",
     at,
-    title: event.itemTitle ?? "A torrent",
+    title: event.itemTitle ? shownTitle(event.itemTitle) : "A torrent",
     detail: "Cleanuparr took it out of qBittorrent after seeding"
   })
 
