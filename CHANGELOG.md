@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.25.1](https://github.com/mathieuletyrant/quai-app/compare/v3.25.0...v3.25.1) (2026-12-08)
+
+
+### 🐛 Fixes
+
+* **ios:** sheets use the system's navigation bar and close button ([#295](https://github.com/mathieuletyrant/quai-app/issues/295)) ([673cc53](https://github.com/mathieuletyrant/quai-app/commit/673cc53a8ce9ff2ef34a1522dcf9716fe7931bbf))
+
 ## [3.25.0](https://github.com/mathieuletyrant/quai-app/compare/v3.24.0...v3.25.0) (2026-12-08)
 
 
