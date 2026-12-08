@@ -536,14 +536,12 @@ final class Connection {
 
     // MARK: Free up space
 
-    /// The titles no longer in the library whose torrents only seed: Storage's row and its sheet.
-    /// Quai Home works the list out every 15 minutes and serves it at once; `now` (a pull) works it
-    /// out again. Without `posters` (Storage's row, which only says how much), the answer never
-    /// waits on a lookup in Radarr or Sonarr, and the posters already shown stay.
-    func loadSeedingOnly(posters: Bool = true, now: Bool = false) async {
+    /// The titles no longer in the library whose torrents only seed, with their posters: Storage's
+    /// row and its sheet. Quai Home works the list out every 15 minutes and serves it at once;
+    /// `now` (a pull) works it out again.
+    func loadSeedingOnly(now: Bool = false) async {
         await read(\.seedingOnly, failure: \.seedingOnlyError) {
-            let list = try await $0.getSeedingOnly(query: .init(with: posters ? .posters : nil, read: now ? .now : nil, checked: .at)).ok.body.json
-            return posters ? list : list.keepingPosters(of: self.seedingOnly)
+            try await $0.getSeedingOnly(query: .init(with: .posters, read: now ? .now : nil, checked: .at)).ok.body.json
         }
     }
 

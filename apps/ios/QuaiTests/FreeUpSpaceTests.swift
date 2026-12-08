@@ -43,25 +43,6 @@ struct FreeUpSpaceTests {
         #expect(seeding.items[1].posterUrl == nil)
     }
 
-    @Test func aListReadWithoutPostersKeepsThoseAlreadyShown() throws {
-        let shown = try list(#"""
-        {"items":[
-          {"id":"a","title":"About Time (2013)","posterUrl":"https://image.tmdb.org/t/p/original/about.jpg","sizeBytes":1,"why":"notInLibrary","torrents":[{"hash":"a","name":"About.Time.2013.mkv","ratio":1}]},
-          {"id":"gone","title":"Up (2009)","posterUrl":"https://image.tmdb.org/t/p/original/up.jpg","sizeBytes":1,"why":"notInLibrary","torrents":[{"hash":"gone","name":"Up.2009.mkv","ratio":1}]}
-        ],"sizeBytes":2,"unavailable":[]}
-        """#)
-        let read = try list(#"""
-        {"items":[
-          {"id":"a","title":"About Time (2013)","sizeBytes":1,"why":"notInLibrary","torrents":[{"hash":"a","name":"About.Time.2013.mkv","ratio":1}]},
-          {"id":"new","title":"Andor · Season 1","sizeBytes":1,"why":"notInLibrary","torrents":[{"hash":"new","name":"Andor.S01","ratio":1}]}
-        ],"sizeBytes":2,"unavailable":[]}
-        """#)
-        let kept = read.keepingPosters(of: shown)
-        #expect(kept.items.map(\.id) == ["a", "new"])
-        #expect(kept.items.map(\.posterUrl) == ["https://image.tmdb.org/t/p/original/about.jpg", nil])
-        #expect(read.keepingPosters(of: nil).items.map(\.posterUrl) == [nil, nil])
-    }
-
     @Test func theSheetSaysWhenQuaiHomeLastChecked() throws {
         let checked = try list(#"{"items":[],"sizeBytes":0,"unavailable":[],"checkedAt":1765180800000}"#)
         let checkedAt = Date(timeIntervalSince1970: 1_765_180_800)
