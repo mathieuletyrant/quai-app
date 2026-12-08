@@ -17,10 +17,25 @@ colors='white|black|red|green|blue|orange|yellow|pink|purple|gray|cyan|mint|teal
 found=$(find apps/ios/Quai apps/ios/QuaiWidgets apps/ios/Shared -name '*.swift' \
   ! -path 'apps/ios/Shared/Palette.swift' ! -path 'apps/ios/Quai/Generated/*' -print0 |
   xargs -0 perl -ne "print \"\$ARGV:\$.\\n\" if m{\\b(UI)?Color\\((hex|light|red|white|hue|uiColor|cgColor):|\\b(UI)?Color\\.($colors)\\b|(?<![\\w.)\\]])\\.($colors)\\b} && !m{^\\s*//}; close ARGV if eof")
-if [ -n "$found" ]; then
-  message="Name the color in Palette (apps/ios/Shared/Palette.swift), with its light and dark values."
+# Each line found, as an error on it: annotated on GitHub, else file:line.
+report() {
   while IFS=: read -r file line; do
-    if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::error file=$file,line=$line::$message"; else echo "$file:$line: $message"; fi
-  done <<< "$found"
-  exit 1
+    if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::error file=$file,line=$line::$2"; else echo "$file:$line: $2"; fi
+  done <<< "$1"
+}
+failed=0
+if [ -n "$found" ]; then
+  report "$found" "Name the color in Palette (apps/ios/Shared/Palette.swift), with its light and dark values."
+  failed=1
 fi
+
+# The Home tiles' design system (Quai/Tiles/TileSystem.swift): a tile sets its text in a TileFont,
+# colors it with a TileInk (or the Palette color of what it is about), and takes its chevron from
+# TileHeader or TileChevron. A need they don't cover is a new role in TileSystem.swift.
+tiles=$(find apps/ios/Quai/Tiles -name '*.swift' ! -name 'TileSystem.swift' -print0 |
+  xargs -0 perl -ne "print \"\$ARGV:\$.\\n\" if m{\\.font\\((?!TileFont\\.)|\\bFont\\.system\\(|\\bQuaiFont\\.|\\bPalette\\.(primary|secondary|tertiary)Text\\b|\"chevron\\.right\"} && !m{^\\s*//}; close ARGV if eof")
+if [ -n "$tiles" ]; then
+  report "$tiles" "A tile uses TileSystem.swift's TileFont, TileInk and TileChevron, not a font, text grey or chevron of its own."
+  failed=1
+fi
+exit $failed

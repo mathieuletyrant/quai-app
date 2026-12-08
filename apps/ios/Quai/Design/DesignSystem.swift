@@ -19,6 +19,8 @@ enum QuaiFont {
 enum Metrics {
     static let gutter: CGFloat = 16
     static let tileRadius: CGFloat = 26
+    /// Inside a tile, all around (`Quai/Tiles/TileSystem.swift`).
+    static let tilePadding: CGFloat = 16
     static let cardRadius: CGFloat = 22
     static let tileSpacing: CGFloat = 12
     /// Room under the scroll content for the floating tab bar.
@@ -246,69 +248,7 @@ extension Date {
     }
 }
 
-// MARK: Tiles and cards
-
-/// A Home tile: the label, then what it's about.
-struct Tile<Content: View>: View {
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) { content }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
-    }
-}
-
-/// A square tile, half the Home's width: two of them side by side in a `TileRow`.
-struct SquareTile<Content: View>: View {
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) { content }
-            .padding(16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .aspectRatio(1, contentMode: .fit)
-            .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
-    }
-}
-
-/// Square tiles side by side, sharing the width.
-struct TileRow<Content: View>: View {
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        HStack(alignment: .top, spacing: Metrics.tileSpacing) { content }
-    }
-}
-
-/// A tile's label: a colored symbol and a secondary title.
-struct TileLabel: View {
-    var title: String
-    var systemImage: String
-    var color: Color
-
-    var body: some View {
-        Label {
-            Text(title)
-        } icon: {
-            Image(systemName: systemImage).foregroundStyle(color)
-        }
-        .labelStyle(TileLabelStyle())
-    }
-}
-
-private struct TileLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 6) {
-            configuration.icon.font(.system(size: 13, weight: .bold))
-            configuration.title
-        }
-        .font(QuaiFont.eyebrow)
-        .foregroundStyle(Palette.secondaryText)
-    }
-}
+// MARK: Cards
 
 /// A block of content on a detail screen.
 struct Card<Content: View>: View {

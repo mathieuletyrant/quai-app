@@ -442,43 +442,6 @@ struct FreeUpSpaceSummary: View {
     }
 }
 
-/// The large Storage tile's line while anything only seeds: what comes back, opening Free up space.
-/// Orange with the tile while the disk is low.
-struct FreeUpSpaceLine: View {
-    let list: Components.Schemas.SeedingOnly
-    var isLow = false
-    let open: () -> Void
-
-    private var color: Color { isLow ? Palette.toFix : Palette.storage }
-
-    var body: some View {
-        Button(action: open) {
-            HStack(spacing: 8) {
-                Image(systemName: "arrow.up.circle")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(color)
-                Text("\(Text(Format.bytes(list.sizeBytes)).fontWeight(.semibold).foregroundStyle(color)) to win back · \(list.titlesText)")
-                    .font(QuaiFont.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(Palette.primaryText)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: 8)
-                Text("Free up space")
-                    .font(QuaiFont.caption.weight(.semibold))
-                    .foregroundStyle(color)
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-            .padding(.bottom, 14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Opens Free up space")
-    }
-}
-
 /// A title's torrents unfolded, in an activity's details box: each one's name, whole, over where it
 /// seeds, its ratio and its seed time.
 struct SeedingTorrents: View {
