@@ -1,40 +1,31 @@
 /**
- * Seeding only (GLOSSARY): finished torrents whose files no title in Radarr or Sonarr holds any
- * more, so they only seed, and their room comes back once they go. Free up space lists them. Pure:
- * the caller reads the services, this decides. Only what Quai is sure of is listed: a torrent it
- * can't tie to a title, or whose title may still be in the library, isn't.
+ * Seeding only (GLOSSARY): finished torrents whose files no title holds any more, so they only
+ * seed, and their room comes back once they go. Told by the disk, not by names nor sizes: Radarr
+ * and Sonarr import a download as a hardlink, one more link to the very file the torrent seeds. A
+ * file whose every link is a torrent's (the one grabbed, and its cross-seeds) is no title's. Pure:
+ * the caller reads qBittorrent, the queues and the disk; this decides. Unsure, nothing is listed.
  */
-import type { SeedingOnlyReason, SeedingOnlyTitle } from "@quai/api"
+import type { SeedingOnlyTitle } from "@quai/api"
+import type { DiskFile } from "../home/HomeLink.ts"
 import type { FinishedTorrent } from "../integrations/qbittorrent.ts"
-import type { RadarrMovie } from "../integrations/radarr.ts"
-import type { SonarrSeries } from "../integrations/sonarr.ts"
-import * as LibraryId from "../library/LibraryId.ts"
-import { fileSets, type ReleaseInput, releaseNameOf, type TitleKey, tokensOf } from "../upcoming/SpaceBack.ts"
+
+/** A torrent's file on the disk; undefined when Quai Home can't see it. */
+export type SeededFile = DiskFile | undefined
 
 export interface SeedingOnlyInput {
   /** Every finished torrent. */
   readonly torrents: ReadonlyArray<FinishedTorrent>
-  /** The title each download was grabbed for, by lowercase hash. */
-  readonly grabs: ReadonlyMap<string, TitleKey>
-  /** The releases grabbed, with their titles: what a cross-seed under another hash is matched to. */
-  readonly releases: ReadonlyArray<ReleaseInput>
-  /** Whether the title's files may still be in the library (true when Quai can't tell). */
-  readonly inLibrary: (key: TitleKey) => boolean
-  /** Radarr's movies; undefined when not read: no movie can then be judged. */
-  readonly movies: ReadonlyArray<RadarrMovie> | undefined
-  /** Sonarr's series; undefined when not read: no series can then be judged. */
-  readonly series: ReadonlyArray<SonarrSeries> | undefined
-  /** The bytes of their largest file, by torrent size, for the torrents whose files were read (`filesToRead`). */
-  readonly largestFiles: ReadonlyMap<number, number>
-  /** Cleanuparr's category for torrents no hardlink holds. */
-  readonly unlinkedCategory: string | undefined
+  /** Each torrent's files on the disk, by lowercase hash; a torrent missing: its files weren't read. */
+  readonly files: ReadonlyMap<string, ReadonlyArray<SeededFile>>
+  /** The downloads still in Radarr's or Sonarr's queue, by lowercase hash: an import may wait on them. */
+  readonly queued: ReadonlySet<string>
   /** Epoch milliseconds. */
   readonly now: number
 }
 
 /**
  * A torrent finished this recently isn't listed: Radarr or Sonarr may not have imported it yet, its
- * title still without a file, nor Cleanuparr looked at its hardlinks.
+ * file still without the library's link.
  */
 export const importWindowMs = 24 * 3600_000
 
@@ -44,110 +35,59 @@ export const releaseKindOf = (name: string): "movie" | "series" | undefined => {
   return /(?:^|[^0-9])(?:19|20)\d\d(?=[^0-9]|$)/.test(name) ? "movie" : undefined
 }
 
-/** Words a release may leave out of a title. */
-const minorWords = new Set([
-  "the",
-  "a",
-  "an",
-  "of",
-  "and",
-  "le",
-  "la",
-  "les",
-  "l",
-  "un",
-  "une",
-  "des",
-  "de",
-  "du",
-  "et"
-])
-
-/**
- * A title's words a release names it by: without a trailing "(US)" or "(2024)", nor its minor
- * words, unless that's all it has. Empty when the title has no latin letters or digits.
- */
-const namingWords = (title: string): ReadonlyArray<string> => {
-  const tokens = tokensOf(title.replace(/\s*\([^)]*\)\s*$/, ""))
-  const telling = tokens.filter((word) => !minorWords.has(word))
-  return telling.length > 0 ? telling : tokens
-}
-
-/** The library's titles, each as the words a release may name it by. */
-const libraryNames = (input: Pick<SeedingOnlyInput, "movies" | "series">) =>
-  [
-    ...(input.movies ?? []).flatMap((movie) => [movie.title, movie.originalTitle ?? ""]),
-    ...(input.series ?? []).map((show) => show.title)
-  ].map(namingWords).filter((words) => words.length > 0)
-
-/** The movie files' names (as releases) and sizes: a torrent holding one is the library's. */
-const movieFiles = (movies: ReadonlyArray<RadarrMovie>) => {
-  const names = new Set<string>()
-  const sizes = new Set<number>()
-  for (const movie of movies) {
-    const file = movie.movieFile
-    if (file?.relativePath !== undefined) names.add(releaseNameOf(file.relativePath.split("/").at(-1)!))
-    if (file?.size !== undefined && file.size > 0) sizes.add(file.size)
-  }
-  return { names, sizes }
-}
-
 type Torrents = ReadonlyArray<FinishedTorrent>
+const hashOf = (torrent: FinishedTorrent) => torrent.hash.toLowerCase()
+
+/** The torrents whose every file Quai Home sees, with those files. One it can't see is never listed. */
+const seenTorrents = (input: SeedingOnlyInput) =>
+  input.torrents.flatMap((torrent) => {
+    const files = input.files.get(hashOf(torrent))
+    if (files === undefined || files.length === 0 || files.some((file) => file === undefined)) return []
+    return [{ torrent, files: files as ReadonlyArray<DiskFile> }]
+  })
+
+type Seen = ReturnType<typeof seenTorrents>[number]
 
 /**
- * Whether a title is surely out of the library: listed without a file, and not monitored. One
- * Radarr or Sonarr still monitors will download or import it again.
+ * Whether a file is the torrents' alone: each of its links is a path a torrent has for it. Two
+ * torrents on the same path (a cross-seed seeding the very files) are one link.
  */
-const goneFrom = (input: SeedingOnlyInput) => (key: TitleKey): boolean => {
-  if (input.inLibrary(key)) return false
-  const parsed = LibraryId.parse(key)
-  const listed = parsed?.kind === "movie"
-    ? input.movies?.find((movie) => movie.id === parsed.id)
-    : input.series?.find((show) => show.id === parsed?.id)
-  return listed?.monitored === false
+const onlySeeded = (seen: ReadonlyArray<Seen>) => {
+  const paths = new Map<string, Set<string>>()
+  for (const { files } of seen) {
+    for (const file of files) {
+      const known = paths.get(file.id)
+      if (known === undefined) paths.set(file.id, new Set([file.realPath]))
+      else known.add(file.realPath)
+    }
+  }
+  return (file: DiskFile) => file.links <= (paths.get(file.id)?.size ?? 0)
 }
 
-/**
- * Why a set of torrents holding the same files only seeds, or undefined when Quai can't be sure:
- * Cleanuparr found them unlinked; their title (grabbed, or a release grabbed under one of their
- * names) is in the library without a file, no longer monitored; or, tied to no title, they are a
- * movie or series release that no title of the library may be (no title named in any of their
- * names, no movie file of one of their names or of their size).
- */
-const reasonOf = (
-  input: SeedingOnlyInput,
-  set: { readonly torrents: Torrents; readonly key: TitleKey | null | undefined },
-  library: { readonly names: ReadonlyArray<ReadonlyArray<string>>; readonly files: ReturnType<typeof movieFiles> }
-): SeedingOnlyReason | undefined => {
-  if (set.key === null) return "unlinked"
-  const gone = goneFrom(input)
-  if (set.key !== undefined) return gone(set.key) ? "noFile" : undefined
-  // Grabbed for more than one title: Quai can't place it.
-  if (set.torrents.some((torrent) => input.grabs.has(torrent.hash.toLowerCase()))) return undefined
-  // A cross-seed may be named otherwise ("Love Hard.mkv"): each of their names is weighed.
-  const names = set.torrents.map((torrent) => torrent.name)
-  const releases = new Set(names.map(releaseNameOf))
-  const grabbed = input.releases.filter((candidate) => releases.has(releaseNameOf(candidate.name)))
-  if (grabbed.length > 0) return grabbed.every((candidate) => gone(candidate.key)) ? "noFile" : undefined
-  const kinds = new Set(names.flatMap((name) => releaseKindOf(name) ?? []))
-  // Not a movie or series release, both, or the service that would hold it wasn't read.
-  const kind = kinds.size === 1 ? [...kinds][0] : undefined
-  if (kind === undefined || (kind === "movie" ? input.movies : input.series) === undefined) return undefined
-  const sizes = set.torrents.flatMap((torrent) => {
-    const largest = input.largestFiles.get(torrent.size)
-    return largest === undefined ? [torrent.size] : [torrent.size, largest]
-  })
-  if (
-    [...releases].some((release) => library.files.names.has(release)) ||
-    sizes.some((size) => library.files.sizes.has(size))
-  ) {
-    return undefined
+/** The torrents grouped by the files they share: one grabbed, and its cross-seeds linked to its files. */
+const crossSeeded = (seen: ReadonlyArray<Seen>): ReadonlyArray<ReadonlyArray<Seen>> => {
+  const groupOf = new Map<string, Array<Seen>>()
+  const groups = new Set<Array<Seen>>()
+  for (const member of seen) {
+    // Every group this torrent shares a file with becomes one, with it.
+    const joined = new Set(member.files.flatMap((file) => {
+      const group = groupOf.get(file.id)
+      return group === undefined ? [] : [group]
+    }))
+    const group = [member, ...[...joined].flat()]
+    for (const old of joined) groups.delete(old)
+    groups.add(group)
+    for (const { files } of group) for (const file of files) groupOf.set(file.id, group)
   }
-  const named = names.some((name) => {
-    const words = new Set(tokensOf(name))
-    return library.names.some((title) => title.every((word) => words.has(word)))
-  })
-  return named ? undefined : "notInLibrary"
+  // In the order qBittorrent lists them, whatever order they joined in.
+  const order = new Map(seen.map((member, index) => [member, index]))
+  return [...groups].map((group) => group.sort((left, right) => order.get(left)! - order.get(right)!))
+}
+
+/** Finished more than `importWindowMs` ago, every one of them: Radarr or Sonarr had their time to import. */
+const settled = (torrents: Torrents, now: number) => {
+  const finished = Math.max(...torrents.map((torrent) => torrent.completion_on ?? 0)) * 1000
+  return finished <= 0 || now - finished >= importWindowMs
 }
 
 /**
@@ -198,48 +138,39 @@ export const trackerHost = (announce: string | undefined): string | undefined =>
 }
 
 /** The set's id: its smallest hash, lowercase, whatever order qBittorrent lists them in. */
-const idOf = (torrents: Torrents) => torrents.map((torrent) => torrent.hash.toLowerCase()).sort()[0]!
+const idOf = (torrents: Torrents) => torrents.map(hashOf).sort()[0]!
 
-/** The seeding-only titles, largest first; one item per set of torrents holding the same files. */
-export const seedingOnly = (
-  input: SeedingOnlyInput
-): ReadonlyArray<SeedingOnlyTitle> => {
-  const byHash = new Map(input.torrents.map((torrent) => [torrent.hash.toLowerCase(), torrent]))
-  const sets = fileSets(
-    input,
-    input.torrents.map((torrent) => ({
-      hash: torrent.hash,
+/** A seeding-only title as the app lists it: named after the release that says what it is. */
+const itemOf = (torrents: Torrents): SeedingOnlyTitle => ({
+  id: idOf(torrents),
+  // The name that says what it is of: "Love.Hard.2021…" rather than its cross-seed's "Love Hard.mkv".
+  title: shownTitle((torrents.find((torrent) => releaseKindOf(torrent.name) !== undefined) ?? torrents[0]!).name),
+  sizeBytes: Math.max(...torrents.map((torrent) => torrent.size)),
+  why: "notInLibrary",
+  torrents: torrents.map((torrent) => {
+    const tracker = trackerHost(torrent.tracker)
+    return {
+      hash: hashOf(torrent),
       name: torrent.name,
-      size: torrent.size,
-      category: torrent.category,
-      cleanup: undefined,
-      largestFile: input.largestFiles.get(torrent.size)
-    }))
-  )
-  const library = { names: libraryNames(input), files: movieFiles(input.movies ?? []) }
-  return sets.flatMap((set) => {
-    const torrents = set.torrents.map((member) => byHash.get(member.hash.toLowerCase())!)
-    const finished = Math.max(...torrents.map((torrent) => torrent.completion_on ?? 0)) * 1000
-    if (finished > 0 && input.now - finished < importWindowMs) return []
-    const why = reasonOf(input, { torrents, key: set.key }, library)
-    if (why === undefined) return []
-    const item: SeedingOnlyTitle = {
-      id: idOf(torrents),
-      // The name that says what it is of: "Love.Hard.2021…" rather than its cross-seed's "Love Hard.mkv".
-      title: shownTitle((torrents.find((torrent) => releaseKindOf(torrent.name) !== undefined) ?? torrents[0]!).name),
-      sizeBytes: Math.max(...torrents.map((torrent) => torrent.size)),
-      why,
-      torrents: torrents.map((torrent) => {
-        const tracker = trackerHost(torrent.tracker)
-        return {
-          hash: torrent.hash.toLowerCase(),
-          name: torrent.name,
-          ...(torrent.category === undefined || torrent.category === "" ? {} : { category: torrent.category }),
-          ratio: torrent.ratio,
-          ...(tracker === undefined ? {} : { tracker })
-        }
-      })
+      ...(torrent.category === undefined || torrent.category === "" ? {} : { category: torrent.category }),
+      ratio: torrent.ratio,
+      ...(tracker === undefined ? {} : { tracker })
     }
-    return [item]
+  })
+})
+
+/**
+ * The seeding-only titles, largest first: each set of torrents sharing files whose every file is
+ * theirs alone, none still in a queue, all finished a day ago or more.
+ */
+export const seedingOnly = (input: SeedingOnlyInput): ReadonlyArray<SeedingOnlyTitle> => {
+  const seen = seenTorrents(input)
+  const theirsAlone = onlySeeded(seen)
+  return crossSeeded(seen).flatMap((group) => {
+    const torrents = group.map((member) => member.torrent)
+    if (torrents.some((torrent) => input.queued.has(hashOf(torrent)))) return []
+    if (!settled(torrents, input.now)) return []
+    if (!group.every((member) => member.files.every(theirsAlone))) return []
+    return [itemOf(torrents)]
   }).sort((left, right) => right.sizeBytes - left.sizeBytes || left.id.localeCompare(right.id))
 }

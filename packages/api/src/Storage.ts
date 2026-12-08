@@ -84,9 +84,9 @@ export const Storage = Schema.Struct({
 export type Storage = typeof Storage.Type
 
 /**
- * Why Quai is sure a title's torrents only seed (GLOSSARY: seeding only): Cleanuparr found no
- * hardlink to them (`unlinked`), Radarr or Sonarr lists the title without a file (`noFile`), or no
- * title in Radarr or Sonarr is named in the release (`notInLibrary`).
+ * Why Quai is sure a title's torrents only seed (GLOSSARY: seeding only). Quai Home sends
+ * `notInLibrary`: no file of theirs has a link but the torrents'. `unlinked` and `noFile` came from
+ * older ones (Cleanuparr's unlinked category, a title listed without a file).
  */
 export const SeedingOnlyReason = Schema.Literals(["unlinked", "noFile", "notInLibrary"]).annotate({
   identifier: "SeedingOnlyReason"
@@ -133,8 +133,8 @@ export const SeedingOnly = Schema.Struct({
   /** Every item's size: what comes back if all go. */
   sizeBytes: Schema.Finite,
   /**
-   * Services Quai Home reaches that couldn't be read this time. qBittorrent, Radarr or Sonarr
-   * missing, nothing is listed: Quai can't be sure.
+   * Services Quai Home reaches that couldn't be read this time. qBittorrent, or Radarr's or Sonarr's
+   * queue missing, nothing is listed: Quai can't be sure.
    */
   unavailable: Schema.Array(SeedingOnlyService)
 }).annotate({ identifier: "SeedingOnly" })

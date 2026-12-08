@@ -8,6 +8,7 @@ import {
   type CallRequest,
   type ConsoleHandler,
   type ConsoleRequest,
+  type DiskFile,
   HomeError,
   type HomeEvent,
   HomeLink,
@@ -52,6 +53,7 @@ export type LinkUse =
   | { readonly _tag: "JournalAppend"; readonly entries: ReadonlyArray<JournalEntry> }
   | { readonly _tag: "JournalRead" }
   | { readonly _tag: "TrackerRead"; readonly tracker: TrackerId }
+  | { readonly _tag: "FilesRead"; readonly paths: ReadonlyArray<string> }
 
 /** The home the tests' link is to: the same in every test. */
 export const testHomeId = "7".repeat(32)
@@ -72,6 +74,8 @@ export interface FakeHomeOptions {
   readonly trackers?: ReadonlyArray<TrackerId>
   /** How a tracker's site answers its account. Default: 404. */
   readonly answerTracker?: (tracker: TrackerId) => Answer
+  /** The files Quai Home's disk has, by path. Default: none, as when the downloads aren't mounted. */
+  readonly disk?: Readonly<Record<string, Omit<DiskFile, "realPath"> & { readonly realPath?: string }>>
 }
 
 /** A route of a recorded home: `"radarr GET /api/v3/queue"`, the path without its query. */
@@ -106,6 +110,7 @@ interface UpHome {
   readonly state: { watches: ReadonlyArray<Watch> }
   readonly answer: (call: Call) => Answer
   readonly answerTracker: (tracker: TrackerId) => Answer
+  readonly fileAt: (path: string) => DiskFile | undefined
   readonly linked: () => LinkedHome
   readonly disconnect: Effect.Effect<void>
 }
@@ -162,6 +167,10 @@ export const makeFakeHome = (options: FakeHomeOptions = {}) =>
       state,
       answer: (call: Call): Answer => options.answer?.(call) ?? { status: 404, body: "" },
       answerTracker: (tracker: TrackerId): Answer => options.answerTracker?.(tracker) ?? { status: 404, body: "" },
+      fileAt: (path: string): DiskFile | undefined => {
+        const file = options.disk?.[path]
+        return file === undefined ? undefined : { realPath: path, ...file }
+      },
       /** Connects to the tests' link and tells the domain the home is up. */
       connect: Effect.gen(function*() {
         const slot = yield* FakeLinks
@@ -268,6 +277,11 @@ const linkOn = (slot: Slot): HomeLink["Service"] => {
           home.received.push({ _tag: "TrackerRead", tracker })
           return answered(home, home.answerTracker(tracker), callTimeoutMs)
         })),
+    files: (paths) =>
+      Effect.map(current, (home) => {
+        home.received.push({ _tag: "FilesRead", paths })
+        return paths.map(home.fileAt)
+      }),
     setWatches: (watches) =>
       Effect.map(current, (home) => {
         home.received.push({ _tag: "SetWatches", watches })

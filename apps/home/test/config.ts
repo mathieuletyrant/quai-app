@@ -19,6 +19,7 @@ export const testConfig = {
   consoleDir: null,
   port: 8788,
   dataDir: "/nonexistent",
+  downloadsDir: "/nonexistent",
   internalUrl: "http://quai-home:8788",
   radarr: { url: "http://radarr:7878", apiKey: key },
   sonarr: { url: "http://sonarr:8989", apiKey: key },

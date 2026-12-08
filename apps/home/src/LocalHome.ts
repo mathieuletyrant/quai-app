@@ -1,3 +1,4 @@
+import { NodeFileSystem } from "@effect/platform-node"
 import type { Service } from "@quai/api"
 import type { RelayedAnswer } from "@quai/domain/home/ConsoleRelay.ts"
 import {
@@ -9,9 +10,10 @@ import {
   type LinkedHome,
   makeDocuments
 } from "@quai/domain/home/HomeLink.ts"
-import { Clock, Context, Effect, Layer, Option, PubSub, Queue, Ref, Schema } from "effect"
+import { Clock, Context, Effect, FileSystem, Layer, Option, PubSub, Queue, Ref, Schema } from "effect"
 import { Calls } from "./Calls.ts"
-import { configuredServices } from "./Config.ts"
+import { configuredServices, HomeConfig } from "./Config.ts"
+import { diskFiles } from "./Disk.ts"
 import { HomeKey } from "./HomeKey.ts"
 import { HomeStore } from "./HomeStore.ts"
 import { Journal } from "./Journal.ts"
@@ -37,7 +39,8 @@ export const openPairingHashes = (documents: ReadonlyMap<string, unknown>, now: 
  * The home, for the domain that runs in Quai Home: its home link answered in place. The
  * calls go to the services on the LAN (`Calls`, as many at once as are asked), a tracker's account
  * to its site with its key (`TrackerAccounts`), the watches are polled here
- * (`Watches`), the documents are the home store's, the journal is Quai Home's own. Nothing crosses
+ * (`Watches`), the documents are the home store's, the journal is Quai Home's own, the files are
+ * looked at on its disk (`Disk`). Nothing crosses
  * a WebSocket: this home is never offline.
  */
 export class LocalHome extends Context.Service<LocalHome, {
@@ -62,6 +65,8 @@ export class LocalHome extends Context.Service<LocalHome, {
       const watches = yield* Watches
       const store = yield* HomeStore
       const journal = yield* Journal
+      const fs = yield* FileSystem.FileSystem
+      const { downloadsDir } = yield* HomeConfig
 
       const events = yield* Queue.unbounded<HomeEvent>()
       const pairingChanges = yield* Queue.sliding<void>(1)
@@ -118,6 +123,7 @@ export class LocalHome extends Context.Service<LocalHome, {
               ? Effect.fail(new HomeError({ reason: "failed", message: answer.reason }))
               : Effect.succeed({ status: answer.status, body: answer.body })),
         readTracker: (tracker) => accounts.read(tracker),
+        files: diskFiles(fs, downloadsDir),
         setWatches: (list) => watcher.set(list),
         appendJournal: (entries) => journal.append(entries),
         readJournal: (query) => journal.read(query),
@@ -142,5 +148,5 @@ export class LocalHome extends Context.Service<LocalHome, {
         pairingChanged: Queue.take(pairingChanges)
       }
     })
-  )
+  ).pipe(Layer.provide(NodeFileSystem.layer))
 }

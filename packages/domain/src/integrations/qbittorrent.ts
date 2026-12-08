@@ -29,6 +29,8 @@ const FinishedTorrent = Schema.Struct({
   state: Schema.String,
   /** Bytes of the files it holds (those selected). */
   size: Schema.Number,
+  /** The folder its files are under, as qBittorrent sees the disk: each file's name is relative to it. */
+  save_path: Schema.optional(Schema.String),
   /** Epoch seconds it was added. */
   added_on: Schema.optional(Schema.Number),
   /** Epoch seconds it finished downloading; 0 or less while it hasn't. */

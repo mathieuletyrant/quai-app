@@ -301,11 +301,11 @@ a *gone* (what Upcoming showed as going, done, or a title *Free up space* remove
 (a title's files imported, one mark per title and day). Only what a service said it did; a change no mark explains stays unexplained.
 
 **Seeding only**. A finished torrent, with its cross-seeds, whose files no title in Radarr or Sonarr
-holds any more: it only seeds, and its room comes back once it goes. Quai lists only what it is sure
-of: torrents Cleanuparr put in its unlinked category, a title the library lists without a file, or a
-movie or series release no title of the library may be (none named in it, no movie file of its name
-or size). Unsure, it isn't listed. Its cross-seeds are the torrents whose largest file is the same
-size, to the byte, whatever their names: a folder near another torrent's size has its files read.
+holds any more: it only seeds, and its room comes back once it goes. Told by Quai Home's disk, never
+by names or sizes: Radarr and Sonarr import by hardlink, so a file the library holds has a link no
+torrent has. A torrent is seeding only when every link of every one of its files is a torrent's,
+none of them is still in a queue, and all finished a day ago. Its cross-seeds are the torrents
+linked to the same files. A file Quai Home can't see (the downloads not mounted) is never listed.
 _Avoid_: orphan, unlinked (that's Cleanuparr's word for its own check), dead torrent
 
 **Free up space**. The sheet that lists what is *seeding only*, largest first, to remove some in one

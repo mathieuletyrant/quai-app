@@ -37,6 +37,33 @@ const lookedUp = (path: string): Recording => (call) => {
   }
 }
 
+/** The finished torrents (`torrents-real.json`), each with its one file. */
+const previewTorrents = fixture("demo/qbittorrent/torrents-real.json") as ReadonlyArray<{
+  readonly hash: string
+  readonly name: string
+  readonly size: number
+  readonly save_path: string
+}>
+/** A torrent's file, as qBittorrent names it under its save path: itself, or the .mkv in its folder. */
+const fileNameOf = (name: string) => /\.mkv$/i.test(name) ? name : `${name}/${name}.mkv`
+const previewTorrentFiles = (call: { readonly path: string }) => {
+  const hash = new URLSearchParams(call.path.split("?")[1]).get("hash")
+  const torrent = previewTorrents.find((candidate) => candidate.hash === hash)
+  return torrent === undefined ? { status: 404 } : { json: [{ name: fileNameOf(torrent.name), size: torrent.size }] }
+}
+/** The files only torrents hold (Free up space's screenshot): Agent 327, and Cosmos Laundromat with its cross-seed. */
+const seededAlone: Readonly<Record<string, string>> = {
+  "Agent.327.Operation.Barbershop.2017.MULTi.2160p.WEB.H265-DEMO.mkv": "agent-327",
+  "Cosmos.Laundromat.2015.MULTi.1080p.WEB.H264-DEMO.mkv": "cosmos-laundromat",
+  "Cosmos Laundromat.mkv": "cosmos-laundromat"
+}
+/** Quai Home's disk: those files linked by their torrents alone; every other one by the library too. */
+const previewFiles: FakeHomeOptions["disk"] = Object.fromEntries(previewTorrents.map((torrent) => {
+  const alone = seededAlone[torrent.name]
+  const links = alone === undefined ? 2 : Object.values(seededAlone).filter((id) => id === alone).length
+  return [`${torrent.save_path}/${fileNameOf(torrent.name)}`, { id: alone ?? torrent.hash, links }]
+}))
+
 /** Every route the preview's Quai Home answers. */
 export const previewRoutes = (days: number): Readonly<Record<string, Recording>> => ({
   "radarr GET /api/v3/movie": "demo/radarr/movies.json",
@@ -88,6 +115,7 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "sonarr GET /api/v3/config/mediamanagement": "demo/radarr/mediamanagement.json",
   // Upcoming's finished torrents; the download's progress comes from the watch's snapshots below.
   "qbittorrent GET /api/v2/torrents/info": "demo/qbittorrent/torrents-real.json",
+  "qbittorrent GET /api/v2/torrents/files": previewTorrentFiles,
   "qbittorrent GET /api/v2/transfer/info": "demo/qbittorrent/transfer-info.json",
   "prowlarr GET /api/v1/health": "demo/prowlarr/health.json",
   "jellyfin GET /Sessions": { json: [] },
@@ -325,6 +353,7 @@ export const previewHomeOptions = (days: number): FakeHomeOptions => ({
   },
   trackers: previewTrackers,
   answerTracker: previewTrackerAnswer,
+  disk: previewFiles,
   answer: recordedHome(previewRoutes(days), { "prowlarr GET /api/v1/indexer": { json: previewTrackerIndexers } })
 })
 

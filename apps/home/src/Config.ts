@@ -35,6 +35,11 @@ export class HomeConfig extends Context.Service<HomeConfig, {
   readonly port: number
   /** Where the home key and the home's documents live. */
   readonly dataDir: string
+  /**
+   * Where the downloads are mounted, read-only, at the path qBittorrent has them: the only folder
+   * Free up space looks at (`QUAI_DOWNLOADS_DIR`, default `/downloads`).
+   */
+  readonly downloadsDir: string
   /** How Radarr and Sonarr reach Quai Home, for the webhooks it sets up in them. */
   readonly internalUrl: string | null
   readonly radarr: ServiceEndpoint | null
@@ -117,6 +122,7 @@ export class HomeConfig extends Context.Service<HomeConfig, {
         consoleDir: Option.getOrNull(nonEmpty(yield* opt("QUAI_CONSOLE_DIR"))),
         port: yield* Config.Port("QUAI_HOME_PORT").pipe(Config.withDefault(8788)),
         dataDir: yield* Config.String("QUAI_DATA_DIR").pipe(Config.withDefault("./data")),
+        downloadsDir: yield* Config.String("QUAI_DOWNLOADS_DIR").pipe(Config.withDefault("/downloads")),
         internalUrl: Option.match(internalUrl, { onNone: () => null, onSome: trimSlash }),
         radarr: yield* endpoint("RADARR"),
         sonarr: yield* endpoint("SONARR"),

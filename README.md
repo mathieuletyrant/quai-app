@@ -99,7 +99,10 @@ services:
       QUAI_CLOUD_URL: wss://cloud.quai.stream/home
       QUAI_HOME_PASSWORD: change-me
       QUAI_INTERNAL_URL: http://<server>:8788
-    volumes: ["./quai-home:/data"]
+    volumes:
+      - ./quai-home:/data
+      # Optional, for Free up space: the downloads, read-only, where qBittorrent sees them.
+      - /path/to/downloads:/downloads:ro
 ```
 
 Then open the console at `http://<server>:8788`, sign in with `QUAI_HOME_PASSWORD`, set the
@@ -153,6 +156,7 @@ app's own developer account: a Cloud of your own means building the app with you
 | `QUAI_CONSOLE_PUBLIC_URL` | The console's address from outside, behind your own proxy or tunnel. Added to the pairing QR code: the app's "Open the console" opens it when the console's address at home doesn't answer |
 | `QUAI_INTERNAL_URL` | How Radarr and Sonarr reach Home, for the webhooks it sets up |
 | `QUAI_DATA_DIR` | Where Home keeps its data (default `./data`, `/data` in the image) |
+| `QUAI_DOWNLOADS_DIR` | Where the downloads are mounted, read-only, at the path qBittorrent has them (default `/downloads`): the only folder Free up space looks at |
 | `QUAI_TZ` | Time zone for "today", until an iPhone reports its own (default `UTC`) |
 | `QUAI_RADARR_URL`, `QUAI_RADARR_API_KEY` | Radarr (Settings → General). Each service can be set in the console's Services page instead; a variable set here wins |
 | `QUAI_SONARR_URL`, `QUAI_SONARR_API_KEY` | Sonarr (Settings → General) |
