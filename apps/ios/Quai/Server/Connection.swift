@@ -542,7 +542,7 @@ final class Connection {
     /// waits on a lookup in Radarr or Sonarr, and the posters already shown stay.
     func loadSeedingOnly(posters: Bool = true, now: Bool = false) async {
         await read(\.seedingOnly, failure: \.seedingOnlyError) {
-            let list = try await $0.getSeedingOnly(query: .init(with: posters ? .posters : nil, read: now ? .now : nil)).ok.body.json
+            let list = try await $0.getSeedingOnly(query: .init(with: posters ? .posters : nil, read: now ? .now : nil, checked: .at)).ok.body.json
             return posters ? list : list.keepingPosters(of: self.seedingOnly)
         }
     }

@@ -35,10 +35,14 @@ export const seedingOnlyCheckedEvery = "15 minutes"
 /** How old a list worked out may be to be served: past two checks, one was missed (Quai Home offline). */
 export const seedingOnlyKeptMs = 30 * 60_000
 
-/** The list without its posters, for an app that can't read them. */
-const withoutPosters = (list: SeedingOnlyList): SeedingOnlyList => ({
+/** The list as the app asked it: without the posters or the time of its check, for an app that can't read them. */
+const asAsked = (
+  { checkedAt, ...list }: SeedingOnlyList,
+  asked: { readonly posters: boolean; readonly checkedAt: boolean }
+): SeedingOnlyList => ({
   ...list,
-  items: list.items.map(({ posterUrl: _, ...item }) => item)
+  items: asked.posters ? list.items : list.items.map(({ posterUrl: _, ...item }) => item),
+  ...(asked.checkedAt && checkedAt !== undefined ? { checkedAt } : {})
 })
 
 /** "About Time (2013)", "About Time (2013) and Andor · Season 1", "About Time (2013) and 2 more". */
@@ -65,10 +69,11 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
   readonly check: Effect.Effect<void>
   /**
    * `posters`: each title's, looked up in Radarr or Sonarr; an app from before them can't read them.
-   * `now`: worked out now (a pull), not the list kept.
+   * `now`: worked out now (a pull), not the list kept. `checkedAt`: when it was worked out; an app
+   * from before it can't read it.
    */
   readonly list: (
-    asked: { readonly posters: boolean; readonly now: boolean }
+    asked: { readonly posters: boolean; readonly now: boolean; readonly checkedAt: boolean }
   ) => Effect.Effect<SeedingOnlyList, HomeOffline>
   /** Each item whole: its torrents and their files. An id no longer listed is a 404, and nothing goes. */
   readonly remove: (
@@ -167,7 +172,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
       Effect.gen(function*() {
         const now = yield* Clock.currentTimeMillis
         const reached = yield* reads.services
-        if (!reached.includes("qbittorrent")) return nothing([])
+        if (!reached.includes("qbittorrent")) return { ...nothing([]), checkedAt: now }
         // A download Radarr or Sonarr still has in its queue may wait on an import: each queue is needed.
         const read = yield* reads.all({
           torrents: finishedTorrentsRead,
@@ -175,7 +180,9 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
           sonarrQueue: reached.includes("sonarr") ? sonarrQueueRowsRead : null
         })
         const unavailable = ofSeedingOnly(read.unavailable)
-        if (unavailable.length > 0 || Option.isNone(read.values.torrents)) return nothing(unavailable)
+        if (unavailable.length > 0 || Option.isNone(read.values.torrents)) {
+          return { ...nothing(unavailable), checkedAt: now }
+        }
         const torrents = read.values.torrents.value
         const queued = [read.values.radarrQueue, read.values.sonarrQueue].flatMap((queue) =>
           Option.isSome(queue) ? queuedHashes(queue.value.records) : []
@@ -184,12 +191,13 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         return {
           items: asked.posters ? [...yield* withPosters(items)] : [...items],
           sizeBytes: items.reduce((total, item) => total + item.sizeBytes, 0),
-          unavailable
+          unavailable,
+          checkedAt: now
         }
       })
 
-    /** The last list worked out with its posters, and when. */
-    let kept: { readonly list: SeedingOnlyList; readonly at: number } | undefined
+    /** The last list worked out with its posters (`checkedAt`: when). */
+    let kept: SeedingOnlyList | undefined
     /** Removals so far: a list worked out while one was made may still hold what went. */
     let removals = 0
 
@@ -197,7 +205,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
     const workOutAndKeep = Effect.gen(function*() {
       const before = removals
       const list = yield* workOut({ posters: true })
-      if (removals === before) kept = { list, at: yield* Clock.currentTimeMillis }
+      if (removals === before) kept = list
       return list
     })
 
@@ -205,17 +213,17 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
     const servable = Effect.map(
       Clock.currentTimeMillis,
       (now) =>
-        kept !== undefined && kept.list.unavailable.length === 0 && now - kept.at < seedingOnlyKeptMs
-          ? kept.list
+        kept !== undefined && kept.unavailable.length === 0 && now - (kept.checkedAt ?? 0) < seedingOnlyKeptMs
+          ? kept
           : undefined
     )
 
-    const list = (asked: { readonly posters: boolean; readonly now: boolean }) =>
+    const list = (asked: { readonly posters: boolean; readonly now: boolean; readonly checkedAt: boolean }) =>
       Effect.gen(function*() {
         const served = asked.now ? undefined : yield* servable
-        if (served !== undefined) return asked.posters ? served : withoutPosters(served)
+        if (served !== undefined) return asAsked(served, asked)
         // Without posters, nothing waits on a lookup, and nothing is kept: the next app would miss them.
-        return asked.posters ? yield* workOutAndKeep : yield* workOut({ posters: false })
+        return asAsked(asked.posters ? yield* workOutAndKeep : yield* workOut({ posters: false }), asked)
       })
 
     const check = workOutAndKeep.pipe(

@@ -820,6 +820,17 @@
               ]
             },
             "required": false
+          },
+          {
+            "name": "checked",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "at"
+              ]
+            },
+            "required": false
           }
         ],
         "security": [
@@ -6597,6 +6608,9 @@
             "items": {
               "$ref": "#/components/schemas/SeedingOnlyService"
             }
+          },
+          "checkedAt": {
+            "type": "number"
           }
         },
         "required": [

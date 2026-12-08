@@ -62,6 +62,16 @@ struct FreeUpSpaceTests {
         #expect(read.keepingPosters(of: nil).items.map(\.posterUrl) == [nil, nil])
     }
 
+    @Test func theSheetSaysWhenQuaiHomeLastChecked() throws {
+        let checked = try list(#"{"items":[],"sizeBytes":0,"unavailable":[],"checkedAt":1765180800000}"#)
+        let checkedAt = Date(timeIntervalSince1970: 1_765_180_800)
+        #expect(checked.checkedText(now: checkedAt.addingTimeInterval(4 * 60), locale: english) == "Checked 4 minutes ago")
+        // The Quai Home clock a little ahead: not a check to come.
+        #expect(checked.checkedText(now: checkedAt.addingTimeInterval(-5), locale: english) == "Checked now")
+        // A Quai Home from before it doesn't say.
+        #expect(try list(#"{"items":[],"sizeBytes":0,"unavailable":[]}"#).checkedText() == nil)
+    }
+
     @Test func theConfirmationNamesEveryTorrentThatGoes() throws {
         let seeding = try list(#"""
         {"items":[

@@ -136,7 +136,12 @@ export const SeedingOnly = Schema.Struct({
    * Services Quai Home reaches that couldn't be read this time. qBittorrent, or Radarr's or Sonarr's
    * queue missing, nothing is listed: Quai can't be sure.
    */
-  unavailable: Schema.Array(SeedingOnlyService)
+  unavailable: Schema.Array(SeedingOnlyService),
+  /**
+   * Epoch milliseconds: when Quai Home worked the list out, every 15 minutes or on a pull (its
+   * check). Only when asked.
+   */
+  checkedAt: Schema.optionalKey(Schema.Finite)
 }).annotate({ identifier: "SeedingOnly" })
 export type SeedingOnly = typeof SeedingOnly.Type
 
@@ -178,7 +183,9 @@ export class StorageGroup extends HttpApiGroup.make("storage")
         /** Each title's poster too. An app from before them can't read the field: without this, it isn't sent. */
         with: Schema.optionalKey(Schema.Literal("posters")),
         /** Worked out now, as on a pull: otherwise the list Quai Home worked out within the last 15 minutes. */
-        read: Schema.optionalKey(Schema.Literal("now"))
+        read: Schema.optionalKey(Schema.Literal("now")),
+        /** When the list was worked out too (`checkedAt`). An app from before it can't read the field: without this, it isn't sent. */
+        checked: Schema.optionalKey(Schema.Literal("at"))
       },
       success: SeedingOnly
     })

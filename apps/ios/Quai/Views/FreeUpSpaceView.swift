@@ -59,6 +59,17 @@ extension Components.Schemas.SeedingOnly {
         return unavailable.isEmpty ? nil : "Cleanuparr didn't answer: what it found unlinked may be missing."
     }
 
+    /// "Checked 4 minutes ago": when Quai Home worked the list out; none from a Quai Home before it.
+    func checkedText(now: Date = .now, locale: Locale = .current) -> String? {
+        guard let checkedAt else { return nil }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = locale
+        formatter.dateTimeStyle = .named
+        let checked = Date(timeIntervalSince1970: checkedAt / 1000)
+        // A clock a little ahead of the iPhone's: never "in 3 seconds".
+        return "Checked " + formatter.localizedString(for: min(checked, now), relativeTo: now)
+    }
+
     /// This list with the posters `shown` has for the same titles: read without them (Storage's
     /// row), it doesn't take away what the sheet shows.
     func keepingPosters(of shown: Self?) -> Self {
@@ -139,6 +150,15 @@ struct FreeUpSpaceSheet: View {
                 }
                 if let error = connection.seedingOnlyError {
                     MessageTile(title: "Can't read the torrents", message: error, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
+                }
+                if let list, list.checkedAt != nil {
+                    // Every minute: a sheet left open doesn't say "now" for a quarter of an hour.
+                    TimelineView(.everyMinute) { context in
+                        Text("\(list.checkedText(now: context.date) ?? "") · pull to check again")
+                            .font(QuaiFont.caption)
+                            .foregroundStyle(Palette.tertiaryText)
+                            .padding(.horizontal, 4)
+                    }
                 }
                 if let note = list?.note {
                     Text(note)

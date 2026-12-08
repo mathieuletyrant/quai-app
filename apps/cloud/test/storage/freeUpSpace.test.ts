@@ -315,6 +315,36 @@ describe("the list worked out every 15 minutes", () => {
       )
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("when it was checked, for an app that asks: the time of the check, not of the read", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ answer: recordedHome(routes) })
+      yield* (yield* FreeUpSpace).check
+      yield* TestClock.adjust("4 minutes")
+      expect((yield* api.seedingOnly({ query: { with: "posters", checked: "at" } })).checkedAt).toBe(now)
+      const pulled = yield* api.seedingOnly({ query: { with: "posters", read: "now", checked: "at" } })
+      expect(pulled.checkedAt).toBe(now + 4 * 60_000)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("no time of the check unless asked: an older app can't read it", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ answer: recordedHome(routes) })
+      yield* (yield* FreeUpSpace).check
+      expect("checkedAt" in (yield* api.seedingOnly({ query: { with: "posters" } }))).toBe(false)
+      expect("checkedAt" in (yield* api.seedingOnly({ query: { read: "now" } }))).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a check that found nothing to list still says when", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ disk: {}, answer: recordedHome(routes) })
+      yield* (yield* FreeUpSpace).check
+      expect(yield* api.seedingOnly({ query: { checked: "at" } })).toEqual({
+        items: [],
+        sizeBytes: 0,
+        unavailable: [],
+        checkedAt: now
+      })
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("a check missed (Quai Home offline): past 30 minutes, worked out on the read", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: recordedHome(routes) })
