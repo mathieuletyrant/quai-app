@@ -33,7 +33,7 @@ struct FreeUpSpaceTests {
         #expect(seeding.note == nil)
     }
 
-    @Test func aTitleShowsItsNewestTorrentsSeedTimeAndEachTorrentItsOwn() throws {
+    @Test func aTitleShowsItsShortestSeedTimeAndEachTorrentItsOwn() throws {
         let seeding = try list(#"""
         {"items":[
           {"id":"a","title":"About Time (2013)","sizeBytes":1,"why":"notInLibrary","torrents":[
@@ -49,6 +49,14 @@ struct FreeUpSpaceTests {
             "c411.org · ratio 2.10 · seeded 7 months",
             "lantern.example · ratio 0.04 · seeded 3 days",
         ])
+        // The shortest even when it isn't the newest: an older torrent paused for months has seeded less.
+        let paused = try list(#"""
+        {"items":[{"id":"p","title":"Up (2009)","sizeBytes":1,"why":"notInLibrary","torrents":[
+          {"hash":"p","name":"Up","ratio":0.2,"seedingSeconds":86400},
+          {"hash":"q","name":"Up.mkv","ratio":0.9,"seedingSeconds":864000}
+        ]}],"sizeBytes":1,"unavailable":[]}
+        """#)
+        #expect(paused.items[0].seedTime == 86400)
         // A Quai Home from before seed times: none shown, nothing else changes.
         #expect(seeding.items[1].seedTime == nil)
         #expect(seeding.items[1].torrents.map { $0.detail(locale: english) } == ["ratio 1.00"])

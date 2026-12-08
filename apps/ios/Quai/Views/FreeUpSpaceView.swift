@@ -25,8 +25,9 @@ extension Components.Schemas.SeedingOnlyTitle: Identifiable {
         }
     }
 
-    /// Its seed time (GLOSSARY): its newest torrent's, the one a tracker may still count on seeding
-    /// (a cross-seed added since); none from a Quai Home before seed times.
+    /// Its seed time (GLOSSARY): the shortest of its torrents', the one a tracker may still count on
+    /// seeding (often a cross-seed added since: qBittorrent leaves pauses out, so not always the newest);
+    /// none from a Quai Home before seed times.
     var seedTime: Double? { torrents.compactMap(\.seedingSeconds).min() }
 
     /// A series' title names its season or episode after a "·" ("Andor · Season 1"): a TV; a film otherwise.
@@ -385,7 +386,7 @@ struct FreeUpSpaceSummary: View {
                     .foregroundStyle(Palette.secondaryText)
             }
             VStack(alignment: .leading, spacing: 6) {
-                hint("clock", "Seed time: each title's newest torrent.")
+                hint("clock", "Seed time: each title's least-seeded torrent.")
                 hint("chart.line.uptrend.xyaxis", "Removed, their ratio and bonus points stop.")
             }
         }
