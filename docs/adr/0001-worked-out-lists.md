@@ -1,15 +1,16 @@
 # Worked-out lists
 
-A list the app shows and Quai Home notifies about (To fix, Free up space, and those to come) is a
-worked-out list: Quai Home works it out on its own and keeps it, and every screen and every
-notification reads that one working out. Worked out each time it was read, with notifications from a
+A list the app shows (To fix, the requests waiting, Free up space) is a worked-out list: Quai Home
+works it out on its own and keeps it, and every screen reads that one working out, and so does every
+notification about it: To fix's. The requests waiting notify from the request flow's own watch, as
+alerts do. Worked out each time it was read, with notifications from a
 separate check every 10 minutes, a fix could show on To fix minutes before its notification came,
 and the app and the notifications could disagree about the same fix.
 
 The rules each worked-out list follows:
 
-1. Its own pace, chosen by what it costs to read: every minute for To fix, every 15 minutes for Free
-   up space.
+1. Its own pace, chosen by what it costs to read: every minute for To fix and the requests waiting,
+   every 15 minutes for Free up space.
 2. Worked out at startup; the app waits for that first working out rather than seeing an empty list.
 3. Worked out again right after an action that changes it (Keep, Let it go, hide, the kinds
    watched…).

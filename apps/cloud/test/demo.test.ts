@@ -114,7 +114,7 @@ describe("the demo home", () => {
           fix.kind === "notMonitored"
         ).map((fix) => fix.title)
       ).toEqual(["Spring"])
-      const requests = yield* api.requests.list()
+      const requests = yield* api.requests.list({ query: {} })
       expect([requests.items.length > 0, requests.status]).toEqual([true, "ok"])
       const storage = yield* api.storage.storage({ query: {} })
       expect([storage.disks.length, storage.unavailable]).toEqual([1, []])

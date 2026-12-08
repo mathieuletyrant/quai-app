@@ -10,12 +10,13 @@ import {
   type SeerrUsers,
   type SeriesSeasons
 } from "@quai/api"
-import { Context, Effect, Layer, Option } from "effect"
+import { Context, Effect, Layer, Option, Schedule } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { requestKey } from "../flows/Events.ts"
 import { Devices } from "../home/Devices.ts"
 import { HomeLink, offlineMessage } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
+import { workedOutList } from "../home/WorkedOutList.ts"
 import { Hub } from "../integrations/Hub.ts"
 import { Seerr } from "../integrations/seerr.ts"
 import { Journal } from "../journal/Journal.ts"
@@ -26,13 +27,54 @@ type RequestError = HomeOffline | HttpApiError.NotFound | RequestFailed
 const maxQueryLength = 200
 
 /**
- * Seerr for the app: the requests waiting for approval (`/api/requests`), and the search that
- * requests a title (`/api/search`), `Seerr`'s in the routes' terms. A decision ends its Live
- * Activity, and a new request may start one: the Hub has Quai Home read the pending requests
- * again at once.
+ * How often Quai Home works the requests waiting out on its own: every minute, one read of Seerr
+ * (each title's details are kept once read).
+ */
+export const requestsWorkedOutEveryMs = 60_000
+
+/** The requests waiting as last worked out, and since when (epoch milliseconds) Seerr is silent. */
+export interface RequestsWorkedOut {
+  readonly list: MediaRequests
+  readonly silentSince?: number
+}
+
+/**
+ * The next working out from what Seerr answered (`None`: it didn't). Silent, Seerr keeps the
+ * requests it listed last, with since when it is silent; without a Seerr, nothing waits.
+ */
+export const nextRequests = (
+  before: RequestsWorkedOut | undefined,
+  answered: Option.Option<ReadonlyArray<MediaRequest>> | "notConfigured",
+  startedAt: number
+): RequestsWorkedOut => {
+  if (answered === "notConfigured") return { list: { items: [], status: "notConfigured" } }
+  if (Option.isNone(answered)) {
+    return {
+      list: { items: before?.list.items ?? [], status: "unavailable" },
+      silentSince: before?.silentSince ?? startedAt
+    }
+  }
+  return {
+    list: {
+      items: [...answered.value].sort((left, right) => (left.requestedAt ?? 0) - (right.requestedAt ?? 0)),
+      status: "ok"
+    }
+  }
+}
+
+/**
+ * Seerr for the app: the requests waiting for approval (`/api/requests`), a worked-out list, and
+ * the search that requests a title (`/api/search`), `Seerr`'s in the routes' terms. A decision
+ * ends its Live Activity, and a new request may start one: the Hub has Quai Home read the pending
+ * requests again at once.
  */
 export class Requests extends Context.Service<Requests, {
-  readonly list: Effect.Effect<MediaRequests, HomeOffline>
+  /** `pull`: worked out again, Seerr read anew. `since`: since when Seerr is silent, when it is. */
+  readonly list: (
+    asked?: { readonly pull?: boolean; readonly since?: boolean }
+  ) => Effect.Effect<MediaRequests, HomeOffline>
+  /** Works the requests waiting out, on Quai Home's own pace. Never fails: offline, next time. */
+  readonly check: Effect.Effect<void>
   readonly decide: (id: string, decision: "approve" | "decline") => Effect.Effect<void, RequestError>
   readonly search: (query: string) => Effect.Effect<SearchResults, HomeOffline>
   readonly seasons: (tmdbId: string) => Effect.Effect<SeriesSeasons, RequestError>
@@ -43,7 +85,8 @@ export class Requests extends Context.Service<Requests, {
     request: CreateRequest
   ) => Effect.Effect<RequestCreated, RequestError>
 }>()("quai/Requests") {
-  static readonly layer = Layer.effect(
+  /** Without its own loop: tests work the list out themselves. */
+  static readonly layerWithoutLoop = Layer.effect(
     Requests,
     Effect.gen(function*() {
       const reads = yield* HomeReads
@@ -75,6 +118,22 @@ export class Requests extends Context.Service<Requests, {
       /** What the last search found, to name a request in the journal. */
       const found = new Map<string, string>()
 
+      /** The requests waiting, worked out (GLOSSARY: worked-out list). */
+      const waiting = yield* workedOutList<RequestsWorkedOut, HomeOffline, never>({
+        everyMs: requestsWorkedOutEveryMs,
+        workOut: (why, before, startedAt) =>
+          Effect.gen(function*() {
+            if (!(yield* reaches)) return nextRequests(before?.value, "notConfigured", startedAt)
+            if (why === "pull") yield* reads.forget("seerr")
+            const next = nextRequests(before?.value, yield* seerr.pending, startedAt)
+            if (next.list.status === "ok") {
+              listed.clear()
+              for (const item of next.list.items) listed.set(item.id, item)
+            }
+            return next
+          })
+      })
+
       const users = Effect.gen(function*(): Effect.fn.Return<SeerrUsers, HomeOffline> {
         const status = yield* searchable
         if (status !== "ok") return { items: [], status }
@@ -85,24 +144,19 @@ export class Requests extends Context.Service<Requests, {
       })
 
       return {
-        list: Effect.gen(function*() {
-          if (!(yield* reaches)) return { items: [], status: "notConfigured" as const }
-          const pending = yield* seerr.pending
-          return Option.match(pending, {
-            onNone: () => ({ items: [], status: "unavailable" as const }),
-            onSome: (items) => {
-              listed.clear()
-              for (const item of items) listed.set(item.id, item)
-              return {
-                items: [...items].sort((left, right) => (left.requestedAt ?? 0) - (right.requestedAt ?? 0)),
-                status: "ok" as const
-              }
-            }
-          })
-        }),
+        list: (asked) =>
+          Effect.map(waiting.latest(asked), ({ value }) =>
+            asked?.since === true && value.silentSince !== undefined
+              ? { ...value.list, unavailableSince: Math.floor(value.silentSince / 1000) }
+              : value.list),
+
+        check: waiting.workOut("check").pipe(
+          Effect.asVoid,
+          Effect.catch((error) => Effect.logDebug(`requests not worked out: ${error.message}`))
+        ),
 
         decide: (raw, decision) =>
-          Effect.gen(function*() {
+          waiting.changing(Effect.gen(function*() {
             const id = Number(raw)
             if (!(yield* reaches) || !/^\d+$/.test(raw) || id <= 0) {
               return yield* Effect.fail(new HttpApiError.NotFound())
@@ -121,7 +175,7 @@ export class Requests extends Context.Service<Requests, {
               )
             )
             yield* hub.refresh("seerr")
-          }),
+          })),
 
         search: (raw) =>
           Effect.gen(function*() {
@@ -153,7 +207,7 @@ export class Requests extends Context.Service<Requests, {
         users,
 
         create: (device, request) =>
-          Effect.gen(function*() {
+          waiting.changing(Effect.gen(function*() {
             const status = yield* searchable
             if (status !== "ok") return yield* Effect.fail(notSearchable())
             if (request.kind === "series" && (request.seasons ?? []).length === 0) {
@@ -183,8 +237,18 @@ export class Requests extends Context.Service<Requests, {
             )
             yield* hub.refresh("seerr")
             return { status: created }
-          })
+          }))
       }
     })
   )
+
+  /** Worked out at once, then every minute. */
+  static readonly layer = Layer.effectDiscard(
+    Effect.flatMap(Effect.service(Requests), (requests) =>
+      requests.check.pipe(
+        Effect.catchCause((cause) => Effect.logError("requests not worked out", cause)),
+        Effect.repeat(Schedule.spaced(requestsWorkedOutEveryMs)),
+        Effect.forkScoped
+      ))
+  ).pipe(Layer.provideMerge(Requests.layerWithoutLoop))
 }

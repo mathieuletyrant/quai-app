@@ -15,6 +15,7 @@ import { Clock, Context, Effect, Layer, Option, Schedule, Schema, Semaphore } fr
 import { HttpApiError } from "effect/http-api"
 import { type CallRequest, HomeDocuments, HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
+import { workedOutList } from "../home/WorkedOutList.ts"
 import { byPreference, ManualImportRows, ReleaseRecords, toRelease } from "../integrations/arr.ts"
 import { excluding, settingsRead } from "../integrations/cleanuparr.ts"
 import { readJson } from "../integrations/Integration.ts"
@@ -88,15 +89,6 @@ const withMedia = <R>(
   apply: <T extends MediaTarget>(adapter: MediaFixes<T>, target: T) => R
 ): R | undefined =>
   target.kind === "movie" ? apply(movies, target) : target.kind === "series" ? apply(series, target) : undefined
-
-/**
- * Why the list is worked out:
- * - `served`: an iPhone reads it, and the last working out is a minute old or more (or there's none yet);
- * - `pull`: an iPhone pulled to refresh: every service is read again;
- * - `change`: an action changed what it lists;
- * - `check`: Quai Home's own, every minute.
- */
-export type WorkingOut = "served" | "pull" | "change" | "check"
 
 /**
  * The To fix list (packages/api `Fixes.ts`): fixed rules run on what Quai Home reads, a worked-out
@@ -323,47 +315,26 @@ export class Fixes extends Context.Service<Fixes, {
           return { list, hidden: kept }
         })
 
-      /** The last working out, and how many have begun: one begun after a reader asked is new enough for it. */
-      let kept: { readonly workedOut: WorkedOut; readonly number: number } | undefined
-      let begun = 0
-      const oneAtATime = yield* Semaphore.make(1)
-
       /**
-       * Works the list out, keeps it and notifies what's new on it, one at a time. Whoever waited
-       * for another takes it when it began after they asked, or, merely reading it, when it is
-       * recent enough. The iPhone that asked sees what's new: it isn't notified of it.
+       * The To fix list worked out, kept, with what's new on it notified. The iPhone that asked sees
+       * what's new: it isn't notified of it.
        */
-      const workOut = (why: WorkingOut) =>
-        Effect.gen(function*() {
-          const askedAfter = begun
-          return yield* Semaphore.withPermit(oneAtATime)(Effect.gen(function*() {
-            const startedAt = yield* Clock.currentTimeMillis
-            if (kept !== undefined && (kept.number > askedAfter || (why === "served" && isRecent(kept, startedAt)))) {
-              return kept.workedOut
-            }
-            begun += 1
-            const number = begun
+      const toFix = yield* workedOutList<WorkedOut, HomeOffline, never>({
+        everyMs: workedOutEveryMs,
+        workOut: (why, before, startedAt) =>
+          Effect.gen(function*() {
             // A pull reads every service again: what was read a moment ago may be what it pulls for.
             if (why === "pull") yield* Effect.forEach(fixServices, reads.forget, { discard: true })
-            const next = carryOver(kept?.workedOut, yield* detect(), startedAt)
-            kept = { workedOut: next, number }
+            const next = carryOver(before?.value, yield* detect(), startedAt)
             const shown = yield* shownOf(next)
             const device = yield* Effect.serviceOption(CurrentDevice)
             const seenBy: DeviceId | undefined = why === "check" ? undefined : Option.getOrUndefined(device)?.id
             yield* notices.after({ list: shown.list, hidden: shown.hidden, seenBy })
             return next
-          }))
-        })
-
-      const isRecent = (last: { readonly workedOut: WorkedOut }, now: number) =>
-        now - last.workedOut.startedAt < workedOutEveryMs
-
-      const workedOut = (asked?: { readonly pull?: boolean }) =>
-        Effect.gen(function*() {
-          const now = yield* Clock.currentTimeMillis
-          if (asked?.pull !== true && kept !== undefined && isRecent(kept, now)) return kept.workedOut
-          return yield* workOut(asked?.pull === true ? "pull" : "served")
-        })
+          })
+      })
+      const workOut = toFix.workOut
+      const workedOut = (asked?: { readonly pull?: boolean }) => Effect.map(toFix.latest(asked), (last) => last.value)
 
       const list = (asked?: { readonly pull?: boolean; readonly since?: boolean }) =>
         Effect.gen(function*() {
@@ -372,8 +343,7 @@ export class Fixes extends Context.Service<Fixes, {
           return asked?.since === true ? { ...shown, unavailableSince: unavailableSince(last) } : shown
         })
 
-      /** An action that changes what the list holds: worked out again once it's done, whatever came of it. */
-      const changing = <A, E>(effect: Effect.Effect<A, E>) => Effect.ensuring(effect, Effect.ignore(workOut("change")))
+      const changing = toFix.changing
 
       const check = workOut("check").pipe(
         Effect.asVoid,

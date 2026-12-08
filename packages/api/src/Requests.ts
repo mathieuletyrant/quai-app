@@ -1,6 +1,7 @@
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
+import { WorkedOutQuery } from "./Fixes.ts"
 import { TitleKind } from "./Title.ts"
 
 /**
@@ -28,7 +29,8 @@ export type MediaRequest = typeof MediaRequest.Type
 
 /**
  * - `ok`: Seerr answered;
- * - `unavailable`: Quai Home reaches Seerr but it didn't answer this time;
+ * - `unavailable`: Quai Home reaches Seerr but it didn't answer the last time: the requests are
+ *   those it listed last;
  * - `notConfigured`: Quai Home has no Seerr (`QUAI_SEERR_URL`, `QUAI_SEERR_API_KEY`).
  */
 export const RequestsStatus = Schema.Literals(["ok", "unavailable", "notConfigured"]).annotate({
@@ -38,7 +40,9 @@ export const RequestsStatus = Schema.Literals(["ok", "unavailable", "notConfigur
 export const MediaRequests = Schema.Struct({
   /** Oldest first: the one waiting longest comes first. */
   items: Schema.Array(MediaRequest),
-  status: RequestsStatus
+  status: RequestsStatus,
+  /** `unavailable`: since when Seerr hasn't answered, epoch seconds. Only when asked (`unavailable=since`). */
+  unavailableSince: Schema.optionalKey(Schema.Finite)
 }).annotate({ identifier: "MediaRequests" })
 export type MediaRequests = typeof MediaRequests.Type
 
@@ -49,7 +53,8 @@ export class RequestFailed extends Schema.TaggedError<RequestFailed>()("RequestF
 
 /**
  * - `ok`: Seerr answered;
- * - `unavailable`: Quai Home reaches Seerr but it didn't answer this time;
+ * - `unavailable`: Quai Home reaches Seerr but it didn't answer the last time: the requests are
+ *   those it listed last;
  * - `notConfigured`: Quai Home has no Seerr;
  * - `outdated`: no longer sent (a Quai Home too old to search no longer links); kept for the apps that read it.
  */
@@ -142,12 +147,15 @@ export type SeerrUsers = typeof SeerrUsers.Type
 const id = { id: Schema.String }
 
 /**
- * Seerr for the app: the requests waiting for approval (the Home's requests count and the Requests screen), and the
- * search that requests a title.
+ * Seerr for the app: the requests waiting for approval (the Home's requests count and the Requests screen), a
+ * worked-out list, and the search that requests a title.
  */
 export class RequestsGroup extends HttpApiGroup.make("requests")
   .add(
-    HttpApiEndpoint.get("list", "/requests", { success: MediaRequests }).annotate(OpenApi.Identifier, "listRequests"),
+    HttpApiEndpoint.get("list", "/requests", { query: WorkedOutQuery, success: MediaRequests }).annotate(
+      OpenApi.Identifier,
+      "listRequests"
+    ),
     HttpApiEndpoint.post("approve", "/requests/:id/approve", {
       params: id,
       error: [RequestFailed, HttpApiError.NotFound]

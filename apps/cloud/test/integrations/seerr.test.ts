@@ -275,7 +275,7 @@ describe("requests routes", () => {
   it.effect("lists the pending requests, oldest first, with posters", () =>
     Effect.gen(function*() {
       const { api } = yield* setUp({ services, answer: seerrAnswers({ request12: "pending", pending: [12, 13] }) })
-      const list = yield* api.list()
+      const list = yield* api.list({ query: {} })
       expect(list.status).toBe("ok")
       expect(list.items.map((request) => [request.id, request.title, request.year, request.kind, request.posterUrl]))
         .toEqual([
@@ -303,13 +303,56 @@ describe("requests routes", () => {
   it.effect("says when Quai Home has no Seerr, or Seerr doesn't answer", () =>
     Effect.gen(function*() {
       const { api } = yield* setUp({ services: ["radarr"] })
-      expect(yield* api.list()).toEqual({ items: [], status: "notConfigured" })
+      expect(yield* api.list({ query: {} })).toEqual({ items: [], status: "notConfigured" })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Seerr not answering: unavailable", () =>
     Effect.gen(function*() {
       const { api } = yield* setUp({ services, answer: () => ({ failed: "unreachable" }) })
-      expect(yield* api.list()).toEqual({ items: [], status: "unavailable" })
+      expect(yield* api.list({ query: {} })).toEqual({ items: [], status: "unavailable" })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a worked-out list: the same for a minute, worked out again on a pull and after a decision", () =>
+    Effect.gen(function*() {
+      const state = { request12: "pending" as "pending" | "approved" | "gone", pending: [12] as ReadonlyArray<number> }
+      const { api } = yield* setUp({ services, answer: seerrAnswers(state) })
+      const ids = Effect.map(api.list({ query: {} }), (list) => list.items.map((request) => request.id))
+      expect(yield* ids).toEqual([12])
+      state.pending = [12, 13]
+      expect(yield* ids).toEqual([12])
+      expect((yield* api.list({ query: { read: "now" } })).items.map((request) => request.id)).toEqual([12, 13])
+      // Approved here, it leaves the list at once.
+      state.pending = [13]
+      yield* api.approve({ params: { id: "12" } })
+      expect(yield* ids).toEqual([13])
+      // Approved in Seerr's own page: the next working out, a minute on.
+      state.pending = []
+      expect(yield* ids).toEqual([13])
+      yield* TestClock.adjust("1 minute")
+      expect(yield* ids).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Seerr silent keeps the requests it listed, with since when; without Seerr, nothing waits", () =>
+    Effect.gen(function*() {
+      const answers = seerrAnswers({ request12: "pending", pending: [12, 13] })
+      const silent = { on: false }
+      const { api } = yield* setUp({
+        services,
+        answer: (call) => silent.on ? { failed: "unreachable" } : answers(call)
+      })
+      expect((yield* api.list({ query: {} })).status).toBe("ok")
+      silent.on = true
+      yield* TestClock.adjust("1 minute")
+      const kept = yield* api.list({ query: { unavailable: "since" } })
+      expect([kept.status, kept.items.map((request) => request.id), kept.unavailableSince])
+        .toEqual(["unavailable", [12, 13], Math.floor(now / 1000) + 60])
+      yield* TestClock.adjust("1 minute")
+      // Still silent: since when it first was. An app that didn't ask gets no since.
+      expect((yield* api.list({ query: { unavailable: "since" } })).unavailableSince).toBe(Math.floor(now / 1000) + 60)
+      expect((yield* api.list({ query: {} })).unavailableSince).toBeUndefined()
+      silent.on = false
+      const back = yield* api.list({ query: { read: "now", unavailable: "since" } })
+      expect([back.status, back.unavailableSince]).toEqual(["ok", undefined])
     }).pipe(Effect.provide(TestApp)))
 })
 
@@ -319,7 +362,7 @@ describe("requests when Quai Home goes offline mid-read", () => {
       const requests = yield* Requests
       const home = yield* makeFakeHome({ services, answer: seerrAnswers({ request12: "pending", pending: [12] }) })
       yield* home.connect
-      expect((yield* Effect.flip(requests.list))._tag).toBe("HomeOffline")
+      expect((yield* Effect.flip(requests.list()))._tag).toBe("HomeOffline")
       expect((yield* Effect.flip(requests.decide("12", "approve")))._tag).toBe("HomeOffline")
     }).pipe(Effect.provide(testAppDroppingOn("seerr GET /api/v1/request", "seerr GET /api/v1/request/12"))))
 })

@@ -2421,7 +2421,30 @@
           "requests"
         ],
         "operationId": "listRequests",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "read",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "now"
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "unavailable",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "since"
+              ]
+            },
+            "required": false
+          }
+        ],
         "security": [
           {
             "bearer": []
@@ -5937,6 +5960,9 @@
           },
           "status": {
             "$ref": "#/components/schemas/RequestsStatus"
+          },
+          "unavailableSince": {
+            "type": "number"
           }
         },
         "required": [

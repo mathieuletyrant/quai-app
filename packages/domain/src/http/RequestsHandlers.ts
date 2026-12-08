@@ -8,7 +8,10 @@ export const RequestsHandlers = HttpApiBuilder.group(QuaiApi, "requests", (handl
   Effect.gen(function*() {
     const requests = yield* Requests
     return handlers
-      .handle("list", () => requests.list)
+      .handle(
+        "list",
+        ({ query }) => requests.list({ pull: query.read === "now", since: query.unavailable === "since" })
+      )
       .handle("approve", ({ params }) => requests.decide(params.id, "approve"))
       .handle("decline", ({ params }) => requests.decide(params.id, "decline"))
       .handle("create", ({ payload }) =>
