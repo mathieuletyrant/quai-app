@@ -183,15 +183,18 @@ const splitIndexerChecks = (checks: ReadonlyArray<HealthCheck>, readings: Indexe
   return failures
 }
 
-/** Prowlarr's health and indexer alerts; none while its lists aren't read, so they stay as they are. */
+/** Prowlarr's health and indexer alerts; the indexer alerts as they are while its lists aren't read. */
 const prowlarrStates = (
   checks: ReturnType<typeof checksFromWarnings>,
   readings: IndexerReadings,
   now: number
 ): ReadonlyArray<AlertState> => {
   const split = splitIndexerChecks(checks.indexer, readings, now)
-  // Not known yet whether its indexer checks are its own alert or indexer alerts: a kept one doesn't end and start again.
-  if (split._tag === "Unknown") return []
+  // Not known yet whether its indexer checks are its own alert or indexer alerts: they wait (none
+  // starts to end at once), its other checks don't; the indexer alerts stay as they are.
+  if (split._tag === "Unknown") {
+    return [alertState("arrHealth", "prowlarr", checks.other.map((check) => raisedOf("prowlarr", check)))]
+  }
   const failures: ReadonlyArray<IndexerFailure> = split._tag === "Read" ? split.failures : []
   const kept = split._tag === "Kept" ? checks.indexer : []
   // An indexer alert's level: the highest of Prowlarr's indexer checks.
@@ -209,7 +212,8 @@ const prowlarrStates = (
 /**
  * The *arr health alerts of every *arr read. Each check of Radarr and Sonarr is their own alert. An
  * indexer Prowlarr leaves out is an indexer alert, which tells which one: worked out once Prowlarr's
- * health and lists are read, they stay as they are until then (Quai Home just started).
+ * health and lists are read, they stay as they are until then (Quai Home just started). Without
+ * Prowlarr there is none (one of before, told by Radarr's and Sonarr's lists, ends).
  */
 export const arrHealthStates = (
   readings: ArrReadings,
@@ -217,15 +221,16 @@ export const arrHealthStates = (
     readonly services: ReadonlyArray<string>
     readonly now: number
   }
-): ReadonlyArray<AlertState> =>
-  arrServices.filter((service) => context.services.includes(service) && readings.health.has(service)).flatMap(
-    (service) => {
+): ReadonlyArray<AlertState> => {
+  const states = arrServices.filter((service) => context.services.includes(service) && readings.health.has(service))
+    .flatMap((service) => {
       const checks = readings.health.get(service) ?? []
       return service === "prowlarr"
         ? prowlarrStates(checksFromWarnings(checks), readings.prowlarr, context.now)
         : [arrHealthState(service, checks)]
-    }
-  )
+    })
+  return context.services.includes("prowlarr") ? states : [...states, alertState("arrHealth", indexersScope, [])]
+}
 
 export const isArr = (service: string): service is ArrService =>
   (arrServices as ReadonlyArray<string>).includes(service)

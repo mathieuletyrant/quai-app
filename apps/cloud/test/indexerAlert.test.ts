@@ -123,7 +123,9 @@ describe("indexer alerts", () => {
     const readings = readingsOf({ radarr: [failing("radarr", "NZBgeek")], sonarr: [failing("sonarr", "NZBgeek")] })
     expect(states(readings)).toEqual([
       ["radarr", [radarrOwn(failing("radarr", "NZBgeek").message)]],
-      ["sonarr", [sonarrOwn(failing("sonarr", "NZBgeek").message)]]
+      ["sonarr", [sonarrOwn(failing("sonarr", "NZBgeek").message)]],
+      // No Prowlarr to name an indexer: none is an indexer alert (one of before ends).
+      ["indexers", []]
     ])
   })
 
@@ -140,12 +142,17 @@ describe("indexer alerts", () => {
     expect(states(readings).at(-1)).toEqual(["indexers", []])
   })
 
-  it("Prowlarr's lists not read yet: its alerts say nothing yet, Radarr's as ever", () => {
-    const unread = { radarr: [downloadClient], prowlarr: [failing("prowlarr", "C411")] }
-    expect(states(readingsOf(unread, {}))).toEqual([
-      ["radarr", [["DownloadClientCheck", "Radarr reports a problem", downloadClient.message]]]
-    ])
-    expect(states(readingsOf(unread, { statuses: statuses(5) }))).toHaveLength(1)
+  it("Prowlarr's lists not read yet: its indexer checks wait, its other checks and Radarr's as ever", () => {
+    const update: HealthCheck = { source: "UpdateCheck", type: "error", message: "Cannot install update" }
+    const unread = { radarr: [downloadClient], prowlarr: [failing("prowlarr", "C411"), update] }
+    const waiting = [
+      ["radarr", [["DownloadClientCheck", "Radarr reports a problem", downloadClient.message]]],
+      ["prowlarr", [["UpdateCheck", "Prowlarr reports a problem", update.message]]]
+    ]
+    expect(states(readingsOf(unread, {}))).toEqual(waiting)
+    expect(states(readingsOf(unread, { statuses: statuses(5) }))).toEqual(waiting)
+    // Prowlarr alone: the same.
+    expect(states(readingsOf({ prowlarr: unread.prowlarr }, {}))).toEqual([waiting[1]])
     // No indexer failing: nothing to wait for.
     expect(states(readingsOf({ prowlarr: [] }, {}))).toEqual([["prowlarr", []], ["indexers", []]])
   })
@@ -336,6 +343,26 @@ describe("indexer alerts, watched", () => {
       yield* restarted.snapshot(prowlarrIndexersWatchId, prowlarrIndexers)
       yield* restarted.snapshot(prowlarrIndexerStatusWatchId, statuses(5))
       expect((yield* titles).map(([id]) => id)).toEqual([going])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("after a restart, an indexer alert of before ends on a home without Prowlarr too", () =>
+    Effect.gen(function*() {
+      const restarted = yield* makeFakeHome({ services: ["radarr", "sonarr"] })
+      restarted.documents.set("alerts/active", [{
+        id: "arrHealth:indexers:shared-0a1b2c3d",
+        kind: "arrHealth",
+        scope: "indexers",
+        title: "NZBgeek is failing",
+        detail: "Unavailable in Radarr and Sonarr",
+        over: "NZBgeek works again",
+        source: "radarr",
+        actions: ["testAgain"],
+        since: 0
+      }])
+      yield* restarted.connect
+      yield* anIphone()
+      yield* restarted.snapshot(arrHealthWatchId("radarr"), [failing("radarr", "NZBgeek")])
+      expect((yield* titles).map(([id]) => id)).toEqual(["arrHealth:radarr:IndexerLongTermStatusCheck"])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("notified to nobody, still watched: the alert shows in the app", () =>
