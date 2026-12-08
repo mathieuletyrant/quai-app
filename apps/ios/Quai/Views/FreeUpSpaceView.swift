@@ -127,6 +127,7 @@ struct FreeUpSpaceSheet: View {
     @State private var picked: Set<String> = []
     @State private var confirming = false
     @State private var removing = false
+    @State private var refreshing = false
     @State private var failure: String?
     @State private var freed: Components.Schemas.SpaceFreed?
 
@@ -199,8 +200,29 @@ struct FreeUpSpaceSheet: View {
                     .padding(.vertical, 8)
             }
         }
-        .refreshable { await connection.loadSeedingOnly(now: true) }
-        .task { await connection.loadSeedingOnly() }
+        // No pull to refresh: in a sheet it takes the swipe down that closes it. A fresh read on
+        // opening, and the bar's button for another.
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) { refreshButton }
+        }
+        .task { await refresh() }
+    }
+
+    /// Asks Quai Home to read the torrents again, not to answer from its last check.
+    private var refreshButton: some View {
+        Button {
+            Task { await refresh() }
+        } label: {
+            if refreshing { ProgressView() } else { Image(systemName: "arrow.clockwise") }
+        }
+        .disabled(refreshing || removing)
+        .accessibilityLabel("Refresh")
+    }
+
+    private func refresh() async {
+        refreshing = true
+        await connection.loadSeedingOnly(now: true)
+        refreshing = false
     }
 
     private var removeLabel: String {

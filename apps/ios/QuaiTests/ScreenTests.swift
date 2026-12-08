@@ -58,6 +58,32 @@ struct ScreenTests {
         #expect(item.rightBarButtonItems?.isEmpty == false)
     }
 
+    /// Free up space closes on a swipe down from anywhere: no pull to refresh to take the swipe,
+    /// its refresh button in the bar instead.
+    @Test func freeUpSpaceRefreshesFromItsBarNotOnAPull() async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: FreeUpSpaceOverRoot().environment(Connection()))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        var sheet: UINavigationController?
+        for _ in 0..<30 where sheet == nil {
+            try await Task.sleep(for: .milliseconds(100))
+            sheet = window.rootViewController?.presentedViewController.flatMap { Self.find(in: $0) }
+        }
+        let stack = try #require(sheet, "no sheet")
+        try await Task.sleep(for: .milliseconds(500))
+        let item = try #require(stack.topViewController?.navigationItem)
+        #expect(item.leftBarButtonItems?.isEmpty == false)
+        let scrolls = Self.scrollViews(in: stack.view)
+        #expect(!scrolls.isEmpty)
+        #expect(scrolls.allSatisfy { $0.refreshControl == nil })
+    }
+
+    private static func scrollViews(in view: UIView) -> [UIScrollView] {
+        ((view as? UIScrollView).map { [$0] } ?? []) + view.subviews.flatMap { scrollViews(in: $0) }
+    }
+
     private static func stack(in window: UIWindow) async throws -> UINavigationController {
         for _ in 0..<20 {
             if let root = window.rootViewController, let stack = find(in: root) { return stack }
@@ -95,6 +121,15 @@ private struct SheetWithBar: View {
         Color.clear.sheet(isPresented: $shows) {
             ScrollView { Text("Sheet") }.sheetBar("Free up space", subtitle: "Checked now")
         }
+    }
+}
+
+/// Free up space, opened over a page.
+private struct FreeUpSpaceOverRoot: View {
+    @State private var shows = true
+
+    var body: some View {
+        Color.clear.sheet(isPresented: $shows) { FreeUpSpaceSheet() }
     }
 }
 
