@@ -26,11 +26,11 @@ extension Components.Schemas.SeedingOnlyTitle: Identifiable {
     /// A series' title names its season or episode after a "·" ("Andor · Season 1"): a TV; a film otherwise.
     var symbol: String { title.contains(" · ") ? "tv" : "film" }
 
-    /// One torrent: where it seeds, its ratio, and why. Several: how many, and why (each torrent then
-    /// unfolds in `SeedingTorrents`).
-    func detail(locale: Locale = .current) -> String {
-        let first = torrents.count == 1 ? torrents[0].detail(locale: locale) : "\(torrents.count) torrents"
-        return [first, whyText].compactMap(\.self).joined(separator: " · ")
+    /// How many torrents hold it, and why: "1 torrent", "2 torrents · Cleanuparr found it unlinked".
+    /// Where each seeds, and its ratio, unfolds in `SeedingTorrents`, one or several alike.
+    func detail() -> String {
+        let count = "\(torrents.count) torrent\(torrents.count == 1 ? "" : "s")"
+        return [count, whyText].compactMap(\.self).joined(separator: " · ")
     }
 }
 
@@ -233,8 +233,8 @@ struct FreeUpSpaceSheet: View {
     }
 }
 
-/// A title Free up space can remove: its tick picks it. One with several torrents (cross-seeds) unfolds
-/// on a tap, as an activity does, to show each torrent; one with a single torrent is picked by a tap anywhere.
+/// A title Free up space can remove: its tick picks it. A tap on the rest unfolds it, as an activity
+/// does, to show each torrent (one, or with its cross-seeds): where it seeds, and its ratio.
 struct SeedingOnlyRow: View {
     let item: SeedingOnlyTitle
     let picked: Bool
@@ -248,8 +248,6 @@ struct SeedingOnlyRow: View {
         self.pick = pick
         _unfolded = State(initialValue: unfolded)
     }
-
-    private var unfolds: Bool { item.torrents.count > 1 }
 
     /// The box of its torrents starts under its poster: past the tick and the gap.
     private let indent: CGFloat = 34
@@ -266,19 +264,13 @@ struct SeedingOnlyRow: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(item.title)
                 .accessibilityAddTraits(picked ? [.isSelected] : [])
-                if unfolds {
-                    Button {
-                        withAnimation(.snappy) { unfolded.toggle() }
-                    } label: {
-                        summary
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint(unfolded ? "Hides its torrents" : "Shows its torrents")
-                } else {
-                    Button(action: pick) { summary }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(picked ? [.isSelected] : [])
+                Button {
+                    withAnimation(.snappy) { unfolded.toggle() }
+                } label: {
+                    summary
                 }
+                .buttonStyle(.plain)
+                .accessibilityHint(unfolded ? "Hides its torrents" : "Shows its torrents")
             }
             if unfolded {
                 SeedingTorrents(torrents: item.torrents)
@@ -290,7 +282,7 @@ struct SeedingOnlyRow: View {
         .padding(.vertical, 10)
     }
 
-    /// Its poster, then its name and size over how many torrents hold it or where it seeds.
+    /// Its poster, then its name and size over how many torrents hold it.
     private var summary: some View {
         HStack(spacing: 12) {
             SeedingPoster(item: item)
@@ -305,13 +297,11 @@ struct SeedingOnlyRow: View {
                         .font(QuaiFont.subheadline.monospacedDigit())
                         .fontWeight(.semibold)
                         .foregroundStyle(Palette.storage)
-                    if unfolds {
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Palette.tertiaryText)
-                            .rotationEffect(.degrees(unfolded ? 180 : 0))
-                            .accessibilityHidden(true)
-                    }
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Palette.tertiaryText)
+                        .rotationEffect(.degrees(unfolded ? 180 : 0))
+                        .accessibilityHidden(true)
                 }
                 Text(item.detail())
                     .font(QuaiFont.caption)

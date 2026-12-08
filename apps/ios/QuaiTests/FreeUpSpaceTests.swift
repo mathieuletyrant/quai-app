@@ -10,7 +10,7 @@ struct FreeUpSpaceTests {
         try JSONDecoder().decode(Components.Schemas.SeedingOnly.self, from: Data(json.utf8))
     }
 
-    @Test func aTitleSaysWhereEachOfItsTorrentsSeedsAndWhyWhenNotSimplyGone() throws {
+    @Test func aTitleSaysHowManyTorrentsHoldItWhereEachSeedsAndWhyWhenNotSimplyGone() throws {
         let seeding = try list(#"""
         {"items":[
           {"id":"a","title":"About Time (2013)","sizeBytes":5249489599,"why":"notInLibrary","torrents":[
@@ -24,10 +24,12 @@ struct FreeUpSpaceTests {
           {"id":"e","title":"Runner (2026)","sizeBytes":1,"why":"noFile","torrents":[{"hash":"e","name":"Runner","ratio":2}]}
         ],"sizeBytes":26449489600,"unavailable":[]}
         """#)
-        #expect(seeding.items[0].detail(locale: english) == "2 torrents")
+        #expect(seeding.items[0].detail() == "2 torrents")
         #expect(seeding.items[0].torrents.map { $0.detail(locale: english) } == ["tracker.c411.org · ratio 0.53", "ratio 0.00"])
-        #expect(seeding.items[1].detail(locale: english) == "2 torrents · Cleanuparr found it unlinked")
-        #expect(seeding.items[2].detail(locale: english) == "ratio 2.00 · in the library without a file")
+        #expect(seeding.items[1].detail() == "2 torrents · Cleanuparr found it unlinked")
+        // One torrent alike: where it seeds unfolds.
+        #expect(seeding.items[2].detail() == "1 torrent · in the library without a file")
+        #expect(seeding.items[2].torrents.map { $0.detail(locale: english) } == ["ratio 2.00"])
         #expect(seeding.note == nil)
     }
 
