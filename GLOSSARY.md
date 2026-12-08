@@ -104,9 +104,9 @@ _Avoid_: subscription, poller
 **Worked-out list**. A list Quai Home works out on its own, at its own pace, again after an action
 that changes it and on a pull, and that every screen reads as it is; so does a notification of
 *To fix*: what the app shows and what is notified come from one working out (the requests waiting
-notify from the request flow's watch). *To fix* and the requests
-waiting (every minute) and *Free up space* (every 15 minutes) are; Upcoming's deletions and removals
-are the To fix list's. A service that didn't answer keeps its last items, with since when it is
+notify from the request flow's watch). *To fix* and the requests waiting (every minute), Upcoming's
+own reads (every 5 minutes) and *Free up space* (every 15 minutes) are; Upcoming's deletions and
+removals are the To fix list's. A service that didn't answer keeps its last items, with since when it is
 silent.
 _Avoid_: snapshot (a watch's), cache, kept list
 

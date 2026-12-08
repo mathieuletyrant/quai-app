@@ -295,17 +295,17 @@ struct UpcomingView: View {
         guard let upcoming = connection.upcoming else { return [] }
         var notes: [String] = []
         let since = upcoming.unavailableSince ?? []
-        for service in upcoming.unavailable where service != .qbittorrent {
-            // Reclaimerr's and Cleanuparr's plans are the To fix list's: kept as they were while silent.
-            if let at = since.first(where: { $0.service.rawValue == service.rawValue })?.since {
+        // A silent service keeps what it planned last: the note says since when.
+        for service in upcoming.unavailable {
+            let what = service == .qbittorrent ? "its torrents" : "its plans"
+            if let at = since.first(where: { $0.service == service })?.since {
                 let time = Date(timeIntervalSince1970: at).formatted(date: .omitted, time: .shortened)
-                notes.append("\(service.name) didn't answer since \(time): its plans are as they were then. Pull to try again.")
+                notes.append("\(service.name) didn't answer since \(time): \(what) are as they were then. Pull to try again.")
+            } else if service == .qbittorrent {
+                notes.append("qBittorrent didn't answer: some of the space back is unknown.")
             } else {
-                notes.append("\(service.name) didn't answer: its plans are missing. Pull to try again.")
+                notes.append("\(service.name) didn't answer: \(what) are missing. Pull to try again.")
             }
-        }
-        if upcoming.unavailable.contains(.qbittorrent) {
-            notes.append("qBittorrent didn't answer: some of the space back is unknown.")
         }
         if upcoming.homeOutdated {
             notes.append("Update Quai Home to see seed cleanups.")

@@ -5609,7 +5609,7 @@
           "unavailableSince": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/UnavailableSince"
+              "$ref": "#/components/schemas/UpcomingUnavailableSince"
             }
           },
           "homeOutdated": {
@@ -5624,11 +5624,11 @@
         ],
         "additionalProperties": false
       },
-      "UnavailableSince": {
+      "UpcomingUnavailableSince": {
         "type": "object",
         "properties": {
           "service": {
-            "$ref": "#/components/schemas/FixService"
+            "$ref": "#/components/schemas/UpcomingService"
           },
           "since": {
             "type": "number"
@@ -5639,16 +5639,6 @@
           "since"
         ],
         "additionalProperties": false
-      },
-      "FixService": {
-        "type": "string",
-        "enum": [
-          "radarr",
-          "sonarr",
-          "reclaimerr",
-          "cleanuparr",
-          "prowlarr"
-        ]
       },
       "UpcomingService": {
         "type": "string",
@@ -6418,6 +6408,32 @@
           "unavailable"
         ],
         "additionalProperties": false
+      },
+      "UnavailableSince": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "$ref": "#/components/schemas/FixService"
+          },
+          "since": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "service",
+          "since"
+        ],
+        "additionalProperties": false
+      },
+      "FixService": {
+        "type": "string",
+        "enum": [
+          "radarr",
+          "sonarr",
+          "reclaimerr",
+          "cleanuparr",
+          "prowlarr"
+        ]
       },
       "Fix": {
         "type": "object",

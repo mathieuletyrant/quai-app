@@ -108,6 +108,7 @@ export const gatheredOf = (home: BigHome): Gathered => {
     today: recordedDay,
     now,
     stack,
+    silent: [],
     toFix,
     plans: plansOf(toFix, stack, now),
     library: {

@@ -74,7 +74,7 @@ export const testAppWith = <E>(
         Storage.layer,
         FreeUpSpace.layerWithoutLoop,
         Requests.layerWithoutLoop.pipe(Layer.provide(Seerr.layer)),
-        Upcoming.layer,
+        Upcoming.layerWithoutLoop,
         AlertActions.layer,
         Services.layer
       )
