@@ -103,9 +103,10 @@ _Avoid_: subscription, poller
 
 **Worked-out list**. A list Quai Home works out on its own, at its own pace, again after an action
 that changes it and on a pull, and that every screen and notification about it reads as it is:
-what the app shows and what is notified come from one working out. *To fix* (every minute) and
-*Free up space* (every 15 minutes) are; Upcoming's deletions and removals are the To fix list's. A
-service that didn't answer keeps its last items, with since when it is silent.
+what the app shows and what is notified come from one working out. *To fix* and the requests
+waiting (every minute) and *Free up space* (every 15 minutes) are; Upcoming's deletions and removals
+are the To fix list's. A service that didn't answer keeps its last items, with since when it is
+silent.
 _Avoid_: snapshot (a watch's), cache, kept list
 
 **Offline** (`HomeOffline`, 503). Quai Home and Quai Cloud aren't linked (no `QUAI_CLOUD_URL`, the
@@ -323,6 +324,7 @@ _Avoid_: make room, cleanup (Cleanuparr's), reclaim
 
 **Request** (`MediaRequest`). A Seerr request for a title. The Requests flow and screen follow the
 ones *pending*: waiting for an approval. One Seerr approved on its own never waits and isn't shown.
+The screen's are a worked-out list, every minute.
 
 **Download**. A release grabbed for a title, in the download client and in Radarr's or Sonarr's
 queue until it is imported. Its download id is the torrent's hash (or the SABnzbd job).

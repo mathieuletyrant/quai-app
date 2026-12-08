@@ -1,6 +1,6 @@
 # Worked-out lists
 
-A list the app shows and Quai Home notifies about (To fix, Free up space, and those to come) is a
+A list the app shows and Quai Home notifies about (To fix, the requests waiting, Free up space) is a
 worked-out list: Quai Home works it out on its own and keeps it, and every screen and every
 notification reads that one working out. Worked out each time it was read, with notifications from a
 separate check every 10 minutes, a fix could show on To fix minutes before its notification came,

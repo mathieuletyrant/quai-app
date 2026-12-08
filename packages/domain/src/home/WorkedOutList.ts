@@ -1,0 +1,67 @@
+import { Clock, Effect, Semaphore } from "effect"
+
+/**
+ * Why a worked-out list is worked out (GLOSSARY: worked-out list): a reader found none recent
+ * enough (`served`), a pull, an action that changed what it holds (`change`), or its own pace
+ * (`check`).
+ */
+export type WorkingOut = "served" | "pull" | "change" | "check"
+
+/** A working out kept, with when it began (epoch milliseconds). */
+export interface Kept<A> {
+  readonly value: A
+  readonly startedAt: number
+}
+
+/** One worked-out list's working out, kept, and how readers, pulls and actions get it. */
+export interface WorkedOutList<A, E, R> {
+  /** Works it out, one at a time; whoever waited for another takes that one if it began after they asked. */
+  readonly workOut: (why: WorkingOut) => Effect.Effect<A, E, R>
+  /** The last working out while it is recent enough; worked out again otherwise, or on a pull. */
+  readonly latest: (asked?: { readonly pull?: boolean }) => Effect.Effect<Kept<A>, E, R>
+  /** An action that changes what the list holds: worked out again once it's done, whatever came of it. */
+  readonly changing: <B, F, S>(effect: Effect.Effect<B, F, S>) => Effect.Effect<B, F, S | R>
+}
+
+/**
+ * Keeps a worked-out list: `workOut` reads the services anew (`before`: the last working out, for
+ * what a silent service keeps). A working out a reader takes is at most `everyMs` old, or began
+ * after they asked: a pull or an action never gets one read before it.
+ */
+export const workedOutList = <A, E, R>(options: {
+  readonly everyMs: number
+  readonly workOut: (why: WorkingOut, before: Kept<A> | undefined, startedAt: number) => Effect.Effect<A, E, R>
+}): Effect.Effect<WorkedOutList<A, E, R>> =>
+  Effect.map(Semaphore.make(1), (oneAtATime) => {
+    /** The last working out, and its number: how many had begun once it did. */
+    let kept: (Kept<A> & { readonly number: number }) | undefined
+    let begun = 0
+    const isRecent = (last: Kept<A>, now: number) => now - last.startedAt < options.everyMs
+
+    const workOutKept = (why: WorkingOut) =>
+      Effect.gen(function*() {
+        const askedAfter = begun
+        return yield* Semaphore.withPermit(oneAtATime)(Effect.gen(function*() {
+          const startedAt = yield* Clock.currentTimeMillis
+          if (kept !== undefined && (kept.number > askedAfter || (why === "served" && isRecent(kept, startedAt)))) {
+            return kept
+          }
+          begun += 1
+          const number = begun
+          const value = yield* options.workOut(why, kept, startedAt)
+          kept = { value, startedAt, number }
+          return kept
+        }))
+      })
+
+    return {
+      workOut: (why) => Effect.map(workOutKept(why), (last) => last.value),
+      latest: (asked) =>
+        Effect.gen(function*() {
+          const now = yield* Clock.currentTimeMillis
+          if (asked?.pull !== true && kept !== undefined && isRecent(kept, now)) return kept
+          return yield* workOutKept(asked?.pull === true ? "pull" : "served")
+        }),
+      changing: (effect) => Effect.ensuring(effect, Effect.ignore(workOutKept("change")))
+    }
+  })

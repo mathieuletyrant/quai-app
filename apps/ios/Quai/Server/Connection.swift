@@ -399,7 +399,7 @@ final class Connection {
         switch read {
         case .fixes: await loadFixes(now: now)
         case .homeTiles: await loadPreferences()
-        case .requests: await loadRequests()
+        case .requests: await loadRequests(now: now)
         case .upcoming: await loadUpcoming(now: now)
         case .library: await loadLibrary()
         case .journal: await loadJournal()
@@ -680,8 +680,12 @@ final class Connection {
 
     // MARK: Requests
 
-    func loadRequests() async {
-        await read(\.requests, failure: \.requestsError) { try await $0.listRequests().ok.body.json }
+    /// The requests waiting, as Quai Home last worked them out (every minute, and after each
+    /// decision); `now` (a pull) has Seerr read anew.
+    func loadRequests(now: Bool = false) async {
+        await read(\.requests, failure: \.requestsError) {
+            try await $0.listRequests(query: .init(read: now ? .now : nil, unavailable: .since)).ok.body.json
+        }
     }
 
     /// Approves the request in Seerr: Radarr or Sonarr take it from there.
@@ -725,7 +729,7 @@ final class Connection {
     /// Drops the decided request at once, then reads the list again.
     private func didDecide(_ request: Components.Schemas.MediaRequest) async {
         if let current = requests {
-            requests = .init(items: current.items.filter { $0.id != request.id }, status: current.status)
+            requests = .init(items: current.items.filter { $0.id != request.id }, status: current.status, unavailableSince: current.unavailableSince)
         }
         await loadRequests()
     }

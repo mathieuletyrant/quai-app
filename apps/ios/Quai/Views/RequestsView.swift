@@ -48,8 +48,8 @@ struct RequestsView: View {
             if let error = connection.requestsError {
                 MessageTile(title: "Can't load the requests", message: error, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
             }
-            if connection.requests?.status == .unavailable {
-                MessageTile(title: "Seerr didn't answer", message: "Pull to try again.", systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
+            if let requests = connection.requests, requests.status == .unavailable {
+                MessageTile(title: silentTitle(requests), message: "Pull to try again.", systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
             }
             if connection.awaits(connection.requests, failure: connection.requestsError) {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
@@ -70,7 +70,7 @@ struct RequestsView: View {
                 )
             }
         }
-        .refreshable { await connection.loadRequests() }
+        .refreshable { await connection.loadRequests(now: true) }
         .task { await connection.loadRequests() }
         .alert("Couldn't do it", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
@@ -85,6 +85,13 @@ struct RequestsView: View {
             do { try await work() } catch { failure = error.message(replacing: failure) }
             working = nil
         }
+    }
+
+    /// Seerr silent keeps the requests it listed: the tile says since when.
+    private func silentTitle(_ requests: Components.Schemas.MediaRequests) -> String {
+        guard let since = requests.unavailableSince else { return "Seerr didn't answer" }
+        let time = Date(timeIntervalSince1970: since).formatted(date: .omitted, time: .shortened)
+        return "Seerr didn't answer since \(time)"
     }
 }
 
