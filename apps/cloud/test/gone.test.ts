@@ -107,7 +107,8 @@ describe("gone: the words", () => {
       kind: "stuckRemoval",
       source: "cleanuparr",
       at: now,
-      title: removal!.itemTitle!,
+      // Its release's title, not its name: the notification reads as the library does.
+      title: "Some Show · S03E04",
       detail: "Cleanuparr took it out of the queue: its import kept failing"
     }))
     const [cleaned] = Schema.decodeUnknownSync(cleanedRead.schema)(fixture("cleanuparr/events-cleaned.json")).items
@@ -117,7 +118,10 @@ describe("gone: the words", () => {
     expect(cleanedNote({ ...cleaned!, seedRatio: null, seedingTimeHours: 30 }).text).toBe(
       "Cleanuparr took Fool.Night.S01.1080p.WEB-DL-GRP out of qBittorrent after seeding (30 hours)"
     )
-    expect(cleanedGone(cleaned!, now).detail).toBe("Cleanuparr took it out of qBittorrent after seeding")
+    expect(cleanedGone(cleaned!, now)).toMatchObject({
+      title: "Fool Night · Season 1",
+      detail: "Cleanuparr took it out of qBittorrent after seeding"
+    })
   })
 
   it("a feed's events: newer than the last taken, each once, oldest first", () => {
@@ -572,12 +576,12 @@ describe("gone: what Cleanuparr removed or cleaned", () => {
         yield* home.snapshot(removalsWatchId, fixture("cleanuparr/events-removed.json"))
         expect(pushed(apple)).toEqual([
           [
-            "Old.Movie.1999.720p.BluRay.x264-GROUP is gone",
+            "Old Movie (1999) is gone",
             "Cleanuparr took it out of the queue: stalled",
             "gone.stuckRemoval"
           ],
           [
-            "Some.Show.S03E04.1080p.WEB.h264-ETHEL is gone",
+            "Some Show · S03E04 is gone",
             "Cleanuparr took it out of the queue: its import kept failing",
             "gone.stuckRemoval"
           ]
@@ -585,7 +589,7 @@ describe("gone: what Cleanuparr removed or cleaned", () => {
 
         yield* home.snapshot(cleanedWatchId, fixture("cleanuparr/events-cleaned.json"))
         expect(pushed(apple).slice(2)).toEqual([[
-          "Fool.Night.S01.1080p.WEB-DL-GRP is gone",
+          "Fool Night · Season 1 is gone",
           "Cleanuparr took it out of qBittorrent after seeding",
           "gone.seedCleanup"
         ]])

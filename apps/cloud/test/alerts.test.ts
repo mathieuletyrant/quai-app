@@ -111,15 +111,27 @@ describe("alerts", () => {
       ])
     }))
 
-  it("a Reclaimerr reason, readable: the rule, then what each condition found, no library hash nor time of day", () => {
+  it("a Reclaimerr reason, readable: what it found, in words; no rule, library, user nor season", () => {
     expect(reasonSummary(
       "Watched movies not revisited: Library matches any f137a2dd21bbc1b99aa5c0f6bf02a805 (f137a2dd21bbc1b99aa5c0f6bf02a805), Never watched is false (9 views; last watched 2026-11-04 21:35:11.102901), Days since watched > 15 (16)"
-    )).toBe("Watched movies not revisited · 9 views; last watched 2026-11-04 · 16 days since watched")
-    expect(reasonSummary("Low rated and unwatched: Rating below 6.5 | Never watched")).toBe(
-      "Low rated and unwatched · Rating below 6.5 · Never watched"
+    )).toBe("Watched 9 times · Not watched for 16 days")
+    expect(reasonSummary(
+      "Watched movies not revisited: Library matches any f137 (f137), Never watched is false (1 views; last watched 2026-11-06 15:30:44.762752), Days since watched > 15 (17)"
+    )).toBe("Watched once · Not watched for 17 days")
+    expect(reasonSummary(
+      "Fully watched seasons (S06): Library matches any a656 (a656), Season number > 0 (6), Fully watched by users matches all Admin (5f2b, admin), Days since playback activity > 15 (21), Partial viewers in this or earlier seasons matches none guest (missing)"
+    )).toBe("Fully watched · No playback for 21 days")
+    expect(reasonSummary("Old and unwatched: Never watched is true (0 views), Days since added > 180 (400)")).toBe(
+      "Never watched · Added 400 days ago"
     )
-    expect(reasonSummary("Rating < 6.5 (5.9)")).toBe("Rating < 6.5 (5.9)")
-    expect(reasonSummary("Low rated: Rating < 6.5 (5.9)")).toBe("Low rated · Rating: 5.9")
+    // Written in words already: kept.
+    expect(reasonSummary("Low rated and unwatched: Rating below 6.5 | Never watched")).toBe(
+      "Rating below 6.5 · Never watched"
+    )
+    expect(reasonSummary("Rating < 6.5 (5.9)")).toBe("Rated 5.9")
+    expect(reasonSummary("Days since watched > 30 (1)")).toBe("Not watched for 1 day")
+    // Nothing Quai can say in words: the rule's name, not its conditions.
+    expect(reasonSummary("Big files: Size > 40 GB (52 GB), Library matches any f137 (f137)")).toBe("Big files")
   })
 
   it.effect("the app hears where each alert comes from, and which services Quai Home reaches", () =>
