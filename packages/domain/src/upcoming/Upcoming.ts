@@ -406,20 +406,20 @@ export class Upcoming extends Context.Service<Upcoming, {
             Effect.provideService(ReaderSeesToFix, false)
           )
           const day = yield* today
-          let reads = (yield* own.latest(asked)).value
-          // A new day: the calendars are read from it.
-          if (reads.today !== day.today) reads = yield* own.workOut("served")
-          const plans = plansOf(toFix, reads.stack, day.now)
+          let ownReads = (yield* own.latest(asked)).value
+          // A new day changes what the calendars hold: read from it, however recent the last working out.
+          if (ownReads.today !== day.today) ownReads = yield* own.workOut("change")
+          const plans = plansOf(toFix, ownReads.stack, day.now)
           // A plan To fix found since the last working out, and nothing read yet to decide its space on.
-          const library = reads.library === undefined && freesSpace(plans)
-            ? yield* libraryFor(reach, reads.stack, day.now)
-            : reads.library
-          const gathered = { ...day, reach, stack: reads.stack, silent: reads.silent, toFix, plans, library }
+          const library = ownReads.library === undefined && freesSpace(plans)
+            ? yield* libraryFor(reach, ownReads.stack, day.now)
+            : ownReads.library
+          const gathered = { ...day, reach, stack: ownReads.stack, silent: ownReads.silent, toFix, plans, library }
           const frees = spaceFreed(gathered)
           yield* shown.remember(frees.deletions)
           const upcoming = upcomingOf(gathered, frees)
           return asked?.since === true
-            ? { ...upcoming, unavailableSince: upcomingSinceOf(upcoming.unavailable, reads, toFix) }
+            ? { ...upcoming, unavailableSince: upcomingSinceOf(upcoming.unavailable, ownReads, toFix) }
             : upcoming
         })
 

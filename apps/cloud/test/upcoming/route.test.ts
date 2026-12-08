@@ -149,6 +149,21 @@ describe("upcoming route", () => {
       expect(ownCalls(before)).toEqual(new Set(everything.filter((service) => service !== "reclaimerr")))
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("a new day within the working out: the calendars are read again from it", () =>
+    Effect.gen(function*() {
+      // 23:58 in Paris; the next read, at 00:01, is within the working out.
+      yield* TestClock.setTime(Date.parse("2026-11-24T22:58:00Z"))
+      const home = yield* makeFakeHome({ services: [...everything], answer: recordedHome(realHome) })
+      yield* home.connect
+      const api = yield* pairedApi
+      yield* api.upcoming.list({ query: {} })
+      const calendars = () => home.calls.filter((call) => call.path.startsWith("/api/v3/calendar")).length
+      const before = calendars()
+      yield* TestClock.adjust("3 minutes")
+      yield* api.upcoming.list({ query: {} })
+      expect(calendars()).toBeGreaterThan(before)
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("a silent service keeps what it planned, with since when; answering again, it is forgotten", () =>
     Effect.gen(function*() {
       yield* TestClock.setTime(now)

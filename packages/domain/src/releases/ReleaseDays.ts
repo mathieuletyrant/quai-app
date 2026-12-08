@@ -64,7 +64,7 @@ export type DayValue<K extends keyof DayReads> = DayReads[K] extends Read<infer 
 
 /**
  * What is read of some days in the home's time zone (`days` from `firstDay`), defined once for the
- * app's Today tile and Upcoming (read when asked) and the day flows (watched).
+ * app's Today tile (read when asked), Upcoming (its worked-out list) and the day flows (watched).
  */
 export const rangeReads = (firstDay: string, days: number, zone: string): DayReads => {
   const { start } = dayRange(firstDay, zone)
