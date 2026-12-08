@@ -1,3 +1,4 @@
+import SwiftUI
 import Testing
 import UIKit
 @testable import Quai
@@ -35,5 +36,29 @@ struct PaletteTests {
         let flow = UIColor(Palette.flow("#8B8CF8"))
         #expect(flow.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)) == UIColor(hex: "#5251D6"))
         #expect(flow.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)) == UIColor(hex: "#8B8CF8"))
+    }
+
+    /// `onSymbolSquare()` gives a symbol a dark environment: there, a color is its bright value,
+    /// whatever the iPhone's appearance.
+    @Test func aSymbolOnTheSquareTakesTheBrightValue() {
+        var onLightScreen = EnvironmentValues()
+        onLightScreen.colorScheme = .light
+        var onSquare = onLightScreen
+        onSquare.colorScheme = .dark
+        #expect(Self.hex(Palette.requests, in: onLightScreen) == "#5251D6")
+        #expect(Self.hex(Palette.requests, in: onSquare) == "#8B8CF8")
+    }
+
+    /// "#RRGGBB": the color as SwiftUI resolves it in an environment.
+    private static func hex(_ color: Color, in environment: EnvironmentValues) -> String {
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        UIColor(cgColor: color.resolve(in: environment).cgColor).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        return String(format: "#%02X%02X%02X", Int((red * 255).rounded()), Int((green * 255).rounded()), Int((blue * 255).rounded()))
+    }
+
+    @Test func theInkOnABrightServiceColorFollowsTheAppearance() {
+        let ink = UIColor(Palette.inkOnBright)
+        #expect(ink.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)) == UIColor(hex: "#FFFFFF"))
+        #expect(ink.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)) == UIColor(hex: "#0B0B0F"))
     }
 }

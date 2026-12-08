@@ -1,9 +1,8 @@
 import SwiftUI
 
 /// The services of the stack as the app shows them: their name, and the colour of their logo
-/// (a little brighter where the logo is too dark for a dark screen, deeper where it's too pale for
-/// a light one). Keyed by the name the API
-/// gives a service ("radarr"), which every list of services shares.
+/// (`Palette.services`). Keyed by the name the API gives a service ("radarr"), which every list of
+/// services shares.
 enum ServiceLook {
     private static let knownNames: [String: String] = [
         "radarr": "Radarr", "sonarr": "Sonarr", "prowlarr": "Prowlarr", "qbittorrent": "qBittorrent",
@@ -11,17 +10,10 @@ enum ServiceLook {
         "apple": "Apple", "home": "Quai Home", "cloud": "Quai Cloud",
     ]
 
-    private static let knownColors: [String: Color] = [
-        "radarr": Color(light: "#A86400", dark: "#FFC230"), "sonarr": Color(light: "#0076A3", dark: "#00CCFF"),
-        "prowlarr": Color(light: "#C2470F", dark: "#E0592A"), "qbittorrent": Color(light: "#356EBF", dark: "#356EBF"),
-        "jellyfin": Color(light: "#8E44AD", dark: "#AA5CC3"), "seerr": Color(light: "#7B4FD8", dark: "#C395FC"),
-        "reclaimerr": Color(light: "#4F46E5", dark: "#6366F1"), "cleanuparr": Color(light: "#8A3FCB", dark: "#9B4DDB"),
-    ]
-
     static func name(_ service: String) -> String { knownNames[service] ?? service }
 
     /// Quai's own parts (Quai Home, Quai Cloud) and Apple are grey.
-    static func color(_ service: String) -> Color { knownColors[service] ?? Palette.secondaryText }
+    static func color(_ service: String) -> Color { Palette.services[service] ?? Palette.secondaryText }
 
     /// "Radarr, Sonarr"; no service: "Any service".
     static func names(_ services: [String]) -> String {

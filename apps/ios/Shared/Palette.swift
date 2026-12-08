@@ -15,7 +15,8 @@ enum Palette {
     static let track = Color(light: UIColor.black.withAlphaComponent(0.1), dark: UIColor.white.withAlphaComponent(0.14))
 
     // Surfaces
-    static let background = Color(light: "#F2F2F7", dark: "#0B0B0F")
+    static let background = Color(light: "#F2F2F7", dark: backgroundDark)
+    private static let backgroundDark = "#0B0B0F"
     /// Tiles and grouped lists.
     static let tile = Color(light: "#FFFFFF", dark: "#1A1A20")
     /// Controls inside a tile (buttons, the selected segment, empty posters).
@@ -34,8 +35,25 @@ enum Palette {
     )
     /// A Live Activity's text and lines, at full strength or faded with `opacity`.
     static let activityInk = Color(light: UIColor(hex: "#1C1C1E"), dark: UIColor.white)
-    /// The square behind a symbol standing in for a poster: black on dark, near black on light.
+    /// The square behind a symbol standing in for a poster: black on dark, near black on light. Its
+    /// symbol is drawn `onSymbolSquare()`.
     static let symbolSquare = Color(light: "#1C1C1E", dark: "#000000")
+    /// Text or a symbol over a color that is bright on a dark screen (Radarr's, Sonarr's): dark
+    /// there, white on a light screen, where that color deepens.
+    static let inkOnBright = Color(light: "#FFFFFF", dark: backgroundDark)
+    /// Text or a symbol over a color that is deep in both appearances (most services').
+    static let inkOnDeep = Color.white
+    /// What a floating element casts, with its own `opacity`.
+    static let shadow = Color.black
+
+    /// The colour of each service's logo, by the name the API gives it: a little brighter where the
+    /// logo is too dark for a dark screen, deeper where it's too pale for a light one.
+    static let services: [String: Color] = [
+        "radarr": Color(light: "#A86400", dark: "#FFC230"), "sonarr": Color(light: "#0076A3", dark: "#00CCFF"),
+        "prowlarr": Color(light: "#C2470F", dark: "#E0592A"), "qbittorrent": Color(light: "#356EBF", dark: "#356EBF"),
+        "jellyfin": Color(light: "#8E44AD", dark: "#AA5CC3"), "seerr": Color(light: "#7B4FD8", dark: "#C395FC"),
+        "reclaimerr": Color(light: "#4F46E5", dark: "#6366F1"), "cleanuparr": Color(light: "#8A3FCB", dark: "#9B4DDB"),
+    ]
 
     // Text
     static let primaryText = Color(light: "#1C1C1E", dark: "#F5F5F7")
@@ -127,6 +145,12 @@ struct RGB: Equatable {
         self.green = green
         self.blue = blue
     }
+}
+
+extension View {
+    /// A symbol on `Palette.symbolSquare`, which stays dark on a light screen: its color resolves
+    /// as on a dark one, the bright value, which reads there (a light value is too deep to).
+    func onSymbolSquare() -> some View { environment(\.colorScheme, .dark) }
 }
 
 extension Color {

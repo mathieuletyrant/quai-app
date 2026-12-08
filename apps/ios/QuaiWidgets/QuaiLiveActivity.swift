@@ -146,6 +146,7 @@ struct GlyphTile: View {
                 Image(systemName: model.symbol)
                     .font(.system(size: size * 0.42, weight: .bold))
                     .foregroundStyle(model.tint)
+                    .onSymbolSquare()
             }
             .overlay {
                 RoundedRectangle(cornerRadius: size * 0.3, style: .continuous).strokeBorder(Palette.activityInk.opacity(0.08))

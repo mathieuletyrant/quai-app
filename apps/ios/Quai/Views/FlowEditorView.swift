@@ -645,6 +645,7 @@ private struct FlowPreview: View {
                         Image(systemName: flow.steps[current].icon)
                             .font(.system(size: 17, weight: .bold))
                             .foregroundStyle(tint)
+                            .onSymbolSquare()
                     }
                     .frame(width: 40, height: 40)
                 VStack(alignment: .leading, spacing: 2) {

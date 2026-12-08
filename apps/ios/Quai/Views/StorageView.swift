@@ -23,7 +23,7 @@ extension Components.Schemas.DiskMark: Identifiable {
     /// The arrow over the service's color: dark on the bright ones (Radarr and Sonarr, on a dark
     /// screen), white on the deep ones, as every service's color is on a light screen.
     var ink: Color {
-        service == .radarr || service == .sonarr ? Color(light: UIColor.white, dark: UIColor(hex: "#0B0B0F")) : .white
+        service == .radarr || service == .sonarr ? Palette.inkOnBright : Palette.inkOnDeep
     }
 }
 
