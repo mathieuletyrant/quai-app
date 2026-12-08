@@ -34,6 +34,7 @@ import {
   type MediaFixes,
   type QueuedMedia
 } from "./MediaFixes.ts"
+import { slowly } from "./WorkedOut.ts"
 
 /** What a movie's problem acts on: its blocked download, the movie without a source, or not monitored. */
 export type MovieTarget =
@@ -206,16 +207,19 @@ export const movies: MediaFixes<MovieTarget> = {
   queued: queuedMovie,
   detect: (reads, nowMs) =>
     Effect.map(
-      reads.all({
-        queue: radarrQueue,
-        missing: { service: "radarr", path: radarrMissingPath, schema: RadarrMissing },
-        grabs: radarrGrabsRead(nowMs - grabLookbackMs),
-        movies: radarrMoviesRead
-      }),
-      ({ values }) =>
+      Effect.all([
+        reads.read(radarrQueue),
+        // What's missing, the grabs and the library move least: read as old as To fix allows.
+        slowly(reads.all({
+          missing: { service: "radarr", path: radarrMissingPath, schema: RadarrMissing },
+          grabs: radarrGrabsRead(nowMs - grabLookbackMs),
+          movies: radarrMoviesRead
+        }))
+      ], { concurrency: "unbounded" }),
+      ([queue, { values }]) =>
         // The rules need every read.
         Option.map(
-          Option.all([values.queue, values.missing, values.grabs, values.movies]),
+          Option.all([queue, values.missing, values.grabs, values.movies]),
           ([queue, missing, grabs, movies]) => [
             ...queue.records.filter(isImportBlocked).map(blockedMovie),
             ...moviesWithoutSource(missing.records, queue.records, grabs, nowMs),

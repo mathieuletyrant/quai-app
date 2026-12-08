@@ -150,7 +150,7 @@ export const noticeNote = (notice: FixNotice, now: number): JournalNote => ({
 
 /**
  * The fixes notified (Settings → To fix in the app): each working out of the To fix list (`Fixes`,
- * every minute, after an action, on a pull) tells this what it lists, and each fix new on it goes to
+ * every 2 minutes, after an action, on a pull) tells this what it lists, and each fix new on it goes to
  * the iPhones that want its kind, once. Tapping one opens the To fix list.
  */
 export class FixNotices extends Context.Service<FixNotices, {
@@ -203,7 +203,7 @@ export class FixNotices extends Context.Service<FixNotices, {
           const wanted = (yield* devices.fixesWanted).filter((kind) => watched.includes(kind))
           const before = yield* stored
           const { next, notices } = noticesOf(before, { list, hidden, wanted, now })
-          // Written when it changes: a list that stays as it is costs nothing every minute.
+          // Written when it changes: a list that stays as it is costs nothing at each working out.
           if (before === undefined || !sameNotices(before, next)) {
             yield* Effect.mapError(documents.put(noticesKey, next), toOffline)
           }

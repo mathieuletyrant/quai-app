@@ -93,16 +93,18 @@ export const AnswersKeptFor = Context.Reference<number>("quai/AnswersKeptFor", {
   defaultValue: () => answerKeptMs
 })
 
-/** A GET on its way (`at` null), or answered at `at` and kept. */
+/** A GET on its way (`at` null), or answered at `at` and kept `keptMs`. */
 interface KeptGet<A> {
   readonly service: HomeProtocol.HomeService
   readonly answer: A
+  readonly keptMs: number
   at: number | null
 }
 
 /**
- * The GETs on their way and their 2xx answers, by service and path, each kept `keptMs` at most.
- * One reader may take an answer another finds too old: how old is the reader's to say.
+ * The GETs on their way and their 2xx answers, by service and path, each kept `keptMs` at most, or
+ * as long as the reader that asked it allows when longer (a worked-out list's slow reads). One
+ * reader may take an answer another finds too old: how old is the reader's to say.
  */
 export const makeKeptGets = <A>(keptMs: number = screenAnswerKeptMs) => {
   const gets = new Map<string, KeptGet<A>>()
@@ -118,10 +120,15 @@ export const makeKeptGets = <A>(keptMs: number = screenAnswerKeptMs) => {
      * goes. Gives what to call when it came back: kept from then when `keep`, forgotten otherwise
      * (nothing, if another GET of the same took its place meanwhile).
      */
-    begin: (service: HomeProtocol.HomeService, path: string, answer: A, now: number) => {
-      for (const [key, kept] of gets) if (kept.at !== null && now - kept.at >= keptMs) gets.delete(key)
+    begin: (
+      service: HomeProtocol.HomeService,
+      path: string,
+      answer: A,
+      { allows = keptMs, now }: { readonly now: number; readonly allows?: number }
+    ) => {
+      for (const [key, kept] of gets) if (kept.at !== null && now - kept.at >= kept.keptMs) gets.delete(key)
       const key = keyOf(service, path)
-      const leaving: KeptGet<A> = { service, answer, at: null }
+      const leaving: KeptGet<A> = { service, answer, keptMs: Math.max(keptMs, allows), at: null }
       gets.set(key, leaving)
       return (settledAt: number, keep: boolean) => {
         if (gets.get(key) !== leaving) return
@@ -251,10 +258,11 @@ export class HomeReads extends Context.Service<HomeReads, {
       const get = (service: HomeProtocol.HomeService, path: string) =>
         Effect.gen(function*() {
           const now = yield* Clock.currentTimeMillis
-          const found = gets.find(service, path, now, yield* AnswersKeptFor)
+          const allows = yield* AnswersKeptFor
+          const found = gets.find(service, path, now, allows)
           if (found !== undefined) return yield* Deferred.await(found)
           const answer = yield* Deferred.make<Outcome, HomeOffline>()
-          const settle = gets.begin(service, path, answer, now)
+          const settle = gets.begin(service, path, answer, { now, allows })
           yield* Effect.forkIn(
             Effect.gen(function*() {
               const exit = yield* Effect.exit(call({ service, method: "GET", path }))

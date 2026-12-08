@@ -8,8 +8,10 @@ and the app and the notifications could disagree about the same fix.
 
 The rules each worked-out list follows:
 
-1. Its own pace, chosen by what it costs to read: every minute for To fix and the requests waiting,
-   every 5 minutes for Upcoming's own reads, every 15 minutes for Free up space.
+1. Its own pace, chosen by what it costs to read and how fast it moves: every 2 minutes for To fix
+   and the requests waiting, every 10 minutes for Upcoming's own reads, every 15 minutes for Free up
+   space. Within a list, what moves least (To fix's libraries, what's missing, the grabs) is read
+   again every 10 minutes only. A pull, an action and a service's webhook read it all anew.
 2. Worked out at startup; the app waits for that first working out rather than seeing an empty list.
 3. Worked out again right after an action that changes it (Keep, Let it go, hide, the kinds
    watched…).
@@ -24,7 +26,8 @@ The rules each worked-out list follows:
 
 Upcoming's deletions and stuck removals are the To fix list's, so both screens show the same; its
 rows are put together when served, from its own reads and the To fix list as each was last worked
-out. A service's webhook no longer has Upcoming read again before its next working out: a pull does.
+out. A service's webhook no longer has Upcoming read again before its next working out (10
+minutes at most): a pull does.
 
 ## Considered Options
 

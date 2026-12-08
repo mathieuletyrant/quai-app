@@ -16,7 +16,7 @@ import {
   waiting
 } from "@quai/domain/integrations/seerr.ts"
 import { Apns } from "@quai/domain/push/Apns.ts"
-import { Requests } from "@quai/domain/requests/Requests.ts"
+import { Requests, requestsWorkedOutEveryMs } from "@quai/domain/requests/Requests.ts"
 import { Effect, Exit, Layer, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
@@ -312,7 +312,7 @@ describe("requests routes", () => {
       expect(yield* api.list({ query: {} })).toEqual({ items: [], status: "unavailable" })
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("a worked-out list: the same for a minute, worked out again on a pull and after a decision", () =>
+  it.effect("a worked-out list: the same until its next working out, worked out again on a pull and after a decision", () =>
     Effect.gen(function*() {
       const state = { request12: "pending" as "pending" | "approved" | "gone", pending: [12] as ReadonlyArray<number> }
       const { api } = yield* setUp({ services, answer: seerrAnswers(state) })
@@ -325,10 +325,10 @@ describe("requests routes", () => {
       state.pending = [13]
       yield* api.approve({ params: { id: "12" } })
       expect(yield* ids).toEqual([13])
-      // Approved in Seerr's own page: the next working out, a minute on.
+      // Approved in Seerr's own page: the next working out.
       state.pending = []
       expect(yield* ids).toEqual([13])
-      yield* TestClock.adjust("1 minute")
+      yield* TestClock.adjust(requestsWorkedOutEveryMs)
       expect(yield* ids).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
@@ -342,13 +342,15 @@ describe("requests routes", () => {
       })
       expect((yield* api.list({ query: {} })).status).toBe("ok")
       silent.on = true
-      yield* TestClock.adjust("1 minute")
+      yield* TestClock.adjust(requestsWorkedOutEveryMs)
       const kept = yield* api.list({ query: { unavailable: "since" } })
       expect([kept.status, kept.items.map((request) => request.id), kept.unavailableSince])
-        .toEqual(["unavailable", [12, 13], Math.floor(now / 1000) + 60])
-      yield* TestClock.adjust("1 minute")
+        .toEqual(["unavailable", [12, 13], Math.floor((now + requestsWorkedOutEveryMs) / 1000)])
+      yield* TestClock.adjust(requestsWorkedOutEveryMs)
       // Still silent: since when it first was. An app that didn't ask gets no since.
-      expect((yield* api.list({ query: { unavailable: "since" } })).unavailableSince).toBe(Math.floor(now / 1000) + 60)
+      expect((yield* api.list({ query: { unavailable: "since" } })).unavailableSince).toBe(
+        Math.floor((now + requestsWorkedOutEveryMs) / 1000)
+      )
       expect((yield* api.list({ query: {} })).unavailableSince).toBeUndefined()
       silent.on = false
       const back = yield* api.list({ query: { read: "now", unavailable: "since" } })

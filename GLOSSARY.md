@@ -104,7 +104,7 @@ _Avoid_: subscription, poller
 **Worked-out list**. A list Quai Home works out on its own, at its own pace, again after an action
 that changes it and on a pull, and that every screen and notification about it reads as it is:
 what the app shows and what is notified come from one working out. *To fix* and the requests
-waiting (every minute), Upcoming's own reads (every 5 minutes) and *Free up space* (every 15
+waiting (every 2 minutes), Upcoming's own reads (every 10 minutes) and *Free up space* (every 15
 minutes) are; Upcoming's deletions and removals are the To fix list's. A service that didn't answer keeps its last items, with since when it is
 silent.
 _Avoid_: snapshot (a watch's), cache, kept list
@@ -326,7 +326,7 @@ _Avoid_: make room, cleanup (Cleanuparr's), reclaim
 
 **Request** (`MediaRequest`). A Seerr request for a title. The Requests flow and screen follow the
 ones *pending*: waiting for an approval. One Seerr approved on its own never waits and isn't shown.
-The screen's are a worked-out list, every minute.
+The screen's are a worked-out list, every 2 minutes.
 
 **Download**. A release grabbed for a title, in the download client and in Radarr's or Sonarr's
 queue until it is imported. Its download id is the torrent's hash (or the SABnzbd job).
@@ -418,7 +418,7 @@ health check tests them live, on its own timer, so once they pass Prowlarr runs 
 (`CheckHealth`), and Quai reads its health once that's done, or after a minute at most.
 
 **To fix** (`Fixes`). The app's list of what needs a decision from someone, from fixed rules: a
-worked-out list, worked out every minute. Nothing is kept for good but what the user hid, and which
+worked-out list, worked out every 2 minutes. Nothing is kept for good but what the user hid, and which
 kinds the home watches (`FixSettings`, Settings → To fix → This home): a kind not watched isn't on
 the list, and notifies no iPhone.
 

@@ -5,9 +5,8 @@ import { Fixes } from "@quai/domain/fixes/Fixes.ts"
 import { blockedMovie, moviesNotMonitored, moviesWithoutSource } from "@quai/domain/fixes/movies.ts"
 import { blockedEpisodes, episodesWithoutSource } from "@quai/domain/fixes/series.ts"
 import { fixSettingsKey } from "@quai/domain/fixes/settings.ts"
-import { workedOutEveryMs } from "@quai/domain/fixes/WorkedOut.ts"
+import { slowReadsKeptMs, workedOutEveryMs } from "@quai/domain/fixes/WorkedOut.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
-import { screenAnswerKeptMs } from "@quai/domain/home/HomeReads.ts"
 import { isImportBlocked, QueuePage } from "@quai/domain/integrations/arr.ts"
 import { RadarrGrabs, RadarrMissing, RadarrMovies } from "@quai/domain/integrations/radarr.ts"
 import {
@@ -506,7 +505,7 @@ describe("the To fix list, a worked-out list", () => {
       let down = false
       const { api } = yield* setUp({
         answer: recorded({
-          "sonarr GET /api/v3/wanted/missing": (call) => down ? { failed: "unreachable" } : recorded()(call)
+          "sonarr GET /api/v3/queue": (call) => down ? { failed: "unreachable" } : recorded()(call)
         })
       })
       const sonarr = (list: { readonly items: ReadonlyArray<{ readonly id: string; readonly service: string }> }) =>
@@ -571,6 +570,30 @@ describe("the To fix list, a worked-out list", () => {
       expect(sent).toHaveLength(1)
     }).pipe(Effect.provide(testAppPushingTo(sent)))
   })
+})
+
+describe("To fix's reads, by what moves", () => {
+  it.effect("the queues each working out; the libraries, what's missing and the grabs every 10 minutes, or on a pull", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* setUp()
+      const asked = (from: number) => home.calls.slice(from).map((call) => `${call.service} ${call.path.split("?")[0]}`)
+      yield* api.list({ query: {} })
+      let before = home.calls.length
+      yield* TestClock.adjust(workedOutEveryMs)
+      yield* (yield* Fixes).check
+      expect(asked(before)).toEqual(expect.arrayContaining(["radarr /api/v3/queue", "sonarr /api/v3/queue"]))
+      expect(asked(before)).not.toContain("radarr /api/v3/movie")
+      expect(asked(before)).not.toContain("sonarr /api/v3/wanted/missing")
+
+      before = home.calls.length
+      yield* TestClock.adjust(slowReadsKeptMs)
+      yield* (yield* Fixes).check
+      expect(asked(before)).toEqual(expect.arrayContaining(["radarr /api/v3/movie", "sonarr /api/v3/wanted/missing"]))
+
+      before = home.calls.length
+      yield* api.list({ query: { read: "now" } })
+      expect(asked(before)).toEqual(expect.arrayContaining(["radarr /api/v3/movie", "sonarr /api/v3/series"]))
+    }).pipe(Effect.provide(TestApp)))
 })
 
 describe("an iPhone that read Upcoming only", () => {
@@ -700,8 +723,8 @@ describe("ignore and wait, let go", () => {
       })
       yield* api.ignoreAndWait({ params: { id: "missing-season-3-2" }, payload: {} })
       down = true
-      // Past what a screen's reads keep: the queue is asked again, and Sonarr doesn't answer.
-      yield* TestClock.adjust(screenAnswerKeptMs)
+      // The next working out: the queue is asked again, and Sonarr doesn't answer.
+      yield* TestClock.adjust(workedOutEveryMs)
       expect((yield* api.list({ query: {} })).unavailable).toEqual(["sonarr"])
       expect(home.documents.has("fixes/snoozed/missing-season-3-2")).toBe(true)
     }).pipe(Effect.provide(TestApp)))

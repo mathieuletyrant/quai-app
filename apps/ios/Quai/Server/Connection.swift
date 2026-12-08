@@ -426,7 +426,7 @@ final class Connection {
 
     // MARK: To fix
 
-    /// The To fix list, as Quai Home last worked it out (every minute, and after each action);
+    /// The To fix list, as Quai Home last worked it out (every 2 minutes, and after each action);
     /// `now` (a pull) has it worked out again, every service read anew.
     func loadFixes(now: Bool = false) async {
         await read(\.fixes, failure: \.fixesError) {
@@ -680,7 +680,7 @@ final class Connection {
 
     // MARK: Requests
 
-    /// The requests waiting, as Quai Home last worked them out (every minute, and after each
+    /// The requests waiting, as Quai Home last worked them out (every 2 minutes, and after each
     /// decision); `now` (a pull) has Seerr read anew.
     func loadRequests(now: Bool = false) async {
         await read(\.requests, failure: \.requestsError) {
