@@ -380,7 +380,7 @@ struct SymbolSquare: View {
             .font(.system(size: size * 0.47, weight: .semibold))
             .foregroundStyle(color)
             .frame(width: size, height: size)
-            .background(Color.black, in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
+            .background(Palette.symbolSquare, in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
             .accessibilityHidden(true)
     }
 }
@@ -409,7 +409,7 @@ struct PosterThumbnail<Fallback: View>: View {
                                 .font(.system(size: 10, weight: .bold))
                                 .foregroundStyle(badge.color)
                                 .frame(width: 22, height: 22)
-                                .background(Color.black, in: Circle())
+                                .background(Palette.symbolSquare, in: Circle())
                                 .overlay(Circle().strokeBorder(Palette.tile, lineWidth: 2))
                                 .offset(x: 5, y: 5)
                         }
@@ -548,7 +548,7 @@ private struct Shimmer: ViewModifier {
                     GeometryReader { geometry in
                         let band = geometry.size.width * 0.6
                         LinearGradient(
-                            colors: [.clear, Color.white.opacity(0.07), .clear],
+                            colors: [.clear, Palette.shimmer, .clear],
                             startPoint: .leading,
                             endPoint: .trailing
                         )
@@ -584,8 +584,8 @@ struct Chip: View {
                 .font(QuaiFont.eyebrow)
                 .padding(.horizontal, 12)
                 .frame(height: 34)
-                .foregroundStyle(selected ? Palette.accent : Color(hex: "#D1D1D6"))
-                .overlay(Capsule().strokeBorder(selected ? Palette.accent : Color.white.opacity(0.12), lineWidth: 1))
+                .foregroundStyle(selected ? Palette.accent : Palette.chipText)
+                .overlay(Capsule().strokeBorder(selected ? Palette.accent : Palette.outline, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -701,8 +701,8 @@ struct FormField<Content: View>: View {
                 .foregroundStyle(Palette.primaryText)
                 .padding(.horizontal, 14)
                 .frame(height: 50)
-                .background(Color(hex: "#16161C"), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+                .background(Palette.field, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.outline, lineWidth: 1))
         }
     }
 }

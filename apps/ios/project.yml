@@ -54,8 +54,6 @@ targets:
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [com.mathieuletyrant.quai.reports]
         UILaunchScreen: {}
-        # Quai is dark only.
-        UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         # The console's QR code is a quai://pair link; the Lock Screen's widget and control open quai://search.
         CFBundleURLTypes:

@@ -29,7 +29,7 @@ struct FlowsView: View {
                                 ListRow(
                                     title: flow.name,
                                     systemImage: flow.icon,
-                                    iconColor: Color(hex: flow.color),
+                                    iconColor: Palette.flow(flow.color),
                                     value: SettingsView.state(of: flow)
                                 )
                             }

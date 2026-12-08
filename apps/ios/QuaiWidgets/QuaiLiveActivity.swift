@@ -64,7 +64,7 @@ struct QuaiLiveActivity: Widget {
             let model = Model(attributes: context.attributes, state: context.state)
             LockScreenBanner(model: model)
                 .padding(16)
-                .activityBackgroundTint(Color(red: 0.04, green: 0.04, blue: 0.06).opacity(0.92))
+                .activityBackgroundTint(Palette.activityBackground)
                 .activitySystemActionForegroundColor(model.tint)
         } dynamicIsland: { context in
             let model = Model(attributes: context.attributes, state: context.state)
@@ -118,7 +118,7 @@ struct LockScreenBanner: View {
                 VStack(alignment: .leading, spacing: 2) {
                     // Cut in the middle: a long series name keeps its "· S03E07" in sight.
                     Text(model.attributes.title).font(.headline).lineLimit(1).truncationMode(.middle)
-                    Text(model.subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
+                    Text(model.subtitle).font(.subheadline).foregroundStyle(Palette.activityInk.opacity(0.65)).lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 Headline(model: model)
@@ -131,7 +131,7 @@ struct LockScreenBanner: View {
             if model.attributes.showsSteps, model.items.isEmpty { Stepper(model: model) }
             if !model.actions.isEmpty { ActionButtons(model: model) }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(Palette.activityInk)
     }
 }
 
@@ -141,14 +141,14 @@ struct GlyphTile: View {
 
     var body: some View {
         RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
-            .fill(Color.black)
+            .fill(Palette.symbolSquare)
             .overlay {
                 Image(systemName: model.symbol)
                     .font(.system(size: size * 0.42, weight: .bold))
                     .foregroundStyle(model.tint)
             }
             .overlay {
-                RoundedRectangle(cornerRadius: size * 0.3, style: .continuous).strokeBorder(.white.opacity(0.08))
+                RoundedRectangle(cornerRadius: size * 0.3, style: .continuous).strokeBorder(Palette.activityInk.opacity(0.08))
             }
             .frame(width: size, height: size)
     }
@@ -234,7 +234,7 @@ struct ActionButtons: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(model.tint)
-                .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(Palette.activityInk.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .accessibilityLabel(action.label)
             }
         }
@@ -253,16 +253,16 @@ struct ItemList: View {
                 HStack(spacing: 8) {
                     Image(systemName: item.isDone ? "checkmark.circle.fill" : item.isActive ? "arrow.down.circle" : "circle")
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(item.isDone ? Palette.ready : item.isActive ? model.tint : .white.opacity(0.45))
+                        .foregroundStyle(item.isDone ? Palette.ready : item.isActive ? model.tint : Palette.activityInk.opacity(0.45))
                     Text(item.title)
                         .font(.subheadline.weight(item.isDone ? .regular : .semibold))
-                        .foregroundStyle(.white.opacity(item.isDone ? 0.6 : 0.95))
+                        .foregroundStyle(Palette.activityInk.opacity(item.isDone ? 0.6 : 0.95))
                         .lineLimit(1)
                     Spacer(minLength: 6)
                     if let at = item.at {
                         Text(Date(timeIntervalSince1970: at), style: .time)
                             .font(.caption.monospacedDigit())
-                            .foregroundStyle(.white.opacity(0.55))
+                            .foregroundStyle(Palette.activityInk.opacity(0.55))
                     }
                 }
             }
@@ -296,7 +296,7 @@ struct Stepper: View {
                     Capsule().fill(index <= model.state.step ? model.tint : Palette.track).frame(height: 3)
                     Text(step.label)
                         .font(.caption2.weight(index == model.state.step ? .semibold : .regular))
-                        .foregroundStyle(.white.opacity(index == model.state.step ? 0.95 : 0.5))
+                        .foregroundStyle(Palette.activityInk.opacity(index == model.state.step ? 0.95 : 0.5))
                         .lineLimit(1)
                 }
             }

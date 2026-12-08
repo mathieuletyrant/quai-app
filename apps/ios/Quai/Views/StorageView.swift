@@ -20,8 +20,11 @@ extension Components.Schemas.DiskMark: Identifiable {
         return (kind == .arrived ? "−" : "+") + Format.bytes(bytes)
     }
 
-    /// The arrow over the service's color: dark on the bright ones, white on the deep ones.
-    var ink: Color { service == .radarr || service == .sonarr ? Palette.background : .white }
+    /// The arrow over the service's color: dark on the bright ones (Radarr and Sonarr, on a dark
+    /// screen), white on the deep ones, as every service's color is on a light screen.
+    var ink: Color {
+        service == .radarr || service == .sonarr ? Color(light: UIColor.white, dark: UIColor(hex: "#0B0B0F")) : .white
+    }
 }
 
 extension Components.Schemas.DiskReading {

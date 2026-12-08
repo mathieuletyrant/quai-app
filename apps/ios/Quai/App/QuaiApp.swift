@@ -127,7 +127,6 @@ struct RootView: View {
             }
         }
         .tint(.quaiAccent)
-        .preferredColorScheme(.dark)
     }
 }
 

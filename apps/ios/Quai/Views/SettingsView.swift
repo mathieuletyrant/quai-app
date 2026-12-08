@@ -76,7 +76,7 @@ struct SettingsView: View {
                                 .font(.system(size: 17, weight: .bold))
                                 .foregroundStyle(Palette.accent)
                                 .frame(width: 40, height: 40)
-                                .background(Color(hex: "#1E3A35"), in: Circle())
+                                .background(Palette.avatarFill, in: Circle())
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Quai Cloud").font(QuaiFont.bodyEmphasized).foregroundStyle(Palette.primaryText)
                                 Text(host).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText).lineLimit(1)
