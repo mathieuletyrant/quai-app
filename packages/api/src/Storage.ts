@@ -176,7 +176,9 @@ export class StorageGroup extends HttpApiGroup.make("storage")
     HttpApiEndpoint.get("seedingOnly", "/storage/seeding-only", {
       query: {
         /** Each title's poster too. An app from before them can't read the field: without this, it isn't sent. */
-        with: Schema.optionalKey(Schema.Literal("posters"))
+        with: Schema.optionalKey(Schema.Literal("posters")),
+        /** Worked out now, as on a pull: otherwise the list Quai Home worked out within the last 15 minutes. */
+        read: Schema.optionalKey(Schema.Literal("now"))
       },
       success: SeedingOnly
     })

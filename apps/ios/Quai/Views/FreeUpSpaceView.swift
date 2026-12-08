@@ -177,7 +177,7 @@ struct FreeUpSpaceSheet: View {
                     .padding(.vertical, 8)
             }
         }
-        .refreshable { await connection.loadSeedingOnly() }
+        .refreshable { await connection.loadSeedingOnly(now: true) }
         .task { await connection.loadSeedingOnly() }
     }
 
