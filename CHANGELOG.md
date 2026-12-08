@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.22.0](https://github.com/mathieuletyrant/quai-app/compare/v3.21.0...v3.22.0) (2026-12-08)
+
+
+### ✨ Features
+
+* Free up space tells what only seeds from the disk's hardlinks ([#280](https://github.com/mathieuletyrant/quai-app/issues/280)) ([8d574a5](https://github.com/mathieuletyrant/quai-app/commit/8d574a5d7d1ea04b349c9ca8672145a3e795eb91))
+
 ## [3.21.0](https://github.com/mathieuletyrant/quai-app/compare/v3.20.1...v3.21.0) (2026-12-07)
 
 
