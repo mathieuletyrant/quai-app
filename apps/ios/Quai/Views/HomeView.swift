@@ -221,12 +221,17 @@ struct HomeView: View {
             }
             // On the tile, not its line: once all is removed the line goes, the sheet saying what came back stays.
             // Closed, the disk's free space read again.
-            .sheet(isPresented: $freesUpSpace, onDismiss: { Task { await connection.loadLibrary() } }) {
+            .sheet(isPresented: $freesUpSpace, onDismiss: reloadDisk) {
                 FreeUpSpaceSheet()
                     .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
             }
         }
+    }
+
+    /// The disk's free space again, after Free up space.
+    private func reloadDisk() {
+        Task { await connection.loadLibrary() }
     }
 
     /// It opens the services' sites.
