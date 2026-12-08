@@ -1,5 +1,22 @@
 # Changelog
 
+## [3.24.0](https://github.com/mathieuletyrant/quai-app/compare/v3.23.0...v3.24.0) (2026-12-08)
+
+
+### ✨ Features
+
+* calmer worked-out lists, heavy reads every 10 minutes ([#291](https://github.com/mathieuletyrant/quai-app/issues/291)) ([6e36912](https://github.com/mathieuletyrant/quai-app/commit/6e3691204081afe6dd77975662301240870f787f))
+* Free up space keeps a silent service's titles, saying since when ([#290](https://github.com/mathieuletyrant/quai-app/issues/290)) ([63ee092](https://github.com/mathieuletyrant/quai-app/commit/63ee092ed8031649d0be0d3bd71deff5a0414dd0))
+* seed time in Free up space, and what only seeds on the Storage tile ([#285](https://github.com/mathieuletyrant/quai-app/issues/285)) ([967542e](https://github.com/mathieuletyrant/quai-app/commit/967542ea22628eb739074a7f1a475c4783646733))
+* the requests waiting are a worked-out list, worked out every minute ([#288](https://github.com/mathieuletyrant/quai-app/issues/288)) ([d9a6236](https://github.com/mathieuletyrant/quai-app/commit/d9a62360e764af6ca76802eccd5830d042df5292))
+* the To fix list is a worked-out list, worked out every minute ([#287](https://github.com/mathieuletyrant/quai-app/issues/287)) ([4852313](https://github.com/mathieuletyrant/quai-app/commit/48523134b0f127dbef23d9e2533895a07d24fee0))
+* Upcoming's own reads are a worked-out list, worked out every 5 minutes ([#289](https://github.com/mathieuletyrant/quai-app/issues/289)) ([ffd938a](https://github.com/mathieuletyrant/quai-app/commit/ffd938aa4b01ac40cac4a3d334c6e921bdf2bfa8))
+
+
+### 🐛 Fixes
+
+* notifications say why in a few words, and name titles, not releases ([#292](https://github.com/mathieuletyrant/quai-app/issues/292)) ([0254b6b](https://github.com/mathieuletyrant/quai-app/commit/0254b6b6c42e725e15541f189a0af7fe5a1dcd83))
+
 ## [3.23.0](https://github.com/mathieuletyrant/quai-app/compare/v3.22.0...v3.23.0) (2026-12-08)
 
 
