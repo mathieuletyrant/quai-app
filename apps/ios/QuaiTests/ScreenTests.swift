@@ -55,7 +55,7 @@ struct ScreenTests {
         #expect(!stack.isNavigationBarHidden)
         let item = try #require(stack.topViewController?.navigationItem)
         #expect(item.title == "Free up space")
-        #expect(item.rightBarButtonItems?.isEmpty == false)
+        #expect(!Self.items(item.trailingItemGroups, item.rightBarButtonItems).isEmpty, "\(Self.classes(in: stack.navigationBar))")
     }
 
     /// Free up space closes on a swipe down from anywhere: no pull to refresh to take the swipe,
@@ -74,10 +74,20 @@ struct ScreenTests {
         let stack = try #require(sheet, "no sheet")
         try await Task.sleep(for: .milliseconds(500))
         let item = try #require(stack.topViewController?.navigationItem)
-        #expect(item.leftBarButtonItems?.isEmpty == false)
+        #expect(!Self.items(item.leadingItemGroups, item.leftBarButtonItems).isEmpty, "\(Self.classes(in: stack.navigationBar))")
         let scrolls = Self.scrollViews(in: stack.view)
         #expect(!scrolls.isEmpty)
         #expect(scrolls.allSatisfy { $0.refreshControl == nil })
+    }
+
+    /// A side of the bar's items: SwiftUI puts a toolbar's in item groups, not in the bar button items.
+    private static func items(_ groups: [UIBarButtonItemGroup], _ items: [UIBarButtonItem]?) -> [UIBarButtonItem] {
+        groups.flatMap(\.barButtonItems) + (items ?? [])
+    }
+
+    /// The views in a bar, by class: what a failure shows of how SwiftUI drew it.
+    private static func classes(in view: UIView) -> [String] {
+        [String(describing: type(of: view))] + view.subviews.flatMap { classes(in: $0) }
     }
 
     private static func scrollViews(in view: UIView) -> [UIScrollView] {
