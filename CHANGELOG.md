@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.25.0](https://github.com/mathieuletyrant/quai-app/compare/v3.24.0...v3.25.0) (2026-12-08)
+
+
+### ✨ Features
+
+* **ios:** follow the iPhone's light or dark appearance ([#293](https://github.com/mathieuletyrant/quai-app/issues/293)) ([568235a](https://github.com/mathieuletyrant/quai-app/commit/568235a1815de4a16e22155781e68c6a9c6fccf4))
+
 ## [3.24.0](https://github.com/mathieuletyrant/quai-app/compare/v3.23.0...v3.24.0) (2026-12-08)
 
 
