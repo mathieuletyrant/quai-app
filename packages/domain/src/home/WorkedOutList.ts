@@ -19,7 +19,10 @@ export interface WorkedOutList<A, E, R> {
   readonly workOut: (why: WorkingOut) => Effect.Effect<A, E, R>
   /** The last working out while it is recent enough; worked out again otherwise, or on a pull. */
   readonly latest: (asked?: { readonly pull?: boolean }) => Effect.Effect<Kept<A>, E, R>
-  /** An action that changes what the list holds: worked out again once it's done, whatever came of it. */
+  /**
+   * An action that changes what the list holds: worked out again once it's done, whatever came of
+   * it. When that working out fails, the one kept predates the action: dropped, never served.
+   */
   readonly changing: <B, F, S>(effect: Effect.Effect<B, F, S>) => Effect.Effect<B, F, S | R>
 }
 
@@ -62,6 +65,10 @@ export const workedOutList = <A, E, R>(options: {
           if (asked?.pull !== true && kept !== undefined && isRecent(kept, now)) return kept
           return yield* workOutKept(asked?.pull === true ? "pull" : "served")
         }),
-      changing: (effect) => Effect.ensuring(effect, Effect.ignore(workOutKept("change")))
+      changing: (effect) =>
+        Effect.ensuring(
+          effect,
+          Effect.ignore(Effect.tapError(workOutKept("change"), () => Effect.sync(() => (kept = undefined))))
+        )
     }
   })

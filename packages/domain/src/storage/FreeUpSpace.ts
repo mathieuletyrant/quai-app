@@ -11,7 +11,7 @@ import { HttpApiError } from "effect/http-api"
 import { sizeText } from "../gone/Gone.ts"
 import { HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
-import { workedOutList } from "../home/WorkedOutList.ts"
+import { workedOutList, type WorkingOut } from "../home/WorkedOutList.ts"
 import { lookedUpPoster, lookupRead } from "../integrations/arr.ts"
 import { type FinishedTorrent, finishedTorrentsRead, torrentFilesRead } from "../integrations/qbittorrent.ts"
 import { radarrQueueRowsRead } from "../integrations/radarr.ts"
@@ -54,20 +54,22 @@ export interface SeedingOnlyWorkedOut {
 /**
  * This working out, or, when a service didn't answer it (nothing is listed: Quai can't be sure),
  * the titles of the last one (GLOSSARY: worked-out list), with since when each is silent.
- * Without qBittorrent, nothing is kept.
+ * Without qBittorrent, nothing is kept; after a removal (`change`), no title: the last one may
+ * hold what was just removed.
  */
 export const carryOverSeedingOnly = (
   before: SeedingOnlyWorkedOut | undefined,
   next: SeedingOnlyWorkedOut,
-  startedAt: number
+  at: { readonly startedAt: number; readonly why: WorkingOut }
 ): SeedingOnlyWorkedOut => {
+  const { startedAt, why } = at
   if (next.list.unavailable.length === 0 || !next.reached) return next
   const sinceBefore = new Map((before?.list.unavailableSince ?? []).map((entry) => [entry.service, entry.since]))
   const unavailableSince = next.list.unavailable.map((service) => ({
     service,
     since: sinceBefore.get(service) ?? Math.floor(startedAt / 1000)
   }))
-  const kept = before?.reached === true && next.list.items.length === 0 ? before.list : next.list
+  const kept = before?.reached === true && next.list.items.length === 0 && why !== "change" ? before.list : next.list
   return { reached: true, list: { ...next.list, items: kept.items, sizeBytes: kept.sizeBytes, unavailableSince } }
 }
 
@@ -233,7 +235,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
           if (why === "pull") yield* Effect.forEach(["qbittorrent", "radarr", "sonarr"] as const, reads.forget)
           const reached = (yield* reads.services).includes("qbittorrent")
           const list = yield* workOut({ posters: true })
-          return carryOverSeedingOnly(before?.value, { list, reached }, startedAt)
+          return carryOverSeedingOnly(before?.value, { list, reached }, { startedAt, why })
         })
     })
     const list = (

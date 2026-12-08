@@ -46,6 +46,21 @@ describe("a worked-out list", () => {
       expect(why).toEqual(["change"])
     }))
 
+  it.effect("an action whose working out fails: the list from before it is never served", () =>
+    Effect.gen(function*() {
+      let offline = false
+      const list = yield* workedOutList<number, string, never>({
+        everyMs: 60_000,
+        workOut: (_, before) => offline ? Effect.fail("offline") : Effect.succeed((before?.value ?? 0) + 1)
+      })
+      yield* list.latest()
+      offline = true
+      yield* list.changing(Effect.void)
+      expect(yield* Effect.flip(list.latest())).toBe("offline")
+      offline = false
+      expect((yield* list.latest()).value).toBe(1)
+    }))
+
   it.effect("readers waiting on one working out take it rather than starting their own", () =>
     Effect.gen(function*() {
       const { list, why } = yield* counting

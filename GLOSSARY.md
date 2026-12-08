@@ -320,7 +320,8 @@ _Avoid_: orphan, unlinked (that's Cleanuparr's word for its own check), dead tor
 go: their torrents leave qBittorrent with their files. Opened from Storage (a row there while anything
 only seeds, whatever the free space) and from a Disk low alert. Quai Home works it out every 15 minutes (its
 *check*, whose time the sheet shows), so it shows at once; a pull, and a removal, work it out again. A
-worked-out list: a service that didn't answer keeps the titles of the check before, with since when.
+worked-out list: Radarr or Sonarr not answering keeps the titles of the check before, with since when
+(none right after a removal); without qBittorrent, nothing is listed.
 A tool, not a fix: nothing notifies.
 _Avoid_: make room, cleanup (Cleanuparr's), reclaim
 
