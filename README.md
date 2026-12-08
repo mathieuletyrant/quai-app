@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="apps/console/public/icon.svg" width="88" alt="Quai" />
+<img src="docs/icon.png" width="88" alt="Quai" />
 
 # Quai
 

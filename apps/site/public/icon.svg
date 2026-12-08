@@ -1,12 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <!-- Quai's mark: the status ring. Mint, all is running; the amber segment, something waits for you. -->
-  <style>
-    .tile { fill: #FFFFFF } .ring { stroke: #10A08A } .segment { stroke: #E58A00 }
-    @media (prefers-color-scheme: dark) { .tile { fill: #000000 } .ring { stroke: #6FD3C2 } .segment { stroke: #FFC230 } }
-  </style>
-  <rect class="tile" width="100" height="100" rx="22.5"/>
+  <!-- Quai's mark: the status ring. Mint, all is running; the amber segment, something waits for you.
+       The site is dark: its mark is the dark one, whatever the browser's appearance. -->
+  <rect width="100" height="100" rx="22.5" fill="#000000"/>
   <g fill="none" stroke-width="11" stroke-linecap="round">
-    <path class="ring" d="M81.99 50.56A32 32 0 1 1 49.44 18.01"/>
-    <path class="segment" d="M66.48 22.57A32 32 0 0 1 77.43 33.52"/>
+    <path d="M81.99 50.56A32 32 0 1 1 49.44 18.01" stroke="#6FD3C2"/>
+    <path d="M66.48 22.57A32 32 0 0 1 77.43 33.52" stroke="#FFC230"/>
   </g>
 </svg>
