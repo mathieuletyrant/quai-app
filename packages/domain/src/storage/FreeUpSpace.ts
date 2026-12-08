@@ -35,13 +35,20 @@ export const seedingOnlyCheckedEvery = "15 minutes"
 /** How old a list worked out may be to be served: past two checks, one was missed (Quai Home offline). */
 export const seedingOnlyKeptMs = 30 * 60_000
 
-/** The list as the app asked it: without the posters or the time of its check, for an app that can't read them. */
-const asAsked = (
-  { checkedAt, ...list }: SeedingOnlyList,
-  asked: { readonly posters: boolean; readonly checkedAt: boolean }
-): SeedingOnlyList => ({
+/** What an app asks of the list beyond its items: each field one an app from before it can't read. */
+type Asked = { readonly posters: boolean; readonly checkedAt: boolean; readonly seedTime: boolean }
+
+/** A title as the app asked it: without its poster or its torrents' seed time, for an app that can't read them. */
+const titleAsAsked = ({ posterUrl, torrents, ...title }: SeedingOnlyTitle, asked: Asked): SeedingOnlyTitle => ({
+  ...title,
+  ...(asked.posters && posterUrl !== undefined ? { posterUrl } : {}),
+  torrents: asked.seedTime ? torrents : torrents.map(({ seedingSeconds: _, ...torrent }) => torrent)
+})
+
+/** The list as the app asked it: without the posters, the seed times or the time of its check, for an app that can't read them. */
+const asAsked = ({ checkedAt, ...list }: SeedingOnlyList, asked: Asked): SeedingOnlyList => ({
   ...list,
-  items: asked.posters ? list.items : list.items.map(({ posterUrl: _, ...item }) => item),
+  items: list.items.map((item) => titleAsAsked(item, asked)),
   ...(asked.checkedAt && checkedAt !== undefined ? { checkedAt } : {})
 })
 
@@ -70,11 +77,9 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
   /**
    * `posters`: each title's, looked up in Radarr or Sonarr; an app from before them can't read them.
    * `now`: worked out now (a pull), not the list kept. `checkedAt`: when it was worked out; an app
-   * from before it can't read it.
+   * from before it can't read it. `seedTime`: each torrent's (GLOSSARY: seed time); an app from before it can't read it.
    */
-  readonly list: (
-    asked: { readonly posters: boolean; readonly now: boolean; readonly checkedAt: boolean }
-  ) => Effect.Effect<SeedingOnlyList, HomeOffline>
+  readonly list: (asked: Asked & { readonly now: boolean }) => Effect.Effect<SeedingOnlyList, HomeOffline>
   /** Each item whole: its torrents and their files. An id no longer listed is a 404, and nothing goes. */
   readonly remove: (
     ids: ReadonlyArray<string>
@@ -220,7 +225,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
           : undefined
     )
 
-    const list = (asked: { readonly posters: boolean; readonly now: boolean; readonly checkedAt: boolean }) =>
+    const list = (asked: Asked & { readonly now: boolean }) =>
       Effect.gen(function*() {
         const served = asked.now ? undefined : yield* servable
         if (served !== undefined) return asAsked(served, asked)

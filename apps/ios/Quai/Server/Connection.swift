@@ -404,6 +404,7 @@ final class Connection {
         case .journal: await loadJournal()
         case .services: await loadServices()
         case .trackers: await loadTrackersTile()
+        case .seedingOnly: await loadSeedingOnly()
         }
     }
 
@@ -536,12 +537,12 @@ final class Connection {
 
     // MARK: Free up space
 
-    /// The titles no longer in the library whose torrents only seed, with their posters: Storage's
-    /// row and its sheet. Quai Home works the list out every 15 minutes and serves it at once;
+    /// The titles no longer in the library whose torrents only seed, with their posters and seed
+    /// times: the large Storage tile's line, Storage's row and its sheet. Quai Home works the list out every 15 minutes and serves it at once;
     /// `now` (a pull) works it out again.
     func loadSeedingOnly(now: Bool = false) async {
         await read(\.seedingOnly, failure: \.seedingOnlyError) {
-            try await $0.getSeedingOnly(query: .init(with: .posters, read: now ? .now : nil, checked: .at)).ok.body.json
+            try await $0.getSeedingOnly(query: .init(with: .posters, read: now ? .now : nil, checked: .at, seed: .time)).ok.body.json
         }
     }
 
@@ -891,14 +892,15 @@ extension Data {
 
 /// What a tab shows, read each time it opens.
 enum TabRead: Equatable {
-    case fixes, homeTiles, requests, upcoming, library, journal, services, trackers
+    case fixes, homeTiles, requests, upcoming, library, journal, services, trackers, seedingOnly
 }
 
 extension AppTab {
     /// Run together; Settings and Search read on demand.
     var reads: [TabRead] {
         switch self {
-        case .home: [.fixes, .homeTiles, .requests, .upcoming, .library, .services, .trackers]
+        // What only seeds, for the large Storage tile's line: the list Quai Home keeps, served at once.
+        case .home: [.fixes, .homeTiles, .requests, .upcoming, .library, .services, .trackers, .seedingOnly]
         case .library: [.library]
         case .activity: [.journal]
         case .settings, .search: []

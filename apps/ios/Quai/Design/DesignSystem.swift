@@ -739,6 +739,22 @@ enum Format {
         return "≈ " + rounded.formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
     }
 
+    /// A seed time (GLOSSARY), to the unit that matters: "5 hours", "41 days" (under two months), "7 months",
+    /// "1 year 3 months"; `short` under a size: "5 h", "41 d", "7 mo", "1 y 3 mo".
+    static func seedTime(_ seconds: Double, short: Bool = false) -> String {
+        let hours = Int(min(max(seconds, 0), Double(Int.max / 2)) / 3600)
+        let days = hours / 24
+        func part(_ count: Int, _ unit: String, _ abbreviated: String) -> String {
+            short ? "\(count) \(abbreviated)" : "\(count) \(unit)\(count == 1 ? "" : "s")"
+        }
+        if hours < 1 { return short ? "< 1 h" : "less than an hour" }
+        if days < 1 { return part(hours, "hour", "h") }
+        if days < 60 { return part(days, "day", "d") }
+        if days < 365 { return part(days / 30, "month", "mo") }
+        let years = part(days / 365, "year", "y"), months = days % 365 / 30
+        return months == 0 ? years : years + " " + part(months, "month", "mo")
+    }
+
     /// "42:07", "1:05:12"
     static func clock(_ seconds: TimeInterval) -> String {
         let total = Int(seconds.rounded(.down))
