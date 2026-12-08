@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="apps/console/public/icon.svg" width="88" alt="Quai" />
+<img src="docs/icon.png" width="88" alt="Quai" />
 
 # Quai
 
@@ -15,7 +15,7 @@
 
 </div>
 
-<p align="center"><img src="docs/live-activities.png" width="720" alt="Download, Jellyfin playback, a Seerr request and today's releases as Live Activities" /></p>
+<p align="center"><img src="docs/screenshots.jpg" width="880" alt="A download live on the Lock Screen, the Home, a Seerr request to approve and Jellyfin playback on the TV" /></p>
 
 You request a movie. Quai puts it on your Lock Screen and in the Dynamic Island, and keeps it up
 to date while the app is closed: searching, downloading (percent, speed, time left), importing,

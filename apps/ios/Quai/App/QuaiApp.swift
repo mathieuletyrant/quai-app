@@ -13,11 +13,14 @@ struct QuaiApp: App {
     /// The search, opened from the Lock Screen widget or the control.
     @State private var searchLink: SearchLink?
     @Environment(\.scenePhase) private var scenePhase
+    /// Chosen in Settings; a value this app no longer knows reads as Automatic.
+    @AppStorage(Appearance.storageKey) private var appearance = Appearance.automatic
 
     var body: some Scene {
         WindowGroup {
             RootView(pendingLink: $pendingLink, searchLink: $searchLink)
                 .environment(connection)
+                .preferredColorScheme(appearance.colorScheme)
                 // The Camera app opens the console's QR code as a quai://pair link; the Lock
                 // Screen's widget and control, quai://search.
                 .onOpenURL { url in
@@ -127,7 +130,6 @@ struct RootView: View {
             }
         }
         .tint(.quaiAccent)
-        .preferredColorScheme(.dark)
     }
 }
 

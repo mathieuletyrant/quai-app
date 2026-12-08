@@ -96,10 +96,10 @@ struct FlowEditorView: View {
         GroupedSection(header: "Look") {
             ColourRow(selection: binding(\.color))
             NavigationLink {
-                SymbolListView(selection: binding(\.icon), colour: Color(hex: flow.color))
+                SymbolListView(selection: binding(\.icon), colour: Palette.flow(flow.color))
             } label: {
                 ListRow(title: "Symbol", chevron: true) {
-                    Image(systemName: flow.icon).foregroundStyle(Color(hex: flow.color))
+                    Image(systemName: flow.icon).foregroundStyle(Palette.flow(flow.color))
                 }
             }
             .buttonStyle(.plain)
@@ -212,7 +212,7 @@ struct FlowEditorView: View {
                         delete: { deleteStep(index) }
                     )
                 } label: {
-                    ListRow(title: step.label, systemImage: step.icon, iconColor: Color(hex: flow.color), value: catalog.label(of: step.on), chevron: true)
+                    ListRow(title: step.label, systemImage: step.icon, iconColor: Palette.flow(flow.color), value: catalog.label(of: step.on), chevron: true)
                 }
                 .buttonStyle(.plain)
             }
@@ -579,7 +579,7 @@ private struct ColourRow: View {
             ForEach(FlowEditing.palette, id: \.self) { hex in
                 Button { selection = hex } label: {
                     Circle()
-                        .fill(Color(hex: hex))
+                        .fill(Palette.flow(hex))
                         .frame(width: 30, height: 30)
                         .overlay(Circle().strokeBorder(Palette.primaryText, lineWidth: selection.caseInsensitiveCompare(hex) == .orderedSame ? 2.5 : 0))
                 }
@@ -630,7 +630,7 @@ private struct SymbolListView: View {
 private struct FlowPreview: View {
     let flow: Flow
 
-    private var tint: Color { Color(hex: flow.color) }
+    private var tint: Color { Palette.flow(flow.color) }
     private var current: Int { FlowEditing.previewStep(of: flow) }
     private var showsSteps: Bool {
         flow.steps.count > 1 && !flow.steps.contains { !($0.actions ?? []).isEmpty }
@@ -640,23 +640,24 @@ private struct FlowPreview: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.black)
+                    .fill(Palette.symbolSquare)
                     .overlay {
                         Image(systemName: flow.steps[current].icon)
                             .font(.system(size: 17, weight: .bold))
                             .foregroundStyle(tint)
+                            .onSymbolSquare()
                     }
                     .frame(width: 40, height: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(flow.name.isEmpty ? "Name" : flow.name).font(.headline).lineLimit(1)
-                    Text(flow.steps[current].label).font(.subheadline).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
+                    Text(flow.steps[current].label).font(.subheadline).foregroundStyle(Palette.activityInk.opacity(0.65)).lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: flow.icon).font(.title2.weight(.bold)).foregroundStyle(tint)
             }
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(0.15))
+                    Capsule().fill(Palette.activityInk.opacity(0.15))
                     Capsule().fill(tint).frame(width: proxy.size.width * 0.6)
                 }
             }
@@ -665,19 +666,19 @@ private struct FlowPreview: View {
                 HStack(spacing: 6) {
                     ForEach(Array(flow.steps.enumerated()), id: \.offset) { index, step in
                         VStack(alignment: .leading, spacing: 4) {
-                            Capsule().fill(index <= current ? tint : .white.opacity(0.15)).frame(height: 3)
+                            Capsule().fill(index <= current ? tint : Palette.activityInk.opacity(0.15)).frame(height: 3)
                             Text(step.label)
                                 .font(.caption2.weight(index == current ? .semibold : .regular))
-                                .foregroundStyle(.white.opacity(index == current ? 0.95 : 0.5))
+                                .foregroundStyle(Palette.activityInk.opacity(index == current ? 0.95 : 0.5))
                                 .lineLimit(1)
                         }
                     }
                 }
             }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(Palette.activityInk)
         .padding(16)
-        .background(Color(white: 0.11), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(Palette.activityBackground, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Preview of the Live Activity")
     }

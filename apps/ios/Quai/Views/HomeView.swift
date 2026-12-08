@@ -435,7 +435,7 @@ private struct PosterFan: View {
                 // Only the front poster falls back to its title: behind, it would peek out cut.
                 Poster(url: PosterSize.small.url(layer.item.posterUrl), title: layer.angle == 0 ? layer.item.title : "", cornerRadius: 8)
                     .frame(width: 48)
-                    .shadow(color: .black.opacity(0.45), radius: 6, y: 3)
+                    .shadow(color: Palette.shadow.opacity(0.45), radius: 6, y: 3)
                     .rotationEffect(.degrees(layer.angle))
                     .offset(x: layer.offset, y: layer.angle == 0 ? 0 : 4)
             }

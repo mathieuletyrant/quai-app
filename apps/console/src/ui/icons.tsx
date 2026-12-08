@@ -1,7 +1,6 @@
 import { cx } from "./cx.ts"
 
 const paths = {
-  logo: "M3 15h18M6 15V9h12v6M9 9V5h6v4M4 19c2 0 2-1.5 4-1.5s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5",
   phone:
     "M8 2.75h8A1.75 1.75 0 0 1 17.75 4.5v15A1.75 1.75 0 0 1 16 21.25H8A1.75 1.75 0 0 1 6.25 19.5v-15A1.75 1.75 0 0 1 8 2.75zM10.5 18.25h3",
   settings: "M4 6.5h9M17 6.5h3M4 12h3M11 12h9M4 17.5h11M19 17.5h1M15 4.5v4M9 10v4M17 15.5v4",
@@ -73,14 +72,25 @@ export function Icon(
   )
 }
 
-/** Quai's mark: the dock on its accent tile. */
+/** Quai's mark: the status ring on its black tile. Mint, all is running; the amber segment, something waits. */
 export function Logo({ size = 28 }: { size?: number }) {
   return (
     <span
-      className="grid shrink-0 place-items-center rounded-logo bg-accent text-on-accent"
+      className="grid shrink-0 place-items-center rounded-logo bg-black ring-1 ring-line"
       style={{ width: size, height: size }}
     >
-      <Icon name="logo" size={Math.round(size * 0.6)} strokeWidth={2.4} />
+      <svg
+        width={Math.round(size * 0.8)}
+        height={Math.round(size * 0.8)}
+        viewBox="0 0 100 100"
+        fill="none"
+        strokeWidth={11}
+        strokeLinecap="round"
+        aria-hidden="true"
+      >
+        <path d="M81.99 50.56A32 32 0 1 1 49.44 18.01" className="stroke-accent" />
+        <path d="M66.48 22.57A32 32 0 0 1 77.43 33.52" className="stroke-warn" />
+      </svg>
     </span>
   )
 }

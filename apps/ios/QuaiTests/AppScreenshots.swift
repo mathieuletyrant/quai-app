@@ -25,6 +25,15 @@ struct AppScreenshots {
         Self.screenshot(window, "00-pairing")
     }
 
+    /// The same first screen on an iPhone set to light.
+    @Test func pairingLight() async throws {
+        let connection = Connection()
+        connection.disconnect()
+        let window = try Self.show(PairingView(link: .constant(nil)), connection, style: .light)
+        try await Self.settle()
+        Self.screenshot(window, "00-pairing-light")
+    }
+
     @Test func homeLoading() async throws {
         let connection = try await Self.pairedConnection()
         // Long enough for the Home to show its skeleton before any read answers.
@@ -44,6 +53,25 @@ struct AppScreenshots {
         }
         try await Self.settle()
         Self.screenshot(window, "01-home")
+    }
+
+    /// The Home on an iPhone set to light: the same palette, its light values.
+    @Test func homeLight() async throws {
+        let connection = try await Self.pairedConnection()
+        let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection, style: .light)
+        try await Self.until("the Home's tiles and counts", timeout: .seconds(60)) {
+            connection.fixes != nil && connection.requests != nil && connection.upcoming != nil && connection.alerts != nil
+        }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-light")
+    }
+
+    @Test func upcomingLight() async throws {
+        let connection = try await Self.pairedConnection()
+        let window = try Self.show(NavigationStack { UpcomingView() }.tint(.quaiAccent), connection, style: .light)
+        try await Self.until("what's coming and going") { connection.upcoming != nil }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-upcoming-light")
     }
 
     /// The Home scrolled to its end: the Recently added and Wanted tiles, the disk, the services and the trackers.
@@ -87,6 +115,26 @@ struct AppScreenshots {
         }
         try await Self.settle()
         Self.screenshot(window, "01-home-small-bottom")
+    }
+
+    /// The Home as a home arranges it, Services and Trackers side by side first: the App Store's
+    /// and the README's Home (apps/ios/AppStore/screens/home.png).
+    @Test func homeArranged() async throws {
+        let connection = try await Self.pairedConnection()
+        var preferences = try await connection.preferences()
+        preferences.homeTiles = HomeLayout(
+            order: [.services, .trackers, .storage, .upcoming, .recentlyAdded, .wanted],
+            hidden: [],
+            small: [.services, .trackers, .recentlyAdded, .wanted]
+        ).preferences
+        try await connection.save(preferences)
+        let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
+        try await Self.until("the Home's tiles, the library and the trackers", timeout: .seconds(60)) {
+            connection.upcoming != nil && connection.library != nil && connection.trackersTile != nil
+                && connection.services != nil && connection.fixes != nil && connection.requests != nil && connection.alerts != nil
+        }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-arranged")
     }
 
     /// The Home being arranged: wobbling tiles with their corner buttons, Done, and Trackers hidden.
@@ -466,11 +514,15 @@ struct AppScreenshots {
     }
 
     /// The view full screen, in a window of its own above the test host's.
-    private static func show(_ view: some View, _ connection: Connection) throws -> UIWindow {
+    private static func show(
+        _ view: some View,
+        _ connection: Connection,
+        style: UIUserInterfaceStyle = .dark
+    ) throws -> UIWindow {
         for window in windows { window.isHidden = true }
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
-        window.overrideUserInterfaceStyle = .dark
+        window.overrideUserInterfaceStyle = style
         window.rootViewController = UIHostingController(rootView: view.environment(connection))
         window.makeKeyAndVisible()
         windows.append(window)

@@ -185,7 +185,7 @@ struct StatusBadge: View {
         case .wanted:
             Badge(text: "wanted", fill: Palette.wantedFill, color: Palette.wantedText)
         case .downloading:
-            Badge(text: item.progress.map(Format.percent) ?? "downloading", fill: Color(hex: "#3A3220"), color: Palette.downloads)
+            Badge(text: item.progress.map(Format.percent) ?? "downloading", fill: Palette.downloadingFill, color: Palette.downloads)
         }
     }
 }

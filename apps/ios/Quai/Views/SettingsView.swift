@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// The Settings tab: this iPhone's Live Activities (its flows), its notifications (Alerts, To fix,
-/// Upcoming; Alerts also holds the home's), what else is set on this iPhone (requester),
+/// Upcoming; Alerts also holds the home's), what else is set on this iPhone (appearance, requester),
 /// the posters, the connection, disconnecting.
 struct SettingsView: View {
     @Environment(Connection.self) private var connection
@@ -12,6 +12,7 @@ struct SettingsView: View {
     @State private var copiedDiagnostics = false
     /// The bytes of the posters kept on this iPhone; nil until read.
     @State private var postersBytes: Int?
+    @AppStorage(Appearance.storageKey) private var appearance = Appearance.automatic
 
     private var host: String { connection.serverURL?.host() ?? connection.serverURL?.absoluteString ?? "—" }
 
@@ -76,7 +77,7 @@ struct SettingsView: View {
                                 .font(.system(size: 17, weight: .bold))
                                 .foregroundStyle(Palette.accent)
                                 .frame(width: 40, height: 40)
-                                .background(Color(hex: "#1E3A35"), in: Circle())
+                                .background(Palette.avatarFill, in: Circle())
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Quai Cloud").font(QuaiFont.bodyEmphasized).foregroundStyle(Palette.primaryText)
                                 Text(host).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText).lineLimit(1)
@@ -126,9 +127,24 @@ struct SettingsView: View {
                         }
                     }
 
-                    // Who requests in Seerr: nothing to choose without Seerr. The Home is arranged on the Home.
-                    if connection.reaches(.seerr) {
-                        GroupedSection(header: "On this iPhone") {
+                    // The Home is arranged on the Home.
+                    GroupedSection(header: "On this iPhone") {
+                        Menu {
+                            Picker("Appearance", selection: $appearance) {
+                                ForEach(Appearance.allCases) { Text($0.label).tag($0) }
+                            }
+                        } label: {
+                            ListRow(title: "Appearance", systemImage: "circle.lefthalf.filled", iconColor: Palette.accent) {
+                                HStack(spacing: 4) {
+                                    Text(appearance.label)
+                                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .semibold))
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("appearance")
+                        // Who requests in Seerr: nothing to choose without Seerr.
+                        if connection.reaches(.seerr) {
                             NavigationLink {
                                 RequesterSettingsView()
                             } label: {

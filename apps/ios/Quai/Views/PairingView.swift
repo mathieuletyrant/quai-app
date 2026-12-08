@@ -130,7 +130,7 @@ private struct NoQuaiHome: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(hex: "#16161C"), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Palette.field, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 
@@ -138,7 +138,7 @@ private struct NoQuaiHome: View {
 private struct ScanHint: View {
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color(hex: "#16161C"))
+            RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Palette.field)
             Image(systemName: "qrcode.viewfinder")
                 .font(.system(size: 72, weight: .regular))
                 .foregroundStyle(Palette.accent)

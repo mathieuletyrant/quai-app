@@ -421,7 +421,7 @@ struct TrackerCard: View {
                 if tracker.notRead != nil {
                     Badge(text: "NOT READ", fill: Palette.toFix.opacity(0.16), color: Palette.toFix)
                 } else if tracker.isDisabled {
-                    Badge(text: "DISABLED", fill: Color.white.opacity(0.08), color: Palette.secondaryText)
+                    Badge(text: "DISABLED", fill: Palette.raised, color: Palette.secondaryText)
                 } else if tracker.freeleech == true {
                     Badge(text: "FREELEECH", fill: Palette.accent.opacity(0.16), color: Palette.accent)
                 }
@@ -600,7 +600,7 @@ private struct CurveTab: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .background(isSelected ? Palette.raised : Color.clear, in: shape)
-            .overlay(shape.strokeBorder(isSelected ? tint : Color.white.opacity(0.1), lineWidth: isSelected ? 2 : 1))
+            .overlay(shape.strokeBorder(isSelected ? tint : Palette.outline, lineWidth: isSelected ? 2 : 1))
             .contentShape(shape)
         }
         .buttonStyle(.plain)
