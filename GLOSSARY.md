@@ -314,6 +314,12 @@ only seeds, whatever the free space) and from a Disk low alert. Quai Home works 
 *check*, whose time the sheet shows), so it shows at once; a pull, and a removal, work it out again. A tool, not a fix: nothing notifies.
 _Avoid_: make room, cleanup (Cleanuparr's), reclaim
 
+**Seed time** (`seedingSeconds`). How long a torrent has seeded, as qBittorrent counts it
+(`seeding_time`): its pauses left out, not since it finished. *Free up space* shows each torrent's
+and, under a title's size, its newest torrent's: the one a tracker may still count on (a cross-seed
+added since), not the original's.
+_Avoid_: seeding time, age, uptime
+
 **Request** (`MediaRequest`). A Seerr request for a title. The Requests flow and screen follow the
 ones *pending*: waiting for an approval. One Seerr approved on its own never waits and isn't shown.
 

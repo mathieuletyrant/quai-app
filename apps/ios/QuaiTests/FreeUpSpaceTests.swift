@@ -33,6 +33,51 @@ struct FreeUpSpaceTests {
         #expect(seeding.note == nil)
     }
 
+    @Test func aTitleShowsItsNewestTorrentsSeedTimeAndEachTorrentItsOwn() throws {
+        let seeding = try list(#"""
+        {"items":[
+          {"id":"a","title":"About Time (2013)","sizeBytes":1,"why":"notInLibrary","torrents":[
+            {"hash":"a","name":"About.Time","ratio":2.1,"tracker":"c411.org","seedingSeconds":18144000},
+            {"hash":"b","name":"About Time.mkv","ratio":0.04,"tracker":"lantern.example","seedingSeconds":259200}
+          ]},
+          {"id":"c","title":"Up (2009)","sizeBytes":1,"why":"notInLibrary","torrents":[{"hash":"c","name":"Up","ratio":1}]}
+        ],"sizeBytes":2,"unavailable":[]}
+        """#)
+        // The cross-seed added 3 days ago, not the original's 7 months: the one a tracker may still count on.
+        #expect(seeding.items[0].seedTime == 259_200)
+        #expect(seeding.items[0].torrents.map { $0.detail(locale: english) } == [
+            "c411.org · ratio 2.10 · seeded 7 months",
+            "lantern.example · ratio 0.04 · seeded 3 days"
+        ])
+        // A Quai Home from before seed times: none shown, nothing else changes.
+        #expect(seeding.items[1].seedTime == nil)
+        #expect(seeding.items[1].torrents.map { $0.detail(locale: english) } == ["ratio 1.00"])
+    }
+
+    @Test func aSeedTimeIsSaidToTheUnitThatMatters() {
+        let hour = 3600.0, day = 24 * hour
+        #expect(Format.seedTime(0) == "less than an hour")
+        #expect(Format.seedTime(-5, short: true) == "< 1 h")
+        #expect(Format.seedTime(hour) == "1 hour")
+        #expect(Format.seedTime(5 * hour, short: true) == "5 h")
+        #expect(Format.seedTime(day) == "1 day")
+        #expect(Format.seedTime(41 * day) == "41 days")
+        #expect(Format.seedTime(59 * day, short: true) == "59 d")
+        #expect(Format.seedTime(60 * day) == "2 months")
+        #expect(Format.seedTime(210 * day, short: true) == "7 mo")
+        #expect(Format.seedTime(365 * day) == "1 year")
+        #expect(Format.seedTime(460 * day) == "1 year 3 months")
+        #expect(Format.seedTime(800 * day, short: true) == "2 y 2 mo")
+        // Past Int's range, capped rather than trapped.
+        #expect(Format.seedTime(.greatestFiniteMagnitude).contains("year"))
+    }
+
+    @Test func whatComesBackIsSaidWithHowManyTitles() throws {
+        let one = try list(#"{"items":[{"id":"a","title":"Up (2009)","sizeBytes":1,"why":"notInLibrary","torrents":[]}],"sizeBytes":1,"unavailable":[]}"#)
+        #expect(one.titlesText == "1 title")
+        #expect(try list(#"{"items":[],"sizeBytes":0,"unavailable":[]}"#).titlesText == "0 titles")
+    }
+
     @Test func aTitleHasItsPosterOrTheSymbolOfWhatItIs() throws {
         let seeding = try list(#"""
         {"items":[

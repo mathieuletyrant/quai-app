@@ -73,7 +73,7 @@ describe("seeding only", () => {
     expect(seedingOnly(input([], {}))).toEqual([])
   })
 
-  it("a torrent whose file no other path links: listed, named after its release", () => {
+  it("a torrent whose file no other path links: listed, named after its release, with its seed time", () => {
     expect(seedingOnly(input([torrent("A", aboutTime, { tracker: "https://c411.org/announce/x" })], {
       a: [file("mkv", 1)]
     }))).toEqual([{
@@ -81,7 +81,14 @@ describe("seeding only", () => {
       title: "About Time (2013)",
       sizeBytes: 5e9,
       why: "notInLibrary",
-      torrents: [{ hash: "a", name: aboutTime, category: "radarr", ratio: 1, tracker: "c411.org" }]
+      torrents: [{
+        hash: "a",
+        name: aboutTime,
+        category: "radarr",
+        ratio: 1,
+        tracker: "c411.org",
+        seedingSeconds: 3600
+      }]
     }])
   })
 

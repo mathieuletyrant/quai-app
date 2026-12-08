@@ -101,7 +101,9 @@ export const SeedingTorrent = Schema.Struct({
   category: Schema.optionalKey(Schema.String),
   ratio: Schema.Finite,
   /** The host of the tracker it seeds to ("c411.org"); absent while no tracker works for it. */
-  tracker: Schema.optionalKey(Schema.String)
+  tracker: Schema.optionalKey(Schema.String),
+  /** Its seed time (GLOSSARY): the seconds it has seeded, as qBittorrent counts them, its pauses left out. Only when asked. */
+  seedingSeconds: Schema.optionalKey(Schema.Finite)
 }).annotate({ identifier: "SeedingTorrent" })
 export type SeedingTorrent = typeof SeedingTorrent.Type
 
@@ -188,7 +190,9 @@ export class StorageGroup extends HttpApiGroup.make("storage")
          */
         read: Schema.optionalKey(Schema.Literal("now")),
         /** When the list was worked out too (`checkedAt`). An app from before it can't read the field: without this, it isn't sent. */
-        checked: Schema.optionalKey(Schema.Literal("at"))
+        checked: Schema.optionalKey(Schema.Literal("at")),
+        /** Each torrent's seed time too (`seedingSeconds`). An app from before it can't read the field: without this, it isn't sent. */
+        seed: Schema.optionalKey(Schema.Literal("time"))
       },
       success: SeedingOnly
     })

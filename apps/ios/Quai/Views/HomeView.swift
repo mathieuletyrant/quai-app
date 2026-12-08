@@ -60,6 +60,8 @@ struct HomeView: View {
     @State private var editing: Bool
     /// Why the last change to the Home wasn't saved.
     @State private var editStatus: String?
+    /// Free up space, opened from the large Storage tile's line.
+    @State private var freesUpSpace = false
 
     init(tab: Binding<AppTab>, libraryFilter: Binding<LibraryFilter>, editing: Bool = false) {
         _tab = tab
@@ -199,10 +201,31 @@ struct HomeView: View {
         }
     }
 
+    /// Large, while anything only seeds: Free up space's line under the bar opens it, the rest Storage.
     @ViewBuilder private func storageTile(small: Bool) -> some View {
         if let disk = connection.library?.disk {
-            NavigationLink { StorageView() } label: { StorageTile(reading: DiskReading(disk), isLow: diskIsLow, small: small) }
-                .buttonStyle(.plain)
+            let reading = DiskReading(disk)
+            Group {
+                if !small, let seedingOnly = connection.seedingOnly, !seedingOnly.items.isEmpty {
+                    VStack(spacing: 0) {
+                        NavigationLink { StorageView() } label: { StorageTile(reading: reading, isLow: diskIsLow, framed: false) }
+                            .buttonStyle(.plain)
+                        Rectangle().fill(Palette.separator).frame(height: 1)
+                        FreeUpSpaceLine(list: seedingOnly, isLow: diskIsLow) { freesUpSpace = true }
+                    }
+                    .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
+                } else {
+                    NavigationLink { StorageView() } label: { StorageTile(reading: reading, isLow: diskIsLow, small: small) }
+                        .buttonStyle(.plain)
+                }
+            }
+            // On the tile, not its line: once all is removed the line goes, the sheet saying what came back stays.
+            // Closed, the disk's free space read again.
+            .sheet(isPresented: $freesUpSpace, onDismiss: { Task { await connection.loadLibrary() } }) {
+                FreeUpSpaceSheet()
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
+            }
         }
     }
 

@@ -6,10 +6,12 @@ typealias SeedingTorrent = Components.Schemas.SeedingTorrent
 extension Components.Schemas.SeedingTorrent: Identifiable {
     var id: String { hash }
 
-    /// "tracker.c411.org · ratio 0.53": where it seeds, and how far.
+    /// "tracker.c411.org · ratio 0.53 · seeded 41 days": where it seeds, how far, and for how long
+    /// (none from a Quai Home before seed times).
     func detail(locale: Locale = .current) -> String {
         let shown = "ratio " + ratio.formatted(.number.precision(.fractionLength(2)).locale(locale))
-        return [tracker, shown].compactMap(\.self).joined(separator: " · ")
+        let seeded = seedingSeconds.map { "seeded " + Format.seedTime($0) }
+        return [tracker, shown, seeded].compactMap(\.self).joined(separator: " · ")
     }
 }
 
@@ -23,11 +25,15 @@ extension Components.Schemas.SeedingOnlyTitle: Identifiable {
         }
     }
 
+    /// Its seed time (GLOSSARY): its newest torrent's, the one a tracker may still count on seeding
+    /// (a cross-seed added since); none from a Quai Home before seed times.
+    var seedTime: Double? { torrents.compactMap(\.seedingSeconds).min() }
+
     /// A series' title names its season or episode after a "·" ("Andor · Season 1"): a TV; a film otherwise.
     var symbol: String { title.contains(" · ") ? "tv" : "film" }
 
     /// How many torrents hold it, and why: "1 torrent", "2 torrents · Cleanuparr found it unlinked".
-    /// Where each seeds, and its ratio, unfolds in `SeedingTorrents`, one or several alike.
+    /// Where each seeds, its ratio and seed time unfold in `SeedingTorrents`, one or several alike.
     func detail() -> String {
         let count = "\(torrents.count) torrent\(torrents.count == 1 ? "" : "s")"
         return [count, whyText].compactMap(\.self).joined(separator: " · ")
@@ -46,8 +52,11 @@ extension [SeedingOnlyTitle] {
 extension Components.Schemas.SeedingOnly {
     /// "132 GB only seed, for 5 titles you no longer have"
     var summary: String {
-        "\(Format.bytes(sizeBytes)) only seed, for \(items.count) title\(items.count == 1 ? "" : "s") you no longer have"
+        "\(Format.bytes(sizeBytes)) only seed, for \(titlesText) you no longer have"
     }
+
+    /// "5 titles", "1 title"
+    var titlesText: String { "\(items.count) title\(items.count == 1 ? "" : "s")" }
 
     /// What may be missing, and why; none when everything answered.
     var note: String? {
@@ -122,7 +131,10 @@ struct FreeUpSpaceSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                SheetHeader(title: "Free up space", subtitle: "Titles no longer in Radarr or Sonarr: their torrents only seed.")
+                // Every minute: a sheet left open doesn't say "now" for a quarter of an hour.
+                TimelineView(.everyMinute) { context in
+                    SheetHeader(title: "Free up space", subtitle: list?.checkedText(now: context.date) ?? "Titles no longer in Radarr or Sonarr")
+                }
                 if let failure {
                     MessageTile(title: "Couldn't remove them", message: failure, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
                 }
@@ -137,14 +149,8 @@ struct FreeUpSpaceSheet: View {
                 if let error = connection.seedingOnlyError {
                     MessageTile(title: "Can't read the torrents", message: error, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
                 }
-                if let list, list.checkedAt != nil {
-                    // Every minute: a sheet left open doesn't say "now" for a quarter of an hour.
-                    TimelineView(.everyMinute) { context in
-                        Text("\(list.checkedText(now: context.date) ?? "") · pull to check again")
-                            .font(QuaiFont.caption)
-                            .foregroundStyle(Palette.tertiaryText)
-                            .padding(.horizontal, 4)
-                    }
+                if let list, !list.items.isEmpty {
+                    FreeUpSpaceSummary(list: list)
                 }
                 if let note = list?.note {
                     Text(note)
@@ -161,7 +167,7 @@ struct FreeUpSpaceSheet: View {
                             color: Palette.ok
                         )
                     } else if !list.items.isEmpty {
-                        GroupedSection(footer: "Their trackers' ratio and bonus points stop growing once they go.") {
+                        GroupedSection {
                             ForEach(items) { item in
                                 SeedingOnlyRow(item: item, picked: picked.contains(item.id)) { toggle(item) }
                                     .disabled(removing)
@@ -209,7 +215,7 @@ struct FreeUpSpaceSheet: View {
             Button("Remove", role: .destructive) { remove() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("They leave qBittorrent with their files: \(Format.bytes(chosenBytes)) back.\n\n\(chosen.goingNames())")
+            Text("They leave qBittorrent with their files: \(Format.bytes(chosenBytes)) back. Their trackers' ratio and bonus points stop growing.\n\n\(chosen.goingNames())")
         }
     }
 
@@ -234,7 +240,7 @@ struct FreeUpSpaceSheet: View {
 }
 
 /// A title Free up space can remove: its tick picks it. A tap on the rest unfolds it, as an activity
-/// does, to show each torrent (one, or with its cross-seeds): where it seeds, and its ratio.
+/// does, to show each torrent (one, or with its cross-seeds): where it seeds, its ratio and seed time.
 struct SeedingOnlyRow: View {
     let item: SeedingOnlyTitle
     let picked: Bool
@@ -303,10 +309,18 @@ struct SeedingOnlyRow: View {
                         .rotationEffect(.degrees(unfolded ? 180 : 0))
                         .accessibilityHidden(true)
                 }
-                Text(item.detail())
-                    .font(QuaiFont.caption)
-                    .foregroundStyle(Palette.secondaryText)
-                    .lineLimit(2)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(item.detail())
+                        .font(QuaiFont.caption)
+                        .foregroundStyle(Palette.secondaryText)
+                        .lineLimit(2)
+                    if let seedTime = item.seedTime {
+                        Spacer(minLength: 8)
+                        SeedTimeLabel(seconds: seedTime)
+                            // Under the size: past the chevron's width and gap.
+                            .padding(.trailing, 19)
+                    }
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -329,8 +343,112 @@ struct SeedingPoster: View {
     }
 }
 
+/// A title's seed time under its size, short: "41 d", with a clock.
+struct SeedTimeLabel: View {
+    let seconds: Double
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "clock")
+                .font(.system(size: 11, weight: .semibold))
+            Text(Format.seedTime(seconds, short: true))
+                .monospacedDigit()
+        }
+        .font(QuaiFont.caption)
+        .foregroundStyle(Palette.tertiaryText)
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("seeded \(Format.seedTime(seconds))")
+    }
+}
+
+/// Free up space's top, on Storage's tint: what comes back, in large, what the list is, and what its
+/// clock and a removal mean.
+struct FreeUpSpaceSummary: View {
+    let list: Components.Schemas.SeedingOnly
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(Format.bytes(list.sizeBytes))
+                        .font(.system(size: 24, weight: .bold))
+                        .monospacedDigit()
+                        .tracking(-0.3)
+                        .foregroundStyle(Palette.storage)
+                    Text("to win back · \(list.titlesText)")
+                        .font(QuaiFont.subheadline)
+                        .foregroundStyle(Palette.primaryText)
+                }
+                Text("Gone from Radarr and Sonarr, kept only to seed.")
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.secondaryText)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                hint("clock", "Seed time: each title's newest torrent.")
+                hint("chart.line.uptrend.xyaxis", "Removed, their ratio and bonus points stop.")
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.storage.opacity(0.12), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Palette.storage.opacity(0.2), lineWidth: 1))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func hint(_ systemImage: String, _ text: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: systemImage)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Palette.storage)
+                .frame(width: 16)
+            Text(text)
+                .font(QuaiFont.caption)
+                .foregroundStyle(Palette.primaryText.opacity(0.8))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// The large Storage tile's line while anything only seeds: what comes back, opening Free up space.
+/// Orange with the tile while the disk is low.
+struct FreeUpSpaceLine: View {
+    let list: Components.Schemas.SeedingOnly
+    var isLow = false
+    let open: () -> Void
+
+    private var color: Color { isLow ? Palette.toFix : Palette.storage }
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.up.circle")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(color)
+                Text("\(Text(Format.bytes(list.sizeBytes)).fontWeight(.semibold).foregroundStyle(color)) to win back · \(list.titlesText)")
+                    .font(QuaiFont.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.primaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 8)
+                Text("Free up space")
+                    .font(QuaiFont.caption.weight(.semibold))
+                    .foregroundStyle(color)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens Free up space")
+    }
+}
+
 /// A title's torrents unfolded, in an activity's details box: each one's name, whole, over where it
-/// seeds and its ratio.
+/// seeds, its ratio and its seed time.
 struct SeedingTorrents: View {
     let torrents: [SeedingTorrent]
 
