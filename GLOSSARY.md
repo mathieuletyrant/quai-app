@@ -319,9 +319,15 @@ _Avoid_: orphan, unlinked (that's Cleanuparr's word for its own check), dead tor
 
 **Free up space**. The sheet that lists what is *seeding only*, largest first, to remove some in one
 go: their torrents leave qBittorrent with their files. Opened from Storage (a row there while anything
-only seeds, whatever the free space) and from a Disk low alert. Quai Home works it out every 15 minutes (its
+only seeds, whatever the free space), from the Home's large Storage tile (a line under its bar, the same while) and from a Disk low alert. Quai Home works it out every 15 minutes (its
 *check*, whose time the sheet shows), so it shows at once; a pull, and a removal, work it out again. A tool, not a fix: nothing notifies.
 _Avoid_: make room, cleanup (Cleanuparr's), reclaim
+
+**Seed time** (`seedingSeconds`). How long a torrent has seeded, as qBittorrent counts it
+(`seeding_time`): its pauses left out, not since it finished. *Free up space* shows each torrent's
+and, under a title's size, the shortest of its torrents': the one a tracker may still count on
+(often a cross-seed added since), not the original's.
+_Avoid_: seeding time, age, uptime
 
 **Request** (`MediaRequest`). A Seerr request for a title. The Requests flow and screen follow the
 ones *pending*: waiting for an approval. One Seerr approved on its own never waits and isn't shown.
