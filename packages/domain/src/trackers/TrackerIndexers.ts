@@ -2,7 +2,7 @@ import type { HomeOffline, TrackerId } from "@quai/api"
 import { Clock, Effect, Option, Schema } from "effect"
 import { type HomeDocuments, toOffline } from "../home/HomeLink.ts"
 import type { HomeReads } from "../home/HomeReads.ts"
-import { type ArrIndexer, indexerReads } from "../integrations/indexerAlert.ts"
+import { type ProwlarrIndexer, prowlarrIndexersRead } from "../integrations/indexerAlert.ts"
 import { trackerOfDefinition } from "./All.ts"
 
 // What Quai disabled, kept at home: `trackers/disabled/<tracker>` ({ at }). Only a tracker Quai
@@ -30,12 +30,12 @@ export const disabledByQuai = (documents: HomeDocuments["Service"]) =>
 /** Prowlarr's indexers, None when Quai Home doesn't reach Prowlarr or it didn't answer. */
 export const prowlarrIndexers = (reads: HomeReads["Service"]) =>
   Effect.map(
-    reads.all({ prowlarr: indexerReads.prowlarr }),
+    reads.all({ prowlarr: prowlarrIndexersRead }),
     ({ values }) => values.prowlarr
   )
 
 /** The tracker's indexer in Prowlarr: the first one its adapter recognizes. */
-export const indexerOf = (tracker: TrackerId, indexers: ReadonlyArray<ArrIndexer>): ArrIndexer | undefined =>
+export const indexerOf = (tracker: TrackerId, indexers: ReadonlyArray<ProwlarrIndexer>): ProwlarrIndexer | undefined =>
   indexers.find((indexer) =>
     indexer.definitionName != null && trackerOfDefinition(indexer.definitionName)?.id === tracker
   )

@@ -4,16 +4,15 @@ import { type AlertState, alertState, type Raised } from "../alerts/Alerts.ts"
 import type { CallRequest, Watch } from "../home/HomeLink.ts"
 import type { Read } from "../home/HomeReads.ts"
 import {
-  type ArrIndexer,
   indexerAlerts,
   type IndexerFailure,
   indexerFailures,
   type IndexerReadings,
-  indexerReads,
   type IndexerStatus,
-  indexerStatusReads,
   isIndexerWhat,
-  isProwlarrIndexer,
+  type ProwlarrIndexer,
+  prowlarrIndexersRead,
+  prowlarrIndexerStatusRead,
   type Readout
 } from "./indexerAlert.ts"
 import { type Integration, readJson, readSnapshot, type Snapshot, type WatchContext, watchOf } from "./Integration.ts"
@@ -132,18 +131,6 @@ const levelOf = (check: HealthCheck): Level => check.type.toLowerCase() === "err
 const highest = (checks: ReadonlyArray<HealthCheck>): Level =>
   checks.some((check) => levelOf(check) === "error") ? "error" : "warning"
 
-/** Each failing indexer's level: the highest of the indexer checks of the *arrs where it fails. */
-const indexerLevels = (
-  failures: ReadonlyArray<IndexerFailure>,
-  checks: ReadonlyMap<ArrService, ReadonlyArray<HealthCheck>>
-): ReadonlyMap<string, Level> => {
-  const reporting = new Map<string, Array<HealthCheck>>()
-  for (const failure of failures) {
-    reporting.set(failure.what, [...(reporting.get(failure.what) ?? []), ...(checks.get(failure.service) ?? [])])
-  }
-  return new Map([...reporting].map(([what, reported]) => [what, highest(reported)]))
-}
-
 /**
  * One check as its *arr's condition, with its level: an alert for the iPhones whose level it
  * reaches. A check is told apart by its `source` (`IndexerStatusCheck`), else by its message.
@@ -168,9 +155,10 @@ export const arrHealthState = (service: ArrService, checks: ReadonlyArray<Health
     checks.filter((check) => reaches(check, "warning")).map((check) => raisedOf(service, check))
   )
 
-/** What Quai read last of each *arr: its health, and its indexers with their statuses. */
-export interface ArrReadings extends IndexerReadings {
+/** What Quai read last: each *arr's health, and Prowlarr's indexers with their statuses. */
+export interface ArrReadings {
   readonly health: ReadonlyMap<ArrService, ReadonlyArray<HealthCheck>>
+  readonly prowlarr: IndexerReadings
 }
 
 /** Each check of one *arr from warnings up, the indexer checks told apart from the rest. */
@@ -179,33 +167,49 @@ const checksFromWarnings = (checks: ReadonlyArray<HealthCheck>) => {
   return { indexer: reached.filter(isIndexerCheck), other: reached.filter((check) => !isIndexerCheck(check)) }
 }
 
-/** The scope of the indexer alerts: none of the *arrs', each is about the one it names (`source`). */
+/** The scope of the indexer alerts: none of the *arrs', each is about one of Prowlarr's indexers. */
 export const indexersScope = "indexers"
 
 /**
- * What one *arr's indexer checks become: its own alerts still (lists it doesn't answer), the
- * indexers they're about, or `Unknown` (lists not read yet).
+ * What Prowlarr's indexer checks become: the indexers they're about, its own alert still (lists it
+ * doesn't answer), or `Unknown` (lists not read yet).
  */
-const splitIndexerChecks = (
-  service: ArrService,
-  checks: ReadonlyArray<HealthCheck>,
-  readings: ArrReadings,
-  context: { readonly now: number; readonly withProwlarr: boolean }
-) => {
+const splitIndexerChecks = (checks: ReadonlyArray<HealthCheck>, readings: IndexerReadings, now: number) => {
   if (checks.length === 0) return { _tag: "Read" as const, failures: [] }
-  const failures = indexerFailures(service, readings, context)
+  const failures = indexerFailures(readings, now)
   // Lists it doesn't answer: its alert says what it says, as before indexer alerts.
   if (failures._tag === "Unreadable") return { _tag: "Kept" as const }
   // The health a step ahead of the statuses (an indexer just recovered) shows as no failure: nothing until they agree.
   return failures
 }
 
+/** Prowlarr's health and indexer alerts; none while its lists aren't read, so they stay as they are. */
+const prowlarrStates = (
+  checks: ReturnType<typeof checksFromWarnings>,
+  readings: IndexerReadings,
+  now: number
+): ReadonlyArray<AlertState> => {
+  const split = splitIndexerChecks(checks.indexer, readings, now)
+  // Not known yet whether its indexer checks are its own alert or indexer alerts: a kept one doesn't end and start again.
+  if (split._tag === "Unknown") return []
+  const failures: ReadonlyArray<IndexerFailure> = split._tag === "Read" ? split.failures : []
+  const kept = split._tag === "Kept" ? checks.indexer : []
+  // An indexer alert's level: the highest of Prowlarr's indexer checks.
+  const level = highest(checks.indexer)
+  return [
+    alertState("arrHealth", "prowlarr", [...checks.other, ...kept].map((check) => raisedOf("prowlarr", check))),
+    alertState(
+      "arrHealth",
+      indexersScope,
+      indexerAlerts(failures).map((raised): Raised => ({ ...raised, measure: { _tag: "Level", level } }))
+    )
+  ]
+}
+
 /**
- * The *arr health alerts of every *arr read. With two of them reached or more, an indexer failing
- * is one indexer alert, whichever of Prowlarr, Radarr and Sonarr report it, instead of an alert in
- * each. The indexer alerts are worked out only once every *arr reached has been read, its lists too:
- * while one isn't answering (its *service down* alert says it), or Quai Home has just started, they
- * stay as they are rather than end and start again.
+ * The *arr health alerts of every *arr read. Each check of Radarr and Sonarr is their own alert. An
+ * indexer Prowlarr leaves out is an indexer alert, which tells which one: worked out once Prowlarr's
+ * health and lists are read, they stay as they are until then (Quai Home just started).
  */
 export const arrHealthStates = (
   readings: ArrReadings,
@@ -213,39 +217,15 @@ export const arrHealthStates = (
     readonly services: ReadonlyArray<string>
     readonly now: number
   }
-): ReadonlyArray<AlertState> => {
-  const reached = arrServices.filter((service) => context.services.includes(service))
-  const grouping = reached.length >= 2
-  const withProwlarr = reached.includes("prowlarr")
-  const read = reached.filter((service) => readings.health.has(service))
-  let complete = read.length === reached.length
-  const failures: Array<IndexerFailure> = []
-  // Each *arr's indexer checks: an indexer alert's level is the highest of those where it fails.
-  const indexerChecks = new Map<ArrService, ReadonlyArray<HealthCheck>>()
-  const states = read.flatMap((service) => {
-    const checks = checksFromWarnings(readings.health.get(service) ?? [])
-    indexerChecks.set(service, checks.indexer)
-    const split = grouping
-      ? splitIndexerChecks(service, checks.indexer, readings, { now: context.now, withProwlarr })
-      : { _tag: "Kept" as const }
-    // Its lists not read yet: whether its indexer checks are its own alert or an indexer alert isn't
-    // known, so its alerts stay as they are (one kept from before the restart doesn't end and start again).
-    if (split._tag === "Unknown") {
-      complete = false
-      return []
+): ReadonlyArray<AlertState> =>
+  arrServices.filter((service) => context.services.includes(service) && readings.health.has(service)).flatMap(
+    (service) => {
+      const checks = readings.health.get(service) ?? []
+      return service === "prowlarr"
+        ? prowlarrStates(checksFromWarnings(checks), readings.prowlarr, context.now)
+        : [arrHealthState(service, checks)]
     }
-    if (split._tag === "Read") failures.push(...split.failures)
-    const kept = split._tag === "Kept" ? checks.indexer : []
-    return [alertState("arrHealth", service, [...checks.other, ...kept].map((check) => raisedOf(service, check)))]
-  })
-  if (!grouping || !complete) return states
-  const levels = indexerLevels(failures, indexerChecks)
-  const indexers = indexerAlerts(failures).map((raised): Raised => ({
-    ...raised,
-    measure: { _tag: "Level", level: levels.get(raised.what) ?? "warning" }
-  }))
-  return [...states, alertState("arrHealth", indexersScope, indexers)]
-}
+  )
 
 export const isArr = (service: string): service is ArrService =>
   (arrServices as ReadonlyArray<string>).includes(service)
@@ -262,8 +242,8 @@ const indexerTests = (arrs: ReadonlyArray<ArrService>, services: ReadonlyArray<s
 
 /**
  * *Test again* on an alert, in its scope: the calls, in order. On an indexer alert, each *arr
- * reached tests its indexers (Prowlarr first, for one of its own): Radarr and Sonarr don't retry
- * one they left out for hours on their own.
+ * reached tests its indexers, Prowlarr first: Radarr and Sonarr don't retry one they left out for
+ * hours on their own.
  */
 export const testAgainCalls = (
   scope: string,
@@ -271,15 +251,14 @@ export const testAgainCalls = (
   services: ReadonlyArray<string>
 ): ReadonlyArray<CallRequest> => {
   if (scope === indexersScope) {
-    if (!isIndexerWhat(what)) return []
-    return indexerTests(isProwlarrIndexer(what) ? testedFirst : ["radarr", "sonarr"], services)
+    return isIndexerWhat(what) ? indexerTests(testedFirst, services) : []
   }
   const call = isArr(scope) ? testAgainCall(scope, what) : undefined
   return call === undefined ? [] : [call]
 }
 
-export const arrIndexerStatusWatchId = (service: ArrService) => `arr-indexer-status:${service}`
-export const arrIndexersWatchId = (service: ArrService) => `arr-indexers:${service}`
+export const prowlarrIndexerStatusWatchId = "arr-indexer-status:prowlarr"
+export const prowlarrIndexersWatchId = "arr-indexers:prowlarr"
 
 /** A list's snapshot: its value, `unreadable` for a 404 or a shape Quai can't read, undefined for a passing failure. */
 const readout = <A>(read: Read<A>, snapshot: Snapshot): Effect.Effect<Readout<A> | undefined> =>
@@ -288,15 +267,14 @@ const readout = <A>(read: Read<A>, snapshot: Snapshot): Effect.Effect<Readout<A>
     return snapshot.status === 200 || snapshot.status === 404 ? "unreadable" : undefined
   })
 
-/** The watches of the *arrs Quai Home reaches: their health, and with two or more their indexers. */
+/** The watches of the *arrs Quai Home reaches: their health, and Prowlarr's indexers with their statuses. */
 const watchesOf = (context: WatchContext): ReadonlyArray<Watch> => {
   const reached = arrServices.filter((service) => context.services.includes(service))
-  // One *arr alone has no other to share an indexer with: its health says it all.
-  const indexers = reached.length >= 2
-    ? reached.flatMap((service) => [
-      watchOf(arrIndexerStatusWatchId(service), indexerStatusReads[service], arrHealthEverySeconds),
-      watchOf(arrIndexersWatchId(service), indexerReads[service], arrHealthEverySeconds)
-    ])
+  const indexers = reached.includes("prowlarr")
+    ? [
+      watchOf(prowlarrIndexerStatusWatchId, prowlarrIndexerStatusRead, arrHealthEverySeconds),
+      watchOf(prowlarrIndexersWatchId, prowlarrIndexersRead, arrHealthEverySeconds)
+    ]
     : []
   return [
     ...reached.map((service) => watchOf(arrHealthWatchId(service), healthReads[service], arrHealthEverySeconds)),
@@ -306,14 +284,16 @@ const watchesOf = (context: WatchContext): ReadonlyArray<Watch> => {
 
 /**
  * What Radarr, Sonarr and Prowlarr report on their System > Status page, every 5 minutes while the
- * alert is on, with their indexers and statuses to tell which indexer a check is about. Each answer
- * is kept: a reading of one *arr completes the others'.
+ * alert is on, with Prowlarr's indexers and statuses to tell which indexer its check is about. Each
+ * answer is kept: a reading of one list completes the others'.
  */
 export const arrHealth = Effect.sync(() => {
   const health = new Map<ArrService, ReadonlyArray<HealthCheck>>()
-  const statuses = new Map<ArrService, Readout<ReadonlyArray<IndexerStatus>>>()
-  const indexers = new Map<ArrService, Readout<ReadonlyArray<ArrIndexer>>>()
-  const readings: ArrReadings = { health, statuses, indexers }
+  const prowlarr: {
+    statuses?: Readout<ReadonlyArray<IndexerStatus>> | undefined
+    indexers?: Readout<ReadonlyArray<ProwlarrIndexer>> | undefined
+  } = {}
+  const readings: ArrReadings = { health, prowlarr }
 
   /** Keeps what the snapshot says; false when it isn't one of these watches. */
   const remember = (snapshot: Snapshot) =>
@@ -328,12 +308,12 @@ export const arrHealth = Effect.sync(() => {
         else health.delete(service)
         return true
       }
-      if (id === arrIndexerStatusWatchId(service)) {
-        keep(statuses, service, yield* readout(indexerStatusReads[service], snapshot))
+      if (id === prowlarrIndexerStatusWatchId) {
+        prowlarr.statuses = (yield* readout(prowlarrIndexerStatusRead, snapshot)) ?? prowlarr.statuses
         return true
       }
-      if (id === arrIndexersWatchId(service)) {
-        keep(indexers, service, yield* readout(indexerReads[service], snapshot))
+      if (id === prowlarrIndexersWatchId) {
+        prowlarr.indexers = (yield* readout(prowlarrIndexersRead, snapshot)) ?? prowlarr.indexers
         return true
       }
       return false
@@ -361,7 +341,3 @@ export const arrHealth = Effect.sync(() => {
   }
   return integration
 })
-
-const keep = <A>(map: Map<ArrService, A>, service: ArrService, value: A | undefined) => {
-  if (value !== undefined) map.set(service, value)
-}

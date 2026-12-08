@@ -1,5 +1,5 @@
 import { defaultRatioThreshold, type Fix, type FixSettings, ratioBackMargin, type TrackerId } from "@quai/api"
-import type { ArrIndexer } from "../integrations/indexerAlert.ts"
+import type { ProwlarrIndexer } from "../integrations/indexerAlert.ts"
 import type { TrackerStatus } from "../trackers/RatioReadings.ts"
 import { shownRatio, type TrackerAdapter } from "../trackers/TrackerAdapter.ts"
 import { indexerOf } from "../trackers/TrackerIndexers.ts"
@@ -12,7 +12,7 @@ export interface RatioInput {
   readonly followed: ReadonlyArray<TrackerAdapter>
   readonly statuses: ReadonlyMap<TrackerId, TrackerStatus>
   /** Prowlarr's indexers. */
-  readonly indexers: ReadonlyArray<ArrIndexer>
+  readonly indexers: ReadonlyArray<ProwlarrIndexer>
   readonly thresholds: FixSettings["ratioThresholds"]
   /** The trackers Quai disabled, and when (epoch milliseconds). */
   readonly disabled: ReadonlyMap<TrackerId, number>

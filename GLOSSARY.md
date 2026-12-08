@@ -393,11 +393,10 @@ A client that doesn't answer is *service down*, not this: the alert then ends wi
 _Avoid_: firewalled alone (that is what qBittorrent says), unreachable, port closed
 
 **Indexer alert** (`indexerAlerts`, `packages/domain/src/integrations/indexerAlert.ts`). An *arr health
-alert about one indexer failing, whichever of Prowlarr, Radarr and Sonarr leave it out: one alert
-(`arrHealth:indexers:<what>`) instead of one per *arr. The same indexer across them is the Prowlarr
-indexer it is (synced ones have a `baseUrl` ending with its id), else the same `baseUrl`, else the
-same kind and name (`implementation`, `name`) for one without a `baseUrl`. It
-lasts while one of them still leaves it out.
+alert about one indexer Prowlarr leaves out after failures (`arrHealth:indexers:prowlarr-<id>`),
+named as Prowlarr names it: Prowlarr's own indexer checks become one alert per indexer. Only
+Prowlarr says which one (its `/indexerstatus`); Radarr 7 and Sonarr 4 don't, so their indexer
+checks stay their own alerts, as they word them. It lasts while Prowlarr leaves it out.
 
 **Test again** (`testAgain`, `AlertAction`). An alert's button, on an *arr health alert about
 providers failing (indexers, indexer proxies, download clients): the *arr tests every provider of
