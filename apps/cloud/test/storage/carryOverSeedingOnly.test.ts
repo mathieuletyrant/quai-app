@@ -14,25 +14,43 @@ describe("Free up space, worked out", () => {
     const first = carryOverSeedingOnly(
       { list: listed, reached: true },
       { list: unsure("radarr"), reached: true },
-      600_000
+      { startedAt: 600_000, why: "check" }
     )
     expect(first.list).toEqual({
       ...listed,
       unavailable: ["radarr"],
       unavailableSince: [{ service: "radarr", since: 600 }]
     })
-    const second = carryOverSeedingOnly(first, { list: unsure("radarr"), reached: true }, 1_500_000)
+    const second = carryOverSeedingOnly(first, { list: unsure("radarr"), reached: true }, {
+      startedAt: 1_500_000,
+      why: "check"
+    })
     expect(second.list.unavailableSince).toEqual([{ service: "radarr", since: 600 }])
     // Answering again: what it lists now, nothing kept.
-    expect(carryOverSeedingOnly(second, { list: listed, reached: true }, 2_400_000)).toEqual({
-      list: listed,
-      reached: true
-    })
+    expect(carryOverSeedingOnly(second, { list: listed, reached: true }, { startedAt: 2_400_000, why: "check" }))
+      .toEqual({
+        list: listed,
+        reached: true
+      })
+  })
+
+  it("after a removal: no title kept, the one removed may be among them", () => {
+    const after = carryOverSeedingOnly(
+      { list: listed, reached: true },
+      { list: unsure("radarr"), reached: true },
+      { startedAt: 600_000, why: "change" }
+    )
+    expect(after.list).toEqual({ ...unsure("radarr"), unavailableSince: [{ service: "radarr", since: 600 }] })
   })
 
   it("qBittorrent no longer reached: nothing kept", () => {
     const none: SeedingOnly = { items: [], sizeBytes: 0, unavailable: [] }
-    expect(carryOverSeedingOnly({ list: listed, reached: true }, { list: none, reached: false }, 600_000))
+    expect(
+      carryOverSeedingOnly({ list: listed, reached: true }, { list: none, reached: false }, {
+        startedAt: 600_000,
+        why: "check"
+      })
+    )
       .toEqual({ list: none, reached: false })
   })
 })

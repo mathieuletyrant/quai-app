@@ -137,8 +137,9 @@ export const SeedingOnly = Schema.Struct({
   /** Every item's size: what comes back if all go. */
   sizeBytes: Schema.Finite,
   /**
-   * Services Quai Home reaches that didn't answer the last working out. qBittorrent, or Radarr's or
-   * Sonarr's queue missing, Quai can't be sure: the titles are those of the working out before.
+   * Services Quai Home reaches that didn't answer the last working out. Radarr's or Sonarr's queue
+   * missing, Quai can't be sure: the titles are those of the working out before (none right after a
+   * removal). Without qBittorrent, nothing is listed.
    */
   unavailable: Schema.Array(SeedingOnlyService),
   /** Since when (epoch seconds) each service of `unavailable` hasn't answered. Only when asked. */

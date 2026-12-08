@@ -258,6 +258,17 @@ describe("GET /api/storage/seeding-only", () => {
       expect(home.calls.filter((call) => call.service === "sonarr")).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("no Sonarr, posters asked: no series looked up, listed without its poster", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ services: ["radarr", "qbittorrent"], answer: recordedHome(routes) })
+      const list = yield* api.seedingOnly({ query: { with: "posters" } })
+      const severanceItem = list.items.find((item) => item.title === "Severance · Season 1")
+      expect([severanceItem?.posterUrl, home.calls.filter((call) => call.service === "sonarr")]).toEqual([
+        undefined,
+        []
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("qBittorrent not reached: nothing to list, nothing missing", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ services: ["radarr", "sonarr"], answer: recordedHome(routes) })
@@ -479,6 +490,28 @@ describe("POST /api/storage/seeding-only/remove", () => {
       yield* api.removeSeedingOnly({ payload: { ids: [[up, upFolder].sort()[0]!] } })
       const list = yield* api.seedingOnly({ query: { with: "posters" } })
       expect(list.items.map((item) => item.title)).toEqual(["Andor · Season 1", "About Time (2013)"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a removal, then a queue that didn't answer: what went isn't listed again from the check before", () =>
+    Effect.gen(function*() {
+      let deleted: ReadonlyArray<string> = []
+      const torrents = fixture("qbittorrent/torrents-seeding-only.json") as ReadonlyArray<{ readonly hash: string }>
+      const { api } = yield* phoneOn({
+        answer: recordedHome(routes, {
+          "qbittorrent GET /api/v2/torrents/info": () => ({
+            json: torrents.filter((torrent) => !deleted.includes(torrent.hash))
+          }),
+          "radarr GET /api/v3/queue": () => deleted.length > 0 ? { status: 500 } : { json: { records: [] } },
+          "qbittorrent POST /api/v2/torrents/delete": () => {
+            deleted = [up, upFolder]
+            return { status: 200, body: "" }
+          }
+        })
+      })
+      yield* (yield* FreeUpSpace).check
+      yield* api.removeSeedingOnly({ payload: { ids: [[up, upFolder].sort()[0]!] } })
+      const list = yield* api.seedingOnly({ query: { with: "posters", unavailable: "since" } })
+      expect([list.items, list.unavailable]).toEqual([[], ["radarr"]])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a cross-seed under another name goes with it: the .mkv and the folder holding it", () =>
