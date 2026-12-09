@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// A title of the library, opened from its poster: where it stands, its size, its story, and for
-/// a series, its other seasons to request through Seerr.
+/// A title of the library, opened from its poster: where it stands, its size, its story; a movie's
+/// file, a series' seasons with what each misses; Search now for what Radarr or Sonarr wants, and
+/// for a series, its other seasons to request through Seerr.
 struct TitleDetailView: View {
     let item: LibraryItem
     @Environment(Connection.self) private var connection
@@ -11,6 +12,13 @@ struct TitleDetailView: View {
     @State private var requesting = false
     @State private var notice: String?
     @State private var failure: String?
+    @State private var failureTitle = "Couldn't request it"
+    /// Read when the page opens: nil until then, or when it couldn't be.
+    @State private var detail: TitleDetail?
+    @State private var detailError: String?
+    /// The id (the title's, or a season's) whose Search now runs, and those that ran.
+    @State private var searching: String?
+    @State private var searched: Set<String> = []
 
     /// The series to request more seasons of, when Quai Home reaches Seerr.
     private var requestable: SearchResult? {
@@ -58,9 +66,15 @@ struct TitleDetailView: View {
                             .tracking(-0.3)
                             .foregroundStyle(Palette.primaryText)
                             .lineLimit(3)
-                        Text(item.caption)
+                        Text([item.caption, item.runtimeLabel].compactMap(\.self).joined(separator: " · "))
                             .font(.system(size: 14))
                             .foregroundStyle(Palette.secondaryText)
+                        if let genres = item.genres, !genres.isEmpty {
+                            Text(genres.prefix(3).joined(separator: ", "))
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(Palette.tertiaryText)
+                                .lineLimit(1)
+                        }
                         Text(statusLine.text)
                             .font(QuaiFont.eyebrow)
                             .foregroundStyle(statusLine.color)
@@ -72,6 +86,9 @@ struct TitleDetailView: View {
                 }
                 if let notice {
                     MessageTile(title: "Requested", message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
+                }
+                if detail?.searchable == true {
+                    searchNowButton
                 }
                 if let series = requestable {
                     if requesting {
@@ -94,6 +111,18 @@ struct TitleDetailView: View {
                         ListRow(title: "Added", value: Date(timeIntervalSince1970: addedAt).formatted(date: .abbreviated, time: .omitted))
                     }
                     ListRow(title: "In", value: item.serviceName)
+                }
+                if let file = detail?.file {
+                    MediaFileSection(file: file)
+                }
+                if let seasons = detail?.seasons, !seasons.isEmpty {
+                    SeasonsSection(seasons: seasons, next: detail?.next, searching: searching, searched: searched) { searchNow($0) }
+                }
+                if let detailError {
+                    Text(detailError)
+                        .font(QuaiFont.caption)
+                        .foregroundStyle(Palette.secondaryText)
+                        .padding(.horizontal, 4)
                 }
                 if let webUrls = item.webUrls, !webUrls.isEmpty {
                     GroupedSection {
@@ -125,7 +154,8 @@ struct TitleDetailView: View {
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
-        .alert("Couldn't request it", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+        .task(id: item.id) { await loadDetail() }
+        .alert(failureTitle, isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(failure ?? "")
@@ -143,9 +173,53 @@ struct TitleDetailView: View {
                     : "Waits for approval in Seerr."
                 await connection.loadLibrary()
             } catch {
+                failureTitle = "Couldn't request it"
                 failure = error.message(replacing: failure)
             }
             requesting = false
+        }
+    }
+
+    private func loadDetail() async {
+        do {
+            detail = try await connection.titleDetail(item)
+            detailError = nil
+        } catch where error.isCancellation {
+            return
+        } catch {
+            detailError = "Couldn't read its files: \(error.quaiMessage)"
+        }
+    }
+
+    /// The title's own Search now: the movie, or every season that misses episodes.
+    @ViewBuilder private var searchNowButton: some View {
+        if searched.contains(item.id) {
+            MessageTile(
+                title: "Searching",
+                message: "\(item.serviceName) is looking for it on the indexers, and grabs what it finds as it would on its own.",
+                systemImage: "magnifyingglass.circle.fill",
+                color: Palette.ok
+            )
+        } else if searching == item.id {
+            ProgressView().frame(maxWidth: .infinity)
+        } else {
+            Button("Search now") { searchNow(item.id) }
+                .buttonStyle(PillButtonStyle())
+                .accessibilityIdentifier("search-now")
+        }
+    }
+
+    private func searchNow(_ id: String) {
+        searching = id
+        Task {
+            do {
+                try await connection.searchNow(id)
+                searched.insert(id)
+            } catch {
+                failureTitle = "Couldn't search"
+                failure = error.message(replacing: failure)
+            }
+            searching = nil
         }
     }
 }

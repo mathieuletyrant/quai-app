@@ -404,23 +404,30 @@ struct StatusPill: View {
     }
 }
 
+/// What a card's pill says, its symbol and its color.
+struct Pill {
+    let text: String
+    var systemImage: String?
+    let color: Color
+}
+
 extension LibraryItem {
     /// What the card's pill says: a movie on disk, a series whole or how much of it, or why not.
-    var statusPill: (text: String, systemImage: String?, color: Color) {
+    var statusPill: Pill {
         switch status {
         case .available:
             if let episodes, episodes.total > 0, episodes.have < episodes.total {
-                return ("\(episodes.have) of \(episodes.total)", nil, Palette.ok)
+                return Pill(text: "\(episodes.have) of \(episodes.total)", color: Palette.ok)
             }
-            return ("Complete", "checkmark", Palette.ok)
+            return Pill(text: "Complete", systemImage: "checkmark", color: Palette.ok)
         case .downloading:
-            return (progress.map(Format.percent) ?? "Downloading", "arrow.down", Palette.downloads)
+            return Pill(text: progress.map(Format.percent) ?? "Downloading", systemImage: "arrow.down", color: Palette.downloads)
         case .wanted:
-            return ("Wanted", nil, Palette.wantedText)
+            return Pill(text: "Wanted", color: Palette.wantedText)
         case .notAvailable:
-            return ("Not out yet", nil, Palette.secondaryText)
+            return Pill(text: "Not out yet", color: Palette.secondaryText)
         case .notMonitored:
-            return ("Not monitored", nil, Palette.tertiaryText)
+            return Pill(text: "Not monitored", color: Palette.tertiaryText)
         }
     }
 }

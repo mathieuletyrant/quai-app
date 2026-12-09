@@ -91,4 +91,36 @@ struct LibraryQueryTests {
             "Complete", "8 of 10", "Complete", Format.percent(0.42), "Wanted", "Not out yet", "Not monitored",
         ])
     }
+
+    @Test func namesLanguagesAsPeopleReadThem() {
+        let english = Locale(identifier: "en_GB")
+        #expect(Languages.names(["fr", "en"], locale: english) == "French, English")
+        #expect(Languages.names(["fr"], locale: Locale(identifier: "fr_FR")) == "Français")
+        // A code no locale names stays a code.
+        #expect(Languages.names(["qqq"], locale: english) == "QQQ")
+        #expect(Languages.names([], locale: english) == nil)
+    }
+
+    @Test func aTitlePageSaysItsSeasonsAndEpisodes() throws {
+        let detail = try JSONDecoder().decode(TitleDetail.self, from: Data(#"""
+        {"id":"series:3","searchable":true,"next":{"season":2,"episode":3,"title":"Who Is Alive?","airsAt":1801382400},
+         "seasons":[
+          {"id":"series:3:s2","number":2,"monitored":true,"have":1,"total":3,"sizeBytes":1900000000,
+           "missing":[{"season":2,"episode":2,"title":"Goodbye, Mrs. Selvig","airsAt":1737705600}],
+           "qualities":["WEBRip-1080p"],"audioLanguages":["en"],"subtitleLanguages":["fr"]},
+          {"id":"series:3:s0","number":0,"monitored":false,"have":0,"total":1,"sizeBytes":0,
+           "missing":[],"qualities":[],"audioLanguages":[],"subtitleLanguages":[]},
+          {"id":"series:3:s4","number":4,"monitored":true,"have":0,"total":0,"sizeBytes":0,
+           "missing":[],"qualities":[],"audioLanguages":[],"subtitleLanguages":[]}
+         ]}
+        """#.utf8))
+        let seasons = try #require(detail.seasons)
+        #expect(seasons.map(\.name) == ["Season 2", "Specials", "Season 4"])
+        #expect(seasons.map(\.summary) == ["1 of 3 · \(Format.bytes(1_900_000_000))", "None of 1 on disk", "No episodes"])
+        let next = try #require(detail.next)
+        #expect(next.code == "S02E03")
+        #expect(next.name == "S02E03 · Who Is Alive?")
+        #expect(next.day(locale: Locale(identifier: "en_GB")) == "31 Jan 2027")
+        #expect(seasons[0].missing.map(\.name) == ["S02E02 · Goodbye, Mrs. Selvig"])
+    }
 }

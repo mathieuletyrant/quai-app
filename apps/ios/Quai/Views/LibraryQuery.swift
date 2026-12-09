@@ -111,3 +111,16 @@ enum LibraryIndex {
         items.first { $0.indexLetter == letter }?.id
     }
 }
+
+/// Languages as people read them: "French, English" for `["fr", "en"]`.
+enum Languages {
+    static func names(_ codes: [String], locale: Locale = .current) -> String? {
+        guard !codes.isEmpty else { return nil }
+        return codes.map { code in
+            guard let name = locale.localizedString(forLanguageCode: code), name.lowercased() != code else {
+                return code.uppercased()
+            }
+            return name.prefix(1).uppercased() + name.dropFirst()
+        }.joined(separator: ", ")
+    }
+}
