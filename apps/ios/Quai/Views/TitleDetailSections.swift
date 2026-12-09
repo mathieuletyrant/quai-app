@@ -1,0 +1,169 @@
+import SwiftUI
+
+typealias TitleDetail = Components.Schemas.TitleDetail
+typealias SeasonDetail = Components.Schemas.SeasonDetail
+typealias EpisodeRow = Components.Schemas.EpisodeRow
+
+/// A section of a title's page: its name in bold.
+struct DetailHeading: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.system(size: 20, weight: .bold))
+            .foregroundStyle(Palette.primaryText)
+            .accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
+            .padding(.top, 8)
+    }
+}
+
+extension EpisodeRow {
+    /// "S02E03"
+    var code: String { String(format: "S%02dE%02d", season, episode) }
+
+    /// "S02E03 · Who Is Alive?"
+    var name: String { [code, title].compactMap(\.self).joined(separator: " · ") }
+
+    /// "31 Jan 2027", when it has an air date.
+    func day(locale: Locale = .current) -> String? {
+        airsAt.map {
+            Date(timeIntervalSince1970: $0).formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(locale))
+        }
+    }
+}
+
+extension SeasonDetail {
+    /// "Season 2", or "Specials" for season 0.
+    var name: String { number == 0 ? "Specials" : "Season \(number)" }
+
+    /// "8 of 10 · 19 GB"; "None on disk" with nothing yet.
+    var summary: String {
+        guard have > 0 else { return total == 0 ? "No episodes" : "None of \(total) on disk" }
+        return "\(have) of \(total) · \(Format.bytes(sizeBytes))"
+    }
+}
+
+/// A movie's file: its quality, its video, its audio and its subtitles.
+struct MediaFileSection: View {
+    let file: Components.Schemas.MediaFile
+
+    var body: some View {
+        DetailHeading(title: "File")
+        GroupedSection(footer: "Read off the file by Radarr. Subtitles beside it (Bazarr's) aren't counted.") {
+            if let quality = file.quality { ListRow(title: "Quality", value: quality) }
+            if let codec = file.videoCodec { ListRow(title: "Video", value: codec) }
+            ListRow(title: "Audio", value: Languages.names(file.audioLanguages) ?? "Unknown")
+            ListRow(title: "Subtitles", value: Languages.names(file.subtitleLanguages) ?? "None inside")
+            ListRow(title: "Size", value: Format.bytes(file.sizeBytes))
+        }
+    }
+}
+
+/// A series' seasons, each unfolding on a tap into what it misses and what its files are.
+struct SeasonsSection: View {
+    let seasons: [SeasonDetail]
+    let next: EpisodeRow?
+    /// The season whose Search now runs, and whose has run.
+    let searching: String?
+    let searched: Set<String>
+    let search: (String) -> Void
+    @State private var open: Set<String> = []
+
+    var body: some View {
+        if let next {
+            DetailHeading(title: "Next episode")
+            GroupedSection {
+                ListRow(title: next.name, value: next.day() ?? "")
+            }
+        }
+        DetailHeading(title: "Seasons")
+        VStack(spacing: Metrics.tileSpacing) {
+            ForEach(seasons, id: \.id) { season in
+                seasonCard(season)
+            }
+        }
+    }
+
+    private func seasonCard(_ season: SeasonDetail) -> some View {
+        let isOpen = open.contains(season.id)
+        return VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(.smooth(duration: 0.25)) {
+                    if isOpen { open.remove(season.id) } else { open.insert(season.id) }
+                }
+            } label: {
+                ListRow(title: season.name, chevron: false) {
+                    HStack(spacing: 8) {
+                        if !season.missing.isEmpty {
+                            Badge(text: "\(season.missing.count) missing", fill: Palette.wantedFill, color: Palette.wantedText)
+                        }
+                        Text(season.summary)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Palette.tertiaryText)
+                            .rotationEffect(.degrees(isOpen ? 180 : 0))
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("season-\(season.number)")
+            if isOpen {
+                Rectangle().fill(Palette.separator).frame(height: 1)
+                VStack(alignment: .leading, spacing: 10) {
+                    if !season.monitored {
+                        Text("Sonarr doesn't monitor this season.")
+                            .font(QuaiFont.caption)
+                            .foregroundStyle(Palette.secondaryText)
+                    }
+                    ForEach(season.missing, id: \.code) { episode in
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(episode.name)
+                                .font(QuaiFont.subheadline)
+                                .foregroundStyle(Palette.primaryText)
+                                .lineLimit(2)
+                            Spacer(minLength: 8)
+                            if let day = episode.day() {
+                                Text(day).font(QuaiFont.caption).foregroundStyle(Palette.wantedText)
+                            }
+                        }
+                    }
+                    fileLine("Quality", season.qualities.joined(separator: ", "))
+                    fileLine("Audio", Languages.names(season.audioLanguages) ?? "")
+                    fileLine("Subtitles", Languages.names(season.subtitleLanguages) ?? "")
+                    if !season.missing.isEmpty, season.monitored {
+                        searchButton(season)
+                    }
+                }
+                .padding(14)
+            }
+        }
+        .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+    }
+
+    /// "Audio  French, English", only when the season's files say it.
+    @ViewBuilder private func fileLine(_ title: String, _ value: String) -> some View {
+        if !value.isEmpty {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
+                Spacer(minLength: 8)
+                Text(value).font(QuaiFont.caption).foregroundStyle(Palette.primaryText).multilineTextAlignment(.trailing)
+            }
+        }
+    }
+
+    @ViewBuilder private func searchButton(_ season: SeasonDetail) -> some View {
+        if searched.contains(season.id) {
+            Label("Sonarr is searching", systemImage: "checkmark.circle.fill")
+                .font(QuaiFont.eyebrow)
+                .foregroundStyle(Palette.ok)
+        } else if searching == season.id {
+            ProgressView().frame(maxWidth: .infinity)
+        } else {
+            Button("Search for \(season.missing.count == 1 ? "it" : "them") now") { search(season.id) }
+                .buttonStyle(PillButtonStyle(prominent: false))
+                .accessibilityIdentifier("search-season-\(season.number)")
+        }
+    }
+}

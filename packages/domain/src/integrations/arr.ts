@@ -1,4 +1,4 @@
-import type { JournalMetadatum, Release } from "@quai/api"
+import type { JournalMetadatum, MediaFile, Release } from "@quai/api"
 import { Schema } from "effect"
 import type { Read } from "../home/HomeReads.ts"
 
@@ -270,6 +270,105 @@ export const qualityName = (quality: unknown): string | undefined => {
   return typeof inner === "object" && inner !== null && "name" in inner && typeof inner.name === "string"
     ? inner.name
     : undefined
+}
+
+/** A title's length and genres, for its library row: only what Radarr or Sonarr know. */
+export const runtimeAndGenres = (
+  title: { readonly runtime?: number | undefined; readonly genres?: ReadonlyArray<string> | undefined }
+): { readonly runtimeMinutes?: number; readonly genres?: ReadonlyArray<string> } => {
+  const runtimeMinutes = title.runtime !== undefined && title.runtime > 0 ? Math.round(title.runtime) : undefined
+  const genres = title.genres?.filter((genre) => genre.trim() !== "") ?? []
+  return {
+    ...(runtimeMinutes === undefined ? {} : { runtimeMinutes }),
+    ...(genres.length === 0 ? {} : { genres })
+  }
+}
+
+// The *arrs read languages off the file with MediaInfo, as ISO 639-2 codes joined by "/"
+// ("eng/fre"), the bibliographic ones ("fre", "ger") as often as the terminology ones ("fra").
+const iso639_1: Readonly<Record<string, string>> = {
+  ara: "ar",
+  chi: "zh",
+  zho: "zh",
+  cze: "cs",
+  ces: "cs",
+  dan: "da",
+  dut: "nl",
+  nld: "nl",
+  eng: "en",
+  fin: "fi",
+  fre: "fr",
+  fra: "fr",
+  ger: "de",
+  deu: "de",
+  gre: "el",
+  ell: "el",
+  heb: "he",
+  hin: "hi",
+  hun: "hu",
+  ice: "is",
+  isl: "is",
+  ita: "it",
+  jpn: "ja",
+  kor: "ko",
+  nor: "no",
+  nob: "nb",
+  nno: "nn",
+  per: "fa",
+  fas: "fa",
+  pol: "pl",
+  por: "pt",
+  rum: "ro",
+  ron: "ro",
+  rus: "ru",
+  slo: "sk",
+  slk: "sk",
+  spa: "es",
+  swe: "sv",
+  tha: "th",
+  tur: "tr",
+  ukr: "uk",
+  vie: "vi"
+}
+
+/**
+ * A file's languages, in its order and once each: ISO 639-1 when the language has one ("fr"),
+ * else the code as the file gives it. "und" (undetermined) says nothing and is left out.
+ */
+export const fileLanguages = (text: string | undefined): ReadonlyArray<string> => {
+  const codes = (text ?? "").split("/").map((code) => code.trim().toLowerCase()).filter((code) =>
+    code !== "" && code !== "und"
+  )
+  return [...new Set(codes.map((code) => iso639_1[code] ?? code))]
+}
+
+/** A file of Radarr's `/api/v3/moviefile` or Sonarr's `/api/v3/episodefile`: only what a title's page shows. */
+export const ArrFile = Schema.Struct({
+  id: Schema.Number,
+  /** Sonarr's only. */
+  seasonNumber: Schema.optional(Schema.Number),
+  size: Schema.optional(Schema.Number),
+  quality: Schema.optional(Schema.Unknown),
+  mediaInfo: Schema.optional(Schema.NullOr(Schema.Struct({
+    audioLanguages: Schema.optional(Schema.String),
+    subtitles: Schema.optional(Schema.String),
+    videoCodec: Schema.optional(Schema.String)
+  })))
+})
+export type ArrFile = typeof ArrFile.Type
+export const ArrFiles = Schema.Array(ArrFile)
+
+/** A file as a title's page shows it. */
+export const mediaFile = (file: ArrFile): MediaFile => {
+  const quality = qualityName(file.quality)
+  const videoCodec = file.mediaInfo?.videoCodec?.trim()
+  return {
+    ...(quality === undefined ? {} : { quality }),
+    ...(videoCodec === undefined || videoCodec === "" ? {} : { videoCodec }),
+    audioLanguages: fileLanguages(file.mediaInfo?.audioLanguages),
+    subtitleLanguages: fileLanguages(file.mediaInfo?.subtitles),
+    sizeBytes: file.size ?? 0
+  }
 }
 
 /** The parts of a row `ManualImport` takes back as they were read: inventing a quality imports a file as what it isn't. */

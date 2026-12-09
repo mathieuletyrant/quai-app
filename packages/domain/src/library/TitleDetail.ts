@@ -1,0 +1,149 @@
+import type { EpisodeRow, SeasonDetail, TitleDetail } from "@quai/api"
+import { type ArrFile, epochSeconds, mediaFile } from "../integrations/arr.ts"
+import type { RadarrMovie } from "../integrations/radarr.ts"
+import type { SonarrEpisode, SonarrSeries } from "../integrations/sonarr.ts"
+import * as LibraryId from "./LibraryId.ts"
+
+/**
+ * What a title's page shows beyond its library row, worked out from Radarr's or Sonarr's answers:
+ * a movie's file, a series' seasons with what each misses, and whether Search now has something to
+ * look for. Search now never looks for a file already on disk: upgrades are Radarr's and Sonarr's
+ * own decision, with their profiles.
+ */
+
+/** Monitored, out (Radarr's `isAvailable`) and without its file: what Radarr's Wanted lists. */
+export const movieSearchable = (movie: RadarrMovie) =>
+  movie.hasFile !== true && movie.monitored !== false && movie.isAvailable !== false
+
+export const movieDetail = (movie: RadarrMovie, files: ReadonlyArray<ArrFile>): TitleDetail => {
+  const file = movie.hasFile === true ? files[0] : undefined
+  return {
+    id: LibraryId.movie(movie.id),
+    ...(file === undefined ? {} : { file: mediaFile(file) }),
+    searchable: movieSearchable(movie)
+  }
+}
+
+const airsAt = (episode: SonarrEpisode) => epochSeconds(episode.airDateUtc)
+
+const row = (episode: SonarrEpisode): EpisodeRow => {
+  const at = airsAt(episode)
+  return {
+    season: episode.seasonNumber,
+    episode: episode.episodeNumber,
+    ...(episode.title === undefined || episode.title === "" ? {} : { title: episode.title }),
+    ...(at === undefined ? {} : { airsAt: at })
+  }
+}
+
+/**
+ * Monitored, aired by `nowSeconds` and without its file: what Sonarr's Wanted → Missing lists, and
+ * the only episodes Search now looks for. An episode with no air date hasn't aired.
+ */
+export const missingEpisodes = (
+  episodes: ReadonlyArray<SonarrEpisode>,
+  nowSeconds: number
+): ReadonlyArray<SonarrEpisode> =>
+  episodes.filter((episode) => {
+    const at = airsAt(episode)
+    return episode.hasFile !== true && episode.monitored !== false && at !== undefined && at <= nowSeconds
+  }).sort((left, right) => left.seasonNumber - right.seasonNumber || left.episodeNumber - right.episodeNumber)
+
+/** The first episode to air after `nowSeconds`, monitored or not. */
+const nextEpisode = (episodes: ReadonlyArray<SonarrEpisode>, nowSeconds: number) =>
+  episodes
+    .filter((episode) => (airsAt(episode) ?? 0) > nowSeconds)
+    .sort((left, right) => airsAt(left)! - airsAt(right)!)[0]
+
+/** Each name by how many files have it, the most common first. */
+const byCount = (names: ReadonlyArray<string>) => {
+  const counts = new Map<string, number>()
+  for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1)
+  return [...counts.entries()].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0])).map((
+    [name]
+  ) => name)
+}
+
+/** The languages every list has, in the first one's order: a season "in French" has French in every episode. */
+const inEvery = (lists: ReadonlyArray<ReadonlyArray<string>>) =>
+  lists.length === 0 ? [] : lists[0]!.filter((language) => lists.every((list) => list.includes(language)))
+
+/** One season's episodes and files, with what Sonarr says of it. */
+interface SeasonInput {
+  readonly seriesId: number
+  readonly number: number
+  readonly monitored: boolean
+  readonly episodes: ReadonlyArray<SonarrEpisode>
+  readonly files: ReadonlyArray<ArrFile>
+}
+
+const season = (
+  { episodes, files, monitored, number, seriesId }: SeasonInput,
+  nowSeconds: number
+): SeasonDetail => {
+  const media = files.map(mediaFile)
+  return {
+    id: LibraryId.season(seriesId, number),
+    number,
+    monitored,
+    have: episodes.filter((episode) => episode.hasFile === true).length,
+    total: episodes.length,
+    sizeBytes: media.reduce((total, file) => total + file.sizeBytes, 0),
+    missing: missingEpisodes(episodes, nowSeconds).map(row),
+    qualities: byCount(media.flatMap((file) => file.quality === undefined ? [] : [file.quality])),
+    audioLanguages: inEvery(media.map((file) => file.audioLanguages)),
+    subtitleLanguages: inEvery(media.map((file) => file.subtitleLanguages))
+  }
+}
+
+/** The specials (season 0) after the others, as people look for them. */
+const specialsLast = (left: number, right: number) => (left === 0 ? 1 : 0) - (right === 0 ? 1 : 0) || left - right
+
+/**
+ * A series' seasons: those Sonarr lists, and any its episodes name that it doesn't. A series Sonarr
+ * doesn't monitor has nothing to search, whatever its episodes say.
+ */
+export const seriesDetail = (
+  series: SonarrSeries,
+  episodes: ReadonlyArray<SonarrEpisode>,
+  files: ReadonlyArray<ArrFile>,
+  nowSeconds: number
+): TitleDetail => {
+  const monitoredSeasons = new Map(
+    (series.seasons ?? []).map((known) => [known.seasonNumber, known.monitored !== false])
+  )
+  const numbers = [...new Set([...monitoredSeasons.keys(), ...episodes.map((episode) => episode.seasonNumber)])]
+    .sort(specialsLast)
+  const seasons = numbers.map((number) =>
+    season({
+      seriesId: series.id,
+      number,
+      monitored: monitoredSeasons.get(number) ?? false,
+      episodes: episodes.filter((episode) => episode.seasonNumber === number),
+      files: files.filter((file) => file.seasonNumber === number)
+    }, nowSeconds)
+  )
+  const next = nextEpisode(episodes, nowSeconds)
+  return {
+    id: LibraryId.series(series.id),
+    seasons,
+    ...(next === undefined ? {} : { next: row(next) }),
+    searchable: series.monitored !== false && seasons.some((known) => known.missing.length > 0)
+  }
+}
+
+/**
+ * The episodes Search now looks for: the series' missing ones, or one season's. None when Sonarr
+ * doesn't monitor the series.
+ */
+export const episodesToSearch = (
+  series: SonarrSeries,
+  episodes: ReadonlyArray<SonarrEpisode>,
+  seasonNumber: number | undefined,
+  nowSeconds: number
+): ReadonlyArray<SonarrEpisode> =>
+  series.monitored === false ?
+    [] :
+    missingEpisodes(episodes, nowSeconds).filter((episode) =>
+      seasonNumber === undefined || episode.seasonNumber === seasonNumber
+    )

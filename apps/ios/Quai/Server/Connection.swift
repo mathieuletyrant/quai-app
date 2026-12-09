@@ -425,6 +425,16 @@ final class Connection {
         await read(\.library, failure: \.libraryError) { try await $0.getLibrary().ok.body.json }
     }
 
+    /// A title's page beyond its library row: a movie's file, a series' seasons. Read each time it opens.
+    func titleDetail(_ item: LibraryItem) async throws -> Components.Schemas.TitleDetail {
+        try await reading { try await $0.getTitle(path: .init(id: item.id)).ok.body.json }
+    }
+
+    /// Search now: Radarr or Sonarr looks for what the title, or one season (its id), misses.
+    func searchNow(_ id: String) async throws {
+        _ = try await requiredClient().searchTitle(path: .init(id: id)).noContent
+    }
+
     // MARK: To fix
 
     /// The To fix list, as Quai Home last worked it out (every 2 minutes, and after each action);

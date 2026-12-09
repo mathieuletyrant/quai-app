@@ -4,11 +4,12 @@ import { demoTrackers } from "@quai/domain/trackers/demo.ts"
 import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
+import { TestClock } from "effect/testing"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { makeFakeHome } from "./fakeHome.ts"
-import { indexerFailing, previewDocuments, previewHomeOptions } from "./previewHome.ts"
+import { indexerFailing, previewDocuments, previewHomeOptions, recordedDay } from "./previewHome.ts"
 import { TestApp } from "./testApp.ts"
 
 const demoFixtures = fileURLToPath(new URL("./fixtures/demo", import.meta.url))
@@ -142,5 +143,40 @@ describe("the demo home", () => {
         ["Lantern", 1.12, undefined],
         ["Old Reel", 1.87, "Key refused (HTTP 403)"]
       ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("opens every title's page: a movie's file, a series' seasons, and Search now", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(recordedDay)
+      const home = yield* makeFakeHome(previewHomeOptions(0))
+      yield* home.connect
+      const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+        payload: { serverUrls: [] }
+      })
+      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { name: "App Review", apnsEnvironment: "production", code: qr.code }
+      })
+      const { library } = yield* HttpApiTest.groups(QuaiApi, ["library"]).pipe(
+        Effect.provide(
+          HttpApiMiddleware.layerClient(
+            DeviceAuth,
+            ({ request, next }) => next(HttpClientRequest.bearerToken(request, token))
+          )
+        )
+      )
+      const items = (yield* library.library()).items
+      const pages = yield* Effect.forEach(items, (item) => library.title({ params: { id: item.id } }))
+      const byId = new Map(pages.map((page) => [page.id, page]))
+      expect(byId.get("movie:12")?.file).toMatchObject({ quality: "Bluray-2160p", audioLanguages: ["fr", "en"] })
+      // Harbor Lights misses its season 2's last two episodes; Northbound is whole.
+      expect(
+        byId.get("series:3")?.seasons?.map((
+          season
+        ) => [season.number, season.have, season.total, season.missing.length])
+      )
+        .toEqual([[1, 9, 9, 0], [2, 8, 10, 2]])
+      expect(byId.get("series:7")?.searchable).toBe(false)
+      yield* library.search({ params: { id: "series:3:s2" } })
+      yield* library.search({ params: { id: "movie:48" } })
     }).pipe(Effect.provide(TestApp)))
 })

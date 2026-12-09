@@ -1,0 +1,222 @@
+import { describe, expect, it } from "@effect/vitest"
+import { DeviceAuth, QuaiApi } from "@quai/api"
+import { fileLanguages } from "@quai/domain/integrations/arr.ts"
+import { Journal } from "@quai/domain/journal/Journal.ts"
+import { Effect } from "effect"
+import { HttpClientRequest } from "effect/http"
+import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
+import { TestClock } from "effect/testing"
+import { type FakeHome, type FakeHomeOptions, makeFakeHome, recordedHome, type Recording } from "./fakeHome.ts"
+import { fixture } from "./fixtures.ts"
+import { TestApp } from "./testApp.ts"
+
+const routes = {
+  "radarr GET /api/v3/movie": "radarr/movies.json",
+  "radarr GET /api/v3/moviefile": "radarr/moviefile.json",
+  "radarr POST /api/v3/command": { json: { id: 1, name: "MoviesSearch" } },
+  "sonarr GET /api/v3/series": "sonarr/series.json",
+  "sonarr GET /api/v3/episode": "sonarr/episodes-severance.json",
+  "sonarr GET /api/v3/episodefile": "sonarr/episodefile-severance.json",
+  "sonarr POST /api/v3/command": { json: { id: 2, name: "EpisodeSearch" } }
+}
+const answering = (overrides: Readonly<Record<string, Recording>> = {}) => recordedHome(routes, overrides)
+
+/** The fixtures' today: Severance's S02E02 has aired, its S02E03 is to come. */
+const today = Date.parse("2026-12-09T12:00:00Z")
+
+/** Connects a fake home, pairs an iPhone, and returns its signed-in library client. */
+const phoneOn = (options: FakeHomeOptions) =>
+  Effect.gen(function*() {
+    yield* TestClock.setTime(today)
+    const home = yield* makeFakeHome(options)
+    yield* home.connect
+    const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+      payload: { serverUrls: [] }
+    })
+    const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+      payload: { name: "iPhone", apnsEnvironment: "development", code: qr.code }
+    })
+    const api = yield* HttpApiTest.groups(QuaiApi, ["library"]).pipe(
+      Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
+        next(HttpClientRequest.bearerToken(request, token))))
+    )
+    return { home, api: api.library }
+  })
+
+const writes = (home: FakeHome) =>
+  home.calls.filter((call) => call.method !== "GET").map((call) => ({
+    service: call.service,
+    path: call.path,
+    body: call.body
+  }))
+
+describe("a file's languages", () => {
+  it("ISO 639-1 when there is one, in the file's order, once each, nothing undetermined", () => {
+    expect(fileLanguages("fre/eng/und")).toEqual(["fr", "en"])
+    expect(fileLanguages("eng/fra/fre")).toEqual(["en", "fr"])
+    expect(fileLanguages(" GER / jpn ")).toEqual(["de", "ja"])
+    // A code no table knows stays as the file names it.
+    expect(fileLanguages("tlh")).toEqual(["tlh"])
+    expect(fileLanguages("")).toEqual([])
+    expect(fileLanguages(undefined)).toEqual([])
+  })
+})
+
+describe("GET /api/library/:id", () => {
+  it.effect("a movie on disk: its file's quality, codec, audio and subtitles", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: answering() })
+      expect(yield* api.title({ params: { id: "movie:12" } })).toEqual({
+        id: "movie:12",
+        file: {
+          quality: "WEBDL-2160p",
+          videoCodec: "x265",
+          audioLanguages: ["fr", "en"],
+          subtitleLanguages: ["fr", "en"],
+          sizeBytes: 18734029312
+        },
+        searchable: false
+      })
+      expect(home.calls.map((call) => call.path)).toContain("/api/v3/moviefile?movieId=12")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a movie Radarr waits for: no file to read, Search now offered", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: answering() })
+      expect(yield* api.title({ params: { id: "movie:48" } })).toEqual({ id: "movie:48", searchable: true })
+      expect(home.calls.some((call) => call.path.startsWith("/api/v3/moviefile"))).toBe(false)
+      // Not out yet: nothing to search for.
+      expect((yield* api.title({ params: { id: "movie:51" } })).searchable).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a series: its seasons, the specials last, what each misses, and the next episode", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ answer: answering() })
+      const detail = yield* api.title({ params: { id: "series:3" } })
+      expect(detail.seasons?.map((season) => [season.id, season.monitored, season.have, season.total])).toEqual([
+        ["series:3:s1", true, 2, 2],
+        ["series:3:s2", true, 1, 3],
+        // Sonarr lists no season 0: its episodes name it, unmonitored.
+        ["series:3:s0", false, 0, 1]
+      ])
+      const [first, second, specials] = detail.seasons!
+      expect(first).toMatchObject({
+        sizeBytes: 4300000000,
+        missing: [],
+        qualities: ["WEBDL-1080p"],
+        // French and English in both episodes; English subtitles only in both.
+        audioLanguages: ["fr", "en"],
+        subtitleLanguages: ["en"]
+      })
+      expect(second).toMatchObject({
+        missing: [{
+          season: 2,
+          episode: 2,
+          title: "Goodbye, Mrs. Selvig",
+          airsAt: Date.parse("2025-01-24T08:00:00Z") / 1000
+        }],
+        qualities: ["WEBRip-1080p"],
+        audioLanguages: ["en"],
+        subtitleLanguages: ["fr"]
+      })
+      // An episode Sonarr doesn't monitor is never missing; a season without files says no language.
+      expect(specials).toMatchObject({ missing: [], qualities: [], audioLanguages: [], subtitleLanguages: [] })
+      expect(detail.next).toEqual({
+        season: 2,
+        episode: 3,
+        title: "Who Is Alive?",
+        airsAt: Date.parse("2027-01-31T08:00:00Z") / 1000
+      })
+      expect(detail.searchable).toBe(true)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a series Sonarr doesn't monitor has nothing to search, whatever it misses", () =>
+    Effect.gen(function*() {
+      const series = fixture("sonarr/series.json") as ReadonlyArray<Record<string, unknown>>
+      const unmonitored = { json: series.map((one) => ({ ...one, monitored: false })) }
+      const { api } = yield* phoneOn({ answer: answering({ "sonarr GET /api/v3/series": unmonitored }) })
+      expect((yield* api.title({ params: { id: "series:3" } })).searchable).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a title Radarr or Sonarr doesn't hold, a season, or no library id at all: not found", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ answer: answering() })
+      for (const id of ["movie:999", "series:999", "series:3:s1", "dune", "movie:12:s1"]) {
+        expect((yield* Effect.flip(api.title({ params: { id } })))._tag).toBe("NotFound")
+      }
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Radarr or Sonarr not answering is said, not taken for an empty title", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({
+        answer: answering({
+          "radarr GET /api/v3/moviefile": { status: 500 },
+          "sonarr GET /api/v3/episodefile": { failed: "timed out" }
+        })
+      })
+      expect(yield* Effect.flip(api.title({ params: { id: "movie:12" } }))).toMatchObject({
+        _tag: "LibraryFailed",
+        message: "Radarr didn't answer"
+      })
+      expect(yield* Effect.flip(api.title({ params: { id: "series:3" } }))).toMatchObject({
+        _tag: "LibraryFailed",
+        message: "Sonarr didn't answer"
+      })
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("POST /api/library/:id/search", () => {
+  it.effect("a movie Radarr waits for: searched for, in the journal", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: answering() })
+      yield* api.search({ params: { id: "movie:48" } })
+      expect(writes(home)).toEqual([
+        { service: "radarr", path: "/api/v3/command", body: { name: "MoviesSearch", movieIds: [48] } }
+      ])
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.at(-1)).toMatchObject({ source: "radarr", kind: "library.search", text: "Searched for: Runner" })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a series, or one season: only its missing episodes, never a season search that could upgrade", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: answering() })
+      yield* api.search({ params: { id: "series:3" } })
+      yield* api.search({ params: { id: "series:3:s2" } })
+      expect(writes(home)).toEqual([
+        { service: "sonarr", path: "/api/v3/command", body: { name: "EpisodeSearch", episodeIds: [3004] } },
+        { service: "sonarr", path: "/api/v3/command", body: { name: "EpisodeSearch", episodeIds: [3004] } }
+      ])
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.at(-1)).toMatchObject({ text: "Searched for 1 episode: Severance" })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("nothing missing: refused, and nothing asked of Radarr or Sonarr", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: answering() })
+      expect(yield* Effect.flip(api.search({ params: { id: "movie:12" } }))).toMatchObject({
+        _tag: "NothingToSearch",
+        message: "It's already on disk"
+      })
+      expect(yield* Effect.flip(api.search({ params: { id: "movie:51" } }))).toMatchObject({
+        _tag: "NothingToSearch",
+        message: "Radarr isn't looking for it"
+      })
+      expect((yield* Effect.flip(api.search({ params: { id: "series:3:s1" } })))._tag).toBe("NothingToSearch")
+      expect((yield* Effect.flip(api.search({ params: { id: "series:3:s9" } })))._tag).toBe("NothingToSearch")
+      expect((yield* Effect.flip(api.search({ params: { id: "movie:999" } })))._tag).toBe("NotFound")
+      expect(writes(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Radarr refusing the search says why, in its words", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({
+        answer: answering({
+          "radarr POST /api/v3/command": { status: 400, json: [{ errorMessage: "Indexers unavailable" }] }
+        })
+      })
+      expect(yield* Effect.flip(api.search({ params: { id: "movie:48" } }))).toMatchObject({
+        _tag: "LibraryFailed",
+        message: "Indexers unavailable"
+      })
+    }).pipe(Effect.provide(TestApp)))
+})

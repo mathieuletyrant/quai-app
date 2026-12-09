@@ -282,7 +282,7 @@ struct AppScreenshots {
 
         let item = try #require(connection.library?.items.first { $0.id == "movie:12" }, "Sintel isn't in the preview's library")
         let detail = try Self.show(
-            LibraryView(filter: .constant(.recent)).sheet(isPresented: .constant(true)) {
+            LibraryView(filter: .constant(.all)).sheet(isPresented: .constant(true)) {
                 TitleDetailView(item: item)
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
@@ -297,7 +297,7 @@ struct AppScreenshots {
         // A series of the library: its Request more seasons button, for the seasons not asked for yet.
         let series = try #require(connection.library?.items.first { $0.seerrSeries != nil }, "No series with a TMDB id in the preview's library")
         let seriesDetail = try Self.show(
-            LibraryView(filter: .constant(.recent)).sheet(isPresented: .constant(true)) {
+            LibraryView(filter: .constant(.all)).sheet(isPresented: .constant(true)) {
                 TitleDetailView(item: series)
                     .presentationDetents([.large])
             }

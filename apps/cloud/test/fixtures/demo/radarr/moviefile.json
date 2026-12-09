@@ -1,0 +1,36 @@
+[
+  {
+    "movieId": 12,
+    "relativePath": "Big.Buck.Bunny.2008.MULTi.2160p.BluRay.x265-DEMO.mkv",
+    "size": 18734029312,
+    "dateAdded": "2026-10-02T19:41:07Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "Bluray-2160p",
+        "source": "bluray",
+        "resolution": 2160,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "fre/eng",
+      "audioStreamCount": 2,
+      "videoBitDepth": 8,
+      "videoCodec": "x265",
+      "videoFps": 24,
+      "resolution": "3840x2160",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre/eng"
+    },
+    "id": 120
+  }
+]

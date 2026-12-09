@@ -41,6 +41,27 @@ const lookedUp = (path: string): Recording => (call) => {
   }
 }
 
+/**
+ * What answers a query by its parent (`?movieId=12`, `?seriesId=3`): the fixture's rows of that
+ * parent, their dates moved to today.
+ */
+const ofParent = (path: string, parameter: "movieId" | "seriesId", days: number) => {
+  const { json } = shifted(path, days) as { readonly json: ReadonlyArray<Record<string, unknown>> }
+  return (call: { readonly path: string }) => {
+    const id = Number(new URL(call.path, "http://home").searchParams.get(parameter))
+    return { json: json.filter((row) => row[parameter] === id) }
+  }
+}
+
+/** The episodes of the library's series (`episodes-library.json`), and To fix's series 9 (`episodes.json`). */
+const previewEpisodes = (days: number) => {
+  const library = ofParent("demo/sonarr/episodes-library.json", "seriesId", days)
+  return (call: { readonly path: string }) =>
+    new URL(call.path, "http://home").searchParams.get("seriesId") === "9"
+      ? { json: fixture("demo/sonarr/episodes.json") }
+      : library(call)
+}
+
 /** The finished torrents (`torrents-real.json`), each with its one file. */
 const previewTorrents = fixture("demo/qbittorrent/torrents-real.json") as ReadonlyArray<{
   readonly hash: string
@@ -90,7 +111,13 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "sonarr GET /api/v3/history/since": shifted("demo/sonarr/history-since.json", days),
   "sonarr GET /api/v3/release": "demo/sonarr/release.json",
   "sonarr GET /api/v3/manualimport": "demo/sonarr/manualimport.json",
-  "sonarr GET /api/v3/episode": "demo/sonarr/episodes.json",
+  "sonarr GET /api/v3/episode": previewEpisodes(days),
+  // A title's page: its files' quality and languages.
+  "radarr GET /api/v3/moviefile": ofParent("demo/radarr/moviefile.json", "movieId", days),
+  "sonarr GET /api/v3/episodefile": ofParent("demo/sonarr/episodefile.json", "seriesId", days),
+  // Search now, and To fix's searches: taken, nothing comes of them.
+  "radarr POST /api/v3/command": { json: { id: 1, status: "queued" } },
+  "sonarr POST /api/v3/command": { json: { id: 1, status: "queued" } },
   "sonarr GET /api/v3/calendar": shifted("demo/sonarr/calendar.json", days),
   "reclaimerr GET /api/v1/candidates": shifted("demo/reclaimerr/candidates.json", days),
   // Its deletion task runs at 02:00: next, tomorrow's.

@@ -59,7 +59,9 @@ describe("library adapters", () => {
           addedAt: 1717357267,
           releaseDay: "2024-04-16",
           sizeBytes: 18734029312,
-          overview: expect.stringContaining("Paul Atreides")
+          overview: expect.stringContaining("Paul Atreides"),
+          runtimeMinutes: 167,
+          genres: ["Science Fiction", "Adventure"]
         },
         {
           id: "movie:48",
@@ -72,7 +74,9 @@ describe("library adapters", () => {
           addedAt: 1795035524,
           releaseDay: "2026-11-17",
           sizeBytes: 0,
-          overview: "A young runner chases one last race across the desert."
+          overview: "A young runner chases one last race across the desert.",
+          runtimeMinutes: 104,
+          genres: ["Drama"]
         },
         {
           id: "movie:51",
@@ -165,6 +169,18 @@ describe("library adapters", () => {
       )
       // Only in cinemas so far: no release day yet.
       expect(dated({})).toBeUndefined()
+    }))
+
+  it.effect("a movie on disk names its file's quality; length and genres only when Radarr knows them", () =>
+    Effect.gen(function*() {
+      const [dune] = yield* Schema.decodeUnknownEffect(RadarrMovies)(fixture("radarr/movies.json"))
+      const quality = { quality: { id: 19, name: "WEBDL-2160p" }, revision: { version: 1 } }
+      expect(libraryMovie({ ...dune!, movieFile: { quality } }).quality).toBe("WEBDL-2160p")
+      // A file Radarr lost (deleted outside it) isn't the title's quality any more.
+      expect(libraryMovie({ ...dune!, hasFile: false, movieFile: { quality } }).quality).toBeUndefined()
+      const unknown = libraryMovie({ ...dune!, runtime: 0, genres: ["", " "] })
+      expect(unknown.runtimeMinutes).toBeUndefined()
+      expect(unknown.genres).toBeUndefined()
     }))
 
   it.effect("a movie without its file and unmonitored isn't wanted", () =>

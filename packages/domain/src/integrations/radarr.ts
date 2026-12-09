@@ -6,6 +6,7 @@ import { HomeReads, type Read } from "../home/HomeReads.ts"
 import * as LibraryId from "../library/LibraryId.ts"
 import { type Arrival, DiskReadings } from "../storage/DiskReadings.ts"
 import {
+  ArrFiles,
   ArrImage,
   epochSeconds,
   grabMetadata,
@@ -14,8 +15,10 @@ import {
   importBlockedDetail,
   knownYear,
   posterOf,
+  qualityName,
   QueuePage,
-  queuePageSize
+  queuePageSize,
+  runtimeAndGenres
 } from "./arr.ts"
 import type { Integration } from "./Integration.ts"
 
@@ -143,11 +146,15 @@ const LibraryMovie = Schema.Struct({
   digitalRelease: Schema.optional(Schema.String),
   physicalRelease: Schema.optional(Schema.String),
   sizeOnDisk: Schema.optional(Schema.Number),
-  /** Its file: the name it was imported under (often the release's) and its bytes. */
+  /** Its file: the name it was imported under (often the release's), its bytes and its quality. */
   movieFile: Schema.optional(Schema.Struct({
     relativePath: Schema.optional(Schema.String),
-    size: Schema.optional(Schema.Number)
+    size: Schema.optional(Schema.Number),
+    quality: Schema.optional(Schema.Unknown)
   })),
+  /** Minutes, 0 when unknown. */
+  runtime: Schema.optional(Schema.Number),
+  genres: Schema.optional(Schema.Array(Schema.String)),
   overview: Schema.optional(Schema.String),
   images: Schema.optional(Schema.Array(ArrImage))
 })
@@ -160,6 +167,13 @@ export const radarrMoviesRead: Read<typeof RadarrMovies.Type> & { readonly servi
   path: "/api/v3/movie",
   schema: RadarrMovies
 }
+
+/** A movie's files (one at most): what its page says of its quality and languages. */
+export const movieFilesRead = (movieId: number): Read<typeof ArrFiles.Type> & { readonly service: "radarr" } => ({
+  service: "radarr",
+  path: `/api/v3/moviefile?movieId=${movieId}`,
+  schema: ArrFiles
+})
 
 /**
  * A movie as the library lists it: on disk when it has its file; else wanted while Radarr is
@@ -195,6 +209,7 @@ export const libraryMovie = (movie: RadarrMovie, webBases: ReadonlyArray<string>
   const posterUrl = posterOf(movie.images)
   const addedAt = epochSeconds(movie.added)
   const releaseDay = movieReleaseDay(movie)
+  const quality = movie.hasFile === true ? qualityName(movie.movieFile?.quality) : undefined
   return {
     id: LibraryId.movie(movie.id),
     kind: "movie",
@@ -207,6 +222,8 @@ export const libraryMovie = (movie: RadarrMovie, webBases: ReadonlyArray<string>
     ...(releaseDay === undefined ? {} : { releaseDay }),
     sizeBytes: movie.sizeOnDisk ?? 0,
     ...(movie.overview === undefined || movie.overview === "" ? {} : { overview: movie.overview }),
+    ...(quality === undefined ? {} : { quality }),
+    ...runtimeAndGenres(movie),
     ...(webUrls.length === 0 ? {} : { webUrls })
   }
 }
