@@ -217,4 +217,33 @@ describe("the demo home", () => {
         ["Big Buck Bunny", "Director"]
       ])
     }).pipe(Effect.provide(TestApp)))
+
+  it.effect("has ideas For you from the titles added last, made-up ones only", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(recordedDay)
+      const home = yield* makeFakeHome(previewHomeOptions(0))
+      yield* home.connect
+      const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+        payload: { serverUrls: [] }
+      })
+      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { name: "App Review", apnsEnvironment: "production", code: qr.code }
+      })
+      const { requests } = yield* HttpApiTest.groups(QuaiApi, ["requests"]).pipe(
+        Effect.provide(
+          HttpApiMiddleware.layerClient(
+            DeviceAuth,
+            ({ request, next }) => next(HttpClientRequest.bearerToken(request, token))
+          )
+        )
+      )
+      const forYou = yield* requests.suggestions({ query: {} })
+      expect(forYou.items.map((idea) => [idea.title.title, idea.because.length])).toEqual([
+        ["The Quiet Station", 5],
+        ["Saltwater Hours", 2],
+        ["Paper Comets", 2],
+        ["Glass Orchard", 2]
+      ])
+      expect(forYou.items[1]!.because).toEqual(["Tears of Steel", "Elephants Dream"])
+    }).pipe(Effect.provide(TestApp)))
 })

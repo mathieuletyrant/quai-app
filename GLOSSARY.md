@@ -187,7 +187,7 @@ health*, *Not connectable*; *Planned deletion*, *Import blocked*, *Stuck removal
 *Planned deletion*, *Stuck removal*, *Seed cleanup* (gone).
 
 **Home tiles** (`homeTiles`, `HomeLayout`). The tiles of the app's Home tab (Upcoming, Recently
-added, Wanted, Storage, Services, Trackers), in the order an iPhone chose, without the ones it hid,
+added, Wanted, *For you*, Storage, Services, Trackers), in the order an iPhone chose, without the ones it hid,
 each *large* (the whole width) or *small* (half of it: two small tiles in a row share it, a small one
 before a large one stays alone on its half; Recently added and Wanted small until chosen otherwise).
 Arranged on the Home itself: a tile's long press resizes or hides it, or edits the Home, where tiles
@@ -322,6 +322,14 @@ their face: who they are, and their filmography, each title once with every part
 out yet first, then the latest. Appearing as oneself (a talk show) isn't a part. A poster opens that
 title's *Title page* when the library has it, else Seerr's page, to request it.
 _Avoid_: actor page, cast page
+
+**For you** (`Suggestions`, `GET /api/suggestions`). Ideas of titles to add, from the library: TMDB's
+recommendations (through Seerr) for the 15 titles added last to Radarr and Sonarr, each idea once with
+the titles that recommend it (its *because*), most recommended first, then the best rated. Only titles
+free to request: none the library has or Seerr was asked for. Worked out by Quai Home every 3 hours.
+*Not interested* hides an idea for good, for the whole home. A Home tile and its screen.
+_Avoid_: recommendations (TMDB's, for one title: its *Title info*'s), suggestions (in words people read),
+discover
 
 **Search now**. Radarr or Sonarr looking on the indexers, at once, for what a title or one season
 misses, and grabbing what it finds as it would on its own: a movie monitored, out and without its

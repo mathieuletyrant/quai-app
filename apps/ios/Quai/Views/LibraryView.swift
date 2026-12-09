@@ -70,7 +70,7 @@ struct LibraryView: View {
     @Binding var filter: LibraryFilter
     /// The Add button: the Search tab, to request a title.
     var openSearch: () -> Void = {}
-    @AppStorage(LibrarySort.storageKey) private var sort = LibrarySort.recent
+    @AppStorage(LibrarySort.storageKey) private var sort = LibrarySort.standard
     @AppStorage(LibraryLayout.storageKey) private var layout = LibraryLayout.posters
     @State private var search = ""
     @State private var selected: LibraryItem?

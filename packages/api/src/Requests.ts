@@ -213,11 +213,35 @@ export const Person = Schema.Struct({
 }).annotate({ identifier: "Person" })
 export type Person = typeof Person.Type
 
+/** An idea of a title to add: one the library's latest titles have TMDB recommend, and which of them do. */
+export const Suggestion = Schema.Struct({
+  /** Free to request: what the library has, Seerr was asked for, or the home hid is never one. */
+  title: SearchResult,
+  /** The library's titles that recommend it, the latest added first. */
+  because: Schema.Array(Schema.String)
+}).annotate({ identifier: "Suggestion" })
+export type Suggestion = typeof Suggestion.Type
+
+/**
+ * For you: ideas of titles to add, from TMDB's recommendations for the last titles added to Radarr
+ * and Sonarr, as Quai Home last worked them out. Those most of them recommend first, then the best
+ * rated. `status` as the requests' (`unavailable`: Seerr didn't answer, the ideas are the last ones).
+ */
+export const Suggestions = Schema.Struct({
+  items: Schema.Array(Suggestion),
+  status: RequestsStatus,
+  /** When Quai Home worked them out, epoch seconds. */
+  checkedAt: Schema.optionalKey(Schema.Finite),
+  /** `unavailable`: since when Seerr hasn't answered, epoch seconds. Only when asked (`unavailable=since`). */
+  unavailableSince: Schema.optionalKey(Schema.Finite)
+}).annotate({ identifier: "Suggestions" })
+export type Suggestions = typeof Suggestions.Type
+
 const id = { id: Schema.String }
 
 /**
  * Seerr for the app: the requests waiting for approval (the Home's requests count and the Requests screen), a
- * worked-out list, the search that requests a title, and a title's info and a person's page.
+ * worked-out list, the search that requests a title, a title's info and a person's page, and For you.
  */
 export class RequestsGroup extends HttpApiGroup.make("requests")
   .add(
@@ -266,7 +290,15 @@ export class RequestsGroup extends HttpApiGroup.make("requests")
       success: Person,
       error: [RequestFailed, HttpApiError.NotFound]
     })
-      .annotate(OpenApi.Identifier, "getPerson")
+      .annotate(OpenApi.Identifier, "getPerson"),
+    HttpApiEndpoint.get("suggestions", "/suggestions", { query: WorkedOutQuery, success: Suggestions })
+      .annotate(OpenApi.Identifier, "listSuggestions"),
+    // For the whole home: an idea hidden on one iPhone is gone on the others too.
+    HttpApiEndpoint.post("hideSuggestion", "/suggestions/:id/hide", {
+      params: id,
+      error: HttpApiError.NotFound
+    })
+      .annotate(OpenApi.Identifier, "hideSuggestion")
   )
   .middleware(DeviceAuth)
   .middleware(HomeRequired)

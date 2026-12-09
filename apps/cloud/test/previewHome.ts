@@ -136,6 +136,10 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "seerr GET /api/v1/movie/693134": "demo/seerr/movie-library.json",
   "seerr GET /api/v1/movie/693134/recommendations": "demo/seerr/recommendations.json",
   "seerr GET /api/v1/tv/95396/recommendations": "demo/seerr/recommendations.json",
+  // For you: the recommendations for the titles added last.
+  "seerr GET /api/v1/movie/1084199/recommendations": "demo/seerr/recommendations-latest.json",
+  "seerr GET /api/v1/movie/1311031/recommendations": "demo/seerr/recommendations-latest.json",
+  "seerr GET /api/v1/movie/587807/recommendations": "demo/seerr/recommendations.json",
   "seerr GET /api/v1/person/7001": "demo/seerr/person.json",
   "seerr GET /api/v1/person/7001/combined_credits": "demo/seerr/person-credits.json",
   "seerr GET /api/v1/user": "demo/seerr/users.json",

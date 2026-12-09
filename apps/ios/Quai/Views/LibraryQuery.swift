@@ -4,6 +4,8 @@ import Foundation
 enum LibrarySort: String, CaseIterable, Identifiable {
     case recent, title, year, size
     static let storageKey = "librarySort"
+    /// Until the iPhone chooses: A to Z, with the index down the edge.
+    static let standard = LibrarySort.title
     var id: Self { self }
 
     var label: String {

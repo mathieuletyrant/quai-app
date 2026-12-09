@@ -55,7 +55,7 @@ struct HomeView: View {
     @Environment(Connection.self) private var connection
     @Binding var tab: AppTab
     @Binding var libraryFilter: LibraryFilter
-    @AppStorage(LibrarySort.storageKey) private var librarySort = LibrarySort.recent
+    @AppStorage(LibrarySort.storageKey) private var librarySort = LibrarySort.standard
     @State private var taps = NotificationTaps.shared
     /// The Home is being arranged: its tiles wobble, move, resize and hide (GLOSSARY: Home tiles).
     @State private var editing: Bool
@@ -165,6 +165,7 @@ struct HomeView: View {
         // Always there once read: the one tile that says all is well.
         case .services: !(connection.services?.items.isEmpty ?? true)
         case .trackers: !(connection.trackersTile?.isEmpty ?? true)
+        case .forYou: !(connection.suggestions?.items.isEmpty ?? true)
         }
     }
 
@@ -181,6 +182,7 @@ struct HomeView: View {
         case .storage: storageTile(small: small)
         case .services: servicesTile(small: small)
         case .trackers: trackersTile(small: small)
+        case .forYou: forYouTile(small: small)
         }
     }
 
@@ -245,6 +247,13 @@ struct HomeView: View {
     }
 
     /// Only with a tracker followed: each one's ratio. It opens their ratios over time.
+    @ViewBuilder private func forYouTile(small: Bool) -> some View {
+        if let ideas = connection.suggestions?.items, !ideas.isEmpty {
+            NavigationLink { ForYouView() } label: { ForYouTile(ideas: ideas, small: small) }
+                .buttonStyle(.plain)
+        }
+    }
+
     @ViewBuilder private func trackersTile(small: Bool) -> some View {
         if let trackers = connection.trackersTile {
             NavigationLink { TrackersView() } label: { TrackersTile(trackers: trackers, small: small) }
