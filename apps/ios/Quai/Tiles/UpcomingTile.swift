@@ -7,7 +7,6 @@ struct UpcomingTile: View {
     var small = false
 
     private var schedule: UpcomingSchedule { UpcomingSchedule(timeZone: upcoming.timeZone) }
-    private var soonest: [UpcomingItem] { schedule.soonest(upcoming.items, count: 3) }
 
     var body: some View {
         if small { smallBody } else { largeBody }
@@ -31,10 +30,12 @@ struct UpcomingTile: View {
     }
 
     private var largeBody: some View {
-        Tile {
+        // One schedule for the rows, not one each.
+        let schedule = schedule
+        return Tile {
             TileHeader(title: "Upcoming", systemImage: "calendar", color: Palette.releases, opens: true)
             VStack(alignment: .leading, spacing: 10) {
-                ForEach(soonest) { item in
+                ForEach(schedule.soonest(upcoming.items, count: 3)) { item in
                     UpcomingRow(item: item, when: schedule.when(item), compact: true)
                 }
             }

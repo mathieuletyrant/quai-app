@@ -26,23 +26,24 @@ enum LibrarySort: String, CaseIterable, Identifiable {
 
     /// Newest, A to Z, latest year or largest first; ties keep the order Quai Home gave (newest first).
     func sorted(_ items: [LibraryItem]) -> [LibraryItem] {
-        let ranked = items.enumerated().map { (offset: $0.offset, item: $0.element) }
-        return ranked.sorted { left, right in
-            switch comparison(left.item, right.item) {
+        // Each title's A to Z form is worked out once, not at each of the n log n comparisons.
+        let titles = self == .title ? items.map(\.sortTitle) : []
+        return items.indices.sorted { left, right in
+            switch comparison(left, right, of: items, titles: titles) {
             case .orderedAscending: true
             case .orderedDescending: false
-            case .orderedSame: left.offset < right.offset
+            case .orderedSame: left < right
             }
-        }.map(\.item)
+        }.map { items[$0] }
     }
 
-    private func comparison(_ left: LibraryItem, _ right: LibraryItem) -> ComparisonResult {
+    private func comparison(_ left: Int, _ right: Int, of items: [LibraryItem], titles: [String]) -> ComparisonResult {
         switch self {
-        case .recent: descending(left.addedAt ?? 0, right.addedAt ?? 0)
-        case .title: left.sortTitle.localizedStandardCompare(right.sortTitle)
+        case .recent: descending(items[left].addedAt ?? 0, items[right].addedAt ?? 0)
+        case .title: titles[left].localizedStandardCompare(titles[right])
         // A title without a year goes last.
-        case .year: descending(left.year ?? Int.min, right.year ?? Int.min)
-        case .size: descending(left.sizeBytes, right.sizeBytes)
+        case .year: descending(items[left].year ?? Int.min, items[right].year ?? Int.min)
+        case .size: descending(items[left].sizeBytes, items[right].sizeBytes)
         }
     }
 
@@ -109,6 +110,57 @@ enum LibraryIndex {
     /// The title the index scrolls to for a letter: the first that starts with it.
     static func firstTitle(for letter: String, in items: [LibraryItem]) -> LibraryItem.ID? {
         items.first { $0.indexLetter == letter }?.id
+    }
+}
+
+/// What the Library shows, kept between two drawings of its screen. Sorting thousands of titles
+/// on each keystroke, tap or new reading would stall the scrolling, so each part is worked out again
+/// only when what it comes from changes. Comparing the same library costs nothing while its storage
+/// is shared, and Observation keeps an equal library it reads again.
+@MainActor
+final class LibraryShown {
+    /// What the shown titles come from.
+    struct Query: Equatable {
+        var items: [LibraryItem]
+        var scope: LibraryScope
+        var filter: LibraryFilter
+        var sort: LibrarySort
+        var search: String
+    }
+
+    private struct Scoped {
+        let items: [LibraryItem]
+        let scope: LibraryScope
+        let titles: [LibraryItem]
+    }
+
+    private var scoped: Scoped?
+    private var shown: (query: Query, titles: [LibraryItem])?
+    private var indexed: (titles: [LibraryItem], letters: [String])?
+
+    /// The scope's titles, whatever the filter, in Quai Home's order.
+    func inScope(_ items: [LibraryItem], _ scope: LibraryScope) -> [LibraryItem] {
+        if let scoped, scoped.scope == scope, scoped.items == items { return scoped.titles }
+        let titles = items.filter(scope.includes)
+        scoped = Scoped(items: items, scope: scope, titles: titles)
+        return titles
+    }
+
+    /// The titles shown: in the scope, kept by the filter and the search, in the order chosen.
+    func titles(_ query: Query) -> [LibraryItem] {
+        if let shown, shown.query == query { return shown.titles }
+        let kept = inScope(query.items, query.scope).filter { query.filter.includes($0) && $0.matches(query.search) }
+        let titles = query.sort.sorted(kept)
+        shown = (query, titles)
+        return titles
+    }
+
+    /// The letters of the A to Z index beside these titles.
+    func letters(of titles: [LibraryItem]) -> [String] {
+        if let indexed, indexed.titles == titles { return indexed.letters }
+        let letters = LibraryIndex.letters(of: titles)
+        indexed = (titles, letters)
+        return letters
     }
 }
 

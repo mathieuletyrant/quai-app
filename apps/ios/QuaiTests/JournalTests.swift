@@ -60,6 +60,8 @@ struct JournalTests {
         }
         let days = JournalDay.days(entries, now: now, calendar: calendar)
         #expect(days.map(\.entries.count) == [2, 2, 1])
+        // Each day keeps its entries in the journal's order.
+        #expect(days.map { $0.entries.map(\.id) } == [["0.0", "2.0"], ["10.0", "20.0"], ["60.0"]])
         #expect(days.prefix(2).map(\.title) == ["Today", "Yesterday"])
     }
 }
