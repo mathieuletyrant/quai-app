@@ -732,6 +732,19 @@ final class Connection {
         await loadSuggestions()
     }
 
+    /// No idea comes from this title any more, on every iPhone of the home: the ideas, worked out
+    /// again without it, read anew.
+    func setAside(_ source: Components.Schemas.IdeaSource) async throws {
+        _ = try await requiredClient().setAsideIdeaSource(path: .init(id: source.id)).noContent
+        await loadSuggestions()
+    }
+
+    /// Ideas come from a title set aside again.
+    func bringBack(_ source: Components.Schemas.IdeaSource) async throws {
+        _ = try await requiredClient().bringBackIdeaSource(path: .init(id: source.id)).noContent
+        await loadSuggestions()
+    }
+
     /// Approves the request in Seerr: Radarr or Sonarr take it from there.
     func approve(_ request: Components.Schemas.MediaRequest) async throws {
         _ = try await requiredClient().approveRequest(path: .init(id: String(request.id))).noContent

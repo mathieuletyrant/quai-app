@@ -5,7 +5,7 @@ import {
   type Suggestions as SuggestionsList,
   type TitleKind
 } from "@quai/api"
-import { Clock, Context, Effect, Layer, Option, Schedule } from "effect"
+import { Clock, Context, Effect, Layer, Option, Schedule, Schema } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { HomeDocuments, HomeLink, offlineMessage, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
@@ -55,6 +55,34 @@ export const hiddenKey = (key: string) => `${hiddenPrefix}${key.replace(":", "-"
 /** The idea a hidden document is about, from its key. */
 export const hiddenIdOf = (key: string) => key.slice(hiddenPrefix.length).replace("-", ":")
 
+/** An idea's id or an idea source's, as the app names them: `movie:438631`. */
+export const isTitleKey = (id: string) => /^(movie|series):\d+$/.test(id)
+
+/** The home documents of the idea sources set aside: `suggestions/set-aside/movie-550`, with its name. */
+export const setAsidePrefix = "suggestions/set-aside/"
+export const setAsideKey = (key: string) => `${setAsidePrefix}${key.replace(":", "-")}`
+
+/** What a set-aside document holds: the title's name, to bring it back by, and when (epoch milliseconds). */
+export const SetAsideDocument = Schema.Struct({ title: Schema.String, at: Schema.Finite })
+
+/** The idea sources set aside, from their documents: the latest first; one that can't be read is skipped. */
+export const setAsideOf = (
+  documents: ReadonlyArray<{ readonly key: string; readonly value: unknown }>
+): ReadonlyArray<IdeaSourceSetAside> =>
+  documents.flatMap((document) =>
+    Option.match(Schema.decodeUnknownOption(SetAsideDocument)(document.value), {
+      onNone: () => [],
+      onSome: ({ at, title }) => [{ id: document.key.slice(setAsidePrefix.length).replace("-", ":"), title, at }]
+    })
+  ).toSorted((left, right) => right.at - left.at)
+
+/** An idea source the home set aside, and when. */
+export interface IdeaSourceSetAside {
+  readonly id: string
+  readonly title: string
+  readonly at: number
+}
+
 /** The ideas come from the latest titles added with a TMDB id (a series Sonarr knows by TVDB only can't). */
 export const latestSources = (titles: ReadonlyArray<Source>): ReadonlyArray<Source> =>
   titles.filter((title) => title.tmdbId > 0).toSorted((left, right) => right.addedAt - left.addedAt).slice(
@@ -72,17 +100,19 @@ export interface IdeaSource {
 
 /**
  * The titles the ideas come from: the ones watched last (by anyone of the home), then the ones
- * added last that aren't among them. A title watched is named as the library names it, when it has
- * it (Jellyfin may name it in another language).
+ * added last that aren't among them, none of those `setAside` (the next ones come instead). A title
+ * watched is named as the library names it, when it has it (Jellyfin may name it in another language).
  */
 export const sourcesOf = (
   watched: ReadonlyArray<Watched>,
-  added: ReadonlyArray<Source>
+  added: ReadonlyArray<Source>,
+  setAside: ReadonlySet<string> = new Set()
 ): ReadonlyArray<IdeaSource> => {
   const named = new Map(added.map((title) => [keyOf(title), title.title]))
   const latest = new Map<string, Watched>()
   for (const title of watched) {
     const key = keyOf(title)
+    if (setAside.has(key)) continue
     const known = latest.get(key)
     if (known === undefined || title.playedAt > known.playedAt) latest.set(key, title)
   }
@@ -95,36 +125,56 @@ export const sourcesOf = (
       title: named.get(key) ?? title.title,
       watched: true
     }))
-  const taken = new Set(fromWatched.map(keyOf))
+  const taken = new Set([...fromWatched.map(keyOf), ...setAside])
   const fromAdded = latestSources(added.filter((title) => !taken.has(keyOf(title))))
     .map((title) => ({ kind: title.kind, tmdbId: title.tmdbId, title: title.title, watched: false }))
   return [...fromWatched, ...fromAdded]
 }
 
+/** A source that recommends titles: its key (`id`) when it can be set aside, whether it was watched. */
+interface Recommending {
+  readonly id?: string
+  readonly title: string
+  readonly watched?: boolean
+  readonly recommendations: ReadonlyArray<SearchResult>
+}
+
+/** An idea as it is pooled: the titles recommending it, by name and by key, and when it was first met. */
+interface Pooled {
+  readonly title: SearchResult
+  readonly because: Array<string>
+  readonly watched: Array<string>
+  readonly sources: Array<{ id: string; title: string }>
+  readonly order: number
+}
+
+/** Names `source` among the titles recommending `idea`, once: as watched or added, and by its key. */
+const recommendedBy = (idea: Pooled, source: Recommending) => {
+  const named = source.watched === true ? idea.watched : idea.because
+  if (!named.includes(source.title)) named.push(source.title)
+  if (source.id !== undefined && !idea.sources.some((known) => known.id === source.id)) {
+    idea.sources.push({ id: source.id, title: source.title })
+  }
+}
+
 /**
  * The ideas from each source's recommendations: each title once, with the sources recommending it
- * in their order (watched, the latest watched first; added, the latest added first). Only titles
- * free to request, none of `leftOut` (the library's, the ones watched, the hidden ones). The
- * heaviest first (`watchedWeight` for each title watched, 1 for each added), then the best rated,
- * then the first met.
+ * in their order (watched, the latest watched first; added, the latest added first), and their keys
+ * (`id`, to set one aside). Only titles free to request, none of `leftOut` (the library's, the ones
+ * watched, the hidden ones). The heaviest first (`watchedWeight` for each title watched, 1 for each
+ * added), then the best rated, then the first met.
  */
 export const pool = (
-  sources: ReadonlyArray<
-    { readonly title: string; readonly watched?: boolean; readonly recommendations: ReadonlyArray<SearchResult> }
-  >,
+  sources: ReadonlyArray<Recommending>,
   leftOut: ReadonlySet<string>
 ): ReadonlyArray<Suggestion> => {
-  const ideas = new Map<
-    string,
-    { title: SearchResult; because: Array<string>; watched: Array<string>; order: number }
-  >()
+  const ideas = new Map<string, Pooled>()
   for (const source of sources) {
     for (const title of source.recommendations) {
       const key = keyOf(title)
       if (title.state !== "requestable" || leftOut.has(key)) continue
-      const idea = ideas.get(key) ?? { title, because: [], watched: [], order: ideas.size }
-      const named = source.watched === true ? idea.watched : idea.because
-      if (!named.includes(source.title)) named.push(source.title)
+      const idea = ideas.get(key) ?? { title, because: [], watched: [], sources: [], order: ideas.size }
+      recommendedBy(idea, source)
       ideas.set(key, idea)
     }
   }
@@ -137,7 +187,12 @@ export const pool = (
       left.order - right.order
     )
     .slice(0, suggestionsLimit)
-    .map(({ because, title, watched }) => ({ title, because, ...(watched.length === 0 ? {} : { watched }) }))
+    .map(({ because, sources, title, watched }) => ({
+      title,
+      because,
+      ...(watched.length === 0 ? {} : { watched }),
+      ...(sources.length === 0 ? {} : { sources })
+    }))
 }
 
 /** The ideas as last worked out, and since when (epoch milliseconds) Seerr is silent. */
@@ -159,6 +214,10 @@ export class Suggestions extends Context.Service<Suggestions, {
   readonly check: Effect.Effect<void>
   /** Hides an idea (`movie:438631`) for good, on every iPhone of the home. */
   readonly hide: (id: string) => Effect.Effect<void, HomeOffline | HttpApiError.NotFound>
+  /** No idea comes from this title (`movie:550`, one of the ideas' sources) any more, for the whole home. */
+  readonly setAside: (id: string) => Effect.Effect<void, HomeOffline | HttpApiError.NotFound>
+  /** Ideas come from a title set aside again; NotFound when it isn't set aside. */
+  readonly bringBack: (id: string) => Effect.Effect<void, HomeOffline | HttpApiError.NotFound>
 }>()("quai/Suggestions") {
   /** Without its own loop: tests work the list out themselves. */
   static readonly layerWithoutLoop = Layer.effect(
@@ -233,6 +292,7 @@ export class Suggestions extends Context.Service<Suggestions, {
         Effect.mapError(documents.list(hiddenPrefix), toOffline),
         (hidden) => hidden.map((document) => hiddenIdOf(document.key))
       )
+      const setAside = Effect.map(Effect.mapError(documents.list(setAsidePrefix), toOffline), setAsideOf)
 
       const workedOut = yield* workedOutList<SuggestionsWorkedOut, HomeOffline, never>({
         everyMs: suggestionsWorkedOutEveryMs,
@@ -249,11 +309,13 @@ export class Suggestions extends Context.Service<Suggestions, {
             const { answered, titles } = yield* library
             if (!answered) return silent()
             const watched: ReadonlyArray<Watched> = yield* watchedOnJellyfin(home.value.services)
+            const aside = new Set((yield* setAside).map((source) => source.id))
             const recommended = yield* Effect.forEach(
-              sourcesOf(watched, titles),
+              sourcesOf(watched, titles, aside),
               (source) =>
                 Effect.map(seerr.recommendations(source.kind, source.tmdbId), (found) =>
                   Option.map(found, (recommendations) => ({
+                    id: keyOf(source),
                     title: source.title,
                     watched: source.watched,
                     recommendations
@@ -277,10 +339,18 @@ export class Suggestions extends Context.Service<Suggestions, {
 
       return {
         list: (asked) =>
-          Effect.map(workedOut.latest(asked), ({ value }) =>
-            asked?.since === true && value.silentSince !== undefined
-              ? { ...value.list, unavailableSince: Math.floor(value.silentSince / 1000) }
-              : value.list),
+          Effect.gen(function*() {
+            const { value } = yield* workedOut.latest(asked)
+            // Read anew each time, not with the ideas: what was just set aside shows at once.
+            const aside = (yield* setAside).map(({ id, title }) => ({ id, title }))
+            return {
+              ...value.list,
+              ...(asked?.since === true && value.silentSince !== undefined
+                ? { unavailableSince: Math.floor(value.silentSince / 1000) }
+                : {}),
+              ...(aside.length === 0 ? {} : { setAside: aside })
+            }
+          }),
 
         check: workedOut.workOut("check").pipe(
           Effect.asVoid,
@@ -289,10 +359,31 @@ export class Suggestions extends Context.Service<Suggestions, {
 
         hide: (id) =>
           workedOut.changing(Effect.gen(function*() {
-            if (!/^(movie|series):\d+$/.test(id)) return yield* Effect.fail(new HttpApiError.NotFound())
+            if (!isTitleKey(id)) return yield* Effect.fail(new HttpApiError.NotFound())
             const at = yield* Clock.currentTimeMillis
             yield* Effect.mapError(documents.put(hiddenKey(id), { at }), toOffline)
-          }))
+          })),
+
+        // Named as the ideas name it: only a source of the ideas kept can be set aside.
+        setAside: (id) =>
+          Effect.gen(function*() {
+            if (!isTitleKey(id)) return yield* Effect.fail(new HttpApiError.NotFound())
+            const { value } = yield* workedOut.latest()
+            const source = value.list.items.flatMap((idea) => idea.sources ?? []).find((known) => known.id === id)
+            if (source === undefined) return yield* Effect.fail(new HttpApiError.NotFound())
+            const at = yield* Clock.currentTimeMillis
+            yield* workedOut.changing(
+              Effect.mapError(documents.put(setAsideKey(id), { title: source.title, at }), toOffline)
+            )
+          }),
+
+        bringBack: (id) =>
+          Effect.gen(function*() {
+            if (!isTitleKey(id)) return yield* Effect.fail(new HttpApiError.NotFound())
+            const known = yield* Effect.mapError(documents.get(setAsideKey(id)), toOffline)
+            if (Option.isNone(known)) return yield* Effect.fail(new HttpApiError.NotFound())
+            yield* workedOut.changing(Effect.mapError(documents.delete(setAsideKey(id)), toOffline))
+          })
       }
     })
   )

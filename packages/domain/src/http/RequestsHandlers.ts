@@ -31,4 +31,6 @@ export const RequestsHandlers = HttpApiBuilder.group(QuaiApi, "requests", (handl
         ({ query }) => suggestions.list({ pull: query.read === "now", since: query.unavailable === "since" })
       )
       .handle("hideSuggestion", ({ params }) => suggestions.hide(params.id))
+      .handle("setAsideIdeaSource", ({ params }) => suggestions.setAside(params.id))
+      .handle("bringBackIdeaSource", ({ params }) => suggestions.bringBack(params.id))
   }))

@@ -219,13 +219,22 @@ export type Person = typeof Person.Type
  * An idea of a title to add: one TMDB recommends for what the home watched or added last, and which
  * of those titles do.
  */
+/** A title For you's ideas come from (GLOSSARY: idea source): its key (`movie:550`) and its name. */
+export const IdeaSource = Schema.Struct({
+  id: Schema.String,
+  title: Schema.String
+}).annotate({ identifier: "IdeaSource" })
+export type IdeaSource = typeof IdeaSource.Type
+
 export const Suggestion = Schema.Struct({
   /** Free to request: what the library has, Jellyfin played, Seerr was asked for, or the home hid is never one. */
   title: SearchResult,
   /** The titles added to the library that recommend it, the latest added first. */
   because: Schema.Array(Schema.String),
   /** The titles watched on Jellyfin that recommend it, the latest watched first (they weigh more). */
-  watched: Schema.optionalKey(Schema.Array(Schema.String))
+  watched: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** Every title that recommends it, watched then added, each one to set aside. None from a Quai Home before them. */
+  sources: Schema.optionalKey(Schema.Array(IdeaSource))
 }).annotate({ identifier: "Suggestion" })
 export type Suggestion = typeof Suggestion.Type
 
@@ -242,7 +251,9 @@ export const Suggestions = Schema.Struct({
   /** When Quai Home worked them out, epoch seconds. */
   checkedAt: Schema.optionalKey(Schema.Finite),
   /** `unavailable`: since when Seerr hasn't answered, epoch seconds. Only when asked (`unavailable=since`). */
-  unavailableSince: Schema.optionalKey(Schema.Finite)
+  unavailableSince: Schema.optionalKey(Schema.Finite),
+  /** The idea sources set aside by the home, the latest first: to bring back. None from a Quai Home before them. */
+  setAside: Schema.optionalKey(Schema.Array(IdeaSource))
 }).annotate({ identifier: "Suggestions" })
 export type Suggestions = typeof Suggestions.Type
 
@@ -307,7 +318,18 @@ export class RequestsGroup extends HttpApiGroup.make("requests")
       params: id,
       error: HttpApiError.NotFound
     })
-      .annotate(OpenApi.Identifier, "hideSuggestion")
+      .annotate(OpenApi.Identifier, "hideSuggestion"),
+    // For the whole home: no idea comes from this title any more, until it is brought back.
+    HttpApiEndpoint.post("setAsideIdeaSource", "/suggestions/sources/:id/set-aside", {
+      params: id,
+      error: HttpApiError.NotFound
+    })
+      .annotate(OpenApi.Identifier, "setAsideIdeaSource"),
+    HttpApiEndpoint.post("bringBackIdeaSource", "/suggestions/sources/:id/bring-back", {
+      params: id,
+      error: HttpApiError.NotFound
+    })
+      .annotate(OpenApi.Identifier, "bringBackIdeaSource")
   )
   .middleware(DeviceAuth)
   .middleware(HomeRequired)
