@@ -3,7 +3,7 @@
  * zone and instant, and second by second around each offset change of the zones that change oddly.
  */
 import { describe, expect, it } from "@effect/vitest"
-import { dayOf, dayRange, instantOf, minuteOfDay, nextDay } from "@quai/domain/home/Day.ts"
+import { dayOf, dayRange, instantOf, isTimeZone, minuteOfDay, nextDay } from "@quai/domain/home/Day.ts"
 import { Schema } from "effect"
 
 const everyZone = Intl.supportedValuesOf("timeZone")
@@ -195,5 +195,15 @@ describe("the home's day, its invariants", () => {
     expect(iso(instantOf("2026-11-01", "01:30", "America/New_York"))).toBe("2026-11-01T05:30:00.000Z")
     // Cuba's clocks go back to midnight: the day starts at the first one.
     expect(iso(dayRange("2026-11-01", "America/Havana").start)).toBe("2026-11-01T04:00:00.000Z")
+  })
+})
+
+describe("isTimeZone", () => {
+  it("knows the runtime's zones, asked again and again (every iPhone at each heartbeat)", () => {
+    for (let ask = 0; ask < 3; ask++) {
+      expect(isTimeZone("Europe/Paris")).toBe(true)
+      expect(isTimeZone("Mars/Olympus_Mons")).toBe(false)
+      expect(isTimeZone("")).toBe(false)
+    }
   })
 })

@@ -3,14 +3,21 @@
  * caller's (`Clock`), the zone an IANA name.
  */
 
+/** The zones the runtime was found to know: asked of every iPhone at each heartbeat. */
+const knownZones = new Set<string>()
+
 /** Whether the runtime knows this time zone. */
 export const isTimeZone = (zone: string): boolean => {
+  if (knownZones.has(zone)) return true
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: zone })
-    return true
   } catch {
     return false
   }
+  // A few hundred zones exist, but any letter case of one is accepted: bounded all the same.
+  if (knownZones.size >= 1000) knownZones.clear()
+  knownZones.add(zone)
+  return true
 }
 
 const formatters = new Map<string, Intl.DateTimeFormat>()
