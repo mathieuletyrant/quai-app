@@ -195,7 +195,7 @@ export const FilmographyEntry = Schema.Struct({
 }).annotate({ identifier: "FilmographyEntry" })
 export type FilmographyEntry = typeof FilmographyEntry.Type
 
-/** A person's page: who they are, and every movie and series they're in: undated titles first, then the latest first. */
+/** A person's page: who they are, and every movie and series they're in: the latest first, undated projects last. */
 export const Person = Schema.Struct({
   id: Schema.Int,
   name: Schema.String,
@@ -208,7 +208,7 @@ export const Person = Schema.Struct({
   died: Schema.optionalKey(Schema.String),
   birthplace: Schema.optionalKey(Schema.String),
   biography: Schema.optionalKey(Schema.String),
-  /** Undated titles (not out yet) first, then the latest first; the person's own appearances (Self) left out. */
+  /** The latest first, undated projects (often without a poster) last; the person's own appearances (Self) left out. */
   filmography: Schema.Array(FilmographyEntry)
 }).annotate({ identifier: "Person" })
 export type Person = typeof Person.Type

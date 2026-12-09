@@ -119,7 +119,8 @@ private struct PushedInTitleSheet: ViewModifier {
         if let close {
             content
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbarBackground(.hidden, for: .navigationBar)
+                // No hidden bar background here: it would take the scroll edge blur with it, and
+                // the page would scroll sharp under the back and close buttons.
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button(role: .close) { close() }

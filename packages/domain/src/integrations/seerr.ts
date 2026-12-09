@@ -608,8 +608,8 @@ const dateOf = (
 ) => entry.releaseDate || entry.firstAirDate || ""
 
 /**
- * Every title once, with every part: "Paul Atreides", or "Director, Writer". Not out yet (no date)
- * first, then the latest first.
+ * Every title once, with every part: "Paul Atreides", or "Director, Writer". The latest first (one
+ * dated to come leads); a project with no date yet, often without a poster, goes last.
  */
 export const filmography = (credits: SeerrCombinedCredits): ReadonlyArray<FilmographyEntry> => {
   const parts = [
@@ -629,8 +629,8 @@ export const filmography = (credits: SeerrCombinedCredits): ReadonlyArray<Filmog
   const sorted = [...titles.values()].sort((left, right) => {
     const [before, after] = [dateOf(left.entry), dateOf(right.entry)]
     if (before === after) return 0
-    if (before === "") return -1
-    if (after === "") return 1
+    if (before === "") return 1
+    if (after === "") return -1
     return after.localeCompare(before)
   })
   return sorted.flatMap(({ entry, parts: played }) =>

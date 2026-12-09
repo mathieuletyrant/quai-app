@@ -100,14 +100,14 @@ describe("a title's info, read from Seerr", () => {
 })
 
 describe("a person's page, read from Seerr", () => {
-  it("each title once with every part, not out yet first then the latest, never as oneself", () => {
+  it("each title once with every part, the latest first, undated projects last, never as oneself", () => {
     expect(filmography(credits()).map((entry) => [entry.title.title, entry.title.year, entry.role])).toEqual([
-      ["Dune: Part Three", undefined, "Director"],
       ["Dune: Part Two", 2024, "Director"],
       ["Dune", 2021, "Director, Screenplay"],
-      ["Arrival", 2016, "Voice (uncredited), Director"]
+      ["Arrival", 2016, "Voice (uncredited), Director"],
+      ["Dune: Part Three", undefined, "Director"]
     ])
-    expect(filmography(credits())[2]!.title.state).toBe("available")
+    expect(filmography(credits())[1]!.title.state).toBe("available")
   })
 
   it("who they are, trimmed, and nothing for what TMDB leaves empty", () => {
@@ -180,7 +180,7 @@ describe("title info and person routes", () => {
       const { api } = yield* setUp({ services, answer: seerr() })
       const person = yield* api.person({ params: { id: "137427" } })
       expect(person.knownFor).toBe("Directing")
-      expect(person.filmography.map((entry) => entry.title.tmdbId)).toEqual([1225914, 693134, 438631, 329865])
+      expect(person.filmography.map((entry) => entry.title.tmdbId)).toEqual([693134, 438631, 329865, 1225914])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a person's page alone when their credits fail", () =>
