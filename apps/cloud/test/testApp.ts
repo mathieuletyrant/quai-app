@@ -30,6 +30,7 @@ import { Requests } from "@quai/domain/requests/Requests.ts"
 import { Services } from "@quai/domain/services/Services.ts"
 import { FreeUpSpace } from "@quai/domain/storage/FreeUpSpace.ts"
 import { Storage } from "@quai/domain/storage/Storage.ts"
+import { Suggestions } from "@quai/domain/suggestions/Suggestions.ts"
 import { RatioReadings } from "@quai/domain/trackers/RatioReadings.ts"
 import { Upcoming } from "@quai/domain/upcoming/Upcoming.ts"
 import { ServerInfo } from "@quai/domain/Version.ts"
@@ -74,6 +75,7 @@ export const testAppWith = <E>(
         Storage.layer,
         FreeUpSpace.layerWithoutLoop,
         Requests.layerWithoutLoop.pipe(Layer.provide(Seerr.layer)),
+        Suggestions.layerWithoutLoop.pipe(Layer.provide(Seerr.layer)),
         Upcoming.layerWithoutLoop,
         AlertActions.layer,
         Services.layer

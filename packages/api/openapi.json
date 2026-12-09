@@ -3387,6 +3387,167 @@
         }
       }
     },
+    "/api/suggestions": {
+      "get": {
+        "tags": [
+          "requests"
+        ],
+        "operationId": "listSuggestions",
+        "parameters": [
+          {
+            "name": "read",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "now"
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "unavailable",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "since"
+              ]
+            },
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Suggestions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Suggestions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/suggestions/{id}/hide": {
+      "post": {
+        "tags": [
+          "requests"
+        ],
+        "operationId": "hideSuggestion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/upcoming": {
       "get": {
         "tags": [
@@ -6115,6 +6276,119 @@
           "seedCleanup"
         ]
       },
+      "Suggestions": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            }
+          },
+          "status": {
+            "$ref": "#/components/schemas/RequestsStatus"
+          },
+          "checkedAt": {
+            "type": "number"
+          },
+          "unavailableSince": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "RequestsStatus": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "unavailable",
+          "notConfigured"
+        ]
+      },
+      "Suggestion": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "$ref": "#/components/schemas/SearchResult"
+          },
+          "because": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "because"
+        ],
+        "additionalProperties": false
+      },
+      "SearchResult": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TitleKind"
+          },
+          "tmdbId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "tvdbId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "posterUrl": {
+            "type": "string"
+          },
+          "overview": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TitleState"
+          },
+          "rating": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "tmdbId",
+          "title",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "TitleState": {
+        "type": "string",
+        "enum": [
+          "requestable",
+          "requested",
+          "partial",
+          "available"
+        ]
+      },
+      "TitleKind": {
+        "type": "string",
+        "enum": [
+          "movie",
+          "series"
+        ]
+      },
       "RequestFailedEncoded": {
         "type": "object",
         "properties": {
@@ -6191,67 +6465,6 @@
           "title"
         ],
         "additionalProperties": false
-      },
-      "SearchResult": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "$ref": "#/components/schemas/TitleKind"
-          },
-          "tmdbId": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "tvdbId": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "title": {
-            "type": "string"
-          },
-          "year": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "posterUrl": {
-            "type": "string"
-          },
-          "overview": {
-            "type": "string"
-          },
-          "state": {
-            "$ref": "#/components/schemas/TitleState"
-          },
-          "rating": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "kind",
-          "tmdbId",
-          "title",
-          "state"
-        ],
-        "additionalProperties": false
-      },
-      "TitleState": {
-        "type": "string",
-        "enum": [
-          "requestable",
-          "requested",
-          "partial",
-          "available"
-        ]
-      },
-      "TitleKind": {
-        "type": "string",
-        "enum": [
-          "movie",
-          "series"
-        ]
       },
       "TitleInfo": {
         "type": "object",
@@ -6507,14 +6720,6 @@
           "status"
         ],
         "additionalProperties": false
-      },
-      "RequestsStatus": {
-        "type": "string",
-        "enum": [
-          "ok",
-          "unavailable",
-          "notConfigured"
-        ]
       },
       "MediaRequest": {
         "type": "object",

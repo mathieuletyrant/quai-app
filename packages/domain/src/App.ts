@@ -25,6 +25,7 @@ import { Services } from "./services/Services.ts"
 import { DiskReadings } from "./storage/DiskReadings.ts"
 import { FreeUpSpace } from "./storage/FreeUpSpace.ts"
 import { Storage } from "./storage/Storage.ts"
+import { Suggestions } from "./suggestions/Suggestions.ts"
 import { RatioReadings } from "./trackers/RatioReadings.ts"
 import { ShownSpaceBack } from "./upcoming/ShownSpaceBack.ts"
 import { Upcoming } from "./upcoming/Upcoming.ts"
@@ -42,6 +43,7 @@ const HomeData = FlowStore.layer.pipe(
 export const HomeServices = Layer.mergeAll(
   ActionRunner.layer,
   Requests.layer,
+  Suggestions.layer,
   AlertActions.layer,
   RatioReadings.layer
 )

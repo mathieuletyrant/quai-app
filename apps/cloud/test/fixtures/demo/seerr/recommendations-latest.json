@@ -1,0 +1,12 @@
+{
+  "page": 1,
+  "totalPages": 1,
+  "totalResults": 5,
+  "results": [
+    { "id": 90228, "mediaType": "tv", "name": "The Quiet Station", "firstAirDate": "2025-03-14", "posterPath": null, "overview": "A night shift at a lighthouse radio station picks up voices from the sea.", "voteAverage": 7.0, "voteCount": 420 },
+    { "id": 910001, "mediaType": "movie", "title": "Paper Comets", "releaseDate": "2025-09-19", "posterPath": null, "overview": "Two kids build a rocket from the town's old newspapers.", "voteAverage": 7.6, "voteCount": 860 },
+    { "id": 910002, "mediaType": "movie", "title": "Glass Orchard", "releaseDate": "2024-04-05", "posterPath": null, "overview": "An orchard where the fruit rings like bells.", "voteAverage": 6.9, "voteCount": 310 },
+    { "id": 910003, "mediaType": "tv", "name": "Saltwater Hours", "firstAirDate": "2026-02-02", "posterPath": null, "overview": "A ferry crew, one crossing per episode.", "voteAverage": 8.0, "voteCount": 540 },
+    { "id": 1084199, "mediaType": "movie", "title": "Tears of Steel", "releaseDate": "2012-09-26", "posterPath": null, "voteAverage": 6.4, "voteCount": 900, "mediaInfo": { "status": 5 } }
+  ]
+}
