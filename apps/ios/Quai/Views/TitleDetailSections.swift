@@ -3,6 +3,7 @@ import SwiftUI
 typealias TitleDetail = Components.Schemas.TitleDetail
 typealias SeasonDetail = Components.Schemas.SeasonDetail
 typealias EpisodeRow = Components.Schemas.EpisodeRow
+typealias SeasonEpisode = Components.Schemas.SeasonEpisode
 
 /// A section of a title's page: its name in bold.
 struct DetailHeading: View {
@@ -34,9 +35,49 @@ extension EpisodeRow {
     }
 }
 
+/// Where an episode of a season stands, as its row says it.
+enum EpisodeStatus: Equatable {
+    case onDisk
+    /// Aired, monitored, without its file: Sonarr's Wanted.
+    case missing
+    /// Aired without its file, and Sonarr won't download it.
+    case notMonitored
+    /// To air: Sonarr downloads it then when monitored.
+    case toAir
+}
+
+extension SeasonEpisode {
+    /// "S02E03 · Who Is Alive?"
+    var name: String { EpisodeRow(season: season, episode: episode, title: title, airsAt: airsAt).name }
+
+    /// An episode with no air date hasn't aired.
+    func status(now: Date = .now) -> EpisodeStatus {
+        if onDisk { return .onDisk }
+        guard let airsAt, airsAt <= now.timeIntervalSince1970 else { return .toAir }
+        return monitored ? .missing : .notMonitored
+    }
+
+    /// What the row says on its right: "On disk", "Not monitored", or its air date ("TBA" without one).
+    func label(now: Date = .now, locale: Locale = .current) -> String {
+        switch status(now: now) {
+        case .onDisk: "On disk"
+        case .notMonitored: "Not monitored"
+        case .missing, .toAir: EpisodeRow(season: season, episode: episode, title: title, airsAt: airsAt).day(locale: locale) ?? "TBA"
+        }
+    }
+}
+
 extension SeasonDetail {
     /// "Season 2", or "Specials" for season 0.
     var name: String { number == 0 ? "Specials" : "Season \(number)" }
+
+    /// The episodes an unfolded season lists: every one, from a Quai Home that sends them; else only
+    /// those missing, as an older one did.
+    var listed: [SeasonEpisode] {
+        episodes ?? missing.map {
+            SeasonEpisode(season: $0.season, episode: $0.episode, title: $0.title, airsAt: $0.airsAt, onDisk: false, monitored: true)
+        }
+    }
 
     /// "8 of 10 · 19 GB"; "None on disk" with nothing yet.
     var summary: String {
@@ -117,17 +158,8 @@ struct SeasonsSection: View {
                             .font(QuaiFont.caption)
                             .foregroundStyle(Palette.secondaryText)
                     }
-                    ForEach(season.missing, id: \.code) { episode in
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(episode.name)
-                                .font(QuaiFont.subheadline)
-                                .foregroundStyle(Palette.primaryText)
-                                .lineLimit(2)
-                            Spacer(minLength: 8)
-                            if let day = episode.day() {
-                                Text(day).font(QuaiFont.caption).foregroundStyle(Palette.wantedText)
-                            }
-                        }
+                    ForEach(season.listed, id: \.episode) { episode in
+                        episodeRow(episode)
                     }
                     fileLine("Quality", season.qualities.joined(separator: ", "))
                     fileLine("Audio", Languages.names(season.audioLanguages) ?? "")
@@ -140,6 +172,30 @@ struct SeasonsSection: View {
             }
         }
         .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+    }
+
+    /// "S02E03 · Who Is Alive?" and where it stands: on disk, missing (its date, in Wanted's colour),
+    /// not monitored, or the day it airs.
+    private func episodeRow(_ episode: SeasonEpisode) -> some View {
+        let status = episode.status()
+        return HStack(alignment: .firstTextBaseline) {
+            Text(episode.name)
+                .font(QuaiFont.subheadline)
+                .foregroundStyle(status == .onDisk ? Palette.primaryText : Palette.secondaryText)
+                .lineLimit(2)
+            Spacer(minLength: 8)
+            Text(episode.label())
+                .font(QuaiFont.caption)
+                .foregroundStyle(statusColor(status))
+        }
+    }
+
+    private func statusColor(_ status: EpisodeStatus) -> Color {
+        switch status {
+        case .onDisk: Palette.ok
+        case .missing: Palette.wantedText
+        case .notMonitored, .toAir: Palette.tertiaryText
+        }
     }
 
     /// "Audio  French, English", only when the season's files say it.

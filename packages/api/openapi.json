@@ -8135,6 +8135,12 @@
               "$ref": "#/components/schemas/EpisodeRow"
             }
           },
+          "episodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeasonEpisode"
+            }
+          },
           "qualities": {
             "type": "array",
             "items": {
@@ -8165,6 +8171,40 @@
           "qualities",
           "audioLanguages",
           "subtitleLanguages"
+        ],
+        "additionalProperties": false
+      },
+      "SeasonEpisode": {
+        "type": "object",
+        "properties": {
+          "season": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "episode": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "title": {
+            "type": "string"
+          },
+          "airsAt": {
+            "type": "number"
+          },
+          "onDisk": {
+            "type": "boolean"
+          },
+          "monitored": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "season",
+          "episode",
+          "onDisk",
+          "monitored"
         ],
         "additionalProperties": false
       },

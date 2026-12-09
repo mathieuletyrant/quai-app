@@ -305,9 +305,9 @@ downloading, wanted…), read in the app.
 
 **Title page**. What the app shows of one title of the *Library*, opened from its poster or its
 card: where it stands; a movie's file (its quality, its video, the audio and subtitle languages read
-off it); a series' next episode and its seasons, each with what it has on disk, the episodes it
-misses and the languages every one of its episodes has. Subtitles beside a file (Bazarr's) aren't
-counted. Under it, the title's *Title info*.
+off it); a series' next episode and its seasons, each with what it has on disk, its episodes (each on
+disk, missing, not monitored or to air) and the languages every one of its episodes has. Subtitles
+beside a file (Bazarr's) aren't counted. Under it, the title's *Title info*.
 _Avoid_: detail (in words people read)
 
 **Title info** (`TitleInfo`, `GET /api/titles/:kind/:tmdbId`). What Seerr (TMDB) says of a title, in
@@ -330,10 +330,10 @@ series) and, after them, added last to Radarr and Sonarr, each idea once with th
 it (its *because*, and *watched* for those watched, which weigh double), most recommended first, then
 the best rated. Only titles free to request: none the library has, Seerr was asked for, or anyone
 played on Jellyfin. Worked out by Quai Home every hour and right after a title is added, the 100 best
-kept; the iPhone draws 20 of them each time the screen opens, is pulled or changes kind, the best more
-likely, and *Other ideas* draws 20 not shown yet (when fewer are left, those and others). The Home
-tile draws its own each time. *Already seen* and *Not interested* hide an idea for good, for the whole
-home. A Home tile and its screen.
+kept; the iPhone draws 20 of them, the best more likely, each time the Home shows: its tile shows the
+best of the 20, the screen it opens lists them. The screen draws anew when pulled or changing kind,
+and *Other ideas* draws 20 not shown yet (when fewer are left, those and others). *Already seen*
+and *Not interested* hide an idea for good, for the whole home. A Home tile and its screen.
 _Avoid_: recommendations (TMDB's, for one title: its *Title info*'s), suggestions (in words people read),
 discover
 
