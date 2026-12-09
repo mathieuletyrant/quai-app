@@ -9,7 +9,7 @@ import {
   screenAnswerKeptMs
 } from "@quai/domain/home/HomeReads.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
-import { Effect, Fiber, Layer, Logger, Option, Schema } from "effect"
+import { Effect, Fiber, Layer, Logger, Option, Schema, SchemaGetter } from "effect"
 import { TestClock } from "effect/testing"
 import { type Answer, makeFakeHome, recordedHome, type Recording, settle, testLink } from "../fakeHome.ts"
 
@@ -126,6 +126,37 @@ describe("HomeReads, the same GET read again", () => {
         Option.some({ version: "5.2" })
       ])
       expect(statusCalls(home)).toBe(1)
+    }).pipe(Effect.provide(reads)))
+
+  it.effect("its body is decoded once per answer and schema, whoever reads it: a library's is megabytes", () =>
+    Effect.gen(function*() {
+      let decodes = 0
+      const Counted = Schema.String.pipe(Schema.decodeTo(Schema.String, {
+        decode: SchemaGetter.transform((version: string) => {
+          decodes++
+          return version
+        }),
+        encode: SchemaGetter.passthrough()
+      }))
+      const counted = { ...status, schema: Schema.Struct({ version: Counted }) }
+      let version = "5.2"
+      yield* homeAnswering(() => ({ json: { version } }))
+      const homeReads = yield* HomeReads
+      const first = yield* homeReads.read(counted)
+      const [second] = yield* Effect.all([homeReads.read(counted), homeReads.read(counted)], {
+        concurrency: "unbounded"
+      })
+      expect(decodes).toBe(1)
+      // The same value, not a copy: what is built on it once (an index) serves every reader.
+      expect(second).toBe(first)
+      // Another schema on the same answer is decoded too, once.
+      expect(yield* homeReads.read(status)).toEqual(Option.some({ version: "5.2" }))
+      expect(yield* homeReads.read(status)).toEqual(Option.some({ version: "5.2" }))
+      // A new answer is decoded again.
+      version = "5.3"
+      yield* TestClock.adjust(answerKeptMs)
+      expect(yield* homeReads.read(counted)).toEqual(Option.some({ version: "5.3" }))
+      expect(decodes).toBe(2)
     }).pipe(Effect.provide(reads)))
 
   it.effect("its 2xx answer serves the reads for a few seconds, then it's asked again", () =>
@@ -357,6 +388,18 @@ describe("the answers kept", () => {
     expect(gets.size()).toBe(0)
   })
 
+  it("forget, given a mark, only what left by then: what was read again since stays", () => {
+    const gets = makeKeptGets<string>()
+    gets.begin("radarr", "/calendar", "calendar", { now })(now, true)
+    const pulled = gets.mark()
+    gets.begin("radarr", "/movie", "read again for the pull", { now })(now, true)
+    gets.begin("sonarr", "/series", "series", { now })(now, true)
+    gets.forget("radarr", pulled)
+    expect(gets.find("radarr", "/calendar", now, 60_000)).toBeUndefined()
+    expect(gets.find("radarr", "/movie", now, 60_000)).toBe("read again for the pull")
+    expect(gets.find("sonarr", "/series", now, 60_000)).toBe("series")
+  })
+
   it("kept as long as the reader that asked it allows, when longer (a worked-out list's slow reads)", () => {
     const gets = makeKeptGets<string>(60_000)
     gets.begin("radarr", "/movie", "movies", { now, allows: 600_000 })(now, true)
@@ -367,6 +410,17 @@ describe("the answers kept", () => {
     expect(gets.find("radarr", "/movie", later, 600_000)).toBe("movies")
     expect(gets.find("radarr", "/movie", later, 60_000)).toBeUndefined()
     expect(gets.find("radarr", "/queue", later, 600_000)).toBeUndefined()
+  })
+
+  it("a path a slow reader asked stays kept as long when a quicker reader asks it again (a screen, then To fix)", () => {
+    const gets = makeKeptGets<string>(60_000)
+    gets.begin("radarr", "/movie", "slow", { now, allows: 600_000 })(now, true)
+    // A minute on, a screen finds it too old and reads again: its answer is kept 10 minutes too.
+    const screen = now + 61_000
+    gets.begin("radarr", "/movie", "screen", { now: screen })(screen, true)
+    const later = screen + 5 * 60_000
+    gets.begin("sonarr", "/queue", "queue", { now: later })(later, true)
+    expect(gets.find("radarr", "/movie", later, 600_000)).toBe("screen")
   })
 
   it("don't pile up: a path asked once (a history since a moment) goes when it is too old for anyone", () => {

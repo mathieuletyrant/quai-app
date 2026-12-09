@@ -20,6 +20,10 @@ struct LibraryQueryTests {
         """#)
     }
 
+    @Test func aToZUntilTheIPhoneChoosesSoTheIndexShows() {
+        #expect(LibrarySort.standard == .title)
+    }
+
     @Test func sortsNewestByTitleByYearOrBySize() throws {
         let titles = try library()
         #expect(LibrarySort.recent.sorted(titles).map(\.id) == ["movie:3", "series:2", "movie:1", "movie:4"])
@@ -56,6 +60,33 @@ struct LibraryQueryTests {
         #expect(LibraryIndex.firstTitle(for: "B", in: sorted) == "series:2")
         #expect(LibraryIndex.firstTitle(for: "Z", in: sorted) == nil)
         #expect(LibraryIndex.letters(of: []).isEmpty)
+    }
+
+    @Test @MainActor func theShownTitlesFollowEachChange() throws {
+        let titles = try library()
+        let shown = LibraryShown()
+        var query = LibraryShown.Query(items: titles, scope: .all, filter: .all, sort: .title, search: "")
+        #expect(shown.titles(query).map(\.id) == ["movie:1", "movie:4", "series:2", "movie:3"])
+        // Asked again, the same answer.
+        #expect(shown.titles(query).map(\.id) == ["movie:1", "movie:4", "series:2", "movie:3"])
+        #expect(shown.letters(of: shown.titles(query)) == ["#", "A", "B", "E"])
+        query.scope = .movies
+        #expect(shown.titles(query).map(\.id) == ["movie:1", "movie:4", "movie:3"])
+        #expect(shown.letters(of: shown.titles(query)) == ["#", "A", "E"])
+        query.filter = .onDisk
+        #expect(shown.titles(query).map(\.id) == ["movie:4", "movie:3"])
+        query.sort = .size
+        #expect(shown.titles(query).map(\.id) == ["movie:4", "movie:3"])
+        query.search = "ame"
+        #expect(shown.titles(query).map(\.id) == ["movie:4"])
+        // A library read again, with a title gone.
+        query.items = titles.filter { $0.id != "movie:4" }
+        #expect(shown.titles(query).isEmpty)
+        #expect(shown.inScope(query.items, .series).map(\.id) == ["series:2"])
+        query.items = []
+        query.search = ""
+        #expect(shown.titles(query).isEmpty)
+        #expect(shown.letters(of: []).isEmpty)
     }
 
     @Test func aTitleThatIsOnlyAnArticleKeepsIt() throws {

@@ -381,7 +381,6 @@ export class Upcoming extends Context.Service<Upcoming, {
         workOut: (why, before, startedAt) =>
           Effect.gen(function*() {
             const reach = yield* linked
-            if (why === "pull") yield* Effect.forEach(ownServices, reads.forget, { discard: true })
             const day = yield* today
             const stack = yield* readStack(reads, reach, rangeReads(day.today, upcomingReleaseDays, day.zone))
             const toFix = yield* fixes.workedOut().pipe(Effect.provideService(ReaderSeesToFix, false))
@@ -401,10 +400,18 @@ export class Upcoming extends Context.Service<Upcoming, {
       const list = (asked?: { readonly pull?: boolean; readonly since?: boolean }) =>
         Effect.gen(function*(): Effect.fn.Return<UpcomingList, HomeOffline> {
           const reach = yield* linked
+          const pulledAt = yield* reads.readSoFar
           // Upcoming shows only part of the To fix list: its reader is still notified of the rest.
           const toFix = yield* fixes.workedOut({ pull: asked?.pull === true }).pipe(
             Effect.provideService(ReaderSeesToFix, false)
           )
+          // A pull reads Upcoming's own services again, but what To fix just read again for it
+          // (the libraries, megabytes) serves as it is.
+          if (asked?.pull === true) {
+            yield* Effect.forEach(ownServices, (service) => reads.forget(service, { readBefore: pulledAt }), {
+              discard: true
+            })
+          }
           const day = yield* today
           let ownReads = (yield* own.latest(asked)).value
           // A new day changes what the calendars hold: read from it, however recent the last working out.

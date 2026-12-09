@@ -1,0 +1,90 @@
+import SwiftUI
+
+/// Adding (or requesting) titles Seerr knows, wherever they are listed (Search, For you): what an add
+/// just changed until the list is read again, the title being sent, the pages a tap opens, what came of it.
+@MainActor @Observable
+final class TitleRequests {
+    /// What an add just changed, until the list is read again.
+    var states: [String: TitleState] = [:]
+    var working: String?
+    /// The title to add: the add flow asks the rest (a movie now or later, a series which seasons).
+    var adding: SearchResult?
+    /// A title tapped that Radarr or Sonarr has: its library page.
+    var opened: LibraryItem?
+    /// A title tapped that isn't in the library yet: what Seerr says of it.
+    var previewing: SearchResult?
+    /// Added from that preview: asked once its sheet is gone, so the add flow can open.
+    var requestAfterPreview: SearchResult?
+    var notice: String?
+    /// "Added", "Requested": the notice's title.
+    var noticeTitle = "Added"
+    /// Once a title is added or requested (For you reads its ideas again).
+    @ObservationIgnored var requested: @MainActor (SearchResult) async -> Void = { _ in }
+
+    func state(of result: SearchResult) -> TitleState { states[result.id] ?? result.state }
+
+    func isWorking(on result: SearchResult) -> Bool { working == result.id }
+
+    /// Its library page when Radarr or Sonarr has it, Seerr's details otherwise. A title Seerr says
+    /// is requested or there may have reached the library since it was read: read it again first.
+    func open(_ result: SearchResult, in connection: Connection) {
+        if let item = result.match(in: connection.library) {
+            opened = item
+            return
+        }
+        guard state(of: result) != .requestable else {
+            previewing = result
+            return
+        }
+        Task {
+            await connection.loadLibrary()
+            if let item = result.match(in: connection.library) { opened = item } else { previewing = result }
+        }
+    }
+
+    /// The add flow takes it: straight to Radarr or Sonarr, or through Seerr (Request as).
+    func request(_ result: SearchResult, in connection: Connection) {
+        notice = nil
+        adding = result
+    }
+
+    func added(_ outcome: AddOutcome) {
+        states[outcome.result.id] = outcome.state
+        noticeTitle = outcome.title
+        notice = outcome.notice
+        Task { await requested(outcome.result) }
+    }
+}
+
+extension View {
+    /// The pages `requests` opens: a title's library page, Seerr's page of one that isn't there,
+    /// the add flow (which says why an add failed).
+    func titleRequests(_ requests: TitleRequests) -> some View {
+        modifier(TitleRequestSheets(requests: requests))
+    }
+}
+
+private struct TitleRequestSheets: ViewModifier {
+    @Environment(Connection.self) private var connection
+    @Bindable var requests: TitleRequests
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $requests.opened) { item in
+                TitleSheet { TitleDetailView(item: item) }
+            }
+            .sheet(item: $requests.previewing, onDismiss: {
+                guard let result = requests.requestAfterPreview else { return }
+                requests.requestAfterPreview = nil
+                requests.request(result, in: connection)
+            }, content: { result in
+                TitleSheet {
+                    SearchResultDetail(result: result, state: requests.state(of: result)) {
+                        requests.requestAfterPreview = result
+                        requests.previewing = nil
+                    }
+                }
+            })
+            .addFlow($requests.adding, working: $requests.working) { outcome in requests.added(outcome) }
+    }
+}

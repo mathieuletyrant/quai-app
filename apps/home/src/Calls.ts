@@ -13,9 +13,10 @@ export type CallAnswer =
 
 /**
  * Largest response body Quai reads; bigger ones come back as a failure. Sized for the library
- * lists: Radarr's `/api/v3/movie` runs to a few kilobytes per title.
+ * lists: Radarr's `/api/v3/movie` runs to a few kilobytes per title, 17 MB for 10 000 movies as
+ * recorded. Too small a cap fails a big library at every read, and every reader asks it again.
  */
-export const maxBodyBytes = 16_000_000
+export const maxBodyBytes = 64_000_000
 
 /**
  * A response's body, or None when it is larger than `maxBodyBytes`: the length it declares is

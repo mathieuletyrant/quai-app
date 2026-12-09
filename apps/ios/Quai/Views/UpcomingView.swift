@@ -80,12 +80,18 @@ struct UpcomingSchedule {
         }
     }
 
+    /// Made once for the schedule: each row asks it several questions.
+    private let calendar: Calendar
+    private let formatters: Formatters
+
     init(now: Date = .now, timeZone identifier: String) {
         self.now = now
         timeZone = TimeZone(identifier: identifier) ?? .current
+        calendar = Self.calendar(in: timeZone)
+        formatters = Formatters(timeZone: timeZone)
     }
 
-    private var calendar: Calendar {
+    private static func calendar(in timeZone: TimeZone) -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         calendar.locale = Locale(identifier: "en_US_POSIX")
@@ -155,11 +161,25 @@ struct UpcomingSchedule {
     }
 
     private func format(_ pattern: String, _ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = timeZone
-        formatter.dateFormat = pattern
-        return formatter.string(from: date)
+        formatters.string(pattern, date)
+    }
+
+    /// One formatter per pattern, kept by the schedule: a DateFormatter costs far more to make than to use.
+    private final class Formatters {
+        private let timeZone: TimeZone
+        private var byPattern: [String: DateFormatter] = [:]
+
+        init(timeZone: TimeZone) { self.timeZone = timeZone }
+
+        func string(_ pattern: String, _ date: Date) -> String {
+            if let formatter = byPattern[pattern] { return formatter.string(from: date) }
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = timeZone
+            formatter.dateFormat = pattern
+            byPattern[pattern] = formatter
+            return formatter.string(from: date)
+        }
     }
 
     /// The rows of one part of the screen.
@@ -246,6 +266,9 @@ struct UpcomingView: View {
             } else if connection.upcoming != nil, shown.isEmpty {
                 MessageTile(title: "Nothing planned", message: emptyMessage, systemImage: "calendar", color: Palette.releases)
             }
+            // One schedule and one pass over the Library for every row.
+            let schedule = schedule
+            let titles = libraryTitles(for: shown)
             ForEach(schedule.periods(shown)) { group in
                 GroupedSection(header: group.title) {
                     ForEach(group.items) { item in
@@ -254,7 +277,7 @@ struct UpcomingView: View {
                             NavigationLink { FixesView() } label: { UpcomingRow(item: item, when: when) }
                                 .buttonStyle(.plain)
                                 .accessibilityHint("Opens To fix")
-                        } else if let title = libraryItem(item) {
+                        } else if let title = item.libraryId.flatMap({ titles[$0] }) {
                             Button { selected = title } label: { UpcomingRow(item: item, when: when) }
                                 .buttonStyle(.plain)
                                 .accessibilityHint("Opens it in the Library")
@@ -280,10 +303,16 @@ struct UpcomingView: View {
         }
     }
 
-    /// The release's title in the Library, once the Library is loaded.
-    private func libraryItem(_ item: UpcomingItem) -> LibraryItem? {
-        guard let id = item.libraryId else { return nil }
-        return connection.library?.items.first { $0.id == id }
+    /// The rows' titles in the Library, by id, once the Library is loaded: one pass over its
+    /// thousands of titles, not one per row.
+    private func libraryTitles(for items: [UpcomingItem]) -> [String: LibraryItem] {
+        let ids = Set(items.compactMap(\.libraryId))
+        guard !ids.isEmpty, let library = connection.library?.items else { return [:] }
+        var titles: [String: LibraryItem] = [:]
+        for title in library where ids.contains(title.id) {
+            titles[title.id] = title
+        }
+        return titles
     }
 
     private var emptyMessage: String {

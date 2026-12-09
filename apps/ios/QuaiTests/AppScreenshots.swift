@@ -74,6 +74,15 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home-upcoming-light")
     }
 
+    /// For you: the ideas from the titles the demo home added last.
+    @Test func forYou() async throws {
+        let connection = try await Self.pairedConnection()
+        let window = try Self.show(NavigationStack { ForYouView() }.tint(.quaiAccent), connection)
+        try await Self.until("the ideas") { connection.suggestions != nil }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-for-you")
+    }
+
     /// The Home scrolled to its end: the Recently added and Wanted tiles, the disk, the services and the trackers.
     @Test func homeBottom() async throws {
         let connection = try await Self.pairedConnection()

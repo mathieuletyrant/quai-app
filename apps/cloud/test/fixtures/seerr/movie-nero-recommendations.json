@@ -1,0 +1,9 @@
+{
+  "page": 1,
+  "totalPages": 1,
+  "totalResults": 2,
+  "results": [
+    { "id": 329865, "mediaType": "movie", "title": "Arrival", "releaseDate": "2016-11-10", "posterPath": "/x2FJsf1ElAgr63Y3PNPtJrcmpoe.jpg", "voteAverage": 7.6, "voteCount": 18000 },
+    { "id": 1084199, "mediaType": "movie", "title": "Runner", "releaseDate": "2026-10-02", "posterPath": null, "voteAverage": 0, "voteCount": 0 }
+  ]
+}

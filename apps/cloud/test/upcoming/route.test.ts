@@ -254,6 +254,9 @@ describe("upcoming route", () => {
       expect(new Set([...again].map((call) => call.split(" ")[0]))).toEqual(new Set(everything))
       expect(again).toContain("reclaimerr /api/v1/candidates")
       expect(again).toContain("radarr /api/v3/calendar")
+      // Each GET once: what To fix read again for this pull serves Upcoming too (the library is megabytes).
+      const asked = home.calls.slice(before).map((call) => `${call.service} ${call.path}`)
+      expect(asked.filter((call, index) => asked.indexOf(call) !== index)).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a service Quai Home doesn't reach is never mentioned", () =>

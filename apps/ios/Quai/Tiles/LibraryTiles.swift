@@ -13,14 +13,30 @@ struct LibraryHighlights {
 
     var isEmpty: Bool { latest.isEmpty }
 
+    /// One pass over the library: it can hold thousands of titles, and Home works this out at each drawing.
     init(_ items: [LibraryItem], now: Date = .now) {
-        let added = items.filter { $0.addedAt != nil }.sorted { ($0.addedAt ?? 0) > ($1.addedAt ?? 0) }
         let weekAgo = now.addingTimeInterval(-7 * 24 * 3600).timeIntervalSince1970
-        latest = Array(added.prefix(4))
-        addedThisWeek = added.filter { ($0.addedAt ?? 0) >= weekAgo }.count
-        let missing = items.filter { $0.status == .wanted }
-        wanted = missing.count
-        wantedItems = Array(missing.prefix(3))
+        var latest: [LibraryItem] = []
+        var addedThisWeek = 0
+        var wantedItems: [LibraryItem] = []
+        var wanted = 0
+        for item in items {
+            if let addedAt = item.addedAt {
+                if addedAt >= weekAgo { addedThisWeek += 1 }
+                // After those added at the same time: a tie keeps the library's order.
+                let place = latest.firstIndex { ($0.addedAt ?? 0) < addedAt } ?? latest.endIndex
+                if place < 4 { latest.insert(item, at: place) }
+                if latest.count > 4 { latest.removeLast() }
+            }
+            if item.status == .wanted {
+                wanted += 1
+                if wantedItems.count < 3 { wantedItems.append(item) }
+            }
+        }
+        self.latest = latest
+        self.addedThisWeek = addedThisWeek
+        self.wanted = wanted
+        self.wantedItems = wantedItems
     }
 
     /// "4 this week", or the latest title's caption when none came this week.

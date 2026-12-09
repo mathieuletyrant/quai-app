@@ -9,7 +9,7 @@ extension JournalEntry {
 /// The journal's lines by day, newest first as they came: "Today", "Yesterday", then the date.
 struct JournalDay: Identifiable {
     let title: String
-    let entries: [JournalEntry]
+    private(set) var entries: [JournalEntry]
 
     var id: String { title }
 
@@ -17,8 +17,9 @@ struct JournalDay: Identifiable {
         var days: [JournalDay] = []
         for entry in entries {
             let title = dayTitle(entry.date, now: now, calendar: calendar)
-            if let last = days.last, last.title == title {
-                days[days.count - 1] = JournalDay(title: title, entries: last.entries + [entry])
+            if days.last?.title == title {
+                // In place: copying the day's entries for each one would cost the square of a busy day.
+                days[days.count - 1].entries.append(entry)
             } else {
                 days.append(JournalDay(title: title, entries: [entry]))
             }

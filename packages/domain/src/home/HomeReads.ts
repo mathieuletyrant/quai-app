@@ -93,23 +93,31 @@ export const AnswersKeptFor = Context.Reference<number>("quai/AnswersKeptFor", {
   defaultValue: () => answerKeptMs
 })
 
-/** A GET on its way (`at` null), or answered at `at` and kept `keptMs`. */
+/** A GET on its way (`at` null), or answered at `at` and kept `keptMs`; the `number`th to leave. */
 interface KeptGet<A> {
   readonly service: HomeProtocol.HomeService
   readonly answer: A
   readonly keptMs: number
+  readonly number: number
   at: number | null
 }
 
+/** How many GETs had left at some moment: `forget` given it leaves those that left after. */
+export type ReadMark = number
+
 /**
  * The GETs on their way and their 2xx answers, by service and path, each kept `keptMs` at most, or
- * as long as the reader that asked it allows when longer (a worked-out list's slow reads). One
+ * as long as the longest any reader of that path allowed (a worked-out list's slow reads). One
  * reader may take an answer another finds too old: how old is the reader's to say.
  */
 export const makeKeptGets = <A>(keptMs: number = screenAnswerKeptMs) => {
   const gets = new Map<string, KeptGet<A>>()
   const keyOf = (service: HomeProtocol.HomeService, path: string) => `${service} ${path}`
+  let sweptAt = Number.NEGATIVE_INFINITY
+  let left = 0
   return {
+    /** How many GETs have left so far. */
+    mark: (): ReadMark => left,
     /** The GET on its way, or its answer when it is at most `maxAgeMs` old. */
     find: (service: HomeProtocol.HomeService, path: string, now: number, maxAgeMs: number): A | undefined => {
       const found = gets.get(keyOf(service, path))
@@ -126,9 +134,16 @@ export const makeKeptGets = <A>(keptMs: number = screenAnswerKeptMs) => {
       answer: A,
       { allows = keptMs, now }: { readonly now: number; readonly allows?: number }
     ) => {
-      for (const [key, kept] of gets) if (kept.at !== null && now - kept.at >= kept.keptMs) gets.delete(key)
       const key = keyOf(service, path)
-      const leaving: KeptGet<A> = { service, answer, keptMs: Math.max(keptMs, allows), at: null }
+      // A screen asking again what To fix keeps 10 minutes keeps it as long: To fix would ask again otherwise.
+      const allowed = Math.max(keptMs, allows, gets.get(key)?.keptMs ?? 0)
+      // A sweep at most every second: a burst of GETs (Free up space's file lists, thousands) isn't quadratic.
+      if (now - sweptAt >= 1_000) {
+        sweptAt = now
+        for (const [other, kept] of gets) if (kept.at !== null && now - kept.at >= kept.keptMs) gets.delete(other)
+      }
+      left += 1
+      const leaving: KeptGet<A> = { service, answer, keptMs: allowed, number: left, at: null }
       gets.set(key, leaving)
       return (settledAt: number, keep: boolean) => {
         if (gets.get(key) !== leaving) return
@@ -136,19 +151,45 @@ export const makeKeptGets = <A>(keptMs: number = screenAnswerKeptMs) => {
         else gets.delete(key)
       }
     },
-    /** Forgets a service's answers, or every answer. */
-    forget: (service?: HomeProtocol.HomeService) => {
-      for (const [key, kept] of gets) if (service === undefined || kept.service === service) gets.delete(key)
+    /** Forgets a service's answers, or every answer; only the GETs that left by `mark`, when given. */
+    forget: (service?: HomeProtocol.HomeService, mark?: ReadMark) => {
+      for (const [key, kept] of gets) {
+        if ((service === undefined || kept.service === service) && (mark === undefined || kept.number <= mark)) {
+          gets.delete(key)
+        }
+      }
     },
     size: () => gets.size
   }
+}
+
+/**
+ * Each kept answer's bodies as decoded, by schema: the readers of one answer share one decode. A
+ * library's body runs to megabytes (Radarr's movies: ~90 ms to decode on a laptop), and a screen's
+ * routes read it together (the Library, Upcoming, To fix, the Services tile). What is decoded is
+ * read-only, so sharing it is safe. Goes with its answer.
+ */
+const decodedBodies = new WeakMap<Outcome, Map<Schema.Codec<unknown, unknown>, Option.Option<unknown>>>()
+
+/** A 2xx body, decoded once per answer and schema. */
+const decodedOnce = <A>(schema: Schema.Codec<A, unknown>, outcome: Extract<Outcome, { _tag: "Answered" }>) => {
+  let bySchema = decodedBodies.get(outcome)
+  if (bySchema === undefined) {
+    bySchema = new Map()
+    decodedBodies.set(outcome, bySchema)
+  }
+  const kept = bySchema.get(schema)
+  if (kept !== undefined) return kept as Option.Option<A>
+  const value = readJson(schema, outcome.body)
+  bySchema.set(schema, value)
+  return value
 }
 
 /** What a read's outcome holds: its value, the read's `notFound` for a 404 that has one, else None. */
 const valueOf = <A>(spec: Read<A>, outcome: Outcome): Option.Option<A> => {
   if (outcome._tag === "Failed") return Option.none()
   if (outcome.status === 404 && spec.notFound !== undefined) return Option.some(spec.notFound)
-  return isSuccess(outcome.status) ? readJson(spec.schema, outcome.body) : Option.none()
+  return isSuccess(outcome.status) ? decodedOnce(spec.schema, outcome) : Option.none()
 }
 
 /** Why a read gave nothing, in words for the log and the service's health. */
@@ -199,8 +240,17 @@ export class HomeReads extends Context.Service<HomeReads, {
     refused: (message: string) => E,
     options?: { readonly timeoutMs?: number }
   ) => Effect.Effect<string, HomeOffline | E>
-  /** Forgets the answers kept of a service: it said something changed (a webhook). */
-  readonly forget: (service: HomeProtocol.HomeService) => Effect.Effect<void>
+  /**
+   * Forgets the answers kept of a service: it said something changed (a webhook), or a pull reads
+   * it again. With `readBefore`, only what was read before then (`readSoFar`): what another list
+   * read again for the same pull stays.
+   */
+  readonly forget: (
+    service: HomeProtocol.HomeService,
+    options?: { readonly readBefore?: ReadMark }
+  ) => Effect.Effect<void>
+  /** Where the reads stand now: for `forget` to leave what is read from now on. */
+  readonly readSoFar: Effect.Effect<ReadMark>
 }>()("quai/HomeReads") {
   static readonly layer = Layer.effect(
     HomeReads,
@@ -355,9 +405,11 @@ export class HomeReads extends Context.Service<HomeReads, {
               : Effect.fail(refused(serviceError(answer.status, answer.body)))
         )
 
-      const forget = (service: HomeProtocol.HomeService) => Effect.sync(() => gets.forget(service))
+      const forget = (service: HomeProtocol.HomeService, options?: { readonly readBefore?: ReadMark }) =>
+        Effect.sync(() => gets.forget(service, options?.readBefore))
+      const readSoFar = Effect.sync(() => gets.mark())
 
-      return { services, webUrls, read, all, write, forget } satisfies HomeReads["Service"]
+      return { services, webUrls, read, all, write, forget, readSoFar } satisfies HomeReads["Service"]
     })
   )
 }

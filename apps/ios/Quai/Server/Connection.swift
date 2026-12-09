@@ -38,6 +38,9 @@ final class Connection {
     /// Seerr's requests waiting for approval, once loaded.
     private(set) var requests: Components.Schemas.MediaRequests?
     private(set) var requestsError: String?
+    /// For you: ideas of titles to add, from the library, once loaded.
+    private(set) var suggestions: Components.Schemas.Suggestions?
+    private(set) var suggestionsError: String?
     /// What's coming and going, once loaded.
     private(set) var upcoming: Components.Schemas.Upcoming?
     private(set) var upcomingError: String?
@@ -202,6 +205,8 @@ final class Connection {
         fixesError = nil
         requests = nil
         requestsError = nil
+        suggestions = nil
+        suggestionsError = nil
         upcoming = nil
         upcomingError = nil
         storage = nil
@@ -400,6 +405,7 @@ final class Connection {
         case .fixes: await loadFixes(now: now)
         case .homeTiles: await loadPreferences()
         case .requests: await loadRequests(now: now)
+        case .suggestions: await loadSuggestions(now: now)
         case .upcoming: await loadUpcoming(now: now)
         case .library: await loadLibrary()
         case .journal: await loadJournal()
@@ -699,6 +705,23 @@ final class Connection {
         }
     }
 
+    // MARK: For you
+
+    /// The ideas as Quai Home last worked them out (every 3 hours): served at once. `now` (a pull)
+    /// works them out again.
+    func loadSuggestions(now: Bool = false) async {
+        await read(\.suggestions, failure: \.suggestionsError) {
+            try await $0.listSuggestions(query: .init(read: now ? .now : nil, unavailable: .since)).ok.body.json
+        }
+    }
+
+    /// Hides an idea for good, on every iPhone of the home: gone from the list at once.
+    func hide(_ idea: Components.Schemas.Suggestion) async throws {
+        _ = try await requiredClient().hideSuggestion(path: .init(id: idea.title.id)).noContent
+        suggestions?.items.removeAll { $0.title.id == idea.title.id }
+        await loadSuggestions()
+    }
+
     /// Approves the request in Seerr: Radarr or Sonarr take it from there.
     func approve(_ request: Components.Schemas.MediaRequest) async throws {
         _ = try await requiredClient().approveRequest(path: .init(id: String(request.id))).noContent
@@ -959,7 +982,7 @@ extension Data {
 
 /// What a tab shows, read each time it opens.
 enum TabRead: Equatable {
-    case fixes, homeTiles, requests, upcoming, library, journal, services, trackers, seedingOnly
+    case fixes, homeTiles, requests, suggestions, upcoming, library, journal, services, trackers, seedingOnly
 }
 
 extension AppTab {
@@ -967,7 +990,7 @@ extension AppTab {
     var reads: [TabRead] {
         switch self {
         // What only seeds, for the large Storage tile's line: the list Quai Home keeps, served at once.
-        case .home: [.fixes, .homeTiles, .requests, .upcoming, .library, .services, .trackers, .seedingOnly]
+        case .home: [.fixes, .homeTiles, .requests, .suggestions, .upcoming, .library, .services, .trackers, .seedingOnly]
         case .library: [.library]
         case .activity: [.journal]
         case .settings, .search: []

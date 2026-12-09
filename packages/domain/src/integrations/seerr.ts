@@ -730,6 +730,14 @@ export class Seerr extends Context.Service<Seerr, {
     tmdbId: number,
     region: string | undefined
   ) => Effect.Effect<Option.Option<TitleInfo | "unknown">, HomeOffline>
+  /**
+   * TMDB's recommendations for a title, with where each stands in Seerr: none for a title TMDB
+   * doesn't know, None when Seerr didn't answer.
+   */
+  readonly recommendations: (
+    kind: TitleKind,
+    tmdbId: number
+  ) => Effect.Effect<Option.Option<ReadonlyArray<SearchResult>>, HomeOffline>
   /** A person's page; None when Seerr didn't answer, `"unknown"` when TMDB doesn't know them. */
   readonly person: (id: number) => Effect.Effect<Option.Option<Person | "unknown">, HomeOffline>
   /**
@@ -840,6 +848,17 @@ export class Seerr extends Context.Service<Seerr, {
                 found === "unknown"
                   ? found
                   : titleInfo(found, recommended === undefined ? [] : searchResults(recommended), region))
+          ),
+        recommendations: (kind, tmdbId) =>
+          Effect.map(
+            reads.read({
+              service: "seerr",
+              path: recommendationsPath(kind, tmdbId),
+              schema: SeerrRecommendations,
+              notFound: { results: [] },
+              tolerated: true
+            }),
+            Option.map(searchResults)
           ),
         person: (id) =>
           Effect.map(
