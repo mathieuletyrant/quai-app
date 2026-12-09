@@ -383,21 +383,24 @@ struct SearchResultRow: View {
             // As wide as its label: FixButtonStyle fills the width it's given, and in a row it took
             // as much as the title and its line, cutting them.
             trailing.fixedSize()
+        }
+        .padding(12)
+        .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+        // In the card's corner, above the button: discreet, and the title keeps its width.
+        .overlay(alignment: .topTrailing) {
             if let hide {
                 Menu {
                     HideIdeaButtons(hide: hide)
                 } label: {
                     Image(systemName: "ellipsis")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Palette.secondaryText)
-                        .frame(width: 24, height: 44)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Palette.tertiaryText)
+                        .frame(width: 36, height: 28)
                         .contentShape(Rectangle())
                 }
                 .accessibilityLabel("Hide this idea")
             }
         }
-        .padding(12)
-        .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
     }
 
     /// This iPhone requests through Seerr: Request, else Add.

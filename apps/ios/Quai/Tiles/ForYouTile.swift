@@ -66,10 +66,8 @@ struct ForYouTile: View {
 
     private var largeBody: some View {
         Tile {
+            // No "Because you watched…" line: four ideas come from many titles, and the posters say enough.
             TileHeader(title: "For you", systemImage: Self.symbol, color: Palette.library, opens: true)
-            if let because = Because.line(for: shown) {
-                TileCaption(text: because)
-            }
             HStack(alignment: .top, spacing: 10) {
                 ForEach(shown) { idea in
                     VStack(alignment: .leading, spacing: 4) {
