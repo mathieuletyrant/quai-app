@@ -119,8 +119,41 @@ describe("GET /api/library/:id", () => {
         audioLanguages: ["en"],
         subtitleLanguages: ["fr"]
       })
-      // An episode Sonarr doesn't monitor is never missing; a season without files says no language.
-      expect(specials).toMatchObject({ missing: [], qualities: [], audioLanguages: [], subtitleLanguages: [] })
+      // Every episode, by number: on disk, missing, or to come.
+      expect(second!.episodes).toEqual([
+        {
+          season: 2,
+          episode: 1,
+          title: "Hello, Ms. Cobel",
+          airsAt: Date.parse("2025-01-17T08:00:00Z") / 1000,
+          onDisk: true,
+          monitored: true
+        },
+        {
+          season: 2,
+          episode: 2,
+          title: "Goodbye, Mrs. Selvig",
+          airsAt: Date.parse("2025-01-24T08:00:00Z") / 1000,
+          onDisk: false,
+          monitored: true
+        },
+        {
+          season: 2,
+          episode: 3,
+          title: "Who Is Alive?",
+          airsAt: Date.parse("2027-01-31T08:00:00Z") / 1000,
+          onDisk: false,
+          monitored: true
+        }
+      ])
+      // An episode Sonarr doesn't monitor is never missing, but listed; a season without files says no language.
+      expect(specials).toMatchObject({
+        missing: [],
+        episodes: [{ season: 0, episode: 1, onDisk: false, monitored: false }],
+        qualities: [],
+        audioLanguages: [],
+        subtitleLanguages: []
+      })
       expect(detail.next).toEqual({
         season: 2,
         episode: 3,
@@ -128,6 +161,26 @@ describe("GET /api/library/:id", () => {
         airsAt: Date.parse("2027-01-31T08:00:00Z") / 1000
       })
       expect(detail.searchable).toBe(true)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a season followed for its episodes to come only: those aired are listed, not monitored", () =>
+    Effect.gen(function*() {
+      // Added for its next seasons: the aired episodes left as they are, not monitored.
+      const episodes = fixture("sonarr/episodes-severance.json") as ReadonlyArray<Record<string, unknown>>
+      const toCome = {
+        json: episodes.map((one) => one["hasFile"] === true ? one : { ...one, monitored: one["episodeNumber"] === 3 })
+      }
+      const { api } = yield* phoneOn({ answer: answering({ "sonarr GET /api/v3/episode": toCome }) })
+      const detail = yield* api.title({ params: { id: "series:3" } })
+      const second = detail.seasons!.find((season) => season.number === 2)!
+      // S02E02 aired without its file, not monitored: listed, never missing; S02E03 is to come.
+      expect(second.missing).toEqual([])
+      expect(second.episodes?.map((episode) => [episode.episode, episode.onDisk, episode.monitored])).toEqual([
+        [1, true, true],
+        [2, false, false],
+        [3, false, true]
+      ])
+      expect(detail.searchable).toBe(false)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a series Sonarr doesn't monitor has nothing to search, whatever it misses", () =>

@@ -112,6 +112,15 @@ export const EpisodeRow = Schema.Struct({
 }).annotate({ identifier: "EpisodeRow" })
 export type EpisodeRow = typeof EpisodeRow.Type
 
+/** An episode as its season lists it: whether its file is on disk, and whether Sonarr monitors it. */
+export const SeasonEpisode = Schema.Struct({
+  ...EpisodeRow.fields,
+  onDisk: Schema.Boolean,
+  /** Sonarr won't download an episode it doesn't monitor (a series added for its next seasons leaves those aired so). */
+  monitored: Schema.Boolean
+}).annotate({ identifier: "SeasonEpisode" })
+export type SeasonEpisode = typeof SeasonEpisode.Type
+
 /** One season of a series, as Sonarr holds it. */
 export const SeasonDetail = Schema.Struct({
   /** `series:<id>:s<n>`: what Search now takes for this season. */
@@ -126,6 +135,8 @@ export const SeasonDetail = Schema.Struct({
   sizeBytes: Schema.Finite,
   /** Monitored episodes that aired without their file: what Sonarr's Wanted lists, oldest first. */
   missing: Schema.Array(EpisodeRow),
+  /** Every episode of the season, by number. Absent from a Quai Home older than it. */
+  episodes: Schema.optionalKey(Schema.Array(SeasonEpisode)),
   /** The qualities of its files, the most common first. */
   qualities: Schema.Array(Schema.String),
   /** The audio languages every file of the season has. */

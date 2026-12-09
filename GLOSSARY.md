@@ -305,8 +305,8 @@ downloading, wanted…), read in the app.
 
 **Title page**. What the app shows of one title of the *Library*, opened from its poster or its
 card: where it stands; a movie's file (its quality, its video, the audio and subtitle languages read
-off it); a series' next episode and its seasons, each with what it has on disk, the episodes it
-misses and the languages every one of its episodes has. Subtitles beside a file (Bazarr's) aren't
+off it); a series' next episode and its seasons, each with what it has on disk, its episodes (each on
+disk, missing, not monitored or to air) and the languages every one of its episodes has. Subtitles beside a file (Bazarr's) aren't
 counted. Under it, the title's *Title info*.
 _Avoid_: detail (in words people read)
 

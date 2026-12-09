@@ -90,6 +90,11 @@ const season = (
     total: episodes.length,
     sizeBytes: media.reduce((total, file) => total + file.sizeBytes, 0),
     missing: missingEpisodes(episodes, nowSeconds).map(row),
+    episodes: [...episodes].sort((left, right) => left.episodeNumber - right.episodeNumber).map((episode) => ({
+      ...row(episode),
+      onDisk: episode.hasFile === true,
+      monitored: episode.monitored !== false
+    })),
     qualities: byCount(media.flatMap((file) => file.quality === undefined ? [] : [file.quality])),
     audioLanguages: inEvery(media.map((file) => file.audioLanguages)),
     subtitleLanguages: inEvery(media.map((file) => file.subtitleLanguages))

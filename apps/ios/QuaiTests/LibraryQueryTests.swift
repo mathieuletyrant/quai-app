@@ -153,5 +153,28 @@ struct LibraryQueryTests {
         #expect(next.name == "S02E03 · Who Is Alive?")
         #expect(next.day(locale: Locale(identifier: "en_GB")) == "31 Jan 2027")
         #expect(seasons[0].missing.map(\.name) == ["S02E02 · Goodbye, Mrs. Selvig"])
+        // From a Quai Home that doesn't send every episode: its missing ones, as before.
+        #expect(seasons[0].listed.map(\.name) == ["S02E02 · Goodbye, Mrs. Selvig"])
+        #expect(seasons[0].listed.map { $0.status(now: Date(timeIntervalSince1970: 1_800_000_000)) } == [.missing])
+    }
+
+    @Test func anUnfoldedSeasonListsEveryEpisodeAndWhereItStands() throws {
+        // Added for its next seasons: what aired left as it is, not monitored.
+        let season = try JSONDecoder().decode(SeasonDetail.self, from: Data(#"""
+        {"id":"series:9:s3","number":3,"monitored":true,"have":1,"total":5,"sizeBytes":0,"missing":[],
+         "episodes":[
+          {"season":3,"episode":1,"title":"Same Spa, Different Day","airsAt":1739664000,"onDisk":true,"monitored":true},
+          {"season":3,"episode":2,"title":"Special Treatments","airsAt":1740268800,"onDisk":false,"monitored":false},
+          {"season":3,"episode":3,"airsAt":1740902400,"onDisk":false,"monitored":true},
+          {"season":3,"episode":4,"airsAt":1801382400,"onDisk":false,"monitored":true},
+          {"season":3,"episode":5,"onDisk":false,"monitored":true}
+         ],
+         "qualities":[],"audioLanguages":[],"subtitleLanguages":[]}
+        """#.utf8))
+        let now = Date(timeIntervalSince1970: 1_765_000_000)
+        #expect(season.listed.map(\.name) == ["S03E01 · Same Spa, Different Day", "S03E02 · Special Treatments", "S03E03", "S03E04", "S03E05"])
+        #expect(season.listed.map { $0.status(now: now) } == [.onDisk, .notMonitored, .missing, .toAir, .toAir])
+        let english = Locale(identifier: "en_GB")
+        #expect(season.listed.map { $0.label(now: now, locale: english) } == ["On disk", "Not monitored", "2 Mar 2025", "31 Jan 2027", "TBA"])
     }
 }
