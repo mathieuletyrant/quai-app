@@ -35,20 +35,17 @@ enum Metrics {
 struct Screen<Header: View, Content: View>: View {
     /// The root of a sheet's own stack: presented, yet with nothing to go back to, so no bar either.
     var isSheetRoot = false
+    /// Each view of the content a row of a List, so a row can take `swipeActions` (only a List's
+    /// rows can): laid out as the plain page, the List's own look taken away.
+    var swipeableRows = false
     @ViewBuilder var header: Header
     @ViewBuilder var content: Content
     /// True on a pushed page, and on a sheet's root: SwiftUI tells the two apart no further.
     @Environment(\.isPresented) private var isPresented
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Metrics.tileSpacing) {
-                header
-                content
-            }
-            .padding(.horizontal, Metrics.gutter)
-            .padding(.top, 8)
-            .padding(.bottom, Metrics.tabBarClearance)
+        Group {
+            if swipeableRows { rows } else { page }
         }
         .scrollIndicators(.hidden)
         .background(Palette.background.ignoresSafeArea())
@@ -63,6 +60,36 @@ struct Screen<Header: View, Content: View>: View {
         }
         .toolbar(isPresented && !isSheetRoot ? .visible : .hidden, for: .navigationBar)
         .toolbarBackground(.hidden, for: .navigationBar)
+    }
+
+    private var page: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Metrics.tileSpacing) {
+                header
+                content
+            }
+            .padding(.horizontal, Metrics.gutter)
+            .padding(.top, 8)
+            .padding(.bottom, Metrics.tabBarClearance)
+        }
+    }
+
+    private var rows: some View {
+        List {
+            // A Group's modifiers reach each of its views: every row, the header's too.
+            Group {
+                header
+                content
+            }
+            .listRowInsets(EdgeInsets(top: 0, leading: Metrics.gutter, bottom: 0, trailing: Metrics.gutter))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+        }
+        .listStyle(.plain)
+        .listRowSpacing(Metrics.tileSpacing)
+        .scrollContentBackground(.hidden)
+        .contentMargins(.top, 8, for: .scrollContent)
+        .contentMargins(.bottom, Metrics.tabBarClearance, for: .scrollContent)
     }
 }
 

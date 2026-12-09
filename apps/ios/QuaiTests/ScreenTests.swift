@@ -23,6 +23,25 @@ struct ScreenTests {
         #expect(!stack.isNavigationBarHidden)
     }
 
+    /// A page of swipeable rows (For you) lays them in a List, the only place `swipeActions` work, and
+    /// keeps a pushed page's bar all the same.
+    @Test func swipeableRowsAreAListsAndKeepThePushedPagesBar() async throws {
+        let pages = Pages()
+        pages.swipeable = true
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: RootAndPushed(pages: pages))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        let stack = try await Self.stack(in: window)
+        #expect(Self.scrollViews(in: stack.view).allSatisfy { !($0 is UICollectionView) })
+        pages.path.append(1)
+        try await Task.sleep(for: .seconds(1))
+        #expect(!stack.isNavigationBarHidden)
+        let pushed = try #require(stack.topViewController?.view)
+        #expect(Self.scrollViews(in: pushed).contains { $0 is UICollectionView })
+    }
+
     /// A sheet's own stack (Storage's All marks) has nothing to go back to: no bar there either.
     @Test func aSheetsRootHidesTheNavigationBar() async throws {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
@@ -110,6 +129,8 @@ struct ScreenTests {
 @MainActor @Observable
 private final class Pages {
     var path: [Int] = []
+    /// The pages pushed have swipeable rows.
+    var swipeable = false
 }
 
 /// A sheet with a stack of its own, shown over a page.
@@ -150,7 +171,9 @@ private struct RootAndPushed: View {
     var body: some View {
         NavigationStack(path: $pages.path) {
             Screen { Text("Root") } content: { EmptyView() }
-                .navigationDestination(for: Int.self) { _ in Screen { Text("Pushed") } content: { EmptyView() } }
+                .navigationDestination(for: Int.self) { _ in
+                    Screen(swipeableRows: pages.swipeable) { Text("Pushed") } content: { Text("Row") }
+                }
         }
     }
 }

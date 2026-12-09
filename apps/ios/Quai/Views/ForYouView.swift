@@ -116,13 +116,17 @@ extension Components.Schemas.Suggestions {
 }
 
 /// For you (GLOSSARY): ideas of titles to add, from TMDB's recommendations for what the home watched
-/// and added last, 20 drawn each time it opens. Add in a tap; its menu (or a long press) hides an
-/// idea for the whole home.
+/// and added last, 20 drawn each time it opens. Add in a tap or a swipe right; a swipe left (or a
+/// long press) hides an idea for the whole home.
 struct ForYouView: View {
     @Environment(Connection.self) private var connection
     @State private var filter = ForYouFilter.all
     @State private var requests = TitleRequests()
     @State private var hideFailure: String?
+    /// Other ideas is drawing: the rows wait, greyed, so the new ones are seen to come.
+    @State private var drawing = false
+    /// How many times Other ideas drew: its arrows turn, and the iPhone taps, each time.
+    @State private var draws = 0
 
     private var list: Components.Schemas.Suggestions? { connection.suggestions }
     private var ideas: [Suggestion] { list?.items ?? [] }
@@ -165,7 +169,7 @@ struct ForYouView: View {
     }
 
     private func screen(_ scroll: ScrollViewProxy) -> some View {
-        Screen {
+        Screen(swipeableRows: true) {
             ScreenHeader(title: "For you", subtitle: list?.checkedText())
                 .id(Self.top)
         } content: {
@@ -197,16 +201,36 @@ struct ForYouView: View {
                 empty(list)
             }
             ForEach(shown) { idea in
-                row(idea)
+                if drawing {
+                    row(idea)
+                        .redacted(reason: .placeholder)
+                        .opacity(0.6)
+                        .allowsHitTesting(false)
+                } else {
+                    row(idea)
+                        .swipeActions(edge: .leading) {
+                            if requests.state(of: idea.title) == .requestable {
+                                Button(RequestButton.request.label(requests: connection.requestsThroughSeerr), systemImage: "plus") {
+                                    requests.request(idea.title, in: connection)
+                                }
+                                .tint(Palette.accent)
+                            }
+                        }
+                        .swipeActions(edge: .trailing) {
+                            HideIdeaButtons(swiped: true) { hide(idea) }
+                        }
+                }
             }
             if IdeaDraw.offered(count: chosen.count) {
                 Button {
-                    draw = draw.next(chosen)
-                    withAnimation { scroll.scrollTo(Self.top, anchor: .top) }
+                    otherIdeas(scroll)
                 } label: {
                     Label("Other ideas", systemImage: "arrow.triangle.2.circlepath")
+                        .symbolEffect(.rotate, value: draws)
                 }
                 .buttonStyle(PillButtonStyle(prominent: false))
+                .disabled(drawing)
+                .sensoryFeedback(.impact(weight: .light), trigger: draws)
                 .padding(.top, 4)
             }
             if !ideas.isEmpty {
@@ -220,11 +244,32 @@ struct ForYouView: View {
         }
     }
 
-    /// "87 ideas · From what you watched and added last · TMDB, via Seerr".
+    /// How long the rows wait, greyed, before Other ideas' new ones show: the draw itself is
+    /// instant, and without it the list changed under the finger unseen.
+    static let drawingPause = Duration.milliseconds(450)
+
+    /// Back to the top, the rows greyed a moment, then the new ones fading in.
+    private func otherIdeas(_ scroll: ScrollViewProxy) {
+        draws += 1
+        withAnimation(.smooth) {
+            drawing = true
+            scroll.scrollTo(Self.top, anchor: .top)
+        }
+        Task {
+            try? await Task.sleep(for: Self.drawingPause)
+            withAnimation(.smooth) {
+                draw = draw.next(chosen)
+                drawing = false
+            }
+        }
+    }
+
+    /// "87 ideas · From what you watched and added last · TMDB, via Seerr", and how to swipe: the
+    /// rows show no menu of their own.
     private var footnote: String {
         let source = "From what you watched and added last · TMDB, via Seerr"
-        guard IdeaDraw.offered(count: chosen.count) else { return source }
-        return "\(chosen.count) ideas · " + source
+        let counted = IdeaDraw.offered(count: chosen.count) ? "\(chosen.count) ideas · " + source : source
+        return counted + "\nSwipe an idea left to hide it, right to add it."
     }
 
     private func row(_ idea: Suggestion) -> some View {
@@ -233,7 +278,6 @@ struct ForYouView: View {
             state: requests.state(of: idea.title),
             busy: requests.isWorking(on: idea.title),
             note: Because.line(for: idea),
-            hide: { hide(idea) },
             request: { requests.request(idea.title, in: connection) }
         )
         .contentShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
@@ -269,10 +313,20 @@ struct ForYouView: View {
 
 /// Hides an idea for the whole home, seen already or not wanted: either way, it's never one again.
 struct HideIdeaButtons: View {
+    /// In a row's swipe: Not interested first, the outer one a full swipe takes.
+    var swiped = false
     let hide: () -> Void
 
     var body: some View {
-        Button("Already seen", systemImage: "eye", action: hide)
-        Button("Not interested", systemImage: "nosign", role: .destructive, action: hide)
+        if swiped {
+            notInterested
+            alreadySeen.tint(Palette.secondaryText)
+        } else {
+            alreadySeen
+            notInterested
+        }
     }
+
+    private var alreadySeen: some View { Button("Already seen", systemImage: "eye", action: hide) }
+    private var notInterested: some View { Button("Not interested", systemImage: "nosign", role: .destructive, action: hide) }
 }

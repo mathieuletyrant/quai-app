@@ -348,8 +348,6 @@ struct SearchResultRow: View {
     let busy: Bool
     /// Why it is listed: For you's "Because you watched Dune".
     var note: String?
-    /// For you's idea: a menu hides it (Already seen, Not interested).
-    var hide: (() -> Void)?
     let request: () -> Void
 
     var body: some View {
@@ -386,21 +384,6 @@ struct SearchResultRow: View {
         }
         .padding(12)
         .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
-        // In the card's corner, above the button: discreet, and the title keeps its width.
-        .overlay(alignment: .topTrailing) {
-            if let hide {
-                Menu {
-                    HideIdeaButtons(hide: hide)
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Palette.tertiaryText)
-                        .frame(width: 36, height: 28)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("Hide this idea")
-            }
-        }
     }
 
     /// This iPhone requests through Seerr: Request, else Add.
