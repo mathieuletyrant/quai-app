@@ -195,7 +195,7 @@ export const FilmographyEntry = Schema.Struct({
 }).annotate({ identifier: "FilmographyEntry" })
 export type FilmographyEntry = typeof FilmographyEntry.Type
 
-/** A person's page: who they are, and every movie and series they're in, the latest first. */
+/** A person's page: who they are, and every movie and series they're in: undated titles first, then the latest first. */
 export const Person = Schema.Struct({
   id: Schema.Int,
   name: Schema.String,
