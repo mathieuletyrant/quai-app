@@ -66,6 +66,41 @@ describe("watches", () => {
       })
     ))
 
+  it.effect("watches of the same GET at the same pace are one poll, each told what changed for it", () =>
+    withWatcher((watcher, sent) =>
+      Effect.gen(function*() {
+        const latest = "/Items?IncludeItemTypes=Movie"
+        answers[latest] = "[]"
+        const dune: Watch = { id: "find:dune", service: "jellyfin", path: latest, everySeconds: 15 }
+        const alien: Watch = { ...dune, id: "find:alien" }
+        const slower: Watch = { ...dune, id: "find:slower", everySeconds: 60 }
+        yield* watcher.set([dune, alien, slower])
+        yield* after(0)
+        // One poll for the two at 15 s, one for the one at 60 s.
+        expect(polls).toEqual([latest, latest])
+        expect(sent).toEqual([snapshot("find:dune", "[]"), snapshot("find:alien", "[]"), snapshot("find:slower", "[]")])
+        yield* after(15)
+        expect(polls).toHaveLength(3)
+
+        // A new title waits too: it hears the answer as it is, the others nothing new.
+        sent.length = 0
+        const blade: Watch = { ...dune, id: "find:blade" }
+        yield* watcher.set([dune, alien, blade])
+        yield* after(0)
+        expect(sent).toEqual([snapshot("find:blade", "[]")])
+
+        sent.length = 0
+        answers[latest] = null
+        yield* after(15)
+        yield* after(15)
+        expect(sent).toEqual([
+          { _tag: "WatchFailed", watchId: "find:dune", reason: "unreachable" },
+          { _tag: "WatchFailed", watchId: "find:alien", reason: "unreachable" },
+          { _tag: "WatchFailed", watchId: "find:blade", reason: "unreachable" }
+        ])
+      })
+    ))
+
   it.effect("refuses a watch outside its period range, and polls the others", () =>
     withWatcher((watcher, sent) =>
       Effect.gen(function*() {
