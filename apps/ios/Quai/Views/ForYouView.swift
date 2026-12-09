@@ -224,10 +224,9 @@ struct ForYouView: View {
             state: requests.state(of: idea.title),
             busy: requests.isWorking(on: idea.title),
             note: Because.line(for: idea),
-            hide: { hide(idea) }
-        ) {
-            requests.request(idea.title, in: connection)
-        }
+            hide: { hide(idea) },
+            request: { requests.request(idea.title, in: connection) }
+        )
         .contentShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
         .onTapGesture { requests.open(idea.title, in: connection) }
         .accessibilityAddTraits(.isButton)
