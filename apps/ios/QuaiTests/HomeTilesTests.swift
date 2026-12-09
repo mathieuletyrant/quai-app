@@ -40,7 +40,7 @@ struct HomeTilesTests {
     @Test func movingATileTakesThePlaceItIsDroppedOn() {
         let standard = HomeLayout.standard
         #expect(standard.moving(.trackers, to: .upcoming).order.prefix(2) == [.trackers, .upcoming])
-        #expect(standard.moving(.upcoming, to: .storage).order.prefix(4) == [.recentlyAdded, .wanted, .storage, .upcoming])
+        #expect(standard.moving(.upcoming, to: .storage).order.prefix(5) == [.recentlyAdded, .wanted, .forYou, .storage, .upcoming])
         #expect(standard.moving(.upcoming, to: .upcoming) == standard)
     }
 
