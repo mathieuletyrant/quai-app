@@ -31,6 +31,10 @@ struct TitleInfoTests {
         #expect(rated.cardLine == "★ 7.8 · 2021")
         #expect(SearchResult(kind: .movie, tmdbId: 2, title: "Arrival", year: 2016, state: .requestable).cardLine == "2016")
         #expect(SearchResult(kind: .movie, tmdbId: 3, title: "Dune: Part Three", state: .requestable).cardLine == "Not out yet")
+        // Under a narrow poster: the year first of all.
+        #expect(rated.shortCardLine == "2021")
+        #expect(SearchResult(kind: .movie, tmdbId: 6, title: "Soon", state: .requestable, rating: 6.1).shortCardLine == "★ 6.1")
+        #expect(SearchResult(kind: .movie, tmdbId: 3, title: "Dune: Part Three", state: .requestable).shortCardLine == "Not out yet")
         #expect(rated.stateBadge?.text == "In library")
         #expect(SearchResult(kind: .series, tmdbId: 4, title: "Station", state: .requested).stateBadge?.text == "Requested")
         #expect(SearchResult(kind: .movie, tmdbId: 5, title: "Free", state: .requestable).stateBadge == nil)

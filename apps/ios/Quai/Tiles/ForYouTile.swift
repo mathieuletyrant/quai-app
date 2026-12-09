@@ -59,10 +59,15 @@ struct ForYouTile: View {
                             .font(TileFont.captionEmphasized)
                             .foregroundStyle(TileInk.text)
                             .lineLimit(1)
-                        Text(idea.title.cardLine)
-                            .font(TileFont.caption)
-                            .foregroundStyle(TileInk.muted)
-                            .lineLimit(1)
+                        // A quarter of the tile: "★ 7.1 · 2006" when it fits, else the year alone,
+                        // never a year cut to "20…".
+                        ViewThatFits(in: .horizontal) {
+                            Text(idea.title.cardLine)
+                            Text(idea.title.shortCardLine)
+                        }
+                        .font(TileFont.caption)
+                        .foregroundStyle(TileInk.muted)
+                        .lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }

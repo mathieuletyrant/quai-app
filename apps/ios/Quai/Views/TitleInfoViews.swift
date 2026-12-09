@@ -29,6 +29,12 @@ extension SearchResult {
         return parts.isEmpty ? "Not out yet" : parts.joined(separator: " · ")
     }
 
+    /// Under a narrow poster, where `cardLine` doesn't fit: the year alone ("2021"), the rating
+    /// without one, "Not out yet" with neither.
+    var shortCardLine: String {
+        year.map(String.init) ?? cardLine
+    }
+
     /// Its badge on a poster: in the library or asked for; nothing while it can be requested.
     var stateBadge: (text: String, color: Color)? {
         switch state {
