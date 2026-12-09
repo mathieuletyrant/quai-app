@@ -94,8 +94,9 @@ struct TitleDetailView: View {
                     if requesting {
                         ProgressView().frame(maxWidth: .infinity)
                     } else {
+                        // Second to Search now when both show: one main action per page.
                         Button("Request more seasons") { choosingSeasons = series }
-                            .buttonStyle(PillButtonStyle())
+                            .buttonStyle(PillButtonStyle(prominent: detail?.searchable != true))
                             .accessibilityIdentifier("request-more-seasons")
                     }
                 }
