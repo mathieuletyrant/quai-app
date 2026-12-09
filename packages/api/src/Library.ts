@@ -162,6 +162,33 @@ export class LibraryFailed extends Schema.TaggedError<LibraryFailed>()("LibraryF
   message: Schema.String
 }, { httpApiStatus: 502 }) {}
 
+/**
+ * How a title is added to Radarr or Sonarr:
+ * - `now`: monitored and searched for at once (a series: the seasons chosen);
+ * - `later`: not monitored, nothing downloads until Monitor on its page; its *Not monitored* fix is
+ *   let go at once;
+ * - `nextSeasons` (a series): monitored, only the episodes yet to air, and every season that comes.
+ */
+export const AddMode = Schema.Literals(["now", "later", "nextSeasons"]).annotate({ identifier: "AddMode" })
+export type AddMode = typeof AddMode.Type
+
+/**
+ * A title found in Seerr, added straight to Radarr or Sonarr with Seerr's default profile and
+ * folder. A series added now names its seasons (at least one); one Sonarr already has gets them
+ * monitored and searched for.
+ */
+export const AddTitle = Schema.Struct({
+  kind: TitleKind,
+  tmdbId: Schema.Int.check(Schema.isGreaterThan(0)),
+  mode: AddMode,
+  seasons: Schema.optionalKey(Schema.Array(Schema.Int.check(Schema.isGreaterThan(0))))
+}).annotate({ identifier: "AddTitle" })
+export type AddTitle = typeof AddTitle.Type
+
+/** The title added: its library id, to open its page. */
+export const TitleAdded = Schema.Struct({ id: Schema.String }).annotate({ identifier: "TitleAdded" })
+export type TitleAdded = typeof TitleAdded.Type
+
 const id = { id: Schema.String }
 
 /** The home's movies and series, for the app's Library tab. */
@@ -185,6 +212,23 @@ export class LibraryGroup extends HttpApiGroup.make("library")
       error: [NothingToSearch, LibraryFailed, HttpApiError.NotFound]
     })
       .annotate(OpenApi.Identifier, "searchTitle")
+      .middleware(DeviceAuth),
+    // Adds a title to Radarr or Sonarr: now, for later, or a series for its next seasons. Not found:
+    // no Seerr, or no Radarr or Sonarr for its kind.
+    HttpApiEndpoint.post("add", "/library", {
+      payload: AddTitle,
+      success: TitleAdded,
+      error: [LibraryFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "addTitle")
+      .middleware(DeviceAuth),
+    // Monitor: a not monitored title monitored and searched for, a series' every season with
+    // aired episodes missing.
+    HttpApiEndpoint.post("monitor", "/library/:id/monitor", {
+      params: id,
+      error: [NothingToSearch, LibraryFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "monitorLibraryTitle")
       .middleware(DeviceAuth)
   )
   .middleware(HomeRequired)

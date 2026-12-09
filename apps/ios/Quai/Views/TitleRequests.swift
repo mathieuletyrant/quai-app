@@ -1,22 +1,24 @@
 import SwiftUI
 
-/// Requesting titles Seerr knows, wherever they are listed (Search, For you): what a request just
-/// changed until the list is read again, the title being sent, the pages a tap opens, what came of it.
+/// Adding (or requesting) titles Seerr knows, wherever they are listed (Search, For you): what an add
+/// just changed until the list is read again, the title being sent, the pages a tap opens, what came of it.
 @MainActor @Observable
 final class TitleRequests {
-    /// What a request just changed, until the list is read again.
+    /// What an add just changed, until the list is read again.
     var states: [String: TitleState] = [:]
-    private(set) var working: String?
-    var choosingSeasons: SearchResult?
+    var working: String?
+    /// The title to add: the add flow asks the rest (a movie now or later, a series which seasons).
+    var adding: SearchResult?
     /// A title tapped that Radarr or Sonarr has: its library page.
     var opened: LibraryItem?
     /// A title tapped that isn't in the library yet: what Seerr says of it.
     var previewing: SearchResult?
-    /// Requested from that preview: asked once its sheet is gone, so the season picker can open.
+    /// Added from that preview: asked once its sheet is gone, so the add flow can open.
     var requestAfterPreview: SearchResult?
     var notice: String?
-    var failure: String?
-    /// Once a title is requested (For you reads its ideas again).
+    /// "Added", "Requested": the notice's title.
+    var noticeTitle = "Added"
+    /// Once a title is added or requested (For you reads its ideas again).
     @ObservationIgnored var requested: @MainActor (SearchResult) async -> Void = { _ in }
 
     func state(of result: SearchResult) -> TitleState { states[result.id] ?? result.state }
@@ -40,38 +42,23 @@ final class TitleRequests {
         }
     }
 
-    /// A movie is requested at once; a series asks which seasons first.
+    /// The add flow takes it: straight to Radarr or Sonarr, or through Seerr (Request as).
     func request(_ result: SearchResult, in connection: Connection) {
-        if result.kind == .series {
-            choosingSeasons = result
-        } else {
-            send(result, seasons: [], in: connection)
-        }
+        notice = nil
+        adding = result
     }
 
-    func send(_ result: SearchResult, seasons: [Int], in connection: Connection) {
-        working = result.id
-        notice = nil
-        Task {
-            do {
-                let created = try await connection.request(result, seasons: seasons)
-                states[result.id] = .requested
-                notice = created.status == .approved
-                    ? "\(result.title) is on its way."
-                    : "\(result.title) waits for approval in Seerr."
-                await connection.loadLibrary()
-                await requested(result)
-            } catch {
-                failure = error.message(replacing: failure)
-            }
-            working = nil
-        }
+    func added(_ outcome: AddOutcome) {
+        states[outcome.result.id] = outcome.state
+        noticeTitle = outcome.title
+        notice = outcome.notice
+        Task { await requested(outcome.result) }
     }
 }
 
 extension View {
     /// The pages `requests` opens: a title's library page, Seerr's page of one that isn't there,
-    /// the season picker; and why a request failed.
+    /// the add flow (which says why an add failed).
     func titleRequests(_ requests: TitleRequests) -> some View {
         modifier(TitleRequestSheets(requests: requests))
     }
@@ -98,15 +85,6 @@ private struct TitleRequestSheets: ViewModifier {
                     }
                 }
             })
-            .sheet(item: $requests.choosingSeasons) { series in
-                SeasonPicker(result: series) { seasons in requests.send(series, seasons: seasons, in: connection) }
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
-            }
-            .alert("Couldn't request it", isPresented: Binding(get: { requests.failure != nil }, set: { if !$0 { requests.failure = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(requests.failure ?? "")
-            }
+            .addFlow($requests.adding, working: $requests.working) { outcome in requests.added(outcome) }
     }
 }

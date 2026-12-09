@@ -126,6 +126,11 @@ export class Fixes extends Context.Service<Fixes, {
   readonly importDownload: (id: string, assignments: ImportAssignments) => Effect.Effect<void, FixError>
   readonly keep: (id: string) => Effect.Effect<void, FixError>
   readonly letGo: (id: string) => Effect.Effect<void, FixError>
+  /**
+   * Lets a fix go before it is on the list: a title added not monitored on purpose (Add, later).
+   * The list is worked out again at once, so the fix comes on it hidden and nobody is notified.
+   */
+  readonly letGoAhead: (id: string) => Effect.Effect<void, HomeOffline>
   readonly ignoreAndWait: (id: string, days: number | undefined) => Effect.Effect<void, FixError>
   readonly monitor: (id: string, seasons: ReadonlyArray<number>) => Effect.Effect<void, FixError>
   readonly deleteTitle: (id: string) => Effect.Effect<void, FixError>
@@ -302,7 +307,9 @@ export class Fixes extends Context.Service<Fixes, {
             const expired = Option.isSome(value) && value.value.until !== undefined && value.value.until <= nowMs
             // Its problem is gone (a release was grabbed, the title deleted): forget it, unless its
             // service couldn't be read this time.
-            const gone = !present.has(id) && service !== undefined && workedOut.read.includes(service)
+            // Let go after this working out began (ahead of its fix): the next one tells.
+            const ahead = Option.isSome(value) && value.value.at > workedOut.startedAt
+            const gone = !ahead && !present.has(id) && service !== undefined && workedOut.read.includes(service)
             if (Option.isNone(value) || expired || gone) {
               stale.push(document.key)
             } else {
@@ -542,6 +549,12 @@ export class Fixes extends Context.Service<Fixes, {
             const at = yield* Clock.currentTimeMillis
             yield* acted("letGo", "Let go", found, Effect.mapError(documents.put(letGoKey(id), { at }), toOffline))
           })),
+
+        letGoAhead: (id) =>
+          changing(Effect.flatMap(
+            Clock.currentTimeMillis,
+            (at) => Effect.mapError(documents.put(letGoKey(id), { at }), toOffline)
+          )),
 
         ignoreAndWait: (id, days) =>
           changing(Effect.gen(function*() {

@@ -176,7 +176,7 @@ export const DevicePreferences = Schema.Struct({
    * `defaultNotifiedFixKinds` (planned deletion, import blocked, stuck removal).
    */
   fixes: Schema.optionalKey(Schema.Array(FixKind)),
-  /** The Seerr user this iPhone requests as. Absent: Seerr's admin, the owner of Quai Home's key. */
+  /** The Seerr user this iPhone requests as, through Seerr. Absent: it adds titles straight to Radarr and Sonarr. */
   seerrUserId: Schema.optionalKey(Schema.Int),
   /** The Home tab's tiles, ordered and hidden. Absent: every tile, in the app's order. */
   homeTiles: Schema.optionalKey(HomeTiles)

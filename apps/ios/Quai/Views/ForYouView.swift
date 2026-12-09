@@ -43,7 +43,7 @@ extension Components.Schemas.Suggestions {
 }
 
 /// For you (GLOSSARY): ideas of titles to add, from TMDB's recommendations for the titles the home
-/// added last. Request in a tap; a long press hides an idea for the whole home.
+/// added last. Add in a tap; a long press hides an idea for the whole home.
 struct ForYouView: View {
     @Environment(Connection.self) private var connection
     @State private var filter = ForYouFilter.all
@@ -68,7 +68,7 @@ struct ForYouView: View {
                     .padding(.horizontal, 4)
             }
             if let notice = requests.notice {
-                MessageTile(title: "Requested", message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
+                MessageTile(title: requests.noticeTitle, message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
             }
             if Set(ideas.map(\.title.kind)).count > 1 {
                 HStack(spacing: 8) {
@@ -121,7 +121,7 @@ struct ForYouView: View {
         .accessibilityAddTraits(.isButton)
         .contextMenu {
             if requests.state(of: idea.title) == .requestable {
-                Button("Request", systemImage: "plus") { requests.request(idea.title, in: connection) }
+                Button(RequestButton.request.label(requests: connection.requestsThroughSeerr), systemImage: "plus") { requests.request(idea.title, in: connection) }
             }
             Button("Not interested", systemImage: "nosign", role: .destructive) { hide(idea) }
         }

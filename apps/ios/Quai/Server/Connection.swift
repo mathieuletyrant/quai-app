@@ -769,6 +769,31 @@ final class Connection {
         return created
     }
 
+    /// Whether this iPhone requests through Seerr, as the user chosen in Settings → Request as;
+    /// otherwise it adds titles straight to Radarr and Sonarr.
+    var requestsThroughSeerr: Bool { devicePreferences?.seerrUserId != nil }
+
+    /// Adds a title to Radarr or Sonarr: now (a series: these seasons), for later, or a series for
+    /// its next seasons. Its library id, to open its page.
+    func add(_ result: Components.Schemas.SearchResult, mode: Components.Schemas.AddMode, seasons: [Int] = []) async throws -> String {
+        let body = Components.Schemas.AddTitle(
+            kind: result.kind,
+            tmdbId: result.tmdbId,
+            mode: mode,
+            seasons: result.kind == .series && mode == .now ? seasons : nil
+        )
+        let added = try await requiredClient().addTitle(body: .json(body)).ok.body.json
+        await loadLibrary()
+        return added.id
+    }
+
+    /// Monitor, from a title's page: a not monitored title monitored and searched for.
+    func monitor(_ item: LibraryItem) async throws {
+        _ = try await requiredClient().monitorLibraryTitle(path: .init(id: item.id)).noContent
+        await loadLibrary()
+        await loadFixes()
+    }
+
     /// Seerr's users, for Settings → Request as.
     /// Reads the Seerr users again, kept in `seerrUsers`.
     func loadSeerrUsers() async throws {

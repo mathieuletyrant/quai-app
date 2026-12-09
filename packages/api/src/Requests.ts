@@ -117,7 +117,7 @@ export type SeriesSeasons = typeof SeriesSeasons.Type
 /**
  * A request made from the app. A series names its seasons (at least one); a movie none. The
  * requester is never in it: it's the Seerr user this iPhone chose (`DevicePreferences.seerrUserId`),
- * or Seerr's admin when it chose none.
+ * or Seerr's admin when it chose none (an app that adds titles instead never sends one then).
  */
 export const CreateRequest = Schema.Struct({
   kind: TitleKind,

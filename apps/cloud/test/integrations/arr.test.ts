@@ -118,6 +118,15 @@ describe("Radarr webhooks", () => {
       expect((yield* added({ json: announced })).types).toEqual([])
     }))
 
+  it.effect("a movie added not monitored (for later) starts nothing", () =>
+    Effect.gen(function*() {
+      const later = (fixture("radarr/movie-by-tmdb.json") as Array<object>).map((movie) => ({
+        ...movie,
+        monitored: false
+      }))
+      expect((yield* added({ json: later })).types).toEqual([])
+    }))
+
   it.effect("when Radarr can't say, the search starts all the same", () =>
     Effect.gen(function*() {
       expect((yield* added({ status: 500 })).types).toEqual(["media.added"])

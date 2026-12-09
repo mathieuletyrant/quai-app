@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Settings → Request as: the Seerr user this iPhone's requests are made for. Saved on the server,
-/// per iPhone, so each person of the house requests as themselves.
+/// Settings → Request as: nobody, and this iPhone adds titles straight to Radarr and Sonarr (GLOSSARY:
+/// Add); or the Seerr user its requests are made for, through Seerr. Saved on the server, per
+/// iPhone, so each person of the house requests as themselves.
 struct RequesterSettingsView: View {
     @Environment(Connection.self) private var connection
     @State private var status: String?
@@ -17,7 +18,7 @@ struct RequesterSettingsView: View {
                     switch users.status {
                     case .ok:
                         GroupedSection(footer: footer) {
-                            RequesterRow(name: "Seerr's admin", detail: "The owner of Quai Home's key", selected: preferences.seerrUserId == nil) {
+                            RequesterRow(name: "Nobody", detail: "Add straight to Radarr and Sonarr", selected: preferences.seerrUserId == nil) {
                                 choose(nil)
                             }
                             ForEach(users.items, id: \.id) { user in
@@ -52,7 +53,7 @@ struct RequesterSettingsView: View {
     }
 
     private var footer: String {
-        "Their Seerr approvals and quotas apply."
+        "Nobody: titles go straight to Radarr and Sonarr, now, for later or for a series' next seasons. Someone: requested through Seerr as them; their approvals and quotas apply."
     }
 
     /// Reads them again; a failure is said only when nothing was read.

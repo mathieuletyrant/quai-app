@@ -85,27 +85,36 @@ export const radarrArrival = (payload: RadarrWebhook, at: number): Arrival | und
     bytes: payload.movieFile?.size ?? 0
   }
 
-/** A movie by its TMDB id, for Radarr's own verdict on it: "Missing" or "Not Available". */
+/** A movie by its TMDB id, for Radarr's own verdict on it ("Missing" or "Not Available") and whether it monitors it. */
 export const movieAvailabilityRead = (
   tmdbId: number
-): Read<ReadonlyArray<{ readonly isAvailable?: boolean | undefined }>> => ({
+): Read<
+  ReadonlyArray<{ readonly isAvailable?: boolean | undefined; readonly monitored?: boolean | undefined }>
+> => ({
   service: "radarr",
   path: `/api/v3/movie?tmdbId=${tmdbId}`,
-  schema: Schema.Array(Schema.Struct({ isAvailable: Schema.optional(Schema.Boolean) }))
+  schema: Schema.Array(Schema.Struct({
+    isAvailable: Schema.optional(Schema.Boolean),
+    monitored: Schema.optional(Schema.Boolean)
+  }))
 })
 
 /**
  * Radarr pushes: added, grabbed and imported come by webhook (an import is a disk mark too). It has no actions yet. A movie added
  * before it is out (Radarr lists it "Not Available") starts nothing: Radarr won't search it until
- * then, and its grab starts the activity on the day. When Radarr can't say, the activity starts.
+ * then, and its grab starts the activity on the day. Nor does one added not monitored (Add, for
+ * later): nothing searches it until it is monitored. When Radarr can't say, the activity starts.
  */
 export const radarr = Effect.gen(function*() {
   const reads = yield* HomeReads
   const readings = yield* DiskReadings
 
-  const notAvailableYet = (tmdbId: number) =>
+  const notSearchedYet = (tmdbId: number) =>
     reads.read(movieAvailabilityRead(tmdbId)).pipe(
-      Effect.map(Option.match({ onNone: () => false, onSome: (movies) => movies[0]?.isAvailable === false })),
+      Effect.map(Option.match({
+        onNone: () => false,
+        onSome: (movies) => movies[0]?.isAvailable === false || movies[0]?.monitored === false
+      })),
       Effect.catchTag("HomeOffline", () => Effect.succeed(false))
     )
 
@@ -119,7 +128,7 @@ export const radarr = Effect.gen(function*() {
           if (arrival !== undefined) yield* readings.arrived(arrival)
           const events = radarrEvents(payload)
           if (payload.eventType !== "MovieAdded" || payload.movie === undefined) return events
-          return (yield* notAvailableYet(payload.movie.tmdbId)) ? [] : events
+          return (yield* notSearchedYet(payload.movie.tmdbId)) ? [] : events
         })
     },
     actions: {}
