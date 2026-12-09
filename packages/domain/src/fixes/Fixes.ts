@@ -330,7 +330,9 @@ export class Fixes extends Context.Service<Fixes, {
         workOut: (why, before, startedAt) =>
           Effect.gen(function*() {
             // A pull reads every service again: what was read a moment ago may be what it pulls for.
-            if (why === "pull") yield* Effect.forEach(fixServices, reads.forget, { discard: true })
+            if (why === "pull") {
+              yield* Effect.forEach(fixServices, (service) => reads.forget(service), { discard: true })
+            }
             const next = carryOver(before?.value, yield* detect(), startedAt)
             const shown = yield* shownOf(next)
             const device = yield* Effect.serviceOption(CurrentDevice)
