@@ -496,7 +496,9 @@ export const SeerrTitlePage = Schema.Struct({
   watchProviders: Schema.optional(Schema.Array(Schema.Struct({
     iso_3166_1: Schema.String,
     flatrate: Schema.optional(Schema.Array(Provider))
-  })))
+  }))),
+  /** TMDB's videos, as Seerr lists them: YouTube's give their video id as `key`. */
+  relatedVideos: Schema.optional(Schema.Array(Schema.Struct({ site: text, key: text, type: text })))
 })
 export type SeerrTitlePage = typeof SeerrTitlePage.Type
 
@@ -546,6 +548,24 @@ export const streamingIn = (page: SeerrTitlePage, region: string | undefined): R
     })
 }
 
+/** The video types a trailer button opens, the one preferred first. */
+const trailerTypes = ["Trailer", "Teaser"]
+
+/**
+ * Its trailer, else its teaser, on YouTube, TMDB's order. The link is made from the key alone, a
+ * YouTube video id, never Seerr's URL as it is: the iPhone opens it.
+ */
+export const trailerOf = (page: SeerrTitlePage): string | undefined => {
+  const videos = (page.relatedVideos ?? []).filter((video) =>
+    video.site === "YouTube" && /^[\w-]{6,20}$/.test(video.key ?? "")
+  )
+  for (const type of trailerTypes) {
+    const found = videos.find((video) => video.type === type)
+    if (found !== undefined) return `https://www.youtube.com/watch?v=${found.key}`
+  }
+  return undefined
+}
+
 /** A title's info from its page and its recommendations (empty when they couldn't be read). */
 export const titleInfo = (
   page: SeerrTitlePage,
@@ -559,9 +579,11 @@ export const titleInfo = (
     .slice(0, castLimit)
     .map((member) => credit(member, member.character?.trim()))
   const studios = [...new Set([...(page.networks ?? []), ...(page.productionCompanies ?? [])].map(({ name }) => name))]
+  const trailerUrl = trailerOf(page)
   return {
     ...(rating === undefined ? {} : { rating }),
     ...(tagline === undefined || tagline === "" ? {} : { tagline }),
+    ...(trailerUrl === undefined ? {} : { trailerUrl }),
     cast,
     crew: crewOf(page),
     studios,

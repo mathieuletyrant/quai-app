@@ -59,7 +59,9 @@ describe("For you, worked out from the library", () => {
   })
 
   it(`${suggestionsLimit} ideas at most, from the ${sourcesLimit} latest titles added with a TMDB id`, () => {
-    const many = Array.from({ length: 30 }, (_, index) => title(index + 1))
+    // The 100 best, for the screen to show 20 at a time (Other ideas).
+    expect(suggestionsLimit).toBe(100)
+    const many = Array.from({ length: 130 }, (_, index) => title(index + 1))
     expect(pool([{ title: "Runner", recommendations: many }], new Set())).toHaveLength(suggestionsLimit)
 
     const sources: Array<Source> = Array.from({ length: 20 }, (_, index) => ({

@@ -311,23 +311,25 @@ counted. Under it, the title's *Title info*.
 _Avoid_: detail (in words people read)
 
 **Title info** (`TitleInfo`, `GET /api/titles/:kind/:tmdbId`). What Seerr (TMDB) says of a title, in
-the library or not: its rating (TMDB's average out of 10), tagline, cast and crew, studios, the
+the library or not: its rating (TMDB's average out of 10), tagline, trailer (on YouTube: TMDB's
+trailer, else its teaser), cast and crew, studios, the
 services it streams on by subscription in the iPhone's region (JustWatch's data, through TMDB), and
 TMDB's recommendations with where each stands in Seerr. Read from Seerr when the page opens, never
 kept. Shown on the *Title page* and on Seerr's page of a title the library hasn't.
 _Avoid_: metadata, details
 
 **Person page** (`Person`, `GET /api/people/:id`). Someone of a title's cast or crew, opened from
-their face: who they are, and their filmography, each title once with every part they had, those not
-out yet first, then the latest. Appearing as oneself (a talk show) isn't a part. A poster opens that
+their face: who they are, and their filmography, each title once with every part they had, the latest
+first, those with no date yet (often without a poster) last. Appearing as oneself (a talk show) isn't a part. A poster opens that
 title's *Title page* when the library has it, else Seerr's page, to request it.
 _Avoid_: actor page, cast page
 
 **For you** (`Suggestions`, `GET /api/suggestions`). Ideas of titles to add, from the library: TMDB's
 recommendations (through Seerr) for the 15 titles added last to Radarr and Sonarr, each idea once with
 the titles that recommend it (its *because*), most recommended first, then the best rated. Only titles
-free to request: none the library has or Seerr was asked for. Worked out by Quai Home every 3 hours.
-*Not interested* hides an idea for good, for the whole home. A Home tile and its screen.
+free to request: none the library has or Seerr was asked for. Worked out by Quai Home every 3 hours,
+the 100 best kept; its screen shows them 20 at a time, and *Other ideas* the next 20 (after the last,
+the first again). *Not interested* hides an idea for good, for the whole home. A Home tile and its screen.
 _Avoid_: recommendations (TMDB's, for one title: its *Title info*'s), suggestions (in words people read),
 discover
 

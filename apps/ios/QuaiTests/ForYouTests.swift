@@ -33,6 +33,30 @@ struct ForYouTests {
         #expect(ForYouFilter.series.apply(ideas).map(\.id) == ["series:2"])
     }
 
+    @Test func otherIdeasGoesThroughThemTwentyAtATimeThenStartsOver() throws {
+        let ideas = try (1...45).map { try idea("movie", $0, because: ["Runner"]) }
+        var batch = IdeaBatch()
+        #expect(batch.ideas(ideas).map(\.title.tmdbId) == Array(1...20))
+        #expect(batch.range(count: 45) == "1–20 of 45")
+        batch = batch.next(count: 45)
+        #expect(batch.ideas(ideas).map(\.title.tmdbId) == Array(21...40))
+        batch = batch.next(count: 45)
+        #expect(batch.ideas(ideas).map(\.title.tmdbId) == Array(41...45))
+        #expect(batch.range(count: 45) == "41–45 of 45")
+        // After the last ones, the first again.
+        #expect(batch.next(count: 45) == IdeaBatch())
+        // The list got shorter (ideas hidden, worked out again): back to the first.
+        #expect(batch.ideas(Array(ideas.prefix(30))).map(\.title.tmdbId) == Array(1...20))
+        #expect(batch.ideas([]).isEmpty)
+    }
+
+    @Test func otherIdeasShowsOnlyBeyondTwenty() {
+        #expect(!IdeaBatch.offered(count: 0))
+        #expect(!IdeaBatch.offered(count: 20))
+        #expect(IdeaBatch.offered(count: 21))
+        #expect(IdeaBatch().next(count: 20) == IdeaBatch())
+    }
+
     @Test func seerrSilentSaysSinceWhenTheIdeasAreKept() throws {
         let silent = try JSONDecoder().decode(
             Components.Schemas.Suggestions.self,

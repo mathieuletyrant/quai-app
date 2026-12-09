@@ -21,6 +21,41 @@ enum ForYouFilter: CaseIterable {
     }
 }
 
+/// For you's ideas 20 at a time: Other ideas shows the next 20, and after the last ones the first
+/// again. Quai Home keeps the 100 best.
+struct IdeaBatch: Equatable {
+    static let size = 20
+    private(set) var index = 0
+
+    /// Where the batch starts in `count` ideas: back at the first when the list got shorter.
+    private func start(_ count: Int) -> Int {
+        let start = index * Self.size
+        return start < count ? start : 0
+    }
+
+    func ideas(_ all: [Suggestion]) -> [Suggestion] {
+        let start = start(all.count)
+        return Array(all[start..<min(start + Self.size, all.count)])
+    }
+
+    /// The next 20, or the first 20 after the last ones.
+    func next(count: Int) -> IdeaBatch {
+        var next = IdeaBatch()
+        let following = start(count) / Self.size + 1
+        if following * Self.size < count { next.index = following }
+        return next
+    }
+
+    /// Other ideas shows only when there are more than 20.
+    static func offered(count: Int) -> Bool { count > size }
+
+    /// "21–40 of 87".
+    func range(count: Int) -> String {
+        let start = start(count)
+        return "\(start + 1)–\(min(start + Self.size, count)) of \(count)"
+    }
+}
+
 extension Components.Schemas.Suggestions {
     /// "Checked 10 minutes ago": when Quai Home worked the ideas out.
     func checkedText(now: Date = .now, locale: Locale = .current) -> String? {
@@ -47,16 +82,41 @@ extension Components.Schemas.Suggestions {
 struct ForYouView: View {
     @Environment(Connection.self) private var connection
     @State private var filter = ForYouFilter.all
+    @State private var batch = IdeaBatch()
     @State private var requests = TitleRequests()
     @State private var hideFailure: String?
 
     private var list: Components.Schemas.Suggestions? { connection.suggestions }
     private var ideas: [Suggestion] { list?.items ?? [] }
-    private var shown: [Suggestion] { filter.apply(ideas) }
+    /// The kind chosen: the ideas Other ideas goes through.
+    private var chosen: [Suggestion] { filter.apply(ideas) }
+    private var shown: [Suggestion] { batch.ideas(chosen) }
+
+    /// The header's id: Other ideas scrolls back to it.
+    private static let top = "top"
 
     var body: some View {
+        ScrollViewReader { scroll in
+            screen(scroll)
+        }
+        .refreshable { await connection.loadSuggestions(now: true) }
+        .task {
+            requests.requested = { _ in await connection.loadSuggestions() }
+            await connection.loadSuggestions()
+            if connection.library == nil { await connection.loadLibrary() }
+        }
+        .titleRequests(requests)
+        .alert("Couldn't hide it", isPresented: Binding(get: { hideFailure != nil }, set: { if !$0 { hideFailure = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(hideFailure ?? "")
+        }
+    }
+
+    private func screen(_ scroll: ScrollViewProxy) -> some View {
         Screen {
             ScreenHeader(title: "For you", subtitle: list?.checkedText())
+                .id(Self.top)
         } content: {
             if let error = connection.suggestionsError {
                 MessageTile(title: "Can't load the ideas", message: error, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
@@ -73,7 +133,10 @@ struct ForYouView: View {
             if Set(ideas.map(\.title.kind)).count > 1 {
                 HStack(spacing: 8) {
                     ForEach(ForYouFilter.allCases, id: \.self) { option in
-                        Chip(title: option.title, selected: filter == option) { filter = option }
+                        Chip(title: option.title, selected: filter == option) {
+                            filter = option
+                            batch = IdeaBatch()
+                        }
                     }
                 }
             }
@@ -85,26 +148,32 @@ struct ForYouView: View {
             ForEach(shown) { idea in
                 row(idea)
             }
+            if IdeaBatch.offered(count: chosen.count) {
+                Button {
+                    batch = batch.next(count: chosen.count)
+                    withAnimation { scroll.scrollTo(Self.top, anchor: .top) }
+                } label: {
+                    Label("Other ideas", systemImage: "arrow.triangle.2.circlepath")
+                }
+                .buttonStyle(PillButtonStyle(prominent: false))
+                .padding(.top, 4)
+            }
             if !ideas.isEmpty {
-                Text("From the titles added last · TMDB, via Seerr")
+                Text(footnote)
                     .font(QuaiFont.caption)
                     .foregroundStyle(Palette.tertiaryText)
+                    .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 4)
             }
         }
-        .refreshable { await connection.loadSuggestions(now: true) }
-        .task {
-            requests.requested = { _ in await connection.loadSuggestions() }
-            await connection.loadSuggestions()
-            if connection.library == nil { await connection.loadLibrary() }
-        }
-        .titleRequests(requests)
-        .alert("Couldn't hide it", isPresented: Binding(get: { hideFailure != nil }, set: { if !$0 { hideFailure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(hideFailure ?? "")
-        }
+    }
+
+    /// "Ideas 21–40 of 87 · From the titles added last · TMDB, via Seerr".
+    private var footnote: String {
+        let source = "From the titles added last · TMDB, via Seerr"
+        guard IdeaBatch.offered(count: chosen.count) else { return source }
+        return "Ideas \(batch.range(count: chosen.count)) · " + source
     }
 
     private func row(_ idea: Suggestion) -> some View {

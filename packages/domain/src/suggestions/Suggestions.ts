@@ -24,8 +24,8 @@ export const suggestionsWorkedOutEveryMs = 3 * 3600_000
 
 /** How many of the latest titles added the ideas come from. */
 export const sourcesLimit = 15
-/** How many ideas are kept. */
-export const suggestionsLimit = 20
+/** How many ideas are kept: the app shows them 20 at a time, and Other ideas the next 20. */
+export const suggestionsLimit = 100
 
 /** A title of the library an idea can come from. */
 export interface Source {

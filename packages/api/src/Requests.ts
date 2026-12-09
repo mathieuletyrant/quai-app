@@ -174,6 +174,8 @@ export const TitleInfo = Schema.Struct({
   /** TMDB's average vote, out of 10; none while nobody voted. */
   rating: Schema.optionalKey(Schema.Finite),
   tagline: Schema.optionalKey(Schema.String),
+  /** Its trailer on YouTube (a teaser when it has no trailer); none when TMDB lists neither. */
+  trailerUrl: Schema.optionalKey(Schema.String),
   /** In billing order, the first 20. */
   cast: Schema.Array(Credit),
   /** A movie's directors and writers; a series' creators. */
@@ -224,7 +226,7 @@ export type Suggestion = typeof Suggestion.Type
 
 /**
  * For you: ideas of titles to add, from TMDB's recommendations for the last titles added to Radarr
- * and Sonarr, as Quai Home last worked them out. Those most of them recommend first, then the best
+ * and Sonarr, as Quai Home last worked them out, the 100 best. Those most of them recommend first, then the best
  * rated. `status` as the requests' (`unavailable`: Seerr didn't answer, the ideas are the last ones).
  */
 export const Suggestions = Schema.Struct({

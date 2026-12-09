@@ -6661,6 +6661,9 @@
           "tagline": {
             "type": "string"
           },
+          "trailerUrl": {
+            "type": "string"
+          },
           "cast": {
             "type": "array",
             "items": {

@@ -160,7 +160,7 @@ private struct SeerrTitlePage: View {
 
 // MARK: Sections
 
-/// Title info's sections on a title's page: Cast & Crew, Where to watch, Recommendations, Studios.
+/// Title info's sections on a title's page: its trailer, Cast & Crew, Where to watch, Recommendations, Studios.
 /// Each shows only when it has something, but Where to watch, which says so.
 struct TitleInfoSections: View {
     let info: TitleInfo
@@ -172,6 +172,14 @@ struct TitleInfoSections: View {
     }
 
     var body: some View {
+        // Opens YouTube (the app, else Safari): TMDB's trailer, else its teaser.
+        if let trailer = info.trailerUrl.flatMap(URL.init(string:)) {
+            Link(destination: trailer) {
+                Label("Watch the trailer", systemImage: "play.fill")
+            }
+            .buttonStyle(PillButtonStyle(prominent: false))
+            .accessibilityHint("Opens YouTube")
+        }
         if !people.isEmpty {
             DetailHeading(title: "Cast & Crew")
             ScrollView(.horizontal) {
