@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.26.1](https://github.com/mathieuletyrant/quai-app/compare/v3.26.0...v3.26.1) (2026-12-09)
+
+
+### 🐛 Fixes
+
+* **ios:** Upcoming's This week ends on Sunday ([#299](https://github.com/mathieuletyrant/quai-app/issues/299)) ([1d52797](https://github.com/mathieuletyrant/quai-app/commit/1d52797ad295198bc56caf0fe15f5fcc52410190))
+
 ## [3.26.0](https://github.com/mathieuletyrant/quai-app/compare/v3.25.1...v3.26.0) (2026-12-08)
 
 
