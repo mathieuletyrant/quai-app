@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.29.0](https://github.com/mathieuletyrant/quai-app/compare/v3.28.0...v3.29.0) (2026-12-09)
+
+
+### ✨ Features
+
+* a season lists all its episodes; For you's rows and tile, tidier ([#309](https://github.com/mathieuletyrant/quai-app/issues/309)) ([b52f1ae](https://github.com/mathieuletyrant/quai-app/commit/b52f1ae24109a75eda5391cac8df5188f02ba8ca))
+
 ## [3.28.0](https://github.com/mathieuletyrant/quai-app/compare/v3.27.0...v3.28.0) (2026-12-09)
 
 
