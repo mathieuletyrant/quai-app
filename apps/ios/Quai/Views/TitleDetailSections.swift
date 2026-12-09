@@ -4,25 +4,18 @@ typealias TitleDetail = Components.Schemas.TitleDetail
 typealias SeasonDetail = Components.Schemas.SeasonDetail
 typealias EpisodeRow = Components.Schemas.EpisodeRow
 
-/// A section of a title's page: its name in bold, a dot of its color at the end.
+/// A section of a title's page: its name in bold.
 struct DetailHeading: View {
     let title: String
-    var color: Color = Palette.accent
 
     var body: some View {
-        HStack {
-            Text(title)
-                .font(.system(size: 20, weight: .bold))
-                .foregroundStyle(Palette.primaryText)
-                .accessibilityAddTraits(.isHeader)
-            Spacer()
-            Capsule()
-                .fill(color)
-                .frame(width: 6, height: 20)
-                .accessibilityHidden(true)
-        }
-        .padding(.horizontal, 4)
-        .padding(.top, 8)
+        Text(title)
+            .font(.system(size: 20, weight: .bold))
+            .foregroundStyle(Palette.primaryText)
+            .accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
+            .padding(.top, 8)
     }
 }
 
@@ -57,7 +50,7 @@ struct MediaFileSection: View {
     let file: Components.Schemas.MediaFile
 
     var body: some View {
-        DetailHeading(title: "File", color: Palette.library)
+        DetailHeading(title: "File")
         GroupedSection(footer: "Read off the file by Radarr. Subtitles beside it (Bazarr's) aren't counted.") {
             if let quality = file.quality { ListRow(title: "Quality", value: quality) }
             if let codec = file.videoCodec { ListRow(title: "Video", value: codec) }
@@ -80,12 +73,12 @@ struct SeasonsSection: View {
 
     var body: some View {
         if let next {
-            DetailHeading(title: "Next episode", color: Palette.releases)
+            DetailHeading(title: "Next episode")
             GroupedSection {
                 ListRow(title: next.name, value: next.day() ?? "")
             }
         }
-        DetailHeading(title: "Seasons", color: Palette.library)
+        DetailHeading(title: "Seasons")
         VStack(spacing: Metrics.tileSpacing) {
             ForEach(seasons, id: \.id) { season in
                 seasonCard(season)
