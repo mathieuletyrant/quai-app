@@ -2,9 +2,12 @@ import SwiftUI
 
 /// A title of the library, opened from its poster: where it stands, its size, its story; a movie's
 /// file, a series' seasons with what each misses; Search now for what Radarr or Sonarr wants, and
-/// for a series, its other seasons to request through Seerr.
+/// for a series, its other seasons to request through Seerr. Then its title info from Seerr: Cast &
+/// Crew, Where to watch, Recommendations, Studios; a face or a poster opens its page in place.
 struct TitleDetailView: View {
     let item: LibraryItem
+    /// Set on a page pushed in a title's sheet: closes the sheet.
+    var closeSheet: (() -> Void)?
     @Environment(Connection.self) private var connection
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -19,6 +22,8 @@ struct TitleDetailView: View {
     /// The id (the title's, or a season's) whose Search now runs, and those that ran.
     @State private var searching: String?
     @State private var searched: Set<String> = []
+    /// What Seerr says of it (GLOSSARY: title info): nil until read, or when it can't be.
+    @State private var info: TitleInfo?
 
     /// The series to request more seasons of, when Quai Home reaches Seerr.
     private var requestable: SearchResult? {
@@ -53,9 +58,11 @@ struct TitleDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Spacer()
-                    GlassIconButton(systemImage: "xmark", label: "Close") { dismiss() }
+                if closeSheet == nil {
+                    HStack {
+                        Spacer()
+                        GlassIconButton(systemImage: "xmark", label: "Close") { dismiss() }
+                    }
                 }
                 HStack(alignment: .bottom, spacing: 16) {
                     Poster(url: item.posterThumbnail, title: item.title, cornerRadius: 14)
@@ -66,7 +73,7 @@ struct TitleDetailView: View {
                             .tracking(-0.3)
                             .foregroundStyle(Palette.primaryText)
                             .lineLimit(3)
-                        Text([item.caption, item.runtimeLabel].compactMap(\.self).joined(separator: " · "))
+                        Text([item.caption, item.runtimeLabel, Rating.label(info?.rating)].compactMap(\.self).joined(separator: " · "))
                             .font(.system(size: 14))
                             .foregroundStyle(Palette.secondaryText)
                         if let genres = item.genres, !genres.isEmpty {
@@ -83,6 +90,9 @@ struct TitleDetailView: View {
                 }
                 if item.status == .downloading, let progress = item.progress {
                     ProgressBar(value: progress, color: Palette.downloads)
+                }
+                if let tagline = info?.tagline {
+                    Tagline(text: tagline)
                 }
                 if let notice {
                     MessageTile(title: "Requested", message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
@@ -125,6 +135,18 @@ struct TitleDetailView: View {
                         .foregroundStyle(Palette.secondaryText)
                         .padding(.horizontal, 4)
                 }
+                if let overview = item.overview {
+                    Card(spacing: 8) {
+                        Text("STORY").font(QuaiFont.eyebrow).foregroundStyle(Palette.secondaryText)
+                        Text(overview)
+                            .font(QuaiFont.subheadline)
+                            .foregroundStyle(Palette.primaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                if let info {
+                    TitleInfoSections(info: info)
+                }
                 if let webUrls = item.webUrls, !webUrls.isEmpty {
                     GroupedSection {
                         Button {
@@ -134,15 +156,6 @@ struct TitleDetailView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("open-in-service")
-                    }
-                }
-                if let overview = item.overview {
-                    Card(spacing: 8) {
-                        Text("STORY").font(QuaiFont.eyebrow).foregroundStyle(Palette.secondaryText)
-                        Text(overview)
-                            .font(QuaiFont.subheadline)
-                            .foregroundStyle(Palette.primaryText)
-                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
@@ -155,7 +168,9 @@ struct TitleDetailView: View {
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
+        .pushedInTitleSheet(closeSheet)
         .task(id: item.id) { await loadDetail() }
+        .task(id: item.tmdbId) { await loadInfo() }
         .alert(failureTitle, isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -179,6 +194,13 @@ struct TitleDetailView: View {
             }
             requesting = false
         }
+    }
+
+    /// Its title info, when Quai Home reaches Seerr and Radarr or Sonarr knows its TMDB id. Nothing
+    /// shows when it can't be read: the rest of the page doesn't need it.
+    private func loadInfo() async {
+        guard connection.reaches(.seerr), let tmdbId = item.tmdbId, tmdbId > 0 else { return }
+        info = try? await connection.titleInfo(item.kind, tmdbId: tmdbId)
     }
 
     private func loadDetail() async {

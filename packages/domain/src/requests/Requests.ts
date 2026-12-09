@@ -4,11 +4,14 @@ import {
   HomeOffline,
   type MediaRequest,
   type MediaRequests,
+  type Person,
   type RequestCreated,
   RequestFailed,
   type SearchResults,
   type SeerrUsers,
-  type SeriesSeasons
+  type SeriesSeasons,
+  type TitleInfo,
+  type TitleKind
 } from "@quai/api"
 import { Context, Effect, Layer, Option, Schedule } from "effect"
 import { HttpApiError } from "effect/http-api"
@@ -18,7 +21,7 @@ import { HomeLink, offlineMessage } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { workedOutList } from "../home/WorkedOutList.ts"
 import { Hub } from "../integrations/Hub.ts"
-import { Seerr } from "../integrations/seerr.ts"
+import { regionOf, Seerr } from "../integrations/seerr.ts"
 import { Journal } from "../journal/Journal.ts"
 
 type RequestError = HomeOffline | HttpApiError.NotFound | RequestFailed
@@ -64,8 +67,8 @@ export const nextRequests = (
 }
 
 /**
- * Seerr for the app: the requests waiting for approval (`/api/requests`), a worked-out list, and
- * the search that requests a title (`/api/search`), `Seerr`'s in the routes' terms. A decision
+ * Seerr for the app: the requests waiting for approval (`/api/requests`), a worked-out list, the
+ * search that requests a title (`/api/search`), a title's info and a person's page (`/api/titles`, `/api/people`), `Seerr`'s in the routes' terms. A decision
  * ends its Live Activity, and a new request may start one: the Hub has Quai Home read the pending
  * requests again at once.
  */
@@ -80,6 +83,10 @@ export class Requests extends Context.Service<Requests, {
   readonly search: (query: string) => Effect.Effect<SearchResults, HomeOffline>
   readonly seasons: (tmdbId: string) => Effect.Effect<SeriesSeasons, RequestError>
   readonly users: Effect.Effect<SeerrUsers, HomeOffline>
+  /** A title's info, with where it streams in `region` (the iPhone's). */
+  readonly info: (kind: TitleKind, tmdbId: string, region?: string) => Effect.Effect<TitleInfo, RequestError>
+  /** A person's page and filmography. */
+  readonly person: (id: string) => Effect.Effect<Person, RequestError>
   /** Requests a title as the Seerr user this iPhone chose, or as Seerr's admin. */
   readonly create: (
     device: { readonly id: DeviceId; readonly name: string },
@@ -106,6 +113,23 @@ export class Requests extends Context.Service<Requests, {
         return "ok" as const
       })
       const notSearchable = () => new HttpApiError.NotFound()
+      const silent = () => new RequestFailed({ message: "Seerr didn't answer" })
+
+      /** A TMDB id from the route: a positive integer, else NotFound; so is a home without Seerr. */
+      const tmdbIdOf = (raw: string) =>
+        Effect.gen(function*() {
+          const parsed = Number(raw)
+          if (!/^\d+$/.test(raw) || parsed <= 0) return yield* Effect.fail(new HttpApiError.NotFound())
+          if ((yield* searchable) !== "ok") return yield* Effect.fail(notSearchable())
+          return parsed
+        })
+
+      /** What Seerr answered for a TMDB page: None is a RequestFailed, unknown to TMDB a NotFound. */
+      const answered = <A>(page: Option.Option<A | "unknown">): Effect.Effect<A, RequestError> => {
+        if (Option.isNone(page)) return Effect.fail(silent())
+        if (page.value === "unknown") return Effect.fail(new HttpApiError.NotFound())
+        return Effect.succeed(page.value as A)
+      }
 
       /** What the last list said of each request, to name it in the journal. */
       const listed = new Map<number, MediaRequest>()
@@ -206,6 +230,14 @@ export class Requests extends Context.Service<Requests, {
           }),
 
         users,
+
+        info: (kind, raw, region) =>
+          Effect.flatMap(
+            tmdbIdOf(raw),
+            (tmdbId) => Effect.flatMap(seerr.info(kind, tmdbId, regionOf(region)), answered)
+          ),
+
+        person: (raw) => Effect.flatMap(tmdbIdOf(raw), (id) => Effect.flatMap(seerr.person(id), answered)),
 
         create: (device, request) =>
           waiting.changing(Effect.gen(function*() {

@@ -132,6 +132,12 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "seerr GET /api/v1/tv/95396": "demo/seerr/tv.json",
   "seerr GET /api/v1/tv/90228": "demo/seerr/tv-second.json",
   "seerr GET /api/v1/search": "demo/seerr/search.json",
+  // Title info and a person's page: Harbor Lights', Big Buck Bunny's, and their creator's.
+  "seerr GET /api/v1/movie/693134": "demo/seerr/movie-library.json",
+  "seerr GET /api/v1/movie/693134/recommendations": "demo/seerr/recommendations.json",
+  "seerr GET /api/v1/tv/95396/recommendations": "demo/seerr/recommendations.json",
+  "seerr GET /api/v1/person/7001": "demo/seerr/person.json",
+  "seerr GET /api/v1/person/7001/combined_credits": "demo/seerr/person-credits.json",
   "seerr GET /api/v1/user": "demo/seerr/users.json",
   "seerr POST /api/v1/request": { status: 201, json: fixture("demo/seerr/request-created.json") },
   "cleanuparr GET /api/strikes": shifted("demo/cleanuparr/strikes.json", days),

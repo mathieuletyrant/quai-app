@@ -179,4 +179,42 @@ describe("the demo home", () => {
       yield* library.search({ params: { id: "series:3:s2" } })
       yield* library.search({ params: { id: "movie:48" } })
     }).pipe(Effect.provide(TestApp)))
+
+  it.effect("shows title info and a person's page, with made-up people only", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(recordedDay)
+      const home = yield* makeFakeHome(previewHomeOptions(0))
+      yield* home.connect
+      const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+        payload: { serverUrls: [] }
+      })
+      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { name: "App Review", apnsEnvironment: "production", code: qr.code }
+      })
+      const { requests } = yield* HttpApiTest.groups(QuaiApi, ["requests"]).pipe(
+        Effect.provide(
+          HttpApiMiddleware.layerClient(
+            DeviceAuth,
+            ({ request, next }) => next(HttpClientRequest.bearerToken(request, token))
+          )
+        )
+      )
+      const series = yield* requests.titleInfo({ params: { kind: "series", tmdbId: "95396" }, query: { region: "FR" } })
+      expect(series.crew.map((person) => [person.personId, person.name, person.role])).toEqual([[
+        7001,
+        "Maren Holt",
+        "Creator"
+      ]])
+      expect(series.cast.map((person) => person.name)).toEqual(["Ada Quinn", "Teo Vance", "Jonah Pike", "Noor Hadley"])
+      expect(series.streaming).toEqual([{ name: "Aurora+" }])
+      expect(series.recommendations.map((title) => title.title)).toEqual(["Sintel", "The Quiet Station", "Spring"])
+      const movie = yield* requests.titleInfo({ params: { kind: "movie", tmdbId: "693134" }, query: { region: "US" } })
+      expect(movie.streaming.map((service) => service.name)).toEqual(["Aurora+", "Lantern TV"])
+      const person = yield* requests.person({ params: { id: "7001" } })
+      expect(person.filmography.map((entry) => [entry.title.title, entry.role])).toEqual([
+        ["The Quiet Station", "Director"],
+        ["Harbor Lights", "Creator"],
+        ["Big Buck Bunny", "Director"]
+      ])
+    }).pipe(Effect.provide(TestApp)))
 })

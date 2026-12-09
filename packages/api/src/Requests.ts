@@ -87,7 +87,9 @@ export const SearchResult = Schema.Struct({
   /** The poster's public URL (TMDB). */
   posterUrl: Schema.optionalKey(Schema.String),
   overview: Schema.optionalKey(Schema.String),
-  state: TitleState
+  state: TitleState,
+  /** TMDB's average vote, out of 10; none while nobody voted. */
+  rating: Schema.optionalKey(Schema.Finite)
 }).annotate({ identifier: "SearchResult" })
 export type SearchResult = typeof SearchResult.Type
 
@@ -144,11 +146,78 @@ export const SeerrUsers = Schema.Struct({
 }).annotate({ identifier: "SeerrUsers" })
 export type SeerrUsers = typeof SeerrUsers.Type
 
+/** Someone in a title's cast or crew, or a person's page, as TMDB names them. */
+export const Credit = Schema.Struct({
+  /** TMDB's person id: what a person's page names. */
+  personId: Schema.Int,
+  name: Schema.String,
+  /** The character played, or the jobs ("Director, Screenplay"). */
+  role: Schema.optionalKey(Schema.String),
+  /** The photo's public URL (TMDB). */
+  photoUrl: Schema.optionalKey(Schema.String)
+}).annotate({ identifier: "Credit" })
+export type Credit = typeof Credit.Type
+
+/** A streaming service a title is on, by subscription. */
+export const StreamingService = Schema.Struct({
+  name: Schema.String,
+  /** Its logo's public URL (TMDB). */
+  logoUrl: Schema.optionalKey(Schema.String)
+}).annotate({ identifier: "StreamingService" })
+export type StreamingService = typeof StreamingService.Type
+
+/**
+ * Title info: what Seerr (TMDB) says of a title, in the library or not. Its rating, cast and crew,
+ * studios, where it streams in the iPhone's region, and what TMDB recommends next.
+ */
+export const TitleInfo = Schema.Struct({
+  /** TMDB's average vote, out of 10; none while nobody voted. */
+  rating: Schema.optionalKey(Schema.Finite),
+  tagline: Schema.optionalKey(Schema.String),
+  /** In billing order, the first 20. */
+  cast: Schema.Array(Credit),
+  /** A movie's directors and writers; a series' creators. */
+  crew: Schema.Array(Credit),
+  /** A series' networks, then the production companies. */
+  studios: Schema.Array(Schema.String),
+  /** On subscription in the region asked for, TMDB's order (JustWatch's data); empty without a region. */
+  streaming: Schema.Array(StreamingService),
+  /** TMDB's recommendations, with where each stands in Seerr, the first 20. */
+  recommendations: Schema.Array(SearchResult)
+}).annotate({ identifier: "TitleInfo" })
+export type TitleInfo = typeof TitleInfo.Type
+
+/** One title of a person's filmography, and their part in it. */
+export const FilmographyEntry = Schema.Struct({
+  title: SearchResult,
+  /** The character played, or the jobs: "Paul Atreides", "Director, Writer". */
+  role: Schema.optionalKey(Schema.String)
+}).annotate({ identifier: "FilmographyEntry" })
+export type FilmographyEntry = typeof FilmographyEntry.Type
+
+/** A person's page: who they are, and every movie and series they're in: undated titles first, then the latest first. */
+export const Person = Schema.Struct({
+  id: Schema.Int,
+  name: Schema.String,
+  photoUrl: Schema.optionalKey(Schema.String),
+  /** What TMDB knows them for: "Acting", "Directing". */
+  knownFor: Schema.optionalKey(Schema.String),
+  /** YYYY-MM-DD. */
+  born: Schema.optionalKey(Schema.String),
+  /** YYYY-MM-DD. */
+  died: Schema.optionalKey(Schema.String),
+  birthplace: Schema.optionalKey(Schema.String),
+  biography: Schema.optionalKey(Schema.String),
+  /** Undated titles (not out yet) first, then the latest first; the person's own appearances (Self) left out. */
+  filmography: Schema.Array(FilmographyEntry)
+}).annotate({ identifier: "Person" })
+export type Person = typeof Person.Type
+
 const id = { id: Schema.String }
 
 /**
  * Seerr for the app: the requests waiting for approval (the Home's requests count and the Requests screen), a
- * worked-out list, and the search that requests a title.
+ * worked-out list, the search that requests a title, and a title's info and a person's page.
  */
 export class RequestsGroup extends HttpApiGroup.make("requests")
   .add(
@@ -183,7 +252,21 @@ export class RequestsGroup extends HttpApiGroup.make("requests")
       success: SeriesSeasons,
       error: [RequestFailed, HttpApiError.NotFound]
     })
-      .annotate(OpenApi.Identifier, "listSeasons")
+      .annotate(OpenApi.Identifier, "listSeasons"),
+    HttpApiEndpoint.get("titleInfo", "/titles/:kind/:tmdbId", {
+      params: { kind: TitleKind, tmdbId: Schema.String },
+      /** The iPhone's region (ISO 3166-1, "FR"), for where the title streams. */
+      query: { region: Schema.optionalKey(Schema.String) },
+      success: TitleInfo,
+      error: [RequestFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "getTitleInfo"),
+    HttpApiEndpoint.get("person", "/people/:id", {
+      params: id,
+      success: Person,
+      error: [RequestFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "getPerson")
   )
   .middleware(DeviceAuth)
   .middleware(HomeRequired)

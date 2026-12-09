@@ -1,0 +1,145 @@
+{
+  "id": 693134,
+  "title": "Big Buck Bunny",
+  "releaseDate": "2008-04-10",
+  "tagline": "A big rabbit, three small bullies.",
+  "voteAverage": 7.2,
+  "voteCount": 900,
+  "productionCompanies": [
+    {
+      "id": 9002,
+      "name": "Old Reel Studio",
+      "logoPath": null,
+      "originCountry": "NL"
+    }
+  ],
+  "credits": {
+    "cast": [
+      {
+        "id": 7006,
+        "character": "Bunny (voice)",
+        "creditId": "demo-b1",
+        "gender": 2,
+        "name": "Ivo Brandsma",
+        "order": 0,
+        "profilePath": null
+      },
+      {
+        "id": 7002,
+        "character": "Frank (voice)",
+        "creditId": "demo-b2",
+        "gender": 1,
+        "name": "Ada Quinn",
+        "order": 1,
+        "profilePath": null
+      }
+    ],
+    "crew": [
+      {
+        "id": 7001,
+        "creditId": "demo-b3",
+        "department": "Directing",
+        "job": "Director",
+        "name": "Maren Holt",
+        "profilePath": null
+      }
+    ]
+  },
+  "watchProviders": [
+    {
+      "iso_3166_1": "FR",
+      "link": "https://example.com/watch",
+      "flatrate": [
+        {
+          "displayPriority": 1,
+          "logoPath": null,
+          "id": 9100,
+          "name": "Aurora+"
+        },
+        {
+          "displayPriority": 2,
+          "logoPath": null,
+          "id": 9101,
+          "name": "Lantern TV"
+        }
+      ]
+    },
+    {
+      "iso_3166_1": "US",
+      "link": "https://example.com/watch",
+      "flatrate": [
+        {
+          "displayPriority": 1,
+          "logoPath": null,
+          "id": 9100,
+          "name": "Aurora+"
+        },
+        {
+          "displayPriority": 2,
+          "logoPath": null,
+          "id": 9101,
+          "name": "Lantern TV"
+        }
+      ]
+    },
+    {
+      "iso_3166_1": "GB",
+      "link": "https://example.com/watch",
+      "flatrate": [
+        {
+          "displayPriority": 1,
+          "logoPath": null,
+          "id": 9100,
+          "name": "Aurora+"
+        },
+        {
+          "displayPriority": 2,
+          "logoPath": null,
+          "id": 9101,
+          "name": "Lantern TV"
+        }
+      ]
+    },
+    {
+      "iso_3166_1": "DE",
+      "link": "https://example.com/watch",
+      "flatrate": [
+        {
+          "displayPriority": 1,
+          "logoPath": null,
+          "id": 9100,
+          "name": "Aurora+"
+        },
+        {
+          "displayPriority": 2,
+          "logoPath": null,
+          "id": 9101,
+          "name": "Lantern TV"
+        }
+      ]
+    },
+    {
+      "iso_3166_1": "CA",
+      "link": "https://example.com/watch",
+      "flatrate": [
+        {
+          "displayPriority": 1,
+          "logoPath": null,
+          "id": 9100,
+          "name": "Aurora+"
+        },
+        {
+          "displayPriority": 2,
+          "logoPath": null,
+          "id": 9101,
+          "name": "Lantern TV"
+        }
+      ]
+    }
+  ],
+  "mediaInfo": {
+    "id": 42,
+    "tmdbId": 693134,
+    "status": 5
+  }
+}

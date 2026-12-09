@@ -3187,6 +3187,206 @@
         }
       }
     },
+    "/api/titles/{kind}/{tmdbId}": {
+      "get": {
+        "tags": [
+          "requests"
+        ],
+        "operationId": "getTitleInfo",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/TitleKind"
+            },
+            "required": true
+          },
+          {
+            "name": "tmdbId",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "region",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "TitleInfo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitleInfo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "RequestFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/people/{id}": {
+      "get": {
+        "tags": [
+          "requests"
+        ],
+        "operationId": "getPerson",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Person",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Person"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "RequestFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/upcoming": {
       "get": {
         "tags": [
@@ -5934,6 +6134,213 @@
         ],
         "additionalProperties": false
       },
+      "Person": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "type": "string"
+          },
+          "photoUrl": {
+            "type": "string"
+          },
+          "knownFor": {
+            "type": "string"
+          },
+          "born": {
+            "type": "string"
+          },
+          "died": {
+            "type": "string"
+          },
+          "birthplace": {
+            "type": "string"
+          },
+          "biography": {
+            "type": "string"
+          },
+          "filmography": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FilmographyEntry"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "filmography"
+        ],
+        "additionalProperties": false
+      },
+      "FilmographyEntry": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "$ref": "#/components/schemas/SearchResult"
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "SearchResult": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TitleKind"
+          },
+          "tmdbId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "tvdbId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "posterUrl": {
+            "type": "string"
+          },
+          "overview": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TitleState"
+          },
+          "rating": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "tmdbId",
+          "title",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "TitleState": {
+        "type": "string",
+        "enum": [
+          "requestable",
+          "requested",
+          "partial",
+          "available"
+        ]
+      },
+      "TitleKind": {
+        "type": "string",
+        "enum": [
+          "movie",
+          "series"
+        ]
+      },
+      "TitleInfo": {
+        "type": "object",
+        "properties": {
+          "rating": {
+            "type": "number"
+          },
+          "tagline": {
+            "type": "string"
+          },
+          "cast": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            }
+          },
+          "crew": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            }
+          },
+          "studios": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "streaming": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StreamingService"
+            }
+          },
+          "recommendations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchResult"
+            }
+          }
+        },
+        "required": [
+          "cast",
+          "crew",
+          "studios",
+          "streaming",
+          "recommendations"
+        ],
+        "additionalProperties": false
+      },
+      "StreamingService": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "logoUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "Credit": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "photoUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "personId",
+          "name"
+        ],
+        "additionalProperties": false
+      },
       "SeriesSeasons": {
         "type": "object",
         "properties": {
@@ -5972,15 +6379,6 @@
         ],
         "additionalProperties": false
       },
-      "TitleState": {
-        "type": "string",
-        "enum": [
-          "requestable",
-          "requested",
-          "partial",
-          "available"
-        ]
-      },
       "SearchResults": {
         "type": "object",
         "properties": {
@@ -6007,55 +6405,6 @@
           "unavailable",
           "notConfigured",
           "outdated"
-        ]
-      },
-      "SearchResult": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "$ref": "#/components/schemas/TitleKind"
-          },
-          "tmdbId": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "tvdbId": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "title": {
-            "type": "string"
-          },
-          "year": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "posterUrl": {
-            "type": "string"
-          },
-          "overview": {
-            "type": "string"
-          },
-          "state": {
-            "$ref": "#/components/schemas/TitleState"
-          }
-        },
-        "required": [
-          "kind",
-          "tmdbId",
-          "title",
-          "state"
-        ],
-        "additionalProperties": false
-      },
-      "TitleKind": {
-        "type": "string",
-        "enum": [
-          "movie",
-          "series"
         ]
       },
       "SeerrUsers": {

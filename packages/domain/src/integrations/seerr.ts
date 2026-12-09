@@ -1,13 +1,18 @@
 import {
   type ActionType,
   type CreateRequest,
+  type Credit,
+  type FilmographyEntry,
   type HomeOffline,
   InvalidAction,
   type MediaRequest,
+  type Person,
   RequestFailed,
   type SearchResult,
   type SeasonChoice,
   type SeerrUser,
+  type StreamingService,
+  type TitleInfo,
   TitleKind,
   type TitleState
 } from "@quai/api"
@@ -55,6 +60,12 @@ export const posterUrl = (posterPath: string | null | undefined) =>
   posterPath !== undefined && posterPath !== null && /^\/[\w.-]+$/.test(posterPath)
     ? `https://image.tmdb.org/t/p/w342${posterPath}`
     : undefined
+
+/** TMDB's average vote, rounded to a tenth; none while nobody voted (TMDB says 0). */
+export const ratingOf = (average: number | null | undefined, votes?: number | null) =>
+  average === undefined || average === null || average <= 0 || votes === 0
+    ? undefined
+    : Math.round(average * 10) / 10
 
 const User = Schema.Struct({
   displayName: Schema.optional(Schema.NullOr(Schema.String)),
@@ -292,6 +303,8 @@ export const SeerrSearchResult = Schema.Struct({
   firstAirDate: Schema.optional(Schema.NullOr(Schema.String)),
   posterPath: Schema.optional(Schema.NullOr(Schema.String)),
   overview: Schema.optional(Schema.NullOr(Schema.String)),
+  voteAverage: Schema.optional(Schema.NullOr(Schema.Number)),
+  voteCount: Schema.optional(Schema.NullOr(Schema.Number)),
   mediaInfo: Schema.optional(Schema.NullOr(Schema.Struct({
     status: Schema.optional(Schema.Number),
     tvdbId: Schema.optional(Schema.NullOr(Schema.Number))
@@ -311,6 +324,7 @@ export const searchResults = (page: typeof SeerrSearchPage.Type): ReadonlyArray<
     const poster = posterUrl(result.posterPath)
     const overview = result.overview?.trim()
     const tvdbId = result.mediaType === "tv" ? result.mediaInfo?.tvdbId : undefined
+    const rating = ratingOf(result.voteAverage, result.voteCount)
     return [{
       kind: result.mediaType === "movie" ? "movie" : "series",
       tmdbId: result.id,
@@ -319,7 +333,8 @@ export const searchResults = (page: typeof SeerrSearchPage.Type): ReadonlyArray<
       ...(year === undefined ? {} : { year }),
       ...(poster === undefined ? {} : { posterUrl: poster }),
       ...(overview === undefined || overview === "" ? {} : { overview }),
-      state: titleState(result.mediaInfo?.status)
+      state: titleState(result.mediaInfo?.status),
+      ...(rating === undefined ? {} : { rating })
     }]
   })
 
@@ -363,6 +378,226 @@ export const seasonChoices = (series: typeof SeerrSeries.Type): ReadonlyArray<Se
         state: state === "requestable" && asked.has(season.seasonNumber) ? "requested" : state
       }
     })
+}
+
+// Title info and a person's page.
+
+/**
+ * Title info and a person's page, from Seerr's TMDB pages: `GET /api/v1/movie/{id}`, `/tv/{id}`,
+ * their `/recommendations`, `/person/{id}` and its `/combined_credits`. Seerr reads them from TMDB
+ * as asked: they can fail while Seerr itself is fine.
+ */
+
+/** Seerr's path segment for a kind of title. */
+const segment = (kind: TitleKind) => kind === "movie" ? "movie" : "tv"
+
+export const titlePath = (kind: TitleKind, tmdbId: number) => `/api/v1/${segment(kind)}/${tmdbId}`
+export const recommendationsPath = (kind: TitleKind, tmdbId: number) =>
+  `/api/v1/${segment(kind)}/${tmdbId}/recommendations?page=1`
+export const personPath = (id: number) => `/api/v1/person/${id}`
+export const creditsPath = (id: number) => `/api/v1/person/${id}/combined_credits`
+
+/** A TMDB image's public URL at a width TMDB serves (`w92`, `w185`). */
+export const tmdbImage = (path: string | null | undefined, width: "w92" | "w185") =>
+  path !== undefined && path !== null && /^\/[\w.-]+$/.test(path)
+    ? `https://image.tmdb.org/t/p/${width}${path}`
+    : undefined
+
+const text = Schema.optional(Schema.NullOr(Schema.String))
+const PersonRef = Schema.Struct({ id: Schema.Number, name: Schema.String, profilePath: text })
+const Company = Schema.Struct({ name: Schema.String })
+const Provider = Schema.Struct({
+  name: Schema.String,
+  logoPath: text,
+  displayPriority: Schema.optional(Schema.NullOr(Schema.Number))
+})
+
+/** The fields of Seerr's movie or series page that title info reads. */
+export const SeerrTitlePage = Schema.Struct({
+  voteAverage: Schema.optional(Schema.NullOr(Schema.Number)),
+  voteCount: Schema.optional(Schema.NullOr(Schema.Number)),
+  tagline: text,
+  credits: Schema.optional(Schema.NullOr(Schema.Struct({
+    cast: Schema.optional(Schema.Array(Schema.Struct({
+      ...PersonRef.fields,
+      character: text,
+      order: Schema.optional(Schema.NullOr(Schema.Number))
+    }))),
+    crew: Schema.optional(Schema.Array(Schema.Struct({ ...PersonRef.fields, job: text })))
+  }))),
+  createdBy: Schema.optional(Schema.Array(PersonRef)),
+  networks: Schema.optional(Schema.Array(Company)),
+  productionCompanies: Schema.optional(Schema.Array(Company)),
+  watchProviders: Schema.optional(Schema.Array(Schema.Struct({
+    iso_3166_1: Schema.String,
+    flatrate: Schema.optional(Schema.Array(Provider))
+  })))
+})
+export type SeerrTitlePage = typeof SeerrTitlePage.Type
+
+/** `/recommendations` and `/combined_credits` list titles the way the search does. */
+export const SeerrRecommendations = Schema.Struct({ results: Schema.Array(SeerrSearchResult) })
+
+const castLimit = 20
+const recommendationsLimit = 20
+
+/** The crew a title's page names: who directed and who wrote it, in that order. */
+const crewJobs = ["Director", "Screenplay", "Writer", "Story", "Novel"]
+
+const credit = (person: typeof PersonRef.Type, role: string | undefined): Credit => {
+  const photoUrl = tmdbImage(person.profilePath, "w185")
+  return {
+    personId: person.id,
+    name: person.name,
+    ...(role === undefined || role === "" ? {} : { role }),
+    ...(photoUrl === undefined ? {} : { photoUrl })
+  }
+}
+
+/** One credit per person, their jobs joined in the order `crewJobs` gives: "Director, Screenplay". */
+const crewOf = (page: SeerrTitlePage): ReadonlyArray<Credit> => {
+  if ((page.createdBy ?? []).length > 0) return page.createdBy!.map((person) => credit(person, "Creator"))
+  const jobs = new Map<number, { person: typeof PersonRef.Type; jobs: Array<string> }>()
+  const named = (page.credits?.crew ?? [])
+    .filter((member) => crewJobs.includes(member.job ?? ""))
+    .sort((left, right) => crewJobs.indexOf(left.job!) - crewJobs.indexOf(right.job!))
+  for (const member of named) {
+    const known = jobs.get(member.id) ?? { person: member, jobs: [] }
+    if (!known.jobs.includes(member.job!)) known.jobs.push(member.job!)
+    jobs.set(member.id, known)
+  }
+  return [...jobs.values()].map(({ jobs: done, person }) => credit(person, done.join(", ")))
+}
+
+/** The services a title streams on by subscription in `region`, TMDB's order. */
+export const streamingIn = (page: SeerrTitlePage, region: string | undefined): ReadonlyArray<StreamingService> => {
+  if (region === undefined) return []
+  const providers = page.watchProviders?.find((entry) => entry.iso_3166_1 === region)?.flatrate ?? []
+  return [...providers]
+    .sort((left, right) => (left.displayPriority ?? 99) - (right.displayPriority ?? 99))
+    .map((provider) => {
+      const logoUrl = tmdbImage(provider.logoPath, "w92")
+      return { name: provider.name, ...(logoUrl === undefined ? {} : { logoUrl }) }
+    })
+}
+
+/** A title's info from its page and its recommendations (empty when they couldn't be read). */
+export const titleInfo = (
+  page: SeerrTitlePage,
+  recommendations: ReadonlyArray<SearchResult>,
+  region: string | undefined
+): TitleInfo => {
+  const rating = ratingOf(page.voteAverage, page.voteCount)
+  const tagline = page.tagline?.trim()
+  const cast = [...(page.credits?.cast ?? [])]
+    .sort((left, right) => (left.order ?? 999) - (right.order ?? 999))
+    .slice(0, castLimit)
+    .map((member) => credit(member, member.character?.trim()))
+  const studios = [...new Set([...(page.networks ?? []), ...(page.productionCompanies ?? [])].map(({ name }) => name))]
+  return {
+    ...(rating === undefined ? {} : { rating }),
+    ...(tagline === undefined || tagline === "" ? {} : { tagline }),
+    cast,
+    crew: crewOf(page),
+    studios,
+    streaming: streamingIn(page, region),
+    recommendations: recommendations.slice(0, recommendationsLimit)
+  }
+}
+
+/** ISO 3166-1 alpha-2, upper case ("FR"); anything else is no region. */
+export const regionOf = (raw: string | undefined) => {
+  const region = raw?.trim().toUpperCase()
+  return region !== undefined && /^[A-Z]{2}$/.test(region) ? region : undefined
+}
+
+/** `GET /api/v1/person/{id}`. */
+export const SeerrPerson = Schema.Struct({
+  id: Schema.Number,
+  name: Schema.String,
+  profilePath: text,
+  knownForDepartment: text,
+  birthday: text,
+  deathday: text,
+  placeOfBirth: text,
+  biography: text
+})
+
+const role = { character: text, job: text }
+
+/** `GET /api/v1/person/{id}/combined_credits`: the titles, with the character or the job. */
+export const SeerrCombinedCredits = Schema.Struct({
+  cast: Schema.optional(Schema.Array(Schema.Struct({ ...SeerrSearchResult.fields, ...role }))),
+  crew: Schema.optional(Schema.Array(Schema.Struct({ ...SeerrSearchResult.fields, ...role })))
+})
+export type SeerrCombinedCredits = typeof SeerrCombinedCredits.Type
+
+/** Appearing as oneself (a talk show, an award night) isn't a part. */
+const asOneself = (character: string) => /^(self|himself|herself|themselves)\b/i.test(character.trim())
+
+const filmographyLimit = 100
+
+/** The date that sorts a title: its release, or its first air date. */
+const dateOf = (
+  entry: { readonly releaseDate?: string | null | undefined; readonly firstAirDate?: string | null | undefined }
+) => entry.releaseDate || entry.firstAirDate || ""
+
+/**
+ * Every title once, with every part: "Paul Atreides", or "Director, Writer". Not out yet (no date)
+ * first, then the latest first.
+ */
+export const filmography = (credits: SeerrCombinedCredits): ReadonlyArray<FilmographyEntry> => {
+  const parts = [
+    ...(credits.cast ?? []).filter((entry) => !asOneself(entry.character ?? "")).map((entry) => ({
+      entry,
+      part: entry.character?.trim()
+    })),
+    ...(credits.crew ?? []).map((entry) => ({ entry, part: entry.job?.trim() }))
+  ]
+  const titles = new Map<string, { entry: (typeof parts)[number]["entry"]; parts: Array<string> }>()
+  for (const { entry, part } of parts) {
+    const key = `${entry.mediaType}:${entry.id}`
+    const known = titles.get(key) ?? { entry, parts: [] }
+    if (part !== undefined && part !== "" && !known.parts.includes(part)) known.parts.push(part)
+    titles.set(key, known)
+  }
+  const sorted = [...titles.values()].sort((left, right) => {
+    const [before, after] = [dateOf(left.entry), dateOf(right.entry)]
+    if (before === after) return 0
+    if (before === "") return -1
+    if (after === "") return 1
+    return after.localeCompare(before)
+  })
+  return sorted.flatMap(({ entry, parts: played }) =>
+    searchResults({ results: [entry] }).map((title) => ({
+      title,
+      ...(played.length === 0 ? {} : { role: played.join(", ") })
+    }))
+  ).slice(0, filmographyLimit)
+}
+
+/** A string worth showing: trimmed, none when empty. */
+const shown = (value: string | null | undefined) => {
+  const trimmed = value?.trim()
+  return trimmed === undefined || trimmed === "" ? undefined : trimmed
+}
+
+/** A person's page, from their details and their credits (empty when those couldn't be read). */
+export const personPage = (person: typeof SeerrPerson.Type, credits: SeerrCombinedCredits | undefined): Person => {
+  const fields = {
+    photoUrl: tmdbImage(person.profilePath, "w185"),
+    knownFor: shown(person.knownForDepartment),
+    born: shown(person.birthday),
+    died: shown(person.deathday),
+    birthplace: shown(person.placeOfBirth),
+    biography: shown(person.biography)
+  }
+  return {
+    id: person.id,
+    name: person.name,
+    ...Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)),
+    filmography: credits === undefined ? [] : filmography(credits)
+  }
 }
 
 /** `GET /api/v1/user`: Seerr names a user by `displayName`, which it fills in itself. */
@@ -416,6 +651,17 @@ export class Seerr extends Context.Service<Seerr, {
   /** Seerr's users; None when it didn't answer. */
   readonly users: Effect.Effect<Option.Option<ReadonlyArray<SeerrUser>>, HomeOffline>
   /**
+   * A title's info, with where it streams in `region`; None when Seerr didn't answer, `"unknown"`
+   * when TMDB doesn't know it. Its recommendations are left out when they couldn't be read.
+   */
+  readonly info: (
+    kind: TitleKind,
+    tmdbId: number,
+    region: string | undefined
+  ) => Effect.Effect<Option.Option<TitleInfo | "unknown">, HomeOffline>
+  /** A person's page; None when Seerr didn't answer, `"unknown"` when TMDB doesn't know them. */
+  readonly person: (id: number) => Effect.Effect<Option.Option<Person | "unknown">, HomeOffline>
+  /**
    * Requests a movie or a series' seasons, as `userId` or as Seerr's admin. Seerr refusing (already
    * requested, a quota, a user it doesn't know) is a `RequestFailed` in its words.
    */
@@ -452,6 +698,15 @@ export class Seerr extends Context.Service<Seerr, {
           (request) => Effect.map(details(request), (found) => toMediaRequest(request, found)),
           { concurrency: 4 }
         )
+      /**
+       * A TMDB page through Seerr, `"unknown"` for a 404. Seerr reads it from TMDB as asked: its
+       * failing says nothing of Seerr's health.
+       */
+      const tmdbPage = <A>(path: string, schema: Schema.Codec<A, unknown>) =>
+        reads.read<A | "unknown">({ service: "seerr", path, schema, notFound: "unknown", tolerated: true })
+      /** A part of a page that may be left out: undefined when Seerr didn't give it. */
+      const optionalPage = <A>(path: string, schema: Schema.Codec<A, unknown>) =>
+        Effect.map(reads.read({ service: "seerr", path, schema, tolerated: true }), Option.getOrUndefined)
       const current = (id: number) =>
         reads.read<SeerrRequest | "gone">({
           service: "seerr",
@@ -493,6 +748,25 @@ export class Seerr extends Context.Service<Seerr, {
           reads.read({ service: "seerr", path: usersPath, schema: SeerrUserPage }),
           Option.map(seerrUsers)
         ),
+        info: (kind, tmdbId, region) =>
+          Effect.map(
+            Effect.all([
+              tmdbPage(titlePath(kind, tmdbId), SeerrTitlePage),
+              optionalPage(recommendationsPath(kind, tmdbId), SeerrRecommendations)
+            ], { concurrency: 2 }),
+            ([page, recommended]) =>
+              Option.map(page, (found) =>
+                found === "unknown"
+                  ? found
+                  : titleInfo(found, recommended === undefined ? [] : searchResults(recommended), region))
+          ),
+        person: (id) =>
+          Effect.map(
+            Effect.all([tmdbPage(personPath(id), SeerrPerson), optionalPage(creditsPath(id), SeerrCombinedCredits)], {
+              concurrency: 2
+            }),
+            ([page, credits]) => Option.map(page, (found) => found === "unknown" ? found : personPage(found, credits))
+          ),
         create: (request, userId) =>
           Effect.gen(function*() {
             const body = yield* reads.write(
