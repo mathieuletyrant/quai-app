@@ -9,8 +9,8 @@ extension Suggestion: Identifiable {
 /// Why an idea is listed, in words (GLOSSARY: For you).
 enum Because {
     /// "Because you added Dune", "… Dune and Arrival", "… Dune, Arrival and The Bear",
-    /// "… Dune, Arrival and 3 more"; nil without a title.
-    static func line(_ titles: [String]) -> String? {
+    /// "… Dune, Arrival and 3 more" (`verb`: "watched" for titles watched); nil without a title.
+    static func line(_ titles: [String], verb: String = "added") -> String? {
         guard let first = titles.first else { return nil }
         let named: String = switch titles.count {
         case 1: first
@@ -18,37 +18,56 @@ enum Because {
         case 3: "\(first), \(titles[1]) and \(titles[2])"
         default: "\(first), \(titles[1]) and \(titles.count - 2) more"
         }
-        return "Because you added \(named)"
+        return "Because you \(verb) \(named)"
     }
 
-    /// The titles behind the ideas shown, each once, in the ideas' order.
-    static func sources(of ideas: [Suggestion]) -> [String] {
-        var titles: [String] = []
-        for title in ideas.flatMap(\.because) where !titles.contains(title) {
-            titles.append(title)
+    /// Why ideas are listed: the titles watched behind them when there are some (they weigh more),
+    /// else the titles added.
+    static func line(for ideas: [Suggestion]) -> String? {
+        let watched = unique(ideas.flatMap { $0.watched ?? [] })
+        return watched.isEmpty ? line(sources(of: ideas)) : line(watched, verb: "watched")
+    }
+
+    static func line(for idea: Suggestion) -> String? { line(for: [idea]) }
+
+    /// The titles added behind the ideas shown, each once, in the ideas' order.
+    static func sources(of ideas: [Suggestion]) -> [String] { unique(ideas.flatMap(\.because)) }
+
+    private static func unique(_ titles: [String]) -> [String] {
+        var once: [String] = []
+        for title in titles where !once.contains(title) {
+            once.append(title)
         }
-        return titles
+        return once
     }
 }
 
-/// The Home's For you tile: large, four ideas' posters and the titles they come from; small, the
-/// first idea. Hidden while Quai Home has no idea.
+/// The Home's For you tile: large, four ideas' posters and the titles they come from; small, one
+/// idea. Drawn anew each time the Home shows (`IdeaDraw`). Hidden while Quai Home has no idea.
 struct ForYouTile: View {
     let ideas: [Suggestion]
     var small = false
+    @State private var draw = IdeaDraw()
 
     static let symbol = "sparkle"
 
-    private var shown: [Suggestion] { Array(ideas.prefix(4)) }
+    private var count: Int { small ? 1 : 4 }
+    private var shown: [Suggestion] { draw.isEmpty ? Array(ideas.prefix(count)) : draw.ideas(ideas) }
 
     var body: some View {
-        if small { smallBody } else { largeBody }
+        Group {
+            if small { smallBody } else { largeBody }
+        }
+        .onAppear { draw = IdeaDraw().next(ideas, count: count) }
+        .onChange(of: ideas.map(\.id)) {
+            if draw.ideas(ideas).isEmpty { draw = IdeaDraw().next(ideas, count: count) }
+        }
     }
 
     private var largeBody: some View {
         Tile {
             TileHeader(title: "For you", systemImage: Self.symbol, color: Palette.library, opens: true)
-            if let because = Because.line(Because.sources(of: shown)) {
+            if let because = Because.line(for: shown) {
                 TileCaption(text: because)
             }
             HStack(alignment: .top, spacing: 10) {
@@ -86,7 +105,7 @@ struct ForYouTile: View {
         SquareTile {
             TileHeader(title: "For you", systemImage: Self.symbol, color: Palette.library)
             Spacer(minLength: 8)
-            if let first = ideas.first {
+            if let first = shown.first {
                 HStack(alignment: .center, spacing: 10) {
                     Poster(url: PosterSize.small.url(first.title.posterUrl), title: first.title.title, cornerRadius: 8)
                         .frame(width: 48)
@@ -99,7 +118,7 @@ struct ForYouTile: View {
                     }
                 }
                 Spacer(minLength: 8)
-                if let because = Because.line(first.because) {
+                if let because = Because.line(for: first) {
                     TileCaption(text: because)
                 }
             }

@@ -325,11 +325,15 @@ title's *Title page* when the library has it, else Seerr's page, to request it.
 _Avoid_: actor page, cast page
 
 **For you** (`Suggestions`, `GET /api/suggestions`). Ideas of titles to add, from the library: TMDB's
-recommendations (through Seerr) for the 15 titles added last to Radarr and Sonarr, each idea once with
-the titles that recommend it (its *because*), most recommended first, then the best rated. Only titles
-free to request: none the library has or Seerr was asked for. Worked out by Quai Home every 3 hours,
-the 100 best kept; its screen shows them 20 at a time, and *Other ideas* the next 20 (after the last,
-the first again). *Not interested* hides an idea for good, for the whole home. A Home tile and its screen.
+recommendations (through Seerr) for the 15 titles the home watched last on Jellyfin (anyone, movies and
+series) and, after them, added last to Radarr and Sonarr, each idea once with the titles that recommend
+it (its *because*, and *watched* for those watched, which weigh double), most recommended first, then
+the best rated. Only titles free to request: none the library has, Seerr was asked for, or anyone
+played on Jellyfin. Worked out by Quai Home every hour and right after a title is added, the 100 best
+kept; the iPhone draws 20 of them each time the screen opens, is pulled or changes kind, the best more
+likely, and *Other ideas* draws 20 not shown yet (when fewer are left, those and others). The Home
+tile draws its own each time. *Already seen* and *Not interested* hide an idea for good, for the whole
+home. A Home tile and its screen.
 _Avoid_: recommendations (TMDB's, for one title: its *Title info*'s), suggestions (in words people read),
 discover
 

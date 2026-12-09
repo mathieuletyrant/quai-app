@@ -707,7 +707,7 @@ final class Connection {
 
     // MARK: For you
 
-    /// The ideas as Quai Home last worked them out (every 3 hours): served at once. `now` (a pull)
+    /// The ideas as Quai Home last worked them out (every hour, and after an add): served at once. `now` (a pull)
     /// works them out again.
     func loadSuggestions(now: Bool = false) async {
         await read(\.suggestions, failure: \.suggestionsError) {

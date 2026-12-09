@@ -346,8 +346,10 @@ struct SearchResultRow: View {
     let result: SearchResult
     let state: TitleState
     let busy: Bool
-    /// Why it is listed: For you's "Because you added Dune".
+    /// Why it is listed: For you's "Because you watched Dune".
     var note: String?
+    /// For you's idea: a menu hides it (Already seen, Not interested).
+    var hide: (() -> Void)?
     let request: () -> Void
 
     var body: some View {
@@ -379,6 +381,18 @@ struct SearchResultRow: View {
             .accessibilityElement(children: .combine)
             Spacer(minLength: 8)
             trailing
+            if let hide {
+                Menu {
+                    HideIdeaButtons(hide: hide)
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Palette.secondaryText)
+                        .frame(width: 28, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Hide this idea")
+            }
         }
         .padding(12)
         .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
