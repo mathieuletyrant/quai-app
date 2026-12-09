@@ -47,9 +47,9 @@ enum UpcomingFilter: Hashable {
     }
 }
 
-/// When a row happens, in words, and which part of the screen it goes in: days counted from
-/// today in the home's time zone (the next 7 are this week, the rest of the calendar month this
-/// month), then one part per month, its name with the year when it isn't this year's.
+/// When a row happens, in words, and which part of the screen it goes in, in the home's time zone:
+/// today, this week (the rest of the calendar week, Monday to Sunday), this month (the rest of the
+/// calendar month), then one part per month, its name with the year when it isn't this year's.
 struct UpcomingSchedule {
     let now: Date
     let timeZone: TimeZone
@@ -89,6 +89,9 @@ struct UpcomingSchedule {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         calendar.locale = Locale(identifier: "en_US_POSIX")
+        // A week runs Monday to Sunday (ISO 8601); en_US_POSIX alone would start it on Sunday.
+        calendar.firstWeekday = 2
+        calendar.minimumDaysInFirstWeek = 4
         return calendar
     }
 
@@ -103,7 +106,8 @@ struct UpcomingSchedule {
         let date = Date(timeIntervalSince1970: at)
         let days = daysAhead(date)
         if days == 0 { return .today }
-        if days < 7 { return .thisWeek }
+        // The calendar week, not the next 7 days: next Monday's rows aren't "this week".
+        if calendar.isDate(date, equalTo: now, toGranularity: .weekOfYear) { return .thisWeek }
         if calendar.isDate(date, equalTo: now, toGranularity: .month) { return .thisMonth }
         let parts = calendar.dateComponents([.year, .month], from: date)
         return .month(year: parts.year ?? 0, month: parts.month ?? 1)
@@ -178,14 +182,14 @@ struct UpcomingSchedule {
         Array(items.filter { $0.at != nil }.sorted { ($0.at ?? 0) < ($1.at ?? 0) }.prefix(count))
     }
 
-    /// How many come and how many go in the next 7 days: the small Upcoming tile.
+    /// How many come and how many go by Sunday: the small Upcoming tile.
     func thisWeek(_ items: [UpcomingItem]) -> (coming: Int, going: Int) {
         let week = items.filter { [.today, .thisWeek].contains(period($0)) }
         let coming = week.filter(\.isComing).count
         return (coming, week.count - coming)
     }
 
-    /// What goes in the next 7 days, in a few words: "1 Reclaimerr deletion this week", "3 going this week".
+    /// What goes by Sunday, in a few words: "1 Reclaimerr deletion this week", "3 going this week".
     func goingThisWeek(_ items: [UpcomingItem]) -> String? {
         let going = items.filter { !$0.isComing && [.today, .thisWeek].contains(period($0)) }
         guard !going.isEmpty else { return nil }

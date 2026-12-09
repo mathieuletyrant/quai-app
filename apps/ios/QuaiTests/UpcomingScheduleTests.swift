@@ -46,6 +46,20 @@ struct UpcomingScheduleTests {
         #expect(groups.map(\.title) == ["This week", "December", "February 2027"])
     }
 
+    @Test func thisWeekEndsOnSunday() throws {
+        let at = { (seconds: Int) in try item(#"{"id":"\#(seconds)","kind":"plannedDeletion","service":"reclaimerr","title":"T","at":\#(seconds),"timed":false,"earliest":false}"#) }
+        // From Wed Nov 25: Sun Nov 29 at 20:00 is this week; Mon Nov 30, 5 days ahead, is not.
+        #expect(try schedule.period(at(1_795_978_800)) == .thisWeek)
+        #expect(try schedule.period(at(1_796_029_200)) == .thisMonth)
+        // On a Sunday (Nov 29, 9:00), the next day already starts another week.
+        let sunday = UpcomingSchedule(now: Date(timeIntervalSince1970: 1_795_939_200), timeZone: "Europe/Paris")
+        #expect(try sunday.period(at(1_796_029_200)) == .thisMonth)
+        // Across the new year (from Wed Dec 30, 2026): Sun Jan 3 is this week, Mon Jan 4 is January.
+        let newYear = UpcomingSchedule(now: Date(timeIntervalSince1970: 1_798_621_200), timeZone: "Europe/Paris")
+        #expect(try newYear.period(at(1_799_002_800)) == .thisWeek)
+        #expect(try newYear.period(at(1_799_053_200)) == .month(year: 2027, month: 1))
+    }
+
     @Test func thisMonthIsTheRestOfTheCalendarMonth() throws {
         // Wednesday Nov 4, 2026, 11:00 in Paris: Nov 20 is this month, Dec 2 already December.
         let early = UpcomingSchedule(now: Date(timeIntervalSince1970: 1_793_786_400), timeZone: "Europe/Paris")
@@ -70,21 +84,25 @@ struct UpcomingScheduleTests {
     }
 
     @Test func saysWhatGoesThisWeek() throws {
-        let deletion = try item(#"{"id":"d","kind":"plannedDeletion","service":"reclaimerr","title":"Runner","at":1796032800,"timed":false,"earliest":false}"#)
+        // Sat Nov 28: this week. Mon Nov 30 is next week: not counted.
+        let deletion = try item(#"{"id":"d","kind":"plannedDeletion","service":"reclaimerr","title":"Runner","at":1795856400,"timed":false,"earliest":false}"#)
+        let nextWeek = try item(#"{"id":"n","kind":"plannedDeletion","service":"reclaimerr","title":"Later","at":1796032800,"timed":false,"earliest":false}"#)
         let release = try item(#"{"id":"r","kind":"releaseDay","service":"radarr","title":"Dune","at":1795683600,"timed":false,"earliest":false}"#)
-        #expect(schedule.goingThisWeek([deletion, release]) == "1 Reclaimerr deletion this week")
+        #expect(schedule.goingThisWeek([deletion, nextWeek, release]) == "1 Reclaimerr deletion this week")
         let seed = try item(#"{"id":"s","kind":"seedCleanup","service":"cleanuparr","title":"5 torrents","at":1795683600,"timed":false,"earliest":false,"count":5}"#)
         #expect(schedule.goingThisWeek([deletion, seed]) == "2 going this week")
-        #expect(schedule.goingThisWeek([release]) == nil)
+        #expect(schedule.goingThisWeek([release, nextWeek]) == nil)
     }
 
     @Test func countsWhatComesAndWhatGoesThisWeek() throws {
-        let deletion = try item(#"{"id":"d","kind":"plannedDeletion","service":"reclaimerr","title":"Runner","at":1796032800,"timed":false,"earliest":false}"#)
+        // Sat Nov 28: this week. Mon Nov 30 is next week: not counted.
+        let deletion = try item(#"{"id":"d","kind":"plannedDeletion","service":"reclaimerr","title":"Runner","at":1795856400,"timed":false,"earliest":false}"#)
+        let nextWeek = try item(#"{"id":"n","kind":"plannedDeletion","service":"reclaimerr","title":"Later","at":1796032800,"timed":false,"earliest":false}"#)
         let release = try item(#"{"id":"r","kind":"releaseDay","service":"radarr","title":"Dune","at":1795683600,"timed":false,"earliest":false}"#)
         let seed = try item(#"{"id":"s","kind":"seedCleanup","service":"cleanuparr","title":"5 torrents","at":1795683600,"timed":false,"earliest":false,"count":5}"#)
         // A cleanup waiting on a ratio has no day: not this week.
         let byRatio = try item(#"{"id":"b","kind":"seedCleanup","service":"cleanuparr","title":"2 torrents","timed":false,"earliest":false,"count":2}"#)
-        let week = schedule.thisWeek([deletion, release, seed, byRatio])
+        let week = schedule.thisWeek([deletion, nextWeek, release, seed, byRatio])
         #expect(week.coming == 1)
         #expect(week.going == 2)
         let quiet = schedule.thisWeek([])
