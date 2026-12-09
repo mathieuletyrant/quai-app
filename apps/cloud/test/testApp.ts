@@ -70,7 +70,7 @@ export const testAppWith = <E>(
     Layer.provideMerge(
       Layer.mergeAll(
         TestRunner.layer,
-        Library.layer,
+        Library.layer.pipe(Layer.provide(Seerr.layer)),
         Storage.layer,
         FreeUpSpace.layerWithoutLoop,
         Requests.layerWithoutLoop.pipe(Layer.provide(Seerr.layer)),

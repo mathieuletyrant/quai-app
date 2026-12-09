@@ -1,0 +1,29 @@
+[
+  {
+    "id": 0,
+    "name": "Sonarr",
+    "hostname": "sonarr_server_1",
+    "port": 8989,
+    "apiKey": "fedcba9876543210fedcba9876543210",
+    "useSsl": false,
+    "baseUrl": "",
+    "activeProfileId": 9,
+    "activeProfileName": "1080p Compact [FR]",
+    "activeDirectory": "/downloads/shows",
+    "activeLanguageProfileId": 1,
+    "activeAnimeProfileId": 11,
+    "activeAnimeProfileName": "Anime 1080p VOSTFR [FR]",
+    "activeAnimeDirectory": "/downloads/shows",
+    "activeAnimeLanguageProfileId": 1,
+    "tags": [],
+    "animeTags": [],
+    "is4k": false,
+    "isDefault": true,
+    "enableSeasonFolders": true,
+    "externalUrl": "",
+    "syncEnabled": false,
+    "preventSearch": false,
+    "tagRequests": false,
+    "overrideRule": []
+  }
+]

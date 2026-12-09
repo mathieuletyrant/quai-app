@@ -380,6 +380,71 @@ export const seasonChoices = (series: typeof SeerrSeries.Type): ReadonlyArray<Se
     })
 }
 
+/** `GET /api/v1/tv/{id}`: the series' TVDB id, Sonarr's own. */
+export const SeerrSeriesIds = Schema.Struct({
+  externalIds: Schema.optional(Schema.NullOr(Schema.Struct({ tvdbId: Schema.optional(Schema.NullOr(Schema.Number)) })))
+})
+
+/** A series' TVDB id, when TMDB knows one. */
+export const tvdbIdOf = (series: typeof SeerrSeriesIds.Type): number | undefined => {
+  const tvdbId = series.externalIds?.tvdbId
+  return tvdbId === undefined || tvdbId === null || tvdbId <= 0 ? undefined : tvdbId
+}
+
+export const arrServersPath = (service: "radarr" | "sonarr") => `/api/v1/settings/${service}`
+
+/**
+ * `GET /api/v1/settings/radarr` and `/sonarr`: the servers Seerr sends requests to. Only what adding
+ * a title takes is decoded: the server's API key, also in the answer, is left out at once.
+ */
+export const SeerrArrServers = Schema.Array(Schema.Struct({
+  is4k: Schema.optional(Schema.Boolean),
+  isDefault: Schema.optional(Schema.Boolean),
+  activeProfileId: Schema.Number,
+  activeDirectory: Schema.String,
+  activeLanguageProfileId: Schema.optional(Schema.NullOr(Schema.Number)),
+  minimumAvailability: Schema.optional(Schema.NullOr(Schema.String)),
+  enableSeasonFolders: Schema.optional(Schema.NullOr(Schema.Boolean)),
+  tags: Schema.optional(Schema.NullOr(Schema.Array(Schema.Number)))
+}))
+
+/** What a title added to Radarr or Sonarr takes from Seerr: as a request approved there would be added. */
+export interface ArrDefaults {
+  readonly qualityProfileId: number
+  readonly rootFolderPath: string
+  readonly tags: ReadonlyArray<number>
+  /** Sonarr v3's; Sonarr v4 has none. */
+  readonly languageProfileId?: number
+  /** Radarr's. */
+  readonly minimumAvailability?: string
+  /** Sonarr's. */
+  readonly seasonFolder?: boolean
+}
+
+/**
+ * Seerr's default server that isn't its 4K one, else its first that isn't: the one a request goes
+ * to. Undefined when Seerr has none.
+ */
+export const arrDefaults = (servers: typeof SeerrArrServers.Type): ArrDefaults | undefined => {
+  const regular = servers.filter((server) => server.is4k !== true)
+  const server = regular.find((candidate) => candidate.isDefault === true) ?? regular[0]
+  if (server === undefined) return undefined
+  return {
+    qualityProfileId: server.activeProfileId,
+    rootFolderPath: server.activeDirectory,
+    tags: server.tags ?? [],
+    ...(server.activeLanguageProfileId === undefined || server.activeLanguageProfileId === null
+      ? {}
+      : { languageProfileId: server.activeLanguageProfileId }),
+    ...(server.minimumAvailability === undefined || server.minimumAvailability === null
+      ? {}
+      : { minimumAvailability: server.minimumAvailability }),
+    ...(server.enableSeasonFolders === undefined || server.enableSeasonFolders === null
+      ? {}
+      : { seasonFolder: server.enableSeasonFolders })
+  }
+}
+
 // Title info and a person's page.
 
 /**
@@ -648,6 +713,12 @@ export class Seerr extends Context.Service<Seerr, {
   readonly search: (query: string) => Effect.Effect<Option.Option<ReadonlyArray<SearchResult>>, HomeOffline>
   /** A series' seasons and where each stands; None when Seerr didn't answer or doesn't know it. */
   readonly seasons: (tmdbId: number) => Effect.Effect<Option.Option<ReadonlyArray<SeasonChoice>>, HomeOffline>
+  /** A series' TVDB id; None when Seerr didn't answer, `"unknown"` when TMDB has none for it. */
+  readonly tvdbId: (tmdbId: number) => Effect.Effect<Option.Option<number | "unknown">, HomeOffline>
+  /** Where Seerr adds a title to Radarr or Sonarr; None when it didn't answer, `"none"` without a server. */
+  readonly arrDefaults: (
+    service: "radarr" | "sonarr"
+  ) => Effect.Effect<Option.Option<ArrDefaults | "none">, HomeOffline>
   /** Seerr's users; None when it didn't answer. */
   readonly users: Effect.Effect<Option.Option<ReadonlyArray<SeerrUser>>, HomeOffline>
   /**
@@ -743,6 +814,16 @@ export class Seerr extends Context.Service<Seerr, {
           Effect.map(
             reads.read({ service: "seerr", path: detailsPath("tv", tmdbId), schema: SeerrSeries }),
             Option.map(seasonChoices)
+          ),
+        tvdbId: (tmdbId) =>
+          Effect.map(
+            tmdbPage(detailsPath("tv", tmdbId), SeerrSeriesIds),
+            Option.map((page) => page === "unknown" ? page : tvdbIdOf(page) ?? "unknown")
+          ),
+        arrDefaults: (service) =>
+          Effect.map(
+            reads.read({ service: "seerr", path: arrServersPath(service), schema: SeerrArrServers }),
+            Option.map((servers) => arrDefaults(servers) ?? "none")
           ),
         users: Effect.map(
           reads.read({ service: "seerr", path: usersPath, schema: SeerrUserPage }),
