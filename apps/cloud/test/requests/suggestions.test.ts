@@ -170,7 +170,13 @@ describe("For you, worked out from the library", () => {
       SortOrder: "Descending",
       Fields: "ProviderIds"
     })
-    expect(query(seriesRead("u1", ["b", "a"]).path)).toMatchObject({ userId: "u1", Ids: "a,b" })
+    expect(query(seriesRead("u1", ["b", "a"]).path)).toMatchObject({
+      userId: "u1",
+      Ids: "a,b",
+      Recursive: "true",
+      IncludeItemTypes: "Series",
+      Fields: "ProviderIds"
+    })
   })
 
   it("a hidden idea's document says which it is", () => {

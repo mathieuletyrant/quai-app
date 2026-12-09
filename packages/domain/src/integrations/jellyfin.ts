@@ -84,7 +84,14 @@ export const playedRead = (userId: string, type: "Movie" | "Episode"): Read<Play
 /** The series of the episodes played, for their TMDB ids (an episode carries its own). */
 export const seriesRead = (userId: string, ids: ReadonlyArray<string>): Read<PlayedResult> => ({
   service: "jellyfin",
-  path: query("/Items", { userId, Ids: [...ids].sort().join(","), Fields: "ProviderIds" }),
+  // Recursive as every other `/Items` read: the series live in a library folder, not at the root.
+  path: query("/Items", {
+    userId,
+    Ids: [...ids].sort().join(","),
+    Recursive: "true",
+    IncludeItemTypes: "Series",
+    Fields: "ProviderIds"
+  }),
   schema: PlayedResult
 })
 
