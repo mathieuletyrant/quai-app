@@ -6,5 +6,8 @@ import { Library } from "../library/Library.ts"
 export const LibraryHandlers = HttpApiBuilder.group(QuaiApi, "library", (handlers) =>
   Effect.gen(function*() {
     const library = yield* Library
-    return handlers.handle("library", () => Effect.flatMap(CurrentDevice, (device) => library.list(device.id)))
+    return handlers
+      .handle("library", () => Effect.flatMap(CurrentDevice, (device) => library.list(device.id)))
+      .handle("title", ({ params }) => library.title(params.id))
+      .handle("search", ({ params }) => library.search(params.id))
   }))

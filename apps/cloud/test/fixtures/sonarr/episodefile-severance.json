@@ -1,0 +1,152 @@
+[
+  {
+    "seriesId": 3,
+    "seasonNumber": 1,
+    "relativePath": "Season 01/Severance.S01E01.MULTi.1080p.WEB.x264-GRP.mkv",
+    "path": "/downloads/shows/Severance/Season 01/Severance.S01E01.MULTi.1080p.WEB.x264-GRP.mkv",
+    "size": 2100000000,
+    "dateAdded": "2025-01-18T10:00:00Z",
+    "languages": [
+      {
+        "id": 2,
+        "name": "French"
+      }
+    ],
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "customFormatScore": 0,
+    "indexerFlags": 0,
+    "releaseType": "singleEpisode",
+    "mediaInfo": {
+      "audioBitrate": 256000,
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "fre/eng",
+      "audioStreamCount": 2,
+      "videoBitDepth": 8,
+      "videoBitrate": 0,
+      "videoCodec": "x264",
+      "videoFps": 23.976,
+      "videoDynamicRange": "",
+      "videoDynamicRangeType": "",
+      "resolution": "1920x1080",
+      "runTime": "55:12",
+      "scanType": "Progressive",
+      "subtitles": "fre/eng"
+    },
+    "qualityCutoffNotMet": false,
+    "id": 301
+  },
+  {
+    "seriesId": 3,
+    "seasonNumber": 1,
+    "relativePath": "Season 01/Severance.S01E02.MULTi.1080p.WEB.x264-GRP.mkv",
+    "path": "/downloads/shows/Severance/Season 01/Severance.S01E02.MULTi.1080p.WEB.x264-GRP.mkv",
+    "size": 2200000000,
+    "dateAdded": "2025-01-18T10:00:00Z",
+    "languages": [
+      {
+        "id": 2,
+        "name": "French"
+      }
+    ],
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "customFormatScore": 0,
+    "indexerFlags": 0,
+    "releaseType": "singleEpisode",
+    "mediaInfo": {
+      "audioBitrate": 256000,
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "eng/fre",
+      "audioStreamCount": 2,
+      "videoBitDepth": 8,
+      "videoBitrate": 0,
+      "videoCodec": "x264",
+      "videoFps": 23.976,
+      "videoDynamicRange": "",
+      "videoDynamicRangeType": "",
+      "resolution": "1920x1080",
+      "runTime": "55:12",
+      "scanType": "Progressive",
+      "subtitles": "eng"
+    },
+    "qualityCutoffNotMet": false,
+    "id": 302
+  },
+  {
+    "seriesId": 3,
+    "seasonNumber": 2,
+    "relativePath": "Season 02/Severance.S02E01.VOSTFR.1080p.WEB.x265-GRP.mkv",
+    "path": "/downloads/shows/Severance/Season 02/Severance.S02E01.VOSTFR.1080p.WEB.x265-GRP.mkv",
+    "size": 1900000000,
+    "dateAdded": "2025-01-18T10:00:00Z",
+    "languages": [
+      {
+        "id": 2,
+        "name": "French"
+      }
+    ],
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBRip-1080p",
+        "source": "webRip",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "customFormatScore": 0,
+    "indexerFlags": 0,
+    "releaseType": "singleEpisode",
+    "mediaInfo": {
+      "audioBitrate": 256000,
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "eng",
+      "audioStreamCount": 1,
+      "videoBitDepth": 8,
+      "videoBitrate": 0,
+      "videoCodec": "x265",
+      "videoFps": 23.976,
+      "videoDynamicRange": "",
+      "videoDynamicRangeType": "",
+      "resolution": "1920x1080",
+      "runTime": "55:12",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "qualityCutoffNotMet": false,
+    "id": 303
+  }
+]

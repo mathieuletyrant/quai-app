@@ -1,0 +1,877 @@
+[
+  {
+    "seriesId": 3,
+    "seasonNumber": 1,
+    "relativePath": "Season 01/S01E01.mkv",
+    "size": 2386092942,
+    "dateAdded": "2025-03-07T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "fre/eng",
+      "audioStreamCount": 2,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 3101
+  },
+  {
+    "seriesId": 3,
+    "seasonNumber": 1,
+    "relativePath": "Season 01/S01E02.mkv",
+    "size": 2386092942,
+    "dateAdded": "2025-03-14T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "fre/eng",
+      "audioStreamCount": 2,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 3102
+  },
+  {
+    "seriesId": 3,
+    "seasonNumber": 1,
+    "relativePath": "Season 01/S01E03.mkv",
+    "size": 2386092942,
+    "dateAdded": "2025-03-21T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "fre/eng",
+      "audioStreamCount": 2,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 3103
+  },
+  {
+    "seriesId": 3,
+    "seasonNumber": 1,
+    "relativePath": "Season 01/S01E04.mkv",
+    "size": 2386092942,
+    "dateAdded": "2025-03-28T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "fre/eng",
+      "audioStreamCount": 2,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 3104
+  },
+  {
+    "seriesId": 3,
+    "seasonNumber": 1,
+    "relativePath": "Season 01/S01E05.mkv",
+    "size": 2386092942,
+    "dateAdded": "2025-04-04T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "fre/eng",
+      "audioStreamCount": 2,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 3105
+  },
+  {
+    "seriesId": 3,
+    "seasonNumber": 1,
+    "relativePath": "Season 01/S01E06.mkv",
+    "size": 2386092942,
+    "dateAdded": "2025-04-11T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "fre/eng",
+      "audioStreamCount": 2,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 3106
+  },
+  {
+    "seriesId": 3,
+    "seasonNumber": 1,
+    "relativePath": "Season 01/S01E07.mkv",
+    "size": 2386092942,
+    "dateAdded": "2025-04-18T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "fre/eng",
+      "audioStreamCount": 2,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 3107
+  },
+  {
+    "seriesId": 3,
+    "seasonNumber": 1,
+    "relativePath": "Season 01/S01E08.mkv",
+    "size": 2386092942,
+    "dateAdded": "2025-04-25T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "fre/eng",
+      "audioStreamCount": 2,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 3108
+  },
+  {
+    "seriesId": 3,
+    "seasonNumber": 1,
+    "relativePath": "Season 01/S01E09.mkv",
+    "size": 2386092942,
+    "dateAdded": "2025-05-02T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "fre/eng",
+      "audioStreamCount": 2,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 3109
+  },
+  {
+    "seriesId": 3,
+    "seasonNumber": 2,
+    "relativePath": "Season 02/S02E01.mkv",
+    "size": 2386092942,
+    "dateAdded": "2026-09-04T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "eng",
+      "audioStreamCount": 1,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 3201
+  },
+  {
+    "seriesId": 3,
+    "seasonNumber": 2,
+    "relativePath": "Season 02/S02E02.mkv",
+    "size": 2386092942,
+    "dateAdded": "2026-09-11T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "eng",
+      "audioStreamCount": 1,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 3202
+  },
+  {
+    "seriesId": 3,
+    "seasonNumber": 2,
+    "relativePath": "Season 02/S02E03.mkv",
+    "size": 2386092942,
+    "dateAdded": "2026-09-18T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "eng",
+      "audioStreamCount": 1,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 3203
+  },
+  {
+    "seriesId": 3,
+    "seasonNumber": 2,
+    "relativePath": "Season 02/S02E04.mkv",
+    "size": 2386092942,
+    "dateAdded": "2026-09-25T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "eng",
+      "audioStreamCount": 1,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 3204
+  },
+  {
+    "seriesId": 3,
+    "seasonNumber": 2,
+    "relativePath": "Season 02/S02E05.mkv",
+    "size": 2386092942,
+    "dateAdded": "2026-10-02T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "eng",
+      "audioStreamCount": 1,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 3205
+  },
+  {
+    "seriesId": 3,
+    "seasonNumber": 2,
+    "relativePath": "Season 02/S02E06.mkv",
+    "size": 2386092942,
+    "dateAdded": "2026-10-09T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "eng",
+      "audioStreamCount": 1,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 3206
+  },
+  {
+    "seriesId": 3,
+    "seasonNumber": 2,
+    "relativePath": "Season 02/S02E07.mkv",
+    "size": 2386092942,
+    "dateAdded": "2026-10-16T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "eng",
+      "audioStreamCount": 1,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 3207
+  },
+  {
+    "seriesId": 3,
+    "seasonNumber": 2,
+    "relativePath": "Season 02/S02E08.mkv",
+    "size": 2386092942,
+    "dateAdded": "2026-10-23T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "eng",
+      "audioStreamCount": 1,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 3208
+  },
+  {
+    "seriesId": 7,
+    "seasonNumber": 1,
+    "relativePath": "Season 01/S01E01.mkv",
+    "size": 1207959552,
+    "dateAdded": "2025-10-01T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "fre/eng",
+      "audioStreamCount": 2,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 7101
+  },
+  {
+    "seriesId": 7,
+    "seasonNumber": 1,
+    "relativePath": "Season 01/S01E02.mkv",
+    "size": 1207959552,
+    "dateAdded": "2025-10-02T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "fre/eng",
+      "audioStreamCount": 2,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 7102
+  },
+  {
+    "seriesId": 7,
+    "seasonNumber": 1,
+    "relativePath": "Season 01/S01E03.mkv",
+    "size": 1207959552,
+    "dateAdded": "2025-10-03T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "fre/eng",
+      "audioStreamCount": 2,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 7103
+  },
+  {
+    "seriesId": 7,
+    "seasonNumber": 1,
+    "relativePath": "Season 01/S01E04.mkv",
+    "size": 1207959552,
+    "dateAdded": "2025-10-04T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "fre/eng",
+      "audioStreamCount": 2,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 7104
+  },
+  {
+    "seriesId": 7,
+    "seasonNumber": 1,
+    "relativePath": "Season 01/S01E05.mkv",
+    "size": 1207959552,
+    "dateAdded": "2025-10-05T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "fre/eng",
+      "audioStreamCount": 2,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 7105
+  },
+  {
+    "seriesId": 7,
+    "seasonNumber": 1,
+    "relativePath": "Season 01/S01E06.mkv",
+    "size": 1207959552,
+    "dateAdded": "2025-10-06T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "fre/eng",
+      "audioStreamCount": 2,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 7106
+  },
+  {
+    "seriesId": 7,
+    "seasonNumber": 1,
+    "relativePath": "Season 01/S01E07.mkv",
+    "size": 1207959552,
+    "dateAdded": "2025-10-07T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "fre/eng",
+      "audioStreamCount": 2,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 7107
+  },
+  {
+    "seriesId": 7,
+    "seasonNumber": 1,
+    "relativePath": "Season 01/S01E08.mkv",
+    "size": 1207959552,
+    "dateAdded": "2025-10-08T20:00:00Z",
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "fre/eng",
+      "audioStreamCount": 2,
+      "videoBitDepth": 8,
+      "videoCodec": "h264",
+      "videoFps": 24,
+      "resolution": "1920x1080",
+      "runTime": "50:00",
+      "scanType": "Progressive",
+      "subtitles": "fre"
+    },
+    "id": 7108
+  }
+]

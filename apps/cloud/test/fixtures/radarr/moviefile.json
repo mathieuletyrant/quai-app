@@ -1,0 +1,56 @@
+[
+  {
+    "movieId": 12,
+    "relativePath": "Dune.Part.Two.2024.MULTi.2160p.WEB.H265-GRP.mkv",
+    "path": "/downloads/movies/Dune Part Two (2024)/Dune.Part.Two.2024.MULTi.2160p.WEB.H265-GRP.mkv",
+    "size": 18734029312,
+    "dateAdded": "2024-06-02T19:41:07Z",
+    "edition": "",
+    "languages": [
+      {
+        "id": 2,
+        "name": "French"
+      },
+      {
+        "id": 1,
+        "name": "English"
+      }
+    ],
+    "quality": {
+      "quality": {
+        "id": 0,
+        "name": "WEBDL-2160p",
+        "source": "webdl",
+        "resolution": 2160,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "customFormatScore": 0,
+    "indexerFlags": 0,
+    "mediaInfo": {
+      "audioBitrate": 640000,
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": "fre/eng/und",
+      "audioStreamCount": 3,
+      "videoBitDepth": 10,
+      "videoBitrate": 0,
+      "videoCodec": "x265",
+      "videoFps": 23.976,
+      "videoDynamicRange": "HDR",
+      "videoDynamicRangeType": "HDR10",
+      "resolution": "3840x1604",
+      "runTime": "2:46:02",
+      "scanType": "Progressive",
+      "subtitles": "fre/fre/eng"
+    },
+    "originalFilePath": "Dune.Part.Two.2024.MULTi.2160p.WEB.H265-GRP.mkv",
+    "qualityCutoffNotMet": false,
+    "id": 40
+  }
+]

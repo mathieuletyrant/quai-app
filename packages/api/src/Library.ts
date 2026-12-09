@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
+import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
 import { Service } from "./Service.ts"
 import { TitleKind } from "./Title.ts"
@@ -50,6 +50,12 @@ export const LibraryItem = Schema.Struct({
   releaseDay: Schema.optionalKey(Schema.String),
   sizeBytes: Schema.Finite,
   overview: Schema.optionalKey(Schema.String),
+  /** A movie's file quality, as Radarr names it: "Bluray-1080p", "WEBRip-2160p". */
+  quality: Schema.optionalKey(Schema.String),
+  /** A movie's length, or a series' episode length, in minutes. */
+  runtimeMinutes: Schema.optionalKey(Schema.Int),
+  /** As Radarr or Sonarr list them: "Comedy", "Science Fiction". */
+  genres: Schema.optionalKey(Schema.Array(Schema.String)),
   episodes: Schema.optionalKey(EpisodeCount),
   /**
    * The title's page in Radarr or Sonarr, at each address Quai Home gave: at home first, then from
@@ -78,11 +84,107 @@ export const Library = Schema.Struct({
 }).annotate({ identifier: "Library" })
 export type Library = typeof Library.Type
 
+/**
+ * A media file as Radarr or Sonarr read it off the disk. Languages are ISO 639-1 codes ("fr",
+ * "en") when the language has one, else as the file names them.
+ */
+export const MediaFile = Schema.Struct({
+  /** "Bluray-1080p". */
+  quality: Schema.optionalKey(Schema.String),
+  /** "x265", "h264". */
+  videoCodec: Schema.optionalKey(Schema.String),
+  /** The audio tracks' languages, in the file's order. */
+  audioLanguages: Schema.Array(Schema.String),
+  /** The subtitles inside the file; Bazarr's, beside it, aren't counted. */
+  subtitleLanguages: Schema.Array(Schema.String),
+  sizeBytes: Schema.Finite
+}).annotate({ identifier: "MediaFile" })
+export type MediaFile = typeof MediaFile.Type
+
+/** An episode of a season: one missing, or the next to air. */
+export const EpisodeRow = Schema.Struct({
+  season: Schema.Int,
+  /** Its number in the season. */
+  episode: Schema.Int,
+  title: Schema.optionalKey(Schema.String),
+  /** Epoch seconds it airs, or aired. */
+  airsAt: Schema.optionalKey(Schema.Finite)
+}).annotate({ identifier: "EpisodeRow" })
+export type EpisodeRow = typeof EpisodeRow.Type
+
+/** One season of a series, as Sonarr holds it. */
+export const SeasonDetail = Schema.Struct({
+  /** `series:<id>:s<n>`: what Search now takes for this season. */
+  id: Schema.String,
+  /** 0 is the specials. */
+  number: Schema.Int,
+  monitored: Schema.Boolean,
+  /** Episodes on disk. */
+  have: Schema.Int,
+  /** Every episode of the season, aired or not. */
+  total: Schema.Int,
+  sizeBytes: Schema.Finite,
+  /** Monitored episodes that aired without their file: what Sonarr's Wanted lists, oldest first. */
+  missing: Schema.Array(EpisodeRow),
+  /** The qualities of its files, the most common first. */
+  qualities: Schema.Array(Schema.String),
+  /** The audio languages every file of the season has. */
+  audioLanguages: Schema.Array(Schema.String),
+  /** The subtitle languages every file of the season has inside it. */
+  subtitleLanguages: Schema.Array(Schema.String)
+}).annotate({ identifier: "SeasonDetail" })
+export type SeasonDetail = typeof SeasonDetail.Type
+
+/** What a title's page shows beyond its library row: its file, or its seasons. */
+export const TitleDetail = Schema.Struct({
+  id: Schema.String,
+  /** A movie's file, once on disk. */
+  file: Schema.optionalKey(MediaFile),
+  /** A series' seasons, the specials last. */
+  seasons: Schema.optionalKey(Schema.Array(SeasonDetail)),
+  /** A series' next episode to air. */
+  next: Schema.optionalKey(EpisodeRow),
+  /**
+   * Whether Search now has something to look for: a movie monitored, out and without its file; a
+   * series with a monitored aired episode missing. Never a title already on disk: no upgrade.
+   */
+  searchable: Schema.Boolean
+}).annotate({ identifier: "TitleDetail" })
+export type TitleDetail = typeof TitleDetail.Type
+
+/** Search now has nothing to look for: the title, or the season, misses nothing Radarr or Sonarr wants. */
+export class NothingToSearch extends Schema.TaggedError<NothingToSearch>()("NothingToSearch", {
+  message: Schema.String
+}, { httpApiStatus: 400 }) {}
+
+/** Radarr or Sonarr didn't answer, or refused: in its words. */
+export class LibraryFailed extends Schema.TaggedError<LibraryFailed>()("LibraryFailed", {
+  message: Schema.String
+}, { httpApiStatus: 502 }) {}
+
+const id = { id: Schema.String }
+
 /** The home's movies and series, for the app's Library tab. */
 export class LibraryGroup extends HttpApiGroup.make("library")
   .add(
     HttpApiEndpoint.get("library", "/library", { success: Library })
       .annotate(OpenApi.Identifier, "getLibrary")
+      .middleware(DeviceAuth),
+    // `id`: a library id, `movie:<id>` or `series:<id>`.
+    HttpApiEndpoint.get("title", "/library/:id", {
+      params: id,
+      success: TitleDetail,
+      error: [LibraryFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "getTitle")
+      .middleware(DeviceAuth),
+    // Radarr or Sonarr searches the indexers now for what the title (or the season,
+    // `series:<id>:s<n>`) misses, and grabs what it finds as it would on its own.
+    HttpApiEndpoint.post("search", "/library/:id/search", {
+      params: id,
+      error: [NothingToSearch, LibraryFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "searchTitle")
       .middleware(DeviceAuth)
   )
   .middleware(HomeRequired)

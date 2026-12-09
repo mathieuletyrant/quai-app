@@ -6,6 +6,7 @@ import type { Read } from "../home/HomeReads.ts"
 import * as LibraryId from "../library/LibraryId.ts"
 import { type Arrival, DiskReadings } from "../storage/DiskReadings.ts"
 import {
+  ArrFiles,
   ArrImage,
   epochSeconds,
   grabMetadata,
@@ -15,7 +16,8 @@ import {
   knownYear,
   posterOf,
   QueuePage,
-  queuePageSize
+  queuePageSize,
+  runtimeAndGenres
 } from "./arr.ts"
 import type { Integration } from "./Integration.ts"
 
@@ -153,6 +155,9 @@ const LibrarySeries = Schema.Struct({
   monitored: Schema.optional(Schema.Boolean),
   /** The next monitored episode's air date, when one is coming. */
   nextAiring: Schema.optional(Schema.String),
+  /** An episode's minutes, 0 when unknown. */
+  runtime: Schema.optional(Schema.Number),
+  genres: Schema.optional(Schema.Array(Schema.String)),
   overview: Schema.optional(Schema.String),
   images: Schema.optional(Schema.Array(ArrImage)),
   statistics: Schema.optional(Schema.Struct({
@@ -222,6 +227,7 @@ export const librarySeries = (series: SonarrSeries, webBases: ReadonlyArray<stri
     ...(addedAt === undefined ? {} : { addedAt }),
     sizeBytes: series.statistics?.sizeOnDisk ?? 0,
     ...(series.overview === undefined || series.overview === "" ? {} : { overview: series.overview }),
+    ...runtimeAndGenres(series),
     episodes: { have, total },
     ...(webUrls.length === 0 ? {} : { webUrls })
   }
@@ -285,6 +291,7 @@ export const SonarrEpisodes = Schema.Array(Schema.Struct({
   episodeNumber: Schema.Number,
   title: Schema.optional(Schema.String),
   hasFile: Schema.optional(Schema.Boolean),
+  monitored: Schema.optional(Schema.Boolean),
   airDateUtc: Schema.optional(Schema.String)
 }))
 export type SonarrEpisode = (typeof SonarrEpisodes.Type)[number]
@@ -294,6 +301,13 @@ export const episodesRead = (seriesId: number): Read<typeof SonarrEpisodes.Type>
   service: "sonarr",
   path: episodesPath(seriesId),
   schema: SonarrEpisodes
+})
+
+/** Every episode file of a series: what its seasons say of their quality and languages. */
+export const episodeFilesRead = (seriesId: number): Read<typeof ArrFiles.Type> & { readonly service: "sonarr" } => ({
+  service: "sonarr",
+  path: `/api/v3/episodefile?seriesId=${seriesId}`,
+  schema: ArrFiles
 })
 
 /** "S02E03" */
