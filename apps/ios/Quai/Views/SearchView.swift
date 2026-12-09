@@ -380,7 +380,9 @@ struct SearchResultRow: View {
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 8)
-            trailing
+            // As wide as its label: FixButtonStyle fills the width it's given, and in a row it took
+            // as much as the title and its line, cutting them.
+            trailing.fixedSize()
             if let hide {
                 Menu {
                     HideIdeaButtons(hide: hide)
@@ -388,7 +390,7 @@ struct SearchResultRow: View {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Palette.secondaryText)
-                        .frame(width: 28, height: 44)
+                        .frame(width: 24, height: 44)
                         .contentShape(Rectangle())
                 }
                 .accessibilityLabel("Hide this idea")
