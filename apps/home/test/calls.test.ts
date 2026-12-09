@@ -238,6 +238,12 @@ describe("call bodies", () => {
       )
       expect(result).toMatchObject({ _tag: "Answered", status: 200 })
     }).pipe(Effect.provide(callsWith(() => ({ text: "x".repeat(maxBodyBytes) }), []))))
+
+  it.effect("a big library goes through: 10 000 movies are some 20 MB", () =>
+    Effect.gen(function*() {
+      const result = yield* (yield* Calls).run(request({ service: "radarr", method: "GET", path: "/api/v3/movie" }))
+      expect(result).toMatchObject({ _tag: "Answered", status: 200 })
+    }).pipe(Effect.provide(callsWith(() => ({ text: "x".repeat(20_000_000) }), []))))
 })
 
 describe("call timeout", () => {
