@@ -1,4 +1,5 @@
 import CryptoKit
+import ImageIO
 import SwiftUI
 import UIKit
 
@@ -85,6 +86,7 @@ final class ImageStore: @unchecked Sendable {
     init(disk: PosterDisk) {
         self.disk = disk
         memory.countLimit = 400
+        memory.totalCostLimit = Self.memoryLimit
         let configuration = URLSessionConfiguration.default
         // The disk keeps the posters: an HTTP cache would keep them twice.
         configuration.urlCache = nil
@@ -110,8 +112,8 @@ final class ImageStore: @unchecked Sendable {
     /// comes back.
     func image(for url: URL) async throws -> UIImage {
         if let image = cached(url) { return image }
-        if let data = disk.data(for: url), let image = await decode(data) {
-            memory.setObject(image, forKey: url as NSURL)
+        if let data = disk.data(for: url), let image = Self.decoded(data) {
+            keep(image, for: url)
             return image
         }
         do {
@@ -119,18 +121,39 @@ final class ImageStore: @unchecked Sendable {
             if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                 throw URLError(.badServerResponse)
             }
-            guard let image = await decode(data) else { throw URLError(.cannotDecodeContentData) }
+            guard let image = Self.decoded(data) else { throw URLError(.cannotDecodeContentData) }
             disk.store(data, for: url)
-            memory.setObject(image, forKey: url as NSURL)
+            keep(image, for: url)
             return image
         } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()
         }
     }
 
-    private func decode(_ data: Data) async -> UIImage? {
-        guard let decoded = UIImage(data: data) else { return nil }
-        return await decoded.byPreparingForDisplay() ?? decoded
+    /// The bytes of decoded images kept in memory: a poster is 0.7 MB decoded, so about 180 of them.
+    static let memoryLimit = 128 << 20
+
+    /// The longest side, in pixels, an image is decoded at. The largest poster shown is 108 pt wide,
+    /// 486 px tall at 3x; decoded whole, TheTVDB's 680 × 1000 posters take 2.7 MB each.
+    static let maxPixelSize = 600
+
+    private func keep(_ image: UIImage, for url: URL) {
+        let bytes = image.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
+        memory.setObject(image, forKey: url as NSURL, cost: bytes)
+    }
+
+    /// The image in `data`, its longest side at most `maxPixelSize` (a smaller one keeps its size),
+    /// decoded now rather than at its first draw, on the main thread.
+    static func decoded(_ data: Data, maxPixelSize: Int = maxPixelSize) -> UIImage? {
+        let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(data as CFData, sourceOptions) else { return nil }
+        let options = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+        ] as CFDictionary
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options).map { UIImage(cgImage: $0) }
     }
 
     /// The waits between a poster's tries while its view is on screen; the last one repeats.

@@ -76,11 +76,15 @@ struct LibraryView: View {
     @State private var selected: LibraryItem?
     /// The title the A to Z index asked to scroll to.
     @State private var jump: LibraryItem.ID?
+    /// The titles shown, worked out once for each change rather than at each drawing.
+    @State private var memo = LibraryShown()
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: 3)
 
-    private var inScope: [LibraryItem] { (connection.library?.items ?? []).filter(scope.includes) }
-    private var shown: [LibraryItem] { sort.sorted(inScope.filter { filter.includes($0) && $0.matches(search) }) }
+    private var inScope: [LibraryItem] { memo.inScope(connection.library?.items ?? [], scope) }
+    private var shown: [LibraryItem] {
+        memo.titles(.init(items: connection.library?.items ?? [], scope: scope, filter: filter, sort: sort, search: search))
+    }
     private var indexed: Bool { sort == .title && shown.count > 12 }
 
     var body: some View {
@@ -108,7 +112,7 @@ struct LibraryView: View {
                 }
                 .overlay(alignment: .trailing) {
                     if indexed {
-                        LetterIndex(letters: LibraryIndex.letters(of: shown)) { letter in
+                        LetterIndex(letters: memo.letters(of: shown)) { letter in
                             jump = LibraryIndex.firstTitle(for: letter, in: shown)
                         }
                     }

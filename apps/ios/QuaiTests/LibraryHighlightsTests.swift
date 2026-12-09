@@ -37,6 +37,21 @@ struct LibraryHighlightsTests {
         #expect(highlights.wanted == 0)
     }
 
+    @Test func aTieKeepsTheLibrarysOrderAndALargeLibraryKeepsFour() throws {
+        let library = try items(#"""
+        [{"id":"movie:1","kind":"movie","title":"A","status":"available","addedAt":100,"sizeBytes":1},
+         {"id":"movie:2","kind":"movie","title":"B","status":"available","addedAt":300,"sizeBytes":1},
+         {"id":"movie:3","kind":"movie","title":"C","status":"available","addedAt":300,"sizeBytes":1},
+         {"id":"movie:4","kind":"movie","title":"D","status":"available","addedAt":200,"sizeBytes":1},
+         {"id":"movie:5","kind":"movie","title":"E","status":"available","addedAt":300,"sizeBytes":1},
+         {"id":"movie:6","kind":"movie","title":"F","status":"available","addedAt":50,"sizeBytes":1},
+         {"id":"movie:7","kind":"movie","title":"G","status":"available","addedAt":400,"sizeBytes":1}]
+        """#)
+        let highlights = LibraryHighlights(library, now: now)
+        #expect(highlights.latest.map(\.id) == ["movie:7", "movie:2", "movie:3", "movie:5"])
+        #expect(highlights.addedThisWeek == 0)
+    }
+
     @Test func writesTheWantedCaption() {
         #expect(LibraryHighlights.wantedCaption(0) == "Nothing missing")
         #expect(LibraryHighlights.wantedCaption(1) == "title missing")

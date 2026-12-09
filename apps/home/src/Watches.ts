@@ -16,7 +16,9 @@ export interface Watcher {
 
 /**
  * Polls what Quai watches, on the LAN, and sends a snapshot only when it changed. The meaning
- * of a snapshot is its integration's business; this only compares status and body.
+ * of a snapshot is its integration's business; this only compares status and body. Watches of the
+ * same GET at the same pace are one poll (each title waiting for Jellyfin watches its latest items):
+ * a service is asked once, and each watch hears what changed for it.
  */
 export class Watches extends Context.Service<Watches, {
   /** A watcher: its polls stop when the scope closes. */
@@ -34,25 +36,38 @@ export class Watches extends Context.Service<Watches, {
             const sent = new Map<string, { readonly target: string; readonly status: number; readonly body: string }>()
             const targetOf = (watch: Watch) => `${watch.service} ${watch.path}`
 
-            const poll = (watch: Watch) =>
+            /**
+             * A failed poll: each watch hears it once per failure streak, and the next success sends
+             * it a snapshot even if unchanged.
+             */
+            const failedFor = (same: ReadonlyArray<Watch>, reason: string, streak: boolean) =>
+              Effect.forEach(same, (watch) =>
+                Effect.suspend(() => {
+                  sent.delete(watch.id)
+                  return streak ? Effect.void : send({ _tag: "WatchFailed", watchId: watch.id, reason })
+                }), { discard: true })
+
+            /** An answer: a snapshot for each watch it changed for. */
+            const answeredFor = (same: ReadonlyArray<Watch>, status: number, body: string) =>
+              Effect.forEach(same, (watch) =>
+                Effect.suspend(() => {
+                  const last = sent.get(watch.id)
+                  if (last !== undefined && last.status === status && last.body === body) return Effect.void
+                  sent.set(watch.id, { target: targetOf(watch), status, body })
+                  return send({ _tag: "Snapshot", watchId: watch.id, status, body })
+                }), { discard: true })
+
+            /** One GET, polled for every watch of it at that pace. */
+            const poll = (same: ReadonlyArray<Watch>) =>
               Effect.gen(function*() {
+                const { everySeconds, path, service } = same[0]!
                 let failing = false
                 while (true) {
-                  const result = yield* calls.run({ service: watch.service, method: "GET", path: watch.path })
-                  if (result._tag === "Failed") {
-                    // Once per failure streak; the next success sends a snapshot even if unchanged.
-                    if (!failing) yield* send({ _tag: "WatchFailed", watchId: watch.id, reason: result.reason })
-                    failing = true
-                    sent.delete(watch.id)
-                  } else {
-                    failing = false
-                    const last = sent.get(watch.id)
-                    if (last === undefined || last.status !== result.status || last.body !== result.body) {
-                      sent.set(watch.id, { target: targetOf(watch), status: result.status, body: result.body })
-                      yield* send({ _tag: "Snapshot", watchId: watch.id, status: result.status, body: result.body })
-                    }
-                  }
-                  yield* Effect.sleep(`${watch.everySeconds} seconds`)
+                  const result = yield* calls.run({ service, method: "GET", path })
+                  if (result._tag === "Failed") yield* failedFor(same, result.reason, failing)
+                  else yield* answeredFor(same, result.status, result.body)
+                  failing = result._tag === "Failed"
+                  yield* Effect.sleep(`${everySeconds} seconds`)
                 }
               })
 
@@ -63,13 +78,16 @@ export class Watches extends Context.Service<Watches, {
                   yield* FiberSet.clear(fibers)
                   const kept = new Map(watches.map((watch) => [watch.id, targetOf(watch)]))
                   for (const [id, last] of sent) if (kept.get(id) !== last.target) sent.delete(id)
+                  const polls = new Map<string, Array<Watch>>()
                   for (const watch of watches) {
                     if (!(watch.everySeconds >= minWatchSeconds && watch.everySeconds <= maxWatchSeconds)) {
                       yield* send({ _tag: "WatchFailed", watchId: watch.id, reason: "period out of range" })
                       continue
                     }
-                    yield* FiberSet.run(fibers, poll(watch))
+                    const key = `${targetOf(watch)} ${watch.everySeconds}`
+                    polls.set(key, [...(polls.get(key) ?? []), watch])
                   }
+                  for (const same of polls.values()) yield* FiberSet.run(fibers, poll(same))
                 })
             }
           })

@@ -89,17 +89,17 @@ export class FlowStore extends Context.Service<FlowStore, {
       })
 
       /** Each paired iPhone's flows, keyed by iPhone; a removed iPhone's are left out. */
-      const byIphone = Effect.gen(function*() {
-        const { paired } = yield* prepared
-        const flows = new Map<string, Array<Flow>>()
-        for (const doc of yield* Effect.mapError(store.list(flowsPrefix), toOffline)) {
-          const parts = keyParts(doc.key)
-          const flow = decode(doc.value)
-          if (parts === null || !paired.has(parts.deviceId) || Option.isNone(flow)) continue
-          flows.set(parts.deviceId, [...(flows.get(parts.deviceId) ?? []), { ...flow.value, id: parts.id }])
-        }
-        return flows
-      })
+      const byIphone = (paired: ReadonlySet<string>) =>
+        Effect.gen(function*() {
+          const flows = new Map<string, Array<Flow>>()
+          for (const doc of yield* Effect.mapError(store.list(flowsPrefix), toOffline)) {
+            const parts = keyParts(doc.key)
+            const flow = decode(doc.value)
+            if (parts === null || !paired.has(parts.deviceId) || Option.isNone(flow)) continue
+            flows.set(parts.deviceId, [...(flows.get(parts.deviceId) ?? []), { ...flow.value, id: parts.id }])
+          }
+          return flows
+        })
 
       /** Built-in flows first, in their shipped order, then the iPhone's own, by name. */
       const ordered = (flows: ReadonlyArray<Flow>) => {
@@ -110,7 +110,11 @@ export class FlowStore extends Context.Service<FlowStore, {
         return [...flows].sort((left, right) => rank(left) - rank(right) || left.name.localeCompare(right.name))
       }
 
-      const of = (deviceId: DeviceId) => Effect.map(byIphone, (flows) => ordered(flows.get(deviceId) ?? []))
+      const of = (deviceId: DeviceId) =>
+        Effect.flatMap(
+          prepared,
+          ({ paired }) => Effect.map(byIphone(paired), (flows) => ordered(flows.get(deviceId) ?? []))
+        )
 
       return {
         // No iPhone paired yet: the built-in flows run for none (the journal and the Library still
@@ -118,7 +122,7 @@ export class FlowStore extends Context.Service<FlowStore, {
         all: Effect.gen(function*() {
           const { paired } = yield* prepared
           if (paired.size === 0) return builtInFlows
-          return [...(yield* byIphone)].flatMap(([deviceId, own]) =>
+          return [...(yield* byIphone(paired))].flatMap(([deviceId, own]) =>
             ordered(own).map((flow) => ({ ...flow, id: ownedFlowId(deviceId, flow.id) }))
           )
         }),
