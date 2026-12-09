@@ -121,4 +121,22 @@ struct ImageStoreDiskTests {
         #expect(shown.size == CGSize(width: 2, height: 3))
         #expect(store.cached(poster) != nil)
     }
+
+    @Test func aLargePosterIsDecodedAtTheSizeShown() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        let disk = PosterDisk(directory: directory)
+        let poster = try #require(URL(string: "https://poster.invalid/t/p/original/large.jpg"))
+        // TMDB's original posters are 2000 × 3000: 24 MB decoded whole.
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 2000, height: 3000), format: format).image { context in
+            UIColor.blue.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 2000, height: 3000))
+        }
+        try disk.store(#require(image.jpegData(compressionQuality: 0.8)), for: poster)
+
+        let shown = try await ImageStore(disk: disk).image(for: poster)
+
+        #expect(shown.size == CGSize(width: 400, height: 600))
+    }
 }
