@@ -11,21 +11,31 @@ import { HomeDocuments, HomeLink, offlineMessage, toOffline } from "../home/Home
 import { HomeReads } from "../home/HomeReads.ts"
 import { workedOutList } from "../home/WorkedOutList.ts"
 import { epochSeconds } from "../integrations/arr.ts"
+import {
+  playedRead,
+  playedSeriesIds,
+  seriesRead,
+  usersRead,
+  type Watched,
+  watchedOf
+} from "../integrations/jellyfin.ts"
 import { radarrMoviesRead } from "../integrations/radarr.ts"
 import { Seerr } from "../integrations/seerr.ts"
 import { sonarrSeriesRead } from "../integrations/sonarr.ts"
 
 /**
- * For you (GLOSSARY): ideas of titles to add, from TMDB's recommendations for the last titles
- * added to Radarr and Sonarr. Quai Home works them out every 3 hours: the library changes slowly,
- * and each working out asks Seerr (TMDB) once per title.
+ * For you (GLOSSARY): ideas of titles to add, from TMDB's recommendations for what the home watched
+ * last on Jellyfin and the last titles added to Radarr and Sonarr. Quai Home works them out every
+ * hour, and after a title is added: each working out asks Seerr (TMDB) once per title it comes from.
  */
-export const suggestionsWorkedOutEveryMs = 3 * 3600_000
+export const suggestionsWorkedOutEveryMs = 3600_000
 
-/** How many of the latest titles added the ideas come from. */
+/** How many of the titles watched last, and of the titles added last, the ideas come from. */
 export const sourcesLimit = 15
-/** How many ideas are kept. */
-export const suggestionsLimit = 20
+/** How many ideas are kept: the app draws 20 of them each time it shows them. */
+export const suggestionsLimit = 100
+/** What a title watched that recommends an idea weighs, against one added: watching says more. */
+export const watchedWeight = 2
 
 /** A title of the library an idea can come from. */
 export interface Source {
@@ -52,33 +62,82 @@ export const latestSources = (titles: ReadonlyArray<Source>): ReadonlyArray<Sour
     sourcesLimit
   )
 
+/** A title the ideas come from: watched on Jellyfin, or only added to the library. */
+export interface IdeaSource {
+  readonly kind: TitleKind
+  readonly tmdbId: number
+  readonly title: string
+  readonly watched: boolean
+}
+
+/**
+ * The titles the ideas come from: the ones watched last (by anyone of the home), then the ones
+ * added last that aren't among them. A title watched is named as the library names it, when it has
+ * it (Jellyfin may name it in another language).
+ */
+export const sourcesOf = (
+  watched: ReadonlyArray<Watched>,
+  added: ReadonlyArray<Source>
+): ReadonlyArray<IdeaSource> => {
+  const named = new Map(added.map((title) => [keyOf(title), title.title]))
+  const latest = new Map<string, Watched>()
+  for (const title of watched) {
+    const key = keyOf(title)
+    const known = latest.get(key)
+    if (known === undefined || title.playedAt > known.playedAt) latest.set(key, title)
+  }
+  const fromWatched = [...latest.entries()]
+    .sort(([, left], [, right]) => right.playedAt - left.playedAt)
+    .slice(0, sourcesLimit)
+    .map(([key, title]) => ({
+      kind: title.kind,
+      tmdbId: title.tmdbId,
+      title: named.get(key) ?? title.title,
+      watched: true
+    }))
+  const taken = new Set(fromWatched.map(keyOf))
+  const fromAdded = latestSources(added.filter((title) => !taken.has(keyOf(title))))
+    .map((title) => ({ kind: title.kind, tmdbId: title.tmdbId, title: title.title, watched: false }))
+  return [...fromWatched, ...fromAdded]
+}
+
 /**
  * The ideas from each source's recommendations: each title once, with the sources recommending it
- * in their order (the latest added first). Only titles free to request, none of `leftOut` (the
- * library's, the hidden ones). Most recommended first, then the best rated, then the first met.
+ * in their order (watched, the latest watched first; added, the latest added first). Only titles
+ * free to request, none of `leftOut` (the library's, the ones watched, the hidden ones). The
+ * heaviest first (`watchedWeight` for each title watched, 1 for each added), then the best rated,
+ * then the first met.
  */
 export const pool = (
-  sources: ReadonlyArray<{ readonly title: string; readonly recommendations: ReadonlyArray<SearchResult> }>,
+  sources: ReadonlyArray<
+    { readonly title: string; readonly watched?: boolean; readonly recommendations: ReadonlyArray<SearchResult> }
+  >,
   leftOut: ReadonlySet<string>
 ): ReadonlyArray<Suggestion> => {
-  const ideas = new Map<string, { title: SearchResult; because: Array<string>; order: number }>()
+  const ideas = new Map<
+    string,
+    { title: SearchResult; because: Array<string>; watched: Array<string>; order: number }
+  >()
   for (const source of sources) {
     for (const title of source.recommendations) {
       const key = keyOf(title)
       if (title.state !== "requestable" || leftOut.has(key)) continue
-      const idea = ideas.get(key) ?? { title, because: [], order: ideas.size }
-      if (!idea.because.includes(source.title)) idea.because.push(source.title)
+      const idea = ideas.get(key) ?? { title, because: [], watched: [], order: ideas.size }
+      const named = source.watched === true ? idea.watched : idea.because
+      if (!named.includes(source.title)) named.push(source.title)
       ideas.set(key, idea)
     }
   }
+  const weight = (idea: { because: Array<string>; watched: Array<string> }) =>
+    watchedWeight * idea.watched.length + idea.because.length
   return [...ideas.values()]
     .sort((left, right) =>
-      right.because.length - left.because.length ||
+      weight(right) - weight(left) ||
       (right.title.rating ?? 0) - (left.title.rating ?? 0) ||
       left.order - right.order
     )
     .slice(0, suggestionsLimit)
-    .map(({ because, title }) => ({ title, because }))
+    .map(({ because, title, watched }) => ({ title, because, ...(watched.length === 0 ? {} : { watched }) }))
 }
 
 /** The ideas as last worked out, and since when (epoch milliseconds) Seerr is silent. */
@@ -140,6 +199,36 @@ export class Suggestions extends Context.Service<Suggestions, {
         return { titles, answered: Option.isSome(movies) || Option.isSome(series) || unavailable.length === 0 }
       })
 
+      /**
+       * What the home watched on Jellyfin, every user of it: nothing when Jellyfin isn't reached or
+       * doesn't answer (the ideas come from the titles added alone, then).
+       */
+      const watchedOnJellyfin = (services: ReadonlyArray<string>) =>
+        Effect.gen(function*() {
+          if (!services.includes("jellyfin")) return []
+          const users = Option.getOrElse(yield* reads.read(usersRead), () => [])
+          const perUser = yield* Effect.forEach(
+            users.filter((user) => user.Policy?.IsDisabled !== true),
+            (user) =>
+              Effect.gen(function*() {
+                const { values: { episodes, movies } } = yield* reads.all({
+                  movies: playedRead(user.Id, "Movie"),
+                  episodes: playedRead(user.Id, "Episode")
+                })
+                const played = Option.getOrElse(episodes, () => ({ Items: [] }))
+                const ids = playedSeriesIds(played)
+                const series = ids.length === 0 ? Option.none() : yield* reads.read(seriesRead(user.Id, ids))
+                return watchedOf({
+                  movies: Option.getOrElse(movies, () => ({ Items: [] })),
+                  episodes: played,
+                  series: Option.getOrElse(series, () => ({ Items: [] }))
+                })
+              }),
+            { concurrency: 2 }
+          )
+          return perUser.flat()
+        })
+
       const hiddenIds = Effect.map(
         Effect.mapError(documents.list(hiddenPrefix), toOffline),
         (hidden) => hidden.map((document) => hiddenIdOf(document.key))
@@ -159,11 +248,16 @@ export class Suggestions extends Context.Service<Suggestions, {
             })
             const { answered, titles } = yield* library
             if (!answered) return silent()
+            const watched: ReadonlyArray<Watched> = yield* watchedOnJellyfin(home.value.services)
             const recommended = yield* Effect.forEach(
-              latestSources(titles),
+              sourcesOf(watched, titles),
               (source) =>
                 Effect.map(seerr.recommendations(source.kind, source.tmdbId), (found) =>
-                  Option.map(found, (recommendations) => ({ title: source.title, recommendations }))),
+                  Option.map(found, (recommendations) => ({
+                    title: source.title,
+                    watched: source.watched,
+                    recommendations
+                  }))),
               { concurrency: 4 }
             )
             const answers = recommended.flatMap((found) =>
@@ -171,7 +265,11 @@ export class Suggestions extends Context.Service<Suggestions, {
             )
             // Seerr gave nothing back for any title it was asked about: silent, the last ideas stay.
             if (answers.length === 0 && recommended.length > 0) return silent()
-            const leftOut = new Set([...titles.map((title) => title.key), ...(yield* hiddenIds)])
+            const leftOut = new Set([
+              ...titles.map((title) => title.key),
+              ...watched.map(keyOf),
+              ...(yield* hiddenIds)
+            ])
             const checkedAt = Math.floor((yield* Clock.currentTimeMillis) / 1000)
             return { list: { items: pool(answers, leftOut), status: "ok" as const, checkedAt } }
           })
@@ -199,7 +297,7 @@ export class Suggestions extends Context.Service<Suggestions, {
     })
   )
 
-  /** Worked out at once, then every 3 hours. */
+  /** Worked out at once, then every hour. */
   static readonly layer = Layer.effectDiscard(
     Effect.flatMap(Effect.service(Suggestions), (suggestions) =>
       suggestions.check.pipe(

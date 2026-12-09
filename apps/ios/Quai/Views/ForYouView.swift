@@ -21,6 +21,74 @@ enum ForYouFilter: CaseIterable {
     }
 }
 
+/// For you's ideas as shown (GLOSSARY: For you): drawn from the 100 Quai Home keeps, the best
+/// more likely, anew each time they show. Other ideas draws others than the ones already shown while
+/// enough are left, then starts over.
+struct IdeaDraw: Equatable {
+    /// How many the screen shows at once.
+    static let size = 20
+
+    /// The ids drawn.
+    private(set) var ids: [String] = []
+    /// Every id drawn since the screen opened: Other ideas draws others.
+    private(set) var shown: Set<String> = []
+
+    init() {}
+
+    private init(ids: [String], shown: Set<String>) {
+        self.ids = ids
+        self.shown = shown
+    }
+
+    var isEmpty: Bool { ids.isEmpty }
+
+    /// The ideas drawn that are still in `all` (an idea hidden leaves), best first.
+    func ideas(_ all: [Suggestion]) -> [Suggestion] {
+        let drawn = Set(ids)
+        return all.filter { drawn.contains($0.id) }
+    }
+
+    /// How likely the idea at `rank` (0: the best) is drawn, against the best: half as likely at
+    /// 10, a quarter at 30.
+    static func weight(rank: Int) -> Double { 10 / (10 + Double(rank)) }
+
+    /// `count` ideas of `all` (ranked, the best first), others than the ones shown; when fewer are
+    /// left, those and the rest from all of them, the ones shown forgotten.
+    func next(_ all: [Suggestion], count: Int = size, using random: inout some RandomNumberGenerator) -> IdeaDraw {
+        let ranked = Array(all.enumerated())
+        var unseen = ranked.filter { !shown.contains($0.element.id) }
+        var picked: [String] = []
+        var seen = shown
+        if unseen.count < count {
+            picked = unseen.map(\.element.id)
+            seen = []
+            unseen = ranked.filter { !picked.contains($0.element.id) }
+        }
+        while picked.count < count, !unseen.isEmpty {
+            let total = unseen.reduce(0) { $0 + Self.weight(rank: $1.offset) }
+            var left = Double.random(in: 0..<total, using: &random)
+            var index = unseen.count - 1
+            for (position, idea) in unseen.enumerated() {
+                left -= Self.weight(rank: idea.offset)
+                if left < 0 {
+                    index = position
+                    break
+                }
+            }
+            picked.append(unseen.remove(at: index).element.id)
+        }
+        return IdeaDraw(ids: picked, shown: seen.union(picked))
+    }
+
+    func next(_ all: [Suggestion], count: Int = size) -> IdeaDraw {
+        var random = SystemRandomNumberGenerator()
+        return next(all, count: count, using: &random)
+    }
+
+    /// Other ideas shows only when there are more than the screen shows.
+    static func offered(count: Int) -> Bool { count > size }
+}
+
 extension Components.Schemas.Suggestions {
     /// "Checked 10 minutes ago": when Quai Home worked the ideas out.
     func checkedText(now: Date = .now, locale: Locale = .current) -> String? {
@@ -42,21 +110,55 @@ extension Components.Schemas.Suggestions {
     }
 }
 
-/// For you (GLOSSARY): ideas of titles to add, from TMDB's recommendations for the titles the home
-/// added last. Add in a tap; a long press hides an idea for the whole home.
+/// For you (GLOSSARY): ideas of titles to add, from TMDB's recommendations for what the home watched
+/// and added last, 20 drawn each time it opens. Add in a tap; its menu (or a long press) hides an
+/// idea for the whole home.
 struct ForYouView: View {
     @Environment(Connection.self) private var connection
     @State private var filter = ForYouFilter.all
+    /// Drawn anew each time the screen opens, is pulled, or the kind changes.
+    @State private var draw = IdeaDraw()
     @State private var requests = TitleRequests()
     @State private var hideFailure: String?
 
     private var list: Components.Schemas.Suggestions? { connection.suggestions }
     private var ideas: [Suggestion] { list?.items ?? [] }
-    private var shown: [Suggestion] { filter.apply(ideas) }
+    /// The kind chosen: the ideas Other ideas goes through.
+    private var chosen: [Suggestion] { filter.apply(ideas) }
+    private var shown: [Suggestion] { draw.isEmpty ? Array(chosen.prefix(IdeaDraw.size)) : draw.ideas(chosen) }
+
+    /// The header's id: Other ideas scrolls back to it.
+    private static let top = "top"
 
     var body: some View {
+        ScrollViewReader { scroll in
+            screen(scroll)
+        }
+        .refreshable {
+            await connection.loadSuggestions(now: true)
+            draw = IdeaDraw().next(chosen)
+        }
+        // Once the ideas are read; and when every idea drawn is gone (hidden, or worked out again).
+        .onChange(of: chosen.map(\.id), initial: true) {
+            if draw.ideas(chosen).isEmpty { draw = IdeaDraw().next(chosen) }
+        }
+        .task {
+            requests.requested = { _ in await connection.loadSuggestions() }
+            await connection.loadSuggestions()
+            if connection.library == nil { await connection.loadLibrary() }
+        }
+        .titleRequests(requests)
+        .alert("Couldn't hide it", isPresented: Binding(get: { hideFailure != nil }, set: { if !$0 { hideFailure = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(hideFailure ?? "")
+        }
+    }
+
+    private func screen(_ scroll: ScrollViewProxy) -> some View {
         Screen {
             ScreenHeader(title: "For you", subtitle: list?.checkedText())
+                .id(Self.top)
         } content: {
             if let error = connection.suggestionsError {
                 MessageTile(title: "Can't load the ideas", message: error, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
@@ -73,7 +175,10 @@ struct ForYouView: View {
             if Set(ideas.map(\.title.kind)).count > 1 {
                 HStack(spacing: 8) {
                     ForEach(ForYouFilter.allCases, id: \.self) { option in
-                        Chip(title: option.title, selected: filter == option) { filter = option }
+                        Chip(title: option.title, selected: filter == option) {
+                            filter = option
+                            draw = IdeaDraw().next(filter.apply(ideas))
+                        }
                     }
                 }
             }
@@ -85,26 +190,32 @@ struct ForYouView: View {
             ForEach(shown) { idea in
                 row(idea)
             }
+            if IdeaDraw.offered(count: chosen.count) {
+                Button {
+                    draw = draw.next(chosen)
+                    withAnimation { scroll.scrollTo(Self.top, anchor: .top) }
+                } label: {
+                    Label("Other ideas", systemImage: "arrow.triangle.2.circlepath")
+                }
+                .buttonStyle(PillButtonStyle(prominent: false))
+                .padding(.top, 4)
+            }
             if !ideas.isEmpty {
-                Text("From the titles added last · TMDB, via Seerr")
+                Text(footnote)
                     .font(QuaiFont.caption)
                     .foregroundStyle(Palette.tertiaryText)
+                    .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 4)
             }
         }
-        .refreshable { await connection.loadSuggestions(now: true) }
-        .task {
-            requests.requested = { _ in await connection.loadSuggestions() }
-            await connection.loadSuggestions()
-            if connection.library == nil { await connection.loadLibrary() }
-        }
-        .titleRequests(requests)
-        .alert("Couldn't hide it", isPresented: Binding(get: { hideFailure != nil }, set: { if !$0 { hideFailure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(hideFailure ?? "")
-        }
+    }
+
+    /// "87 ideas · From what you watched and added last · TMDB, via Seerr".
+    private var footnote: String {
+        let source = "From what you watched and added last · TMDB, via Seerr"
+        guard IdeaDraw.offered(count: chosen.count) else { return source }
+        return "\(chosen.count) ideas · " + source
     }
 
     private func row(_ idea: Suggestion) -> some View {
@@ -112,10 +223,10 @@ struct ForYouView: View {
             result: idea.title,
             state: requests.state(of: idea.title),
             busy: requests.isWorking(on: idea.title),
-            note: Because.line(idea.because)
-        ) {
-            requests.request(idea.title, in: connection)
-        }
+            note: Because.line(for: idea),
+            hide: { hide(idea) },
+            request: { requests.request(idea.title, in: connection) }
+        )
         .contentShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
         .onTapGesture { requests.open(idea.title, in: connection) }
         .accessibilityAddTraits(.isButton)
@@ -123,7 +234,7 @@ struct ForYouView: View {
             if requests.state(of: idea.title) == .requestable {
                 Button(RequestButton.request.label(requests: connection.requestsThroughSeerr), systemImage: "plus") { requests.request(idea.title, in: connection) }
             }
-            Button("Not interested", systemImage: "nosign", role: .destructive) { hide(idea) }
+            HideIdeaButtons { hide(idea) }
         }
     }
 
@@ -132,7 +243,7 @@ struct ForYouView: View {
         case .notConfigured:
             MessageTile(title: "No Seerr", message: "Add Seerr in the console: the ideas come from TMDB through it.", systemImage: ForYouTile.symbol, color: Palette.toFix)
         case .unavailable, .ok:
-            MessageTile(title: "No ideas yet", message: "They come from the titles added last: add a few, and come back.", systemImage: ForYouTile.symbol, color: Palette.library)
+            MessageTile(title: "No ideas yet", message: "They come from what you watch and add: add a few titles, and come back.", systemImage: ForYouTile.symbol, color: Palette.library)
         }
     }
 
@@ -144,5 +255,15 @@ struct ForYouView: View {
                 hideFailure = error.message(replacing: hideFailure)
             }
         }
+    }
+}
+
+/// Hides an idea for the whole home, seen already or not wanted: either way, it's never one again.
+struct HideIdeaButtons: View {
+    let hide: () -> Void
+
+    var body: some View {
+        Button("Already seen", systemImage: "eye", action: hide)
+        Button("Not interested", systemImage: "nosign", role: .destructive, action: hide)
     }
 }

@@ -42,5 +42,10 @@
       "flatrate": [{ "displayPriority": 1, "logoPath": null, "id": 1899, "name": "Max" }]
     }
   ],
+  "relatedVideos": [
+    { "site": "YouTube", "key": "masked-featurette", "name": "Dune | Official Featurette", "size": 1080, "type": "Featurette", "url": "https://www.youtube.com/watch?v=masked-featurette" },
+    { "site": "YouTube", "key": "masked-teaser", "name": "Dune | Official Teaser", "size": 1080, "type": "Teaser", "url": "https://www.youtube.com/watch?v=masked-teaser" },
+    { "site": "YouTube", "key": "n9xhJrPXop4", "name": "Dune | Official Main Trailer", "size": 1080, "type": "Trailer", "url": "https://www.youtube.com/watch?v=n9xhJrPXop4" }
+  ],
   "mediaInfo": { "id": 12, "tmdbId": 438631, "status": 5, "requests": [] }
 }

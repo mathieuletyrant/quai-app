@@ -7,7 +7,7 @@ import { Effect, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
-import { type FakeHome, type FakeHomeOptions, makeFakeHome, recordedHome, type Recording } from "./fakeHome.ts"
+import { type FakeHome, type FakeHomeOptions, makeFakeHome, recordedHome, type Recording, settle } from "./fakeHome.ts"
 import { fixture } from "./fixtures.ts"
 import { TestApp } from "./testApp.ts"
 
@@ -63,11 +63,11 @@ const phoneOn = (options: FakeHomeOptions) =>
     const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
       payload: { name: "iPhone de Julie", apnsEnvironment: "development", code: qr.code }
     })
-    const api = yield* HttpApiTest.groups(QuaiApi, ["library", "fixes"]).pipe(
+    const api = yield* HttpApiTest.groups(QuaiApi, ["library", "fixes", "requests"]).pipe(
       Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
         next(HttpClientRequest.bearerToken(request, token))))
     )
-    return { home, api: api.library, fixes: api.fixes }
+    return { home, api: api.library, fixes: api.fixes, requests: api.requests }
   })
 
 const writes = (home: FakeHome) =>
@@ -487,5 +487,23 @@ describe("a fix let go ahead", () => {
       yield* TestClock.adjust("3 minutes")
       yield* fixes.list({ query: {} })
       expect(home.documents.has("fixes/dismissed/unmonitored-movie-77")).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a title added: For you is worked out again at once, and leaves it out", () =>
+    Effect.gen(function*() {
+      const { api, requests } = yield* phoneOn({
+        answer: answering({
+          "seerr GET /api/v1/movie/1084199/recommendations": "seerr/movie-runner-recommendations.json"
+        })
+      })
+      const ideas = Effect.map(
+        requests.suggestions({ query: {} }),
+        (list) => list.items.map((idea) => idea.title.tmdbId)
+      )
+      expect(yield* ideas).toContain(329865)
+      yield* api.add({ payload: { kind: "movie", tmdbId: 329865, mode: "later" } })
+      // The working out the add started, in the background: an hour before the next on its own.
+      yield* settle
+      expect(yield* ideas).not.toContain(329865)
     }).pipe(Effect.provide(TestApp)))
 })

@@ -75,6 +75,19 @@ describe("a title's info, read from Seerr", () => {
     expect(info.streaming).toEqual([])
   })
 
+  it("links its trailer on YouTube: a trailer before a teaser, never another site or a key that isn't YouTube's", () => {
+    expect(titleInfo(page("movie-dune"), [], "FR").trailerUrl).toBe("https://www.youtube.com/watch?v=n9xhJrPXop4")
+    const videos = (relatedVideos: ReadonlyArray<Record<string, unknown>>) =>
+      titleInfo(Schema.decodeUnknownSync(SeerrTitlePage)({ relatedVideos }), [], "FR").trailerUrl
+    expect(videos([{ site: "YouTube", key: "abc123DEF_-", type: "Teaser" }])).toBe(
+      "https://www.youtube.com/watch?v=abc123DEF_-"
+    )
+    expect(videos([{ site: "Vimeo", key: "123456", type: "Trailer" }])).toBeUndefined()
+    expect(videos([{ site: "YouTube", key: "../../evil?x=1", type: "Trailer" }])).toBeUndefined()
+    expect(videos([{ site: "YouTube", key: "abc123DEF_-", type: "Featurette" }])).toBeUndefined()
+    expect(videos([])).toBeUndefined()
+  })
+
   it("a page with nothing but its id: no rating, empty lists", () => {
     expect(titleInfo(Schema.decodeUnknownSync(SeerrTitlePage)({ voteAverage: 0, voteCount: 0 }), [], "FR")).toEqual({
       cast: [],
@@ -100,14 +113,14 @@ describe("a title's info, read from Seerr", () => {
 })
 
 describe("a person's page, read from Seerr", () => {
-  it("each title once with every part, not out yet first then the latest, never as oneself", () => {
+  it("each title once with every part, the latest first, undated projects last, never as oneself", () => {
     expect(filmography(credits()).map((entry) => [entry.title.title, entry.title.year, entry.role])).toEqual([
-      ["Dune: Part Three", undefined, "Director"],
       ["Dune: Part Two", 2024, "Director"],
       ["Dune", 2021, "Director, Screenplay"],
-      ["Arrival", 2016, "Voice (uncredited), Director"]
+      ["Arrival", 2016, "Voice (uncredited), Director"],
+      ["Dune: Part Three", undefined, "Director"]
     ])
-    expect(filmography(credits())[2]!.title.state).toBe("available")
+    expect(filmography(credits())[1]!.title.state).toBe("available")
   })
 
   it("who they are, trimmed, and nothing for what TMDB leaves empty", () => {
@@ -162,6 +175,7 @@ describe("title info and person routes", () => {
       const info = yield* api.titleInfo({ params: { kind: "movie", tmdbId: "438631" }, query: { region: "fr" } })
       expect(info.cast).toHaveLength(4)
       expect(info.streaming.map((service) => service.name)).toEqual(["Netflix", "Max"])
+      expect(info.trailerUrl).toBe("https://www.youtube.com/watch?v=n9xhJrPXop4")
       expect(info.recommendations.map((title) => title.tmdbId)).toEqual([693134, 329865, 1225914])
       expect(home.calls.map((call) => call.path)).toContain("/api/v1/movie/438631/recommendations?page=1")
     }).pipe(Effect.provide(TestApp)))
@@ -173,6 +187,7 @@ describe("title info and person routes", () => {
       expect(info.crew.map((person) => person.role)).toEqual(["Creator"])
       expect(info.recommendations).toEqual([])
       expect(info.streaming).toEqual([])
+      expect(info.trailerUrl).toBeUndefined()
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a person's page with their filmography", () =>
@@ -180,7 +195,7 @@ describe("title info and person routes", () => {
       const { api } = yield* setUp({ services, answer: seerr() })
       const person = yield* api.person({ params: { id: "137427" } })
       expect(person.knownFor).toBe("Directing")
-      expect(person.filmography.map((entry) => entry.title.tmdbId)).toEqual([1225914, 693134, 438631, 329865])
+      expect(person.filmography.map((entry) => entry.title.tmdbId)).toEqual([693134, 438631, 329865, 1225914])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a person's page alone when their credits fail", () =>

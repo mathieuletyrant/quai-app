@@ -1,0 +1,22 @@
+{
+  "Items": [
+    {
+      "Name": "Premier Contact",
+      "ServerId": "masked",
+      "Id": "3c1e2d4f5a6b47c8a9d0e1f2a3b4c5d6",
+      "ProviderIds": { "Tmdb": "329865", "Imdb": "tt2543164" },
+      "UserData": { "PlayCount": 1, "Played": true, "LastPlayedDate": "2026-12-08T21:40:12.000Z", "Key": "329865" },
+      "Type": "Movie"
+    },
+    {
+      "Name": "Home video",
+      "ServerId": "masked",
+      "Id": "7d8e9f0a1b2c43d5e6f708192a3b4c5d",
+      "ProviderIds": {},
+      "UserData": { "PlayCount": 1, "Played": true, "LastPlayedDate": "2026-12-01T10:00:00.000Z" },
+      "Type": "Movie"
+    }
+  ],
+  "TotalRecordCount": 2,
+  "StartIndex": 0
+}

@@ -1,0 +1,13 @@
+{
+  "Items": [
+    {
+      "Name": "Severance",
+      "ServerId": "masked",
+      "Id": "5e6f7a8b9c0d41e2f3a4b5c6d7e8f9a0",
+      "ProviderIds": { "Tmdb": "95396", "Tvdb": "371980", "Imdb": "tt11280740" },
+      "Type": "Series"
+    }
+  ],
+  "TotalRecordCount": 1,
+  "StartIndex": 0
+}

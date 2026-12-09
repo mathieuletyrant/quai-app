@@ -6506,6 +6506,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "watched": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -6659,6 +6665,9 @@
             "type": "number"
           },
           "tagline": {
+            "type": "string"
+          },
+          "trailerUrl": {
             "type": "string"
           },
           "cast": {

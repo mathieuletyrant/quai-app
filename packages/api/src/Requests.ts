@@ -174,6 +174,8 @@ export const TitleInfo = Schema.Struct({
   /** TMDB's average vote, out of 10; none while nobody voted. */
   rating: Schema.optionalKey(Schema.Finite),
   tagline: Schema.optionalKey(Schema.String),
+  /** Its trailer on YouTube (a teaser when it has no trailer); none when TMDB lists neither. */
+  trailerUrl: Schema.optionalKey(Schema.String),
   /** In billing order, the first 20. */
   cast: Schema.Array(Credit),
   /** A movie's directors and writers; a series' creators. */
@@ -195,7 +197,7 @@ export const FilmographyEntry = Schema.Struct({
 }).annotate({ identifier: "FilmographyEntry" })
 export type FilmographyEntry = typeof FilmographyEntry.Type
 
-/** A person's page: who they are, and every movie and series they're in: undated titles first, then the latest first. */
+/** A person's page: who they are, and every movie and series they're in: the latest first, undated projects last. */
 export const Person = Schema.Struct({
   id: Schema.Int,
   name: Schema.String,
@@ -208,24 +210,31 @@ export const Person = Schema.Struct({
   died: Schema.optionalKey(Schema.String),
   birthplace: Schema.optionalKey(Schema.String),
   biography: Schema.optionalKey(Schema.String),
-  /** Undated titles (not out yet) first, then the latest first; the person's own appearances (Self) left out. */
+  /** The latest first, undated projects (often without a poster) last; the person's own appearances (Self) left out. */
   filmography: Schema.Array(FilmographyEntry)
 }).annotate({ identifier: "Person" })
 export type Person = typeof Person.Type
 
-/** An idea of a title to add: one the library's latest titles have TMDB recommend, and which of them do. */
+/**
+ * An idea of a title to add: one TMDB recommends for what the home watched or added last, and which
+ * of those titles do.
+ */
 export const Suggestion = Schema.Struct({
-  /** Free to request: what the library has, Seerr was asked for, or the home hid is never one. */
+  /** Free to request: what the library has, Jellyfin played, Seerr was asked for, or the home hid is never one. */
   title: SearchResult,
-  /** The library's titles that recommend it, the latest added first. */
-  because: Schema.Array(Schema.String)
+  /** The titles added to the library that recommend it, the latest added first. */
+  because: Schema.Array(Schema.String),
+  /** The titles watched on Jellyfin that recommend it, the latest watched first (they weigh more). */
+  watched: Schema.optionalKey(Schema.Array(Schema.String))
 }).annotate({ identifier: "Suggestion" })
 export type Suggestion = typeof Suggestion.Type
 
 /**
- * For you: ideas of titles to add, from TMDB's recommendations for the last titles added to Radarr
- * and Sonarr, as Quai Home last worked them out. Those most of them recommend first, then the best
- * rated. `status` as the requests' (`unavailable`: Seerr didn't answer, the ideas are the last ones).
+ * For you: ideas of titles to add, from TMDB's recommendations for what the home watched last on
+ * Jellyfin and the last titles added to Radarr and Sonarr, as Quai Home last worked them out (every
+ * hour), the 100 best: the heaviest first (a title watched recommending it counts twice one added),
+ * then the best rated. The app draws from them. `status` as the requests' (`unavailable`: Seerr
+ * didn't answer, the ideas are the last ones).
  */
 export const Suggestions = Schema.Struct({
   items: Schema.Array(Suggestion),

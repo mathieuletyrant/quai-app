@@ -1,0 +1,30 @@
+{
+  "Items": [
+    {
+      "Name": "Cold Harbor",
+      "ServerId": "masked",
+      "Id": "a1b2c3d4e5f647a8b9c0d1e2f3a4b5c6",
+      "SeriesId": "5e6f7a8b9c0d41e2f3a4b5c6d7e8f9a0",
+      "SeriesName": "Severance",
+      "IndexNumber": 9,
+      "ParentIndexNumber": 1,
+      "ProviderIds": { "Tvdb": "8876541" },
+      "UserData": { "PlayCount": 1, "Played": true, "LastPlayedDate": "2026-12-07T22:05:41.000Z" },
+      "Type": "Episode"
+    },
+    {
+      "Name": "The We We Are",
+      "ServerId": "masked",
+      "Id": "b2c3d4e5f6a748b9c0d1e2f3a4b5c6d7",
+      "SeriesId": "5e6f7a8b9c0d41e2f3a4b5c6d7e8f9a0",
+      "SeriesName": "Severance",
+      "IndexNumber": 8,
+      "ParentIndexNumber": 1,
+      "ProviderIds": { "Tvdb": "8876540" },
+      "UserData": { "PlayCount": 1, "Played": true, "LastPlayedDate": "2026-12-06T21:30:00.000Z" },
+      "Type": "Episode"
+    }
+  ],
+  "TotalRecordCount": 2,
+  "StartIndex": 0
+}

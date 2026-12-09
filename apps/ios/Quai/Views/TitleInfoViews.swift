@@ -29,6 +29,12 @@ extension SearchResult {
         return parts.isEmpty ? "Not out yet" : parts.joined(separator: " · ")
     }
 
+    /// Under a narrow poster, where `cardLine` doesn't fit: the year alone ("2021"), the rating
+    /// without one, "Not out yet" with neither.
+    var shortCardLine: String {
+        year.map(String.init) ?? cardLine
+    }
+
     /// Its badge on a poster: in the library or asked for; nothing while it can be requested.
     var stateBadge: (text: String, color: Color)? {
         switch state {
@@ -119,7 +125,8 @@ private struct PushedInTitleSheet: ViewModifier {
         if let close {
             content
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbarBackground(.hidden, for: .navigationBar)
+                // No hidden bar background here: it would take the scroll edge blur with it, and
+                // the page would scroll sharp under the back and close buttons.
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button(role: .close) { close() }
@@ -159,7 +166,7 @@ private struct SeerrTitlePage: View {
 
 // MARK: Sections
 
-/// Title info's sections on a title's page: Cast & Crew, Where to watch, Recommendations, Studios.
+/// Title info's sections on a title's page: its trailer, Cast & Crew, Where to watch, Recommendations, Studios.
 /// Each shows only when it has something, but Where to watch, which says so.
 struct TitleInfoSections: View {
     let info: TitleInfo
@@ -171,6 +178,14 @@ struct TitleInfoSections: View {
     }
 
     var body: some View {
+        // Opens YouTube (the app, else Safari): TMDB's trailer, else its teaser.
+        if let trailer = info.trailerUrl.flatMap(URL.init(string:)) {
+            Link(destination: trailer) {
+                Label("Watch the trailer", systemImage: "play.fill")
+            }
+            .buttonStyle(PillButtonStyle(prominent: false))
+            .accessibilityHint("Opens YouTube")
+        }
         if !people.isEmpty {
             DetailHeading(title: "Cast & Crew")
             ScrollView(.horizontal) {
