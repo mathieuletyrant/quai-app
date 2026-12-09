@@ -22,4 +22,6 @@ export const RequestsHandlers = HttpApiBuilder.group(QuaiApi, "requests", (handl
       .handle("users", () => requests.users)
       .handle("search", ({ query }) => requests.search(query.query))
       .handle("seasons", ({ params }) => requests.seasons(params.tmdbId))
+      .handle("titleInfo", ({ params, query }) => requests.info(params.kind, params.tmdbId, query.region))
+      .handle("person", ({ params }) => requests.person(params.id))
   }))

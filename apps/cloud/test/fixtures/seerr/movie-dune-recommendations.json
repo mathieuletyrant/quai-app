@@ -1,0 +1,36 @@
+{
+  "page": 1,
+  "totalPages": 2,
+  "totalResults": 40,
+  "results": [
+    {
+      "id": 693134,
+      "mediaType": "movie",
+      "title": "Dune: Part Two",
+      "releaseDate": "2024-02-27",
+      "posterPath": "/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg",
+      "overview": "Follow the mythic journey of Paul Atreides.",
+      "voteAverage": 8.149,
+      "voteCount": 7000,
+      "mediaInfo": { "status": 3 }
+    },
+    {
+      "id": 329865,
+      "mediaType": "movie",
+      "title": "Arrival",
+      "releaseDate": "2016-11-10",
+      "posterPath": "/x2FJsf1ElAgr63Y3PNPtJrcmpoe.jpg",
+      "voteAverage": 7.6,
+      "voteCount": 18000
+    },
+    {
+      "id": 1225914,
+      "mediaType": "movie",
+      "title": "Dune: Part Three",
+      "releaseDate": "",
+      "posterPath": null,
+      "voteAverage": 0,
+      "voteCount": 0
+    }
+  ]
+}

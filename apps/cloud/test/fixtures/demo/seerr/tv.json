@@ -1,5 +1,13 @@
 {
-  "createdBy": [],
+  "createdBy": [
+    {
+      "id": 7001,
+      "creditId": "demo-c1",
+      "name": "Maren Holt",
+      "gender": 1,
+      "profilePath": null
+    }
+  ],
   "episodeRunTime": [
     55
   ],
@@ -68,7 +76,44 @@
   "voteAverage": 8.4,
   "voteCount": 2100,
   "credits": {
-    "cast": [],
+    "cast": [
+      {
+        "id": 7002,
+        "character": "Ilse Brandt",
+        "creditId": "demo-a1",
+        "gender": 1,
+        "name": "Ada Quinn",
+        "order": 0,
+        "profilePath": null
+      },
+      {
+        "id": 7003,
+        "character": "Tomas Vey",
+        "creditId": "demo-a2",
+        "gender": 2,
+        "name": "Teo Vance",
+        "order": 1,
+        "profilePath": null
+      },
+      {
+        "id": 7004,
+        "character": "Harbormaster",
+        "creditId": "demo-a3",
+        "gender": 2,
+        "name": "Jonah Pike",
+        "order": 2,
+        "profilePath": null
+      },
+      {
+        "id": 7005,
+        "character": "Lena",
+        "creditId": "demo-a4",
+        "gender": 1,
+        "name": "Noor Hadley",
+        "order": 3,
+        "profilePath": null
+      }
+    ],
     "crew": []
   },
   "externalIds": {
@@ -105,5 +150,75 @@
       }
     ]
   },
-  "watchProviders": []
+  "watchProviders": [
+    {
+      "iso_3166_1": "FR",
+      "link": "https://example.com/watch",
+      "flatrate": [
+        {
+          "displayPriority": 1,
+          "logoPath": null,
+          "id": 9100,
+          "name": "Aurora+"
+        }
+      ]
+    },
+    {
+      "iso_3166_1": "US",
+      "link": "https://example.com/watch",
+      "flatrate": [
+        {
+          "displayPriority": 1,
+          "logoPath": null,
+          "id": 9100,
+          "name": "Aurora+"
+        }
+      ]
+    },
+    {
+      "iso_3166_1": "GB",
+      "link": "https://example.com/watch",
+      "flatrate": [
+        {
+          "displayPriority": 1,
+          "logoPath": null,
+          "id": 9100,
+          "name": "Aurora+"
+        }
+      ]
+    },
+    {
+      "iso_3166_1": "DE",
+      "link": "https://example.com/watch",
+      "flatrate": [
+        {
+          "displayPriority": 1,
+          "logoPath": null,
+          "id": 9100,
+          "name": "Aurora+"
+        }
+      ]
+    },
+    {
+      "iso_3166_1": "CA",
+      "link": "https://example.com/watch",
+      "flatrate": [
+        {
+          "displayPriority": 1,
+          "logoPath": null,
+          "id": 9100,
+          "name": "Aurora+"
+        }
+      ]
+    }
+  ],
+  "tagline": "Every light has a keeper.",
+  "productionCompanies": [
+    {
+      "id": 9001,
+      "name": "Lantern Pictures",
+      "logoPath": null,
+      "originCountry": "FR"
+    }
+  ]
 }

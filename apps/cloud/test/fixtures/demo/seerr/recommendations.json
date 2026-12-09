@@ -1,0 +1,36 @@
+{
+  "page": 1,
+  "totalPages": 1,
+  "totalResults": 3,
+  "results": [
+    {
+      "id": 438631,
+      "mediaType": "movie",
+      "title": "Sintel",
+      "releaseDate": "2010-09-27",
+      "overview": "Demo content for Quai: an open movie by the Blender Foundation, or a made-up series.",
+      "voteAverage": 7.8,
+      "voteCount": 13000,
+      "mediaInfo": {
+        "status": 5
+      }
+    },
+    {
+      "id": 90228,
+      "mediaType": "tv",
+      "name": "The Quiet Station",
+      "firstAirDate": "2024-11-17",
+      "overview": "Demo content for Quai: an open movie by the Blender Foundation, or a made-up series.",
+      "voteAverage": 7.0,
+      "voteCount": 800
+    },
+    {
+      "id": 1225914,
+      "mediaType": "movie",
+      "title": "Spring",
+      "releaseDate": "2019-04-04",
+      "voteAverage": 7.4,
+      "voteCount": 400
+    }
+  ]
+}

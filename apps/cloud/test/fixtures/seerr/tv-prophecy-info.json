@@ -1,0 +1,26 @@
+{
+  "id": 90228,
+  "name": "Dune: Prophecy",
+  "firstAirDate": "2024-11-17",
+  "tagline": "",
+  "voteAverage": 6.9,
+  "voteCount": 800,
+  "createdBy": [
+    { "id": 1229226, "creditId": "cr1", "name": "Diane Ademu-John", "gender": 1, "profilePath": null }
+  ],
+  "networks": [{ "id": 49, "name": "HBO", "logoPath": "/masked-hbo.png", "originCountry": "US" }],
+  "productionCompanies": [
+    { "id": 11533, "name": "Legendary Television", "logoPath": null, "originCountry": "US" },
+    { "id": 49, "name": "HBO", "logoPath": null, "originCountry": "US" }
+  ],
+  "credits": {
+    "cast": [
+      { "id": 4800, "character": "Valya Harkonnen", "creditId": "t1", "gender": 1, "name": "Emily Watson", "order": 0, "profilePath": "/masked-watson.jpg" }
+    ],
+    "crew": [
+      { "id": 77, "creditId": "t2", "department": "Directing", "job": "Director", "name": "Anna Foerster", "profilePath": null }
+    ]
+  },
+  "watchProviders": [],
+  "mediaInfo": null
+}

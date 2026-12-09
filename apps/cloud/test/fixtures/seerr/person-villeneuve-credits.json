@@ -1,0 +1,82 @@
+{
+  "id": 137427,
+  "cast": [
+    {
+      "id": 22980,
+      "mediaType": "tv",
+      "name": "The Late Show",
+      "firstAirDate": "2015-09-08",
+      "character": "Self - Guest",
+      "voteAverage": 6.5,
+      "voteCount": 300
+    },
+    {
+      "id": 329865,
+      "mediaType": "movie",
+      "title": "Arrival",
+      "releaseDate": "2016-11-10",
+      "character": "Voice (uncredited)",
+      "posterPath": "/x2FJsf1ElAgr63Y3PNPtJrcmpoe.jpg",
+      "voteAverage": 7.6,
+      "voteCount": 18000
+    }
+  ],
+  "crew": [
+    {
+      "id": 438631,
+      "mediaType": "movie",
+      "title": "Dune",
+      "releaseDate": "2021-09-15",
+      "posterPath": "/d5NXSklXo0qyIYkgV94XAgMIckC.jpg",
+      "job": "Director",
+      "department": "Directing",
+      "voteAverage": 7.784,
+      "voteCount": 13000,
+      "mediaInfo": { "status": 5 }
+    },
+    {
+      "id": 438631,
+      "mediaType": "movie",
+      "title": "Dune",
+      "releaseDate": "2021-09-15",
+      "posterPath": "/d5NXSklXo0qyIYkgV94XAgMIckC.jpg",
+      "job": "Screenplay",
+      "department": "Writing",
+      "voteAverage": 7.784,
+      "voteCount": 13000,
+      "mediaInfo": { "status": 5 }
+    },
+    {
+      "id": 1225914,
+      "mediaType": "movie",
+      "title": "Dune: Part Three",
+      "releaseDate": "",
+      "job": "Director",
+      "department": "Directing",
+      "voteAverage": 0,
+      "voteCount": 0
+    },
+    {
+      "id": 329865,
+      "mediaType": "movie",
+      "title": "Arrival",
+      "releaseDate": "2016-11-10",
+      "job": "Director",
+      "department": "Directing",
+      "posterPath": "/x2FJsf1ElAgr63Y3PNPtJrcmpoe.jpg",
+      "voteAverage": 7.6,
+      "voteCount": 18000
+    },
+    {
+      "id": 693134,
+      "mediaType": "movie",
+      "title": "Dune: Part Two",
+      "releaseDate": "2024-02-27",
+      "job": "Director",
+      "department": "Directing",
+      "voteAverage": 8.149,
+      "voteCount": 7000,
+      "mediaInfo": { "status": 3 }
+    }
+  ]
+}
