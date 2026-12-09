@@ -55,6 +55,7 @@ struct HomeView: View {
     @Environment(Connection.self) private var connection
     @Binding var tab: AppTab
     @Binding var libraryFilter: LibraryFilter
+    @AppStorage(LibrarySort.storageKey) private var librarySort = LibrarySort.recent
     @State private var taps = NotificationTaps.shared
     /// The Home is being arranged: its tiles wobble, move, resize and hide (GLOSSARY: Home tiles).
     @State private var editing: Bool
@@ -196,7 +197,7 @@ struct HomeView: View {
             if tile == .wanted {
                 openLibrary(.wanted) { WantedTile(highlights: highlights, small: small) }
             } else {
-                openLibrary(.recent) { RecentlyAddedTile(highlights: highlights, small: small) }
+                openLibrary(.all, sortedBy: .recent) { RecentlyAddedTile(highlights: highlights, small: small) }
             }
         }
     }
@@ -282,11 +283,16 @@ struct HomeView: View {
         }
     }
 
-    /// A tile that opens the Library tab on one of its filters.
-    private func openLibrary(_ filter: LibraryFilter, @ViewBuilder _ content: () -> some View) -> some View {
+    /// A tile that opens the Library tab on one of its filters, and in an order when it says one.
+    private func openLibrary(
+        _ filter: LibraryFilter,
+        sortedBy sort: LibrarySort? = nil,
+        @ViewBuilder _ content: () -> some View
+    ) -> some View {
         let tile = content()
         return Button {
             libraryFilter = filter
+            if let sort { librarySort = sort }
             tab = .library
         } label: { tile }
             .buttonStyle(.plain)

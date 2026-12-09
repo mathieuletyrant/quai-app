@@ -73,7 +73,7 @@ struct RootView: View {
     @State private var tab: AppTab
     @State private var showsLive: Bool
     /// The Library's filter, also set by the Home's tiles that open it.
-    @State private var libraryFilter = LibraryFilter.recent
+    @State private var libraryFilter = LibraryFilter.all
     @State private var taps = NotificationTaps.shared
     /// The Home opens being arranged (the screenshots).
     private let editsHome: Bool
@@ -97,7 +97,7 @@ struct RootView: View {
             if connection.isPaired {
                 TabView(selection: $tab) {
                     Tab("Home", systemImage: "house.fill", value: AppTab.home) { HomeView(tab: $tab, libraryFilter: $libraryFilter, editing: editsHome) }
-                    Tab("Library", systemImage: "film.stack", value: AppTab.library) { LibraryView(filter: $libraryFilter) }
+                    Tab("Library", systemImage: "film.stack", value: AppTab.library) { LibraryView(filter: $libraryFilter) { tab = .search } }
                     Tab("Activity", systemImage: "waveform.path.ecg", value: AppTab.activity) { ActivityListView() }
                     Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
                     Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) { SearchView(link: $searchLink) }

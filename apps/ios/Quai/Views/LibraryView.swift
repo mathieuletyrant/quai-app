@@ -39,51 +39,90 @@ enum LibraryScope: String, CaseIterable, Identifiable {
     }
 }
 
-/// The chips under it: everything newest first, or only what's missing or downloading.
-enum LibraryFilter: Hashable {
-    case recent, wanted, downloading
+/// Which titles show, whatever their kind: all of them, or only those on disk, downloading or missing.
+enum LibraryFilter: Hashable, CaseIterable {
+    case all, onDisk, downloading, wanted
+
+    var label: String {
+        switch self {
+        case .all: "Everything"
+        case .onDisk: "On disk"
+        case .downloading: "Downloading"
+        case .wanted: "Wanted"
+        }
+    }
 
     func includes(_ item: LibraryItem) -> Bool {
         switch self {
-        case .recent: true
-        case .wanted: item.status == .wanted
+        case .all: true
+        case .onDisk: item.status == .available
         case .downloading: item.status == .downloading
+        case .wanted: item.status == .wanted
         }
     }
 }
 
-/// The Library tab: the home's movies and series, as posters.
+/// The Library tab: the home's movies and series, as posters or as cards, searched, sorted and
+/// filtered on the iPhone.
 struct LibraryView: View {
     @Environment(Connection.self) private var connection
     @State private var scope = LibraryScope.all
     @Binding var filter: LibraryFilter
+    /// The Add button: the Search tab, to request a title.
+    var openSearch: () -> Void = {}
+    @AppStorage(LibrarySort.storageKey) private var sort = LibrarySort.recent
+    @AppStorage(LibraryLayout.storageKey) private var layout = LibraryLayout.posters
+    @State private var search = ""
     @State private var selected: LibraryItem?
+    /// The title the A to Z index asked to scroll to.
+    @State private var jump: LibraryItem.ID?
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: 3)
 
     private var inScope: [LibraryItem] { (connection.library?.items ?? []).filter(scope.includes) }
-    private var shown: [LibraryItem] { inScope.filter(filter.includes) }
+    private var shown: [LibraryItem] { sort.sorted(inScope.filter { filter.includes($0) && $0.matches(search) }) }
+    private var indexed: Bool { sort == .title && shown.count > 12 }
 
     var body: some View {
         NavigationStack {
-            Screen {
-                TabHeader(eyebrow: summary, title: "Library")
-            } content: {
-                Picker("Show", selection: $scope) {
-                    ForEach(LibraryScope.allCases) { Text($0.rawValue).tag($0) }
+            ScrollViewReader { proxy in
+                Screen {
+                    TabHeader(eyebrow: summary, title: "Library")
+                } content: {
+                    controls
+                    Picker("Show", selection: $scope) {
+                        ForEach(LibraryScope.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    if filter != .all { activeFilter }
+                    if let error = connection.libraryError {
+                        MessageTile(title: "Can't load the library", message: error, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
+                    }
+                    if let unavailable = connection.library?.unavailable, !unavailable.isEmpty {
+                        Text(unavailableNote(unavailable))
+                            .font(QuaiFont.caption)
+                            .foregroundStyle(Palette.secondaryText)
+                            .padding(.horizontal, 4)
+                    }
+                    titles
                 }
-                .pickerStyle(.segmented)
-                chips
-                if let error = connection.libraryError {
-                    MessageTile(title: "Can't load the library", message: error, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
+                .overlay(alignment: .trailing) {
+                    if indexed {
+                        LetterIndex(letters: LibraryIndex.letters(of: shown)) { letter in
+                            jump = LibraryIndex.firstTitle(for: letter, in: shown)
+                        }
+                    }
                 }
-                if let unavailable = connection.library?.unavailable, !unavailable.isEmpty {
-                    Text(unavailableNote(unavailable))
-                        .font(QuaiFont.caption)
-                        .foregroundStyle(Palette.secondaryText)
-                        .padding(.horizontal, 4)
+                .onChange(of: jump) { _, id in
+                    guard let id else { return }
+                    proxy.scrollTo(id, anchor: .top)
+                    jump = nil
                 }
-                grid
+            }
+            .safeAreaInset(edge: .bottom) {
+                LibrarySearchField(text: $search)
+                    .padding(.horizontal, Metrics.gutter)
+                    .padding(.bottom, 8)
             }
             // Read each time the tab opens (`RootView`).
             .refreshable { await connection.loadLibrary() }
@@ -112,42 +151,276 @@ struct LibraryView: View {
         return "\(names) didn't answer: \(services.count == 1 ? "its" : "their") titles are missing. Pull to try again."
     }
 
-    private var chips: some View {
-        let wanted = inScope.filter { $0.status == .wanted }.count
-        let downloading = inScope.filter { $0.status == .downloading }.count
-        return ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                Chip(title: "Recent", selected: filter == .recent) { filter = .recent }
-                if downloading > 0 || filter == .downloading {
-                    Chip(title: "Downloading · \(downloading)", selected: filter == .downloading) { filter = .downloading }
-                }
-                Chip(title: "Wanted · \(wanted)", selected: filter == .wanted) { filter = .wanted }
+    /// Add on the left; on the right, the order and what shows (which titles, posters or cards).
+    private var controls: some View {
+        HStack {
+            Button(action: openSearch) {
+                Label("Add", systemImage: "plus")
+                    .font(QuaiFont.bodyEmphasized)
+                    .foregroundStyle(Palette.primaryText)
+                    .padding(.horizontal, 16)
+                    .frame(height: 44)
             }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: Capsule())
+            .accessibilityIdentifier("library-add")
+            Spacer()
+            HStack(spacing: 0) {
+                Menu {
+                    Picker("Sort by", selection: $sort) {
+                        ForEach(LibrarySort.allCases) { Label($0.label, systemImage: $0.systemImage).tag($0) }
+                    }
+                } label: {
+                    menuIcon("arrow.up.arrow.down", label: "Sort by \(sort.label)")
+                }
+                Menu {
+                    Picker("Show", selection: $filter) {
+                        ForEach(LibraryFilter.allCases, id: \.self) { Text(filterTitle($0)).tag($0) }
+                    }
+                    Picker("Layout", selection: $layout) {
+                        ForEach(LibraryLayout.allCases) { Label($0.label, systemImage: $0.systemImage).tag($0) }
+                    }
+                } label: {
+                    menuIcon("line.3.horizontal.decrease", label: "Show \(filter.label)")
+                }
+            }
+            .glassEffect(.regular.interactive(), in: Capsule())
         }
-        .scrollIndicators(.hidden)
     }
 
-    @ViewBuilder private var grid: some View {
+    private func menuIcon(_ systemImage: String, label: String) -> some View {
+        Image(systemName: systemImage)
+            .font(.system(size: 17, weight: .semibold))
+            .foregroundStyle(Palette.primaryText)
+            .frame(width: 48, height: 44)
+            .contentShape(Rectangle())
+            .accessibilityLabel(label)
+    }
+
+    /// "Wanted · 5": a filter's name with how many of the scope's titles it keeps.
+    private func filterTitle(_ filter: LibraryFilter) -> String {
+        filter == .all ? filter.label : "\(filter.label) · \(inScope.filter(filter.includes).count)"
+    }
+
+    /// The filter on, a tap away from showing everything again.
+    private var activeFilter: some View {
+        HStack {
+            Chip(title: "\(filterTitle(filter))  ✕", selected: true) { filter = .all }
+                .accessibilityLabel("\(filter.label) only. Show everything")
+            Spacer()
+        }
+    }
+
+    @ViewBuilder private var titles: some View {
         if connection.library != nil, shown.isEmpty {
             MessageTile(
-                title: filter == .recent ? "Nothing here yet" : "Nothing to show",
-                message: filter == .recent
-                    ? "Movies from Radarr and series from Sonarr show up here."
-                    : "No title matches this filter.",
+                title: filter == .all && search.isEmpty ? "Nothing here yet" : "Nothing to show",
+                message: !search.isEmpty
+                    ? "No title matches \u{201C}\(search)\u{201D}."
+                    : filter == .all ? "Movies from Radarr and series from Sonarr show up here." : "No title matches this filter.",
                 systemImage: "film.stack",
                 color: Palette.accent
             )
         } else if connection.awaits(connection.library, failure: connection.libraryError) {
             ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+        } else if layout == .list {
+            LazyVStack(spacing: Metrics.tileSpacing) {
+                ForEach(shown) { item in
+                    Button { selected = item } label: { LibraryCard(item: item) }
+                        .buttonStyle(.plain)
+                        .id(item.id)
+                        .accessibilityIdentifier("title-\(item.id)")
+                }
+            }
+            .padding(.top, 4)
+            .padding(.trailing, indexed ? 14 : 0)
         } else {
             LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
                 ForEach(shown) { item in
                     Button { selected = item } label: { PosterCell(item: item) }
                         .buttonStyle(.plain)
+                        .id(item.id)
                         .accessibilityIdentifier("title-\(item.id)")
                 }
             }
             .padding(.top, 4)
+            .padding(.trailing, indexed ? 14 : 0)
+        }
+    }
+}
+
+/// The search at the foot of the Library, over the titles.
+struct LibrarySearchField: View {
+    @Binding var text: String
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(Palette.secondaryText)
+            TextField("Search library", text: $text)
+                .focused($focused)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .foregroundStyle(Palette.primaryText)
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.tertiaryText)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear the search")
+            }
+        }
+        .font(QuaiFont.body)
+        .padding(.horizontal, 16)
+        .frame(height: 48)
+        .glassEffect(.regular.interactive(), in: Capsule())
+        .accessibilityIdentifier("library-search")
+    }
+}
+
+/// The letters down the screen's edge, when the titles are A to Z: a tap or a slide jumps to them.
+struct LetterIndex: View {
+    let letters: [String]
+    let jump: (String) -> Void
+    @State private var current: String?
+
+    private let letterHeight: CGFloat = 16
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(letters, id: \.self) { letter in
+                Text(letter)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Palette.accent)
+                    .frame(width: 16, height: letterHeight)
+            }
+        }
+        .padding(.vertical, 6)
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { drag in
+                    let index = Int((drag.location.y - 6) / letterHeight)
+                    guard letters.indices.contains(index), letters[index] != current else { return }
+                    current = letters[index]
+                    jump(letters[index])
+                }
+                .onEnded { _ in current = nil }
+        )
+        .sensoryFeedback(.selection, trigger: current)
+        .padding(.trailing, 2)
+        .accessibilityElement()
+        .accessibilityLabel("Index")
+        .accessibilityAdjustableAction { direction in
+            let at = current.flatMap(letters.firstIndex(of:)) ?? -1
+            let next = direction == .increment ? at + 1 : at - 1
+            guard letters.indices.contains(next) else { return }
+            current = letters[next]
+            jump(letters[next])
+        }
+    }
+}
+
+/// A title as a card: its poster with where it stands and its quality, then its year, length,
+/// story and genres.
+struct LibraryCard: View {
+    let item: LibraryItem
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            VStack(spacing: 8) {
+                Poster(url: item.posterThumbnail, title: item.title, cornerRadius: 14)
+                StatusPill(item: item)
+                if let quality = item.quality {
+                    Text(quality)
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(Palette.primaryText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity, minHeight: 26)
+                        .background(Palette.raised, in: Capsule())
+                }
+            }
+            .frame(width: 108)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(item.title)
+                    .font(.system(size: 20, weight: .bold))
+                    .tracking(-0.3)
+                    .foregroundStyle(Palette.primaryText)
+                    .lineLimit(2)
+                if let year = item.year {
+                    Text(String(year))
+                        .font(QuaiFont.subheadline)
+                        .foregroundStyle(Palette.secondaryText)
+                }
+                if let runtime = item.runtimeLabel {
+                    Label(runtime, systemImage: "film")
+                        .font(QuaiFont.subheadline)
+                        .foregroundStyle(Palette.primaryText)
+                }
+                if let overview = item.overview {
+                    Text(overview)
+                        .font(QuaiFont.caption)
+                        .foregroundStyle(Palette.secondaryText)
+                        .lineLimit(5)
+                        .padding(.top, 2)
+                }
+                if let genres = item.genres, !genres.isEmpty {
+                    Text(genres.prefix(3).joined(separator: ", "))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Palette.secondaryText)
+                        .lineLimit(1)
+                        .padding(.top, 2)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(14)
+        .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Where a title stands, under its poster on a card: "Complete", "8 of 10", "Wanted"…
+struct StatusPill: View {
+    let item: LibraryItem
+
+    var body: some View {
+        let pill = item.statusPill
+        Label {
+            Text(pill.text)
+        } icon: {
+            if let symbol = pill.systemImage { Image(systemName: symbol) }
+        }
+        .font(.system(size: 12, weight: .bold))
+        .foregroundStyle(pill.color)
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, minHeight: 26)
+        .background(pill.color.opacity(0.18), in: Capsule())
+    }
+}
+
+extension LibraryItem {
+    /// What the card's pill says: a movie on disk, a series whole or how much of it, or why not.
+    var statusPill: (text: String, systemImage: String?, color: Color) {
+        switch status {
+        case .available:
+            if let episodes, episodes.total > 0, episodes.have < episodes.total {
+                return ("\(episodes.have) of \(episodes.total)", nil, Palette.ok)
+            }
+            return ("Complete", "checkmark", Palette.ok)
+        case .downloading:
+            return (progress.map(Format.percent) ?? "Downloading", "arrow.down", Palette.downloads)
+        case .wanted:
+            return ("Wanted", nil, Palette.wantedText)
+        case .notAvailable:
+            return ("Not out yet", nil, Palette.secondaryText)
+        case .notMonitored:
+            return ("Not monitored", nil, Palette.tertiaryText)
         }
     }
 }
