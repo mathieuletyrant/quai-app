@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.27.0](https://github.com/mathieuletyrant/quai-app/compare/v3.26.1...v3.27.0) (2026-12-09)
+
+
+### ✨ Features
+
+* cast & crew, a person's page, where to watch and recommendations, from Seerr ([#302](https://github.com/mathieuletyrant/quai-app/issues/302)) ([2ea7fd0](https://github.com/mathieuletyrant/quai-app/commit/2ea7fd0aa21a95ffb9298f1755f188fd98127ee1))
+* For you, ideas of titles to add from the library ([#304](https://github.com/mathieuletyrant/quai-app/issues/304)) ([4de5a80](https://github.com/mathieuletyrant/quai-app/commit/4de5a80edf50f5badfad7272aaf1cf1dd0bbf549))
+* Search adds titles straight to Radarr and Sonarr: now, for later, or a series' next seasons ([#305](https://github.com/mathieuletyrant/quai-app/issues/305)) ([bec1862](https://github.com/mathieuletyrant/quai-app/commit/bec186211e5ffbcd214f9fdf58024ce172c72e00))
+* the Library searches, sorts and shows cards; a title's page shows its files, seasons and Search now ([#301](https://github.com/mathieuletyrant/quai-app/issues/301)) ([84f9616](https://github.com/mathieuletyrant/quai-app/commit/84f961689da897403dc598e691943dab3f633584))
+
+
+### ⚡ Performance
+
+* a faster, lighter Quai Home and iPhone app ([#306](https://github.com/mathieuletyrant/quai-app/issues/306)) ([6493248](https://github.com/mathieuletyrant/quai-app/commit/649324851199a2a98bd8e342d3031c7cbe0b294e))
+
 ## [3.26.1](https://github.com/mathieuletyrant/quai-app/compare/v3.26.0...v3.26.1) (2026-12-09)
 
 
