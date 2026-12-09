@@ -44,6 +44,104 @@ export const libraryUser = (users: typeof Users.Type): string | null => {
   return (enabled.find((user) => user.Policy?.IsAdministrator === true) ?? enabled[0])?.Id ?? null
 }
 
+const query = (path: string, params: Record<string, string>) => `${path}?${new URLSearchParams(params).toString()}`
+
+/** Every user of Jellyfin: what each of them watched makes For you. */
+export const usersRead: Read<typeof Users.Type> = { service: "jellyfin", path: "/Users", schema: Users }
+
+const PlayedItem = Schema.Struct({
+  Id: Schema.String,
+  Name: Schema.optional(Schema.NullOr(Schema.String)),
+  SeriesId: Schema.optional(Schema.NullOr(Schema.String)),
+  SeriesName: Schema.optional(Schema.NullOr(Schema.String)),
+  ProviderIds: Schema.optional(Schema.NullOr(Schema.Record(Schema.String, Schema.String))),
+  UserData: Schema.optional(Schema.NullOr(Schema.Struct({
+    LastPlayedDate: Schema.optional(Schema.NullOr(Schema.String))
+  })))
+})
+export const PlayedResult = Schema.Struct({ Items: Schema.Array(PlayedItem) })
+export type PlayedResult = typeof PlayedResult.Type
+
+/** How many of a user's movies, and of their episodes, For you reads: the latest played first. */
+export const playedLimits = { movies: 500, episodes: 300 } as const
+
+/** The movies, or the episodes, `userId` played, the latest first, with their ids. */
+export const playedRead = (userId: string, type: "Movie" | "Episode"): Read<PlayedResult> => ({
+  service: "jellyfin",
+  path: query("/Items", {
+    userId,
+    Recursive: "true",
+    IncludeItemTypes: type,
+    Filters: "IsPlayed",
+    SortBy: "DatePlayed",
+    SortOrder: "Descending",
+    Limit: String(type === "Movie" ? playedLimits.movies : playedLimits.episodes),
+    Fields: "ProviderIds"
+  }),
+  schema: PlayedResult
+})
+
+/** The series of the episodes played, for their TMDB ids (an episode carries its own). */
+export const seriesRead = (userId: string, ids: ReadonlyArray<string>): Read<PlayedResult> => ({
+  service: "jellyfin",
+  path: query("/Items", { userId, Ids: [...ids].sort().join(","), Fields: "ProviderIds" }),
+  schema: PlayedResult
+})
+
+/** A title someone played on Jellyfin, by its TMDB id, and when last (epoch seconds; 0 unknown). */
+export interface Watched {
+  readonly kind: "movie" | "series"
+  readonly tmdbId: number
+  readonly title: string
+  readonly playedAt: number
+}
+
+const tmdbIdOf = (item: typeof PlayedItem.Type): number | undefined => {
+  const found = Object.entries(item.ProviderIds ?? {}).find(([name]) => name.toLowerCase() === "tmdb")?.[1]
+  const id = found === undefined ? Number.NaN : Number(found)
+  return Number.isInteger(id) && id > 0 ? id : undefined
+}
+
+const playedAtOf = (item: typeof PlayedItem.Type): number => {
+  const at = Date.parse(item.UserData?.LastPlayedDate ?? "")
+  return Number.isNaN(at) ? 0 : Math.floor(at / 1000)
+}
+
+/**
+ * What one user watched: each movie played, each series one of its episodes was (the last of them
+ * dates it). A title Jellyfin knows no TMDB id of is left out: Seerr can't recommend from it.
+ */
+export const watchedOf = (played: {
+  readonly movies: PlayedResult
+  readonly episodes: PlayedResult
+  readonly series: PlayedResult
+}): ReadonlyArray<Watched> => {
+  const watched: Array<Watched> = []
+  for (const movie of played.movies.Items) {
+    const tmdbId = tmdbIdOf(movie)
+    if (tmdbId !== undefined) {
+      watched.push({ kind: "movie", tmdbId, title: movie.Name ?? "", playedAt: playedAtOf(movie) })
+    }
+  }
+  const series = new Map(played.series.Items.map((show) => [show.Id, show]))
+  const lastPlayed = new Map<string, number>()
+  for (const episode of played.episodes.Items) {
+    if (episode.SeriesId === undefined || episode.SeriesId === null) continue
+    lastPlayed.set(episode.SeriesId, Math.max(lastPlayed.get(episode.SeriesId) ?? 0, playedAtOf(episode)))
+  }
+  for (const [id, playedAt] of lastPlayed) {
+    const show = series.get(id)
+    const tmdbId = show === undefined ? undefined : tmdbIdOf(show)
+    if (tmdbId !== undefined) watched.push({ kind: "series", tmdbId, title: show?.Name ?? "", playedAt })
+  }
+  return watched
+}
+
+/** The series ids `watchedOf` needs read, from the episodes played. */
+export const playedSeriesIds = (episodes: PlayedResult): ReadonlyArray<string> => [
+  ...new Set(episodes.Items.flatMap((episode) => episode.SeriesId ? [episode.SeriesId] : []))
+]
+
 const DeviceInfo = Schema.Struct({
   Name: Schema.optional(Schema.NullOr(Schema.String)),
   /** The name set in Jellyfin's dashboard, which its sessions then carry instead of `Name`. */
@@ -265,8 +363,6 @@ export const latestItemsParams = (lookup: MediaLookup, userId: string | null): R
   Limit: "100",
   Fields: "ProviderIds"
 })
-
-const query = (path: string, params: Record<string, string>) => `${path}?${new URLSearchParams(params).toString()}`
 
 /** The sessions seen in the last two minutes: what plays, for the playback flow and the Services tile. */
 export const sessionsRead: Read<typeof Sessions.Type> = {

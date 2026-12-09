@@ -1,19 +1,29 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi, type SearchResult } from "@quai/api"
 import {
+  playedRead,
+  PlayedResult,
+  playedSeriesIds,
+  seriesRead,
+  type Watched,
+  watchedOf
+} from "@quai/domain/integrations/jellyfin.ts"
+import {
   hiddenIdOf,
   hiddenKey,
   latestSources,
   pool,
   type Source,
   sourcesLimit,
+  sourcesOf,
   suggestionsLimit
 } from "@quai/domain/suggestions/Suggestions.ts"
-import { Effect } from "effect"
+import { Effect, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { type Answer, type Call, type FakeHomeOptions, makeFakeHome, recordedHome } from "../fakeHome.ts"
+import { fixture } from "../fixtures.ts"
 import { TestApp } from "../testApp.ts"
 
 const now = Date.parse("2026-12-09T12:00:00Z")
@@ -77,6 +87,92 @@ describe("For you, worked out from the library", () => {
     expect(latestSources([])).toEqual([])
   })
 
+  it("a title watched weighs twice one added, and is named apart; `watched` only when one did", () => {
+    const ideas = pool([
+      { title: "Runner", recommendations: [title(1, { rating: 9 }), title(3)] },
+      { title: "Nero", recommendations: [title(1, { rating: 9 })] },
+      { title: "Severance", watched: true, recommendations: [title(2, { rating: 6 }), title(3)] }
+    ], new Set())
+    // 3: watched (2) and added (1); 1: added twice (2), better rated than 2: watched once (2).
+    expect(ideas.map((idea) => [idea.title.tmdbId, idea.because, idea.watched])).toEqual([
+      [3, ["Runner"], ["Severance"]],
+      [1, ["Runner", "Nero"], undefined],
+      [2, [], ["Severance"]]
+    ])
+    expect(Object.hasOwn(ideas[1]!, "watched")).toBe(false)
+  })
+
+  it("the titles watched last come first, once each, as the library names them; then the ones added last", () => {
+    const added: Array<Source> = [
+      { kind: "movie", tmdbId: 1, title: "Runner", addedAt: 300 },
+      { kind: "movie", tmdbId: 2, title: "Arrival", addedAt: 200 },
+      { kind: "series", tmdbId: 3, title: "Severance", addedAt: 100 }
+    ]
+    const watched: Array<Watched> = [
+      { kind: "movie", tmdbId: 2, title: "Premier Contact", playedAt: 50 },
+      { kind: "series", tmdbId: 3, title: "Severance", playedAt: 90 },
+      // Someone else watched it later: the latest counts.
+      { kind: "movie", tmdbId: 2, title: "Premier Contact", playedAt: 120 },
+      // Played on Jellyfin, not in Radarr: Jellyfin's name.
+      { kind: "movie", tmdbId: 9, title: "Home Alone", playedAt: 10 }
+    ]
+    expect(sourcesOf(watched, added).map((source) => [source.title, source.watched])).toEqual([
+      ["Arrival", true],
+      ["Severance", true],
+      ["Home Alone", true],
+      ["Runner", false]
+    ])
+    expect(sourcesOf([], added).every((source) => !source.watched)).toBe(true)
+    expect(sourcesOf([], [])).toEqual([])
+    const many = Array.from({ length: 20 }, (_, index): Watched => ({
+      kind: "movie",
+      tmdbId: index + 100,
+      title: `Watched ${index}`,
+      playedAt: index
+    }))
+    const sources = sourcesOf(many, added)
+    expect(sources.filter((source) => source.watched)).toHaveLength(sourcesLimit)
+    expect(sources[0]!.title).toBe("Watched 19")
+    expect(sources.filter((source) => !source.watched).map((source) => source.title)).toEqual([
+      "Runner",
+      "Arrival",
+      "Severance"
+    ])
+  })
+
+  it("what a Jellyfin user watched: movies by their TMDB id, a series by its episodes, the last played dating it", () => {
+    const played = (name: string) => Schema.decodeUnknownSync(PlayedResult)(fixture(`jellyfin/${name}.json`))
+    const episodes = played("played-episodes")
+    expect(playedSeriesIds(episodes)).toEqual(["5e6f7a8b9c0d41e2f3a4b5c6d7e8f9a0"])
+    expect(watchedOf({ movies: played("played-movies"), episodes, series: played("series-played") })).toEqual([
+      // The home video has no TMDB id: left out.
+      { kind: "movie", tmdbId: 329865, title: "Premier Contact", playedAt: Date.parse("2026-12-08T21:40:12Z") / 1000 },
+      { kind: "series", tmdbId: 95396, title: "Severance", playedAt: Date.parse("2026-12-07T22:05:41Z") / 1000 }
+    ])
+    // The series couldn't be read: its episodes alone name no TMDB id.
+    expect(watchedOf({ movies: { Items: [] }, episodes, series: { Items: [] } })).toEqual([])
+    expect(watchedOf({
+      movies: {
+        Items: [{ Id: "1", Name: "Undated", ProviderIds: { tmdb: "12" }, UserData: { LastPlayedDate: null } }]
+      },
+      episodes: { Items: [] },
+      series: { Items: [] }
+    })).toEqual([{ kind: "movie", tmdbId: 12, title: "Undated", playedAt: 0 }])
+  })
+
+  it("asks Jellyfin for what a user played, the latest first, and for those episodes' series", () => {
+    const query = (path: string) => Object.fromEntries(new URLSearchParams(path.split("?")[1]))
+    expect(query(playedRead("u1", "Movie").path)).toMatchObject({
+      userId: "u1",
+      IncludeItemTypes: "Movie",
+      Filters: "IsPlayed",
+      SortBy: "DatePlayed",
+      SortOrder: "Descending",
+      Fields: "ProviderIds"
+    })
+    expect(query(seriesRead("u1", ["b", "a"]).path)).toMatchObject({ userId: "u1", Ids: "a,b" })
+  })
+
   it("a hidden idea's document says which it is", () => {
     expect(hiddenKey("movie:438631")).toBe("suggestions/hidden/movie-438631")
     expect(hiddenIdOf(hiddenKey("series:95396"))).toBe("series:95396")
@@ -115,6 +211,24 @@ describe("For you routes", () => {
       "seerr GET /api/v1/tv/95396/recommendations": "seerr/tv-severance-recommendations.json"
     }, overrides)
 
+  // On Jellyfin, Admin watched Arrival (Premier Contact), not in Radarr; Guest, Severance's episodes.
+  const jellyfin = (call: Call): Answer => {
+    const query = new URLSearchParams(call.path.split("?")[1])
+    if (query.get("Ids") !== null) return { json: fixture("jellyfin/series-played.json") }
+    const admin = query.get("userId") === "5f2b9c1e8a7d4f3b9e6c0a1d2b3c4e5f"
+    if (query.get("IncludeItemTypes") === "Movie") {
+      return { json: admin ? fixture("jellyfin/played-movies.json") : { Items: [] } }
+    }
+    return { json: admin ? { Items: [] } : fixture("jellyfin/played-episodes.json") }
+  }
+  const watching = (overrides: Parameters<typeof recordedHome>[1] = {}) =>
+    library({
+      "jellyfin GET /Users": "jellyfin/users.json",
+      "jellyfin GET /Items": jellyfin,
+      "seerr GET /api/v1/movie/329865/recommendations": "seerr/movie-runner-recommendations.json",
+      ...overrides
+    })
+
   const ids = (list: { readonly items: ReadonlyArray<{ readonly title: SearchResult }> }) =>
     list.items.map((idea) => `${idea.title.kind}:${idea.title.tmdbId}`)
 
@@ -129,6 +243,29 @@ describe("For you routes", () => {
       expect(ids(list)).toEqual(["movie:329865", "series:125988", "movie:273481"])
       expect(list.items[0]!.because).toEqual(["Runner", "Nero"])
       expect(list.items[1]).toMatchObject({ because: ["Severance"], title: { title: "Silo", rating: 8.1 } })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("what anyone watched on Jellyfin: never an idea, and its recommendations weigh more", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp({ services: [...services, "jellyfin"], answer: watching() })
+      const list = yield* api.suggestions({ query: {} })
+      // Arrival was watched: out. Sicario, recommended by Arrival watched and Runner added, first;
+      // Silo, by Severance watched, next. Arrival isn't in Radarr: named as Jellyfin names it.
+      expect(ids(list)).toEqual(["movie:273481", "series:125988"])
+      expect(list.items[0]).toMatchObject({ because: ["Runner"], watched: ["Premier Contact"] })
+      expect(list.items[1]).toMatchObject({ because: [], watched: ["Severance"] })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Jellyfin silent: the ideas from the titles added alone", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp({
+        services: [...services, "jellyfin"],
+        answer: watching({ "jellyfin GET /Items": { status: 500 } })
+      })
+      const list = yield* api.suggestions({ query: {} })
+      expect(list.status).toBe("ok")
+      expect(ids(list)).toEqual(["movie:329865", "series:125988", "movie:273481"])
+      expect(list.items.some((idea) => idea.watched !== undefined)).toBe(false)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("an idea hidden stays hidden for the whole home; an id that isn't one: NotFound", () =>

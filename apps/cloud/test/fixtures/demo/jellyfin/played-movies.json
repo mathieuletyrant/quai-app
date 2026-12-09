@@ -1,0 +1,21 @@
+{
+  "Items": [
+    {
+      "Name": "Big Buck Bunny",
+      "ServerId": "masked",
+      "Id": "f9e8d7c6b5a4938271605f4e3d2c1b0a",
+      "ProviderIds": {
+        "Tmdb": "693134",
+        "Imdb": "tt15239678"
+      },
+      "UserData": {
+        "PlayCount": 1,
+        "Played": true,
+        "LastPlayedDate": "2026-11-28T21:14:09.000Z"
+      },
+      "Type": "Movie"
+    }
+  ],
+  "TotalRecordCount": 1,
+  "StartIndex": 0
+}

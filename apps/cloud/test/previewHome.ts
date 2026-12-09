@@ -76,6 +76,14 @@ const previewTorrentFiles = (call: { readonly path: string }) => {
   const torrent = previewTorrents.find((candidate) => candidate.hash === hash)
   return torrent === undefined ? { status: 404 } : { json: [{ name: fileNameOf(torrent.name), size: torrent.size }] }
 }
+/** What the demo home played (For you's "Because you watched"): a movie, no episode; else the library lookup. */
+const previewJellyfinItems = (call: { readonly path: string }) => {
+  const query = new URLSearchParams(call.path.split("?")[1])
+  if (query.get("Filters") !== "IsPlayed") return { json: fixture("demo/jellyfin/items-movie.json") }
+  return query.get("IncludeItemTypes") === "Movie"
+    ? { json: fixture("demo/jellyfin/played-movies.json") }
+    : { json: { Items: [] } }
+}
 /** The files only torrents hold (Free up space's screenshot): Agent 327, and Cosmos Laundromat with its cross-seed. */
 const seededAlone: Readonly<Record<string, string>> = {
   "Agent.327.Operation.Barbershop.2017.MULTi.2160p.WEB.H265-DEMO.mkv": "agent-327",
@@ -160,7 +168,7 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "qbittorrent GET /api/v2/transfer/info": "demo/qbittorrent/transfer-info.json",
   "prowlarr GET /api/v1/health": "demo/prowlarr/health.json",
   "jellyfin GET /Sessions": { json: [] },
-  "jellyfin GET /Items": "demo/jellyfin/items-movie.json",
+  "jellyfin GET /Items": previewJellyfinItems,
   "jellyfin GET /Users": "demo/jellyfin/users.json",
   // The devices a playback flow offers each iPhone to follow.
   "jellyfin GET /Devices": "demo/jellyfin/devices.json",

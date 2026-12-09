@@ -6506,6 +6506,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "watched": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [

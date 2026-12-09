@@ -218,7 +218,7 @@ describe("the demo home", () => {
       ])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("has ideas For you from the titles added last, made-up ones only", () =>
+  it.effect("has ideas For you from the titles watched and added last, made-up ones only", () =>
     Effect.gen(function*() {
       yield* TestClock.setTime(recordedDay)
       const home = yield* makeFakeHome(previewHomeOptions(0))
@@ -238,8 +238,10 @@ describe("the demo home", () => {
         )
       )
       const forYou = yield* requests.suggestions({ query: {} })
+      // Big Buck Bunny was watched: its ideas weigh more, and name it apart.
+      expect(forYou.items[0]!.watched).toEqual(["Big Buck Bunny"])
       expect(forYou.items.map((idea) => [idea.title.title, idea.because.length])).toEqual([
-        ["The Quiet Station", 5],
+        ["The Quiet Station", 4],
         ["Saltwater Hours", 2],
         ["Paper Comets", 2],
         ["Glass Orchard", 2]
