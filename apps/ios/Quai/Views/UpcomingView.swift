@@ -274,7 +274,7 @@ struct UpcomingView: View {
             if connection.library == nil { await connection.loadLibrary() }
         }
         .sheet(item: $selected) { title in
-            TitleDetailView(item: title)
+            TitleSheet { TitleDetailView(item: title) }
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }

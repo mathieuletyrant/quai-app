@@ -283,7 +283,7 @@ struct AppScreenshots {
         let item = try #require(connection.library?.items.first { $0.id == "movie:12" }, "Sintel isn't in the preview's library")
         let detail = try Self.show(
             LibraryView(filter: .constant(.all)).sheet(isPresented: .constant(true)) {
-                TitleDetailView(item: item)
+                TitleSheet { TitleDetailView(item: item) }
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
@@ -298,7 +298,7 @@ struct AppScreenshots {
         let series = try #require(connection.library?.items.first { $0.seerrSeries != nil }, "No series with a TMDB id in the preview's library")
         let seriesDetail = try Self.show(
             LibraryView(filter: .constant(.all)).sheet(isPresented: .constant(true)) {
-                TitleDetailView(item: series)
+                TitleSheet { TitleDetailView(item: series) }
                     .presentationDetents([.large])
             }
             .tint(.quaiAccent)
@@ -307,6 +307,19 @@ struct AppScreenshots {
         )
         try await Self.settle()
         Self.screenshot(seriesDetail, "02-library-series")
+
+        // A face on a title's page: the person's page and filmography (the demo's made-up creator).
+        let person = try Self.show(
+            LibraryView(filter: .constant(.all)).sheet(isPresented: .constant(true)) {
+                NavigationStack { PersonView(id: 7001, name: "Maren Holt") {} }
+                    .presentationDetents([.large])
+            }
+            .tint(.quaiAccent)
+            .preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.settle(5)
+        Self.screenshot(person, "02-library-person")
 
         // Where the Home's Wanted tile leads.
         let wanted = try Self.show(

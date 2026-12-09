@@ -135,16 +135,18 @@ struct SearchView: View {
             if connection.library == nil { await connection.loadLibrary() }
         }
         .sheet(item: $opened) { item in
-            TitleDetailView(item: item)
+            TitleSheet { TitleDetailView(item: item) }
         }
         .sheet(item: $previewing, onDismiss: {
             guard let result = requestAfterPreview else { return }
             requestAfterPreview = nil
             request(result)
         }, content: { result in
-            SearchResultDetail(result: result, state: states[result.id] ?? result.state) {
-                requestAfterPreview = result
-                previewing = nil
+            TitleSheet {
+                SearchResultDetail(result: result, state: states[result.id] ?? result.state) {
+                    requestAfterPreview = result
+                    previewing = nil
+                }
             }
         })
         .sheet(item: $choosingSeasons) { series in
@@ -297,12 +299,19 @@ private struct SearchHint: View {
     }
 }
 
-/// A title Seerr found that isn't in the library: its poster, story and the Request button.
+/// A title Seerr knows that isn't in the library: its poster, story, the Request button, and its
+/// title info (Cast & Crew, Where to watch, Recommendations, Studios).
 struct SearchResultDetail: View {
+    @Environment(Connection.self) private var connection
     @Environment(\.dismiss) private var dismiss
     let result: SearchResult
     let state: TitleState
+    /// What a request from this page just did.
+    var notice: String?
+    /// Set on a page pushed in a title's sheet: closes the sheet.
+    var closeSheet: (() -> Void)?
     let request: () -> Void
+    @State private var info: TitleInfo?
 
     private var stateLine: (text: String, color: Color) {
         switch state {
@@ -316,9 +325,11 @@ struct SearchResultDetail: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Spacer()
-                    GlassIconButton(systemImage: "xmark", label: "Close") { dismiss() }
+                if closeSheet == nil {
+                    HStack {
+                        Spacer()
+                        GlassIconButton(systemImage: "xmark", label: "Close") { dismiss() }
+                    }
                 }
                 HStack(alignment: .bottom, spacing: 16) {
                     Poster(url: PosterSize.grid.url(result.posterUrl), title: result.title, cornerRadius: 14)
@@ -329,7 +340,7 @@ struct SearchResultDetail: View {
                             .tracking(-0.3)
                             .foregroundStyle(Palette.primaryText)
                             .lineLimit(3)
-                        Text(result.facts)
+                        Text([result.facts, Rating.label(info?.rating ?? result.rating)].compactMap(\.self).joined(separator: " · "))
                             .font(.system(size: 14))
                             .foregroundStyle(Palette.secondaryText)
                         Text(stateLine.text)
@@ -337,6 +348,12 @@ struct SearchResultDetail: View {
                             .foregroundStyle(stateLine.color)
                     }
                     .padding(.bottom, 4)
+                }
+                if let tagline = info?.tagline {
+                    Tagline(text: tagline)
+                }
+                if let notice {
+                    MessageTile(title: "Requested", message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
                 }
                 if let button = state.requestButton(for: result.kind) {
                     Button(button == .moreSeasons ? "Request more seasons" : "Request", action: request)
@@ -351,11 +368,18 @@ struct SearchResultDetail: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
+                if let info {
+                    TitleInfoSections(info: info)
+                }
             }
             .padding(Metrics.gutter)
         }
         .scrollIndicators(.hidden)
         .background(Palette.background.ignoresSafeArea())
+        .pushedInTitleSheet(closeSheet)
+        .task(id: result.id) {
+            info = try? await connection.titleInfo(result.kind, tmdbId: result.tmdbId)
+        }
     }
 }
 

@@ -128,7 +128,7 @@ struct LibraryView: View {
             .refreshable { await connection.loadLibrary() }
         }
         .sheet(item: $selected) { item in
-            TitleDetailView(item: item)
+            TitleSheet { TitleDetailView(item: item) }
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }

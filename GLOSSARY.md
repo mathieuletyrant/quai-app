@@ -307,8 +307,21 @@ downloading, wanted…), read in the app.
 card: where it stands; a movie's file (its quality, its video, the audio and subtitle languages read
 off it); a series' next episode and its seasons, each with what it has on disk, the episodes it
 misses and the languages every one of its episodes has. Subtitles beside a file (Bazarr's) aren't
-counted.
-_Avoid_: detail, info (in words people read)
+counted. Under it, the title's *Title info*.
+_Avoid_: detail (in words people read)
+
+**Title info** (`TitleInfo`, `GET /api/titles/:kind/:tmdbId`). What Seerr (TMDB) says of a title, in
+the library or not: its rating (TMDB's average out of 10), tagline, cast and crew, studios, the
+services it streams on by subscription in the iPhone's region (JustWatch's data, through TMDB), and
+TMDB's recommendations with where each stands in Seerr. Read from Seerr when the page opens, never
+kept. Shown on the *Title page* and on Seerr's page of a title the library hasn't.
+_Avoid_: metadata, details
+
+**Person page** (`Person`, `GET /api/people/:id`). Someone of a title's cast or crew, opened from
+their face: who they are, and their filmography, each title once with every part they had, those not
+out yet first, then the latest. Appearing as oneself (a talk show) isn't a part. A poster opens that
+title's *Title page* when the library has it, else Seerr's page, to request it.
+_Avoid_: actor page, cast page
 
 **Search now**. Radarr or Sonarr looking on the indexers, at once, for what a title or one season
 misses, and grabbing what it finds as it would on its own: a movie monitored, out and without its

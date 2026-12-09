@@ -722,6 +722,21 @@ final class Connection {
         try await reading { try await $0.listSeasons(path: .init(tmdbId: String(result.tmdbId))).ok.body.json }.seasons
     }
 
+    /// What Seerr says of a title (GLOSSARY: title info), with where it streams in the iPhone's region.
+    func titleInfo(_ kind: Components.Schemas.TitleKind, tmdbId: Int) async throws -> Components.Schemas.TitleInfo {
+        try await reading {
+            try await $0.getTitleInfo(
+                path: .init(kind: kind, tmdbId: String(tmdbId)),
+                query: .init(region: WhereToWatch.region)
+            ).ok.body.json
+        }
+    }
+
+    /// A person's page and filmography.
+    func person(_ id: Int) async throws -> Components.Schemas.Person {
+        try await reading { try await $0.getPerson(path: .init(id: String(id))).ok.body.json }
+    }
+
     /// Requests a movie, or these seasons of a series, as the Seerr user chosen in Settings.
     func request(_ result: Components.Schemas.SearchResult, seasons: [Int] = []) async throws -> Components.Schemas.RequestCreated {
         let body = Components.Schemas.CreateRequest(kind: result.kind, tmdbId: result.tmdbId, seasons: result.kind == .series ? seasons : nil)
