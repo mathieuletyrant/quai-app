@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.28.0](https://github.com/mathieuletyrant/quai-app/compare/v3.27.0...v3.28.0) (2026-12-09)
+
+
+### ✨ Features
+
+* For you from what the home watches, drawn anew each visit; a title's trailer; filmography latest first ([#307](https://github.com/mathieuletyrant/quai-app/issues/307)) ([8353fea](https://github.com/mathieuletyrant/quai-app/commit/8353fea756bd6697d8ab7cf91ce619d4e524df0a))
+
 ## [3.27.0](https://github.com/mathieuletyrant/quai-app/compare/v3.26.1...v3.27.0) (2026-12-09)
 
 
