@@ -303,6 +303,19 @@ _Avoid_: media, item (in words people read)
 **Library** (`Library`). The titles Radarr and Sonarr hold, with their status (available,
 downloading, wanted…), read in the app.
 
+**Title page**. What the app shows of one title of the *Library*, opened from its poster or its
+card: where it stands; a movie's file (its quality, its video, the audio and subtitle languages read
+off it); a series' next episode and its seasons, each with what it has on disk, the episodes it
+misses and the languages every one of its episodes has. Subtitles beside a file (Bazarr's) aren't
+counted.
+_Avoid_: detail, info (in words people read)
+
+**Search now**. Radarr or Sonarr looking on the indexers, at once, for what a title or one season
+misses, and grabbing what it finds as it would on its own: a movie monitored, out and without its
+file; a series' monitored aired episodes without theirs, by episode (a season or series search would
+look for upgrades too). Never for a file already on disk. Offered on the *Title page*; journaled.
+_Avoid_: re-download, refresh
+
 **Disk readings**. Each media disk's free space, read every hour and kept for good, so a cleanup
 can be told from a grab. Shown in the app's **Storage** screen, opened from the Home's storage tile.
 _Avoid_: disk history (history is the *arr's)
