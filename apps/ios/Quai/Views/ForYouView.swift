@@ -48,6 +48,11 @@ struct IdeaDraw: Equatable {
         return all.filter { drawn.contains($0.id) }
     }
 
+    /// The best `count` of the ideas drawn (the Home tile's), else of all of them before a draw.
+    func best(_ count: Int, of all: [Suggestion]) -> [Suggestion] {
+        Array((isEmpty ? all : ideas(all)).prefix(count))
+    }
+
     /// How likely the idea at `rank` (0: the best) is drawn, against the best: half as likely at
     /// 10, a quarter at 30.
     static func weight(rank: Int) -> Double { 10 / (10 + Double(rank)) }
@@ -116,8 +121,6 @@ extension Components.Schemas.Suggestions {
 struct ForYouView: View {
     @Environment(Connection.self) private var connection
     @State private var filter = ForYouFilter.all
-    /// Drawn anew each time the screen opens, is pulled, or the kind changes.
-    @State private var draw = IdeaDraw()
     @State private var requests = TitleRequests()
     @State private var hideFailure: String?
 
@@ -125,6 +128,12 @@ struct ForYouView: View {
     private var ideas: [Suggestion] { list?.items ?? [] }
     /// The kind chosen: the ideas Other ideas goes through.
     private var chosen: [Suggestion] { filter.apply(ideas) }
+    /// The Home tile's draw, so its ideas are here; drawn anew on a pull, Other ideas or another kind.
+    private var draw: IdeaDraw {
+        get { connection.ideaDraw }
+        nonmutating set { connection.ideaDraw = newValue }
+    }
+
     private var shown: [Suggestion] { draw.isEmpty ? Array(chosen.prefix(IdeaDraw.size)) : draw.ideas(chosen) }
 
     /// The header's id: Other ideas scrolls back to it.
@@ -138,7 +147,7 @@ struct ForYouView: View {
             await connection.loadSuggestions(now: true)
             draw = IdeaDraw().next(chosen)
         }
-        // Once the ideas are read; and when every idea drawn is gone (hidden, or worked out again).
+        // None drawn yet (not opened from the Home), or every one drawn is gone (hidden, worked out again).
         .onChange(of: chosen.map(\.id), initial: true) {
             if draw.ideas(chosen).isEmpty { draw = IdeaDraw().next(chosen) }
         }

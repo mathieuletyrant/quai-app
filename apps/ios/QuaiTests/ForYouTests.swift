@@ -105,6 +105,19 @@ struct ForYouTests {
         #expect(IdeaDraw.weight(rank: 10) == 0.5)
     }
 
+    @Test func theTilesIdeasAreTheBestOfTheDrawForYouLists() throws {
+        let ideas = try (1...100).map { try idea("movie", $0, because: ["Runner"]) }
+        var random = Seeded(9)
+        let draw = IdeaDraw().next(ideas, using: &random)
+        let tile = draw.best(4, of: ideas)
+        // On the screen the tile opens, first: never an idea it doesn't list.
+        #expect(tile.map(\.id) == Array(draw.ideas(ideas).prefix(4)).map(\.id))
+        #expect(Set(tile.map(\.id)).isSubset(of: draw.ids))
+        // Before a draw, the best of all.
+        #expect(IdeaDraw().best(4, of: ideas).map(\.title.tmdbId) == [1, 2, 3, 4])
+        #expect(draw.best(4, of: []).isEmpty)
+    }
+
     @Test func anIdeaHiddenLeavesTheDraw() throws {
         let ideas = try (1...3).map { try idea("movie", $0, because: ["Runner"]) }
         var random = Seeded(2)

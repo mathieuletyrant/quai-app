@@ -41,6 +41,9 @@ final class Connection {
     /// For you: ideas of titles to add, from the library, once loaded.
     private(set) var suggestions: Components.Schemas.Suggestions?
     private(set) var suggestionsError: String?
+    /// The ideas drawn last: the Home's tile shows the best of them, and For you all of them, so an
+    /// idea on the tile is on the screen it opens.
+    var ideaDraw = IdeaDraw()
     /// What's coming and going, once loaded.
     private(set) var upcoming: Components.Schemas.Upcoming?
     private(set) var upcomingError: String?
@@ -207,6 +210,7 @@ final class Connection {
         requestsError = nil
         suggestions = nil
         suggestionsError = nil
+        ideaDraw = IdeaDraw()
         upcoming = nil
         upcomingError = nil
         storage = nil

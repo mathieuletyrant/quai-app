@@ -332,7 +332,7 @@ the best rated. Only titles free to request: none the library has, Seerr was ask
 played on Jellyfin. Worked out by Quai Home every hour and right after a title is added, the 100 best
 kept; the iPhone draws 20 of them each time the screen opens, is pulled or changes kind, the best more
 likely, and *Other ideas* draws 20 not shown yet (when fewer are left, those and others). The Home
-tile draws its own each time. *Already seen* and *Not interested* hide an idea for good, for the whole
+tile draws them each time the Home shows and shows the best of the 20, the screen it opens lists them. *Already seen* and *Not interested* hide an idea for good, for the whole
 home. A Home tile and its screen.
 _Avoid_: recommendations (TMDB's, for one title: its *Title info*'s), suggestions (in words people read),
 discover

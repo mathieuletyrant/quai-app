@@ -42,25 +42,25 @@ enum Because {
     }
 }
 
-/// The Home's For you tile: large, four ideas' posters and the titles they come from; small, one
-/// idea. Drawn anew each time the Home shows (`IdeaDraw`). Hidden while Quai Home has no idea.
+/// The Home's For you tile: large, four ideas' posters; small, one idea and the titles it comes
+/// from. The best of the 20 drawn anew each time the Home shows (`IdeaDraw`), the ones For you then
+/// lists. Hidden while Quai Home has no idea.
 struct ForYouTile: View {
+    @Environment(Connection.self) private var connection
     let ideas: [Suggestion]
     var small = false
-    @State private var draw = IdeaDraw()
 
     static let symbol = "sparkle"
 
-    private var count: Int { small ? 1 : 4 }
-    private var shown: [Suggestion] { draw.isEmpty ? Array(ideas.prefix(count)) : draw.ideas(ideas) }
+    private var shown: [Suggestion] { connection.ideaDraw.best(small ? 1 : 4, of: ideas) }
 
     var body: some View {
         Group {
             if small { smallBody } else { largeBody }
         }
-        .onAppear { draw = IdeaDraw().next(ideas, count: count) }
+        .onAppear { connection.ideaDraw = IdeaDraw().next(ideas) }
         .onChange(of: ideas.map(\.id)) {
-            if draw.ideas(ideas).isEmpty { draw = IdeaDraw().next(ideas, count: count) }
+            if connection.ideaDraw.ideas(ideas).isEmpty { connection.ideaDraw = IdeaDraw().next(ideas) }
         }
     }
 
