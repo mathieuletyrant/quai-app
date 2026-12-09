@@ -444,7 +444,7 @@ struct AppScreenshots {
         try await Self.settle(10)
         Self.screenshot(window, "07-search")
 
-        // A series' Request: its seasons, the first one checked.
+        // A series' Add: its seasons, the first one checked; or its next seasons, or later.
         let station = SearchResult(
             kind: .series,
             tmdbId: 90_228,
@@ -456,7 +456,7 @@ struct AppScreenshots {
         )
         let seasons = try Self.show(
             SearchView(link: .constant(nil), query: "sintel").sheet(isPresented: .constant(true)) {
-                SeasonPicker(result: station) { _ in }
+                SeasonPicker(result: station, adding: true) { _ in }
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
@@ -467,7 +467,7 @@ struct AppScreenshots {
         try await Self.settle(5)
         Self.screenshot(seasons, "07-search-seasons")
 
-        // A result tapped that isn't in the library yet: Seerr's details and the Request button.
+        // A result tapped that isn't in the library yet: Seerr's details and the Add button.
         let preview = try Self.show(
             SearchResultDetail(result: station, state: .requestable) {}.tint(.quaiAccent).preferredColorScheme(.dark),
             connection

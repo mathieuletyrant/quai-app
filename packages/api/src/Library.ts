@@ -163,19 +163,25 @@ export class LibraryFailed extends Schema.TaggedError<LibraryFailed>()("LibraryF
 }, { httpApiStatus: 502 }) {}
 
 /**
- * How a title is added without downloading anything now:
- * - `later`: not monitored, nothing downloads until Monitor on its page; its *Not monitored* fix
- *   is let go at once;
- * - `nextSeasons` (a series): monitored, only the seasons yet to air, and every season that comes.
+ * How a title is added to Radarr or Sonarr:
+ * - `now`: monitored and searched for at once (a series: the seasons chosen);
+ * - `later`: not monitored, nothing downloads until Monitor on its page; its *Not monitored* fix is
+ *   let go at once;
+ * - `nextSeasons` (a series): monitored, only the episodes yet to air, and every season that comes.
  */
-export const AddMode = Schema.Literals(["later", "nextSeasons"]).annotate({ identifier: "AddMode" })
+export const AddMode = Schema.Literals(["now", "later", "nextSeasons"]).annotate({ identifier: "AddMode" })
 export type AddMode = typeof AddMode.Type
 
-/** A title found in Seerr, added straight to Radarr or Sonarr with Seerr's default profile and folder. */
+/**
+ * A title found in Seerr, added straight to Radarr or Sonarr with Seerr's default profile and
+ * folder. A series added now names its seasons (at least one); one Sonarr already has gets them
+ * monitored and searched for.
+ */
 export const AddTitle = Schema.Struct({
   kind: TitleKind,
   tmdbId: Schema.Int.check(Schema.isGreaterThan(0)),
-  mode: AddMode
+  mode: AddMode,
+  seasons: Schema.optionalKey(Schema.Array(Schema.Int.check(Schema.isGreaterThan(0))))
 }).annotate({ identifier: "AddTitle" })
 export type AddTitle = typeof AddTitle.Type
 
@@ -207,8 +213,8 @@ export class LibraryGroup extends HttpApiGroup.make("library")
     })
       .annotate(OpenApi.Identifier, "searchTitle")
       .middleware(DeviceAuth),
-    // Adds a title to Radarr or Sonarr without downloading anything now. Not found: no Seerr, or
-    // no Radarr or Sonarr for its kind.
+    // Adds a title to Radarr or Sonarr: now, for later, or a series for its next seasons. Not found:
+    // no Seerr, or no Radarr or Sonarr for its kind.
     HttpApiEndpoint.post("add", "/library", {
       payload: AddTitle,
       success: TitleAdded,

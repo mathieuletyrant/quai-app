@@ -30,11 +30,12 @@ import { readMediaDisks } from "../storage/MediaDisks.ts"
 import {
   Added,
   addedText,
+  type AddPlan,
+  addPlan,
   looked,
   Lookup,
-  movieBody,
+  misasked,
   movieLookupPath,
-  seriesBody,
   SeriesLookup,
   seriesLookupPath
 } from "./AddTitle.ts"
@@ -269,50 +270,61 @@ export class Library extends Context.Service<Library, {
           return yield* fromLookup(Option.map(series, (found) => found[0] ?? "unknown"), "Sonarr")
         })
 
+      /** The title's library id. */
+      const libraryIdOf = (request: AddTitle, id: number) =>
+        request.kind === "movie" ? LibraryId.movie(id) : LibraryId.series(id)
+
+      /** Runs what adding the title takes, in the journal; Radarr's or Sonarr's id of it. */
+      const run = (
+        plan: AddPlan,
+        source: "radarr" | "sonarr",
+        entry: { readonly title: string; readonly text: string }
+      ) =>
+        Effect.gen(function*() {
+          const logged = <A, E>(effect: Effect.Effect<A, E>) =>
+            journal.outcome({ level: "info", source, kind: "library.add", ...entry }, effect)
+          switch (plan._tag) {
+            case "Refused":
+              return yield* failed(plan.message)
+            case "Change":
+              yield* logged(Effect.forEach(plan.calls, (call) => reads.write(call, failed), { discard: true }))
+              return plan.id
+            case "Post": {
+              const added = readJson(Added, yield* logged(reads.write(plan.call, failed)))
+              if (Option.isNone(added)) {
+                return yield* failed(`${serviceName[source]} answered something Quai can't read`)
+              }
+              return added.value.id
+            }
+          }
+        })
+
       const add = (device: { readonly name: string }, request: AddTitle) =>
         Effect.gen(function*() {
           const service = request.kind === "movie" ? "radarr" as const : "sonarr" as const
           const reached = yield* reads.services
           if (!reached.includes("seerr") || !reached.includes(service)) return yield* new HttpApiError.NotFound()
-          if (request.kind === "movie" && request.mode === "nextSeasons") {
-            return yield* failed("A movie has no seasons")
-          }
+          const wrong = misasked(request)
+          if (wrong !== undefined) return yield* failed(wrong)
           const defaults = yield* fromSeerr(
             yield* seerr.arrDefaults(service),
             "none",
             () => failed(`Seerr has no ${serviceName[service]} server to add it to`)
           )
           const found = yield* lookup(request)
-          const { id: already, title = `TMDB ${request.tmdbId}` } = looked(found)
-          if (already !== undefined) return yield* failed(`${serviceName[service]} already has it`)
-          const body = request.kind === "movie"
-            ? movieBody(found, defaults)
-            : seriesBody(found, defaults, request.mode)
-          const answer = yield* journal.outcome(
-            {
-              level: "info",
-              source: service,
-              kind: "library.add",
-              title,
-              text: addedText(request.mode, title, device.name)
-            },
-            reads.write({
-              service,
-              method: "POST",
-              path: `/api/v3/${request.kind === "movie" ? "movie" : "series"}`,
-              body
-            }, failed)
-          )
-          const added = readJson(Added, answer)
-          if (Option.isNone(added)) return yield* failed(`${serviceName[service]} answered something Quai can't read`)
-          const id = added.value.id
+          const { id: held, title = `TMDB ${request.tmdbId}` } = looked(found)
+          const plan = addPlan(found, defaults, request)
+          const id = yield* run(plan, service, {
+            title,
+            text: addedText(request, title, device.name, held !== undefined)
+          })
           if (request.mode === "later") {
             // Not monitored on purpose: its fix is let go before the To fix list ever shows it.
             yield* fixes.letGoAhead(
               request.kind === "movie" ? FixId.notMonitoredMovie(id) : FixId.notMonitoredSeries(id)
             )
           }
-          return { id: request.kind === "movie" ? LibraryId.movie(id) : LibraryId.series(id) }
+          return { id: libraryIdOf(request, id) }
         })
 
       const monitor = (libraryId: LibraryId.LibraryId) =>

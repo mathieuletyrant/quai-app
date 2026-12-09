@@ -35,10 +35,18 @@ extension LibraryItem {
     }
 }
 
-/// The button a search result offers: request the title, or more seasons of a series.
+/// The button a search result offers: add (or request) the title, or more seasons of a series.
 enum RequestButton {
     case request
     case moreSeasons
+
+    /// "Add", "Request more seasons": an iPhone that requests through Seerr requests.
+    func label(requests: Bool, short: Bool = false) -> String {
+        switch self {
+        case .request: requests ? "Request" : "Add"
+        case .moreSeasons: short ? "More" : (requests ? "Request more seasons" : "Add more seasons")
+        }
+    }
 }
 
 extension TitleState {
@@ -54,7 +62,7 @@ extension TitleState {
     }
 }
 
-/// The Search tab: a title typed or dictated, Seerr's results, and the one to request. Opened by
+/// The Search tab: a title typed or dictated, Seerr's results, and the one to add or request. Opened by
 /// the Lock Screen widget (keyboard up) and the control (already listening).
 struct SearchView: View {
     @Environment(Connection.self) private var connection
@@ -65,7 +73,8 @@ struct SearchView: View {
     /// What a request just changed, until the next search reads it from Seerr.
     @State private var states: [String: TitleState] = [:]
     @State private var working: String?
-    @State private var choosingSeasons: SearchResult?
+    /// The result to add or request: the add flow takes it.
+    @State private var adding: SearchResult?
     /// A result tapped that Radarr or Sonarr has: its library page.
     @State private var opened: LibraryItem?
     /// A result tapped that isn't in the library yet: what Seerr says of it.
@@ -73,7 +82,7 @@ struct SearchView: View {
     /// Requested from that preview: asked once its sheet is gone, so the season picker can open.
     @State private var requestAfterPreview: SearchResult?
     @State private var notice: String?
-    @State private var failure: String?
+    @State private var noticeTitle = "Added"
     @State private var dictation = Dictation()
     @FocusState private var fieldFocused: Bool
 
@@ -149,21 +158,16 @@ struct SearchView: View {
                 }
             }
         })
-        .sheet(item: $choosingSeasons) { series in
-            SeasonPicker(result: series) { seasons in send(series, seasons: seasons) }
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-        }
-        .alert("Couldn't request it", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
+        .addFlow($adding, working: $working) { outcome in
+            states[outcome.result.id] = outcome.state
+            noticeTitle = outcome.title
+            notice = outcome.notice
         }
     }
 
     @ViewBuilder private var content: some View {
         if let notice {
-            MessageTile(title: "Requested", message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
+            MessageTile(title: noticeTitle, message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
         }
         if case .denied = dictation.state {
             MessageTile(
@@ -193,7 +197,7 @@ struct SearchView: View {
                     MessageTile(title: "Nothing found", message: "Seerr finds nothing for “\(trimmed)”.", systemImage: "magnifyingglass")
                 }
                 ForEach(results.items) { result in
-                    SearchResultRow(result: result, state: states[result.id] ?? result.state, busy: working == result.id) {
+                    SearchResultRow(result: result, state: states[result.id] ?? result.state, busy: working == result.id, requests: connection.requestsThroughSeerr) {
                         request(result)
                     }
                     .contentShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
@@ -252,31 +256,10 @@ struct SearchView: View {
         }
     }
 
-    /// A movie is requested at once; a series asks which seasons first.
+    /// The add flow asks the rest: a movie now or later, a series which seasons.
     private func request(_ result: SearchResult) {
-        if result.kind == .series {
-            choosingSeasons = result
-        } else {
-            send(result, seasons: [])
-        }
-    }
-
-    private func send(_ result: SearchResult, seasons: [Int]) {
-        working = result.id
         notice = nil
-        Task {
-            do {
-                let created = try await connection.request(result, seasons: seasons)
-                states[result.id] = .requested
-                notice = created.status == .approved
-                    ? "\(result.title) is on its way."
-                    : "\(result.title) waits for approval in Seerr."
-                await connection.loadLibrary()
-            } catch {
-                failure = error.message(replacing: failure)
-            }
-            working = nil
-        }
+        adding = result
     }
 }
 
@@ -299,15 +282,16 @@ private struct SearchHint: View {
     }
 }
 
-/// A title Seerr knows that isn't in the library: its poster, story, the Request button, and its
+/// A title Seerr knows that isn't in the library: its poster, story, the Add (or Request) button, and its
 /// title info (Cast & Crew, Where to watch, Recommendations, Studios).
 struct SearchResultDetail: View {
     @Environment(Connection.self) private var connection
     @Environment(\.dismiss) private var dismiss
     let result: SearchResult
     let state: TitleState
-    /// What a request from this page just did.
+    /// What adding or requesting from this page just did.
     var notice: String?
+    var noticeTitle = "Added"
     /// Set on a page pushed in a title's sheet: closes the sheet.
     var closeSheet: (() -> Void)?
     let request: () -> Void
@@ -353,10 +337,10 @@ struct SearchResultDetail: View {
                     Tagline(text: tagline)
                 }
                 if let notice {
-                    MessageTile(title: "Requested", message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
+                    MessageTile(title: noticeTitle, message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
                 }
                 if let button = state.requestButton(for: result.kind) {
-                    Button(button == .moreSeasons ? "Request more seasons" : "Request", action: request)
+                    Button(button.label(requests: connection.requestsThroughSeerr), action: request)
                         .buttonStyle(PillButtonStyle())
                 }
                 if let overview = result.overview {
@@ -409,11 +393,13 @@ private struct ListeningCard: View {
     }
 }
 
-/// One title Seerr found: its poster, what it is, and where it stands or the Request button.
+/// One title Seerr found: its poster, what it is, and where it stands or the Add (or Request) button.
 private struct SearchResultRow: View {
     let result: SearchResult
     let state: TitleState
     let busy: Bool
+    /// This iPhone requests through Seerr: Request, else Add.
+    let requests: Bool
     let request: () -> Void
 
     var body: some View {
@@ -451,10 +437,11 @@ private struct SearchResultRow: View {
         } else {
             switch state.requestButton(for: result.kind) {
             case .request:
-                Button("Request", action: request).buttonStyle(FixButtonStyle())
+                Button(RequestButton.request.label(requests: requests), action: request).buttonStyle(FixButtonStyle())
             case .moreSeasons:
-                Button("More", action: request).buttonStyle(FixButtonStyle(prominent: false))
-                    .accessibilityLabel("Request more seasons")
+                Button(RequestButton.moreSeasons.label(requests: requests, short: true), action: request)
+                    .buttonStyle(FixButtonStyle(prominent: false))
+                    .accessibilityLabel(RequestButton.moreSeasons.label(requests: requests))
             case nil:
                 if state == .available {
                     Badge(text: "In library", fill: Palette.ok.opacity(0.18), color: Palette.ok)
@@ -475,121 +462,6 @@ extension SeasonChoice {
         case .partial: "Partly in library"
         case .requested: "Requested"
         case .requestable: episodes.map { $0 == 1 ? "1 episode" : "\($0) episodes" } ?? ""
-        }
-    }
-}
-
-/// A series' seasons to request: the first one free to request is checked, "All" takes them all.
-struct SeasonPicker: View {
-    @Environment(Connection.self) private var connection
-    @Environment(\.dismiss) private var dismiss
-    let result: SearchResult
-    let request: ([Int]) -> Void
-    @State private var seasons: [SeasonChoice]?
-    @State private var chosen: Set<Int> = []
-    @State private var error: String?
-
-    init(result: SearchResult, seasons: [SeasonChoice]? = nil, request: @escaping ([Int]) -> Void) {
-        self.result = result
-        self.request = request
-        _seasons = State(initialValue: seasons)
-        _chosen = State(initialValue: Self.firstChoice(seasons ?? []))
-    }
-
-    private var requestable: [Int] { (seasons ?? []).filter { $0.state == .requestable }.map(\.number) }
-
-    private static func firstChoice(_ seasons: [SeasonChoice]) -> Set<Int> {
-        seasons.first { $0.state == .requestable }.map { [$0.number] } ?? []
-    }
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    if let error {
-                        MessageTile(title: "Can't read the seasons", message: error, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
-                    }
-                    if let seasons {
-                        if requestable.isEmpty {
-                            MessageTile(title: "Nothing left to request", message: "Every season is in or asked for.", systemImage: "checkmark.seal.fill", color: Palette.ok)
-                        }
-                        GroupedSection {
-                            ForEach(seasons, id: \.number) { season in
-                                SeasonRow(season: season, isOn: Binding(
-                                    get: { chosen.contains(season.number) },
-                                    set: { on in if on { chosen.insert(season.number) } else { chosen.remove(season.number) } }
-                                ))
-                            }
-                        }
-                    } else if error == nil {
-                        ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
-                    }
-                }
-                .padding(.horizontal, Metrics.gutter)
-                .padding(.vertical, 8)
-            }
-            .background(Palette.background.ignoresSafeArea())
-            .navigationTitle(result.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Button(chosen.count == requestable.count && !requestable.isEmpty ? "Only one" : "All") {
-                        if chosen.count == requestable.count {
-                            chosen = Self.firstChoice(seasons ?? [])
-                        } else {
-                            chosen = Set(requestable)
-                        }
-                    }
-                    .disabled(requestable.count < 2)
-                }
-            }
-            .safeAreaInset(edge: .bottom) {
-                Button(chosen.count == 1 ? "Request 1 season" : "Request \(chosen.count) seasons") {
-                    request(chosen.sorted())
-                    dismiss()
-                }
-                .buttonStyle(PillButtonStyle())
-                .disabled(chosen.isEmpty)
-                .opacity(chosen.isEmpty ? 0.5 : 1)
-                .padding(.horizontal, Metrics.gutter)
-                .padding(.bottom, 8)
-            }
-        }
-        .task {
-            guard seasons == nil else { return }
-            do {
-                let read = try await connection.seasons(of: result)
-                seasons = read
-                chosen = Self.firstChoice(read)
-            } catch {
-                self.error = error.message(replacing: self.error)
-            }
-        }
-    }
-}
-
-private struct SeasonRow: View {
-    let season: SeasonChoice
-    @Binding var isOn: Bool
-
-    var body: some View {
-        if season.state == .requestable {
-            Toggle(isOn: $isOn) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(season.label).font(QuaiFont.body).foregroundStyle(Palette.primaryText)
-                    if !season.stateLabel.isEmpty {
-                        Text(season.stateLabel).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
-                    }
-                }
-            }
-            .tint(.quaiAccent)
-            .padding(.horizontal, 14)
-            .frame(minHeight: 56)
-        } else {
-            ListRow(title: season.label, value: season.stateLabel)
         }
     }
 }

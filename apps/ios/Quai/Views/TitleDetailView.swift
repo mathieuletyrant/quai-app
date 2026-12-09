@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// A title of the library, opened from its poster: where it stands, its size, its story; a movie's
-/// file, a series' seasons with what each misses; Search now for what Radarr or Sonarr wants, and
-/// for a series, its other seasons to request through Seerr. Then its title info from Seerr: Cast &
+/// file, a series' seasons with what each misses; Search now for what Radarr or Sonarr wants,
+/// Monitor for a title it doesn't monitor, and for a series, its other seasons to add (or request
+/// through Seerr) or its next seasons to follow. Then its title info from Seerr: Cast &
 /// Crew, Where to watch, Recommendations, Studios; a face or a poster opens its page in place.
 struct TitleDetailView: View {
     let item: LibraryItem
@@ -11,11 +12,14 @@ struct TitleDetailView: View {
     @Environment(Connection.self) private var connection
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    @State private var choosingSeasons: SearchResult?
-    @State private var requesting = false
+    @State private var adding: SearchResult?
+    /// The series' id while the add flow works on it.
+    @State private var working: String?
+    @State private var monitoring = false
     @State private var notice: String?
+    @State private var noticeTitle = "Added"
     @State private var failure: String?
-    @State private var failureTitle = "Couldn't request it"
+    @State private var failureTitle = "Couldn't monitor it"
     /// Read when the page opens: nil until then, or when it couldn't be.
     @State private var detail: TitleDetail?
     @State private var detailError: String?
@@ -95,18 +99,21 @@ struct TitleDetailView: View {
                     Tagline(text: tagline)
                 }
                 if let notice {
-                    MessageTile(title: "Requested", message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
+                    MessageTile(title: noticeTitle, message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
                 }
                 if detail?.searchable == true {
                     searchNowButton
                 }
+                if item.status == .notMonitored {
+                    monitorButton
+                }
                 if let series = requestable {
-                    if requesting {
+                    if working == series.id {
                         ProgressView().frame(maxWidth: .infinity)
                     } else {
-                        // Second to Search now when both show: one main action per page.
-                        Button("Request more seasons") { choosingSeasons = series }
-                            .buttonStyle(PillButtonStyle(prominent: detail?.searchable != true))
+                        // Second to Search now or Monitor when they show: one main action per page.
+                        Button(RequestButton.moreSeasons.label(requests: connection.requestsThroughSeerr)) { adding = series }
+                            .buttonStyle(PillButtonStyle(prominent: detail?.searchable != true && item.status != .notMonitored))
                             .accessibilityIdentifier("request-more-seasons")
                     }
                 }
@@ -163,10 +170,9 @@ struct TitleDetailView: View {
         }
         .scrollIndicators(.hidden)
         .background(Palette.background.ignoresSafeArea())
-        .sheet(item: $choosingSeasons) { series in
-            SeasonPicker(result: series) { seasons in send(series, seasons: seasons) }
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
+        .addFlow($adding, working: $working) { outcome in
+            noticeTitle = outcome.title
+            notice = outcome.notice
         }
         .pushedInTitleSheet(closeSheet)
         .task(id: item.id) { await loadDetail() }
@@ -178,21 +184,31 @@ struct TitleDetailView: View {
         }
     }
 
-    private func send(_ series: SearchResult, seasons: [Int]) {
-        requesting = true
+    /// Monitor (GLOSSARY): a title Radarr or Sonarr doesn't monitor (one added for later), monitored
+    /// and searched for: a series, every season with aired episodes missing.
+    @ViewBuilder private var monitorButton: some View {
+        if monitoring {
+            ProgressView().frame(maxWidth: .infinity)
+        } else {
+            Button("Monitor") { monitor() }
+                .buttonStyle(PillButtonStyle(prominent: detail?.searchable != true))
+                .accessibilityIdentifier("monitor")
+        }
+    }
+
+    private func monitor() {
+        monitoring = true
         notice = nil
         Task {
             do {
-                let created = try await connection.request(series, seasons: seasons)
-                notice = created.status == .approved
-                    ? "\(seasons.count == 1 ? "Season \(seasons[0])" : "\(seasons.count) seasons") on the way."
-                    : "Waits for approval in Seerr."
-                await connection.loadLibrary()
+                try await connection.monitor(item)
+                noticeTitle = "Monitored"
+                notice = "\(item.serviceName) is looking for it, and grabs what it finds as it would on its own."
             } catch {
-                failureTitle = "Couldn't request it"
+                failureTitle = "Couldn't monitor it"
                 failure = error.message(replacing: failure)
             }
-            requesting = false
+            monitoring = false
         }
     }
 

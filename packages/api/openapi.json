@@ -7809,6 +7809,14 @@
           },
           "mode": {
             "$ref": "#/components/schemas/AddMode"
+          },
+          "seasons": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "maximum": 9007199254740991,
+              "exclusiveMinimum": 0
+            }
           }
         },
         "required": [
@@ -7821,6 +7829,7 @@
       "AddMode": {
         "type": "string",
         "enum": [
+          "now",
           "later",
           "nextSeasons"
         ]

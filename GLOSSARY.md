@@ -209,8 +209,8 @@ the iPhone alone: its home never sees it, so it isn't one of its iPhone preferen
 Live Activity follow the iPhone whatever the app is set to.
 _Avoid_: theme, mode, design
 
-**Requester** (`seerrUserId`). The Seerr user an iPhone requests titles as; Seerr's admin (the
-owner of Quai Home's key) when it chose none.
+**Requester** (`seerrUserId`). The Seerr user an iPhone requests titles as, through Seerr; one that
+chose none (*Nobody*) *adds* them straight to Radarr and Sonarr instead.
 
 ## Flows and Live Activities
 
@@ -364,6 +364,20 @@ and, under a title's size, the shortest of its torrents': the one a tracker may 
 (often a cross-seed added since), not the original's.
 _Avoid_: seeding time, age, uptime
 
+**Add** (`AddTitle`, `POST /api/library`). A title found in Seerr put straight into Radarr or
+Sonarr, with Seerr's default profile, folder and tags, by an iPhone with no *Requester*: *now*
+(monitored and searched for; a series, the seasons chosen, its new seasons too when every season
+is), *later* (not monitored, its *Not monitored* fix let go at once: nothing downloads until
+*Monitor* on its *Title page*) or a series' *next seasons* (monitored, only the episodes yet to air,
+and every season that comes; what aired stays as it is). A title Radarr or Sonarr already has gets
+its seasons chosen, or its next seasons, monitored instead. Seerr's requests can't do the last two,
+nor name a season TMDB doesn't list yet.
+_Avoid_: import, track, watchlist
+
+**Next seasons** (`nextSeasons`). The *Add* that follows a series from now on: what aired stays as
+it is (seen elsewhere, say), and each new season downloads as it airs.
+_Avoid_: future seasons, new seasons
+
 **Request** (`MediaRequest`). A Seerr request for a title. The Requests flow and screen follow the
 ones *pending*: waiting for an approval. One Seerr approved on its own never waits and isn't shown.
 The screen's are a worked-out list, every 2 minutes.
@@ -495,7 +509,8 @@ stop downloading from it. Quai remembers it disabled it.
 time from the Trackers screen.
 
 **Monitor** (`monitor`). Monitoring a not monitored movie, or the seasons chosen of a series, and
-searching for them.
+searching for them. From the To fix list, or from a not monitored title's *Title page* (one added
+for *later*): there, every season with aired episodes missing.
 
 **Delete** (`delete`). Deleting a not monitored title from Radarr or Sonarr. Its files, if any,
 stay on disk.

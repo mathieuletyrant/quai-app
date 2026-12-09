@@ -132,44 +132,27 @@ private struct PushedInTitleSheet: ViewModifier {
 }
 
 /// A title Seerr knows that isn't in the library, opened from a face's filmography or a
-/// recommendation: its page, and its own Request (a series asks which seasons first).
+/// recommendation: its page, and its own Add or Request (the add flow asks the rest).
 private struct SeerrTitlePage: View {
-    @Environment(Connection.self) private var connection
     let result: SearchResult
     let close: () -> Void
     @State private var state: TitleState?
-    @State private var choosingSeasons: SearchResult?
-    @State private var notice: String?
-    @State private var failure: String?
+    @State private var adding: SearchResult?
+    @State private var outcome: AddOutcome?
 
     var body: some View {
-        SearchResultDetail(result: result, state: state ?? result.state, notice: notice, closeSheet: close) {
-            if result.kind == .series { choosingSeasons = result } else { send(seasons: []) }
+        SearchResultDetail(
+            result: result,
+            state: state ?? result.state,
+            notice: outcome?.notice,
+            noticeTitle: outcome?.title ?? "Added",
+            closeSheet: close
+        ) {
+            adding = result
         }
-        .sheet(item: $choosingSeasons) { series in
-            SeasonPicker(result: series) { seasons in send(seasons: seasons) }
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-        }
-        .alert("Couldn't request it", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
-    }
-
-    private func send(seasons: [Int]) {
-        Task {
-            do {
-                let created = try await connection.request(result, seasons: seasons)
-                state = .requested
-                notice = created.status == .approved
-                    ? "\(result.title) is on its way."
-                    : "\(result.title) waits for approval in Seerr."
-                await connection.loadLibrary()
-            } catch {
-                failure = error.message(replacing: failure)
-            }
+        .addFlow($adding) { done in
+            state = done.state
+            outcome = done
         }
     }
 }
