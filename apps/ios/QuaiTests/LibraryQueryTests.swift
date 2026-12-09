@@ -20,6 +20,10 @@ struct LibraryQueryTests {
         """#)
     }
 
+    @Test func aToZUntilTheIPhoneChoosesSoTheIndexShows() {
+        #expect(LibrarySort.standard == .title)
+    }
+
     @Test func sortsNewestByTitleByYearOrBySize() throws {
         let titles = try library()
         #expect(LibrarySort.recent.sorted(titles).map(\.id) == ["movie:3", "series:2", "movie:1", "movie:4"])

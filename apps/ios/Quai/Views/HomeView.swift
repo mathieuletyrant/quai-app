@@ -55,7 +55,7 @@ struct HomeView: View {
     @Environment(Connection.self) private var connection
     @Binding var tab: AppTab
     @Binding var libraryFilter: LibraryFilter
-    @AppStorage(LibrarySort.storageKey) private var librarySort = LibrarySort.recent
+    @AppStorage(LibrarySort.storageKey) private var librarySort = LibrarySort.standard
     @State private var taps = NotificationTaps.shared
     /// The Home is being arranged: its tiles wobble, move, resize and hide (GLOSSARY: Home tiles).
     @State private var editing: Bool
