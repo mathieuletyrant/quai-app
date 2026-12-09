@@ -62,18 +62,8 @@ struct SearchView: View {
     @State private var query: String
     @State private var results: Components.Schemas.SearchResults?
     @State private var error: String?
-    /// What a request just changed, until the next search reads it from Seerr.
-    @State private var states: [String: TitleState] = [:]
-    @State private var working: String?
-    @State private var choosingSeasons: SearchResult?
-    /// A result tapped that Radarr or Sonarr has: its library page.
-    @State private var opened: LibraryItem?
-    /// A result tapped that isn't in the library yet: what Seerr says of it.
-    @State private var previewing: SearchResult?
-    /// Requested from that preview: asked once its sheet is gone, so the season picker can open.
-    @State private var requestAfterPreview: SearchResult?
-    @State private var notice: String?
-    @State private var failure: String?
+    /// What a request just changed, until the next search reads it from Seerr; the pages a result opens.
+    @State private var requests = TitleRequests()
     @State private var dictation = Dictation()
     @FocusState private var fieldFocused: Bool
 
@@ -134,35 +124,11 @@ struct SearchView: View {
             // To open a result that's already there on its library page.
             if connection.library == nil { await connection.loadLibrary() }
         }
-        .sheet(item: $opened) { item in
-            TitleSheet { TitleDetailView(item: item) }
-        }
-        .sheet(item: $previewing, onDismiss: {
-            guard let result = requestAfterPreview else { return }
-            requestAfterPreview = nil
-            request(result)
-        }, content: { result in
-            TitleSheet {
-                SearchResultDetail(result: result, state: states[result.id] ?? result.state) {
-                    requestAfterPreview = result
-                    previewing = nil
-                }
-            }
-        })
-        .sheet(item: $choosingSeasons) { series in
-            SeasonPicker(result: series) { seasons in send(series, seasons: seasons) }
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-        }
-        .alert("Couldn't request it", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .titleRequests(requests)
     }
 
     @ViewBuilder private var content: some View {
-        if let notice {
+        if let notice = requests.notice {
             MessageTile(title: "Requested", message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
         }
         if case .denied = dictation.state {
@@ -193,11 +159,11 @@ struct SearchView: View {
                     MessageTile(title: "Nothing found", message: "Seerr finds nothing for “\(trimmed)”.", systemImage: "magnifyingglass")
                 }
                 ForEach(results.items) { result in
-                    SearchResultRow(result: result, state: states[result.id] ?? result.state, busy: working == result.id) {
-                        request(result)
+                    SearchResultRow(result: result, state: requests.state(of: result), busy: requests.isWorking(on: result)) {
+                        requests.request(result, in: connection)
                     }
                     .contentShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
-                    .onTapGesture { open(result) }
+                    .onTapGesture { requests.open(result, in: connection) }
                     .accessibilityAddTraits(.isButton)
                 }
             }
@@ -209,7 +175,7 @@ struct SearchView: View {
 
     private func listen() {
         fieldFocused = false
-        notice = nil
+        requests.notice = nil
         Task { await dictation.start() }
     }
 
@@ -227,55 +193,11 @@ struct SearchView: View {
             let found = try await connection.search(text)
             guard !Task.isCancelled else { return }
             results = found
-            states = [:]
+            requests.states = [:]
             error = nil
         } catch {
             guard !Task.isCancelled else { return }
             self.error = error.message(replacing: self.error)
-        }
-    }
-
-    /// Its library page when Radarr or Sonarr has it, Seerr's details otherwise. A title Seerr says
-    /// is requested or there may have reached the library since it was read: read it again first.
-    private func open(_ result: SearchResult) {
-        if let item = result.match(in: connection.library) {
-            opened = item
-            return
-        }
-        guard (states[result.id] ?? result.state) != .requestable else {
-            previewing = result
-            return
-        }
-        Task {
-            await connection.loadLibrary()
-            if let item = result.match(in: connection.library) { opened = item } else { previewing = result }
-        }
-    }
-
-    /// A movie is requested at once; a series asks which seasons first.
-    private func request(_ result: SearchResult) {
-        if result.kind == .series {
-            choosingSeasons = result
-        } else {
-            send(result, seasons: [])
-        }
-    }
-
-    private func send(_ result: SearchResult, seasons: [Int]) {
-        working = result.id
-        notice = nil
-        Task {
-            do {
-                let created = try await connection.request(result, seasons: seasons)
-                states[result.id] = .requested
-                notice = created.status == .approved
-                    ? "\(result.title) is on its way."
-                    : "\(result.title) waits for approval in Seerr."
-                await connection.loadLibrary()
-            } catch {
-                failure = error.message(replacing: failure)
-            }
-            working = nil
         }
     }
 }
@@ -410,10 +332,12 @@ private struct ListeningCard: View {
 }
 
 /// One title Seerr found: its poster, what it is, and where it stands or the Request button.
-private struct SearchResultRow: View {
+struct SearchResultRow: View {
     let result: SearchResult
     let state: TitleState
     let busy: Bool
+    /// Why it is listed: For you's "Because you added Dune".
+    var note: String?
     let request: () -> Void
 
     var body: some View {
@@ -427,10 +351,15 @@ private struct SearchResultRow: View {
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(Palette.primaryText)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(result.facts)
+                Text([result.facts, Rating.label(result.rating)].compactMap(\.self).joined(separator: " · "))
                     .font(QuaiFont.caption)
                     .foregroundStyle(Palette.secondaryText)
-                if let overview = result.overview {
+                if let note {
+                    Text(note)
+                        .font(QuaiFont.caption)
+                        .foregroundStyle(Palette.tertiaryText)
+                        .lineLimit(2)
+                } else if let overview = result.overview {
                     Text(overview)
                         .font(QuaiFont.caption)
                         .foregroundStyle(Palette.tertiaryText)

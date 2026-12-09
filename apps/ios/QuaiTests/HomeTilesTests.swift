@@ -9,17 +9,17 @@ struct HomeTilesTests {
     @Test func withoutPreferencesTheAppsOrderEveryTileShownRecentlyAddedAndWantedSmallSideBySide() {
         #expect(HomeLayout.standard.order == HomeTile.allCases)
         #expect(HomeLayout.standard.hidden.isEmpty)
-        #expect(HomeLayout.standard.rows() == [[.upcoming], [.recentlyAdded, .wanted], [.storage], [.services], [.trackers]])
+        #expect(HomeLayout.standard.rows() == [[.upcoming], [.recentlyAdded, .wanted], [.forYou], [.storage], [.services], [.trackers]])
     }
 
     @Test func theIPhonesOrderThenTheTilesItDoesntListAndNamesItDoesntKnowSkipped() {
         let mine = layout(["storage", "aNewTile", "services", "storage"])
-        #expect(mine.order == [.storage, .services, .upcoming, .recentlyAdded, .wanted, .trackers])
+        #expect(mine.order == [.storage, .services, .upcoming, .recentlyAdded, .wanted, .forYou, .trackers])
     }
 
     @Test func twoSmallTilesInARowShareItASmallOneBeforeALargeOneStaysAloneOnItsHalf() {
         let mine = layout(["storage", "upcoming", "services", "trackers", "wanted"], small: ["storage", "services", "trackers"])
-        #expect(mine.rows() == [[.storage], [.upcoming], [.services, .trackers], [.wanted], [.recentlyAdded]])
+        #expect(mine.rows() == [[.storage], [.upcoming], [.services, .trackers], [.wanted], [.recentlyAdded], [.forYou]])
         #expect(mine.isSmall(.storage))
         #expect(!mine.isSmall(.wanted))
     }
