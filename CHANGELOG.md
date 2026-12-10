@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.31.0](https://github.com/mathieuletyrant/quai-app/compare/v3.30.0...v3.31.0) (2026-12-10)
+
+
+### ✨ Features
+
+* For you filtered by genre, by rating or to the ideas from what the home watched ([#313](https://github.com/mathieuletyrant/quai-app/issues/313)) ([c4dae00](https://github.com/mathieuletyrant/quai-app/commit/c4dae008d29aafb86372a5142ecc24db59accac8))
+
 ## [3.30.0](https://github.com/mathieuletyrant/quai-app/compare/v3.29.0...v3.30.0) (2026-12-10)
 
 
