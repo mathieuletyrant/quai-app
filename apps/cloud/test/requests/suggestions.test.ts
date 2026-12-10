@@ -13,6 +13,8 @@ import {
   hiddenKey,
   latestSources,
   pool,
+  setAsideKey,
+  setAsideOf,
   type Source,
   sourcesLimit,
   sourcesOf,
@@ -179,6 +181,53 @@ describe("For you, worked out from the library", () => {
     })
   })
 
+  it("each idea names the keys of the titles recommending it, watched first, each once", () => {
+    const ideas = pool([
+      { id: "movie:9", title: "Arrival", watched: true, recommendations: [title(1)] },
+      { id: "movie:7", title: "Runner", recommendations: [title(1), title(1)] },
+      // From a source without a key (none before): named, never one to set aside.
+      { title: "Nero", recommendations: [title(1), title(2)] }
+    ], new Set())
+    expect(ideas.map((idea) => [idea.title.tmdbId, idea.sources])).toEqual([
+      [1, [{ id: "movie:9", title: "Arrival" }, { id: "movie:7", title: "Runner" }]],
+      [2, undefined]
+    ])
+    expect(Object.hasOwn(ideas[1]!, "sources")).toBe(false)
+  })
+
+  it("a title set aside is no source, watched or added: the next one comes instead", () => {
+    const added: Array<Source> = Array.from({ length: sourcesLimit + 1 }, (_, index) => ({
+      kind: "movie",
+      tmdbId: index + 1,
+      title: `Added ${index + 1}`,
+      addedAt: index
+    }))
+    const watched: Array<Watched> = [
+      { kind: "movie", tmdbId: 100, title: "Christmas Movie", playedAt: 20 },
+      { kind: "movie", tmdbId: 101, title: "Arrival", playedAt: 10 }
+    ]
+    const sources = sourcesOf(watched, added, new Set(["movie:100", `movie:${sourcesLimit + 1}`]))
+    expect(sources.filter((source) => source.watched).map((source) => source.title)).toEqual(["Arrival"])
+    const fromAdded = sources.filter((source) => !source.watched)
+    expect(fromAdded).toHaveLength(sourcesLimit)
+    expect(fromAdded[0]!.title).toBe(`Added ${sourcesLimit}`)
+    expect(fromAdded.at(-1)!.title).toBe("Added 1")
+    expect(sourcesOf(watched, added, new Set())).toEqual(sourcesOf(watched, added))
+  })
+
+  it("the titles set aside, from their documents: the latest first, one unreadable skipped", () => {
+    expect(setAsideKey("movie:550")).toBe("suggestions/set-aside/movie-550")
+    expect(setAsideOf([
+      { key: setAsideKey("movie:550"), value: { title: "Fight Club", at: 1 } },
+      { key: setAsideKey("series:95396"), value: { title: "Severance", at: 2 } },
+      { key: setAsideKey("movie:1"), value: { at: 3 } }
+    ])).toEqual([
+      { id: "series:95396", title: "Severance", at: 2 },
+      { id: "movie:550", title: "Fight Club", at: 1 }
+    ])
+    expect(setAsideOf([])).toEqual([])
+  })
+
   it("a hidden idea's document says which it is", () => {
     expect(hiddenKey("movie:438631")).toBe("suggestions/hidden/movie-438631")
     expect(hiddenIdOf(hiddenKey("series:95396"))).toBe("series:95396")
@@ -285,6 +334,43 @@ describe("For you routes", () => {
       for (const id of ["movie:", "season:1", "329865", "movie:12a"]) {
         expect((yield* Effect.flip(api.hideSuggestion({ params: { id } })))._tag).toBe("NotFound")
       }
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a title set aside: no idea from it for the whole home, until it is brought back", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* setUp({ services, answer: library() })
+      const before = yield* api.suggestions({ query: {} })
+      expect(before.setAside).toBeUndefined()
+      // Silo comes from Severance alone, Arrival from Runner and Nero.
+      expect(before.items[1]).toMatchObject({
+        title: { title: "Silo" },
+        sources: [{ id: "series:95396", title: "Severance" }]
+      })
+      expect(before.items[0]!.sources!.map((source) => source.title)).toEqual(["Runner", "Nero"])
+
+      yield* api.setAsideIdeaSource({ params: { id: "series:95396" } })
+      const aside = yield* api.suggestions({ query: {} })
+      expect(ids(aside)).not.toContain("series:125988")
+      expect(aside.items.some((idea) => idea.because.includes("Severance"))).toBe(false)
+      expect(aside.setAside).toEqual([{ id: "series:95396", title: "Severance" }])
+      expect(home.documents.get("suggestions/set-aside/series-95396")).toEqual({ title: "Severance", at: now })
+      expect(home.calls.filter((call) => call.path.startsWith("/api/v1/tv/95396")).length).toBe(1)
+
+      yield* api.bringBackIdeaSource({ params: { id: "series:95396" } })
+      const back = yield* api.suggestions({ query: {} })
+      expect(ids(back)).toEqual(ids(before))
+      expect(back.setAside).toBeUndefined()
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("only a source of the ideas is set aside, only a title set aside brought back: else NotFound", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* setUp({ services, answer: library() })
+      for (const id of ["movie:", "329865", "movie:12a", "movie:1084199x", "movie:550"]) {
+        expect((yield* Effect.flip(api.setAsideIdeaSource({ params: { id } })))._tag).toBe("NotFound")
+      }
+      expect((yield* Effect.flip(api.bringBackIdeaSource({ params: { id: "movie:1084199" } })))._tag).toBe("NotFound")
+      expect((yield* Effect.flip(api.bringBackIdeaSource({ params: { id: "nope" } })))._tag).toBe("NotFound")
+      expect([...home.documents.keys()].some((key) => key.startsWith("suggestions/set-aside/"))).toBe(false)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Seerr silent: the last ideas stay, and since when it is silent", () =>

@@ -721,8 +721,27 @@ final class Connection {
 
     /// Hides an idea for good, on every iPhone of the home: gone from the list at once.
     func hide(_ idea: Components.Schemas.Suggestion) async throws {
-        _ = try await requiredClient().hideSuggestion(path: .init(id: idea.title.id)).noContent
+        // Gone at once, as the swipe that hid it expects; back with the ideas reread if Quai Home refused.
         suggestions?.items.removeAll { $0.title.id == idea.title.id }
+        do {
+            _ = try await requiredClient().hideSuggestion(path: .init(id: idea.title.id)).noContent
+        } catch {
+            await loadSuggestions()
+            throw error
+        }
+        await loadSuggestions()
+    }
+
+    /// No idea comes from this title any more, on every iPhone of the home: the ideas, worked out
+    /// again without it, read anew.
+    func setAside(_ source: Components.Schemas.IdeaSource) async throws {
+        _ = try await requiredClient().setAsideIdeaSource(path: .init(id: source.id)).noContent
+        await loadSuggestions()
+    }
+
+    /// Ideas come from a title set aside again.
+    func bringBack(_ source: Components.Schemas.IdeaSource) async throws {
+        _ = try await requiredClient().bringBackIdeaSource(path: .init(id: source.id)).noContent
         await loadSuggestions()
     }
 

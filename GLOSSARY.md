@@ -337,6 +337,13 @@ and *Not interested* hide an idea for good, for the whole home. A Home tile and 
 _Avoid_: recommendations (TMDB's, for one title: its *Title info*'s), suggestions (in words people read),
 discover
 
+**Idea source** (`IdeaSource`, an idea's `sources`). A title For you's ideas come from: one the home
+watched last or added last, named as the library names it. **Set aside** (`setAside`,
+`POST /api/suggestions/sources/:id/set-aside`): no idea comes from it any more, for the whole home, the
+next title watched or added taking its place, until it is brought back (`bring-back`). Long-press an idea
+for its sources; the titles set aside are under the ideas. Kept on Quai Home (`suggestions/set-aside/`).
+_Avoid_: muted, blocked, excluded (for a source), seed
+
 **Search now**. Radarr or Sonarr looking on the indexers, at once, for what a title or one season
 misses, and grabbing what it finds as it would on its own: a movie monitored, out and without its
 file; a series' monitored aired episodes without theirs, by episode (a season or series search would
