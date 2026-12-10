@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.30.0](https://github.com/mathieuletyrant/quai-app/compare/v3.29.0...v3.30.0) (2026-12-10)
+
+
+### ✨ Features
+
+* For you's ideas swiped to add or hide, an idea source set aside, and Other ideas seen to draw ([#311](https://github.com/mathieuletyrant/quai-app/issues/311)) ([bff5893](https://github.com/mathieuletyrant/quai-app/commit/bff589349e207e2e4462a27fe29a69991449e263))
+
 ## [3.29.0](https://github.com/mathieuletyrant/quai-app/compare/v3.28.0...v3.29.0) (2026-12-09)
 
 
