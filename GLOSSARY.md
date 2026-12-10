@@ -331,7 +331,7 @@ it (its *because*, and *watched* for those watched, which weigh double), most re
 the best rated. Only titles free to request: none the library has, Seerr was asked for, or anyone
 played on Jellyfin. Worked out by Quai Home every hour and right after a title is added, the 100 best
 kept; the iPhone draws 20 of them, the best more likely, each time the Home shows: its tile shows the
-best of the 20, the screen it opens lists them. The screen draws anew when pulled or changing kind,
+best of the 20, the screen it opens lists them. The screen draws anew when pulled or changing a filter,
 and *Other ideas* draws 20 not shown yet (when fewer are left, those and others). The screen's
 filters keep the ideas of a kind, of a genre (TMDB's, as Seerr names it for movies or for series; an
 idea's `genres`), rated 7 or 8 and more, or from a title watched: the 20 are drawn from those, on this
