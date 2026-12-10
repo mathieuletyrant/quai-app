@@ -305,6 +305,8 @@ export const SeerrSearchResult = Schema.Struct({
   overview: Schema.optional(Schema.NullOr(Schema.String)),
   voteAverage: Schema.optional(Schema.NullOr(Schema.Number)),
   voteCount: Schema.optional(Schema.NullOr(Schema.Number)),
+  /** TMDB's genres, by their numbers: named by `/api/v1/genres/{movie|tv}`. */
+  genreIds: Schema.optional(Schema.NullOr(Schema.Array(Schema.Number))),
   mediaInfo: Schema.optional(Schema.NullOr(Schema.Struct({
     status: Schema.optional(Schema.Number),
     tvdbId: Schema.optional(Schema.NullOr(Schema.Number))
@@ -504,6 +506,33 @@ export type SeerrTitlePage = typeof SeerrTitlePage.Type
 
 /** `/recommendations` and `/combined_credits` list titles the way the search does. */
 export const SeerrRecommendations = Schema.Struct({ results: Schema.Array(SeerrSearchResult) })
+
+/** `GET /api/v1/genres/movie` and `/tv`: TMDB's genres of a kind, each number with its name. */
+export const genresPath = (kind: TitleKind) => `/api/v1/genres/${segment(kind)}`
+export const SeerrGenres = Schema.Array(Schema.Struct({ id: Schema.Number, name: Schema.String }))
+
+/** A kind's genres, each TMDB number to its name: movies and series don't share them all. */
+export type GenreNames = ReadonlyMap<number, string>
+
+/** A title TMDB recommends, with its genres' numbers. */
+export interface Recommended {
+  readonly title: SearchResult
+  readonly genreIds: ReadonlyArray<number>
+}
+
+/** The titles a `/recommendations` page lists, as the search's, each with its genres' numbers. */
+export const recommended = (page: typeof SeerrRecommendations.Type): ReadonlyArray<Recommended> =>
+  page.results.flatMap((result) =>
+    searchResults({ results: [result] }).map((title) => ({ title, genreIds: result.genreIds ?? [] }))
+  )
+
+/** A title's genres in words, in TMDB's order, each once; a number without a name is left out. */
+export const genresNamed = (genreIds: ReadonlyArray<number>, names: GenreNames): ReadonlyArray<string> => [
+  ...new Set(genreIds.flatMap((id) => {
+    const name = names.get(id)?.trim()
+    return name === undefined || name === "" ? [] : [name]
+  }))
+]
 
 const castLimit = 20
 const recommendationsLimit = 20
@@ -759,7 +788,9 @@ export class Seerr extends Context.Service<Seerr, {
   readonly recommendations: (
     kind: TitleKind,
     tmdbId: number
-  ) => Effect.Effect<Option.Option<ReadonlyArray<SearchResult>>, HomeOffline>
+  ) => Effect.Effect<Option.Option<ReadonlyArray<Recommended>>, HomeOffline>
+  /** TMDB's genres of a kind, by number: none when Seerr didn't give them (the titles go unnamed). */
+  readonly genres: (kind: TitleKind) => Effect.Effect<GenreNames, HomeOffline>
   /** A person's page; None when Seerr didn't answer, `"unknown"` when TMDB doesn't know them. */
   readonly person: (id: number) => Effect.Effect<Option.Option<Person | "unknown">, HomeOffline>
   /**
@@ -880,7 +911,12 @@ export class Seerr extends Context.Service<Seerr, {
               notFound: { results: [] },
               tolerated: true
             }),
-            Option.map(searchResults)
+            Option.map(recommended)
+          ),
+        genres: (kind) =>
+          Effect.map(
+            reads.read({ service: "seerr", path: genresPath(kind), schema: SeerrGenres, tolerated: true }),
+            (found): GenreNames => new Map(Option.getOrElse(found, () => []).map((genre) => [genre.id, genre.name]))
           ),
         person: (id) =>
           Effect.map(

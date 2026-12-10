@@ -593,6 +593,21 @@ struct Chip: View {
     }
 }
 
+/// A menu's button, a symbol alone: sort, filter. `label` says it to VoiceOver.
+struct MenuIcon: View {
+    let systemImage: String
+    let label: String
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: 17, weight: .semibold))
+            .foregroundStyle(Palette.primaryText)
+            .frame(width: 48, height: 44)
+            .contentShape(Rectangle())
+            .accessibilityLabel(label)
+    }
+}
+
 // MARK: Grouped lists
 
 /// The header over a group of rows: "ON THIS IPHONE".

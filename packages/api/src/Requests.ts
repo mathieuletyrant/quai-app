@@ -234,7 +234,9 @@ export const Suggestion = Schema.Struct({
   /** The titles watched on Jellyfin that recommend it, the latest watched first (they weigh more). */
   watched: Schema.optionalKey(Schema.Array(Schema.String)),
   /** Every title that recommends it, watched then added, each one to set aside. None from a Quai Home before them. */
-  sources: Schema.optionalKey(Schema.Array(IdeaSource))
+  sources: Schema.optionalKey(Schema.Array(IdeaSource)),
+  /** Its genres, as TMDB names them ("Science Fiction"): For you is filtered by them. None when Seerr didn't name them. */
+  genres: Schema.optionalKey(Schema.Array(Schema.String))
 }).annotate({ identifier: "Suggestion" })
 export type Suggestion = typeof Suggestion.Type
 

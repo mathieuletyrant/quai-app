@@ -20,7 +20,7 @@ import {
   watchedOf
 } from "../integrations/jellyfin.ts"
 import { radarrMoviesRead } from "../integrations/radarr.ts"
-import { Seerr } from "../integrations/seerr.ts"
+import { genresNamed, Seerr } from "../integrations/seerr.ts"
 import { sonarrSeriesRead } from "../integrations/sonarr.ts"
 
 /**
@@ -162,11 +162,12 @@ const recommendedBy = (idea: Pooled, source: Recommending) => {
  * in their order (watched, the latest watched first; added, the latest added first), and their keys
  * (`id`, to set one aside). Only titles free to request, none of `leftOut` (the library's, the ones
  * watched, the hidden ones). The heaviest first (`watchedWeight` for each title watched, 1 for each
- * added), then the best rated, then the first met.
+ * added), then the best rated, then the first met. `genresOf` names an idea's genres from its key.
  */
 export const pool = (
   sources: ReadonlyArray<Recommending>,
-  leftOut: ReadonlySet<string>
+  leftOut: ReadonlySet<string>,
+  genresOf: (key: string) => ReadonlyArray<string> = () => []
 ): ReadonlyArray<Suggestion> => {
   const ideas = new Map<string, Pooled>()
   for (const source of sources) {
@@ -187,12 +188,16 @@ export const pool = (
       left.order - right.order
     )
     .slice(0, suggestionsLimit)
-    .map(({ because, sources, title, watched }) => ({
-      title,
-      because,
-      ...(watched.length === 0 ? {} : { watched }),
-      ...(sources.length === 0 ? {} : { sources })
-    }))
+    .map(({ because, sources, title, watched }) => {
+      const genres = genresOf(keyOf(title))
+      return {
+        title,
+        because,
+        ...(watched.length === 0 ? {} : { watched }),
+        ...(sources.length === 0 ? {} : { sources }),
+        ...(genres.length === 0 ? {} : { genres })
+      }
+    })
 }
 
 /** The ideas as last worked out, and since when (epoch milliseconds) Seerr is silent. */
@@ -318,13 +323,14 @@ export class Suggestions extends Context.Service<Suggestions, {
                     id: keyOf(source),
                     title: source.title,
                     watched: source.watched,
-                    recommendations
+                    recommendations: recommendations.map((recommended) =>
+                      recommended.title
+                    ),
+                    recommended: recommendations
                   }))),
               { concurrency: 4 }
             )
-            const answers = recommended.flatMap((found) =>
-              Option.isSome(found) ? [found.value] : []
-            )
+            const answers = recommended.flatMap((found) => Option.isSome(found) ? [found.value] : [])
             // Seerr gave nothing back for any title it was asked about: silent, the last ideas stay.
             if (answers.length === 0 && recommended.length > 0) return silent()
             const leftOut = new Set([
@@ -332,8 +338,23 @@ export class Suggestions extends Context.Service<Suggestions, {
               ...watched.map(keyOf),
               ...(yield* hiddenIds)
             ])
+            // Seerr not naming the genres leaves the ideas without theirs: they are ideas all the same.
+            const names = yield* Effect.all({ movie: seerr.genres("movie"), series: seerr.genres("series") }, {
+              concurrency: 2
+            })
+            const genres = new Map(
+              answers.flatMap((answer) => answer.recommended).map((
+                { genreIds, title }
+              ) => [keyOf(title), genresNamed(genreIds, names[title.kind])])
+            )
             const checkedAt = Math.floor((yield* Clock.currentTimeMillis) / 1000)
-            return { list: { items: pool(answers, leftOut), status: "ok" as const, checkedAt } }
+            return {
+              list: {
+                items: pool(answers, leftOut, (key) => genres.get(key) ?? []),
+                status: "ok" as const,
+                checkedAt
+              }
+            }
           })
       })
 

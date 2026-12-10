@@ -21,6 +21,56 @@ enum ForYouFilter: CaseIterable {
     }
 }
 
+/// The rating For you's ideas have at least (TMDB's, out of 10).
+enum IdeaRating: Double, CaseIterable {
+    case any = 0, seven = 7, eight = 8
+
+    /// In the menu: "Any rating", "7 and more".
+    var title: String { self == .any ? "Any rating" : "\(Int(rawValue)) and more" }
+    /// On its chip: "7+".
+    var short: String { "\(Int(rawValue))+" }
+
+    /// An idea nobody rated passes only when any rating does.
+    func includes(_ idea: Suggestion) -> Bool { self == .any || (idea.title.rating ?? 0) >= rawValue }
+}
+
+/// For you's filters (GLOSSARY: For you): the ideas it draws from. A kind, a genre, a rating, and
+/// only the ideas from what the home watched.
+struct IdeaFilters: Equatable {
+    var kind = ForYouFilter.all
+    /// One of TMDB's genres, as the ideas name it; nil: any.
+    var genre: String?
+    var rating = IdeaRating.any
+    var watchedOnly = false
+
+    /// A filter beyond the kind is on: shown as a chip, a tap away from off.
+    var isNarrowed: Bool { genre != nil || rating != .any || watchedOnly }
+
+    func apply(_ ideas: [Suggestion]) -> [Suggestion] {
+        kind.apply(ideas).filter { idea in
+            (genre.map { idea.genres?.contains($0) == true } ?? true)
+                && rating.includes(idea)
+                && (!watchedOnly || idea.watched?.isEmpty == false)
+        }
+    }
+
+    /// The genres to choose from: those of the kind's ideas, each once, by name.
+    func genres(of ideas: [Suggestion]) -> [String] {
+        Set(kind.apply(ideas).flatMap { $0.genres ?? [] }).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+    }
+
+    /// How many of the kind's ideas have a genre: "Drama · 12".
+    func count(of genre: String, in ideas: [Suggestion]) -> Int {
+        kind.apply(ideas).filter { $0.genres?.contains(genre) == true }.count
+    }
+
+    /// Another kind: a genre none of its ideas has (a movie's, for series) is let go.
+    mutating func choose(_ kind: ForYouFilter, of ideas: [Suggestion]) {
+        self.kind = kind
+        if let genre, !genres(of: ideas).contains(genre) { self.genre = nil }
+    }
+}
+
 /// For you's ideas as shown (GLOSSARY: For you): drawn from the 100 Quai Home keeps, the best
 /// more likely, anew each time they show. Other ideas draws others than the ones already shown while
 /// enough are left, then starts over.
@@ -117,10 +167,11 @@ extension Components.Schemas.Suggestions {
 
 /// For you (GLOSSARY): ideas of titles to add, from TMDB's recommendations for what the home watched
 /// and added last, 20 drawn each time it opens. Add in a tap or a swipe right; a swipe left (or a
-/// long press) hides an idea for the whole home.
+/// long press) hides an idea for the whole home. Its filters keep the ideas of a kind, a genre, a
+/// rating or from what the home watched: the 20 are drawn from those.
 struct ForYouView: View {
     @Environment(Connection.self) private var connection
-    @State private var filter = ForYouFilter.all
+    @State private var filters = IdeaFilters()
     @State private var requests = TitleRequests()
     /// What couldn't be done ("Couldn't hide it"), and why.
     @State private var failureTitle = ""
@@ -132,9 +183,13 @@ struct ForYouView: View {
 
     private var list: Components.Schemas.Suggestions? { connection.suggestions }
     private var ideas: [Suggestion] { list?.items ?? [] }
-    /// The kind chosen: the ideas Other ideas goes through.
-    private var chosen: [Suggestion] { filter.apply(ideas) }
-    /// The Home tile's draw, so its ideas are here; drawn anew on a pull, Other ideas or another kind.
+    /// The ideas the filters keep: the ones Other ideas goes through.
+    private var chosen: [Suggestion] { filters.apply(ideas) }
+    /// The genres to filter by: none while Quai Home names none (an older one, or Seerr didn't).
+    private var genres: [String] { filters.genres(of: ideas) }
+    /// An idea from a title watched: else "From what you watched" would keep nothing.
+    private var someWatched: Bool { ideas.contains { $0.watched?.isEmpty == false } }
+    /// The Home tile's draw, so its ideas are here; drawn anew on a pull, Other ideas or another filter.
     private var draw: IdeaDraw {
         get { connection.ideaDraw }
         nonmutating set { connection.ideaDraw = newValue }
@@ -157,6 +212,7 @@ struct ForYouView: View {
         .onChange(of: chosen.map(\.id), initial: true) {
             if draw.ideas(chosen).isEmpty { draw = IdeaDraw().next(chosen) }
         }
+        .onChange(of: filters) { draw = IdeaDraw().next(chosen) }
         .task {
             requests.requested = { _ in await connection.loadSuggestions() }
             await connection.loadSuggestions()
@@ -187,15 +243,11 @@ struct ForYouView: View {
             if let notice = requests.notice {
                 MessageTile(title: requests.noticeTitle, message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
             }
-            if Set(ideas.map(\.title.kind)).count > 1 {
-                HStack(spacing: 8) {
-                    ForEach(ForYouFilter.allCases, id: \.self) { option in
-                        Chip(title: option.title, selected: filter == option) {
-                            filter = option
-                            draw = IdeaDraw().next(filter.apply(ideas))
-                        }
-                    }
-                }
+            if !ideas.isEmpty {
+                filterBar
+            }
+            if filters.isNarrowed {
+                activeFilters
             }
             if connection.awaits(list, failure: connection.suggestionsError) {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
@@ -227,6 +279,61 @@ struct ForYouView: View {
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 4)
+            }
+        }
+    }
+
+    /// The kinds as chips when the ideas are of both, and the other filters' menu.
+    private var filterBar: some View {
+        HStack(spacing: 8) {
+            if Set(ideas.map(\.title.kind)).count > 1 {
+                ForEach(ForYouFilter.allCases, id: \.self) { option in
+                    Chip(title: option.title, selected: filters.kind == option) {
+                        filters.choose(option, of: ideas)
+                    }
+                }
+            }
+            Spacer()
+            Menu {
+                if !genres.isEmpty {
+                    Picker("Genre", selection: $filters.genre) {
+                        Text("Any genre").tag(String?.none)
+                        ForEach(genres, id: \.self) { genre in
+                            Text("\(genre) · \(filters.count(of: genre, in: ideas))").tag(String?.some(genre))
+                        }
+                    }
+                }
+                Picker("Rating", selection: $filters.rating) {
+                    ForEach(IdeaRating.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                if someWatched {
+                    Toggle("From what you watched", systemImage: "eye", isOn: $filters.watchedOnly)
+                }
+            } label: {
+                MenuIcon(systemImage: "line.3.horizontal.decrease", label: "Filter the ideas")
+            }
+            .glassEffect(.regular.interactive(), in: Capsule())
+            .disabled(drawing)
+            .accessibilityIdentifier("for-you-filters")
+        }
+    }
+
+    /// The filters on, each a tap away from off.
+    private var activeFilters: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                if let genre = filters.genre {
+                    Chip(title: "\(genre)  ✕", selected: true) { filters.genre = nil }
+                        .accessibilityLabel("\(genre) only. Show any genre")
+                }
+                if filters.rating != .any {
+                    Chip(title: "\(filters.rating.short)  ✕", selected: true) { filters.rating = .any }
+                        .accessibilityLabel("Rated \(filters.rating.title) only. Show any rating")
+                }
+                if filters.watchedOnly {
+                    Chip(title: "Watched  ✕", selected: true) { filters.watchedOnly = false }
+                        .accessibilityLabel("From what you watched only. Show every idea")
+                }
             }
         }
     }
@@ -326,10 +433,17 @@ struct ForYouView: View {
     }
 
     @ViewBuilder private func empty(_ list: Components.Schemas.Suggestions) -> some View {
-        switch list.status {
-        case .notConfigured:
+        if !ideas.isEmpty {
+            // Ideas there are: the filters keep none.
+            MessageTile(
+                title: "Nothing for these filters",
+                message: ideas.count == 1 ? "The one idea doesn't pass them: take one off." : "None of the \(ideas.count) ideas passes them all: take one off.",
+                systemImage: "line.3.horizontal.decrease",
+                color: Palette.library
+            )
+        } else if list.status == .notConfigured {
             MessageTile(title: "No Seerr", message: "Add Seerr in the console: the ideas come from TMDB through it.", systemImage: ForYouTile.symbol, color: Palette.toFix)
-        case .unavailable, .ok:
+        } else {
             MessageTile(title: "No ideas yet", message: "They come from what you watch and add: add a few titles, and come back.", systemImage: ForYouTile.symbol, color: Palette.library)
         }
     }

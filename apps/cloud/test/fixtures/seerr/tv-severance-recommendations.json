@@ -3,7 +3,7 @@
   "totalPages": 1,
   "totalResults": 2,
   "results": [
-    { "id": 125988, "mediaType": "tv", "name": "Silo", "firstAirDate": "2023-05-04", "posterPath": "/tlliQuCupf8fpTH7RAor3aKMGy.jpg", "voteAverage": 8.1, "voteCount": 1500 },
-    { "id": 42009, "mediaType": "tv", "name": "Black Mirror", "firstAirDate": "2011-12-04", "posterPath": "/seN6rRfN0I6n8iDXjlSMk1QjNcq.jpg", "voteAverage": 8.3, "voteCount": 5000, "mediaInfo": { "status": 2 } }
+    { "id": 125988, "mediaType": "tv", "name": "Silo", "genreIds": [10765, 18], "firstAirDate": "2023-05-04", "posterPath": "/tlliQuCupf8fpTH7RAor3aKMGy.jpg", "voteAverage": 8.1, "voteCount": 1500 },
+    { "id": 42009, "mediaType": "tv", "name": "Black Mirror", "genreIds": [10765, 18, 9648], "firstAirDate": "2011-12-04", "posterPath": "/seN6rRfN0I6n8iDXjlSMk1QjNcq.jpg", "voteAverage": 8.3, "voteCount": 5000, "mediaInfo": { "status": 2 } }
   ]
 }
