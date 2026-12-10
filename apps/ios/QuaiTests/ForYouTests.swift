@@ -60,7 +60,7 @@ struct ForYouTests {
             idea("movie", 2, because: [], watched: ["Arrival"], genres: ["Action"], rating: 8.2),
             idea("series", 3, because: ["Runner"], watched: [], genres: ["Drama"], rating: 6.9),
             // Nobody rated it, and Quai Home names no genre for it.
-            idea("series", 4, because: ["Runner"], watched: ["Severance"])
+            idea("series", 4, because: ["Runner"], watched: ["Severance"]),
         ]
         let ids = { (filters: IdeaFilters) in filters.apply(ideas).map(\.title.tmdbId) }
         #expect(ids(IdeaFilters()) == [1, 2, 3, 4])
@@ -86,7 +86,7 @@ struct ForYouTests {
             idea("movie", 1, because: ["Runner"], genres: ["Mystery", "Drama"]),
             idea("movie", 2, because: ["Runner"], genres: ["action", "Drama"]),
             idea("series", 3, because: ["Runner"], genres: ["Sci-Fi & Fantasy", "Drama"]),
-            idea("series", 4, because: ["Runner"])
+            idea("series", 4, because: ["Runner"]),
         ]
         #expect(IdeaFilters().genres(of: ideas) == ["action", "Drama", "Mystery", "Sci-Fi & Fantasy"])
         #expect(IdeaFilters(kind: .series).genres(of: ideas) == ["Drama", "Sci-Fi & Fantasy"])
@@ -101,7 +101,7 @@ struct ForYouTests {
     @Test func anotherKindLetsGoAGenreItsIdeasDontHave() throws {
         let ideas = try [
             idea("movie", 1, because: ["Runner"], genres: ["Science Fiction", "Drama"]),
-            idea("series", 2, because: ["Runner"], genres: ["Sci-Fi & Fantasy", "Drama"])
+            idea("series", 2, because: ["Runner"], genres: ["Sci-Fi & Fantasy", "Drama"]),
         ]
         var filters = IdeaFilters(genre: "Science Fiction", rating: .seven, watchedOnly: true)
         filters.choose(.series, of: ideas)
