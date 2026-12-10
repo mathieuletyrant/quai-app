@@ -3,8 +3,8 @@
   "totalPages": 1,
   "totalResults": 3,
   "results": [
-    { "id": 693134, "mediaType": "movie", "title": "Dune: Part Two", "releaseDate": "2024-02-27", "posterPath": "/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg", "voteAverage": 8.149, "voteCount": 7000, "mediaInfo": { "status": 5 } },
-    { "id": 273481, "mediaType": "movie", "title": "Sicario", "releaseDate": "2015-09-17", "posterPath": "/lz8vNyXeidqqOdJW9ZjnDAMb5Vr.jpg", "overview": "An idealistic FBI agent is enlisted to aid in the escalating war against drugs.", "voteAverage": 7.4, "voteCount": 9000 },
-    { "id": 329865, "mediaType": "movie", "title": "Arrival", "releaseDate": "2016-11-10", "posterPath": "/x2FJsf1ElAgr63Y3PNPtJrcmpoe.jpg", "voteAverage": 7.6, "voteCount": 18000 }
+    { "id": 693134, "mediaType": "movie", "title": "Dune: Part Two", "genreIds": [878, 12], "releaseDate": "2024-02-27", "posterPath": "/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg", "voteAverage": 8.149, "voteCount": 7000, "mediaInfo": { "status": 5 } },
+    { "id": 273481, "mediaType": "movie", "title": "Sicario", "genreIds": [28, 80, 53], "releaseDate": "2015-09-17", "posterPath": "/lz8vNyXeidqqOdJW9ZjnDAMb5Vr.jpg", "overview": "An idealistic FBI agent is enlisted to aid in the escalating war against drugs.", "voteAverage": 7.4, "voteCount": 9000 },
+    { "id": 329865, "mediaType": "movie", "title": "Arrival", "genreIds": [18, 878, 9648], "releaseDate": "2016-11-10", "posterPath": "/x2FJsf1ElAgr63Y3PNPtJrcmpoe.jpg", "voteAverage": 7.6, "voteCount": 18000 }
   ]
 }

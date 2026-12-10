@@ -8,6 +8,7 @@ import {
   type Watched,
   watchedOf
 } from "@quai/domain/integrations/jellyfin.ts"
+import { genresNamed, recommended } from "@quai/domain/integrations/seerr.ts"
 import {
   hiddenIdOf,
   hiddenKey,
@@ -228,6 +229,49 @@ describe("For you, worked out from the library", () => {
     expect(setAsideOf([])).toEqual([])
   })
 
+  it("an idea's genres, named from its key; none named leaves the idea without them", () => {
+    const ideas = pool(
+      [{ title: "Runner", recommendations: [title(1), title(2), title(1, { kind: "series" })] }],
+      new Set(),
+      (key) => key === "movie:1" ? ["Drama", "Mystery"] : []
+    )
+    expect(ideas.map((idea) => [`${idea.title.kind}:${idea.title.tmdbId}`, idea.genres])).toEqual([
+      ["movie:1", ["Drama", "Mystery"]],
+      ["movie:2", undefined],
+      ["series:1", undefined]
+    ])
+    expect(Object.hasOwn(ideas[1]!, "genres")).toBe(false)
+    // Nobody names them (a Quai Home's Seerr that didn't): no idea has any.
+    expect(pool([{ title: "Runner", recommendations: [title(1)] }], new Set())[0]).not.toHaveProperty("genres")
+  })
+
+  it("TMDB's genres in words, in its order, each once; a number without a name is left out", () => {
+    const names = new Map([[18, "Drama"], [878, "Science Fiction"], [9648, " "], [1, "Drama"]])
+    expect(genresNamed([878, 18, 9648, 404, 1], names)).toEqual(["Science Fiction", "Drama"])
+    expect(genresNamed([], names)).toEqual([])
+    expect(genresNamed([18], new Map())).toEqual([])
+  })
+
+  it("the titles recommended carry their genres' numbers; none for a title Seerr gives none", () => {
+    const page = fixture("seerr/movie-runner-recommendations.json") as Parameters<typeof recommended>[0]
+    expect(recommended(page).map(({ genreIds, title }) => [title.title, genreIds])).toEqual([
+      ["Dune: Part Two", [878, 12]],
+      ["Sicario", [28, 80, 53]],
+      ["Arrival", [18, 878, 9648]]
+    ])
+    expect(
+      recommended({
+        results: [
+          { id: 1, mediaType: "movie", title: "Bare" },
+          { id: 2, mediaType: "movie", title: "Null", genreIds: null },
+          // A person isn't a title.
+          { id: 3, mediaType: "person", name: "Someone", genreIds: [18] }
+        ]
+      }).map(({ genreIds, title }) => [title.title, genreIds])
+    ).toEqual([["Bare", []], ["Null", []]])
+    expect(recommended({ results: [] })).toEqual([])
+  })
+
   it("a hidden idea's document says which it is", () => {
     expect(hiddenKey("movie:438631")).toBe("suggestions/hidden/movie-438631")
     expect(hiddenIdOf(hiddenKey("series:95396"))).toBe("series:95396")
@@ -263,7 +307,9 @@ describe("For you routes", () => {
       "sonarr GET /api/v3/series": "sonarr/series.json",
       "seerr GET /api/v1/movie/1084199/recommendations": "seerr/movie-runner-recommendations.json",
       "seerr GET /api/v1/movie/1311031/recommendations": "seerr/movie-nero-recommendations.json",
-      "seerr GET /api/v1/tv/95396/recommendations": "seerr/tv-severance-recommendations.json"
+      "seerr GET /api/v1/tv/95396/recommendations": "seerr/tv-severance-recommendations.json",
+      "seerr GET /api/v1/genres/movie": "seerr/genres-movie.json",
+      "seerr GET /api/v1/genres/tv": "seerr/genres-tv.json"
     }, overrides)
 
   // On Jellyfin, Admin watched Arrival (Premier Contact), not in Radarr; Guest, Severance's episodes.
@@ -298,6 +344,36 @@ describe("For you routes", () => {
       expect(ids(list)).toEqual(["movie:329865", "series:125988", "movie:273481"])
       expect(list.items[0]!.because).toEqual(["Runner", "Nero"])
       expect(list.items[1]).toMatchObject({ because: ["Severance"], title: { title: "Silo", rating: 8.1 } })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("each idea's genres, as TMDB names its kind's", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* setUp({ services, answer: library() })
+      const list = yield* api.suggestions({ query: {} })
+      expect(list.items.map((idea) => [idea.title.title, idea.genres])).toEqual([
+        ["Arrival", ["Drama", "Science Fiction", "Mystery"]],
+        // A series' numbers are named by the series' genres: 10765 is none of the movies'.
+        ["Silo", ["Sci-Fi & Fantasy", "Drama"]],
+        ["Sicario", ["Action", "Crime", "Thriller"]]
+      ])
+      // Asked once per kind each time the ideas are worked out.
+      expect(home.calls.filter((call) => call.path.startsWith("/api/v1/genres/")).map((call) => call.path).sort())
+        .toEqual(["/api/v1/genres/movie", "/api/v1/genres/tv"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Seerr not naming a kind's genres: its ideas go without, ideas all the same", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp({
+        services,
+        answer: library({
+          "seerr GET /api/v1/genres/movie": { status: 500 },
+          "seerr GET /api/v1/genres/tv": { json: [] }
+        })
+      })
+      const list = yield* api.suggestions({ query: {} })
+      expect(list.status).toBe("ok")
+      expect(ids(list)).toEqual(["movie:329865", "series:125988", "movie:273481"])
+      expect(list.items.some((idea) => idea.genres !== undefined)).toBe(false)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("what anyone watched on Jellyfin: never an idea, and its recommendations weigh more", () =>

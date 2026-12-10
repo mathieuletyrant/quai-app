@@ -52,7 +52,8 @@ The app is for living with Quai and shaping it (the home's alerts, each iPhone's
   which seasons). A Lock Screen control opens it already listening, a Lock Screen widget with the
   keyboard up. Each iPhone chooses the Seerr user it requests as, in Settings.
 - ✨ **For you**: ideas of what to add next, from what the home added last (TMDB's recommendations,
-  through Seerr), each requested in a tap or hidden for the whole home.
+  through Seerr), filtered by kind, genre, rating or to the ideas from what the home watched, each
+  requested in a tap or hidden for the whole home.
 
 ## 🧭 How it works
 

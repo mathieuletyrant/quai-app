@@ -6690,6 +6690,12 @@
             "items": {
               "$ref": "#/components/schemas/IdeaSource"
             }
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [

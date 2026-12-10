@@ -148,6 +148,9 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "seerr GET /api/v1/movie/1084199/recommendations": "demo/seerr/recommendations-latest.json",
   "seerr GET /api/v1/movie/1311031/recommendations": "demo/seerr/recommendations-latest.json",
   "seerr GET /api/v1/movie/587807/recommendations": "demo/seerr/recommendations.json",
+  // The ideas' genres, named: For you is filtered by them.
+  "seerr GET /api/v1/genres/movie": "demo/seerr/genres-movie.json",
+  "seerr GET /api/v1/genres/tv": "demo/seerr/genres-tv.json",
   "seerr GET /api/v1/person/7001": "demo/seerr/person.json",
   "seerr GET /api/v1/person/7001/combined_credits": "demo/seerr/person-credits.json",
   "seerr GET /api/v1/user": "demo/seerr/users.json",

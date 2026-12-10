@@ -4,12 +4,21 @@ import Testing
 
 /// For you, in the words the iPhone shows it.
 struct ForYouTests {
-    private func idea(_ kind: String, _ id: Int, because: [String], watched: [String]? = nil) throws -> Suggestion {
+    private func idea(
+        _ kind: String,
+        _ id: Int,
+        because: [String],
+        watched: [String]? = nil,
+        genres: [String]? = nil,
+        rating: Double? = nil
+    ) throws -> Suggestion {
         let list = { (titles: [String]) in titles.map { "\"\($0)\"" }.joined(separator: ",") }
         let watchedKey = watched.map { #","watched":[\#(list($0))]"# } ?? ""
+        let genresKey = genres.map { #","genres":[\#(list($0))]"# } ?? ""
+        let ratingKey = rating.map { #","rating":\#($0)"# } ?? ""
         return try JSONDecoder().decode(
             Suggestion.self,
-            from: Data(#"{"title":{"kind":"\#(kind)","tmdbId":\#(id),"title":"T\#(id)","state":"requestable"},"because":[\#(list(because))]\#(watchedKey)}"#.utf8)
+            from: Data(#"{"title":{"kind":"\#(kind)","tmdbId":\#(id),"title":"T\#(id)","state":"requestable"\#(ratingKey)},"because":[\#(list(because))]\#(watchedKey)\#(genresKey)}"#.utf8)
         )
     }
 
@@ -43,6 +52,71 @@ struct ForYouTests {
         #expect(ForYouFilter.all.apply(ideas).map(\.id) == ["movie:1", "series:2"])
         #expect(ForYouFilter.movies.apply(ideas).map(\.id) == ["movie:1"])
         #expect(ForYouFilter.series.apply(ideas).map(\.id) == ["series:2"])
+    }
+
+    @Test func theFiltersKeepTheIdeasOfAGenreARatingOrFromWhatWasWatched() throws {
+        let ideas = try [
+            idea("movie", 1, because: ["Runner"], genres: ["Drama", "Mystery"], rating: 7.6),
+            idea("movie", 2, because: [], watched: ["Arrival"], genres: ["Action"], rating: 8.2),
+            idea("series", 3, because: ["Runner"], watched: [], genres: ["Drama"], rating: 6.9),
+            // Nobody rated it, and Quai Home names no genre for it.
+            idea("series", 4, because: ["Runner"], watched: ["Severance"]),
+        ]
+        let ids = { (filters: IdeaFilters) in filters.apply(ideas).map(\.title.tmdbId) }
+        #expect(ids(IdeaFilters()) == [1, 2, 3, 4])
+        #expect(!IdeaFilters().isNarrowed)
+        #expect(ids(IdeaFilters(genre: "Drama")) == [1, 3])
+        #expect(ids(IdeaFilters(genre: "Western")) == [])
+        #expect(ids(IdeaFilters(rating: .seven)) == [1, 2])
+        #expect(ids(IdeaFilters(rating: .eight)) == [2])
+        // An empty `watched` is no title watched.
+        #expect(ids(IdeaFilters(watchedOnly: true)) == [2, 4])
+        // All of them at once, with the kind.
+        #expect(ids(IdeaFilters(kind: .movies, genre: "Drama", rating: .seven)) == [1])
+        #expect(ids(IdeaFilters(kind: .series, genre: "Drama", rating: .seven)) == [])
+        #expect(IdeaFilters(genre: "Drama").isNarrowed)
+        #expect(IdeaFilters(rating: .seven).isNarrowed)
+        #expect(IdeaFilters(watchedOnly: true).isNarrowed)
+        #expect(!IdeaFilters(kind: .movies).isNarrowed)
+        #expect(IdeaFilters(genre: "Drama", rating: .eight, watchedOnly: true).apply([]).isEmpty)
+    }
+
+    @Test func theGenresToChooseFromAreTheKindsEachOnceByName() throws {
+        let ideas = try [
+            idea("movie", 1, because: ["Runner"], genres: ["Mystery", "Drama"]),
+            idea("movie", 2, because: ["Runner"], genres: ["action", "Drama"]),
+            idea("series", 3, because: ["Runner"], genres: ["Sci-Fi & Fantasy", "Drama"]),
+            idea("series", 4, because: ["Runner"]),
+        ]
+        #expect(IdeaFilters().genres(of: ideas) == ["action", "Drama", "Mystery", "Sci-Fi & Fantasy"])
+        #expect(IdeaFilters(kind: .series).genres(of: ideas) == ["Drama", "Sci-Fi & Fantasy"])
+        #expect(IdeaFilters().count(of: "Drama", in: ideas) == 3)
+        #expect(IdeaFilters(kind: .movies).count(of: "Drama", in: ideas) == 2)
+        #expect(IdeaFilters().count(of: "Western", in: ideas) == 0)
+        // No genre named (an older Quai Home, or Seerr didn't name them): none to choose from.
+        #expect(try IdeaFilters().genres(of: [idea("movie", 5, because: ["Runner"])]).isEmpty)
+        #expect(IdeaFilters().genres(of: []).isEmpty)
+    }
+
+    @Test func anotherKindLetsGoAGenreItsIdeasDontHave() throws {
+        let ideas = try [
+            idea("movie", 1, because: ["Runner"], genres: ["Science Fiction", "Drama"]),
+            idea("series", 2, because: ["Runner"], genres: ["Sci-Fi & Fantasy", "Drama"]),
+        ]
+        var filters = IdeaFilters(genre: "Science Fiction", rating: .seven, watchedOnly: true)
+        filters.choose(.series, of: ideas)
+        #expect(filters == IdeaFilters(kind: .series, rating: .seven, watchedOnly: true))
+        var kept = IdeaFilters(genre: "Drama")
+        kept.choose(.movies, of: ideas)
+        #expect(kept == IdeaFilters(kind: .movies, genre: "Drama"))
+        kept.choose(.all, of: [])
+        #expect(kept == IdeaFilters())
+    }
+
+    @Test func aRatingIsNamedInTheMenuAndOnItsChip() {
+        #expect(IdeaRating.allCases.map(\.title) == ["Any rating", "7 and more", "8 and more"])
+        #expect(IdeaRating.seven.short == "7+")
+        #expect(IdeaRating.eight.short == "8+")
     }
 
     @Test func aDrawTakesTwentyDifferentIdeasShownBestFirst() throws {

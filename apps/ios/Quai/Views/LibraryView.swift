@@ -175,7 +175,7 @@ struct LibraryView: View {
                         ForEach(LibrarySort.allCases) { Label($0.label, systemImage: $0.systemImage).tag($0) }
                     }
                 } label: {
-                    menuIcon("arrow.up.arrow.down", label: "Sort by \(sort.label)")
+                    MenuIcon(systemImage: "arrow.up.arrow.down", label: "Sort by \(sort.label)")
                 }
                 Menu {
                     Picker("Show", selection: $filter) {
@@ -185,20 +185,11 @@ struct LibraryView: View {
                         ForEach(LibraryLayout.allCases) { Label($0.label, systemImage: $0.systemImage).tag($0) }
                     }
                 } label: {
-                    menuIcon("line.3.horizontal.decrease", label: "Show \(filter.label)")
+                    MenuIcon(systemImage: "line.3.horizontal.decrease", label: "Show \(filter.label)")
                 }
             }
             .glassEffect(.regular.interactive(), in: Capsule())
         }
-    }
-
-    private func menuIcon(_ systemImage: String, label: String) -> some View {
-        Image(systemName: systemImage)
-            .font(.system(size: 17, weight: .semibold))
-            .foregroundStyle(Palette.primaryText)
-            .frame(width: 48, height: 44)
-            .contentShape(Rectangle())
-            .accessibilityLabel(label)
     }
 
     /// "Wanted · 5": a filter's name with how many of the scope's titles it keeps.
