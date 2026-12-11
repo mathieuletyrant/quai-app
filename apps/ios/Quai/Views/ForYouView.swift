@@ -34,7 +34,7 @@ enum IdeaRating: Double, CaseIterable {
     func includes(_ idea: Suggestion) -> Bool { self == .any || (idea.title.rating ?? 0) >= rawValue }
 }
 
-/// For you's filters (GLOSSARY: For you): the ideas it draws from. A kind, a genre, a rating, and
+/// For you's filters (GLOSSARY: For you): the ideas it lists. A kind, a genre, a rating, and
 /// only the ideas from what the home watched.
 struct IdeaFilters: Equatable {
     var kind = ForYouFilter.all
@@ -59,6 +59,9 @@ struct IdeaFilters: Equatable {
         Set(kind.apply(ideas).flatMap { $0.genres ?? [] }).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
     }
 
+    /// Under the ideas listed: "87 ideas", "1 idea".
+    static func counted(_ count: Int) -> String { count == 1 ? "1 idea" : "\(count) ideas" }
+
     /// How many of the kind's ideas have a genre: "Drama · 12".
     func count(of genre: String, in ideas: [Suggestion]) -> Int {
         kind.apply(ideas).filter { $0.genres?.contains(genre) == true }.count
@@ -69,79 +72,6 @@ struct IdeaFilters: Equatable {
         self.kind = kind
         if let genre, !genres(of: ideas).contains(genre) { self.genre = nil }
     }
-}
-
-/// For you's ideas as shown (GLOSSARY: For you): drawn from the 100 Quai Home keeps, the best
-/// more likely, anew each time they show. Other ideas draws others than the ones already shown while
-/// enough are left, then starts over.
-struct IdeaDraw: Equatable {
-    /// How many the screen shows at once.
-    static let size = 20
-
-    /// The ids drawn.
-    private(set) var ids: [String] = []
-    /// Every id drawn since the screen opened: Other ideas draws others.
-    private(set) var shown: Set<String> = []
-
-    init() {}
-
-    private init(ids: [String], shown: Set<String>) {
-        self.ids = ids
-        self.shown = shown
-    }
-
-    var isEmpty: Bool { ids.isEmpty }
-
-    /// The ideas drawn that are still in `all` (an idea hidden leaves), best first.
-    func ideas(_ all: [Suggestion]) -> [Suggestion] {
-        let drawn = Set(ids)
-        return all.filter { drawn.contains($0.id) }
-    }
-
-    /// The best `count` of the ideas drawn (the Home tile's), else of all of them before a draw.
-    func best(_ count: Int, of all: [Suggestion]) -> [Suggestion] {
-        Array((isEmpty ? all : ideas(all)).prefix(count))
-    }
-
-    /// How likely the idea at `rank` (0: the best) is drawn, against the best: half as likely at
-    /// 10, a quarter at 30.
-    static func weight(rank: Int) -> Double { 10 / (10 + Double(rank)) }
-
-    /// `count` ideas of `all` (ranked, the best first), others than the ones shown; when fewer are
-    /// left, those and the rest from all of them, the ones shown forgotten.
-    func next(_ all: [Suggestion], count: Int = size, using random: inout some RandomNumberGenerator) -> IdeaDraw {
-        let ranked = Array(all.enumerated())
-        var unseen = ranked.filter { !shown.contains($0.element.id) }
-        var picked: [String] = []
-        var seen = shown
-        if unseen.count < count {
-            picked = unseen.map(\.element.id)
-            seen = []
-            unseen = ranked.filter { !picked.contains($0.element.id) }
-        }
-        while picked.count < count, !unseen.isEmpty {
-            let total = unseen.reduce(0) { $0 + Self.weight(rank: $1.offset) }
-            var left = Double.random(in: 0..<total, using: &random)
-            var index = unseen.count - 1
-            for (position, idea) in unseen.enumerated() {
-                left -= Self.weight(rank: idea.offset)
-                if left < 0 {
-                    index = position
-                    break
-                }
-            }
-            picked.append(unseen.remove(at: index).element.id)
-        }
-        return IdeaDraw(ids: picked, shown: seen.union(picked))
-    }
-
-    func next(_ all: [Suggestion], count: Int = size) -> IdeaDraw {
-        var random = SystemRandomNumberGenerator()
-        return next(all, count: count, using: &random)
-    }
-
-    /// Other ideas shows only when there are more than the screen shows.
-    static func offered(count: Int) -> Bool { count > size }
 }
 
 extension Components.Schemas.Suggestions {
@@ -166,9 +96,9 @@ extension Components.Schemas.Suggestions {
 }
 
 /// For you (GLOSSARY): ideas of titles to add, from TMDB's recommendations for what the home watched
-/// and added last, 20 drawn each time it opens. Add in a tap or a swipe right; a swipe left (or a
-/// long press) hides an idea for the whole home. Its filters keep the ideas of a kind, a genre, a
-/// rating or from what the home watched: the 20 are drawn from those.
+/// and added last, all the ones Quai Home keeps, the best first. Add in a tap or a swipe right; a
+/// swipe left (or a long press) hides an idea for the whole home. Its filters keep the ideas of a
+/// kind, a genre, a rating or from what the home watched.
 struct ForYouView: View {
     @Environment(Connection.self) private var connection
     @State private var filters = IdeaFilters()
@@ -176,60 +106,37 @@ struct ForYouView: View {
     /// What couldn't be done ("Couldn't hide it"), and why.
     @State private var failureTitle = ""
     @State private var failure: String?
-    /// Other ideas is drawing: the rows wait, greyed, so the new ones are seen to come.
-    @State private var drawing = false
-    /// How many times Other ideas drew: its arrows turn, and the iPhone taps, each time.
-    @State private var draws = 0
+    /// Quai Home works the ideas out again (a title set aside or brought back): the rows wait, greyed.
+    @State private var working = false
 
     private var list: Components.Schemas.Suggestions? { connection.suggestions }
     private var ideas: [Suggestion] { list?.items ?? [] }
-    /// The ideas the filters keep: the ones Other ideas goes through.
-    private var chosen: [Suggestion] { filters.apply(ideas) }
+    /// The ideas the filters keep, all listed.
+    private var shown: [Suggestion] { filters.apply(ideas) }
     /// The genres to filter by: none while Quai Home names none (an older one, or Seerr didn't).
     private var genres: [String] { filters.genres(of: ideas) }
     /// An idea from a title watched: else "From what you watched" would keep nothing.
     private var someWatched: Bool { ideas.contains { $0.watched?.isEmpty == false } }
-    /// The Home tile's draw, so its ideas are here; drawn anew on a pull, Other ideas or another filter.
-    private var draw: IdeaDraw {
-        get { connection.ideaDraw }
-        nonmutating set { connection.ideaDraw = newValue }
-    }
-
-    private var shown: [Suggestion] { draw.isEmpty ? Array(chosen.prefix(IdeaDraw.size)) : draw.ideas(chosen) }
-
-    /// The header's id: Other ideas scrolls back to it.
-    private static let top = "top"
 
     var body: some View {
-        ScrollViewReader { scroll in
-            screen(scroll)
-        }
-        .refreshable {
-            await connection.loadSuggestions(now: true)
-            draw = IdeaDraw().next(chosen)
-        }
-        // None drawn yet (not opened from the Home), or every one drawn is gone (hidden, worked out again).
-        .onChange(of: chosen.map(\.id), initial: true) {
-            if draw.ideas(chosen).isEmpty { draw = IdeaDraw().next(chosen) }
-        }
-        .onChange(of: filters) { draw = IdeaDraw().next(chosen) }
-        .task {
-            requests.requested = { _ in await connection.loadSuggestions() }
-            await connection.loadSuggestions()
-            if connection.library == nil { await connection.loadLibrary() }
-        }
-        .titleRequests(requests)
-        .alert(failureTitle, isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        screen
+            .refreshable { await connection.loadSuggestions(now: true) }
+            .task {
+                requests.requested = { _ in await connection.loadSuggestions() }
+                await connection.loadSuggestions()
+                if connection.library == nil { await connection.loadLibrary() }
+            }
+            .titleRequests(requests)
+            .alert(failureTitle, isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(failure ?? "")
+            }
     }
 
-    private func screen(_ scroll: ScrollViewProxy) -> some View {
+    private var screen: some View {
         Screen(swipeableRows: true) {
             ScreenHeader(title: "For you", subtitle: list?.checkedText())
-                .id(Self.top)
         } content: {
             if let error = connection.suggestionsError {
                 MessageTile(title: "Can't load the ideas", message: error, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
@@ -256,18 +163,6 @@ struct ForYouView: View {
             }
             ForEach(shown) { idea in
                 swipeableRow(idea)
-            }
-            if IdeaDraw.offered(count: chosen.count) {
-                Button {
-                    otherIdeas(scroll)
-                } label: {
-                    Label("Other ideas", systemImage: "arrow.triangle.2.circlepath")
-                        .symbolEffect(.rotate, value: draws)
-                }
-                .buttonStyle(PillButtonStyle(prominent: false))
-                .disabled(drawing)
-                .sensoryFeedback(.impact(weight: .light), trigger: draws)
-                .padding(.top, 4)
             }
             if let aside = list?.setAside, !aside.isEmpty {
                 setAsideMenu(aside)
@@ -313,7 +208,7 @@ struct ForYouView: View {
                 MenuIcon(systemImage: "line.3.horizontal.decrease", label: "Filter the ideas")
             }
             .glassEffect(.regular.interactive(), in: Capsule())
-            .disabled(drawing)
+            .disabled(working)
             .accessibilityIdentifier("for-you-filters")
         }
     }
@@ -338,32 +233,11 @@ struct ForYouView: View {
         }
     }
 
-    /// How long the rows wait, greyed, before Other ideas' new ones show: the draw itself is
-    /// instant, and without it the list changed under the finger unseen.
-    static let drawingPause = Duration.milliseconds(450)
-
-    /// Back to the top, the rows greyed a moment, then the new ones fading in.
-    private func otherIdeas(_ scroll: ScrollViewProxy) {
-        draws += 1
-        withAnimation(.smooth) {
-            drawing = true
-            scroll.scrollTo(Self.top, anchor: .top)
-        }
-        Task {
-            try? await Task.sleep(for: Self.drawingPause)
-            withAnimation(.smooth) {
-                draw = draw.next(chosen)
-                drawing = false
-            }
-        }
-    }
-
     /// "87 ideas · From what you watched and added last · TMDB, via Seerr", and how to swipe: the
     /// rows show no menu of their own.
     private var footnote: String {
-        let source = "From what you watched and added last · TMDB, via Seerr"
-        let counted = IdeaDraw.offered(count: chosen.count) ? "\(chosen.count) ideas · " + source : source
-        return counted + "\nSwipe an idea left to hide it, right to add it. Long-press it for no more ideas from a title."
+        // None listed (the filters keep none): no "0 ideas".
+        (shown.isEmpty ? "" : IdeaFilters.counted(shown.count) + " · ") + "From what you watched and added last · TMDB, via Seerr\nSwipe an idea left to hide it, right to add it. Long-press it for no more ideas from a title."
     }
 
     /// "2 titles set aside": each brought back from its menu.
@@ -380,12 +254,12 @@ struct ForYouView: View {
                 .foregroundStyle(Palette.accent)
                 .frame(maxWidth: .infinity)
         }
-        .disabled(drawing)
+        .disabled(working)
     }
 
-    /// An idea's row: swiped right to add it, left to hide it; greyed, still, while ideas are drawn.
+    /// An idea's row: swiped right to add it, left to hide it; greyed, still, while ideas are worked out.
     @ViewBuilder private func swipeableRow(_ idea: Suggestion) -> some View {
-        if drawing {
+        if working {
             row(idea)
                 .redacted(reason: .placeholder)
                 .opacity(0.6)
@@ -459,27 +333,24 @@ struct ForYouView: View {
     }
 
     private func setAside(_ source: Components.Schemas.IdeaSource) {
-        redraw(failing: "Couldn't set it aside") { try await connection.setAside(source) }
+        workOut(failing: "Couldn't set it aside") { try await connection.setAside(source) }
     }
 
     private func bringBack(_ source: Components.Schemas.IdeaSource) {
-        redraw(failing: "Couldn't bring it back") { try await connection.bringBack(source) }
+        workOut(failing: "Couldn't bring it back") { try await connection.bringBack(source) }
     }
 
     /// Ideas worked out again on Quai Home (a title set aside or brought back): the rows greyed
-    /// while it does, then 20 drawn anew from what it gives.
-    private func redraw(failing title: String, _ change: @escaping () async throws -> Void) {
-        withAnimation(.smooth) { drawing = true }
+    /// while it does.
+    private func workOut(failing title: String, _ change: @escaping () async throws -> Void) {
+        withAnimation(.smooth) { working = true }
         Task {
             do {
                 try await change()
             } catch {
                 fail(title, error)
             }
-            withAnimation(.smooth) {
-                draw = IdeaDraw().next(chosen)
-                drawing = false
-            }
+            withAnimation(.smooth) { working = false }
         }
     }
 

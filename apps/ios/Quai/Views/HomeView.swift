@@ -246,7 +246,7 @@ struct HomeView: View {
         }
     }
 
-    /// Only while Quai Home has ideas: a few of them, drawn anew each time. It opens For you.
+    /// Only while Quai Home has ideas: the best of them. It opens For you.
     @ViewBuilder private func forYouTile(small: Bool) -> some View {
         if let ideas = connection.suggestions?.items, !ideas.isEmpty {
             NavigationLink { ForYouView() } label: { ForYouTile(ideas: ideas, small: small) }

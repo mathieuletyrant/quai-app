@@ -32,7 +32,7 @@ export const suggestionsWorkedOutEveryMs = 3600_000
 
 /** How many of the titles watched last, and of the titles added last, the ideas come from. */
 export const sourcesLimit = 15
-/** How many ideas are kept: the app draws 20 of them each time it shows them. */
+/** How many ideas are kept: the app lists them all, the best first. */
 export const suggestionsLimit = 100
 /** What a title watched that recommends an idea weighs, against one added: watching says more. */
 export const watchedWeight = 2
