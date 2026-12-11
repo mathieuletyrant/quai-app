@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.32.0](https://github.com/mathieuletyrant/quai-app/compare/v3.31.0...v3.32.0) (2026-12-11)
+
+
+### ✨ Features
+
+* For you lists every idea, no draw of 20 ([#315](https://github.com/mathieuletyrant/quai-app/issues/315)) ([29666a3](https://github.com/mathieuletyrant/quai-app/commit/29666a3cc9d9057c4d22244c66856d925ed3e559))
+
 ## [3.31.0](https://github.com/mathieuletyrant/quai-app/compare/v3.30.0...v3.31.0) (2026-12-10)
 
 
