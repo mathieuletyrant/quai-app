@@ -244,7 +244,7 @@ export type Suggestion = typeof Suggestion.Type
  * For you: ideas of titles to add, from TMDB's recommendations for what the home watched last on
  * Jellyfin and the last titles added to Radarr and Sonarr, as Quai Home last worked them out (every
  * hour), the 100 best: the heaviest first (a title watched recommending it counts twice one added),
- * then the best rated. The app draws from them. `status` as the requests' (`unavailable`: Seerr
+ * then the best rated. The app lists them all. `status` as the requests' (`unavailable`: Seerr
  * didn't answer, the ideas are the last ones).
  */
 export const Suggestions = Schema.Struct({

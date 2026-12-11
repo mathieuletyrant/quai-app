@@ -119,90 +119,22 @@ struct ForYouTests {
         #expect(IdeaRating.eight.short == "8+")
     }
 
-    @Test func aDrawTakesTwentyDifferentIdeasShownBestFirst() throws {
+    @Test func theFiltersKeepEveryIdeaThatPassesHoweverMany() throws {
+        // The 100 Quai Home keeps, two of them rated 8 and more, far down the list.
+        let ideas = try (1...100).map { try idea("movie", $0, because: ["Runner"], rating: $0 > 98 ? 8.4 : 6.5) }
+        #expect(IdeaFilters().apply(ideas).map(\.title.tmdbId) == Array(1...100))
+        #expect(IdeaFilters(rating: .eight).apply(ideas).map(\.title.tmdbId) == [99, 100])
+        #expect(IdeaFilters.counted(100) == "100 ideas")
+        #expect(IdeaFilters.counted(1) == "1 idea")
+        #expect(IdeaFilters.counted(0) == "0 ideas")
+    }
+
+    @Test func theTileShowsTheBestIdeasTheOnesForYouListsFirst() throws {
         let ideas = try (1...100).map { try idea("movie", $0, because: ["Runner"]) }
-        var random = Seeded(1)
-        let draw = IdeaDraw().next(ideas, using: &random)
-        let shown = draw.ideas(ideas).map(\.title.tmdbId)
-        #expect(shown.count == 20)
-        #expect(Set(shown).count == 20)
-        #expect(shown == shown.sorted())
-        #expect(IdeaDraw().isEmpty)
-        #expect(draw.ideas([]).isEmpty)
-    }
-
-    @Test func eachDrawIsAnotherOne() throws {
-        let ideas = try (1...100).map { try idea("movie", $0, because: ["Runner"]) }
-        var random = Seeded(7)
-        let first = IdeaDraw().next(ideas, using: &random).ids
-        let second = IdeaDraw().next(ideas, using: &random).ids
-        #expect(first != second)
-    }
-
-    @Test func otherIdeasDrawsOnlyIdeasNotShownThenStartsOver() throws {
-        let ideas = try (1...45).map { try idea("movie", $0, because: ["Runner"]) }
-        var random = Seeded(3)
-        let first = IdeaDraw().next(ideas, using: &random)
-        let second = first.next(ideas, using: &random)
-        #expect(Set(first.ids).isDisjoint(with: second.ids))
-        // 5 left unseen: all of them, and 15 more from all the others.
-        let third = second.next(ideas, using: &random)
-        let unseen = Set(ideas.map(\.id)).subtracting(first.ids).subtracting(second.ids)
-        #expect(unseen.count == 5)
-        #expect(unseen.isSubset(of: third.ids))
-        #expect(third.ids.count == 20)
-        #expect(Set(third.ids).count == 20)
-        // The ones shown forgotten: the next draw may take any of the others again.
-        #expect(third.shown == Set(third.ids))
-    }
-
-    @Test func fewerIdeasThanADrawAreAllShown() throws {
-        let ideas = try (1...6).map { try idea("series", $0, because: ["Runner"]) }
-        var random = Seeded(5)
-        #expect(IdeaDraw().next(ideas, using: &random).ideas(ideas).map(\.title.tmdbId) == Array(1...6))
-        #expect(IdeaDraw().next([], using: &random).isEmpty)
-    }
-
-    @Test func theBestIdeasAreDrawnMoreOften() throws {
-        let ideas = try (1...100).map { try idea("movie", $0, because: ["Runner"]) }
-        var random = Seeded(11)
-        var best = 0
-        var last = 0
-        for _ in 0..<2000 {
-            let rank = try #require(IdeaDraw().next(ideas, count: 1, using: &random).ideas(ideas).first).title.tmdbId
-            if rank <= 10 { best += 1 }
-            if rank > 90 { last += 1 }
-        }
-        #expect(best > last * 3)
-        #expect(last > 0)
-        #expect(IdeaDraw.weight(rank: 0) == 1)
-        #expect(IdeaDraw.weight(rank: 10) == 0.5)
-    }
-
-    @Test func theTilesIdeasAreTheBestOfTheDrawForYouLists() throws {
-        let ideas = try (1...100).map { try idea("movie", $0, because: ["Runner"]) }
-        var random = Seeded(9)
-        let draw = IdeaDraw().next(ideas, using: &random)
-        let tile = draw.best(4, of: ideas)
-        // On the screen the tile opens, first: never an idea it doesn't list.
-        #expect(tile.map(\.id) == Array(draw.ideas(ideas).prefix(4)).map(\.id))
-        #expect(Set(tile.map(\.id)).isSubset(of: draw.ids))
-        // Before a draw, the best of all.
-        #expect(IdeaDraw().best(4, of: ideas).map(\.title.tmdbId) == [1, 2, 3, 4])
-        #expect(draw.best(4, of: []).isEmpty)
-    }
-
-    @Test func anIdeaHiddenLeavesTheDraw() throws {
-        let ideas = try (1...3).map { try idea("movie", $0, because: ["Runner"]) }
-        var random = Seeded(2)
-        let draw = IdeaDraw().next(ideas, using: &random)
-        #expect(draw.ideas(ideas.filter { $0.title.tmdbId != 2 }).map(\.title.tmdbId) == [1, 3])
-    }
-
-    @Test func otherIdeasShowsOnlyBeyondTwenty() {
-        #expect(!IdeaDraw.offered(count: 0))
-        #expect(!IdeaDraw.offered(count: 20))
-        #expect(IdeaDraw.offered(count: 21))
+        #expect(ForYouTile.best(of: ideas, small: false).map(\.title.tmdbId) == [1, 2, 3, 4])
+        #expect(ForYouTile.best(of: ideas, small: true).map(\.title.tmdbId) == [1])
+        #expect(ForYouTile.best(of: Array(ideas.prefix(2)), small: false).map(\.title.tmdbId) == [1, 2])
+        #expect(ForYouTile.best(of: [], small: false).isEmpty)
     }
 
     @Test func seerrSilentSaysSinceWhenTheIdeasAreKept() throws {
@@ -214,20 +146,5 @@ struct ForYouTests {
         let ok = try JSONDecoder().decode(Components.Schemas.Suggestions.self, from: Data(#"{"items":[],"status":"ok"}"#.utf8))
         #expect(ok.silentText == nil)
         #expect(ok.checkedText() == nil)
-    }
-}
-
-/// A random number generator that draws the same numbers each run (SplitMix64).
-struct Seeded: RandomNumberGenerator {
-    private var state: UInt64
-
-    init(_ seed: UInt64) { state = seed }
-
-    mutating func next() -> UInt64 {
-        state &+= 0x9E37_79B9_7F4A_7C15
-        var mixed = state
-        mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
-        mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
-        return mixed ^ (mixed >> 31)
     }
 }

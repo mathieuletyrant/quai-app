@@ -43,25 +43,20 @@ enum Because {
 }
 
 /// The Home's For you tile: large, four ideas' posters; small, one idea and the titles it comes
-/// from. The best of the 20 drawn anew each time the Home shows (`IdeaDraw`), the ones For you then
-/// lists. Hidden while Quai Home has no idea.
+/// from. The best ideas, the ones For you lists first. Hidden while Quai Home has no idea.
 struct ForYouTile: View {
-    @Environment(Connection.self) private var connection
     let ideas: [Suggestion]
     var small = false
 
     static let symbol = "sparkle"
 
-    private var shown: [Suggestion] { connection.ideaDraw.best(small ? 1 : 4, of: ideas) }
+    private var shown: [Suggestion] { Self.best(of: ideas, small: small) }
+
+    /// The ideas a tile shows: the best four, or the best one on a small tile.
+    static func best(of ideas: [Suggestion], small: Bool) -> [Suggestion] { Array(ideas.prefix(small ? 1 : 4)) }
 
     var body: some View {
-        Group {
-            if small { smallBody } else { largeBody }
-        }
-        .onAppear { connection.ideaDraw = IdeaDraw().next(ideas) }
-        .onChange(of: ideas.map(\.id)) {
-            if connection.ideaDraw.ideas(ideas).isEmpty { connection.ideaDraw = IdeaDraw().next(ideas) }
-        }
+        if small { smallBody } else { largeBody }
     }
 
     private var largeBody: some View {
