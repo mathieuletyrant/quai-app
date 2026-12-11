@@ -53,7 +53,7 @@ struct ForYouTile: View {
     private var shown: [Suggestion] { Self.best(of: ideas, small: small) }
 
     /// The ideas a tile shows: the best four, or the best one on a small tile.
-    static func best(of ideas: [Suggestion], small: Bool) -> [Suggestion] { Array(ideas.prefix(small ? 1 : 4)) }
+    nonisolated static func best(of ideas: [Suggestion], small: Bool) -> [Suggestion] { Array(ideas.prefix(small ? 1 : 4)) }
 
     var body: some View {
         if small { smallBody } else { largeBody }
