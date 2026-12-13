@@ -556,16 +556,15 @@ private struct Shimmer: ViewModifier {
                         .frame(width: band)
                         // From fully off the left edge to fully off the right one.
                         .offset(x: -band + phase * (geometry.size.width + band))
+                        // On the band alone, not `withAnimation`: that one would loop whatever else
+                        // is laid out as the view appears, a List settling under its row included.
+                        .animation(.linear(duration: 1.4).delay(0.2).repeatForever(autoreverses: false), value: phase)
                     }
                     .mask(content)
                     .allowsHitTesting(false)
                 }
             }
-            .onAppear {
-                withAnimation(.linear(duration: 1.4).delay(0.2).repeatForever(autoreverses: false)) {
-                    phase = 1
-                }
-            }
+            .onAppear { phase = 1 }
     }
 }
 
