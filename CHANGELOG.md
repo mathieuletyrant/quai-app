@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.32.1](https://github.com/mathieuletyrant/quai-app/compare/v3.32.0...v3.32.1) (2026-12-13)
+
+
+### 🐛 Fixes
+
+* a loading poster's shimmer no longer loops the list it is in ([#317](https://github.com/mathieuletyrant/quai-app/issues/317)) ([0f894d0](https://github.com/mathieuletyrant/quai-app/commit/0f894d040083f38bf9e719ade70a08c1e12bd7ff))
+
 ## [3.32.0](https://github.com/mathieuletyrant/quai-app/compare/v3.31.0...v3.32.0) (2026-12-11)
 
 
