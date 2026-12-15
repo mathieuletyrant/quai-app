@@ -210,7 +210,7 @@ added, Wanted, *For you*, Storage, Services, Trackers), in the order an iPhone c
 each *large* (the whole width) or *small* (half of it: two small tiles in a row share it, a small one
 before a large one stays alone on its half; Recently added and Wanted small until chosen otherwise).
 Arranged on the Home itself: a tile's long press resizes or hides it, or edits the Home, where tiles
-are dragged onto one another to move. Part of its preferences. A tile with nothing to show stays out wherever it is placed, but Services, which always
+are dragged onto one another to move. The Upcoming tile's long press also chooses its view (list or calendar). Part of its preferences. A tile with nothing to show stays out wherever it is placed, but Services, which always
 has the services' state to show. To fix, Requests and Alerts aren't tiles: they are the Home counts.
 _Avoid_: dashboard, widgets
 
@@ -577,6 +577,14 @@ ignores the download), for good.
 things: what is *coming* (the release days of titles without a file) and what is *going* (planned
 deletions, stuck removals, seed cleanups). It only shows; acting on one of them happens where it
 already can (To fix). Not the queue: what downloads now is an activity.
+
+**Upcoming's view** (`UpcomingShownAs`). How an iPhone shows Upcoming: as a *list* (its rows by
+period: today, this week, this month, then month by month) or as a *calendar* (one week at a time,
+Monday to Sunday: its strip, what it adds up to, what takes the whole week, then each day's rows;
+only this week and the weeks with something). Chosen on the Upcoming screen, and for the Home's
+Upcoming tile from its long press: each keeps its own, on the iPhone only (not part of its
+preferences), a list until chosen otherwise.
+_Avoid_: mode, layout (that is the Library's, and the Home's)
 
 **Planned deletion**. Reclaimerr removing a title from the library, on its own, at a date it
 planned. It is a fix (notified), and an Upcoming row, then *gone* once Reclaimerr did it.
