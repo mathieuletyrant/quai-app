@@ -17,8 +17,8 @@ import { eventFeed, unseenSince } from "./EventFeed.ts"
 export const isDownloadId = (value: unknown) =>
   typeof value === "string" && (/^[0-9a-fA-F]{40}$/.test(value) || /^SABnzbd_nzo_[A-Za-z0-9_]{1,80}$/.test(value))
 import { shownTitle } from "../storage/SeedingOnly.ts"
+import { pausedByHand } from "./downloadClient.ts"
 import { type Integration, readSnapshot, watchOf } from "./Integration.ts"
-import { pausedByHand } from "./transmission.ts"
 
 /**
  * Cleanuparr (github.com/Cleanuparr/Cleanuparr, 2.11): removes stalled, slow, failed-import and
@@ -457,7 +457,7 @@ export const seedingRuleOf = (rules: ReadonlyArray<SeedingRule>, torrent: Seedin
 /** A client counts seeding time, and the ratio grows, only while the torrent seeds. */
 const isStopped = (torrent: SeedingTorrent) => /^(paused|stopped)/i.test(torrent.state)
 
-/** The home's download client in the download cleaner's settings, as Cleanuparr names its type: the one Quai reads. */
+/** A download client of the home in the download cleaner's settings, as Cleanuparr names its type. */
 const cleanedClient = (settings: DownloadCleanerSettings, client: DownloadClientService) =>
   settings.clients.find((candidate) =>
     candidate.downloadClientEnabled && sameId(candidate.downloadClientTypeName, journalSourceNames[client])
@@ -515,7 +515,7 @@ const takesAtOnce = (rule: SeedingRule) => rule.maxSeedTime === 0 || (rule.maxRa
  * torrent keeps seeding.
  */
 export const seedCleanups = <T extends SeedingTorrent>(input: {
-  /** The home's download client: Cleanuparr's rules are read for it. */
+  /** The download client the torrents are in: Cleanuparr's rules are read for it. */
   readonly client: DownloadClientService
   readonly settings: DownloadCleanerSettings
   readonly torrents: ReadonlyArray<T>

@@ -4,6 +4,7 @@ import {
   Connection,
   type DownloadClient,
   FinishedTorrent,
+  pausedByHand,
   TorrentFile,
   TorrentProgress,
   Transfer,
@@ -72,9 +73,6 @@ const progress = torrentsAs(
       eta: torrent.eta < 0 ? unknownEta : torrent.eta
     }))
 )
-
-/** A torrent paused by hand before its seed limits: Cleanuparr's download cleaner leaves it alone. */
-export const pausedByHand = "pausedByHand"
 
 /** What a finished torrent's status means, in the words the others are read with (`paused…`, `stopped…`: it doesn't seed). */
 const stateOf = (torrent: { readonly status: number; readonly isFinished: boolean }) =>

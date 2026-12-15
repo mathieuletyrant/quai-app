@@ -7,7 +7,7 @@ import {
   type SeedingTorrent,
   unlinkedCategory
 } from "@quai/domain/integrations/cleanuparr.ts"
-import { pausedByHand } from "@quai/domain/integrations/transmission.ts"
+import { pausedByHand } from "@quai/domain/integrations/downloadClient.ts"
 import { Schema } from "effect"
 import { fixture } from "../fixtures.ts"
 

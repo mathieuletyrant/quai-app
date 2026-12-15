@@ -17,7 +17,7 @@ import {
   transmissionRoute,
   transmissionRpc
 } from "../fakeHome.ts"
-import { fixture } from "../fixtures.ts"
+import { fixture, fixtureText } from "../fixtures.ts"
 import { TestApp } from "../testApp.ts"
 
 const now = Date.parse("2026-12-07T10:00:00Z")
@@ -798,5 +798,100 @@ describe("Free up space on rTorrent, which deletes no file", () => {
         message: "no download client that can remove torrents is reached"
       })
       expect(home.calls.filter((call) => call.service === "rtorrent")).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("Free up space with several download clients", () => {
+  const dune = "8bb0fb90441a2c49557697a3f0b5ebf949cd540e"
+  const folder = "/downloads/radarr/Dune.Part.Two.2024.1080p.WEB-DL-FLUX"
+  const later = 1_797_320_657_000 + 2 * 24 * 3600_000
+  const alone: FakeHomeOptions["disk"] = {
+    [`${folder}/Dune.nfo`]: { id: "nfo", links: 1 },
+    [`${folder}/Dune.Part.Two.2024.1080p.WEB-DL-FLUX.mkv`]: { id: "mkv", links: 1 }
+  }
+  const methodOf = (call: Call) => (call.body as { method?: string } | undefined)?.method
+  const transmission = transmissionRpc({
+    "torrent-get": (call) => ({
+      json: fixture(
+        (call.body as { arguments: { fields: ReadonlyArray<string> } }).arguments.fields.includes("files")
+          ? "transmission/torrent-get-files.json"
+          : "transmission/torrent-get.json"
+      )
+    }),
+    "torrent-remove": { json: { arguments: {}, result: "success" } }
+  })
+  const deluge: Recording = (call) => {
+    switch (methodOf(call)) {
+      case "core.get_torrents_status":
+        return { json: fixture("deluge/torrents-status.json") }
+      case "core.get_torrent_status":
+        return { json: fixture("deluge/torrent-status-files.json") }
+      default:
+        return { json: { result: [], error: null, id: 1 } }
+    }
+  }
+  /** rTorrent seeding Dune too: its torrents, or a torrent's files. */
+  const rtorrent: Recording = (call) => ({
+    body: fixtureText(
+      String(call.body).includes("f.multicall") ? "rtorrent/torrent-files.xml" : "rtorrent/torrents.xml"
+    )
+  })
+  const radarr = {
+    "radarr GET /api/v3/queue": { json: { records: [] } },
+    "radarr GET /api/v3/movie/lookup": "radarr/movie-lookup.json"
+  }
+  const phone = (services: NonNullable<FakeHomeOptions["services"]>, routes: Readonly<Record<string, Recording>>) =>
+    Effect.gen(function*() {
+      const on = yield* phoneOn({ services, disk: alone, answer: recordedHome({ ...radarr, ...routes }) })
+      yield* TestClock.setTime(later)
+      return on
+    })
+
+  it.effect("a torrent two clients both seed is one title, taken out of each, journaled as each one's", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phone(["radarr", "transmission", "deluge"], {
+        [transmissionRoute]: transmission,
+        "deluge POST /json": deluge
+      })
+      const list = yield* api.seedingOnly({ query: { read: "now" } })
+      expect(list.items.map((item) => [item.id, item.sizeBytes])).toEqual([[dune, 3_000_007]])
+      // One torrent, out of two clients: two removed.
+      expect((yield* api.removeSeedingOnly({ payload: { ids: [dune] } })).torrents).toBe(2)
+      const removed = home.calls.filter((call) =>
+        ["torrent-remove", "core.remove_torrents"].includes(methodOf(call) ?? "")
+      )
+      expect(removed.map((call) => call.service)).toEqual(["transmission", "deluge"])
+      // Each client is asked for the torrent once, though the title lists it once per client.
+      expect(removed.map((call) => JSON.stringify(call.body).split(dune).length - 1)).toEqual([1, 1])
+      const { entries } = yield* (yield* Journal).since(undefined)
+      const journaled = entries.filter((entry) => entry.kind === "storage.freeUpSpace")
+      expect(journaled.map((entry) => entry.source)).toEqual(["transmission", "deluge"])
+      expect(journaled.every((entry) => entry.text.startsWith("Removed 1 torrent that"))).toBe(true)
+      // Two clients: Quai can't tell each one's share of the space.
+      expect(journaled.every((entry) => !entry.text.includes("back"))).toBe(true)
+      expect((yield* (yield* DiskReadings).marks).map((mark) => mark.service)).toEqual(["transmission"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a client that didn't answer may seed the same files: nothing is listed, and it is said unavailable", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phone(["radarr", "transmission", "deluge"], { [transmissionRoute]: transmission })
+      const list = yield* api.seedingOnly({ query: { read: "now" } })
+      expect([list.items, list.unavailable]).toEqual([[], ["deluge"]])
+      const error = yield* Effect.flip(api.removeSeedingOnly({ payload: { ids: [dune] } }))
+      expect(error).toMatchObject({ _tag: "FreeUpSpaceFailed", message: "deluge didn't answer" })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("files rTorrent seeds too can't be freed: it would keep seeding files that are gone", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phone(["radarr", "transmission", "rtorrent"], {
+        [transmissionRoute]: transmission,
+        "rtorrent POST /RPC2": rtorrent
+      })
+      const list = yield* api.seedingOnly({ query: { read: "now" } })
+      expect([list.items, list.unavailable]).toEqual([[], []])
+      expect(home.calls.some((call) => call.service === "rtorrent")).toBe(true)
+      expect(yield* Effect.flip(api.removeSeedingOnly({ payload: { ids: [dune] } }))).toMatchObject({
+        _tag: "NotFound"
+      })
     }).pipe(Effect.provide(TestApp)))
 })

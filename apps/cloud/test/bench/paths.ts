@@ -88,7 +88,7 @@ export const gatheredOf = (home: BigHome): Gathered => {
     },
     cleaner: Option.some(home.downloadCleaner),
     job: Option.some({ nextRunTime: new Date(nextRunAt).toISOString() }),
-    finished: Option.some(home.torrents)
+    finished: [{ client: "qbittorrent", torrents: Option.some(home.torrents) }]
   }
   const planned = plannedDeletions(home.candidates, undefined)
   // The To fix list's working out: its planned deletions with their posters, its stuck removals.
@@ -110,7 +110,7 @@ export const gatheredOf = (home: BigHome): Gathered => {
     stack,
     silent: [],
     toFix,
-    plans: plansOf(reachOf({ services: everything }), toFix, stack, now),
+    plans: plansOf(toFix, stack, now),
     library: {
       movies: Option.some(home.movies),
       series: Option.some(home.series),

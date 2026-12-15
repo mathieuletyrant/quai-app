@@ -1,13 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { delugeClient } from "@quai/domain/integrations/deluge.ts"
 import { speeds } from "@quai/domain/integrations/downloadClient.ts"
-import {
-  downloadClientConnection,
-  downloadClientOf,
-  downloadClients,
-  downloadProgress,
-  freeingClientOf
-} from "@quai/domain/integrations/downloadClients.ts"
+import { downloadClientConnection, downloadProgress } from "@quai/domain/integrations/downloadClients.ts"
 import { readJson } from "@quai/domain/integrations/Integration.ts"
 import type { WatchContext } from "@quai/domain/integrations/Integration.ts"
 import { Effect, Option } from "effect"
@@ -27,21 +21,6 @@ const refused = JSON.stringify({ result: null, error: { message: "Unknown method
 const on = (running: ReadonlyArray<string>, services: WatchContext["services"] = ["deluge"]) =>
   ctx(running.map(activity), services)
 
-describe("the home's download client, among four", () => {
-  it("the first Quai Home reaches: qBittorrent, Transmission, Deluge, then rTorrent", () => {
-    expect(downloadClientOf(["rtorrent", "deluge"])).toBe(downloadClients.deluge)
-    expect(downloadClientOf(["radarr", "rtorrent"])).toBe(downloadClients.rtorrent)
-    expect(downloadClientOf(["deluge", "transmission"])).toBe(downloadClients.transmission)
-  })
-
-  it("the one Free up space removes from: not rTorrent, which deletes no file", () => {
-    expect(freeingClientOf(["rtorrent"])).toBeUndefined()
-    expect(freeingClientOf(["radarr"])).toBeUndefined()
-    expect(freeingClientOf(["rtorrent", "deluge"])?.service).toBe("deluge")
-    expect(freeingClientOf(["transmission", "rtorrent"])?.service).toBe("transmission")
-  })
-})
-
 describe("Deluge's torrents", () => {
   const watcher = downloadProgress(delugeClient).watcher!
 
@@ -58,7 +37,8 @@ describe("Deluge's torrents", () => {
       },
       everySeconds: 5
     }])
-    expect(watcher.watches(on([dune], ["transmission", "deluge"]))).toEqual([])
+    expect(watcher.watches(on([dune], ["transmission", "deluge"]))).toHaveLength(1)
+    expect(watcher.watches(on([dune], ["transmission"]))).toEqual([])
   })
 
   it.effect("reads progress (0 to 100 in Deluge) and speed; an ETA of 0 is one it can't tell", () =>
@@ -183,7 +163,7 @@ describe("Deluge's connection (Not connectable)", () => {
   const incoming = (has: number) =>
     answered({ payload_download_rate: 0, payload_upload_rate: 0, has_incoming_connections: has })
 
-  it.effect("its session asked every minute, while the home watches Not connectable and it is the home's client", () =>
+  it.effect("its session asked every minute, while the home watches Not connectable and reaches it", () =>
     Effect.gen(function*() {
       const watcher = (yield* downloadClientConnection(delugeClient)).alertWatcher!
       expect(watcher.watches(on([]))).toEqual([{
@@ -197,7 +177,7 @@ describe("Deluge's connection (Not connectable)", () => {
         },
         everySeconds: 60
       }])
-      expect(watcher.watches(on([], ["qbittorrent", "deluge"]))).toEqual([])
+      expect(watcher.watches(on([], ["qbittorrent"]))).toEqual([])
     }))
 
   it.effect("no incoming connection is not connectable, one come in connectable again; a daemon that doesn't say says nothing", () =>

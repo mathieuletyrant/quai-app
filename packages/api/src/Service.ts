@@ -20,8 +20,8 @@ export const Service = Schema.Literals([
 export type Service = typeof Service.Type
 
 /**
- * The download clients (GLOSSARY) Quai reads, all torrent clients. A home has one of them: the first
- * of these it reaches. Each takes a login (a user name and a password, either of which it may do
+ * The download clients (GLOSSARY) Quai reads, all torrent clients. A home may have several: every one
+ * Quai Home reaches is read. Each takes a login (a user name and a password, either of which it may do
  * without) where the other services take a key.
  */
 export const DownloadClientService = Service.pick(["qbittorrent", "transmission", "deluge", "rtorrent"])

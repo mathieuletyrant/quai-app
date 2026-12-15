@@ -140,7 +140,7 @@ describe("rTorrent's speeds, and what it doesn't do", () => {
   it.effect("it deletes no file and doesn't tell whether peers reach it: no removal, no connection watched", () =>
     Effect.gen(function*() {
       expect("removal" in rtorrentClient).toBe(false)
-      const integrations = yield* Effect.all(downloadClientIntegrations)
+      const integrations = yield* downloadClientIntegrations
       const watching = integrations.filter((integration) => integration.alertWatcher !== undefined)
       expect(watching.map((integration) => integration.service)).toEqual(["qbittorrent", "transmission", "deluge"])
     }))

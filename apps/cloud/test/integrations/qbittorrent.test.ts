@@ -98,8 +98,8 @@ describe("qBittorrent", () => {
       key: "other|gone",
       enteredAt: 0
     }]
-    expect(removedDownloads(running, torrents, 59_999)).toEqual([])
-    expect(removedDownloads(running, torrents, 60_000)).toEqual([
+    expect(removedDownloads(running, (id) => id !== kept, 59_999)).toEqual([])
+    expect(removedDownloads(running, (id) => id !== kept, 60_000)).toEqual([
       { type: "download.removed", downloadId: "gone", values: { detail: removedDetail } }
     ])
   })
