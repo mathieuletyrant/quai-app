@@ -15,7 +15,7 @@ import { Link, type LinkDiagnostics } from "../src/Link.ts"
 import { LocalHome, startingMessage } from "../src/LocalHome.ts"
 import { ServiceAuth } from "../src/ServiceAuth.ts"
 import { verdict } from "../src/ServiceCheck.ts"
-import { merged, mergedWeb, ServiceSettings } from "../src/ServiceSettings.ts"
+import { endpointOf, merged, mergedWeb, ServiceSettings } from "../src/ServiceSettings.ts"
 import { configLayer, NodeFileSystem, tempDir, trackerAccountsLayer } from "./config.ts"
 import { fakeHttp, type Seen } from "./fakeHttp.ts"
 
@@ -328,6 +328,17 @@ describe("services page", () => {
       url: "http://qb:8080",
       username: "admin"
     })
+    // Transmission too takes a login, which it may do without.
+    expect(merged("transmission", { url: "http://transmission:9091/" }, undefined)).toEqual({
+      url: "http://transmission:9091"
+    })
+    expect(merged("transmission", { url: "http://transmission:9091", username: "quai", secret: "pw" }, undefined))
+      .toEqual({ url: "http://transmission:9091", username: "quai", secret: "pw" })
+    expect(endpointOf("transmission", { url: "http://transmission:9091" })).toEqual({
+      url: "http://transmission:9091",
+      username: null,
+      password: null
+    })
     expect(merged("radarr", { url: "http://radarr:7878", secret: "k", username: "ignored" }, undefined)).toEqual({
       url: "http://radarr:7878",
       secret: "k"
@@ -465,6 +476,18 @@ describe("services page", () => {
       outcome: "ok",
       message: "qBittorrent 5.1.2",
       version: "5.1.2"
+    })
+    // Transmission's `session-get`, as recorded: its build is left out.
+    expect(
+      verdict(
+        "transmission",
+        200,
+        "{\"arguments\":{\"rpc-version\":17,\"version\":\"4.0.5 (a6fe2a64aa)\"},\"result\":\"success\"}"
+      )
+    ).toEqual({ outcome: "ok", message: "Transmission 4.0.5", version: "4.0.5" })
+    expect(verdict("transmission", 401, "Unauthorized")).toEqual({
+      outcome: "refused",
+      message: "Transmission refused the login (HTTP 401)"
     })
     expect(verdict("seerr", 200, "{}")).toEqual({ outcome: "ok", message: "Seerr reached" })
     expect(verdict("sonarr", 401, "")).toMatchObject({ outcome: "refused" })

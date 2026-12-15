@@ -29,8 +29,22 @@ _Avoid_: the backend, the server (when it could be Quai Home)
 alert settings, the To fix kinds watched, hidden fixes), stored by Quai Home and read by the domain through its home link.
 
 **Service**. One app of the media stack Quai talks to: Radarr, Sonarr, Prowlarr, qBittorrent,
-Jellyfin, Seerr, Reclaimerr, Cleanuparr.
+Transmission, Jellyfin, Seerr, Reclaimerr, Cleanuparr.
 _Avoid_: app, integration (that is the domain's module for a service)
+
+**Download client** (`DownloadClient`, `packages/domain/src/integrations/downloadClient.ts`). The
+service that downloads what Radarr and Sonarr grab, and seeds it: qBittorrent or Transmission. A home
+has one: the one Quai Home reaches, qBittorrent first when it reaches both (`downloadClientOf`), since
+a grab is in one client only. Everything Quai reads of it and asks of it goes through one interface,
+each client answering in its own API and in the same words: its torrents' progress, the finished
+torrents, their files, its speeds, whether peers reach it, taking torrents out. Adding a client is
+writing that interface for it. It takes a login, which it may do without, where the other services
+take a key. Transmission has no category: a torrent's is the last folder it downloads to, as Radarr,
+Sonarr and Cleanuparr take it, and its labels are its tags.
+An app from before Transmission reads the services' names strictly: Quai sends the later download
+clients' only to an app that says it reads them (`AppReads`, the `x-quai-reads` header), and leaves
+the rows that name them out for the others.
+_Avoid_: torrent client, downloader, qBittorrent (for whichever the home has)
 
 **Service settings** (`ServiceSettings`). Each service's address and key, as Quai Home uses them:
 from an environment variable (`QUAI_RADARR_URL`…), which wins, or from the console's **Services
@@ -373,16 +387,16 @@ linked to the same files. A file Quai Home can't see (the downloads not mounted)
 _Avoid_: orphan, unlinked (that's Cleanuparr's word for its own check), dead torrent
 
 **Free up space**. The sheet that lists what is *seeding only*, largest first, to remove some in one
-go: their torrents leave qBittorrent with their files. Opened from Storage (a row there while anything
+go: their torrents leave the download client with their files. Opened from Storage (a row there while anything
 only seeds, whatever the free space), from the Home's large Storage tile (a line under its bar, the same while) and from a Disk low alert. Quai Home works it out every 15 minutes (its
 *check*, whose time the sheet shows), so it shows at once; a pull, and a removal, work it out again. A
 worked-out list: Radarr or Sonarr not answering keeps the titles of the check before, with since when
-(none right after a removal); without qBittorrent, nothing is listed.
+(none right after a removal); without a download client, nothing is listed.
 A tool, not a fix: nothing notifies.
 _Avoid_: make room, cleanup (Cleanuparr's), reclaim
 
-**Seed time** (`seedingSeconds`). How long a torrent has seeded, as qBittorrent counts it
-(`seeding_time`): its pauses left out, not since it finished. *Free up space* shows each torrent's
+**Seed time** (`seedingSeconds`). How long a torrent has seeded, as its download client counts it
+(qBittorrent's `seeding_time`, Transmission's `secondsSeeding`): its pauses left out, not since it finished. *Free up space* shows each torrent's
 and, under a title's size, the shortest of its torrents': the one a tracker may still count on
 (often a cross-seed added since), not the original's.
 _Avoid_: seeding time, age, uptime
@@ -407,7 +421,7 @@ The screen's are a worked-out list, every 2 minutes.
 
 **Download**. A release grabbed for a title, in the download client and in Radarr's or Sonarr's
 queue until it is imported. Its download id is the torrent's hash (or the SABnzbd job).
-_Avoid_: torrent (when it isn't qBittorrent's side), queue item
+_Avoid_: torrent (when it isn't the download client's side), queue item
 
 **Release**. What an indexer offers for a title, to grab: one torrent or NZB with its quality,
 size and seeders. "Search releases" lists them.
@@ -467,19 +481,20 @@ _Avoid_: details, facts
 **Alert** (`Alerts`, `packages/api/src/Alerts.ts`, `packages/domain/src/alerts/`). Something wrong that
 may last: a service that stopped answering (*service down*), the media disk under a share of free
 space (*disk low*), a problem Radarr, Sonarr or Prowlarr report on their System > Status page (*arr
-health*), qBittorrent that peers can't reach (*not connectable*). Not a Live Activity: one notification when it starts, one when it's
+health*), the download client that peers can't reach (*not connectable*). Not a Live Activity: one notification when it starts, one when it's
 over. What is an alert is the home's (Settings → Alerts → This home): which kinds Quai watches and
 their thresholds, the same on every iPhone. Each iPhone only chooses which kinds notify it (This
 iPhone · Notify me when); an alert not notified still shows on its Home.
 _Avoid_: incident, warning
 
-**Not connectable** (`notConnectable`). The download client (qBittorrent, for now the only one)
+**Not connectable** (`notConnectable`). The download client
 answering Quai but out of reach of the other peers, for the home's minutes (15 by default): it
 hardly seeds, so the trackers' ratios and bonus points stop growing. Each client says it its own
-way, read by its integration: qBittorrent's transfer info, every minute, *firewalled* (the port
+way, read by its integration: Transmission's port test, every 5 minutes (Transmission has its port
+tried from outside), *port closed*; qBittorrent's transfer info, every minute, *firewalled* (the port
 forwarded to it is closed) or *disconnected*, which the Services tile also shows before the speeds.
 A client that doesn't answer is *service down*, not this: the alert then ends without a word.
-_Avoid_: firewalled alone (that is what qBittorrent says), unreachable, port closed
+_Avoid_: firewalled or port closed alone (that is what a client says), unreachable
 
 **Indexer alert** (`indexerAlerts`, `packages/domain/src/integrations/indexerAlert.ts`). An *arr health
 alert about one indexer Prowlarr leaves out after failures (`arrHealth:indexers:prowlarr-<id>`),
@@ -571,7 +586,7 @@ _Avoid_: deletion, scheduled deletion, candidate
 queue once it has enough strikes.
 _Avoid_: removal planned, planned removal, strike
 
-**Seed cleanup**. Cleanuparr's download cleaner taking a finished torrent out of qBittorrent once it
+**Seed cleanup**. Cleanuparr's download cleaner taking a finished torrent out of the download client once it
 has seeded long enough (or reached its ratio), with its files.
 _Avoid_: stuck removal (that is the queue cleaner)
 

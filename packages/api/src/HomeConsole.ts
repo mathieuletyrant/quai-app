@@ -162,9 +162,9 @@ export const ServiceSetup = Schema.Struct({
   service: HomeService,
   source: ServiceSource,
   url: Schema.optionalKey(Schema.String),
-  /** qBittorrent's user name. */
+  /** A download client's user name. */
   username: Schema.optionalKey(Schema.String),
-  /** Whether a key (qBittorrent: a password) is set. */
+  /** Whether a key (a download client: a password) is set. */
   hasSecret: Schema.Boolean,
   /** For a service not set yet: the address Quai Home's environment gives it, to fill in the form. */
   suggestedUrl: Schema.optionalKey(Schema.String),
@@ -177,8 +177,8 @@ export type ServiceSetup = typeof ServiceSetup.Type
 
 /**
  * A service's address and key, from the Services page. A secret left out keeps the one saved: the
- * page never reads a key back, it only replaces it. qBittorrent takes a user name and password,
- * the other services a key.
+ * page never reads a key back, it only replaces it. A download client takes a user name and
+ * password, the other services a key.
  */
 export const ServiceInput = Schema.Struct({
   url: Schema.String,

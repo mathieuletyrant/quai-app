@@ -5,6 +5,7 @@ import {
   DiskMarkKind,
   DiskMarkService,
   type DiskReading,
+  type DownloadClientService,
   type HomeOffline,
   type StoragePeriod
 } from "@quai/api"
@@ -151,9 +152,9 @@ export const arrivedMark = (arrival: Arrival, day: string, known: StoredMark | u
   }
 }
 
-/** Something gone, as its mark: Upcoming's, done, or a title Free up space removed (qBittorrent). */
+/** Something gone, as its mark: Upcoming's, done, or a title Free up space removed (the download client). */
 export interface Departure {
-  readonly service: "reclaimerr" | "cleanuparr" | "qbittorrent"
+  readonly service: "reclaimerr" | "cleanuparr" | DownloadClientService
   readonly at: number
   readonly title: string
   /** "Deleted", "Seed cleanup", "Free up space". */

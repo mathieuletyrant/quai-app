@@ -1,6 +1,8 @@
 import { NodeHttpServer, NodeRuntime } from "@effect/platform-node"
 import { HomeRoutes } from "@quai/domain/App.ts"
-import { torrentsWatchId } from "@quai/domain/integrations/qbittorrent.ts"
+import { torrentsWatchId as watchIdOf } from "@quai/domain/integrations/downloadClients.ts"
+
+const torrentsWatchId = watchIdOf("qbittorrent")
 import { Apns } from "@quai/domain/push/Apns.ts"
 import { ServerInfo } from "@quai/domain/Version.ts"
 import { Config, Effect, Layer } from "effect"

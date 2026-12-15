@@ -28,7 +28,7 @@ ready to watch.
 ## ✨ What it does
 
 **Live Activities**
-- ⬇️ **Download**: from the request to "ready to watch", with live progress from qBittorrent.
+- ⬇️ **Download**: from the request to "ready to watch", with live progress from qBittorrent or Transmission.
 - ▶️ **Playback**: what's playing on Jellyfin, time left, and Play/Pause from the Lock Screen.
 - 🙋 **Requests**: a Seerr request waiting for your approval, with Approve and Decline buttons.
 - 🗓️ **Upcoming**: what your stack will do on its own, by date: the releases Radarr and Sonarr will grab, the deletions Reclaimerr plans, what Cleanuparr will remove, and the space that really comes back.
@@ -104,7 +104,7 @@ services:
       QUAI_INTERNAL_URL: http://<server>:8788
     volumes:
       - ./quai-home:/data
-      # Optional, for Free up space: the downloads, read-only, where qBittorrent sees them.
+      # Optional, for Free up space: the downloads, read-only, where the download client sees them.
       - /path/to/downloads:/downloads:ro
 ```
 
@@ -159,13 +159,14 @@ app's own developer account: a Cloud of your own means building the app with you
 | `QUAI_CONSOLE_PUBLIC_URL` | The console's address from outside, behind your own proxy or tunnel. Added to the pairing QR code: the app's "Open the console" opens it when the console's address at home doesn't answer |
 | `QUAI_INTERNAL_URL` | How Radarr and Sonarr reach Home, for the webhooks it sets up |
 | `QUAI_DATA_DIR` | Where Home keeps its data (default `./data`, `/data` in the image) |
-| `QUAI_DOWNLOADS_DIR` | Where the downloads are mounted, read-only, at the path qBittorrent has them (default `/downloads`): the only folder Free up space looks at |
+| `QUAI_DOWNLOADS_DIR` | Where the downloads are mounted, read-only, at the path the download client (qBittorrent or Transmission) has them (default `/downloads`): the only folder Free up space looks at |
 | `QUAI_TZ` | Time zone for "today", until an iPhone reports its own (default `UTC`) |
 | `QUAI_RADARR_URL`, `QUAI_RADARR_API_KEY` | Radarr (Settings → General). Each service can be set in the console's Services page instead; a variable set here wins |
 | `QUAI_SONARR_URL`, `QUAI_SONARR_API_KEY` | Sonarr (Settings → General) |
 | `QUAI_<SERVICE>_WEB_URL`, `QUAI_<SERVICE>_PUBLIC_URL` | Optional, for each service (`QUAI_RADARR_WEB_URL`, `QUAI_JELLYFIN_PUBLIC_URL`…): its web addresses, where an iPhone opens its site, at home and from outside. The app's Services screen (tap the Services tile) opens a service's site in one tap, and the Library links each movie or series to its page in Radarr or Sonarr: at the address at home when it answers, else the one from outside. Also set in the console's Services page (Sites); a variable set here wins |
 | `QUAI_JELLYFIN_URL`, `QUAI_JELLYFIN_API_KEY` | Jellyfin (Dashboard → API Keys) |
 | `QUAI_QBITTORRENT_URL`, `QUAI_QBITTORRENT_USERNAME`, `QUAI_QBITTORRENT_PASSWORD` | qBittorrent Web UI |
+| `QUAI_TRANSMISSION_URL`, `QUAI_TRANSMISSION_USERNAME`, `QUAI_TRANSMISSION_PASSWORD` | Transmission, for a home that downloads with it instead of qBittorrent: its address (`http://transmission:9091`; Quai Home calls its `/transmission/rpc`), and its remote access login when it asks for one |
 | `QUAI_SEERR_URL`, `QUAI_SEERR_API_KEY` | Seerr, Jellyseerr or Overseerr (Settings → General) |
 | `QUAI_PROWLARR_URL`, `QUAI_PROWLARR_API_KEY` | Prowlarr (Settings → General), for the alerts only |
 | `QUAI_RECLAIMERR_URL`, `QUAI_RECLAIMERR_API_KEY` | Reclaimerr (Settings → Integrations; scopes `candidates:manage`, `system:read`, `events:read` for Gone, and `tasks:read` for when it deletes) |

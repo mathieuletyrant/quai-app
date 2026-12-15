@@ -26,7 +26,7 @@ extension Components.Schemas.SeedingOnlyTitle: Identifiable {
     }
 
     /// Its seed time (GLOSSARY): the shortest of its torrents', the one a tracker may still count on
-    /// seeding (often a cross-seed added since: qBittorrent leaves pauses out, so not always the newest);
+    /// seeding (often a cross-seed added since: the download client leaves pauses out, so not always the newest);
     /// none from a Quai Home before seed times.
     var seedTime: Double? { torrents.compactMap(\.seedingSeconds).min() }
 
@@ -120,7 +120,7 @@ struct FreeUpSpaceRow: View {
 }
 
 /// Free up space (GLOSSARY): the titles no longer in Radarr or Sonarr whose torrents only seed,
-/// largest first. Tick some, then Remove: their torrents leave qBittorrent with their files, and
+/// largest first. Tick some, then Remove: their torrents leave the download client with their files, and
 /// the space comes back. Opened from Storage and from a Disk low alert.
 struct FreeUpSpaceSheet: View {
     @Environment(Connection.self) private var connection
@@ -152,7 +152,7 @@ struct FreeUpSpaceSheet: View {
                 if let freed {
                     MessageTile(
                         title: "\(Format.bytes(freed.sizeBytes)) back",
-                        message: "\(freed.torrents) torrent\(freed.torrents == 1 ? "" : "s") removed from qBittorrent, with their files.",
+                        message: "\(freed.torrents) torrent\(freed.torrents == 1 ? "" : "s") removed from \(connection.downloadClientName), with their files.",
                         systemImage: "checkmark.seal.fill",
                         color: Palette.ok
                     )
@@ -247,7 +247,7 @@ struct FreeUpSpaceSheet: View {
             Button("Remove", role: .destructive) { remove() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("They leave qBittorrent with their files: \(Format.bytes(chosenBytes)) back. Their trackers' ratio and bonus points stop growing.\n\n\(chosen.goingNames())")
+            Text("They leave \(connection.downloadClientName) with their files: \(Format.bytes(chosenBytes)) back. Their trackers' ratio and bonus points stop growing.\n\n\(chosen.goingNames())")
         }
     }
 

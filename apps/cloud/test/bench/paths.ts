@@ -57,7 +57,7 @@ const removalsOf = (home: BigHome) =>
   })
 
 const cleanupsOf = (home: BigHome) =>
-  seedCleanups({ settings: home.downloadCleaner, torrents: home.torrents, nextRunAt, now })
+  seedCleanups({ client: "qbittorrent", settings: home.downloadCleaner, torrents: home.torrents, nextRunAt, now })
 
 const spaceReadsOf = (home: BigHome): SpaceReads => ({
   now,
@@ -68,7 +68,7 @@ const spaceReadsOf = (home: BigHome): SpaceReads => ({
   hardlinks: { movie: true, series: true },
   torrents: home.torrents,
   cleanups: cleanupsOf(home),
-  unlinkedCategory: unlinkedCategory(home.downloadCleaner)
+  unlinkedCategory: unlinkedCategory(home.downloadCleaner, "qbittorrent")
 })
 
 const everything: ReadonlyArray<HomeProtocol.HomeService> = [
@@ -110,7 +110,7 @@ export const gatheredOf = (home: BigHome): Gathered => {
     stack,
     silent: [],
     toFix,
-    plans: plansOf(toFix, stack, now),
+    plans: plansOf(reachOf({ services: everything }), toFix, stack, now),
     library: {
       movies: Option.some(home.movies),
       series: Option.some(home.series),

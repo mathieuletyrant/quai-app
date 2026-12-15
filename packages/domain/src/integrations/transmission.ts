@@ -1,0 +1,191 @@
+import { Option, Schema, SchemaGetter } from "effect"
+import type { Read } from "../home/HomeReads.ts"
+import {
+  Connection,
+  type DownloadClient,
+  FinishedTorrent,
+  TorrentFile,
+  TorrentProgress,
+  Transfer,
+  unknownEta
+} from "./downloadClient.ts"
+import { readJson } from "./Integration.ts"
+
+const service = "transmission"
+
+/** Transmission's one route: every question is a POST to it, its method and arguments in the body. */
+export const rpcPath = "/transmission/rpc"
+
+/**
+ * An RPC answer's arguments. Transmission answers 200 whatever it thinks of the question: one it
+ * refused (`result` says why, in its words) is an answer Quai can't read, as a non-2xx is elsewhere.
+ */
+const answer = <Fields extends Schema.Struct.Fields>(fields: Fields) =>
+  Schema.Struct({ result: Schema.Literal("success"), arguments: Schema.Struct(fields) })
+
+const Result = Schema.Struct({ result: Schema.String })
+
+/** A read of the RPC: `method`, with its `arguments`. */
+const rpc = <A>(method: string, args: unknown, schema: Schema.Codec<A, unknown>): Read<A> => ({
+  service,
+  path: rpcPath,
+  body: args === undefined ? { method } : { method, arguments: args },
+  schema
+})
+
+/** Never written back to Transmission: Quai only reads these. */
+const readOnly = SchemaGetter.forbidden<never, unknown>(() => "Transmission's answers are only read")
+
+/** `torrent-get` asked for `fields`, each torrent read as `to`. */
+const torrentsAs = <Fields extends Schema.Struct.Fields, To>(
+  fields: Fields,
+  to: Schema.Codec<ReadonlyArray<To>, unknown>,
+  read: (torrents: ReadonlyArray<Schema.Struct<Fields>["Type"]>) => ReadonlyArray<To>
+) => ({
+  fields: Object.keys(fields),
+  schema: answer({ torrents: Schema.Array(Schema.Struct(fields)) }).pipe(
+    Schema.decodeTo(to as Schema.Codec<ReadonlyArray<To>, ReadonlyArray<To>>, {
+      decode: SchemaGetter.transform((
+        body: { readonly arguments: { readonly torrents: ReadonlyArray<Schema.Struct<Fields>["Type"]> } }
+      ) => read(body.arguments.torrents)),
+      encode: readOnly
+    })
+  ) as unknown as Schema.Codec<ReadonlyArray<To>, unknown>
+})
+
+const progress = torrentsAs(
+  {
+    hashString: Schema.String,
+    /** 0 to 1. */
+    percentDone: Schema.Number,
+    /** Bytes per second. */
+    rateDownload: Schema.Number,
+    /** Seconds; -1: not available, -2: unknown. */
+    eta: Schema.Number
+  },
+  Schema.Array(TorrentProgress),
+  (torrents) =>
+    torrents.map((torrent) => ({
+      hash: torrent.hashString,
+      progress: torrent.percentDone,
+      dlspeed: torrent.rateDownload,
+      eta: torrent.eta < 0 ? unknownEta : torrent.eta
+    }))
+)
+
+/** A torrent paused by hand before its seed limits: Cleanuparr's download cleaner leaves it alone. */
+export const pausedByHand = "pausedByHand"
+
+/** What a finished torrent's status means, in the words the others are read with (`paused…`, `stopped…`: it doesn't seed). */
+const stateOf = (torrent: { readonly status: number; readonly isFinished: boolean }) =>
+  torrent.status !== 0 ? "seeding" : torrent.isFinished ? "stoppedFinished" : pausedByHand
+
+/** "/downloads/radarr/" → "radarr": Transmission has no category, Radarr and Sonarr give each a folder. */
+export const categoryOf = (downloadDir: string) => downloadDir.replace(/\/+$/, "").split("/").pop() ?? ""
+
+const finished = torrentsAs(
+  {
+    hashString: Schema.String,
+    name: Schema.String,
+    percentDone: Schema.Number,
+    /** -1 while nothing was downloaded to compare with. */
+    uploadRatio: Schema.Number,
+    secondsSeeding: Schema.Number,
+    isPrivate: Schema.Boolean,
+    /** 0: stopped; 5, 6: waiting to seed, seeding. */
+    status: Schema.Number,
+    /** Stopped by its own seed limits, not by hand. */
+    isFinished: Schema.Boolean,
+    /** Bytes of the files wanted. */
+    sizeWhenDone: Schema.Number,
+    downloadDir: Schema.String,
+    addedDate: Schema.Number,
+    doneDate: Schema.Number,
+    labels: Schema.optional(Schema.Array(Schema.String)),
+    trackers: Schema.Array(Schema.Struct({ announce: Schema.String }))
+  },
+  Schema.Array(FinishedTorrent),
+  (torrents) =>
+    // Transmission filters nothing itself: every torrent is read, the finished ones kept.
+    torrents.filter((torrent) => torrent.percentDone >= 1).map((torrent) => ({
+      hash: torrent.hashString,
+      name: torrent.name,
+      category: categoryOf(torrent.downloadDir),
+      tags: (torrent.labels ?? []).join(","),
+      progress: torrent.percentDone,
+      ratio: Math.max(0, torrent.uploadRatio),
+      seeding_time: torrent.secondsSeeding,
+      private: torrent.isPrivate,
+      state: stateOf(torrent),
+      size: torrent.sizeWhenDone,
+      save_path: torrent.downloadDir,
+      added_on: torrent.addedDate,
+      completion_on: torrent.doneDate,
+      tracker: torrent.trackers[0]?.announce ?? ""
+    }))
+)
+
+const files = torrentsAs(
+  { files: Schema.Array(Schema.Struct({ name: Schema.String, length: Schema.Number })) },
+  Schema.Array(TorrentFile),
+  // A torrent Transmission no longer has is an empty answer: no file, as qBittorrent's 404 gives none.
+  (torrents) => (torrents[0]?.files ?? []).map((file) => ({ name: file.name, size: file.length }))
+)
+
+const TransferOfStats = answer({ downloadSpeed: Schema.Number, uploadSpeed: Schema.Number }).pipe(
+  Schema.decodeTo(Transfer, {
+    decode: SchemaGetter.transform((body) => ({
+      dl_info_speed: body.arguments.downloadSpeed,
+      up_info_speed: body.arguments.uploadSpeed
+    })),
+    encode: readOnly
+  })
+)
+
+/** The port closed: what `port-test` says when no peer can come in. */
+export const portClosed = "portClosed"
+
+/** `port-is-open` is missing when its checker didn't answer Transmission: that says nothing. */
+const ConnectionOfPortTest = answer({ "port-is-open": Schema.optional(Schema.Boolean) }).pipe(
+  Schema.decodeTo(Connection, {
+    decode: SchemaGetter.transform((body) => {
+      const open = body.arguments["port-is-open"]
+      return open === undefined ? {} : { status: open ? "connected" : portClosed }
+    }),
+    encode: readOnly
+  })
+)
+
+/**
+ * Transmission, through its RPC (the one of 3 and 4): a POST per question, answered 200 with
+ * `result: "success"` or why not. Quai Home holds its session id and login. It has no category: a
+ * torrent's is the last folder it downloads to, as Radarr, Sonarr and Cleanuparr take it; its labels
+ * are its tags. Hashes are told apart whatever their case.
+ */
+export const transmissionClient: DownloadClient = {
+  service,
+  progressRead: (hashes) => rpc("torrent-get", { ids: hashes, fields: progress.fields }, progress.schema),
+  finishedRead: rpc("torrent-get", { fields: finished.fields }, finished.schema),
+  filesRead: (hash) => rpc("torrent-get", { ids: [hash], fields: files.fields }, files.schema),
+  transferRead: rpc("session-stats", undefined, TransferOfStats),
+  // Transmission has its port tested from outside (its own checker's site): asked every 5 minutes, not every one.
+  connectionRead: rpc("port-test", undefined, ConnectionOfPortTest),
+  connectionEverySeconds: 300,
+  notConnectable: {
+    [portClosed]: {
+      word: "Port closed",
+      detail: "Its port is closed: peers can't reach it, so it hardly seeds. Check the port forwarded to it."
+    }
+  },
+  removeCall: (hashes) => ({
+    service,
+    method: "POST",
+    path: rpcPath,
+    body: { method: "torrent-remove", arguments: { ids: hashes, "delete-local-data": true } }
+  }),
+  refusal: (body) =>
+    Option.match(readJson(Result, body), {
+      onNone: () => "Transmission's answer can't be read",
+      onSome: ({ result }) => result === "success" ? undefined : `Transmission: ${result}`
+    })
+}

@@ -53,6 +53,7 @@ enum Palette {
         "prowlarr": Color(light: "#C2470F", dark: "#E0592A"), "qbittorrent": Color(light: "#356EBF", dark: "#356EBF"),
         "jellyfin": Color(light: "#8E44AD", dark: "#AA5CC3"), "seerr": Color(light: "#7B4FD8", dark: "#C395FC"),
         "reclaimerr": Color(light: "#4F46E5", dark: "#6366F1"), "cleanuparr": Color(light: "#8A3FCB", dark: "#9B4DDB"),
+        "transmission": Color(light: "#B50D0D", dark: "#E0392F"),
     ]
 
     // Text

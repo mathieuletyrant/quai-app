@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { ConfigProvider, Effect, Layer } from "effect"
+import { ConfigProvider, Effect, Layer, Redacted } from "effect"
 import { cloudAppUrl, HomeConfig } from "../src/Config.ts"
 
 const configFrom = (env: Record<string, string>) =>
@@ -66,5 +66,24 @@ describe("HomeConfig", () => {
       })
       expect(config.radarr).toBeNull()
       expect(config.suggestedUrls).toEqual({ radarr: "http://radarr_server_1:7878" })
+    }))
+
+  it.effect("a download client takes its address alone: its user name and password only when it asks for them", () =>
+    Effect.gen(function*() {
+      const open = yield* configFrom({ QUAI_TRANSMISSION_URL: "http://transmission:9091/" })
+      expect(open.transmission).toEqual({ url: "http://transmission:9091", username: null, password: null })
+      expect(open.qbittorrent).toBeNull()
+      const locked = yield* configFrom({
+        QUAI_TRANSMISSION_URL: "http://transmission:9091",
+        QUAI_TRANSMISSION_USERNAME: "quai",
+        QUAI_TRANSMISSION_PASSWORD: "secret",
+        QUAI_TRANSMISSION_WEB_URL: "http://umbrel.local:9091"
+      })
+      expect([locked.transmission?.username, Redacted.value(locked.transmission!.password!)]).toEqual([
+        "quai",
+        "secret"
+      ])
+      expect(locked.webAddresses).toEqual({ transmission: { webUrl: "http://umbrel.local:9091" } })
+      expect((yield* configFrom({})).transmission).toBeNull()
     }))
 })

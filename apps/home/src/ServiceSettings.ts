@@ -1,4 +1,5 @@
 import {
+  DownloadClientService,
   type HomeProtocol,
   InvalidService,
   type ServiceInput,
@@ -51,11 +52,15 @@ export const writePrivateFile = (fs: FileSystem.FileSystem, path: string, text: 
   )
 }
 
-/** A saved service as `ServiceAuth` uses it. qBittorrent may log in without a user name. */
+/** The services that take a login rather than a key: the download clients. */
+export const takesLogin = (service: HomeService): service is DownloadClientService =>
+  DownloadClientService.literals.some((client) => client === service)
+
+/** A saved service as `ServiceAuth` uses it. A download client may log in without a user name. */
 export const endpointOf = (service: HomeService, saved: SavedService): Endpoints[HomeService] =>
   saved.url === undefined
     ? null
-    : service === "qbittorrent"
+    : takesLogin(service)
     ? {
       url: saved.url,
       username: saved.username ?? null,
@@ -104,8 +109,8 @@ export const mergedWeb = (input: WebAddresses, before: SavedService | undefined)
 
 /**
  * Checks what the Services page sends, and merges it into what was saved: a secret left out keeps
- * the saved one, and the web addresses stay. A URL must be http(s); every service but qBittorrent
- * needs a key.
+ * the saved one, and the web addresses stay. A URL must be http(s); every service but a download
+ * client needs a key.
  */
 export const merged = (
   service: HomeService,
@@ -115,7 +120,7 @@ export const merged = (
   const url = addressOf(input.url)
   if (url instanceof InvalidService) return url
   const secret = input.secret === undefined || input.secret === "" ? before?.secret : input.secret
-  if (service !== "qbittorrent" && secret === undefined) {
+  if (!takesLogin(service) && secret === undefined) {
     return new InvalidService({ message: "The API key is missing" })
   }
   const username = input.username?.trim()
@@ -123,7 +128,7 @@ export const merged = (
     ...webOf(before),
     url,
     ...(secret === undefined ? {} : { secret }),
-    ...(service === "qbittorrent" && username !== undefined && username !== "" ? { username } : {})
+    ...(takesLogin(service) && username !== undefined && username !== "" ? { username } : {})
   }
 }
 

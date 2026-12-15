@@ -24,6 +24,7 @@ export const testConfig = {
   radarr: { url: "http://radarr:7878", apiKey: key },
   sonarr: { url: "http://sonarr:8989", apiKey: key },
   qbittorrent: { url: "http://qbittorrent:8080", username: "admin", password: Redacted.make("pw") },
+  transmission: null,
   jellyfin: { url: "http://jellyfin:8096", apiKey: key },
   reclaimerr: { url: "http://reclaimerr:8000", apiKey: key },
   seerr: { url: "http://seerr:5055", apiKey: key },

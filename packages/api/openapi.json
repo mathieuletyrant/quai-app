@@ -5673,6 +5673,7 @@
           "radarr",
           "sonarr",
           "qbittorrent",
+          "transmission",
           "jellyfin",
           "reclaimerr",
           "seerr",
@@ -5967,6 +5968,7 @@
           "sonarr",
           "prowlarr",
           "qbittorrent",
+          "transmission",
           "jellyfin",
           "seerr",
           "reclaimerr",
@@ -6245,6 +6247,7 @@
           "radarr",
           "sonarr",
           "qbittorrent",
+          "transmission",
           "jellyfin",
           "seerr",
           "quai"
@@ -6542,7 +6545,8 @@
           "sonarr",
           "reclaimerr",
           "cleanuparr",
-          "qbittorrent"
+          "qbittorrent",
+          "transmission"
         ]
       },
       "UpcomingItem": {
@@ -7904,6 +7908,7 @@
         "type": "string",
         "enum": [
           "qbittorrent",
+          "transmission",
           "radarr",
           "sonarr",
           "cleanuparr"
@@ -8111,7 +8116,8 @@
           "sonarr",
           "reclaimerr",
           "cleanuparr",
-          "qbittorrent"
+          "qbittorrent",
+          "transmission"
         ]
       },
       "DiskMarkKind": {

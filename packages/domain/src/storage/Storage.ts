@@ -10,6 +10,7 @@ import { Alerts } from "../alerts/Alerts.ts"
 import { HomeLink, offlineMessage } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { HomeTime } from "../home/HomeTime.ts"
+import { isDownloadClient } from "../integrations/downloadClients.ts"
 import { DiskReadings, marksDisk, periodStart, resolution, shownMark, type StoredMark } from "./DiskReadings.ts"
 import { freeShare, type MediaDisk, readMediaDisks } from "./MediaDisks.ts"
 
@@ -74,9 +75,9 @@ export interface MarksAsked {
   readonly freeUpSpaceMarks: boolean
 }
 
-/** The marks an app can read: an app from before Free up space fails on a mark of qBittorrent's. */
+/** The marks an app can read: an app from before Free up space fails on a mark of a download client's. */
 export const marksAsked = (marks: ReadonlyArray<StoredMark>, asked: MarksAsked): ReadonlyArray<StoredMark> =>
-  asked.freeUpSpaceMarks ? marks : marks.filter((mark) => mark.service !== "qbittorrent")
+  asked.freeUpSpaceMarks ? marks : marks.filter((mark) => !isDownloadClient(mark.service))
 
 /**
  * The Storage screen (GLOSSARY: disk readings): the media disks now, read through Quai Home, with

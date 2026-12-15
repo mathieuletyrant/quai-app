@@ -51,7 +51,7 @@ export interface ReleaseInput {
 
 export interface SpaceBackInput {
   readonly deletions: ReadonlyArray<DeletionInput>
-  /** Every finished torrent; undefined when qBittorrent couldn't be read (nothing can be sure then). */
+  /** Every finished torrent; undefined when the download client couldn't be read (nothing can be sure then). */
   readonly torrents: ReadonlyArray<TorrentInput> | undefined
   /** The title each download was grabbed for, by lowercase hash. */
   readonly grabs: ReadonlyMap<string, TitleKey>
@@ -153,7 +153,7 @@ const goesAfter = (copy: Going, other: Going) =>
 export const surelyLast = (copies: ReadonlyArray<Going>): Going | undefined => {
   if (copies.length === 0 || copies.some((copy) => !Number.isFinite(copy.latest))) return undefined
   // Of the copies that go at the same latest, the one that goes no sooner than the others can, then
-  // one row named the same whatever order qBittorrent lists the torrents in.
+  // one row named the same whatever order the client lists the torrents in.
   const last = copies.reduce((latest, copy) => goesAfter(copy, latest) ? copy : latest)
   if (copies.length === 1) return last
   return copies.every((copy) => copy === last || copy.latest <= last.earliest) ? last : undefined

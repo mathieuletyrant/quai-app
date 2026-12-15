@@ -1,11 +1,19 @@
 import { describe, expect, it } from "@effect/vitest"
-import { type ActiveAlert, DeviceAuth, type HomeProtocol, QuaiApi } from "@quai/api"
-import { speed, speeds } from "@quai/domain/integrations/qbittorrent.ts"
+import { type ActiveAlert, appReads, appReadsHeader, DeviceAuth, type HomeProtocol, QuaiApi } from "@quai/api"
+import { speed, speeds } from "@quai/domain/integrations/downloadClient.ts"
+import { qbittorrentClient } from "@quai/domain/integrations/qbittorrent.ts"
 import { glanceOf, serviceState, siteOf } from "@quai/domain/services/Services.ts"
 import { Effect, Exit, Option } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
-import { type FakeHomeOptions, makeFakeHome, recordedHome, type Recording } from "./fakeHome.ts"
+import {
+  type FakeHomeOptions,
+  makeFakeHome,
+  recordedHome,
+  type Recording,
+  transmissionRoute,
+  transmissionRpc
+} from "./fakeHome.ts"
 import { TestApp } from "./testApp.ts"
 
 describe("the Services tile's line", () => {
@@ -16,11 +24,13 @@ describe("the Services tile's line", () => {
       "850 KB/s",
       "0 KB/s"
     ])
-    expect(speeds({ dl_info_speed: 12_400_000, up_info_speed: 1_100_000 })).toBe("↓ 12.4 MB/s · ↑ 1.1 MB/s")
+    expect(speeds(qbittorrentClient, { dl_info_speed: 12_400_000, up_info_speed: 1_100_000 })).toBe(
+      "↓ 12.4 MB/s · ↑ 1.1 MB/s"
+    )
   })
 
   it("qBittorrent's speeds then what Jellyfin plays; nothing playing, or not answering, says nothing", () => {
-    const transfer = Option.some({ dl_info_speed: 1_000_000, up_info_speed: 0 })
+    const transfer = Option.some([qbittorrentClient, { dl_info_speed: 1_000_000, up_info_speed: 0 }] as const)
     const playing = Option.some([{ Id: "s1", NowPlayingItem: { Id: "i1", Name: "Dune" } }, { Id: "s2" }])
     expect(glanceOf(transfer, playing)).toEqual({ glance: "↓ 1.0 MB/s · ↑ 0 KB/s · 1 playing" })
     expect(glanceOf(transfer, Option.some([{ Id: "s2" }]))).toEqual({ glance: "↓ 1.0 MB/s · ↑ 0 KB/s" })
@@ -85,7 +95,7 @@ const routes: Readonly<Record<string, Recording>> = {
 }
 
 /** Connects a fake home with every service, pairs an iPhone, and returns its signed-in client. */
-const phoneOn = (options: FakeHomeOptions) =>
+const phoneOn = (options: FakeHomeOptions, app: "current" | "before" = "current") =>
   Effect.gen(function*() {
     const home = yield* makeFakeHome({ services: allServices, ...options })
     yield* home.connect
@@ -97,7 +107,16 @@ const phoneOn = (options: FakeHomeOptions) =>
     })
     const api = yield* HttpApiTest.groups(QuaiApi, ["servicesTile"]).pipe(
       Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
-        next(HttpClientRequest.bearerToken(request, token))))
+        next(
+          // The app says what it reads; one from before the later download clients says nothing.
+          app === "before"
+            ? HttpClientRequest.bearerToken(request, token)
+            : HttpClientRequest.setHeader(
+              HttpClientRequest.bearerToken(request, token),
+              appReadsHeader,
+              appReads.downloadClients
+            )
+        )))
     )
     return { home, api: api.servicesTile }
   })
@@ -118,6 +137,43 @@ describe("GET /api/services", () => {
         ["cleanuparr", true]
       ])
       expect(overview.glance).toBe("↓ 12.4 MB/s · ↑ 1.1 MB/s · 1 playing")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a home on Transmission: its speeds on the line, and whether it answers", () =>
+    Effect.gen(function*() {
+      const stats = { arguments: { downloadSpeed: 2_500_000, uploadSpeed: 40_000 }, result: "success" }
+      const { api, home } = yield* phoneOn({
+        answer: recordedHome({ ...routes, [transmissionRoute]: transmissionRpc({ "session-stats": { json: stats } }) }),
+        services: ["radarr", "transmission"]
+      })
+      const overview = yield* api.overview()
+      expect(overview.items).toEqual([{ service: "radarr", answers: true }, { service: "transmission", answers: true }])
+      expect(overview.glance).toBe("↓ 2.5 MB/s · ↑ 40 KB/s")
+      // One call for both: the line and the state read the same answer.
+      expect(home.calls.filter((call) => call.service === "transmission")).toHaveLength(1)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an app from before Transmission can't read it: its row is left out, its speeds stay on the line", () =>
+    Effect.gen(function*() {
+      const stats = { arguments: { downloadSpeed: 2_500_000, uploadSpeed: 40_000 }, result: "success" }
+      const { api } = yield* phoneOn({
+        answer: recordedHome({ ...routes, [transmissionRoute]: transmissionRpc({ "session-stats": { json: stats } }) }),
+        services: ["radarr", "transmission"]
+      }, "before")
+      const overview = yield* api.overview()
+      expect(overview.items).toEqual([{ service: "radarr", answers: true }])
+      expect(overview.glance).toBe("↓ 2.5 MB/s · ↑ 40 KB/s")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Transmission refusing what it is asked (a 200 that isn't a success) doesn't answer", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({
+        answer: recordedHome({ ...routes, [transmissionRoute]: transmissionRpc({}) }),
+        services: ["transmission"]
+      })
+      const overview = yield* api.overview()
+      expect(overview.items).toEqual([{ service: "transmission", answers: false }])
+      expect(overview.glance).toBeUndefined()
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("only the services Quai Home reaches; one that didn't answer is said so, and leaves the line", () =>

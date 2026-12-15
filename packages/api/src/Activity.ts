@@ -4,7 +4,7 @@ import { Service } from "./Service.ts"
 /** What one activity follows. */
 /**
  * What an alert is about (Alerts.ts): a service down, the media disk low, a problem an *arr reports,
- * qBittorrent not connectable.
+ * the download client not connectable.
  */
 export const AlertKind = Schema.Literals(["serviceDown", "diskLow", "arrHealth", "notConnectable"]).annotate({
   identifier: "AlertKind"
@@ -92,7 +92,7 @@ export type EventType = typeof EventType.Type
  * decides itself (the day's end). Not every service: only those a flow hears from.
  */
 export const ServiceName = Schema.Literals([
-  ...Service.pick(["radarr", "sonarr", "qbittorrent", "jellyfin", "seerr"]).literals,
+  ...Service.pick(["radarr", "sonarr", "qbittorrent", "transmission", "jellyfin", "seerr"]).literals,
   "quai"
 ]).annotate({ identifier: "ServiceName" })
 export type ServiceName = typeof ServiceName.Type
@@ -274,7 +274,7 @@ export const AlertSettings = Schema.Struct({
   }),
   notConnectable: Schema.Struct({
     enabled: Schema.Boolean,
-    /** qBittorrent firewalled or disconnected for this long: peers can't reach it, it hardly seeds. */
+    /** The download client out of reach of the other peers for this long: peers can't reach it, it hardly seeds. */
     afterMinutes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 240 }))
   })
 }).annotate({ identifier: "AlertSettings" })

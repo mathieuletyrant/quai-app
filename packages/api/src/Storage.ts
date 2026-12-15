@@ -28,7 +28,14 @@ export const DiskMarkKind = Schema.Literals(["arrived", "gone"]).annotate({ iden
 export type DiskMarkKind = typeof DiskMarkKind.Type
 
 /** The services a disk mark comes from. */
-export const DiskMarkService = Service.pick(["radarr", "sonarr", "reclaimerr", "cleanuparr", "qbittorrent"]).annotate({
+export const DiskMarkService = Service.pick([
+  "radarr",
+  "sonarr",
+  "reclaimerr",
+  "cleanuparr",
+  "qbittorrent",
+  "transmission"
+]).annotate({
   identifier: "DiskMarkService"
 })
 export type DiskMarkService = typeof DiskMarkService.Type
@@ -96,13 +103,13 @@ export type SeedingOnlyReason = typeof SeedingOnlyReason.Type
 /** One torrent of a seeding-only title. */
 export const SeedingTorrent = Schema.Struct({
   hash: Schema.String,
-  /** As qBittorrent names it: the release. */
+  /** As the download client names it: the release. */
   name: Schema.String,
   category: Schema.optionalKey(Schema.String),
   ratio: Schema.Finite,
   /** The host of the tracker it seeds to ("c411.org"); absent while no tracker works for it. */
   tracker: Schema.optionalKey(Schema.String),
-  /** Its seed time (GLOSSARY): the seconds it has seeded, as qBittorrent counts them, its pauses left out. Only when asked. */
+  /** Its seed time (GLOSSARY): the seconds it has seeded, as the download client counts them, its pauses left out. Only when asked. */
   seedingSeconds: Schema.optionalKey(Schema.Finite)
 }).annotate({ identifier: "SeedingTorrent" })
 export type SeedingTorrent = typeof SeedingTorrent.Type
@@ -124,9 +131,10 @@ export const SeedingOnlyTitle = Schema.Struct({
 export type SeedingOnlyTitle = typeof SeedingOnlyTitle.Type
 
 /** The services Free up space reads. */
-export const SeedingOnlyService = Service.pick(["qbittorrent", "radarr", "sonarr", "cleanuparr"]).annotate({
-  identifier: "SeedingOnlyService"
-})
+export const SeedingOnlyService = Service.pick(["qbittorrent", "transmission", "radarr", "sonarr", "cleanuparr"])
+  .annotate({
+    identifier: "SeedingOnlyService"
+  })
 export type SeedingOnlyService = typeof SeedingOnlyService.Type
 
 /** Since when (epoch seconds) a service Free up space reads hasn't answered. */
@@ -141,7 +149,7 @@ export const SeedingOnly = Schema.Struct({
   /**
    * Services Quai Home reaches that didn't answer the last working out. Radarr's or Sonarr's queue
    * missing, Quai can't be sure: the titles are those of the working out before (none right after a
-   * removal). Without qBittorrent, nothing is listed.
+   * removal). Without a download client, nothing is listed.
    */
   unavailable: Schema.Array(SeedingOnlyService),
   /** Since when (epoch seconds) each service of `unavailable` hasn't answered. Only when asked. */
@@ -160,7 +168,7 @@ export const RemoveSeedingOnly = Schema.Struct({
 }).annotate({ identifier: "RemoveSeedingOnly" })
 export type RemoveSeedingOnly = typeof RemoveSeedingOnly.Type
 
-/** What Remove took out of qBittorrent. */
+/** What Remove took out of the download client. */
 export const SpaceFreed = Schema.Struct({
   torrents: Schema.Int,
   /** The space back. */
@@ -168,7 +176,7 @@ export const SpaceFreed = Schema.Struct({
 }).annotate({ identifier: "SpaceFreed" })
 export type SpaceFreed = typeof SpaceFreed.Type
 
-/** qBittorrent didn't take the torrents out, or wasn't reached: the message says why. */
+/** The download client didn't take the torrents out, or wasn't reached: the message says why. */
 export class FreeUpSpaceFailed extends Schema.TaggedError<FreeUpSpaceFailed>()("FreeUpSpaceFailed", {
   message: Schema.String
 }, { httpApiStatus: 502 }) {}
@@ -186,7 +194,7 @@ export class StorageGroup extends HttpApiGroup.make("storage")
     })
       .annotate(OpenApi.Identifier, "getStorage")
       .middleware(DeviceAuth),
-    // Free up space: the titles whose torrents only seed, and taking them out of qBittorrent.
+    // Free up space: the titles whose torrents only seed, and taking them out of the download client.
     HttpApiEndpoint.get("seedingOnly", "/storage/seeding-only", {
       query: {
         /** Each title's poster too. An app from before them can't read the field: without this, it isn't sent. */

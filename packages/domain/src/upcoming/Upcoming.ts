@@ -1,4 +1,5 @@
 import {
+  DownloadClientService,
   HomeOffline,
   HomeProtocol,
   type Upcoming as UpcomingList,
@@ -22,7 +23,8 @@ import {
   seedCleanups,
   unlinkedCategory
 } from "../integrations/cleanuparr.ts"
-import { finishedTorrentsRead } from "../integrations/qbittorrent.ts"
+import type { DownloadClient } from "../integrations/downloadClient.ts"
+import { downloadClientOf, isDownloadClient } from "../integrations/downloadClients.ts"
 import { radarrGrabsRead, radarrMoviesRead } from "../integrations/radarr.ts"
 import type { PlannedCandidate } from "../integrations/reclaimerr.ts"
 import { sonarrGrabsRead, sonarrSeriesRead } from "../integrations/sonarr.ts"
@@ -48,13 +50,16 @@ const nothingBack: SpaceBack = { deletions: new Map<number, number>(), torrents:
 /** The services Upcoming reads. */
 export interface Reach {
   readonly has: (service: HomeProtocol.HomeService) => boolean
-  /** Seed cleanups can be planned: Cleanuparr and qBittorrent are reached. */
+  /** The home's download client, when Quai Home reaches one. */
+  readonly client: DownloadClient | undefined
+  /** Seed cleanups can be planned: Cleanuparr and the download client are reached. */
   readonly cleaning: boolean
 }
 
 export const reachOf = (home: Pick<LinkedHome, "services">): Reach => {
   const has = (service: HomeProtocol.HomeService) => home.services.includes(service)
-  return { has, cleaning: has("cleanuparr") && has("qbittorrent") }
+  const client = downloadClientOf(home.services)
+  return { has, client, cleaning: has("cleanuparr") && client !== undefined }
 }
 
 /**
@@ -67,7 +72,7 @@ const readStack = (reads: HomeReads["Service"], reach: Reach, calendar: DayReads
     calendars: reads.all({ episodes: calendar.episodes, movies: calendar.movies }),
     cleaner: reach.cleaning ? reads.read(downloadCleanerRead) : none,
     job: reach.cleaning ? reads.read(downloadCleanerJobRead) : none,
-    finished: reach.has("qbittorrent") ? reads.read(finishedTorrentsRead) : none
+    finished: reach.client === undefined ? none : reads.read(reach.client.finishedRead)
   }, { concurrency: "unbounded" })
 }
 
@@ -110,16 +115,22 @@ const nextRunOf = (job: StackReads["job"]): number | undefined => {
 }
 
 /** What the download cleaner plans for the finished torrents. */
-const cleanupsOf = (stack: Pick<StackReads, "cleaner" | "finished" | "job">, now: number) => {
+const cleanupsOf = (reach: Reach, stack: Pick<StackReads, "cleaner" | "finished" | "job">, now: number) => {
   const { cleaner, finished } = stack
-  return Option.isSome(cleaner) && Option.isSome(finished)
-    ? seedCleanups({ settings: cleaner.value, torrents: finished.value, nextRunAt: nextRunOf(stack.job), now })
+  return reach.client !== undefined && Option.isSome(cleaner) && Option.isSome(finished)
+    ? seedCleanups({
+      client: reach.client.service,
+      settings: cleaner.value,
+      torrents: finished.value,
+      nextRunAt: nextRunOf(stack.job),
+      now
+    })
     : []
 }
 
-export const plansOf = (toFix: Pick<ToFix, "planned">, stack: StackReads, now: number): Plans => ({
+export const plansOf = (reach: Reach, toFix: Pick<ToFix, "planned">, stack: StackReads, now: number): Plans => ({
   planned: toFix.planned,
-  cleanups: cleanupsOf(stack, now)
+  cleanups: cleanupsOf(reach, stack, now)
 })
 
 /** Space back is only decided when something plans to free space: the library is read for it. */
@@ -171,9 +182,13 @@ export const spaceFreed = ({ library, now, plans, reach, stack }: SpaceSources):
       sonarr: known(reach.has("sonarr"), library.sonarrGrabs)
     },
     hardlinks: hardlinksOf(library),
-    torrents: known(reach.has("qbittorrent"), stack.finished),
+    torrents: known(reach.client !== undefined, stack.finished),
     cleanups: plans.cleanups,
-    unlinkedCategory: Option.getOrUndefined(Option.map(stack.cleaner, unlinkedCategory))
+    unlinkedCategory: reach.client === undefined
+      ? undefined
+      : Option.getOrUndefined(
+        Option.map(stack.cleaner, (settings) => unlinkedCategory(settings, reach.client!.service))
+      )
   }))
 }
 
@@ -189,7 +204,7 @@ export const unavailableOf = (
       "cleanuparr",
       silent.includes("cleanuparr") || (reach.has("cleanuparr") && toFix.unavailable.includes("cleanuparr"))
     ],
-    ["qbittorrent", silent.includes("qbittorrent")]
+    ...DownloadClientService.literals.map((service) => [service, silent.includes(service)] as const)
   ]
   return down.flatMap(([service, isDown]) => isDown ? [service] : [])
 }
@@ -230,16 +245,16 @@ export const spaceBackOfCarriedOut = (
     const stack = yield* Effect.all({
       cleaner: reach.cleaning ? reads.read(downloadCleanerRead) : none,
       job: reach.cleaning ? reads.read(downloadCleanerJobRead) : none,
-      finished: reach.has("qbittorrent") ? reads.read(finishedTorrentsRead) : none
+      finished: reach.client === undefined ? none : reads.read(reach.client.finishedRead)
     }, { concurrency: "unbounded" })
     const library = yield* readLibrary(reads, reach, grabsSince(addedOnOf(stack.finished), now))
-    const plans = { planned: [planned], cleanups: cleanupsOf(stack, now) }
+    const plans = { planned: [planned], cleanups: cleanupsOf(reach, stack, now) }
     return spaceFreed({ reach, now, plans, stack, library }).deletions.get(planned.candidate.id)
   })
 
 /** The services Upcoming reads of its own, beside the To fix list. */
-export type OwnService = "radarr" | "sonarr" | "cleanuparr" | "qbittorrent"
-const ownServices: ReadonlyArray<OwnService> = ["radarr", "sonarr", "cleanuparr", "qbittorrent"]
+export type OwnService = "radarr" | "sonarr" | "cleanuparr" | DownloadClientService
+const ownServices: ReadonlyArray<OwnService> = ["radarr", "sonarr", "cleanuparr", ...DownloadClientService.literals]
 
 /**
  * How often Quai Home works Upcoming's own reads out: every 10 minutes. They are the calendars, the
@@ -265,7 +280,7 @@ export const silentOf = (reach: Reach, stack: StackReads): Array<OwnService> => 
     ["radarr", stack.calendars.unavailable.includes("radarr")],
     ["sonarr", stack.calendars.unavailable.includes("sonarr")],
     ["cleanuparr", reach.cleaning && Option.isNone(stack.cleaner)],
-    ["qbittorrent", reach.has("qbittorrent") && Option.isNone(stack.finished)]
+    ...(reach.client !== undefined && Option.isNone(stack.finished) ? [[reach.client.service, true] as const] : [])
   ]
   return silent.flatMap(([service, isSilent]) => isSilent ? [service] : [])
 }
@@ -295,7 +310,7 @@ export const carryOverReads = (
     },
     cleaner: orBefore(is("cleanuparr"), reading.stack.cleaner, last?.cleaner),
     job: orBefore(is("cleanuparr"), reading.stack.job, last?.job),
-    finished: orBefore(is("qbittorrent"), reading.stack.finished, last?.finished)
+    finished: orBefore(silent.some(isDownloadClient), reading.stack.finished, last?.finished)
   }
   const was = before?.library
   const library = reading.library === undefined || was === undefined ? reading.library : {
@@ -385,7 +400,7 @@ export class Upcoming extends Context.Service<Upcoming, {
             const stack = yield* readStack(reads, reach, rangeReads(day.today, upcomingReleaseDays, day.zone))
             const toFix = yield* fixes.workedOut().pipe(Effect.provideService(ReaderSeesToFix, false))
             // Once space was decided on, the library is read each time: a plan may come between two.
-            const library = freesSpace(plansOf(toFix, stack, day.now)) || before?.value.library !== undefined
+            const library = freesSpace(plansOf(reach, toFix, stack, day.now)) || before?.value.library !== undefined
               ? yield* libraryFor(reach, stack, day.now)
               : undefined
             return carryOverReads(
@@ -416,7 +431,7 @@ export class Upcoming extends Context.Service<Upcoming, {
           let ownReads = (yield* own.latest(asked)).value
           // A new day changes what the calendars hold: read from it, however recent the last working out.
           if (ownReads.today !== day.today) ownReads = yield* own.workOut("change")
-          const plans = plansOf(toFix, ownReads.stack, day.now)
+          const plans = plansOf(reach, toFix, ownReads.stack, day.now)
           // A plan To fix found since the last working out, and nothing read yet to decide its space on.
           const library = ownReads.library === undefined && freesSpace(plans)
             ? yield* libraryFor(reach, ownReads.stack, day.now)
