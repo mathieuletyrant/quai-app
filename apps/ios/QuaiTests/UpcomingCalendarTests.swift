@@ -61,7 +61,7 @@ struct UpcomingCalendarTests {
         #expect(weeks.map(\.title) == ["This week", "Next week"])
         #expect(weeks[0].allWeek.isEmpty)
         #expect(weeks[1].allWeek.map(\.id) == ["s"])
-        #expect(weeks[1].days.allSatisfy(\.items.isEmpty))
+        #expect(weeks[1].days.allSatisfy { $0.items.isEmpty })
         #expect(weeks[1].goesAllWeek)
         #expect(weeks[1].summary == "1 going")
         // Said with its days, as in the list.
