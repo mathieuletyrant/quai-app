@@ -17,6 +17,9 @@ export const TorrentProgress = Schema.Struct({
 })
 export type TorrentProgress = typeof TorrentProgress.Type
 
+/** A finished torrent's `state` when it was paused by hand before its seed limits: Cleanuparr's download cleaner leaves it alone. */
+export const pausedByHand = "pausedByHand"
+
 /** An ETA the client can't tell: qBittorrent's own "unknown" (100 days), which every client's is read as. */
 export const unknownEta = 8_640_000
 

@@ -17,8 +17,8 @@ import { eventFeed, unseenSince } from "./EventFeed.ts"
 export const isDownloadId = (value: unknown) =>
   typeof value === "string" && (/^[0-9a-fA-F]{40}$/.test(value) || /^SABnzbd_nzo_[A-Za-z0-9_]{1,80}$/.test(value))
 import { shownTitle } from "../storage/SeedingOnly.ts"
+import { pausedByHand } from "./downloadClient.ts"
 import { type Integration, readSnapshot, watchOf } from "./Integration.ts"
-import { pausedByHand } from "./transmission.ts"
 
 /**
  * Cleanuparr (github.com/Cleanuparr/Cleanuparr, 2.11): removes stalled, slow, failed-import and
