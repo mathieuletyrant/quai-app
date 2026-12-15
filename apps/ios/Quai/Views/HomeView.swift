@@ -56,6 +56,7 @@ struct HomeView: View {
     @Binding var tab: AppTab
     @Binding var libraryFilter: LibraryFilter
     @AppStorage(LibrarySort.storageKey) private var librarySort = LibrarySort.standard
+    @AppStorage(UpcomingShownAs.tileStorageKey) private var upcomingTileShownAs = UpcomingShownAs.list
     @State private var taps = NotificationTaps.shared
     /// The Home is being arranged: its tiles wobble, move, resize and hide (GLOSSARY: Home tiles).
     @State private var editing: Bool
@@ -171,7 +172,9 @@ struct HomeView: View {
 
     private func cell(_ tile: HomeTile) -> some View {
         let small = layout.isSmall(tile)
-        return HomeTileCell(tile: tile, small: small, editing: editing, edit: edit) { content(tile, small: small) }
+        // Only Upcoming has two views to choose from.
+        let shownAs = tile == .upcoming ? $upcomingTileShownAs : nil
+        return HomeTileCell(tile: tile, small: small, editing: editing, edit: edit, shownAs: shownAs) { content(tile, small: small) }
     }
 
     @ViewBuilder private func content(_ tile: HomeTile, small: Bool) -> some View {
@@ -188,7 +191,7 @@ struct HomeView: View {
 
     @ViewBuilder private func upcomingTile(small: Bool) -> some View {
         if let upcoming {
-            NavigationLink { UpcomingView() } label: { UpcomingTile(upcoming: upcoming, small: small) }
+            NavigationLink { UpcomingView() } label: { UpcomingTile(upcoming: upcoming, small: small, shownAs: upcomingTileShownAs) }
                 .buttonStyle(.plain)
         }
     }

@@ -81,7 +81,7 @@ struct UpcomingSchedule {
     }
 
     /// Made once for the schedule: each row asks it several questions.
-    private let calendar: Calendar
+    let calendar: Calendar
     private let formatters: Formatters
 
     init(now: Date = .now, timeZone identifier: String) {
@@ -160,7 +160,7 @@ struct UpcomingSchedule {
         return weekdays ? "\(format("EEE", start))–\(format("EEE", end)), \(days)" : days
     }
 
-    private func format(_ pattern: String, _ date: Date) -> String {
+    func format(_ pattern: String, _ date: Date) -> String {
         formatters.string(pattern, date)
     }
 
@@ -223,9 +223,13 @@ struct UpcomingSchedule {
 /// Upcoming: what the stack will do on its own, by date. What comes (Radarr's and Sonarr's
 /// releases, 14 days) and what goes (Reclaimerr's deletions, Cleanuparr's removals and seed
 /// cleanups), with the space that really comes back. Read only: a deletion or a removal opens To fix.
+/// As a list by period or as a calendar week by week, the iPhone's choice (GLOSSARY: Upcoming's view).
 struct UpcomingView: View {
     @Environment(Connection.self) private var connection
+    @AppStorage(UpcomingShownAs.storageKey) private var shownAs = UpcomingShownAs.list
     @State private var filter: UpcomingFilter = .all
+    /// The week the calendar is on: 0 is this week.
+    @State private var week = 0
     @State private var selected: LibraryItem?
 
     private var items: [UpcomingItem] { connection.upcoming?.items ?? [] }
@@ -243,7 +247,7 @@ struct UpcomingView: View {
 
     var body: some View {
         Screen {
-            ScreenHeader(title: "Upcoming", subtitle: summary)
+            ScreenHeader(title: "Upcoming", subtitle: summary) { UpcomingShownAsToggle(shownAs: $shownAs) }
         } content: {
             if let error = connection.upcomingError {
                 MessageTile(title: "Can't load what's coming", message: error, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
@@ -269,22 +273,11 @@ struct UpcomingView: View {
             // One schedule and one pass over the Library for every row.
             let schedule = schedule
             let titles = libraryTitles(for: shown)
-            ForEach(schedule.periods(shown)) { group in
-                GroupedSection(header: group.title) {
-                    ForEach(group.items) { item in
-                        let when = schedule.when(item, weekdays: !group.period.isMonth)
-                        if item.opensFix {
-                            NavigationLink { FixesView() } label: { UpcomingRow(item: item, when: when) }
-                                .buttonStyle(.plain)
-                                .accessibilityHint("Opens To fix")
-                        } else if let title = item.libraryId.flatMap({ titles[$0] }) {
-                            Button { selected = title } label: { UpcomingRow(item: item, when: when) }
-                                .buttonStyle(.plain)
-                                .accessibilityHint("Opens it in the Library")
-                        } else {
-                            UpcomingRow(item: item, when: when, opens: false)
-                        }
-                    }
+            if shownAs == .list {
+                list(schedule, titles: titles)
+            } else if !shown.isEmpty {
+                UpcomingCalendar(schedule: schedule, items: shown, week: $week) { item, when in
+                    row(item, when: when, titles: titles)
                 }
             }
         }
@@ -300,6 +293,32 @@ struct UpcomingView: View {
             TitleSheet { TitleDetailView(item: title) }
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+        }
+    }
+
+    /// The list: one part per period, its rows in date order.
+    private func list(_ schedule: UpcomingSchedule, titles: [String: LibraryItem]) -> some View {
+        ForEach(schedule.periods(shown)) { group in
+            GroupedSection(header: group.title) {
+                ForEach(group.items) { item in
+                    row(item, when: schedule.when(item, weekdays: !group.period.isMonth), titles: titles)
+                }
+            }
+        }
+    }
+
+    /// One row, opening what it can: To fix, its title in the Library, or nothing.
+    @ViewBuilder private func row(_ item: UpcomingItem, when: String, titles: [String: LibraryItem]) -> some View {
+        if item.opensFix {
+            NavigationLink { FixesView() } label: { UpcomingRow(item: item, when: when) }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens To fix")
+        } else if let title = item.libraryId.flatMap({ titles[$0] }) {
+            Button { selected = title } label: { UpcomingRow(item: item, when: when) }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens it in the Library")
+        } else {
+            UpcomingRow(item: item, when: when, opens: false)
         }
     }
 
