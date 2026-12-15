@@ -50,7 +50,7 @@ const SessionItem = Schema.Struct({
 })
 export const Sessions = container(SessionItem)
 
-/** The words `control` reads back from a playback: its player, and whether it is paused. */
+/** The player's machine identifier, which `control` addresses: Plex's remote control needs it. */
 const remoteOf = (item: typeof SessionItem.Type) => ({
   ...(item.Player?.machineIdentifier ? { player: item.Player.machineIdentifier } : {})
 })

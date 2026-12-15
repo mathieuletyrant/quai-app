@@ -35,7 +35,7 @@ export interface Playing {
   readonly remainingMs: number | null
   readonly positionMs: number
   readonly runtimeMs: number | null
-  /** What the server's remote control addresses, when it isn't in the key (Plex: its session and its player). */
+  /** What the server's remote control addresses, when it isn't in the key (Plex: its player). */
   readonly remote?: Readonly<Record<string, string>>
 }
 
