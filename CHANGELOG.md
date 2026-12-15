@@ -1,5 +1,15 @@
 # Changelog
 
+## [3.33.0](https://github.com/mathieuletyrant/quai-app/compare/v3.32.1...v3.33.0) (2026-12-15)
+
+
+### ✨ Features
+
+* Deluge and rTorrent as the home's download client ([#320](https://github.com/mathieuletyrant/quai-app/issues/320)) ([afb18de](https://github.com/mathieuletyrant/quai-app/commit/afb18deb877335d817b4a2418ec3acac8860e740))
+* every download client a home has is read, not only the first ([#321](https://github.com/mathieuletyrant/quai-app/issues/321)) ([737f08f](https://github.com/mathieuletyrant/quai-app/commit/737f08f9f6d090ce04ea38215f4a7946347d3a5a))
+* Transmission as the home's download client, behind one download-client interface ([#319](https://github.com/mathieuletyrant/quai-app/issues/319)) ([9990c56](https://github.com/mathieuletyrant/quai-app/commit/9990c56942746d39330f59844b129650da09445a))
+* Upcoming as a calendar, on its screen and its Home tile ([#322](https://github.com/mathieuletyrant/quai-app/issues/322)) ([d6e5d1f](https://github.com/mathieuletyrant/quai-app/commit/d6e5d1fc2bd7156d900dee9061d3c412c6bc3153))
+
 ## [3.32.1](https://github.com/mathieuletyrant/quai-app/compare/v3.32.0...v3.32.1) (2026-12-13)
 
 
