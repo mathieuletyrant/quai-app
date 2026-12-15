@@ -4,6 +4,7 @@ import { HttpApiBuilder } from "effect/http-api"
 import { AlertActions } from "../alerts/AlertActions.ts"
 import { Alerts } from "../alerts/Alerts.ts"
 import { Hub } from "../integrations/Hub.ts"
+import { AppReads, readableAlerts } from "./AppReads.ts"
 
 /** The app's Home: the alerts still going; the home's alert settings, set in the app. */
 export const AlertsHandlers = HttpApiBuilder.group(QuaiApi, "alerts", (handlers) =>
@@ -12,8 +13,10 @@ export const AlertsHandlers = HttpApiBuilder.group(QuaiApi, "alerts", (handlers)
     const actions = yield* AlertActions
     const hub = yield* Hub
     return handlers
-      .handle("active", () => alerts.active)
-      .handle("settings", () => alerts.settings)
+      .handle("active", () =>
+        Effect.flatMap(AppReads, (reads) => Effect.map(alerts.active, (active) => readableAlerts(reads, active))))
+      .handle("settings", () =>
+        alerts.settings)
       // A kind turned on or off changes what Quai Home watches.
       .handle("saveSettings", ({ payload }) => Effect.tap(alerts.saveSettings(payload), () => hub.sync))
       .handle("testAgain", ({ params }) => actions.testAgain(params.id))

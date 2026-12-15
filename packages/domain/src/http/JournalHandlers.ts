@@ -2,6 +2,7 @@ import { appJournalKinds, defaultJournalPage, JournalSource, QuaiApi } from "@qu
 import { Effect, Schema } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { Journal } from "../journal/Journal.ts"
+import { AppReads, readable } from "./AppReads.ts"
 
 const isSource = Schema.is(JournalSource)
 
@@ -36,14 +37,16 @@ export const AppJournalHandlers = HttpApiBuilder.group(QuaiApi, "journal", (hand
   Effect.gen(function*() {
     const journal = yield* Journal
     return handlers.handle("recent", ({ query }) =>
-      journal.history({
-        limit: query.limit ?? defaultJournalPage,
-        ...(query.before === undefined ? {} : { before: query.before }),
-        kinds: appJournalKinds
-      }).pipe(
-        Effect.map((page) => ({
-          ...page,
-          entries: page.entries.filter((entry) => appJournalKinds.includes(entry.kind))
-        }))
-      ))
+      Effect.gen(function*() {
+        const reads = yield* AppReads
+        const page = yield* journal.history({
+          limit: query.limit ?? defaultJournalPage,
+          ...(query.before === undefined ? {} : { before: query.before }),
+          kinds: appJournalKinds
+        })
+        const shown = page.entries.filter((entry) =>
+          appJournalKinds.includes(entry.kind) && readable(reads)(entry.source)
+        )
+        return { ...page, entries: shown }
+      }))
   }))

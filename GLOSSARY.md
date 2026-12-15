@@ -41,6 +41,9 @@ torrents, their files, its speeds, whether peers reach it, taking torrents out. 
 writing that interface for it. It takes a login, which it may do without, where the other services
 take a key. Transmission has no category: a torrent's is the last folder it downloads to, as Radarr,
 Sonarr and Cleanuparr take it, and its labels are its tags.
+An app from before Transmission reads the services' names strictly: Quai sends the later download
+clients' only to an app that says it reads them (`AppReads`, the `x-quai-reads` header), and leaves
+the rows that name them out for the others.
 _Avoid_: torrent client, downloader, qBittorrent (for whichever the home has)
 
 **Service settings** (`ServiceSettings`). Each service's address and key, as Quai Home uses them:
