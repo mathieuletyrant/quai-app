@@ -1,15 +1,23 @@
 import SwiftUI
 
-/// The Home's Upcoming tile: large, the three soonest rows, whatever their day, and what goes this
-/// week; small, how many come and how many go this week. Hidden when nothing is planned.
+/// The Home's Upcoming tile, as a list or as a calendar (GLOSSARY: Upcoming's view). As a list:
+/// large, the three soonest rows, whatever their day, and what goes this week; small, how many come
+/// and how many go this week. As a calendar: large, this week's strip, the two soonest rows and
+/// what goes this week; small, this week's days as bars. Hidden when nothing is planned.
 struct UpcomingTile: View {
     let upcoming: Components.Schemas.Upcoming
     var small = false
+    var shownAs = UpcomingShownAs.list
 
     private var schedule: UpcomingSchedule { UpcomingSchedule(timeZone: upcoming.timeZone) }
 
     var body: some View {
-        if small { smallBody } else { largeBody }
+        switch (small, shownAs) {
+        case (true, .list): smallBody
+        case (true, .calendar): smallCalendar
+        case (false, .list): largeBody(rows: 3)
+        case (false, .calendar): largeBody(rows: 2)
+        }
     }
 
     /// The week counted: what comes in the releases' blue, what goes in the To fix orange; a side
@@ -29,13 +37,51 @@ struct UpcomingTile: View {
         .accessibilityHint("Opens what's coming and going")
     }
 
-    private var largeBody: some View {
+    /// This week day by day: a block per thing, what comes in the releases' blue over what goes in
+    /// the To fix orange, each day's letter under its bar, today's in the accent.
+    private var smallCalendar: some View {
+        let schedule = schedule
+        let counts = schedule.thisWeek(upcoming.items)
+        return SquareTile {
+            TileHeader(title: "Upcoming", systemImage: "calendar", color: Palette.releases, detail: "This week", stacked: true)
+            Spacer(minLength: 8)
+            if let week = schedule.weeks(upcoming.items).first {
+                HStack(alignment: .bottom, spacing: 4) {
+                    ForEach(week.days) { day in
+                        VStack(spacing: 2) {
+                            ForEach(day.items.prefix(4)) { item in
+                                RoundedRectangle(cornerRadius: 3, style: .continuous).fill(item.tint).frame(height: 9)
+                            }
+                            Capsule().fill(Palette.barTrack).frame(height: 3)
+                            Text(day.weekday.prefix(1))
+                                .font(TileFont.note)
+                                .foregroundStyle(day.isToday ? Palette.accent : TileInk.faint)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+                .padding(.bottom, 8)
+            }
+            TileCaption(text: "\(counts.coming) coming · \(counts.going) going")
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Upcoming, this week: \(counts.coming) coming, \(counts.going) going")
+        .accessibilityHint("Opens what's coming and going")
+    }
+
+    /// The soonest rows and what goes this week; as a calendar, this week's strip over them.
+    private func largeBody(rows: Int) -> some View {
         // One schedule for the rows, not one each.
         let schedule = schedule
         return Tile {
-            TileHeader(title: "Upcoming", systemImage: "calendar", color: Palette.releases, opens: true)
+            if shownAs == .calendar, let week = schedule.weeks(upcoming.items).first {
+                TileHeader(title: "Upcoming", systemImage: "calendar", color: Palette.releases, detail: week.title, opens: true)
+                UpcomingWeekStrip(week: week)
+            } else {
+                TileHeader(title: "Upcoming", systemImage: "calendar", color: Palette.releases, opens: true)
+            }
             VStack(alignment: .leading, spacing: 10) {
-                ForEach(schedule.soonest(upcoming.items, count: 3)) { item in
+                ForEach(schedule.soonest(upcoming.items, count: rows)) { item in
                     UpcomingRow(item: item, when: schedule.when(item), compact: true)
                 }
             }

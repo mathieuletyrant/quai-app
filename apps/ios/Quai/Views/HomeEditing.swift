@@ -10,7 +10,8 @@ enum HomeEdit {
     case move(HomeTile, to: HomeTile)
 }
 
-/// One tile on the Home. Long-pressed, its menu resizes or hides it, or edits the Home. While the
+/// One tile on the Home. Long-pressed, its menu resizes or hides it, or edits the Home (and shows
+/// Upcoming as a list or as a calendar). While the
 /// Home is edited, it wobbles, can't be opened, hides with −, resizes with its corner arrows, and
 /// is dragged onto another tile to take its place.
 struct HomeTileCell<Content: View>: View {
@@ -18,6 +19,8 @@ struct HomeTileCell<Content: View>: View {
     let small: Bool
     let editing: Bool
     let edit: (HomeEdit) -> Void
+    /// The Upcoming tile's view, chosen from its menu; the other tiles have none.
+    var shownAs: Binding<UpcomingShownAs>?
     @ViewBuilder var content: Content
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -31,6 +34,11 @@ struct HomeTileCell<Content: View>: View {
                     .contextMenu {
                         Button("Edit Home", systemImage: "square.grid.2x2") { edit(.start) }
                         Button(small ? "Make Large" : "Make Small", systemImage: resizeSymbol) { edit(.resize(tile)) }
+                        if let shownAs {
+                            Picker("Show as", selection: shownAs) {
+                                ForEach(UpcomingShownAs.allCases) { Label("Show as \($0.label)", systemImage: $0.systemImage).tag($0) }
+                            }
+                        }
                         Button("Hide", systemImage: "eye.slash", role: .destructive) { edit(.hide(tile)) }
                     }
             }
