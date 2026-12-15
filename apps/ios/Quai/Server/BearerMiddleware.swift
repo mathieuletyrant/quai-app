@@ -2,9 +2,13 @@ import Foundation
 import HTTPTypes
 import OpenAPIRuntime
 
-/// Adds the device token to every request, as the server's `DeviceAuth` expects.
+/// Adds the device token to every request, as the server's `DeviceAuth` expects, and what this app reads.
 struct BearerMiddleware: ClientMiddleware {
     let token: String
+
+    /// The server's `appReadsHeader`, and what this app reads: the download clients after qBittorrent.
+    static let readsHeader = "x-quai-reads"
+    static let reads = "downloadClients"
 
     // swiftlint:disable:next function_parameter_count - ClientMiddleware's own signature
     func intercept(
@@ -16,6 +20,8 @@ struct BearerMiddleware: ClientMiddleware {
     ) async throws -> (HTTPResponse, HTTPBody?) {
         var request = request
         request.headerFields[.authorization] = "Bearer \(token)"
+        // What this app reads that an app from before can't: without it, the server leaves those values out.
+        if let reads = HTTPField.Name(Self.readsHeader) { request.headerFields[reads] = Self.reads }
         return try await next(request, body, baseURL)
     }
 }

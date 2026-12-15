@@ -1,4 +1,5 @@
 import { Schema } from "effect"
+import { appReadsHeader } from "./AppReads.ts"
 import { signatureHeaders } from "./RequestSignature.ts"
 import { Service } from "./Service.ts"
 
@@ -186,13 +187,14 @@ export const Ping = Schema.TaggedStruct("Ping", {
 
 /**
  * The headers of the app's request the Cloud passes on with it; any other stays at the Cloud: the
- * iPhone's token, the body's type, the language, and the request's signature.
+ * iPhone's token, the body's type, the language, the request's signature, and what the app reads.
  */
 export const relayedHeaders: ReadonlyArray<string> = [
   "authorization",
   "content-type",
   "accept-language",
-  ...Object.values(signatureHeaders)
+  ...Object.values(signatureHeaders),
+  appReadsHeader
 ]
 
 /** What the Cloud relays of the app: the API's routes, never the console's. */

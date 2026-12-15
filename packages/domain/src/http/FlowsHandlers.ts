@@ -7,6 +7,7 @@ import { TestRunner } from "../flows/TestRunner.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { Hub } from "../integrations/Hub.ts"
 import { devicesRead, followedDevices } from "../integrations/jellyfin.ts"
+import { AppReads, readable } from "./AppReads.ts"
 
 /** The calling iPhone's flows: every route reads and changes its own, and only its own. */
 export const FlowsHandlers = HttpApiBuilder.group(QuaiApi, "flows", (handlers) =>
@@ -32,8 +33,12 @@ export const FlowsHandlers = HttpApiBuilder.group(QuaiApi, "flows", (handlers) =
           const known = flows.some((flow) => flow.subject === "playback") ? yield* jellyfinDevices : Option.none()
           return flows.map((flow) => ({ ...flow, ...followedDevices(flow, known) }))
         }))
-      .handle("catalog", () => Effect.succeed(catalog))
-      .handle("actions", () => Effect.succeed(actionCatalog))
+      // An event's services, without those the app can't read.
+      .handle("catalog", () =>
+        Effect.map(AppReads, (reads) =>
+          catalog.map((event) => ({ ...event, services: event.services.filter(readable(reads)) }))))
+      .handle("actions", () =>
+        Effect.succeed(actionCatalog))
       .handle("save", ({ params, payload }) =>
         Effect.flatMap(CurrentDevice, (device) =>
           synced(store.save(device.id, { ...payload, id: params.id }))))

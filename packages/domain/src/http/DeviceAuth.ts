@@ -1,10 +1,11 @@
-import { CurrentDevice, DeviceAuth, InvalidSignature, RequestSignature } from "@quai/api"
+import { appReadsHeader, CurrentDevice, DeviceAuth, InvalidSignature, RequestSignature } from "@quai/api"
 import { Clock, Effect, Layer, Option, Redacted } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApiError } from "effect/http-api"
 import { Devices } from "../home/Devices.ts"
 import { answerKeptMs, AnswersKeptFor, screenAnswerKeptMs } from "../home/HomeReads.ts"
 import { makeNonces, problemMessages, signatureProblem } from "../home/RequestSignature.ts"
+import { AppReads, appReadsOf } from "./AppReads.ts"
 
 /** The request's body as it was sent, to check its signature; none for a GET. */
 const bodyOf = (request: HttpServerRequest.HttpServerRequest) =>
@@ -52,6 +53,7 @@ export const DeviceAuthLive = Layer.effect(
           const request = yield* HttpServerRequest.HttpServerRequest
           return yield* httpEffect.pipe(
             Effect.provideService(CurrentDevice, { id: device.value.id, name: device.value.name }),
+            Effect.provideService(AppReads, appReadsOf(request.headers[appReadsHeader])),
             // A screen may show what was read within the minute; what acts reads again.
             Effect.provideService(AnswersKeptFor, request.method === "GET" ? screenAnswerKeptMs : answerKeptMs)
           )
