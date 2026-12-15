@@ -855,14 +855,18 @@ describe("Free up space with several download clients", () => {
       })
       const list = yield* api.seedingOnly({ query: { read: "now" } })
       expect(list.items.map((item) => [item.id, item.sizeBytes])).toEqual([[dune, 3_000_007]])
-      yield* api.removeSeedingOnly({ payload: { ids: [dune] } })
+      // One torrent, out of two clients: two removed.
+      expect((yield* api.removeSeedingOnly({ payload: { ids: [dune] } })).torrents).toBe(2)
       const removed = home.calls.filter((call) =>
         ["torrent-remove", "core.remove_torrents"].includes(methodOf(call) ?? "")
       )
       expect(removed.map((call) => call.service)).toEqual(["transmission", "deluge"])
+      // Each client is asked for the torrent once, though the title lists it once per client.
+      expect(removed.map((call) => JSON.stringify(call.body).split(dune).length - 1)).toEqual([1, 1])
       const { entries } = yield* (yield* Journal).since(undefined)
       const journaled = entries.filter((entry) => entry.kind === "storage.freeUpSpace")
       expect(journaled.map((entry) => entry.source)).toEqual(["transmission", "deluge"])
+      expect(journaled.every((entry) => entry.text.startsWith("Removed 1 torrent that"))).toBe(true)
       // Two clients: Quai can't tell each one's share of the space.
       expect(journaled.every((entry) => !entry.text.includes("back"))).toBe(true)
       expect((yield* (yield* DiskReadings).marks).map((mark) => mark.service)).toEqual(["transmission"])

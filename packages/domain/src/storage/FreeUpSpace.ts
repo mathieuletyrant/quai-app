@@ -115,20 +115,27 @@ const removersOf = (owners: Owners, hash: string): ReadonlyArray<FreeingClient> 
   return clients.length > 0 && clients.every(canRemove) ? clients : undefined
 }
 
-/** What each client is asked to remove: its torrents among the titles chosen, and those titles. */
+/**
+ * What each client is asked to remove: its torrents among the titles chosen, each once (a title lists a torrent
+ * once per client that has it), and those titles.
+ */
 const removalsOf = (titles: ReadonlyArray<SeedingOnlyTitle>, owners: Owners) => {
-  const removals = new Map<FreeingClient, { readonly hashes: Array<string>; readonly titles: Set<string> }>()
+  const removals = new Map<FreeingClient, { readonly hashes: Set<string>; readonly titles: Set<string> }>()
   for (const item of titles) {
     for (const torrent of item.torrents) {
       for (const client of removersOf(owners, torrent.hash) ?? []) {
-        const removal = removals.get(client) ?? { hashes: [], titles: new Set<string>() }
-        removal.hashes.push(torrent.hash)
+        const removal = removals.get(client) ?? { hashes: new Set<string>(), titles: new Set<string>() }
+        removal.hashes.add(torrent.hash)
         removal.titles.add(item.title)
         removals.set(client, removal)
       }
     }
   }
-  return [...removals].map(([client, removal]) => ({ client, hashes: removal.hashes, titles: [...removal.titles] }))
+  return [...removals].map(([client, removal]) => ({
+    client,
+    hashes: [...removal.hashes],
+    titles: [...removal.titles]
+  }))
 }
 
 /** "About Time (2013)", "About Time (2013) and Andor · Season 1", "About Time (2013) and 2 more". */
@@ -344,7 +351,6 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         const chosen = [...new Set(ids)].map((id) => items.find((item) => item.id === id))
         if (chosen.some((item) => item === undefined)) return yield* Effect.fail(new HttpApiError.NotFound())
         const titles = chosen.flatMap((item) => item === undefined ? [] : [item])
-        const hashes = titles.flatMap((item) => item.torrents.map((torrent) => torrent.hash))
         const sizeBytes = titles.reduce((total, item) => total + item.sizeBytes, 0)
         const removals = removalsOf(titles, owners)
         // One client: the space it gives back is the whole of it. Several: Quai can't tell each one's share.
@@ -384,7 +390,8 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
           ([title, { bytes, service }]) => diskReadings.gone({ service, at, title, detail: "Free up space", bytes }),
           { discard: true }
         )
-        return { torrents: hashes.length, sizeBytes }
+        // A torrent two clients had is two removed.
+        return { torrents: removals.reduce((total, removal) => total + removal.hashes.length, 0), sizeBytes }
       }))
 
     return { check, list, remove }
