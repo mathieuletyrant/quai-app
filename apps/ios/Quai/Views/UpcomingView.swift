@@ -356,11 +356,13 @@ extension Components.Schemas.UpcomingService {
         case .cleanuparr: "Cleanuparr"
         case .qbittorrent: "qBittorrent"
         case .transmission: "Transmission"
+        case .deluge: "Deluge"
+        case .rtorrent: "rTorrent"
         }
     }
 
-    /// qBittorrent or Transmission: what it didn't answer is its torrents, not plans.
-    var isDownloadClient: Bool { self == .qbittorrent || self == .transmission }
+    /// A download client: what it didn't answer is its torrents, not plans.
+    var isDownloadClient: Bool { [.qbittorrent, .transmission, .deluge, .rtorrent].contains(self) }
 }
 
 /// One row: its poster, the title, then who does it and when, and the space it gives back.

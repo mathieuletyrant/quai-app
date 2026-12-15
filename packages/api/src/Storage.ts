@@ -34,7 +34,9 @@ export const DiskMarkService = Service.pick([
   "reclaimerr",
   "cleanuparr",
   "qbittorrent",
-  "transmission"
+  "transmission",
+  "deluge",
+  "rtorrent"
 ]).annotate({
   identifier: "DiskMarkService"
 })
@@ -131,7 +133,15 @@ export const SeedingOnlyTitle = Schema.Struct({
 export type SeedingOnlyTitle = typeof SeedingOnlyTitle.Type
 
 /** The services Free up space reads. */
-export const SeedingOnlyService = Service.pick(["qbittorrent", "transmission", "radarr", "sonarr", "cleanuparr"])
+export const SeedingOnlyService = Service.pick([
+  "qbittorrent",
+  "transmission",
+  "deluge",
+  "rtorrent",
+  "radarr",
+  "sonarr",
+  "cleanuparr"
+])
   .annotate({
     identifier: "SeedingOnlyService"
   })

@@ -1,6 +1,6 @@
 import { HomeOffline, type HomeProtocol, journalSourceNames } from "@quai/api"
 import { Clock, Context, Deferred, Effect, Exit, Layer, Option, Schema } from "effect"
-import { readJson } from "../integrations/Integration.ts"
+import { readBody } from "../integrations/Integration.ts"
 import { Journal } from "../journal/Journal.ts"
 import { type CallRequest, HomeLink, offlineMessage, toOffline, type WebUrls } from "./HomeLink.ts"
 
@@ -11,9 +11,12 @@ export interface Read<A> {
   readonly path: string
   /**
    * What a service that reads by POST is asked (Transmission's RPC: one path, the question in the
-   * body): sent as JSON, and kept, shared and watched like a GET, by its path and body.
+   * body): sent as JSON, or as it is when it is text (rTorrent's XML-RPC), and kept, shared and
+   * watched like a GET, by its path and body.
    */
   readonly body?: unknown
+  /** How the answer's body is read before its schema, when it isn't JSON (rTorrent's XML-RPC); None: unreadable. */
+  readonly parse?: (body: string) => Option.Option<unknown>
   readonly schema: Schema.Codec<A, unknown>
   /** What a 404 means, when it means something (a request deleted). Otherwise a 404 is None. */
   readonly notFound?: A
@@ -185,7 +188,8 @@ export const makeKeptGets = <A>(keptMs: number = screenAnswerKeptMs) => {
 const decodedBodies = new WeakMap<Outcome, Map<Schema.Codec<unknown, unknown>, Option.Option<unknown>>>()
 
 /** A 2xx body, decoded once per answer and schema. */
-const decodedOnce = <A>(schema: Schema.Codec<A, unknown>, outcome: Extract<Outcome, { _tag: "Answered" }>) => {
+const decodedOnce = <A>(spec: Read<A>, outcome: Extract<Outcome, { _tag: "Answered" }>) => {
+  const schema = spec.schema
   let bySchema = decodedBodies.get(outcome)
   if (bySchema === undefined) {
     bySchema = new Map()
@@ -193,7 +197,7 @@ const decodedOnce = <A>(schema: Schema.Codec<A, unknown>, outcome: Extract<Outco
   }
   const kept = bySchema.get(schema)
   if (kept !== undefined) return kept as Option.Option<A>
-  const value = readJson(schema, outcome.body)
+  const value = readBody(spec, outcome.body)
   bySchema.set(schema, value)
   return value
 }
@@ -202,7 +206,7 @@ const decodedOnce = <A>(schema: Schema.Codec<A, unknown>, outcome: Extract<Outco
 const valueOf = <A>(spec: Read<A>, outcome: Outcome): Option.Option<A> => {
   if (outcome._tag === "Failed") return Option.none()
   if (outcome.status === 404 && spec.notFound !== undefined) return Option.some(spec.notFound)
-  return isSuccess(outcome.status) ? decodedOnce(spec.schema, outcome) : Option.none()
+  return isSuccess(outcome.status) ? decodedOnce(spec, outcome) : Option.none()
 }
 
 /** Why a read gave nothing, in words for the log and the service's health. */

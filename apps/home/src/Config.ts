@@ -48,6 +48,10 @@ export class HomeConfig extends Context.Service<HomeConfig, {
   readonly qbittorrent: LoginEndpoint | null
   /** Transmission: its RPC's user name and password, when it asks for them. */
   readonly transmission: LoginEndpoint | null
+  /** Deluge's Web UI: its password alone. */
+  readonly deluge: LoginEndpoint | null
+  /** rTorrent's XML-RPC: the login of the web server in front of it, when it asks for one. */
+  readonly rtorrent: LoginEndpoint | null
   readonly jellyfin: ServiceEndpoint | null
   /** Reclaimerr's external API: a token from its Settings > Integrations, with `candidates:manage`. */
   readonly reclaimerr: ServiceEndpoint | null
@@ -142,6 +146,8 @@ export class HomeConfig extends Context.Service<HomeConfig, {
         prowlarr: yield* endpoint("PROWLARR"),
         qbittorrent: yield* login("QBITTORRENT"),
         transmission: yield* login("TRANSMISSION"),
+        deluge: yield* login("DELUGE"),
+        rtorrent: yield* login("RTORRENT"),
         suggestedUrls,
         webAddresses
       }

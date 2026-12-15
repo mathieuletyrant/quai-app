@@ -1,5 +1,6 @@
 import { type HomeProtocol, journalSourceNames, type ServiceCheck } from "@quai/api"
 import { probes } from "@quai/domain/integrations/health.ts"
+import { xmlRpcAnswer } from "@quai/domain/integrations/xmlRpc.ts"
 import { Effect, Option, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { ServiceAuth } from "./ServiceAuth.ts"
@@ -17,6 +18,8 @@ export const checkPaths: Record<HomeProtocol.HomeService, string | { readonly pa
     qbittorrent: "/api/v2/app/version",
     // Its RPC reads by POST: its version, which needs its login.
     transmission: probes.transmission as { readonly path: string; readonly body: unknown },
+    deluge: probes.deluge as { readonly path: string; readonly body: unknown },
+    rtorrent: probes.rtorrent as { readonly path: string; readonly body: unknown },
     jellyfin: "/System/Info",
     reclaimerr: "/api/v1/system",
     seerr: "/api/v1/auth/me",
@@ -30,6 +33,10 @@ const decodeRpcVersion = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ arguments: Schema.Struct({ version: Schema.String }) }))
 )
 
+const decodeResultVersion = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ result: Schema.String }))
+)
+
 /** The version a 2xx answer says, each service its own way; none when it says none Quai reads. */
 const versionOf = (service: HomeProtocol.HomeService, body: string): Option.Option<string> => {
   switch (service) {
@@ -38,6 +45,11 @@ const versionOf = (service: HomeProtocol.HomeService, body: string): Option.Opti
       return Option.some(body.trim()).pipe(Option.filter((text) => /^v?\d[\w.-]*$/.test(text)))
     case "transmission":
       return Option.map(decodeRpcVersion(body), (decoded) => decoded.arguments.version.split(" ")[0]!)
+    // Deluge's JSON-RPC: `result` is the version.
+    case "deluge":
+      return Option.map(decodeResultVersion(body), (decoded) => decoded.result)
+    case "rtorrent":
+      return Option.filter(xmlRpcAnswer(body), (version) => typeof version === "string") as Option.Option<string>
     default:
       return Option.map(decodeVersion(body), (decoded) => decoded.version)
   }
@@ -105,6 +117,8 @@ const reachService = (service: HomeProtocol.HomeService) =>
     const check = checkPaths[service]
     const request = typeof check === "string"
       ? HttpClientRequest.get(check)
+      : typeof check.body === "string"
+      ? HttpClientRequest.bodyText(HttpClientRequest.post(check.path), check.body, "text/xml")
       : HttpClientRequest.bodyJsonUnsafe(HttpClientRequest.post(check.path), check.body)
     return yield* auth.execute(service, request).pipe(
       Effect.flatMap((response) => Effect.map(response.text, (body) => verdict(service, response.status, body))),

@@ -44,19 +44,17 @@ const ConnectionOfTransfer = Schema.Struct({ connection_status: Schema.optional(
  * qBittorrent, through its Web API (v2). It doesn't push: Quai Home reads it, and logs in to it
  * itself. A POST's parameters go as a form, which Quai Home makes of the body.
  */
-export const qbittorrentClient: DownloadClient = {
+export const qbittorrentClient = {
   service,
   progressRead: (hashes) => ({
     service,
     path: `/api/v2/torrents/info?hashes=${encodeURIComponent(hashes.join("|"))}`,
     schema: Torrents
   }),
-  finishedRead: finishedTorrentsRead,
-  filesRead: torrentFilesRead,
   transferRead,
+  seeding: { finishedRead: finishedTorrentsRead, filesRead: torrentFilesRead },
   // Its transfer info says it, from what it sees itself: every minute costs nothing.
-  connectionRead: { service, path: transferRead.path, schema: ConnectionOfTransfer },
-  connectionEverySeconds: 60,
+  connection: { read: { service, path: transferRead.path, schema: ConnectionOfTransfer }, everySeconds: 60 },
   notConnectable: {
     firewalled: {
       word: "Firewalled",
@@ -67,12 +65,14 @@ export const qbittorrentClient: DownloadClient = {
       detail: "Disconnected: it reaches no peer, so it neither downloads nor seeds."
     }
   },
-  removeCall: (hashes) => ({
-    service,
-    method: "POST",
-    path: "/api/v2/torrents/delete",
-    body: { hashes: hashes.join("|"), deleteFiles: "true" }
-  }),
-  // What qBittorrent refuses, it doesn't answer 2xx.
-  refusal: () => undefined
-}
+  removal: {
+    call: (hashes) => ({
+      service,
+      method: "POST",
+      path: "/api/v2/torrents/delete",
+      body: { hashes: hashes.join("|"), deleteFiles: "true" }
+    }),
+    // What qBittorrent refuses, it doesn't answer 2xx.
+    refusal: () => undefined
+  }
+} satisfies DownloadClient

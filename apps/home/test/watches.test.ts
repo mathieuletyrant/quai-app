@@ -181,6 +181,26 @@ describe("watches", () => {
       })
     ))
 
+  it.effect("a body of text (rTorrent's XML) is polled the same: one poll per question", () =>
+    withWatcher((watcher, sent) =>
+      Effect.gen(function*() {
+        const rpc = (id: string, body: string): Watch => ({
+          id,
+          service: "rtorrent",
+          path: "/RPC2",
+          body,
+          everySeconds: 60
+        })
+        answers["POST /RPC2 \"<a/>\""] = "<one/>"
+        answers["POST /RPC2 \"<b/>\""] = "<two/>"
+        yield* watcher.set([rpc("torrents", "<a/>"), rpc("speeds", "<b/>"), rpc("tile", "<b/>")])
+        yield* after(0)
+        expect(polls).toHaveLength(2)
+        expect(sent).toHaveLength(3)
+        expect(sent).toContainEqual(snapshot("torrents", "<one/>"))
+      })
+    ))
+
   it.effect("a watch with a body is polled by POST (Transmission's RPC): one poll per question, on the same path", () =>
     withWatcher((watcher, sent) =>
       Effect.gen(function*() {

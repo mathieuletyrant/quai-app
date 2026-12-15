@@ -1,0 +1,159 @@
+import { Schema } from "effect"
+import type { Read } from "../home/HomeReads.ts"
+import {
+  type DownloadClient,
+  FinishedTorrent,
+  readAs,
+  TorrentFile,
+  TorrentProgress,
+  Transfer,
+  unknownEta
+} from "./downloadClient.ts"
+import { xmlRpcAnswer, xmlRpcCall, xmlRpcMulticall, type XmlRpcParam } from "./xmlRpc.ts"
+
+const service = "rtorrent"
+
+/** Where rTorrent's XML-RPC is served, by the web server in front of it. */
+export const rpcPath = "/RPC2"
+
+const read = <A>(body: string, schema: Schema.Codec<A, unknown>): Read<A> => ({
+  service,
+  path: rpcPath,
+  body,
+  parse: xmlRpcAnswer,
+  schema
+})
+
+const call = <A>(method: string, params: ReadonlyArray<XmlRpcParam>, schema: Schema.Codec<A, unknown>) =>
+  read(xmlRpcCall(method, params), schema)
+
+const Scalar = Schema.Union([Schema.String, Schema.Number])
+/** A multicall's rows: each a list of what was asked, in order. */
+const Rows = Schema.Array(Schema.Array(Scalar))
+/** `system.multicall`: each call's one value in a list, or a fault struct for one it refused. */
+const Answers = Schema.Array(Schema.Union([Schema.Array(Scalar), Schema.Record(Schema.String, Schema.Unknown)]))
+
+/** The first value of a `system.multicall` answer, as a number; undefined for a fault. */
+const numberAt = (answers: typeof Answers.Type, index: number): number | undefined => {
+  const answered = answers[index]
+  return Array.isArray(answered) && typeof answered[0] === "number" ? answered[0] : undefined
+}
+
+/** What is asked of each torrent followed, in order. */
+const progressFields = ["d.completed_bytes", "d.size_bytes", "d.down.rate"] as const
+
+/** The torrents asked for, each by its three answers; one rTorrent no longer has (a fault) is left out. */
+const progressOf = (hashes: ReadonlyArray<string>) =>
+  readAs(Answers, Schema.Array(TorrentProgress), (answers) =>
+    hashes.flatMap((hash, index) => {
+      const [done, size, rate] = progressFields.map((_, field) =>
+        numberAt(answers, index * progressFields.length + field)
+      )
+      if (done === undefined || size === undefined || rate === undefined) return []
+      return [{
+        hash,
+        progress: size > 0 ? done / size : 0,
+        dlspeed: rate,
+        // rTorrent tells no ETA: what is left at the speed it goes.
+        eta: rate > 0 ? Math.round((size - done) / rate) : unknownEta
+      }]
+    }))
+
+/** What `d.multicall2` is asked of every torrent, in the order its rows are read. */
+const finishedFields = [
+  "d.hash=",
+  "d.name=",
+  "d.custom1=",
+  "d.size_bytes=",
+  "d.ratio=",
+  "d.is_private=",
+  "d.directory=",
+  "d.complete=",
+  "d.is_active=",
+  "d.timestamp.finished=",
+  "d.load_date=",
+  // Its trackers' addresses, each followed by `#`.
+  "cat=\"$t.multicall=d.hash=,t.url=,cat=#\"",
+  // rTorrent's own clock, which its timestamps are read against.
+  "system.time="
+]
+
+const Finished = readAs(Rows, Schema.Array(FinishedTorrent), (rows) =>
+  rows.flatMap((row) => {
+    const [
+      hash,
+      name,
+      label,
+      size,
+      ratio,
+      isPrivate,
+      directory,
+      complete,
+      active,
+      finishedAt,
+      loadedAt,
+      trackers,
+      now
+    ] = row
+    if (complete !== 1) return []
+    return [{
+      hash: String(hash).toLowerCase(),
+      name: String(name),
+      // Its label (`custom1`), as Radarr, Sonarr and Cleanuparr use it.
+      category: String(label),
+      progress: 1,
+      // Per mille.
+      ratio: Number(ratio) / 1000,
+      // rTorrent counts no seed time: the time since it finished, its pauses included, as Cleanuparr takes it.
+      seeding_time: Math.max(0, Number(now) - Number(finishedAt)),
+      private: isPrivate === 1,
+      state: active === 1 ? "seeding" : "stopped",
+      size: Number(size),
+      // A torrent of several files: its own folder, its files' paths under it.
+      save_path: String(directory),
+      added_on: Number(loadedAt),
+      completion_on: Number(finishedAt),
+      tracker: String(trackers ?? "").split("#")[0] ?? ""
+    }]
+  }))
+
+const Files = readAs(
+  Rows,
+  Schema.Array(TorrentFile),
+  (rows) => rows.map(([path, size]) => ({ name: String(path), size: Number(size) }))
+)
+
+const TransferOfThrottle = readAs(Answers, Transfer, (answers) => ({
+  dl_info_speed: numberAt(answers, 0) ?? 0,
+  up_info_speed: numberAt(answers, 1) ?? 0
+}))
+
+/**
+ * rTorrent, through its XML-RPC at `/RPC2` (as the web server in front of it serves it): a POST of
+ * XML per question, a fault for one it refuses. A torrent's category is its label (`custom1`); it
+ * has no tag, no seed time of its own (the time since it finished is taken) and doesn't say whether
+ * peers reach it: no Not connectable alert. It can't delete a torrent's files itself: no Free up
+ * space. Hashes are uppercase, and told apart whatever their case.
+ */
+export const rtorrentClient = {
+  service,
+  progressRead: (hashes) =>
+    read(
+      xmlRpcMulticall(
+        hashes.flatMap((hash) => progressFields.map((method) => ({ method, params: [hash.toUpperCase()] })))
+      ),
+      progressOf(hashes)
+    ),
+  transferRead: read(
+    xmlRpcMulticall([
+      { method: "throttle.global_down.rate", params: [] },
+      { method: "throttle.global_up.rate", params: [] }
+    ]),
+    TransferOfThrottle
+  ),
+  seeding: {
+    finishedRead: call("d.multicall2", ["", "main", ...finishedFields], Finished),
+    filesRead: (hash) => call("f.multicall", [hash.toUpperCase(), "", "f.path=", "f.size_bytes="], Files)
+  },
+  notConnectable: {}
+} satisfies DownloadClient

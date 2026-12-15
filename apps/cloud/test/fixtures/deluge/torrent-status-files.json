@@ -1,0 +1,20 @@
+{
+  "result": {
+    "files": [
+      {
+        "index": 0,
+        "path": "Dune.Part.Two.2024.1080p.WEB-DL-FLUX/Dune.nfo",
+        "size": 7,
+        "offset": 0
+      },
+      {
+        "index": 1,
+        "path": "Dune.Part.Two.2024.1080p.WEB-DL-FLUX/Dune.Part.Two.2024.1080p.WEB-DL-FLUX.mkv",
+        "size": 3000000,
+        "offset": 7
+      }
+    ]
+  },
+  "error": null,
+  "id": 12
+}

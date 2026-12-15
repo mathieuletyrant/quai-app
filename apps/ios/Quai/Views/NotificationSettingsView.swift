@@ -27,7 +27,8 @@ extension AlertKind: NotificationTopic {
         case .serviceDown: []
         case .diskLow: ["radarr", "sonarr"]
         case .arrHealth: ["radarr", "sonarr", "prowlarr"]
-        case .notConnectable: ["qbittorrent", "transmission"]
+        // The download clients that say whether peers reach them: rTorrent doesn't.
+        case .notConnectable: ["qbittorrent", "transmission", "deluge"]
         }
     }
 

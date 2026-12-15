@@ -53,6 +53,16 @@ const about: Record<Service, { readonly use: string; readonly key: string; reado
     key: "Transmission's remote access login, or none if it asks for none.",
     example: "http://transmission:9091"
   },
+  deluge: {
+    use: "The same, for a home that downloads with Deluge.",
+    key: "The password of Deluge's Web UI (its own, not the daemon's).",
+    example: "http://deluge:8112"
+  },
+  rtorrent: {
+    use: "The same but Free up space, for a home that downloads with rTorrent.",
+    key: "The login of the web server in front of rTorrent's XML-RPC (/RPC2), or none if it asks for none.",
+    example: "http://rtorrent:8080"
+  },
   jellyfin: {
     use: "What's playing, and play/pause from the app.",
     key: "Jellyfin, Dashboard → API Keys.",
@@ -95,8 +105,11 @@ const subtitle = (list: ReadonlyArray<ServiceSetup> | null) =>
       list.filter((setup) => setup.source !== "none").length
     } of ${list.length} set · addresses and keys stay in Quai Home, never sent to Quai Cloud`
 
-/** The download clients take a login, which they may do without, rather than a key. */
+/** The services that take a login, which they may do without, rather than a key. */
 const takesLogin = (service: Service) => DownloadClientService.literals.some((client) => client === service)
+
+/** Deluge's Web UI has a password and no user. */
+const takesUsername = (service: Service) => takesLogin(service) && service !== "deluge"
 
 const secretName = (service: Service) => takesLogin(service) ? "Password" : "API key"
 
@@ -219,14 +232,17 @@ function ServiceForm(
   const [username, setUsername] = useState(setup.username ?? "")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
-  const login = takesLogin(setup.service)
 
   const save = async (event: FormEvent) => {
     event.preventDefault()
     setSaving(true)
     setError(null)
     try {
-      const payload = { url, ...(secret === "" ? {} : { secret }), ...(login ? { username } : {}) }
+      const payload = {
+        url,
+        ...(secret === "" ? {} : { secret }),
+        ...(takesUsername(setup.service) ? { username } : {})
+      }
       const saved = await callHome((api) => api.services.save({ params: { service: setup.service }, payload }))
       onSaved(saved.check)
     } catch (failure) {
@@ -249,7 +265,7 @@ function ServiceForm(
             autoComplete="off"
           />
         </Field>
-        {login && (
+        {takesUsername(setup.service) && (
           <Field label="User name">
             <Input
               value={username}

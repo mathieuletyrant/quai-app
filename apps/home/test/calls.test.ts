@@ -4,7 +4,7 @@ import { Effect, Fiber, Layer, Redacted } from "effect"
 import { HttpClient } from "effect/http"
 import { TestClock } from "effect/testing"
 import { Calls, maxBodyBytes } from "../src/Calls.ts"
-import { ServiceAuth, sessionCookie } from "../src/ServiceAuth.ts"
+import { delugeCookie, delugeHangMs, ServiceAuth, sessionCookie } from "../src/ServiceAuth.ts"
 import { configLayer, journalLayer } from "./config.ts"
 import { fakeHttp, type Seen } from "./fakeHttp.ts"
 
@@ -442,4 +442,181 @@ describe("Transmission's session", () => {
     Effect.gen(function*() {
       expect(yield* (yield* Calls).run(stats)).toEqual({ _tag: "Failed", reason: "transmission is not configured" })
     }).pipe(Effect.provide(callsWith(() => ({ json: {} }), []))))
+})
+
+describe("Deluge's Web UI", () => {
+  const version = request({
+    service: "deluge",
+    method: "POST",
+    path: "/json",
+    body: { method: "daemon.get_version", params: [], id: 1 }
+  })
+  const deluge = { url: "http://deluge:8112", username: null, password: Redacted.make("deluge") }
+  const cookie = "_session_id=9ed4eac8c407"
+  const refusal = (message: string, code: number) => ({ json: { result: null, error: { message, code }, id: 1 } })
+  const result = (value: unknown) => ({ json: { result: value, error: null, id: 1 } })
+  /**
+   * The Web UI as recorded: daemon methods unknown until it is connected to its daemon, session or
+   * not; the others refused without its session cookie, which its password gives.
+   */
+  const webUi =
+    (state: { connected: boolean; password?: string; hosts?: ReadonlyArray<unknown> }): Route => (incoming) => {
+      const { method, params } = JSON.parse(incoming.body ?? "{}") as { method: string; params: ReadonlyArray<unknown> }
+      if (method === "auth.login") {
+        return params[0] === (state.password ?? "deluge")
+          ? {
+            ...result(true),
+            headers: { "Set-Cookie": `${cookie}; Expires=Tue, 15 Dec 2026 08:54:39 GMT; Path=/json` }
+          }
+          : result(false)
+      }
+      if (method.startsWith("daemon.") && !state.connected) return refusal("Unknown method", 2)
+      if (incoming.headers["cookie"] !== cookie) return refusal("Not authenticated", 1)
+      if (method === "web.get_hosts") return result(state.hosts ?? [["4479ee00", "127.0.0.1", 58846, "localclient"]])
+      if (method === "web.connect") {
+        state.connected = true
+        return result(["core.add_torrent_file"])
+      }
+      return result("2.1.2")
+    }
+  const methods = (seen: ReadonlyArray<Seen>) =>
+    seen.map((recorded) => (JSON.parse(recorded.body!) as { method: string }).method)
+  const answered = { _tag: "Answered", status: 200, body: JSON.stringify(result("2.1.2").json) }
+
+  it.effect("connected, a call without a session logs in and goes again; the next ones carry its cookie", () => {
+    const seen: Array<Seen> = []
+    return Effect.gen(function*() {
+      const calls = yield* Calls
+      expect(yield* calls.run(version)).toEqual(answered)
+      expect(methods(seen)).toEqual(["daemon.get_version", "auth.login", "daemon.get_version"])
+      expect(JSON.parse(seen[1]!.body!)).toMatchObject({ params: ["deluge"] })
+      expect(seen[0]!.url.href).toBe("http://deluge:8112/json")
+      yield* calls.run(version)
+      expect(seen).toHaveLength(4)
+      expect(seen[3]!.headers["cookie"]).toBe(cookie)
+    }).pipe(Effect.provide(callsWith(webUi({ connected: true }), seen, configLayer({ deluge }))))
+  })
+
+  it.effect("a Web UI not connected to its daemon is had to connect to the first it knows, logged in first", () => {
+    const seen: Array<Seen> = []
+    return Effect.gen(function*() {
+      expect(yield* (yield* Calls).run(version)).toEqual(answered)
+      expect(methods(seen)).toEqual([
+        "daemon.get_version",
+        "web.get_hosts",
+        "auth.login",
+        "web.get_hosts",
+        "web.connect",
+        "daemon.get_version"
+      ])
+      expect(JSON.parse(seen[4]!.body!)).toMatchObject({ params: ["4479ee00"] })
+    }).pipe(Effect.provide(callsWith(webUi({ connected: false }), seen, configLayer({ deluge }))))
+  })
+
+  it.effect("a Web UI that lost its daemon leaves the call unanswered: asked whether it is connected, it is reconnected", () => {
+    const seen: Array<Seen> = []
+    const state = { connected: false }
+    const lost: Route = (incoming) => {
+      const { method } = JSON.parse(incoming.body ?? "{}") as { method: string }
+      if (method === "web.connected" && incoming.headers["cookie"] === cookie) return result(state.connected)
+      if (method === "daemon.get_version" && !state.connected) return { json: {}, delay: "1 minute" }
+      return webUi({ connected: true })(incoming)
+    }
+    const reconnecting: Route = (incoming) => {
+      const answer = lost(incoming)
+      if ((JSON.parse(incoming.body ?? "{}") as { method: string }).method === "web.connect") state.connected = true
+      return answer
+    }
+    return Effect.gen(function*() {
+      const running = yield* Effect.forkChild((yield* Calls).run(version))
+      yield* TestClock.adjust(delugeHangMs)
+      yield* TestClock.adjust(1)
+      expect(yield* Fiber.join(running)).toEqual(answered)
+      expect(methods(seen)).toEqual([
+        "daemon.get_version",
+        "web.connected",
+        "auth.login",
+        "web.connected",
+        "web.get_hosts",
+        "web.connect",
+        "daemon.get_version"
+      ])
+    }).pipe(Effect.provide(callsWith(reconnecting, seen, configLayer({ deluge }))))
+  })
+
+  it.effect("a wrong password, none set, no daemon known: each said, and nothing tried again", () => {
+    const failed = (reason: string) => ({ _tag: "Failed", reason })
+    const run = (route: Route, endpoint: typeof deluge | { url: string; username: null; password: null }) => {
+      const seen: Array<Seen> = []
+      return Effect.map(
+        Effect.flatMap(Calls, (calls) => calls.run(version)).pipe(
+          Effect.provide(callsWith(route, seen, configLayer({ deluge: endpoint })))
+        ),
+        (outcome) => [outcome, methods(seen)] as const
+      )
+    }
+    return Effect.gen(function*() {
+      expect(yield* run(webUi({ connected: true, password: "other" }), deluge)).toEqual([
+        failed("wrong password"),
+        ["daemon.get_version", "auth.login"]
+      ])
+      expect((yield* run(webUi({ connected: true }), { ...deluge, password: null }))[0]).toEqual(
+        failed("access refused and no password set")
+      )
+      expect((yield* run(webUi({ connected: false, hosts: [] }), deluge))[0]).toEqual(
+        failed("its Web UI knows no daemon to connect to")
+      )
+    })
+  })
+
+  it.effect("a method it still doesn't know once connected is answered as it is: one retry, no loop", () => {
+    const seen: Array<Seen> = []
+    const unknown: Route = (incoming) =>
+      (JSON.parse(incoming.body ?? "{}") as { method: string }).method === "daemon.get_version"
+        ? refusal("Unknown method", 2)
+        : webUi({ connected: true })(incoming)
+    return Effect.gen(function*() {
+      expect(yield* (yield* Calls).run(version)).toMatchObject({ _tag: "Answered", status: 200 })
+      expect(methods(seen).filter((method) => method === "daemon.get_version")).toHaveLength(2)
+    }).pipe(Effect.provide(callsWith(unknown, seen, configLayer({ deluge }))))
+  })
+
+  it("its session cookie, among what a login's answer sets", () => {
+    expect(delugeCookie(`${cookie}; Expires=Tue, 15 Dec 2026 08:54:39 GMT; Path=/json`)).toBe(cookie)
+    expect(delugeCookie(["other=1; Path=/", `${cookie}; Path=/json`])).toBe(cookie)
+    expect([delugeCookie(undefined), delugeCookie("other=1"), delugeCookie([])]).toEqual([null, null, null])
+  })
+})
+
+describe("rTorrent's XML-RPC", () => {
+  const body =
+    "<?xml version=\"1.0\"?><methodCall><methodName>system.client_version</methodName><params></params></methodCall>"
+  const version = request({ service: "rtorrent", method: "POST", path: "/RPC2", body })
+  const answer =
+    "<methodResponse><params><param><value><string>0.9.8</string></value></param></params></methodResponse>"
+
+  it.effect("its question goes as the XML it is, with the web server's login as Basic auth", () => {
+    const seen: Array<Seen> = []
+    const rtorrent = { url: "http://rtorrent:8080", username: "quai", password: Redacted.make("secret") }
+    return Effect.gen(function*() {
+      expect(yield* (yield* Calls).run(version)).toEqual({ _tag: "Answered", status: 200, body: answer })
+      expect([seen[0]!.method, seen[0]!.url.href, seen[0]!.body]).toEqual(["POST", "http://rtorrent:8080/RPC2", body])
+      expect(seen[0]!.headers["content-type"]).toBe("text/xml")
+      expect(seen[0]!.headers["authorization"]).toBe(`Basic ${Buffer.from("quai:secret").toString("base64")}`)
+    }).pipe(Effect.provide(callsWith(() => ({ text: answer }), seen, configLayer({ rtorrent }))))
+  })
+
+  it.effect("without a login set, no Authorization is sent; unset, it is not configured", () => {
+    const seen: Array<Seen> = []
+    const open = configLayer({ rtorrent: { url: "http://rtorrent:8080", username: null, password: null } })
+    return Effect.gen(function*() {
+      const run = Effect.flatMap(Calls, (calls) => calls.run(version))
+      yield* run.pipe(Effect.provide(callsWith(() => ({ text: answer }), seen, open)))
+      expect(seen[0]!.headers["authorization"]).toBeUndefined()
+      expect(yield* run.pipe(Effect.provide(callsWith(() => ({ text: answer }), [])))).toEqual({
+        _tag: "Failed",
+        reason: "rtorrent is not configured"
+      })
+    })
+  })
 })

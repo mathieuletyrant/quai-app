@@ -88,6 +88,8 @@ export class Calls extends Context.Service<Calls, {
           ? HttpClientRequest.put(call.path)
           : HttpClientRequest.post(call.path)
         if (call.body === undefined) return request
+        // rTorrent's XML-RPC: the body is the XML itself.
+        if (typeof call.body === "string") return HttpClientRequest.bodyText(request, call.body, "text/xml")
         // qBittorrent reads a POST's parameters from a form only, never JSON nor the query.
         return call.service === "qbittorrent" && isForm(call.body)
           ? HttpClientRequest.bodyUrlParams(request, call.body)

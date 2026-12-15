@@ -167,6 +167,24 @@ describe("seed cleanups", () => {
         .toBe(now)
     })
 
+    it("Deluge and rTorrent the same, each under the name Cleanuparr gives its type; no tag looked at", () => {
+      for (const [client, typeName] of [["deluge", "Deluge"], ["rtorrent", "rTorrent"]] as const) {
+        const base = settings()
+        const theirs = {
+          ...base,
+          ignoredDownloads: ["keep"],
+          clients: base.clients.map((cleaned) => ({ ...cleaned, downloadClientTypeName: typeName }))
+        }
+        const planned = (torrents: ReadonlyArray<SeedingTorrent>, of: "qbittorrent" | "deluge" | "rtorrent" = client) =>
+          seedCleanups({ client: of, settings: theirs, torrents, nextRunAt: undefined, now })
+        expect(planned([torrent()])).toHaveLength(1)
+        expect(planned([torrent()], "qbittorrent")).toEqual([])
+        expect(planned([torrent({ tags: "keep" })])).toHaveLength(1)
+        expect(planned([torrent({ category: "keep" })])).toEqual([])
+        expect(unlinkedCategory(theirs, client)).toBe("cleanuparr-unlinked")
+      }
+    })
+
     it("the category of torrents no hardlink holds is its client's", () => {
       expect(unlinkedCategory(transmission(), "transmission")).toBe("cleanuparr-unlinked")
       expect(unlinkedCategory(transmission(), "qbittorrent")).toBeUndefined()

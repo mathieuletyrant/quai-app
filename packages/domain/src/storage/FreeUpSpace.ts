@@ -14,8 +14,8 @@ import { HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { workedOutList, type WorkingOut } from "../home/WorkedOutList.ts"
 import { lookedUpPoster, lookupRead } from "../integrations/arr.ts"
-import type { DownloadClient, FinishedTorrent } from "../integrations/downloadClient.ts"
-import { downloadClientOf } from "../integrations/downloadClients.ts"
+import type { FinishedTorrent } from "../integrations/downloadClient.ts"
+import { type FreeingClient, freeingClientOf } from "../integrations/downloadClients.ts"
 import { radarrQueueRowsRead } from "../integrations/radarr.ts"
 import { sonarrQueueRowsRead } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
@@ -107,7 +107,8 @@ const queuedHashes = (records: ReadonlyArray<{ readonly downloadId?: string | nu
  * files only torrents hold: without the downloads mounted, nothing is listed. The list is a
  * worked-out list, every 15 minutes with its posters, served as it is: each title's lookup takes
  * seconds. It is worked out again on a pull, after a removal, and once a download client is reached or
- * no longer; a removal reads it anew first.
+ * no longer; a removal reads it anew first. Only with a client that seeds and removes with the files
+ * (`FreeingClient`): with another (rTorrent), as without one, nothing is listed.
  */
 export class FreeUpSpace extends Context.Service<FreeUpSpace, {
   /** Works out the list, with its posters, and keeps it to serve. Never fails: offline, next time. */
@@ -136,7 +137,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
      * back is asked again next time, and meanwhile isn't listed.
      */
     const fileNames = new Map<string, ReadonlyArray<string>>()
-    const namesOf = (client: DownloadClient, torrents: ReadonlyArray<FinishedTorrent>) =>
+    const namesOf = (client: FreeingClient, torrents: ReadonlyArray<FinishedTorrent>) =>
       Effect.gen(function*() {
         const listed = new Set(torrents.map((torrent) => torrent.hash.toLowerCase()))
         for (const hash of fileNames.keys()) if (!listed.has(hash)) fileNames.delete(hash)
@@ -144,7 +145,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         yield* Effect.forEach(
           unread,
           (hash) =>
-            Effect.map(reads.read(client.filesRead(hash)), (files) => {
+            Effect.map(reads.read(client.seeding.filesRead(hash)), (files) => {
               if (Option.isSome(files)) fileNames.set(hash, files.value.map((file) => file.name))
             }),
           { concurrency: 8, discard: true }
@@ -153,7 +154,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
       })
 
     /** Each torrent's files on Quai Home's disk, by lowercase hash, in one look. */
-    const filesOnDisk = (client: DownloadClient, torrents: ReadonlyArray<FinishedTorrent>) =>
+    const filesOnDisk = (client: FreeingClient, torrents: ReadonlyArray<FinishedTorrent>) =>
       Effect.gen(function*() {
         const names = yield* namesOf(client, torrents)
         const paths = torrents.map((torrent) => {
@@ -218,11 +219,11 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
       Effect.gen(function*() {
         const now = yield* Clock.currentTimeMillis
         const reached = yield* reads.services
-        const client = downloadClientOf(reached)
+        const client = freeingClientOf(reached)
         if (client === undefined) return { ...nothing([]), checkedAt: now }
         // A download Radarr or Sonarr still has in its queue may wait on an import: each queue is needed.
         const read = yield* reads.all({
-          torrents: client.finishedRead,
+          torrents: client.seeding.finishedRead,
           radarrQueue: reached.includes("radarr") ? radarrQueueRowsRead : null,
           sonarrQueue: reached.includes("sonarr") ? sonarrQueueRowsRead : null
         })
@@ -260,14 +261,14 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
               (service) => reads.forget(service)
             )
           }
-          const reached = downloadClientOf(yield* reads.services) !== undefined
+          const reached = freeingClientOf(yield* reads.services) !== undefined
           const list = yield* workOut({ posters: true })
           return carryOverSeedingOnly(before?.value, { list, reached }, { startedAt, why })
         })
     })
     const list = (asked: Asked & { readonly now: boolean }) =>
       Effect.gen(function*() {
-        const reached = downloadClientOf(yield* reads.services) !== undefined
+        const reached = freeingClientOf(yield* reads.services) !== undefined
         const last = (yield* kept.latest({ pull: asked.now })).value
         // A download client reached since, or no longer: the list kept can't say.
         const served = last.reached === reached ? last : yield* kept.workOut("change")
@@ -280,9 +281,11 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
     const remove = (ids: ReadonlyArray<string>) =>
       kept.changing(Effect.gen(function*() {
         // Unreached, the list is empty, not unsure: said here, not as ids no longer listed.
-        const client = downloadClientOf(yield* reads.services)
+        const client = freeingClientOf(yield* reads.services)
         if (client === undefined) {
-          return yield* Effect.fail(new FreeUpSpaceFailed({ message: "no download client is reached" }))
+          return yield* Effect.fail(
+            new FreeUpSpaceFailed({ message: "no download client that can remove torrents is reached" })
+          )
         }
         const { items, unavailable } = yield* workOut({ posters: false })
         if (unavailable.length > 0) {
@@ -304,9 +307,9 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
           },
           // With the files: what frees the space.
           Effect.flatMap(
-            reads.write(client.removeCall(hashes), (message) => new FreeUpSpaceFailed({ message })),
+            reads.write(client.removal.call(hashes), (message) => new FreeUpSpaceFailed({ message })),
             (answer) => {
-              const refusal = client.refusal(answer)
+              const refusal = client.removal.refusal(answer)
               return refusal === undefined ? Effect.void : Effect.fail(new FreeUpSpaceFailed({ message: refusal }))
             }
           )

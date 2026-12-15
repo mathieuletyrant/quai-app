@@ -8,6 +8,7 @@ import {
   makeKeptGets,
   screenAnswerKeptMs
 } from "@quai/domain/home/HomeReads.ts"
+import { xmlRpcAnswer, xmlRpcCall } from "@quai/domain/integrations/xmlRpc.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Effect, Fiber, Layer, Logger, Option, Schema, SchemaGetter } from "effect"
 import { TestClock } from "effect/testing"
@@ -105,6 +106,45 @@ describe("HomeReads.read", () => {
       expect(yield* Effect.flip(homeReads.read(status))).toEqual(offline)
       expect(yield* Effect.flip(homeReads.read(status))).toEqual(offline)
       expect(yield* Effect.flip(homeReads.all({ status }))).toEqual(offline)
+    }).pipe(Effect.provide(reads)))
+})
+
+describe("HomeReads.read, of a service that doesn't answer JSON", () => {
+  const Version = Schema.String
+  const version = {
+    service: "rtorrent",
+    path: "/RPC2",
+    body: xmlRpcCall("system.client_version", []),
+    parse: xmlRpcAnswer,
+    schema: Version
+  } as const
+  const answering = (answer: Answer) =>
+    Effect.gen(function*() {
+      logs.length = 0
+      const home = yield* makeFakeHome({
+        services: ["rtorrent"],
+        answer: recordedHome({ "rtorrent POST /RPC2": answer })
+      })
+      yield* home.connect
+      return home
+    })
+  const xml = (value: string) =>
+    `<methodResponse><params><param><value>${value}</value></param></params></methodResponse>`
+
+  it.effect("is what the read parses its body as, its question POSTed as the text it is", () =>
+    Effect.gen(function*() {
+      const home = yield* answering({ body: xml("<string>0.9.8</string>") })
+      expect(yield* (yield* HomeReads).read(version)).toEqual(Option.some("0.9.8"))
+      expect(home.calls).toMatchObject([{ service: "rtorrent", method: "POST", path: "/RPC2", body: version.body }])
+    }).pipe(Effect.provide(reads)))
+
+  it.effect("is None on a body the read can't parse, or one that doesn't fit: an answer Quai can't read", () =>
+    Effect.gen(function*() {
+      yield* answering({ body: "<html>502</html>" })
+      expect(yield* (yield* HomeReads).read(version)).toEqual(Option.none())
+      expect(logs).toEqual(["rtorrent /RPC2: an answer Quai can't read"])
+      yield* answering({ body: xml("<i8>7</i8>") })
+      expect(yield* (yield* HomeReads).read(version)).toEqual(Option.none())
     }).pipe(Effect.provide(reads)))
 })
 

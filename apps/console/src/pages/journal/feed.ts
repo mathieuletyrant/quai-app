@@ -96,6 +96,8 @@ export const sourceIcon: Record<JournalSource, IconName> = {
   prowlarr: "search",
   qbittorrent: "download",
   transmission: "download",
+  deluge: "download",
+  rtorrent: "download",
   jellyfin: "play",
   seerr: "person",
   reclaimerr: "trash",
