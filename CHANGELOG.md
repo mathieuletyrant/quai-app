@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.34.0](https://github.com/mathieuletyrant/quai-app/compare/v3.33.0...v3.34.0) (2026-12-15)
+
+
+### ✨ Features
+
+* Plex as the home's media server, beside Jellyfin, behind one media-server interface ([#325](https://github.com/mathieuletyrant/quai-app/issues/325)) ([0161ca6](https://github.com/mathieuletyrant/quai-app/commit/0161ca64f24273d2b9ef3c98f0b14fa27814cb41))
+
 ## [3.33.0](https://github.com/mathieuletyrant/quai-app/compare/v3.32.1...v3.33.0) (2026-12-15)
 
 
