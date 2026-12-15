@@ -205,15 +205,12 @@ jobs:
       XCODE_FLAGS: >-
         -project Quai.xcodeproj -scheme Quai -configuration Debug -derivedDataPath build
         -scmProvider system -enableCodeCoverage NO
-      # The compilation cache, restored below. The prefix mappings keep the checkout's path out of
-      # its keys (an Xcode before 27 ignores them: the runner's path is the same each run anyway).
+      # The compilation cache, restored below. No prefix mappings (SWIFT_ENABLE_PREFIX_MAPPING…), which
+      # would keep the checkout's path out of its keys: on Xcode 26.6 "Extract App Intents Metadata"
+      # looks for the mapped paths and fails, and the runner's path is the same each run anyway.
       COMPILATION_CACHE: >-
         COMPILATION_CACHE_ENABLE_CACHING=YES
         COMPILATION_CACHE_CAS_PATH=$HOME/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
-        SWIFT_ENABLE_PREFIX_MAPPING=YES SWIFT_ENABLE_PROJECT_PREFIX_MAPPING=YES
-        CLANG_ENABLE_PREFIX_MAPPING=YES CLANG_ENABLE_PROJECT_PREFIX_MAPPING=YES
-        SWIFT_OTHER_PREFIX_MAPPINGS=$GITHUB_WORKSPACE=/^wt
-        CLANG_OTHER_PREFIX_MAPPINGS=$GITHUB_WORKSPACE=/^wt
         INDEX_ENABLE_DATA_STORE=NO
     steps:
       - uses: actions/checkout@v4
