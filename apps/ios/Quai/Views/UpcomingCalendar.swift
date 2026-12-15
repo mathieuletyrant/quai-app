@@ -170,7 +170,8 @@ struct UpcomingShownAsToggle: View {
 }
 
 /// A week at a glance, Monday to Sunday: each day's number (today on the accent, the past greyed),
-/// a dot per thing that day (what comes in the releases' blue, what goes in the To fix orange),
+/// a dot per thing that day, three at most: a day's column has no room for more, and its rows list
+/// them all (what comes in the releases' blue, what goes in the To fix orange),
 /// and a line under the week when something goes over the whole of it. Only drawn: the days are
 /// read where their rows are.
 struct UpcomingWeekStrip: View {
