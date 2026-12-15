@@ -1,8 +1,16 @@
-import { actionCatalog, type ActionType, type DeviceId, type HomeOffline, InvalidAction } from "@quai/api"
+import {
+  actionCatalog,
+  actionSubject,
+  type ActionType,
+  type DeviceId,
+  type HomeOffline,
+  InvalidAction
+} from "@quai/api"
 import { Context, Effect, Layer } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { Hub } from "../integrations/Hub.ts"
 import { Integrations } from "../integrations/Integration.ts"
+import { playbackServer } from "../integrations/mediaServer.ts"
 import { sourceOf } from "../journal/describe.ts"
 import { Journal } from "../journal/Journal.ts"
 import { Activities } from "./Activities.ts"
@@ -41,7 +49,9 @@ export class ActionRunner extends Context.Service<ActionRunner, {
             if (!(flow?.steps[activity.stepIndex]?.actions ?? []).includes(action)) {
               return yield* Effect.fail(new InvalidAction({ message: "This activity doesn't offer that button now." }))
             }
-            const { service, label } = actionCatalog.find((entry) => entry.type === action)!
+            const { label, service: named } = actionCatalog.find((entry) => entry.type === action)!
+            // A playback's buttons go to the media server it plays on, whichever the catalog names.
+            const service = actionSubject(action) === "playback" ? playbackServer(activity.subjectKey) : named
             const handler = integrations.find((integration) => integration.service === service)?.actions[action]
             if (handler === undefined) {
               return yield* Effect.fail(new InvalidAction({ message: `${service} can't do that.` }))

@@ -64,9 +64,15 @@ const about: Record<Service, { readonly use: string; readonly key: string; reado
     example: "http://rtorrent:8080"
   },
   jellyfin: {
-    use: "What's playing, and play/pause from the app.",
+    use: "What's playing, and play/pause from the app; when a download is ready to watch; For you.",
     key: "Jellyfin, Dashboard → API Keys.",
     example: "http://jellyfin:8096"
+  },
+  plex: {
+    use: "The same, for a home that watches on Plex, instead of Jellyfin or beside it.",
+    key:
+      "The owner's token: in Plex Web, a title's ⋯ → Get Info → View XML, the X-Plex-Token at the end of the address.",
+    example: "http://plex:32400"
   },
   seerr: {
     use: "Requests to approve or decline from the app.",

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { type ActiveAlert, appReads, appReadsHeader, DeviceAuth, type HomeProtocol, QuaiApi } from "@quai/api"
 import { speed, speeds } from "@quai/domain/integrations/downloadClient.ts"
+import { playingFrom } from "@quai/domain/integrations/jellyfin.ts"
 import { qbittorrentClient } from "@quai/domain/integrations/qbittorrent.ts"
 import { glanceOf, serviceState, siteOf } from "@quai/domain/services/Services.ts"
 import { Effect, Exit, Option } from "effect"
@@ -29,11 +30,11 @@ describe("the Services tile's line", () => {
     )
   })
 
-  it("qBittorrent's speeds then what Jellyfin plays; nothing playing, or not answering, says nothing", () => {
+  it("qBittorrent's speeds then what the media servers play; nothing playing, or not answering, says nothing", () => {
     const transfer = Option.some([qbittorrentClient, { dl_info_speed: 1_000_000, up_info_speed: 0 }] as const)
-    const playing = Option.some([{ Id: "s1", NowPlayingItem: { Id: "i1", Name: "Dune" } }, { Id: "s2" }])
+    const playing = Option.some(playingFrom([{ Id: "s1", NowPlayingItem: { Id: "i1", Name: "Dune" } }, { Id: "s2" }]))
     expect(glanceOf(transfer, playing)).toEqual({ glance: "↓ 1.0 MB/s · ↑ 0 KB/s · 1 playing" })
-    expect(glanceOf(transfer, Option.some([{ Id: "s2" }]))).toEqual({ glance: "↓ 1.0 MB/s · ↑ 0 KB/s" })
+    expect(glanceOf(transfer, Option.some(playingFrom([{ Id: "s2" }])))).toEqual({ glance: "↓ 1.0 MB/s · ↑ 0 KB/s" })
     expect(glanceOf(Option.none(), playing)).toEqual({ glance: "1 playing" })
     expect(glanceOf(Option.none(), Option.none())).toEqual({})
   })
@@ -95,7 +96,7 @@ const routes: Readonly<Record<string, Recording>> = {
 }
 
 /** Connects a fake home with every service, pairs an iPhone, and returns its signed-in client. */
-const phoneOn = (options: FakeHomeOptions, app: "current" | "before" = "current") =>
+const phoneOn = (options: FakeHomeOptions, app: "current" | "before" | "beforePlex" = "current") =>
   Effect.gen(function*() {
     const home = yield* makeFakeHome({ services: allServices, ...options })
     yield* home.connect
@@ -114,7 +115,9 @@ const phoneOn = (options: FakeHomeOptions, app: "current" | "before" = "current"
             : HttpClientRequest.setHeader(
               HttpClientRequest.bearerToken(request, token),
               appReadsHeader,
-              appReads.downloadClients
+              app === "beforePlex"
+                ? appReads.downloadClients
+                : `${appReads.downloadClients},${appReads.mediaServers}`
             )
         )))
     )
@@ -137,6 +140,43 @@ describe("GET /api/services", () => {
         ["cleanuparr", true]
       ])
       expect(overview.glance).toBe("↓ 12.4 MB/s · ↑ 1.1 MB/s · 1 playing")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a home on Jellyfin and Plex: both answer, and what plays on either is added up", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({
+        answer: recordedHome({ ...routes, "plex GET /status/sessions": "plex/sessions.json" }),
+        services: ["jellyfin", "plex"]
+      })
+      const overview = yield* api.overview()
+      expect(overview.items).toEqual([{ service: "jellyfin", answers: true }, { service: "plex", answers: true }])
+      expect(overview.glance).toBe("3 playing")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Plex alone, playing nothing: it answers, and nothing on the line", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({
+        answer: recordedHome({ "plex GET /status/sessions": "plex/sessions-none.json" }),
+        services: ["plex"]
+      })
+      expect(yield* api.overview()).toEqual({ items: [{ service: "plex", answers: true }] })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Plex not answering: its row says so", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ answer: recordedHome({}), services: ["plex"] })
+      expect(yield* api.overview()).toEqual({ items: [{ service: "plex", answers: false }] })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an app from before Plex can't read it: its row is left out, what it plays stays on the line", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({
+        answer: recordedHome({ "plex GET /status/sessions": "plex/sessions.json" }),
+        services: ["radarr", "plex"]
+      }, "beforePlex")
+      const overview = yield* api.overview()
+      expect(overview.items.map((item) => item.service)).toEqual(["radarr"])
+      expect(overview.glance).toBe("2 playing")
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a home on Transmission: its speeds on the line, and whether it answers", () =>

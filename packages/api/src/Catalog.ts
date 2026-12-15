@@ -1,5 +1,5 @@
 import type { ActionType, EventType, Flow, FlowSubject, ServiceName, StepShow } from "./Activity.ts"
-import { DownloadClientService } from "./Service.ts"
+import { DownloadClientService, MediaServerService } from "./Service.ts"
 
 /**
  * Every event a flow can use, with its subject, the services that produce it, and how the app
@@ -34,7 +34,13 @@ export const catalog: ReadonlyArray<{
     data: true,
     services: ["radarr", "sonarr"]
   },
-  { type: "media.available", subject: "media", label: "Available in Jellyfin", data: false, services: ["jellyfin"] },
+  {
+    type: "media.available",
+    subject: "media",
+    label: "Available on the media server",
+    data: false,
+    services: MediaServerService.literals
+  },
   {
     type: "download.progress",
     subject: "media",
@@ -52,23 +58,23 @@ export const catalog: ReadonlyArray<{
   {
     type: "playback.started",
     subject: "playback",
-    label: "Playback started (Jellyfin)",
+    label: "Playback started (the media server)",
     data: false,
-    services: ["jellyfin"]
+    services: MediaServerService.literals
   },
   {
     type: "playback.progress",
     subject: "playback",
-    label: "Playback position (Jellyfin)",
+    label: "Playback position (the media server)",
     data: true,
-    services: ["jellyfin"]
+    services: MediaServerService.literals
   },
   {
     type: "playback.stopped",
     subject: "playback",
-    label: "Playback stopped (Jellyfin)",
+    label: "Playback stopped (the media server)",
     data: false,
-    services: ["jellyfin"]
+    services: MediaServerService.literals
   },
   {
     type: "request.pending",
@@ -103,7 +109,10 @@ export const catalog: ReadonlyArray<{
   { type: "releases.dayOver", subject: "day", label: "Midnight", data: false, services: ["quai"] }
 ]
 
-/** Every button a step can offer. */
+/**
+ * Every button a step can offer. A playback's go to the media server it plays on (`playbackServer`):
+ * the catalog names Jellyfin, the one every app reads.
+ */
 export const actionCatalog: ReadonlyArray<{
   readonly type: ActionType
   readonly subject: FlowSubject
@@ -214,7 +223,7 @@ export const builtInFlows: ReadonlyArray<Flow> = [
   },
   {
     id: "playback",
-    name: "Jellyfin playback",
+    name: "Playback",
     builtIn: true,
     enabled: true,
     color: "#B57EDC",

@@ -1,13 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi, type SearchResult } from "@quai/api"
-import {
-  playedRead,
-  PlayedResult,
-  playedSeriesIds,
-  seriesRead,
-  type Watched,
-  watchedOf
-} from "@quai/domain/integrations/jellyfin.ts"
+import { playedRead, PlayedResult, playedSeriesIds, seriesRead, watchedOf } from "@quai/domain/integrations/jellyfin.ts"
+import type { Watched } from "@quai/domain/integrations/mediaServer.ts"
 import { genresNamed, recommended } from "@quai/domain/integrations/seerr.ts"
 import {
   hiddenIdOf,
@@ -385,6 +379,66 @@ describe("For you routes", () => {
       expect(ids(list)).toEqual(["movie:273481", "series:125988"])
       expect(list.items[0]).toMatchObject({ because: ["Runner"], watched: ["Premier Contact"] })
       expect(list.items[1]).toMatchObject({ because: [], watched: ["Severance"] })
+    }).pipe(Effect.provide(TestApp)))
+
+  // On Plex, the same: Arrival played by one account, two episodes of Severance by another.
+  const plexHistory = {
+    MediaContainer: {
+      Metadata: [
+        { ratingKey: "500", type: "movie", title: "Premier Contact", viewedAt: 1_765_700_000, accountID: 1 },
+        { ratingKey: "611", type: "episode", grandparentKey: "/library/metadata/600", viewedAt: 1_765_800_000 },
+        { ratingKey: "612", type: "episode", grandparentKey: "/library/metadata/600", viewedAt: 1_765_600_000 }
+      ]
+    }
+  }
+  const plexTitles = {
+    MediaContainer: {
+      Metadata: [
+        { ratingKey: "500", type: "movie", title: "Premier Contact", Guid: [{ id: "tmdb://329865" }] },
+        { ratingKey: "600", type: "show", title: "Severance", Guid: [{ id: "tmdb://95396" }, { id: "tvdb://371980" }] }
+      ]
+    }
+  }
+  const onPlex = (overrides: Parameters<typeof recordedHome>[1] = {}) =>
+    library({
+      "plex GET /status/sessions/history/all": { json: plexHistory },
+      "plex GET /library/metadata/500,600": { json: plexTitles },
+      "seerr GET /api/v1/movie/329865/recommendations": "seerr/movie-runner-recommendations.json",
+      ...overrides
+    })
+
+  it.effect("what anyone watched on Plex counts the same: never an idea, and it recommends", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp({ services: [...services, "plex"], answer: onPlex() })
+      const list = yield* api.suggestions({ query: {} })
+      expect(ids(list)).toEqual(["movie:273481", "series:125988"])
+      expect(list.items[0]).toMatchObject({ because: ["Runner"], watched: ["Premier Contact"] })
+      expect(list.items[1]).toMatchObject({ because: [], watched: ["Severance"] })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a home on both: what was watched on either, a title watched on both once", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp({
+        services: [...services, "jellyfin", "plex"],
+        answer: watching({
+          "plex GET /status/sessions/history/all": { json: plexHistory },
+          "plex GET /library/metadata/500,600": { json: plexTitles }
+        })
+      })
+      const list = yield* api.suggestions({ query: {} })
+      expect(ids(list)).toEqual(["movie:273481", "series:125988"])
+      expect(list.items[0]).toMatchObject({ watched: ["Premier Contact"] })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Plex silent: the ideas from the titles added alone", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp({
+        services: [...services, "plex"],
+        answer: onPlex({ "plex GET /status/sessions/history/all": { status: 500 } })
+      })
+      const list = yield* api.suggestions({ query: {} })
+      expect(list.status).toBe("ok")
+      expect(ids(list)).toEqual(["movie:329865", "series:125988", "movie:273481"])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Jellyfin silent: the ideas from the titles added alone", () =>

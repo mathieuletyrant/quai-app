@@ -6,7 +6,8 @@ import { ownedFlowId } from "../flows/Owned.ts"
 import { TestRunner } from "../flows/TestRunner.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { Hub } from "../integrations/Hub.ts"
-import { devicesRead, followedDevices } from "../integrations/jellyfin.ts"
+import { followedPlayers, knownPlayers } from "../integrations/mediaServer.ts"
+import { mediaServersOf } from "../integrations/mediaServers.ts"
 import { AppReads, readable } from "./AppReads.ts"
 
 /** The calling iPhone's flows: every route reads and changes its own, and only its own. */
@@ -16,10 +17,12 @@ export const FlowsHandlers = HttpApiBuilder.group(QuaiApi, "flows", (handlers) =
     const tests = yield* TestRunner
     const hub = yield* Hub
     const reads = yield* HomeReads
-    // The flows still list offline, or without Jellyfin: only the devices to choose from are missing.
-    const jellyfinDevices = Effect.gen(function*() {
-      const services = yield* reads.services
-      return services.includes("jellyfin") ? yield* reads.read(devicesRead) : Option.none()
+    // The flows still list offline, or without a media server: only the players to choose from are missing.
+    const players = Effect.gen(function*() {
+      const servers = mediaServersOf(yield* reads.services)
+      return knownPlayers(
+        yield* Effect.forEach(servers, (server) => reads.read(server.playersRead), { concurrency: "unbounded" })
+      )
     }).pipe(Effect.catchTag("HomeOffline", () => Effect.succeedNone))
     // A flow added, changed or deleted changes what Quai Home must watch.
     const synced = <A, E>(effect: Effect.Effect<A, E>) => Effect.tap(effect, () => hub.sync)
@@ -30,8 +33,8 @@ export const FlowsHandlers = HttpApiBuilder.group(QuaiApi, "flows", (handlers) =
         Effect.gen(function*() {
           const device = yield* CurrentDevice
           const flows = yield* store.of(device.id)
-          const known = flows.some((flow) => flow.subject === "playback") ? yield* jellyfinDevices : Option.none()
-          return flows.map((flow) => ({ ...flow, ...followedDevices(flow, known) }))
+          const known = flows.some((flow) => flow.subject === "playback") ? yield* players : Option.none()
+          return flows.map((flow) => ({ ...flow, ...followedPlayers(flow, known) }))
         }))
       // An event's services, without those the app can't read.
       .handle("catalog", () =>

@@ -20,13 +20,14 @@ import {
 } from "@quai/domain/integrations/cleanuparr.ts"
 import { progressEvent } from "@quai/domain/integrations/downloadClient.ts"
 import {
+  episodesOf,
   EpisodesResult,
-  hasEpisodes,
   ItemsResult,
   libraryUser,
-  matchItem,
+  titlesOf,
   Users
 } from "@quai/domain/integrations/jellyfin.ts"
+import { hasEpisodes, matchTitle } from "@quai/domain/integrations/mediaServer.ts"
 import { Torrents } from "@quai/domain/integrations/qbittorrent.ts"
 import {
   libraryMovie,
@@ -170,9 +171,11 @@ describe("one title through every service, by its ids", () => {
       episodes: [1, 2, 3, 4].map((episode) => ({ season: 1, episode }))
     }
     expect(libraryUser(real(Users, "jellyfin/users"))).toBe("5f2b9c1e8a7d4f3b9e6c0a1d2b3c4e5f")
-    expect(matchItem(real(ItemsResult, "jellyfin/latest-series-no-user"), lookup)).toBeNull()
-    expect(matchItem(real(ItemsResult, "jellyfin/latest-series"), lookup)).toBe("1d44f2954a4209050a6e45617780e347")
-    expect(hasEpisodes(real(EpisodesResult, "jellyfin/episodes-notre-maison"), lookup)).toBe(true)
+    expect(matchTitle(titlesOf(real(ItemsResult, "jellyfin/latest-series-no-user")), lookup)).toBeNull()
+    expect(matchTitle(titlesOf(real(ItemsResult, "jellyfin/latest-series")), lookup)).toBe(
+      "1d44f2954a4209050a6e45617780e347"
+    )
+    expect(hasEpisodes(episodesOf(real(EpisodesResult, "jellyfin/episodes-notre-maison")), lookup)).toBe(true)
     // Sonarr's episodes are the same four.
     expect(real(SonarrEpisodes, "real/sonarr/episodes").map((episode) => [episode.seasonNumber, episode.episodeNumber]))
       .toEqual([[1, 1], [1, 2], [1, 3], [1, 4]])

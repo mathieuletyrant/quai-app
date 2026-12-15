@@ -443,7 +443,7 @@ struct AppScreenshots {
         try await Self.settle()
         Self.screenshot(flows, "05-settings-flows")
 
-        // This iPhone's playback flow, the kids' iPad unchecked: its Jellyfin devices, each with who
+        // This iPhone's playback flow, the kids' iPad unchecked: its players, each with who
         // last played there.
         let playback = try #require(try await connection.listFlows().first { $0.subject == .playback }, "No playback flow in the preview")
         var chosen = playback.flow

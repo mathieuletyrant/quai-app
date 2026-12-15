@@ -21,11 +21,17 @@ describe("Live Activity buttons", () => {
       "playback.playPause": (activity) => Effect.sync(() => void ran.push(`playPause ${activity.subjectKey}`))
     }
   }
+  const plex: Integration = {
+    service: "plex",
+    actions: {
+      "playback.playPause": (activity) => Effect.sync(() => void ran.push(`plex playPause ${activity.subjectKey}`))
+    }
+  }
   const layer = ActionRunner.layer.pipe(
     Layer.provideMerge(engineWith([download, playback])),
     Layer.provide([
       fixedFlows([download, playback]),
-      Layer.succeed(Integrations, [jellyfin]),
+      Layer.succeed(Integrations, [jellyfin, plex]),
       Journal.layer.pipe(Layer.provide(testLink)),
       Layer.succeed(Hub, {
         apply: () => Effect.void,
@@ -44,6 +50,17 @@ describe("Live Activity buttons", () => {
       yield* (yield* ActionRunner).run(anyIphone, "playback|playback:s1:i1", "playback.playPause")
       expect(ran).toEqual(["playPause playback:s1:i1"])
       expect(refreshed).toEqual(["jellyfin"])
+    }).pipe(Effect.provide(layer)))
+
+  it.effect("a playback's button goes to the media server it plays on: Plex's to Plex, whatever the catalog names", () =>
+    Effect.gen(function*() {
+      ran.length = 0
+      refreshed.length = 0
+      const onPlex = { ...tv, key: "playback:plex:s9:101" }
+      yield* (yield* Activities).handle({ type: "playback.started", subject: onPlex })
+      yield* (yield* ActionRunner).run(anyIphone, "playback|playback:plex:s9:101", "playback.playPause")
+      expect(ran).toEqual(["plex playPause playback:plex:s9:101"])
+      expect(refreshed).toEqual(["plex"])
     }).pipe(Effect.provide(layer)))
 
   it.effect("refuses a button the step doesn't offer, one no integration runs, and unknown activities", () =>

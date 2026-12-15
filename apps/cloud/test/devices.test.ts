@@ -293,7 +293,7 @@ describe("alerts: the home's settings, each iPhone's notifications", () => {
     }).pipe(Effect.provide(TestApp)))
 })
 
-describe("Jellyfin devices to choose from", () => {
+describe("the players to choose from", () => {
   const pairedTo = (answer: Parameters<typeof makeFakeHome>[0]) =>
     Effect.gen(function*() {
       yield* Effect.tap(makeFakeHome(answer), (home) => home.connect)
@@ -308,7 +308,7 @@ describe("Jellyfin devices to choose from", () => {
   const playbackOf = (flows: ReadonlyArray<{ readonly id: string; readonly devices?: unknown }>) =>
     flows.find((flow) => flow.id === "playback")
 
-  it.effect("the playback flow lists Jellyfin's devices; the other flows none", () =>
+  it.effect("the playback flow lists Jellyfin's devices as its players; the other flows none", () =>
     Effect.gen(function*() {
       const phone = yield* pairedTo({ answer: recordedHome({ "jellyfin GET /Devices": "jellyfin/devices.json" }) })
       const flows = yield* phone.flows.list()
@@ -318,6 +318,30 @@ describe("Jellyfin devices to choose from", () => {
         { name: "Chrome", lastUser: "Admin" }
       ])
       expect(flows.filter((flow) => flow.devices !== undefined).map((flow) => flow.id)).toEqual(["playback"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a home on Jellyfin and Plex: the players of both, Jellyfin's first, a name both know once", () =>
+    Effect.gen(function*() {
+      const both = recordedHome({
+        "jellyfin GET /Devices": "jellyfin/devices.json",
+        "plex GET /devices": "plex/devices.json"
+      })
+      const phone = yield* pairedTo({ services: ["jellyfin", "plex"], answer: both })
+      expect(playbackOf(yield* phone.flows.list())?.devices).toEqual([
+        { name: "iPad de Tania", lastUser: "Guest" },
+        { name: "Salon TV", lastUser: "Admin" },
+        { name: "Chrome", lastUser: "Admin" },
+        { name: "TV Salon" }
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Jellyfin silent beside Plex: Plex's players all the same", () =>
+    Effect.gen(function*() {
+      const phone = yield* pairedTo({
+        services: ["jellyfin", "plex"],
+        answer: recordedHome({ "plex GET /devices": "plex/devices.json" })
+      })
+      expect(playbackOf(yield* phone.flows.list())?.devices).toEqual([{ name: "TV Salon" }, { name: "Chrome" }])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Jellyfin not answering, or not reached: the flows list all the same, without devices", () =>

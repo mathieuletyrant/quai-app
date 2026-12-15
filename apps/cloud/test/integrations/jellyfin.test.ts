@@ -6,20 +6,28 @@ import { HomeReads } from "@quai/domain/home/HomeReads.ts"
 import type { WatchContext } from "@quai/domain/integrations/Integration.ts"
 import {
   DevicesResult,
-  followedDevices,
-  jellyfin,
+  jellyfinServer,
   libraryUser,
-  matchItem,
-  playbackEvents,
+  playersOf,
   playingFrom,
   sessionOf,
-  watchIds
+  titlesOf
 } from "@quai/domain/integrations/jellyfin.ts"
+import {
+  followedPlayers,
+  matchTitle,
+  mediaServerIntegration,
+  playbackEvents,
+  watchIds as watchIdsOf
+} from "@quai/domain/integrations/mediaServer.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Effect, Layer, Option, Schema } from "effect"
 import { makeFakeHome, recordedHome, testLink } from "../fakeHome.ts"
 import { fixture } from "../fixtures.ts"
 import { download, playback } from "../flows/helpers.ts"
+
+const jellyfin = mediaServerIntegration(jellyfinServer)
+const watchIds = watchIdsOf("jellyfin")
 
 const sessions = [{
   Id: "s1",
@@ -65,10 +73,10 @@ describe("Jellyfin identity", () => {
       { Id: "namesake", Name: "Our House (2022)", ProviderIds: { Tvdb: "1" } },
       { Id: "ours", Name: "Notre maison", ProviderIds: { Tvdb: "407046", Tmdb: "157014" } }
     )
-    expect(matchItem(latest, ourHouse)).toBe("ours")
-    expect(matchItem(items({ Id: "x", Name: "Our House (2022)", ProviderIds: {} }), ourHouse)).toBeNull()
+    expect(matchTitle(titlesOf(latest), ourHouse)).toBe("ours")
+    expect(matchTitle(titlesOf(items({ Id: "x", Name: "Our House (2022)", ProviderIds: {} })), ourHouse)).toBeNull()
     expect(
-      matchItem(items({ Id: "dune", Name: "Dune : Deuxième partie", ProviderIds: { tmdb: "693134" } }), {
+      matchTitle(titlesOf(items({ Id: "dune", Name: "Dune : Deuxième partie", ProviderIds: { tmdb: "693134" } })), {
         _tag: "Movie",
         tmdbId: 693134,
         title: "Dune: Part Two"
@@ -78,22 +86,26 @@ describe("Jellyfin identity", () => {
 
   it("finds a series Jellyfin knows only by TMDB or IMDb (no TVDB without its plugin)", () => {
     const withIds = { ...ourHouse, tmdbId: 157014, imdbId: "tt10098728" }
-    expect(matchItem(items({ Id: "tmdb", Name: "Our House", ProviderIds: { Tmdb: "157014" } }), withIds)).toBe("tmdb")
-    expect(matchItem(items({ Id: "imdb", Name: "Our House", ProviderIds: { Imdb: "tt10098728" } }), withIds)).toBe(
-      "imdb"
-    )
-    expect(matchItem(items({ Id: "tmdb", Name: "Our House", ProviderIds: { Tmdb: "157014" } }), ourHouse)).toBeNull()
+    expect(matchTitle(titlesOf(items({ Id: "tmdb", Name: "Our House", ProviderIds: { Tmdb: "157014" } })), withIds))
+      .toBe("tmdb")
+    expect(matchTitle(titlesOf(items({ Id: "imdb", Name: "Our House", ProviderIds: { Imdb: "tt10098728" } })), withIds))
+      .toBe(
+        "imdb"
+      )
+    expect(matchTitle(titlesOf(items({ Id: "tmdb", Name: "Our House", ProviderIds: { Tmdb: "157014" } })), ourHouse))
+      .toBeNull()
     // A movie and a series may share a TMDB number: each kind is read on its own list.
-    expect(matchItem(items({ Id: "other", Name: "Other", ProviderIds: { Tvdb: "157014" } }), withIds)).toBeNull()
+    expect(matchTitle(titlesOf(items({ Id: "other", Name: "Other", ProviderIds: { Tvdb: "157014" } })), withIds))
+      .toBeNull()
   })
 })
 
-describe("Jellyfin devices a playback flow can follow", () => {
-  const known = Option.some(Schema.decodeUnknownSync(DevicesResult)(fixture("jellyfin/devices.json")))
+describe("the players a playback flow can follow, as Jellyfin lists its devices", () => {
+  const known = Option.some(playersOf(Schema.decodeUnknownSync(DevicesResult)(fixture("jellyfin/devices.json"))))
   const withFilter = (devices: Array<string>) => ({ ...playback, filter: { devices } })
 
   it("every device Jellyfin knows, most recently used first, by the name its sessions carry, once each", () => {
-    expect(followedDevices(playback, known)).toEqual({
+    expect(followedPlayers(playback, known)).toEqual({
       devices: [
         { name: "iPad de Tania", lastUser: "Guest" },
         { name: "Salon TV", lastUser: "Admin" },
@@ -103,7 +115,7 @@ describe("Jellyfin devices a playback flow can follow", () => {
   })
 
   it("the flow's filter first, in its order, a name Jellyfin doesn't know included; then the others to add", () => {
-    expect(followedDevices(withFilter(["Chrome", "Chambre TV"]), known)).toEqual({
+    expect(followedPlayers(withFilter(["Chrome", "Chambre TV"]), known)).toEqual({
       devices: [
         { name: "Chrome", lastUser: "Admin" },
         { name: "Chambre TV" },
@@ -114,16 +126,16 @@ describe("Jellyfin devices a playback flow can follow", () => {
   })
 
   it("Jellyfin unread: the filter's names alone, or nothing to list", () => {
-    expect(followedDevices(withFilter(["Salon TV"]), Option.none())).toEqual({ devices: [{ name: "Salon TV" }] })
-    expect(followedDevices(playback, Option.none())).toEqual({})
+    expect(followedPlayers(withFilter(["Salon TV"]), Option.none())).toEqual({ devices: [{ name: "Salon TV" }] })
+    expect(followedPlayers(playback, Option.none())).toEqual({})
   })
 
   it("Jellyfin knows no device: an empty list", () => {
-    expect(followedDevices(playback, Option.some({ Items: [] }))).toEqual({ devices: [] })
+    expect(followedPlayers(playback, Option.some([]))).toEqual({ devices: [] })
   })
 
   it("nothing for a flow that follows no playback", () => {
-    expect(followedDevices(download, known)).toEqual({})
+    expect(followedPlayers(download, known)).toEqual({})
   })
 })
 
@@ -132,7 +144,7 @@ describe("Jellyfin sessions", () => {
     expect(playingFrom(sessions)).toEqual([{
       key: "playback:s1:i1",
       title: "Severance · S02E03",
-      device: "TV Salon",
+      player: "TV Salon",
       paused: false,
       remainingMs: 2_400_000,
       positionMs: 1_200_000,
@@ -199,8 +211,8 @@ describe("Jellyfin integration", () => {
       episodes: []
     }
     // The same Jellyfin, the same minute: 22 series without a user, 29 as the administrator.
-    expect(matchItem(fixture("jellyfin/latest-series-no-user.json") as never, ourHouse)).toBeNull()
-    expect(matchItem(fixture("jellyfin/latest-series.json") as never, ourHouse)).toBe(
+    expect(matchTitle(titlesOf(fixture("jellyfin/latest-series-no-user.json") as never), ourHouse)).toBeNull()
+    expect(matchTitle(titlesOf(fixture("jellyfin/latest-series.json") as never), ourHouse)).toBe(
       "1d44f2954a4209050a6e45617780e347"
     )
   })
@@ -328,5 +340,10 @@ describe("Jellyfin integration", () => {
       expect(
         (yield* Effect.flip(integration.actions["playback.stop"]!(activity({ subjectKey: "playback:bad:i1" })))).message
       ).toBe("Jellyfin: HTTP 404")
+      // A playback on Plex is none of Jellyfin's: refused, never sent to a session named "plex".
+      expect(
+        (yield* Effect.flip(integration.actions["playback.stop"]!(activity({ subjectKey: "playback:plex:s9:101" }))))
+          .message
+      ).toBe("Jellyfin: not a playback of its own")
     }).pipe(Effect.provide(link)))
 })

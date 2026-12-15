@@ -68,6 +68,17 @@ describe("HomeConfig", () => {
       expect(config.suggestedUrls).toEqual({ radarr: "http://radarr_server_1:7878" })
     }))
 
+  it.effect("Plex takes its address and its token, as the other services their key", () =>
+    Effect.gen(function*() {
+      const config = yield* configFrom({ QUAI_PLEX_URL: "http://plex:32400/", QUAI_PLEX_API_KEY: "token" })
+      expect(config.plex?.url).toBe("http://plex:32400")
+      expect((yield* configFrom({ QUAI_PLEX_URL: "http://plex:32400" })).plex).toBeNull()
+      expect((yield* configFrom({ QUAI_PLEX_URL: "http://plex:32400" })).suggestedUrls).toEqual({
+        plex: "http://plex:32400"
+      })
+      expect((yield* configFrom({})).plex).toBeNull()
+    }))
+
   it.effect("a download client takes its address alone: its user name and password only when it asks for them", () =>
     Effect.gen(function*() {
       const open = yield* configFrom({ QUAI_TRANSMISSION_URL: "http://transmission:9091/" })

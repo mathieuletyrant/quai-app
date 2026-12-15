@@ -18,7 +18,7 @@ export interface Watcher {
 /**
  * Polls what Quai watches, on the LAN, and sends a snapshot only when it changed. The meaning
  * of a snapshot is its integration's business; this only compares status and body. Watches of the
- * same GET at the same pace are one poll (each title waiting for Jellyfin watches its latest items):
+ * same GET at the same pace are one poll (each title waiting for the media server watches its latest items):
  * a service is asked once, and each watch hears what changed for it.
  */
 export class Watches extends Context.Service<Watches, {

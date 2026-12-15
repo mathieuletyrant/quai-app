@@ -1,0 +1,67 @@
+{
+  "MediaContainer": {
+    "size": 2,
+    "Metadata": [
+      {
+        "addedAt": 1765700000,
+        "duration": 3600000,
+        "grandparentKey": "/library/metadata/210",
+        "grandparentRatingKey": "210",
+        "grandparentTitle": "Severance",
+        "index": 3,
+        "key": "/library/metadata/233",
+        "parentIndex": 2,
+        "parentTitle": "Season 2",
+        "ratingKey": "233",
+        "sessionKey": "12",
+        "title": "Who Is Alive?",
+        "type": "episode",
+        "viewOffset": 1200000,
+        "User": {
+          "id": "1",
+          "title": "mathieu"
+        },
+        "Player": {
+          "address": "192.168.1.20",
+          "machineIdentifier": "a1b2c3d4e5f6-tv",
+          "platform": "tvOS",
+          "product": "Plex for Apple TV",
+          "state": "playing",
+          "title": "TV Salon",
+          "local": true
+        },
+        "Session": {
+          "id": "k3x9q2mfp7w1zr8tyv5n",
+          "bandwidth": 12000,
+          "location": "lan"
+        }
+      },
+      {
+        "duration": 9960000,
+        "key": "/library/metadata/101",
+        "ratingKey": "101",
+        "sessionKey": "13",
+        "title": "Dune: Part Two",
+        "type": "movie",
+        "viewOffset": 4980000,
+        "User": {
+          "id": "2",
+          "title": "julie"
+        },
+        "Player": {
+          "machineIdentifier": "9f8e7d6c5b4a-chrome",
+          "platform": "Chrome",
+          "product": "Plex Web",
+          "state": "paused",
+          "title": "Chrome",
+          "local": true
+        },
+        "Session": {
+          "id": "b7n4c1x8z2m5q9w3e6r0",
+          "bandwidth": 8000,
+          "location": "lan"
+        }
+      }
+    ]
+  }
+}

@@ -227,11 +227,11 @@ export const IdeaSource = Schema.Struct({
 export type IdeaSource = typeof IdeaSource.Type
 
 export const Suggestion = Schema.Struct({
-  /** Free to request: what the library has, Jellyfin played, Seerr was asked for, or the home hid is never one. */
+  /** Free to request: what the library has, a media server played, Seerr was asked for, or the home hid is never one. */
   title: SearchResult,
   /** The titles added to the library that recommend it, the latest added first. */
   because: Schema.Array(Schema.String),
-  /** The titles watched on Jellyfin that recommend it, the latest watched first (they weigh more). */
+  /** The titles watched on a media server that recommend it, the latest watched first (they weigh more). */
   watched: Schema.optionalKey(Schema.Array(Schema.String)),
   /** Every title that recommends it, watched then added, each one to set aside. None from a Quai Home before them. */
   sources: Schema.optionalKey(Schema.Array(IdeaSource)),
@@ -242,7 +242,7 @@ export type Suggestion = typeof Suggestion.Type
 
 /**
  * For you: ideas of titles to add, from TMDB's recommendations for what the home watched last on
- * Jellyfin and the last titles added to Radarr and Sonarr, as Quai Home last worked them out (every
+ * its media servers and the last titles added to Radarr and Sonarr, as Quai Home last worked them out (every
  * hour), the 100 best: the heaviest first (a title watched recommending it counts twice one added),
  * then the best rated. The app lists them all. `status` as the requests' (`unavailable`: Seerr
  * didn't answer, the ideas are the last ones).

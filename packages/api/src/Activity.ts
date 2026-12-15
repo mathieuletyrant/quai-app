@@ -92,7 +92,17 @@ export type EventType = typeof EventType.Type
  * decides itself (the day's end). Not every service: only those a flow hears from.
  */
 export const ServiceName = Schema.Literals([
-  ...Service.pick(["radarr", "sonarr", "qbittorrent", "transmission", "deluge", "rtorrent", "jellyfin", "seerr"])
+  ...Service.pick([
+    "radarr",
+    "sonarr",
+    "qbittorrent",
+    "transmission",
+    "deluge",
+    "rtorrent",
+    "jellyfin",
+    "plex",
+    "seerr"
+  ])
     .literals,
   "quai"
 ]).annotate({ identifier: "ServiceName" })
@@ -135,7 +145,7 @@ export type FlowStep = typeof FlowStep.Type
 export const FlowFilter = Schema.Struct({
   /** media and request flows: which titles. */
   mediaType: Schema.optionalKey(Schema.Literals(["any", "movie", "series"])),
-  /** playback flows: Jellyfin device names; empty or absent: every device. */
+  /** playback flows: the names of the players (GLOSSARY) followed; empty or absent: every player. */
   devices: Schema.optionalKey(Schema.Array(Schema.String)),
   /**
    * day flows: the local time ("18:00", the home's time zone) the activity starts at, or earlier

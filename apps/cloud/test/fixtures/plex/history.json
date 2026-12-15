@@ -1,0 +1,70 @@
+{
+  "MediaContainer": {
+    "size": 5,
+    "Metadata": [
+      {
+        "historyKey": "/status/sessions/history/905",
+        "key": "/library/metadata/233",
+        "ratingKey": "233",
+        "librarySectionID": "2",
+        "parentKey": "/library/metadata/230",
+        "grandparentKey": "/library/metadata/210",
+        "title": "Who Is Alive?",
+        "grandparentTitle": "Notre maison",
+        "type": "episode",
+        "index": 3,
+        "parentIndex": 2,
+        "viewedAt": 1765800000,
+        "accountID": 2,
+        "deviceID": 3
+      },
+      {
+        "historyKey": "/status/sessions/history/904",
+        "key": "/library/metadata/101",
+        "ratingKey": "101",
+        "librarySectionID": "1",
+        "title": "Dune : Deuxième partie",
+        "type": "movie",
+        "viewedAt": 1765700000,
+        "accountID": 1,
+        "deviceID": 2
+      },
+      {
+        "historyKey": "/status/sessions/history/903",
+        "key": "/library/metadata/232",
+        "ratingKey": "232",
+        "librarySectionID": "2",
+        "parentKey": "/library/metadata/230",
+        "grandparentKey": "/library/metadata/210",
+        "title": "Goodbye, Mrs. Selvig",
+        "grandparentTitle": "Notre maison",
+        "type": "episode",
+        "index": 2,
+        "parentIndex": 2,
+        "viewedAt": 1765600000,
+        "accountID": 1,
+        "deviceID": 2
+      },
+      {
+        "historyKey": "/status/sessions/history/902",
+        "librarySectionID": "1",
+        "title": "A movie since deleted",
+        "type": "movie",
+        "viewedAt": 1765500000,
+        "accountID": 1,
+        "deviceID": 2
+      },
+      {
+        "historyKey": "/status/sessions/history/901",
+        "key": "/library/metadata/400",
+        "ratingKey": "400",
+        "librarySectionID": "3",
+        "title": "A track",
+        "type": "track",
+        "viewedAt": 1765400000,
+        "accountID": 1,
+        "deviceID": 2
+      }
+    ]
+  }
+}

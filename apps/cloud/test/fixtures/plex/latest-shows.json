@@ -1,0 +1,41 @@
+{
+  "MediaContainer": {
+    "size": 2,
+    "totalSize": 57,
+    "offset": 0,
+    "Metadata": [
+      {
+        "ratingKey": "7",
+        "key": "/library/metadata/7/children",
+        "guid": "plex://show/5d9c08544eefaa001f5daa50",
+        "type": "show",
+        "title": "Our House (2022)",
+        "addedAt": 1700000000,
+        "Guid": [
+          {
+            "id": "tvdb://1"
+          }
+        ]
+      },
+      {
+        "ratingKey": "210",
+        "key": "/library/metadata/210/children",
+        "guid": "plex://show/61e6c0a5b6c9b8f1d2a3e4f5",
+        "type": "show",
+        "title": "Notre maison",
+        "addedAt": 1765000000,
+        "Guid": [
+          {
+            "id": "imdb://tt10098728"
+          },
+          {
+            "id": "tmdb://157014"
+          },
+          {
+            "id": "tvdb://407046"
+          }
+        ]
+      }
+    ]
+  }
+}
