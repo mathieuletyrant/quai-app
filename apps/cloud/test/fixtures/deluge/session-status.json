@@ -1,0 +1,11 @@
+{
+  "result": {
+    "download_rate": 0.0,
+    "upload_rate": 0.0,
+    "payload_download_rate": 0.0,
+    "payload_upload_rate": 0.0,
+    "has_incoming_connections": 0
+  },
+  "error": null,
+  "id": 13
+}

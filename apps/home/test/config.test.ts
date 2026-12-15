@@ -84,6 +84,19 @@ describe("HomeConfig", () => {
         "secret"
       ])
       expect(locked.webAddresses).toEqual({ transmission: { webUrl: "http://umbrel.local:9091" } })
+      // Deluge's Web UI has a password and no user name; rTorrent, the login of the web server in front of it.
+      const others = yield* configFrom({
+        QUAI_DELUGE_URL: "http://deluge:8112/",
+        QUAI_DELUGE_PASSWORD: "deluge",
+        QUAI_RTORRENT_URL: "http://rtorrent:8080"
+      })
+      expect([others.deluge?.url, others.deluge?.username, Redacted.value(others.deluge!.password!)]).toEqual([
+        "http://deluge:8112",
+        null,
+        "deluge"
+      ])
+      expect(others.rtorrent).toEqual({ url: "http://rtorrent:8080", username: null, password: null })
+      expect([(yield* configFrom({})).deluge, (yield* configFrom({})).rtorrent]).toEqual([null, null])
       expect((yield* configFrom({})).transmission).toBeNull()
     }))
 })

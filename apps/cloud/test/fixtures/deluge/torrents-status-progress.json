@@ -1,0 +1,12 @@
+{
+  "result": {
+    "8bb0fb90441a2c49557697a3f0b5ebf949cd540e": {
+      "download_payload_rate": 0,
+      "progress": 100.0,
+      "eta": 0,
+      "state": "Seeding"
+    }
+  },
+  "error": null,
+  "id": 11
+}

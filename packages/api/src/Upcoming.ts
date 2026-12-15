@@ -23,7 +23,9 @@ export const UpcomingService = Service.pick([
   "reclaimerr",
   "cleanuparr",
   "qbittorrent",
-  "transmission"
+  "transmission",
+  "deluge",
+  "rtorrent"
 ]).annotate({
   identifier: "UpcomingService"
 })

@@ -47,6 +47,28 @@ describe("health", () => {
       }])
     }))
 
+  it.effect("Deluge and rTorrent too, each in its own RPC: JSON for one, XML for the other", () =>
+    Effect.gen(function*() {
+      const watcher = (yield* health).alertWatcher!
+      expect(watcher.watches({ ...context(), services: ["deluge", "rtorrent"] })).toEqual([
+        {
+          id: "health:deluge",
+          service: "deluge",
+          path: "/json",
+          body: { method: "daemon.get_version", params: [], id: 1 },
+          everySeconds: 60
+        },
+        {
+          id: "health:rtorrent",
+          service: "rtorrent",
+          path: "/RPC2",
+          body:
+            "<?xml version=\"1.0\"?><methodCall><methodName>system.client_version</methodName><params></params></methodCall>",
+          everySeconds: 60
+        }
+      ])
+    }))
+
   it("up on the first answer (one left from before a restart ends); failing since its first failure, said at each; up again on the next answer", () => {
     const state = makeHealthState()
     expect(said(state.observe("radarr", true, 0))).toEqual(["radarr:up"])

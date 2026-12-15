@@ -1,5 +1,5 @@
 import type { HomeProtocol } from "@quai/api"
-import { Context, Effect, Layer, Redacted, Ref, Semaphore } from "effect"
+import { Context, Effect, Layer, Option, Redacted, Ref, Schema, Semaphore } from "effect"
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http"
 import { configuredServices, type LoginEndpoint } from "./Config.ts"
 import { ServiceError } from "./Errors.ts"
@@ -62,6 +62,9 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
       // Transmission's session id, by the address it was given at: Transmission changes it now and then.
       const transmissionIds = new Map<string, string>()
 
+      // Deluge's Web UI session cookie, by the address it was opened at.
+      const delugeCookies = new Map<string, string>()
+
       const send = (service: HomeService, request: HttpClientRequest.HttpClientRequest) =>
         client.execute(request).pipe(
           Effect.mapError((cause) => new ServiceError({ service, message: "unreachable", cause }))
@@ -86,13 +89,21 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
                   service,
                   request.pipe(
                     HttpClientRequest.prependUrl(endpoint.url),
-                    service === "jellyfin"
-                      ? HttpClientRequest.setHeader("Authorization", `MediaBrowser Token="${key}"`)
-                      : service === "reclaimerr"
-                      ? HttpClientRequest.bearerToken(key)
-                      : HttpClientRequest.setHeader("X-Api-Key", key)
+                    withKey(service, key)
                   )
                 )
+              }
+              case "rtorrent": {
+                const endpoint = endpoints[service]
+                return endpoint === null
+                  ? Effect.fail(new ServiceError({ service, message: "not configured" }))
+                  : send(service, request.pipe(HttpClientRequest.prependUrl(endpoint.url), withLogin(endpoint)))
+              }
+              case "deluge": {
+                const endpoint = endpoints.deluge
+                return endpoint === null
+                  ? Effect.fail(new ServiceError({ service, message: "not configured" }))
+                  : delugeExchange(endpoint, delugeCookies, (ready) => send(service, ready))(request)
               }
               case "transmission": {
                 const endpoint = endpoints.transmission
@@ -188,6 +199,106 @@ const qbittorrentSession = (client: HttpClient.HttpClient, config: LoginEndpoint
       })
   })
 
+type Send = (
+  request: HttpClientRequest.HttpClientRequest
+) => Effect.Effect<HttpClientResponse.HttpClientResponse, ServiceError>
+
+/** A request with the service's key, where that service reads it. */
+const withKey = (service: HomeService, key: string) => {
+  if (service === "jellyfin") return HttpClientRequest.setHeader("Authorization", `MediaBrowser Token="${key}"`)
+  return service === "reclaimerr" ? HttpClientRequest.bearerToken(key) : HttpClientRequest.setHeader("X-Api-Key", key)
+}
+
+/** A request with the service's login as Basic auth, when it has a password; as it is otherwise. */
+const withLogin = (endpoint: LoginEndpoint) => (request: HttpClientRequest.HttpClientRequest) =>
+  endpoint.password === null
+    ? request
+    : HttpClientRequest.basicAuth(request, endpoint.username ?? "", Redacted.value(endpoint.password))
+
+/** What Deluge's Web UI answers, a 200 whatever it thinks: its `result`, or the `error` that refuses the call. */
+const DelugeAnswer = Schema.fromJsonString(Schema.Struct({
+  result: Schema.optional(Schema.Unknown),
+  error: Schema.optional(Schema.NullOr(Schema.Struct({ code: Schema.optional(Schema.Number) })))
+}))
+const delugeAnswer = Schema.decodeUnknownOption(DelugeAnswer)
+
+/** How long a call to Deluge may stay unanswered before Quai Home asks its Web UI whether it still has its daemon. */
+export const delugeHangMs = 3000
+
+/** The Web UI's session cookie in a login's answer. */
+export const delugeCookie = (header: string | ReadonlyArray<string> | undefined): string | null => {
+  const lines = header === undefined ? [] : typeof header === "string" ? [header] : header
+  for (const line of lines) {
+    const match = line.match(/(?:^|[;,]\s*)(_session_id=[^;]+)/)
+    if (match !== null) return match[1]!
+  }
+  return null
+}
+
+/**
+ * Deluge's Web UI: a session cookie, got with its password, and a daemon it must be connected to.
+ * It answers 200 to everything: `error.code` 1 is a call without a session (Quai Home logs in and
+ * sends it again), 2 an unknown method, which every daemon one is while the Web UI has never been
+ * connected to its daemon, session or not. Once it has lost its daemon (a daemon restarted), it
+ * leaves those calls unanswered instead. Either way Quai Home has it connect to the first daemon it
+ * knows, and sends the call again. Once each at most: what is still refused is answered as it is.
+ */
+export const delugeExchange =
+  (endpoint: LoginEndpoint, cookies: Map<string, string>, send: Send) =>
+  (request: HttpClientRequest.HttpClientRequest) => {
+    const error = (message: string) => new ServiceError({ service: "deluge", message })
+    const post = (body: unknown) => HttpClientRequest.bodyJsonUnsafe(HttpClientRequest.post("/json"), body)
+    const attempt = (ask: HttpClientRequest.HttpClientRequest) => {
+      const cookie = cookies.get(endpoint.url)
+      return send(ask.pipe(
+        HttpClientRequest.prependUrl(endpoint.url),
+        cookie === undefined ? (unchanged) => unchanged : HttpClientRequest.setHeader("Cookie", cookie)
+      ))
+    }
+    /** A call's answer with what it holds, when it can be read. */
+    const asked = (ask: HttpClientRequest.HttpClientRequest) =>
+      Effect.flatMap(attempt(ask), (response) =>
+        Effect.map(Effect.orElseSucceed(response.text, () => ""), (text) => ({
+          response,
+          answer: Option.getOrUndefined(delugeAnswer(text))
+        })))
+    const rpcBody = (method: string, params: ReadonlyArray<unknown>) => ({ method, params, id: 1 })
+
+    const login = Effect.gen(function*() {
+      if (endpoint.password === null) return yield* Effect.fail(error("access refused and no password set"))
+      const { answer, response } = yield* asked(post(rpcBody("auth.login", [Redacted.value(endpoint.password)])))
+      const cookie = delugeCookie(response.headers["set-cookie"])
+      if (answer?.result !== true || cookie === null) return yield* Effect.fail(error("wrong password"))
+      cookies.set(endpoint.url, cookie)
+    })
+
+    /** A call, sent again once logged in when the Web UI refused it for want of a session. */
+    const inSession = (ask: HttpClientRequest.HttpClientRequest) =>
+      Effect.flatMap(
+        asked(ask),
+        (first) => first.answer?.error?.code === 1 ? Effect.flatMap(login, () => asked(ask)) : Effect.succeed(first)
+      )
+
+    /** Has the Web UI connect to its daemon: the first it knows, as its own page offers. */
+    const connect = Effect.gen(function*() {
+      const hosts = (yield* inSession(post(rpcBody("web.get_hosts", [])))).answer?.result
+      const host = Array.isArray(hosts) && Array.isArray(hosts[0]) ? hosts[0][0] : undefined
+      if (typeof host !== "string") return yield* Effect.fail(error("its Web UI knows no daemon to connect to"))
+      yield* asked(post(rpcBody("web.connect", [host])))
+    })
+
+    return Effect.gen(function*() {
+      const first = yield* Effect.timeoutOption(inSession(request), delugeHangMs)
+      if (Option.isSome(first) && first.value.answer?.error?.code !== 2) return first.value.response
+      if (Option.isNone(first)) {
+        const connected = (yield* inSession(post(rpcBody("web.connected", [])))).answer?.result
+        if (connected !== false) return yield* Effect.fail(error("timed out"))
+      }
+      yield* connect
+      return (yield* inSession(request)).response
+    })
+  }
+
 /** The header Transmission's RPC wants on every request, and gives in the 409 that refuses one without it. */
 export const transmissionSessionHeader = "x-transmission-session-id"
 
@@ -199,17 +310,13 @@ export const transmissionSessionHeader = "x-transmission-session-id"
 export const transmissionExchange = (
   endpoint: LoginEndpoint,
   ids: Map<string, string>,
-  send: (
-    request: HttpClientRequest.HttpClientRequest
-  ) => Effect.Effect<HttpClientResponse.HttpClientResponse, ServiceError>
+  send: Send
 ) =>
 (request: HttpClientRequest.HttpClientRequest) => {
   const attempt = (id: string | undefined) =>
     send(request.pipe(
       HttpClientRequest.prependUrl(endpoint.url),
-      endpoint.password === null
-        ? (unchanged) => unchanged
-        : HttpClientRequest.basicAuth(endpoint.username ?? "", Redacted.value(endpoint.password)),
+      withLogin(endpoint),
       id === undefined ? (unchanged) => unchanged : HttpClientRequest.setHeader(transmissionSessionHeader, id)
     ))
   return Effect.flatMap(attempt(ids.get(endpoint.url)), (first) => {

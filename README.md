@@ -28,7 +28,7 @@ ready to watch.
 ## ✨ What it does
 
 **Live Activities**
-- ⬇️ **Download**: from the request to "ready to watch", with live progress from qBittorrent or Transmission.
+- ⬇️ **Download**: from the request to "ready to watch", with live progress from qBittorrent, Transmission, Deluge or rTorrent.
 - ▶️ **Playback**: what's playing on Jellyfin, time left, and Play/Pause from the Lock Screen.
 - 🙋 **Requests**: a Seerr request waiting for your approval, with Approve and Decline buttons.
 - 🗓️ **Upcoming**: what your stack will do on its own, by date: the releases Radarr and Sonarr will grab, the deletions Reclaimerr plans, what Cleanuparr will remove, and the space that really comes back.
@@ -159,7 +159,7 @@ app's own developer account: a Cloud of your own means building the app with you
 | `QUAI_CONSOLE_PUBLIC_URL` | The console's address from outside, behind your own proxy or tunnel. Added to the pairing QR code: the app's "Open the console" opens it when the console's address at home doesn't answer |
 | `QUAI_INTERNAL_URL` | How Radarr and Sonarr reach Home, for the webhooks it sets up |
 | `QUAI_DATA_DIR` | Where Home keeps its data (default `./data`, `/data` in the image) |
-| `QUAI_DOWNLOADS_DIR` | Where the downloads are mounted, read-only, at the path the download client (qBittorrent or Transmission) has them (default `/downloads`): the only folder Free up space looks at |
+| `QUAI_DOWNLOADS_DIR` | Where the downloads are mounted, read-only, at the path the download client (qBittorrent, Transmission, Deluge) has them (default `/downloads`): the only folder Free up space looks at |
 | `QUAI_TZ` | Time zone for "today", until an iPhone reports its own (default `UTC`) |
 | `QUAI_RADARR_URL`, `QUAI_RADARR_API_KEY` | Radarr (Settings → General). Each service can be set in the console's Services page instead; a variable set here wins |
 | `QUAI_SONARR_URL`, `QUAI_SONARR_API_KEY` | Sonarr (Settings → General) |
@@ -167,6 +167,8 @@ app's own developer account: a Cloud of your own means building the app with you
 | `QUAI_JELLYFIN_URL`, `QUAI_JELLYFIN_API_KEY` | Jellyfin (Dashboard → API Keys) |
 | `QUAI_QBITTORRENT_URL`, `QUAI_QBITTORRENT_USERNAME`, `QUAI_QBITTORRENT_PASSWORD` | qBittorrent Web UI |
 | `QUAI_TRANSMISSION_URL`, `QUAI_TRANSMISSION_USERNAME`, `QUAI_TRANSMISSION_PASSWORD` | Transmission, for a home that downloads with it instead of qBittorrent: its address (`http://transmission:9091`; Quai Home calls its `/transmission/rpc`), and its remote access login when it asks for one |
+| `QUAI_DELUGE_URL`, `QUAI_DELUGE_PASSWORD` | Deluge (2.x), for a home that downloads with it: the address of its Web UI (`http://deluge:8112`; Quai Home calls its `/json`) and the Web UI's password. Quai Home has the Web UI connect to its daemon when it isn't |
+| `QUAI_RTORRENT_URL`, `QUAI_RTORRENT_USERNAME`, `QUAI_RTORRENT_PASSWORD` | rTorrent, for a home that downloads with it: the address of the web server in front of its XML-RPC (`http://rtorrent:8080`; Quai Home calls its `/RPC2`, as ruTorrent and Flood setups serve it), and that server's login when it asks for one. No Free up space nor Not connectable alert with it |
 | `QUAI_SEERR_URL`, `QUAI_SEERR_API_KEY` | Seerr, Jellyseerr or Overseerr (Settings → General) |
 | `QUAI_PROWLARR_URL`, `QUAI_PROWLARR_API_KEY` | Prowlarr (Settings → General), for the alerts only |
 | `QUAI_RECLAIMERR_URL`, `QUAI_RECLAIMERR_API_KEY` | Reclaimerr (Settings → Integrations; scopes `candidates:manage`, `system:read`, `events:read` for Gone, and `tasks:read` for when it deletes) |
