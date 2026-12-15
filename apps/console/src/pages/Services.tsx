@@ -49,7 +49,7 @@ const about: Record<Service, { readonly use: string; readonly key: string; reado
     example: "http://qbittorrent:8080"
   },
   transmission: {
-    use: "The same, for a home that downloads with Transmission instead of qBittorrent.",
+    use: "The same, for a home that downloads with Transmission, instead of qBittorrent or beside it.",
     key: "Transmission's remote access login, or none if it asks for none.",
     example: "http://transmission:9091"
   },

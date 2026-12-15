@@ -1,12 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import type { Activity } from "@quai/domain/flows/Engine.ts"
 import { speeds } from "@quai/domain/integrations/downloadClient.ts"
-import {
-  downloadClientConnection,
-  downloadClientOf,
-  downloadClients,
-  downloadProgress
-} from "@quai/domain/integrations/downloadClients.ts"
+import { downloadClientConnection, downloadProgress } from "@quai/domain/integrations/downloadClients.ts"
 import { readJson } from "@quai/domain/integrations/Integration.ts"
 import type { WatchContext } from "@quai/domain/integrations/Integration.ts"
 import { categoryOf, pausedByHand, transmissionClient } from "@quai/domain/integrations/transmission.ts"
@@ -27,15 +22,6 @@ const withFirst = (name: string, change: Record<string, unknown>) => {
 }
 const refused = JSON.stringify({ arguments: {}, result: "method name not recognized" })
 
-describe("the home's download client", () => {
-  it("is the one Quai Home reaches; qBittorrent when it reaches both; none without", () => {
-    expect(downloadClientOf(["radarr", "transmission"])).toBe(downloadClients.transmission)
-    expect(downloadClientOf(["transmission", "qbittorrent"])).toBe(downloadClients.qbittorrent)
-    expect(downloadClientOf(["radarr", "sonarr"])).toBeUndefined()
-    expect(downloadClientOf([])).toBeUndefined()
-  })
-})
-
 describe("Transmission's torrents", () => {
   const watcher = downloadProgress(transmissionClient).watcher!
 
@@ -53,8 +39,9 @@ describe("Transmission's torrents", () => {
     }])
   })
 
-  it("a home that also reaches qBittorrent follows qBittorrent's: nothing is watched here", () => {
-    expect(watcher.watches(ctx([activity(dune)], ["qbittorrent", "transmission"]))).toEqual([])
+  it("watched all the same in a home that also reaches qBittorrent, not in one that doesn't reach it", () => {
+    expect(watcher.watches(ctx([activity(dune)], ["qbittorrent", "transmission"]))).toHaveLength(1)
+    expect(watcher.watches(ctx([activity(dune)], ["qbittorrent"]))).toEqual([])
   })
 
   it.effect("reads progress and speed; an ETA it can't tell (-1, -2) is left out", () =>
@@ -189,7 +176,7 @@ describe("Transmission's connection (Not connectable)", () => {
   const alertCtx = (services: WatchContext["services"] = ["transmission"]) => ctx([], services)
   const open = JSON.stringify({ arguments: { "port-is-open": true }, result: "success" })
 
-  it.effect("its port tested every 5 minutes, while the home watches Not connectable and it is the home's client", () =>
+  it.effect("its port tested every 5 minutes, while the home watches Not connectable and reaches it", () =>
     Effect.gen(function*() {
       const watcher = (yield* downloadClientConnection(transmissionClient)).alertWatcher!
       expect(watcher.watches(alertCtx())).toEqual([{
@@ -199,7 +186,7 @@ describe("Transmission's connection (Not connectable)", () => {
         body: { method: "port-test" },
         everySeconds: 300
       }])
-      expect(watcher.watches(alertCtx(["qbittorrent", "transmission"]))).toEqual([])
+      expect(watcher.watches(alertCtx(["qbittorrent", "transmission"]))).toHaveLength(1)
       expect(watcher.watches(alertCtx(["radarr"]))).toEqual([])
     }))
 

@@ -34,8 +34,14 @@ _Avoid_: app, integration (that is the domain's module for a service)
 
 **Download client** (`DownloadClient`, `packages/domain/src/integrations/downloadClient.ts`). The
 service that downloads what Radarr and Sonarr grab, and seeds it: qBittorrent, Transmission, Deluge
-or rTorrent, torrent clients all. A home has one: the first of these, in that order, that Quai Home
-reaches (`downloadClientOf`), since a grab is in one client only. Everything Quai reads of it and asks of it goes through one interface,
+or rTorrent, torrent clients all. A home may have several, as Radarr
+and Sonarr do (a client per indexer, by priority, by tag): Quai reads every one Quai Home reaches
+(`downloadClientsOf`). A download is in one of them and Quai isn't told which, so it is looked for
+in each: the one that has it says its progress, and it is *removed* once none has it, each having
+answered. The finished torrents of all are read together (seed cleanups by the rules Cleanuparr has
+for each, *Free up space* across them, a title taken out of the client that has it), each client
+its own *Not connectable* alert, their speeds added on the Services tile. Everything Quai reads of a
+client and asks of it goes through one interface,
 each client answering in its own API and in the same words: its torrents' progress, the finished
 torrents, their files, its speeds, whether peers reach it, taking torrents out. Adding a client is
 writing that interface for it; what a client can't say or do is left out of it, and what needs it
@@ -490,7 +496,7 @@ their thresholds, the same on every iPhone. Each iPhone only chooses which kinds
 iPhone · Notify me when); an alert not notified still shows on its Home.
 _Avoid_: incident, warning
 
-**Not connectable** (`notConnectable`). The download client
+**Not connectable** (`notConnectable`). A download client (each its own alert)
 answering Quai but out of reach of the other peers, for the home's minutes (15 by default): it
 hardly seeds, so the trackers' ratios and bonus points stop growing. Each client says it its own
 way, read by its integration: Transmission's port test, every 5 minutes (Transmission has its port

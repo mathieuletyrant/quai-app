@@ -24,23 +24,19 @@ export const downloadClients: Readonly<Record<DownloadClientService, DownloadCli
 }
 
 /**
- * The home's download client: the one Quai Home reaches, the first of them when it reaches several
- * (in `DownloadClientService`'s order: qBittorrent first). A grab is in one client only, so Quai
- * follows one.
+ * The home's download clients: every one Quai Home reaches, in `DownloadClientService`'s order.
+ * Radarr and Sonarr may send a grab to any of them (a client per indexer, by priority, by tag), so
+ * Quai reads them all: a download is looked for in each.
  */
-export const downloadClientOf = (services: ReadonlyArray<string>): DownloadClient | undefined => {
-  const service = DownloadClientServices.literals.find((candidate) => services.includes(candidate))
-  return service === undefined ? undefined : downloadClients[service]
-}
+export const downloadClientsOf = (services: ReadonlyArray<string>): ReadonlyArray<DownloadClient> =>
+  DownloadClientServices.literals.filter((candidate) => services.includes(candidate)).map((service) =>
+    downloadClients[service]
+  )
 
-/** A client that takes torrents out with their files: what Free up space works on. */
+/** A client that takes torrents out with their files: what Free up space removes from. */
 export type FreeingClient = DownloadClient & Required<Pick<DownloadClient, "removal">>
 
-/** The home's download client, when Free up space can remove from it. */
-export const freeingClientOf = (services: ReadonlyArray<string>): FreeingClient | undefined => {
-  const client = downloadClientOf(services)
-  return client?.removal === undefined ? undefined : client as FreeingClient
-}
+export const canRemove = (client: DownloadClient): client is FreeingClient => client.removal !== undefined
 
 export const isDownloadClient = (service: string): service is DownloadClientService =>
   DownloadClientServices.literals.some((candidate) => candidate === service)
@@ -58,19 +54,53 @@ export const torrentsWatchId = (service: DownloadClientService) => `${service}:t
 export const removedDetail = "Removed from the download client"
 
 /**
- * A grab the client no longer has: replaced by another release, failed, or removed by hand or by
+ * What each download client last said of the downloads followed: which it was asked about, which it
+ * has. A download is in one client, and Quai doesn't know which: it is gone once every client
+ * reached was asked about it and none has it. A client that didn't answer says nothing, so nothing
+ * is gone meanwhile.
+ */
+export const makePresence = () => {
+  const answers = new Map<
+    DownloadClientService,
+    { readonly asked: ReadonlySet<string>; readonly has: ReadonlySet<string> }
+  >()
+  return {
+    answered: (
+      service: DownloadClientService,
+      asked: ReadonlyArray<string>,
+      torrents: ReadonlyArray<Pick<TorrentProgress, "hash">>
+    ) => {
+      answers.set(service, {
+        asked: new Set(asked),
+        has: new Set(torrents.map((torrent) => torrent.hash.toLowerCase()))
+      })
+    },
+    silent: (service: DownloadClientService) => {
+      answers.delete(service)
+    },
+    /** No client among `reached` has it, each having answered about it. */
+    inNone: (downloadId: string, reached: ReadonlyArray<DownloadClient>) =>
+      reached.every((client) => {
+        const answer = answers.get(client.service)
+        return answer !== undefined && answer.asked.has(downloadId) && !answer.has.has(downloadId)
+      })
+  }
+}
+export type Presence = ReturnType<typeof makePresence>
+
+/**
+ * A grab no client has any more: replaced by another release, failed, or removed by hand or by
  * Cleanuparr. Only after a minute on the step, the time a client takes to add what was grabbed.
  */
 export const removedDownloads = (
   activities: ReadonlyArray<Activity>,
-  torrents: ReadonlyArray<Pick<TorrentProgress, "hash">>,
+  inNone: (downloadId: string) => boolean,
   now: number
 ): ReadonlyArray<FlowEvent> => {
-  const present = new Set(torrents.map((torrent) => torrent.hash.toLowerCase()))
   const gone = new Set(
     activities
       .filter((activity) =>
-        activity.downloadId !== null && !present.has(activity.downloadId) && now - activity.enteredAt >= 60_000
+        activity.downloadId !== null && now - activity.enteredAt >= 60_000 && inNone(activity.downloadId)
       )
       .map((activity) => activity.downloadId!)
   )
@@ -79,10 +109,11 @@ export const removedDownloads = (
 
 /**
  * A download client doesn't push: Quai Home reads the progress of the torrents every 5 s (its
- * fastest pace), only while a running activity's current step shows it, and only of the home's
- * download client.
+ * fastest pace), only while a running activity's current step shows it, of every download client
+ * it reaches: the one that has a download says its progress. `presence` is shared by the home's
+ * clients: it says when none has a download any more.
  */
-export const downloadProgress = (client: DownloadClient): Integration => {
+export const downloadProgress = (client: DownloadClient, presence: Presence = makePresence()): Integration => {
   const hashesOf = (context: WatchContext) =>
     [...new Set(downloading(context).map((activity) => activity.downloadId!))].sort()
   return {
@@ -90,17 +121,28 @@ export const downloadProgress = (client: DownloadClient): Integration => {
     watcher: {
       watches: (context) => {
         const hashes = hashesOf(context)
-        return hashes.length === 0 || downloadClientOf(context.services)?.service !== client.service
+        return hashes.length === 0 || !context.services.includes(client.service)
           ? []
           : [watchOf(torrentsWatchId(client.service), client.progressRead(hashes), 5)]
       },
       read: (snapshot, context) =>
         Effect.gen(function*() {
-          const torrents = yield* readSnapshot(client.progressRead(hashesOf(context)), snapshot)
-          if (Option.isNone(torrents)) return []
+          const hashes = hashesOf(context)
+          const torrents = yield* readSnapshot(client.progressRead(hashes), snapshot)
+          if (Option.isNone(torrents)) {
+            presence.silent(client.service)
+            return []
+          }
+          presence.answered(client.service, hashes, torrents.value)
           const now = yield* Clock.currentTimeMillis
-          const removed = removedDownloads(downloading(context), torrents.value, now)
+          const reached = downloadClientsOf(context.services)
+          const removed = removedDownloads(downloading(context), (id) => presence.inNone(id, reached), now)
           return [...torrents.value.map(progressEvent), ...removed]
+        }),
+      failed: () =>
+        Effect.sync(() => {
+          presence.silent(client.service)
+          return []
         })
     },
     actions: {}
@@ -163,7 +205,8 @@ export const makeConnectionState = (client: Pick<DownloadClient, "service" | "no
 }
 
 /**
- * A client's connection, read at its own pace while the home watches Not connectable: out of reach
+ * A client's connection, read at its own pace while the home watches Not connectable (each client
+ * reached its own alert): out of reach
  * of the other peers, it hardly seeds and the trackers' ratios stop growing. A 5xx or a failed read
  * is the client not answering, Service down's: the alert ends without a word. Another refusal (a 403
  * while Quai Home logs in again) says nothing, nor an answer Quai can't read.
@@ -176,7 +219,7 @@ export const downloadClientConnection = (client: DownloadClient & Required<Pick<
       service: client.service,
       alertWatcher: {
         watches: (context) =>
-          context.alerts.notConnectable.enabled && downloadClientOf(context.services)?.service === client.service
+          context.alerts.notConnectable.enabled && context.services.includes(client.service)
             ? [watchOf(connectionWatchId(client.service), connectionRead, everySeconds)]
             : [],
         read: (snapshot) =>
@@ -194,8 +237,13 @@ export const downloadClientConnection = (client: DownloadClient & Required<Pick<
     }
   })
 
-/** Each download client's integrations: its torrents' progress, and its connection. */
-export const downloadClientIntegrations = Object.values(downloadClients).flatMap((client) => [
-  Effect.succeed(downloadProgress(client)),
-  ...(client.connection === undefined ? [] : [downloadClientConnection({ ...client, connection: client.connection })])
-])
+/** Each download client's integrations: its torrents' progress, and its connection when it says it. */
+export const downloadClientIntegrations: Effect.Effect<ReadonlyArray<Integration>> = Effect.gen(function*() {
+  const presence = makePresence()
+  const connections = yield* Effect.all(
+    Object.values(downloadClients).flatMap((client) =>
+      client.connection === undefined ? [] : [downloadClientConnection({ ...client, connection: client.connection })]
+    )
+  )
+  return [...Object.values(downloadClients).map((client) => downloadProgress(client, presence)), ...connections]
+})

@@ -19,17 +19,21 @@ import { sonarr } from "./sonarr.ts"
  */
 export const IntegrationsLive = Layer.effect(
   Integrations,
-  Effect.all([
-    radarr,
-    sonarr,
-    ...downloadClientIntegrations,
-    jellyfin,
-    seerr,
-    releases,
-    health,
-    Effect.map(Effect.service(Journal), cleanuparr),
-    disk,
-    arrHealth,
-    reclaimerrGone
-  ])
+  Effect.map(
+    Effect.all([
+      Effect.all([radarr, sonarr]),
+      downloadClientIntegrations,
+      Effect.all([
+        jellyfin,
+        seerr,
+        releases,
+        health,
+        Effect.map(Effect.service(Journal), cleanuparr),
+        disk,
+        arrHealth,
+        reclaimerrGone
+      ])
+    ]),
+    (groups) => groups.flat()
+  )
 ).pipe(Layer.provideMerge(Seerr.layer))
