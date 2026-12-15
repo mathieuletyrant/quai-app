@@ -1,5 +1,4 @@
 import {
-  DownloadClientService,
   type HomeProtocol,
   journalSourceNames,
   type ServiceCheck,
@@ -28,6 +27,7 @@ import {
   SkeletonList,
   type Tone
 } from "../ui"
+import { checkLabel, takesLogin } from "./services.ts"
 
 type Service = HomeProtocol.HomeService
 
@@ -105,9 +105,6 @@ const subtitle = (list: ReadonlyArray<ServiceSetup> | null) =>
       list.filter((setup) => setup.source !== "none").length
     } of ${list.length} set · addresses and keys stay in Quai Home, never sent to Quai Cloud`
 
-/** The services that take a login, which they may do without, rather than a key. */
-const takesLogin = (service: Service) => DownloadClientService.literals.some((client) => client === service)
-
 /** Deluge's Web UI has a password and no user. */
 const takesUsername = (service: Service) => takesLogin(service) && service !== "deluge"
 
@@ -116,25 +113,13 @@ const secretName = (service: Service) => takesLogin(service) ? "Password" : "API
 const secretPlaceholder = (setup: ServiceSetup) =>
   setup.hasSecret ? "Leave empty to keep the saved one" : takesLogin(setup.service) ? "Optional" : "Paste it here"
 
-/** What each outcome reads as, in a pill. */
-const checkLabels: Record<ServiceCheck["outcome"], string> = {
-  ok: "Connected",
-  refused: "Key refused",
-  unreachable: "Unreachable",
-  failed: "Error"
-}
-
-/** "Connected · 6.0.4", or the outcome alone. */
-const checkLabel = (check: ServiceCheck) =>
-  check.version === undefined ? checkLabels[check.outcome] : `${checkLabels[check.outcome]} · ${check.version}`
-
 /** What reaching the service gave, as a pill: checked when the page opens, and after each save. The whole message on hover. */
 function CheckStatus({ setup, check }: { setup: ServiceSetup; check: ServiceCheck | null }) {
   if (setup.source === "none") return <Badge>Not set</Badge>
   if (check === null) return <Badge>Checking…</Badge>
   return (
     <span title={check.message}>
-      <Badge tone={checkTones[check.outcome]} dot>{checkLabel(check)}</Badge>
+      <Badge tone={checkTones[check.outcome]} dot>{checkLabel(check, setup.service)}</Badge>
     </span>
   )
 }
