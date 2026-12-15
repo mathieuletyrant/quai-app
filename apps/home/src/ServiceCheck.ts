@@ -1,37 +1,57 @@
 import { type HomeProtocol, journalSourceNames, type ServiceCheck } from "@quai/api"
+import { probes } from "@quai/domain/integrations/health.ts"
 import { Effect, Option, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { ServiceAuth } from "./ServiceAuth.ts"
+import { takesLogin } from "./ServiceSettings.ts"
 
 /**
  * What the Services page reads to check a service: a route that needs the key (a public one would
  * answer even with a wrong key), and that says nothing secret.
  */
-export const checkPaths: Record<HomeProtocol.HomeService, string> = {
-  radarr: "/api/v3/system/status",
-  sonarr: "/api/v3/system/status",
-  prowlarr: "/api/v1/system/status",
-  qbittorrent: "/api/v2/app/version",
-  jellyfin: "/System/Info",
-  reclaimerr: "/api/v1/system",
-  seerr: "/api/v1/auth/me",
-  cleanuparr: "/api/jobs/QueueCleaner"
-}
+export const checkPaths: Record<HomeProtocol.HomeService, string | { readonly path: string; readonly body: unknown }> =
+  {
+    radarr: "/api/v3/system/status",
+    sonarr: "/api/v3/system/status",
+    prowlarr: "/api/v1/system/status",
+    qbittorrent: "/api/v2/app/version",
+    // Its RPC reads by POST: its version, which needs its login.
+    transmission: probes.transmission as { readonly path: string; readonly body: unknown },
+    jellyfin: "/System/Info",
+    reclaimerr: "/api/v1/system",
+    seerr: "/api/v1/auth/me",
+    cleanuparr: "/api/jobs/QueueCleaner"
+  }
 
 const decodeVersion = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ version: Schema.String })))
+
+/** Transmission's `session-get`: "4.0.5 (a6fe2a64aa)", its build left out. */
+const decodeRpcVersion = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ arguments: Schema.Struct({ version: Schema.String }) }))
+)
+
+/** The version a 2xx answer says, each service its own way; none when it says none Quai reads. */
+const versionOf = (service: HomeProtocol.HomeService, body: string): Option.Option<string> => {
+  switch (service) {
+    // qBittorrent answers its version as plain text: "v5.1.2".
+    case "qbittorrent":
+      return Option.some(body.trim()).pipe(Option.filter((text) => /^v?\d[\w.-]*$/.test(text)))
+    case "transmission":
+      return Option.map(decodeRpcVersion(body), (decoded) => decoded.arguments.version.split(" ")[0]!)
+    default:
+      return Option.map(decodeVersion(body), (decoded) => decoded.version)
+  }
+}
 
 /** What an answer means: reached (with its version when it says one), the key refused, or another failure. */
 export const verdict = (service: HomeProtocol.HomeService, status: number, body: string): ServiceCheck => {
   const name = journalSourceNames[service]
   if (status === 401 || status === 403) {
-    return { outcome: "refused", message: `${name} refused the key (HTTP ${status})` }
+    const refused = takesLogin(service) ? "login" : "key"
+    return { outcome: "refused", message: `${name} refused the ${refused} (HTTP ${status})` }
   }
   if (status < 200 || status >= 300) return { outcome: "failed", message: `${name} answered HTTP ${status}` }
-  // qBittorrent answers its version as plain text: "v5.1.2".
-  const version = service === "qbittorrent"
-    ? Option.some(body.trim()).pipe(Option.filter((text) => /^v?\d[\w.-]*$/.test(text)))
-    : Option.map(decodeVersion(body), (decoded) => decoded.version)
-  return Option.match(Option.map(version, (raw) => raw.replace(/^v/, "")), {
+  return Option.match(Option.map(versionOf(service, body), (raw) => raw.replace(/^v/, "")), {
     onNone: () => ({ outcome: "ok", message: `${name} reached` }),
     onSome: (versionNumber) => ({ outcome: "ok", message: `${name} ${versionNumber}`, version: versionNumber })
   })
@@ -82,7 +102,11 @@ export const checkService = (service: HomeProtocol.HomeService) =>
 const reachService = (service: HomeProtocol.HomeService) =>
   Effect.gen(function*() {
     const auth = yield* ServiceAuth
-    return yield* auth.execute(service, HttpClientRequest.get(checkPaths[service])).pipe(
+    const check = checkPaths[service]
+    const request = typeof check === "string"
+      ? HttpClientRequest.get(check)
+      : HttpClientRequest.bodyJsonUnsafe(HttpClientRequest.post(check.path), check.body)
+    return yield* auth.execute(service, request).pipe(
       Effect.flatMap((response) => Effect.map(response.text, (body) => verdict(service, response.status, body))),
       Effect.timeout("10 seconds"),
       Effect.catch((error): Effect.Effect<ServiceCheck> =>

@@ -14,7 +14,17 @@ export type JournalLevel = typeof JournalLevel.Type
 
 /** Where a line comes from: a service, Apple (pushes), Quai Home or Quai Cloud itself. */
 export const JournalSource = Schema.Literals([
-  ...Service.pick(["radarr", "sonarr", "prowlarr", "qbittorrent", "jellyfin", "seerr", "reclaimerr", "cleanuparr"])
+  ...Service.pick([
+    "radarr",
+    "sonarr",
+    "prowlarr",
+    "qbittorrent",
+    "transmission",
+    "jellyfin",
+    "seerr",
+    "reclaimerr",
+    "cleanuparr"
+  ])
     .literals,
   "apple",
   "home",
@@ -30,6 +40,7 @@ export const journalSourceNames: Record<JournalSource, string> = {
   sonarr: "Sonarr",
   prowlarr: "Prowlarr",
   qbittorrent: "qBittorrent",
+  transmission: "Transmission",
   jellyfin: "Jellyfin",
   seerr: "Seerr",
   reclaimerr: "Reclaimerr",

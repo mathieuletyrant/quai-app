@@ -35,6 +35,18 @@ describe("health", () => {
       expect(watcher.watches(context(off))).toEqual([])
     }))
 
+  it.effect("Transmission is asked its version by POST, its RPC's only way", () =>
+    Effect.gen(function*() {
+      const watcher = (yield* health).alertWatcher!
+      expect(watcher.watches({ ...context(), services: ["transmission"] })).toEqual([{
+        id: "health:transmission",
+        service: "transmission",
+        path: "/transmission/rpc",
+        body: { method: "session-get", arguments: { fields: ["version"] } },
+        everySeconds: 60
+      }])
+    }))
+
   it("up on the first answer (one left from before a restart ends); failing since its first failure, said at each; up again on the next answer", () => {
     const state = makeHealthState()
     expect(said(state.observe("radarr", true, 0))).toEqual(["radarr:up"])

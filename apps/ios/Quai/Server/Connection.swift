@@ -570,7 +570,7 @@ final class Connection {
         }
     }
 
-    /// Takes the titles chosen out of qBittorrent, their files with them; then reads the list again.
+    /// Takes the titles chosen out of the download client, their files with them; then reads the list again.
     func removeSeedingOnly(_ ids: [String]) async throws -> Components.Schemas.SpaceFreed {
         let freed = try await requiredClient().removeSeedingOnly(body: .json(.init(ids: ids))).ok.body.json
         await loadSeedingOnly()
@@ -638,6 +638,14 @@ final class Connection {
     /// Cloud): yes, so nothing hides by mistake.
     func reaches(_ service: Components.Schemas.Service) -> Bool {
         alerts?.services?.contains(service) ?? true
+    }
+
+    /// The home's download client, by its name: the one Quai Home reaches, qBittorrent first when it
+    /// reaches both; not known yet (the alerts not read), "the download client".
+    var downloadClientName: String {
+        guard let services = alerts?.services else { return "the download client" }
+        if services.contains(.qbittorrent) { return "qBittorrent" }
+        return services.contains(.transmission) ? "Transmission" : "the download client"
     }
 
     // MARK: Journal

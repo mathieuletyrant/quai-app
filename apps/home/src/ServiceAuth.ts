@@ -1,7 +1,7 @@
 import type { HomeProtocol } from "@quai/api"
 import { Context, Effect, Layer, Redacted, Ref, Semaphore } from "effect"
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http"
-import { configuredServices, type QBittorrentEndpoint } from "./Config.ts"
+import { configuredServices, type LoginEndpoint } from "./Config.ts"
 import { ServiceError } from "./Errors.ts"
 import { ServiceSettings } from "./ServiceSettings.ts"
 
@@ -30,6 +30,7 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
   /**
    * Sends `request`, whose URL is a path on the service (query included), with the service's
    * credentials as they are now. qBittorrent: a 403 logs in (one login at a time) and retries once.
+   * Transmission: a 409 gives its session id, and the request goes again with it.
    */
   readonly execute: (
     service: HomeService,
@@ -44,7 +45,7 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
       // qBittorrent's session, for the address and login it was opened with: a new one from the
       // Services page opens a new session.
       const qbSession = yield* Ref.make<{ readonly login: string; readonly send: QbSend } | null>(null)
-      const qbittorrentFor = (endpoint: QBittorrentEndpoint) =>
+      const qbittorrentFor = (endpoint: LoginEndpoint) =>
         Effect.gen(function*() {
           const login = JSON.stringify([
             endpoint.url,
@@ -57,6 +58,9 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
           yield* Ref.set(qbSession, { login, send })
           return send
         })
+
+      // Transmission's session id, by the address it was given at: Transmission changes it now and then.
+      const transmissionIds = new Map<string, string>()
 
       const send = (service: HomeService, request: HttpClientRequest.HttpClientRequest) =>
         client.execute(request).pipe(
@@ -90,6 +94,12 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
                   )
                 )
               }
+              case "transmission": {
+                const endpoint = endpoints.transmission
+                return endpoint === null
+                  ? Effect.fail(new ServiceError({ service, message: "not configured" }))
+                  : transmissionExchange(endpoint, transmissionIds, (ready) => send(service, ready))(request)
+              }
               case "qbittorrent": {
                 const endpoint = endpoints.qbittorrent
                 return endpoint === null
@@ -116,7 +126,7 @@ type QbSend = (
  * a 403 meanwhile reuse the new cookie), and a wrong username or password stops them until the
  * login changes (a new one from the Services page opens a new session) or Quai Home restarts.
  */
-const qbittorrentSession = (client: HttpClient.HttpClient, config: QBittorrentEndpoint) =>
+const qbittorrentSession = (client: HttpClient.HttpClient, config: LoginEndpoint) =>
   Effect.gen(function*() {
     const cookie = yield* Ref.make<string | null>(null)
     const wrongCredentials = yield* Ref.make<ServiceError | null>(null)
@@ -177,3 +187,35 @@ const qbittorrentSession = (client: HttpClient.HttpClient, config: QBittorrentEn
         return yield* send(request, yield* Ref.get(cookie))
       })
   })
+
+/** The header Transmission's RPC wants on every request, and gives in the 409 that refuses one without it. */
+export const transmissionSessionHeader = "x-transmission-session-id"
+
+/**
+ * Transmission's RPC: its login as Basic auth when it has one (wrong, it answers 401, which the
+ * caller reads), and its session id, against forged requests: a request without the current one is
+ * answered 409 with it, and goes again once. Nothing to log in to, so nothing bans Quai Home.
+ */
+export const transmissionExchange = (
+  endpoint: LoginEndpoint,
+  ids: Map<string, string>,
+  send: (
+    request: HttpClientRequest.HttpClientRequest
+  ) => Effect.Effect<HttpClientResponse.HttpClientResponse, ServiceError>
+) =>
+(request: HttpClientRequest.HttpClientRequest) => {
+  const attempt = (id: string | undefined) =>
+    send(request.pipe(
+      HttpClientRequest.prependUrl(endpoint.url),
+      endpoint.password === null
+        ? (unchanged) => unchanged
+        : HttpClientRequest.basicAuth(endpoint.username ?? "", Redacted.value(endpoint.password)),
+      id === undefined ? (unchanged) => unchanged : HttpClientRequest.setHeader(transmissionSessionHeader, id)
+    ))
+  return Effect.flatMap(attempt(ids.get(endpoint.url)), (first) => {
+    const given = first.headers[transmissionSessionHeader]
+    if (first.status !== 409 || given === undefined) return Effect.succeed(first)
+    ids.set(endpoint.url, given)
+    return attempt(given)
+  })
+}

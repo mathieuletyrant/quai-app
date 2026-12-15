@@ -18,6 +18,7 @@ import {
   stallRulesRead,
   strikesRead
 } from "@quai/domain/integrations/cleanuparr.ts"
+import { progressEvent } from "@quai/domain/integrations/downloadClient.ts"
 import {
   EpisodesResult,
   hasEpisodes,
@@ -26,7 +27,7 @@ import {
   matchItem,
   Users
 } from "@quai/domain/integrations/jellyfin.ts"
-import { progressEvent, Torrents } from "@quai/domain/integrations/qbittorrent.ts"
+import { Torrents } from "@quai/domain/integrations/qbittorrent.ts"
 import {
   libraryMovie,
   RadarrCalendar,

@@ -6,8 +6,9 @@ import { HomeDocuments } from "@quai/domain/home/HomeLink.ts"
 import { IntegrationsLive } from "@quai/domain/integrations/All.ts"
 import { arrHealthState, HealthChecks } from "@quai/domain/integrations/arrHealth.ts"
 import { diskDetail, diskState, diskStates, mountsWatchId } from "@quai/domain/integrations/disk.ts"
+import { makeConnectionState } from "@quai/domain/integrations/downloadClients.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
-import { makeConnectionState } from "@quai/domain/integrations/qbittorrent.ts"
+import { qbittorrentClient } from "@quai/domain/integrations/qbittorrent.ts"
 import { reasonSummary } from "@quai/domain/integrations/reclaimerr.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Apns } from "@quai/domain/push/Apns.ts"
@@ -446,7 +447,7 @@ describe("alerts", () => {
         yield* home.connect
         yield* pairIphone("Mathieu", "note-mathieu")
         const alerts = yield* Alerts
-        const state = makeConnectionState()
+        const state = makeConnectionState(qbittorrentClient)
         const titles = () => apple.hits.map((hit) => hit.body.aps.alert.title)
         for (const reading of state.observe("connected", -1_200_000)) yield* alerts.apply(reading)
         // Firewalled 10 minutes ago: not yet the default 15.

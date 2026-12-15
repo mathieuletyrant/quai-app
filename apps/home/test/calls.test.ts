@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import type { CallRequest } from "@quai/domain/home/HomeLink.ts"
-import { Effect, Fiber, Layer } from "effect"
+import { Effect, Fiber, Layer, Redacted } from "effect"
 import { HttpClient } from "effect/http"
 import { TestClock } from "effect/testing"
 import { Calls, maxBodyBytes } from "../src/Calls.ts"
@@ -347,4 +347,99 @@ describe("qBittorrent session", () => {
       expect(logins()).toBe(1)
     }).pipe(Effect.provide(callsWith(route, seen)))
   })
+})
+
+describe("Transmission's session", () => {
+  const stats = request({
+    service: "transmission",
+    method: "POST",
+    path: "/transmission/rpc",
+    body: { method: "session-stats" }
+  })
+  const transmission = { url: "http://transmission:9091", username: "quai", password: Redacted.make("secret") }
+  /** Transmission as recorded: 401 without its login, 409 with its session id until a request carries it. */
+  const rpc = (id: { current: string }): Route => (incoming) => {
+    if (incoming.headers["authorization"] !== `Basic ${Buffer.from("quai:secret").toString("base64")}`) {
+      return { status: 401, text: "Unauthorized" }
+    }
+    return incoming.headers["x-transmission-session-id"] === id.current
+      ? { json: { arguments: { downloadSpeed: 0, uploadSpeed: 0 }, result: "success" } }
+      : { status: 409, text: "<h1>409: Conflict</h1>", headers: { "X-Transmission-Session-Id": id.current } }
+  }
+
+  it.effect("a 409 gives its session id: the request goes again with it, and the next ones carry it", () => {
+    const seen: Array<Seen> = []
+    const id = { current: "GYY5yzmVCLHC7Gybw1ZPZ24nMASiTSE5lV0TbLPEoCcMsyEN" }
+    return Effect.gen(function*() {
+      const calls = yield* Calls
+      expect(yield* calls.run(stats)).toMatchObject({ _tag: "Answered", status: 200 })
+      expect(seen.map((recorded) => [recorded.method, recorded.url.href, recorded.body])).toEqual([
+        ["POST", "http://transmission:9091/transmission/rpc", "{\"method\":\"session-stats\"}"],
+        ["POST", "http://transmission:9091/transmission/rpc", "{\"method\":\"session-stats\"}"]
+      ])
+      yield* calls.run(stats)
+      expect(seen).toHaveLength(3)
+      // Transmission changes it now and then: the new one is taken the same way.
+      id.current = "another"
+      expect(yield* calls.run(stats)).toMatchObject({ _tag: "Answered", status: 200 })
+      expect(seen).toHaveLength(5)
+    }).pipe(Effect.provide(callsWith(rpc(id), seen, configLayer({ transmission }))))
+  })
+
+  it.effect("a wrong login is its 401, as it answered: nothing is tried again", () => {
+    const seen: Array<Seen> = []
+    return Effect.gen(function*() {
+      expect(yield* (yield* Calls).run(stats)).toEqual({ _tag: "Answered", status: 401, body: "Unauthorized" })
+      expect(seen).toHaveLength(1)
+    }).pipe(
+      Effect.provide(
+        callsWith(
+          rpc({ current: "id" }),
+          seen,
+          configLayer({
+            transmission: { ...transmission, password: Redacted.make("wrong") }
+          })
+        )
+      )
+    )
+  })
+
+  it.effect("without a login set, no Authorization is sent", () => {
+    const seen: Array<Seen> = []
+    return Effect.gen(function*() {
+      yield* (yield* Calls).run(stats)
+      expect(seen[0]!.headers["authorization"]).toBeUndefined()
+    }).pipe(
+      Effect.provide(
+        callsWith(
+          () => ({ json: {} }),
+          seen,
+          configLayer({
+            transmission: { url: "http://transmission:9091", username: null, password: null }
+          })
+        )
+      )
+    )
+  })
+
+  it.effect("a 409 that keeps coming is answered as it is: one retry, no loop", () => {
+    const seen: Array<Seen> = []
+    return Effect.gen(function*() {
+      expect(yield* (yield* Calls).run(stats)).toMatchObject({ _tag: "Answered", status: 409 })
+      expect(seen).toHaveLength(2)
+    }).pipe(
+      Effect.provide(
+        callsWith(
+          () => ({ status: 409, headers: { "X-Transmission-Session-Id": String(Math.random()) } }),
+          seen,
+          configLayer({ transmission })
+        )
+      )
+    )
+  })
+
+  it.effect("unset, it is not configured", () =>
+    Effect.gen(function*() {
+      expect(yield* (yield* Calls).run(stats)).toEqual({ _tag: "Failed", reason: "transmission is not configured" })
+    }).pipe(Effect.provide(callsWith(() => ({ json: {} }), []))))
 })

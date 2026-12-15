@@ -330,12 +330,12 @@ struct UpcomingView: View {
         let since = upcoming.unavailableSince ?? []
         // A silent service keeps what it planned last: the note says since when.
         for service in upcoming.unavailable {
-            let what = service == .qbittorrent ? "its torrents" : "its plans"
+            let what = service.isDownloadClient ? "its torrents" : "its plans"
             if let at = since.first(where: { $0.service == service })?.since {
                 let time = Date(timeIntervalSince1970: at).formatted(date: .omitted, time: .shortened)
                 notes.append("\(service.name) didn't answer since \(time): \(what) are as they were then. Pull to try again.")
-            } else if service == .qbittorrent {
-                notes.append("qBittorrent didn't answer: some of the space back is unknown.")
+            } else if service.isDownloadClient {
+                notes.append("\(service.name) didn't answer: some of the space back is unknown.")
             } else {
                 notes.append("\(service.name) didn't answer: \(what) are missing. Pull to try again.")
             }
@@ -355,8 +355,12 @@ extension Components.Schemas.UpcomingService {
         case .reclaimerr: "Reclaimerr"
         case .cleanuparr: "Cleanuparr"
         case .qbittorrent: "qBittorrent"
+        case .transmission: "Transmission"
         }
     }
+
+    /// qBittorrent or Transmission: what it didn't answer is its torrents, not plans.
+    var isDownloadClient: Bool { self == .qbittorrent || self == .transmission }
 }
 
 /// One row: its poster, the title, then who does it and when, and the space it gives back.

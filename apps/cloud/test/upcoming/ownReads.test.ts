@@ -73,4 +73,18 @@ describe("Upcoming's own reads, worked out", () => {
       { service: "cleanuparr", since: 120 }
     ])
   })
+
+  it("the home's download client is the one read, and the one said silent", () => {
+    const reach = reachOf({ services: ["radarr", "sonarr", "cleanuparr", "transmission"] })
+    expect([reach.client?.service, reach.cleaning]).toEqual(["transmission", true])
+    const first = carryOverReads(undefined, read(stackOf({ radarr: true, qbittorrent: true }, "a")), [], 0)
+    const silentStack = stackOf({ radarr: true, qbittorrent: false }, "b")
+    const silent = silentOf(reach, silentStack)
+    expect(silent).toEqual(["transmission"])
+    const second = carryOverReads(first, read(silentStack), silent, 300)
+    expect(second.stack.finished).toEqual(first.stack.finished)
+    expect(second.since).toEqual([{ service: "transmission", at: 300 }])
+    // Without a download client, no seed cleanup can be planned.
+    expect(reachOf({ services: ["radarr", "cleanuparr"] })).toMatchObject({ client: undefined, cleaning: false })
+  })
 })

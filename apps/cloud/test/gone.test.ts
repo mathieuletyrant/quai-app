@@ -113,14 +113,14 @@ describe("gone: the words", () => {
     }))
     const [cleaned] = Schema.decodeUnknownSync(cleanedRead.schema)(fixture("cleanuparr/events-cleaned.json")).items
     expect(cleanedNote(cleaned!).text).toBe(
-      "Cleanuparr took Fool.Night.S01.1080p.WEB-DL-GRP out of qBittorrent after seeding (ratio 2.1, 14 days)"
+      "Cleanuparr took Fool.Night.S01.1080p.WEB-DL-GRP out of the download client after seeding (ratio 2.1, 14 days)"
     )
     expect(cleanedNote({ ...cleaned!, seedRatio: null, seedingTimeHours: 30 }).text).toBe(
-      "Cleanuparr took Fool.Night.S01.1080p.WEB-DL-GRP out of qBittorrent after seeding (30 hours)"
+      "Cleanuparr took Fool.Night.S01.1080p.WEB-DL-GRP out of the download client after seeding (30 hours)"
     )
     expect(cleanedGone(cleaned!, now)).toMatchObject({
       title: "Fool Night · Season 1",
-      detail: "Cleanuparr took it out of qBittorrent after seeding"
+      detail: "Cleanuparr took it out of the download client after seeding"
     })
   })
 
@@ -590,12 +590,12 @@ describe("gone: what Cleanuparr removed or cleaned", () => {
         yield* home.snapshot(cleanedWatchId, fixture("cleanuparr/events-cleaned.json"))
         expect(pushed(apple).slice(2)).toEqual([[
           "Fool Night · Season 1 is gone",
-          "Cleanuparr took it out of qBittorrent after seeding",
+          "Cleanuparr took it out of the download client after seeding",
           "gone.seedCleanup"
         ]])
         expect(apple.hits.every((hit) => hit.path.endsWith("note-mathieu"))).toBe(true)
         expect(yield* journalLines("cleanuparr.cleaned")).toEqual([
-          "Cleanuparr took Fool.Night.S01.1080p.WEB-DL-GRP out of qBittorrent after seeding (ratio 2.1, 14 days)"
+          "Cleanuparr took Fool.Night.S01.1080p.WEB-DL-GRP out of the download client after seeding (ratio 2.1, 14 days)"
         ])
       })
     ))

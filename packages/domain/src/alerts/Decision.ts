@@ -9,7 +9,7 @@ import { Schema } from "effect"
 
 /**
  * What the home's threshold is compared with, as a reading found it: since when a service fails,
- * how much of a media disk is free, at which level an *arr reports a problem, since when qBittorrent
+ * how much of a media disk is free, at which level an *arr reports a problem, since when the download client
  * isn't connectable. Absent: the condition
  * is an alert as soon as it is raised.
  */

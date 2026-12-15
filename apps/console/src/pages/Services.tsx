@@ -1,4 +1,5 @@
 import {
+  DownloadClientService,
   type HomeProtocol,
   journalSourceNames,
   type ServiceCheck,
@@ -43,9 +44,14 @@ const about: Record<Service, { readonly use: string; readonly key: string; reado
     example: "http://sonarr:8989"
   },
   qbittorrent: {
-    use: "Download progress on the Live Activities.",
+    use: "Download progress on the Live Activities, seed cleanups, Free up space.",
     key: "qBittorrent's Web UI login, or none if it lets Quai Home in without one.",
     example: "http://qbittorrent:8080"
+  },
+  transmission: {
+    use: "The same, for a home that downloads with Transmission instead of qBittorrent.",
+    key: "Transmission's remote access login, or none if it asks for none.",
+    example: "http://transmission:9091"
   },
   jellyfin: {
     use: "What's playing, and play/pause from the app.",
@@ -89,10 +95,13 @@ const subtitle = (list: ReadonlyArray<ServiceSetup> | null) =>
       list.filter((setup) => setup.source !== "none").length
     } of ${list.length} set · addresses and keys stay in Quai Home, never sent to Quai Cloud`
 
-const secretName = (service: Service) => service === "qbittorrent" ? "Password" : "API key"
+/** The download clients take a login, which they may do without, rather than a key. */
+const takesLogin = (service: Service) => DownloadClientService.literals.some((client) => client === service)
+
+const secretName = (service: Service) => takesLogin(service) ? "Password" : "API key"
 
 const secretPlaceholder = (setup: ServiceSetup) =>
-  setup.hasSecret ? "Leave empty to keep the saved one" : setup.service === "qbittorrent" ? "Optional" : "Paste it here"
+  setup.hasSecret ? "Leave empty to keep the saved one" : takesLogin(setup.service) ? "Optional" : "Paste it here"
 
 /** What each outcome reads as, in a pill. */
 const checkLabels: Record<ServiceCheck["outcome"], string> = {
@@ -210,14 +219,14 @@ function ServiceForm(
   const [username, setUsername] = useState(setup.username ?? "")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
-  const qbittorrent = setup.service === "qbittorrent"
+  const login = takesLogin(setup.service)
 
   const save = async (event: FormEvent) => {
     event.preventDefault()
     setSaving(true)
     setError(null)
     try {
-      const payload = { url, ...(secret === "" ? {} : { secret }), ...(qbittorrent ? { username } : {}) }
+      const payload = { url, ...(secret === "" ? {} : { secret }), ...(login ? { username } : {}) }
       const saved = await callHome((api) => api.services.save({ params: { service: setup.service }, payload }))
       onSaved(saved.check)
     } catch (failure) {
@@ -240,7 +249,7 @@ function ServiceForm(
             autoComplete="off"
           />
         </Field>
-        {qbittorrent && (
+        {login && (
           <Field label="User name">
             <Input
               value={username}

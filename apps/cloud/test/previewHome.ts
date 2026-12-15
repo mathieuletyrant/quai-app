@@ -4,7 +4,9 @@ import {
   prowlarrIndexerStatusWatchId,
   prowlarrIndexersWatchId
 } from "@quai/domain/integrations/arrHealth.ts"
-import { torrentsWatchId } from "@quai/domain/integrations/qbittorrent.ts"
+import { torrentsWatchId as watchIdOf } from "@quai/domain/integrations/downloadClients.ts"
+
+const torrentsWatchId = watchIdOf("qbittorrent")
 import { Effect } from "effect"
 import { type FakeHome, type FakeHomeOptions, recordedHome, type Recording } from "./fakeHome.ts"
 import { fixture } from "./fixtures.ts"

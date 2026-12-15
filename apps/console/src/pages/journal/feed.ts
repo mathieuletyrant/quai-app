@@ -95,6 +95,7 @@ export const sourceIcon: Record<JournalSource, IconName> = {
   sonarr: "tv",
   prowlarr: "search",
   qbittorrent: "download",
+  transmission: "download",
   jellyfin: "play",
   seerr: "person",
   reclaimerr: "trash",

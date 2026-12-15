@@ -5,14 +5,15 @@ import { TestClock } from "effect/testing"
 import { Calls } from "../src/Calls.ts"
 import { Watches, type WatchEvent } from "../src/Watches.ts"
 
-/** What the fake services answer, by path; `null` fails the call. */
+/** What the fake services answer, by path (and body, for a read by POST); `null` fails the call. */
 let answers: Record<string, string | null> = {}
 const polls: Array<string> = []
 const fakeCalls = Layer.succeed(Calls, {
   run: (call) =>
     Effect.sync(() => {
-      polls.push(call.path)
-      const body = answers[call.path]
+      const asked = call.body === undefined ? call.path : `${call.method} ${call.path} ${JSON.stringify(call.body)}`
+      polls.push(asked)
+      const body = answers[asked]
       return body === null || body === undefined
         ? { _tag: "Failed" as const, reason: "unreachable" }
         : { _tag: "Answered" as const, status: 200, body }
@@ -177,6 +178,37 @@ describe("watches", () => {
         yield* after(15)
         expect(sent.filter((event) => event._tag === "WatchFailed")).toHaveLength(2)
         expect(polls).toHaveLength(6)
+      })
+    ))
+
+  it.effect("a watch with a body is polled by POST (Transmission's RPC): one poll per question, on the same path", () =>
+    withWatcher((watcher, sent) =>
+      Effect.gen(function*() {
+        const rpc = (id: string, method: string): Watch => ({
+          id,
+          service: "transmission",
+          path: "/transmission/rpc",
+          body: { method },
+          everySeconds: 60
+        })
+        const stats = "POST /transmission/rpc {\"method\":\"session-stats\"}"
+        const port = "POST /transmission/rpc {\"method\":\"port-test\"}"
+        answers[stats] = "{\"result\":\"success\"}"
+        answers[port] = "{\"arguments\":{\"port-is-open\":true}}"
+        yield* watcher.set([
+          rpc("speeds", "session-stats"),
+          rpc("connection", "port-test"),
+          rpc("tile", "session-stats")
+        ])
+        yield* after(0)
+        expect([...polls].sort()).toEqual([port, stats].sort())
+        expect(sent).toHaveLength(3)
+        expect(sent).toContainEqual(snapshot("connection", answers[port]))
+        // The same id asking something else is another watch: its next answer goes out, even unchanged.
+        answers[port] = answers[stats]
+        yield* watcher.set([rpc("speeds", "port-test")])
+        yield* after(0)
+        expect(sent.at(-1)).toEqual(snapshot("speeds", answers[stats]))
       })
     ))
 })

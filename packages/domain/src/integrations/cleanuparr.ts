@@ -1,4 +1,4 @@
-import { type JournalNote, type RemovalReason } from "@quai/api"
+import { type DownloadClientService, type JournalNote, journalSourceNames, type RemovalReason } from "@quai/api"
 import { Effect, Option, Schema } from "effect"
 import type { Detected, RemovalTarget } from "../fixes/Detected.ts"
 import * as FixId from "../fixes/FixId.ts"
@@ -18,6 +18,7 @@ export const isDownloadId = (value: unknown) =>
   typeof value === "string" && (/^[0-9a-fA-F]{40}$/.test(value) || /^SABnzbd_nzo_[A-Za-z0-9_]{1,80}$/.test(value))
 import { shownTitle } from "../storage/SeedingOnly.ts"
 import { type Integration, readSnapshot, watchOf } from "./Integration.ts"
+import { pausedByHand } from "./transmission.ts"
 
 /**
  * Cleanuparr (github.com/Cleanuparr/Cleanuparr, 2.11): removes stalled, slow, failed-import and
@@ -324,7 +325,7 @@ export const excluding = (answered: string, downloadId: string): Option.Option<R
     return isStrings(ignored) ? Option.some({ ...settings, ignoredDownloads: [...ignored, downloadId] }) : Option.none()
   })
 
-// Upcoming: what Cleanuparr's download cleaner takes out of qBittorrent once it seeded enough.
+// Upcoming: what Cleanuparr's download cleaner takes out of the download client once it seeded enough.
 
 /** `SeedingRuleResponse` (Features/DownloadCleaner/Contracts/Responses): when a finished torrent goes. */
 const SeedingRule = Schema.Struct({
@@ -385,7 +386,7 @@ export const downloadCleanerJobRead: Read<{ readonly nextRunTime?: string | null
   schema: Schema.Struct({ nextRunTime: Schema.optional(Schema.NullOr(Schema.String)) })
 }
 
-/** A finished torrent as the download cleaner looks at it (qBittorrent's `/api/v2/torrents/info`). */
+/** A finished torrent as the download cleaner looks at it (`FinishedTorrent`, whatever the download client). */
 export interface SeedingTorrent {
   readonly hash: string
   readonly name: string
@@ -395,7 +396,7 @@ export interface SeedingTorrent {
   readonly ratio: number
   /** Seconds it has seeded. */
   readonly seeding_time: number
-  /** qBittorrent 5: from a private tracker. */
+  /** From a private tracker; qBittorrent says it since 5. */
   readonly private?: boolean | null | undefined
   readonly state: string
 }
@@ -453,20 +454,27 @@ export const seedingRuleOf = (rules: ReadonlyArray<SeedingRule>, torrent: Seedin
   return undefined
 }
 
-/** qBittorrent counts seeding time, and the ratio grows, only while the torrent seeds. */
+/** A client counts seeding time, and the ratio grows, only while the torrent seeds. */
 const isStopped = (torrent: SeedingTorrent) => /^(paused|stopped)/i.test(torrent.state)
 
-/** The qBittorrent client of the download cleaner's settings: the only download client Quai reads. */
-const qbittorrentClient = (settings: DownloadCleanerSettings) =>
+/** The home's download client in the download cleaner's settings, as Cleanuparr names its type: the one Quai reads. */
+const cleanedClient = (settings: DownloadCleanerSettings, client: DownloadClientService) =>
   settings.clients.find((candidate) =>
-    candidate.downloadClientEnabled && sameId(candidate.downloadClientTypeName, "qBittorrent")
+    candidate.downloadClientEnabled && sameId(candidate.downloadClientTypeName, journalSourceNames[client])
   )
 
-/** The download cleaner leaves alone what its ignored list names: a hash, a category or a tag. */
-const isIgnoredByDownloadCleaner = (ignored: ReadonlyArray<string>, torrent: SeedingTorrent) =>
+/**
+ * The download cleaner leaves alone what its ignored list names: a hash, a category or, in
+ * qBittorrent, a tag (it doesn't look at Transmission's labels).
+ */
+const isIgnoredByDownloadCleaner = (
+  ignored: ReadonlyArray<string>,
+  torrent: SeedingTorrent,
+  client: DownloadClientService
+) =>
   ignored.some((entry) =>
     sameId(entry, torrent.hash) || sameId(entry, torrent.category ?? "") ||
-    tagsOf(torrent).some((tag) => sameId(tag, entry))
+    (client === "qbittorrent" && tagsOf(torrent).some((tag) => sameId(tag, entry)))
   )
 
 /** The rule that takes the torrent, when Quai is sure one does: Delete, or Stop on one still seeding. */
@@ -503,9 +511,12 @@ const takesAtOnce = (rule: SeedingRule) => rule.maxSeedTime === 0 || (rule.maxRa
  * When Cleanuparr's download cleaner takes each finished torrent (`ShouldCleanDownload`): once its
  * ratio is reached (after the minimum seed time), or its maximum seed time, at the first run after
  * that. A torrent it leaves alone (ignored, no rule Quai can be sure of, Stop on a stopped one, a
- * stopped one not due yet) isn't listed. The date assumes the torrent keeps seeding.
+ * stopped one not due yet, in Transmission one paused by hand) isn't listed. The date assumes the
+ * torrent keeps seeding.
  */
 export const seedCleanups = <T extends SeedingTorrent>(input: {
+  /** The home's download client: Cleanuparr's rules are read for it. */
+  readonly client: DownloadClientService
   readonly settings: DownloadCleanerSettings
   readonly torrents: ReadonlyArray<T>
   /** Epoch milliseconds of the download cleaner's next run, when scheduled. */
@@ -513,13 +524,14 @@ export const seedCleanups = <T extends SeedingTorrent>(input: {
   readonly now: number
 }): ReadonlyArray<SeedCleanup<T>> => {
   if (!input.settings.enabled) return []
-  const client = qbittorrentClient(input.settings)
+  const client = cleanedClient(input.settings, input.client)
   if (client === undefined) return []
   const ignored = input.settings.ignoredDownloads ?? []
   const firstRun = (at: number) =>
     input.nextRunAt !== undefined && at <= input.nextRunAt ? input.nextRunAt : Math.max(at, input.now)
   return input.torrents.flatMap((torrent): ReadonlyArray<SeedCleanup<T>> => {
-    if (torrent.progress < 1 || isIgnoredByDownloadCleaner(ignored, torrent)) return []
+    if (torrent.progress < 1 || torrent.state === pausedByHand) return []
+    if (isIgnoredByDownloadCleaner(ignored, torrent, input.client)) return []
     const rule = cleaningRule(client.seedingRules, torrent)
     if (rule === undefined) return []
     const { byRatio, ratioReached, due } = limitsDue(rule, torrent, input.now)
@@ -538,8 +550,11 @@ export const seedCleanups = <T extends SeedingTorrent>(input: {
 }
 
 /** The category Cleanuparr gives torrents no hardlink holds, when it does: their files aren't in the library. */
-export const unlinkedCategory = (settings: DownloadCleanerSettings): string | undefined => {
-  const config = qbittorrentClient(settings)?.unlinkedConfig
+export const unlinkedCategory = (
+  settings: DownloadCleanerSettings,
+  client: DownloadClientService
+): string | undefined => {
+  const config = cleanedClient(settings, client)?.unlinkedConfig
   return config?.enabled === true ? config.targetCategory : undefined
 }
 
@@ -575,14 +590,14 @@ export const removalNote = (event: RemovalEvent): JournalNote => {
   }
 }
 
-/** "Cleanuparr took Dune.Part.Two.2024.1080p-FLUX out of qBittorrent after seeding (ratio 2.1, 14 days)". */
+/** "Cleanuparr took Dune.Part.Two.2024.1080p-FLUX out of the download client after seeding (ratio 2.1, 14 days)". */
 export const cleanedNote = (event: CleanedEvent): JournalNote => {
   const title = event.itemTitle ?? "a torrent"
   return {
     level: "info",
     source: "cleanuparr",
     kind: "cleanuparr.cleaned",
-    text: `Cleanuparr took ${title} out of qBittorrent after seeding${seededText(event)}`,
+    text: `Cleanuparr took ${title} out of the download client after seeding${seededText(event)}`,
     ...(event.itemTitle ? { title: event.itemTitle } : {})
   }
 }
@@ -615,14 +630,14 @@ export const removalGone = (event: RemovalEvent, at: number): GoneItem => {
   })
 }
 
-/** A seed cleanup, gone: "Fool Night · Season 1", "Cleanuparr took it out of qBittorrent after seeding". */
+/** A seed cleanup, gone: "Fool Night · Season 1", "Cleanuparr took it out of the download client after seeding". */
 export const cleanedGone = (event: CleanedEvent, at: number): GoneItem =>
   goneItem({
     kind: "seedCleanup",
     source: "cleanuparr",
     at,
     title: event.itemTitle ? shownTitle(event.itemTitle) : "A torrent",
-    detail: "Cleanuparr took it out of qBittorrent after seeding"
+    detail: "Cleanuparr took it out of the download client after seeding"
   })
 
 /** Cleanuparr's events are read this often. */

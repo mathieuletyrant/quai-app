@@ -1,21 +1,27 @@
 import { describe, expect, it } from "@effect/vitest"
 import { defaultAlertSettings } from "@quai/api"
 import type { Activity } from "@quai/domain/flows/Engine.ts"
-import type { WatchContext } from "@quai/domain/integrations/Integration.ts"
+import { speeds as speedsOf, type Transfer } from "@quai/domain/integrations/downloadClient.ts"
 import {
-  makeConnectionState,
-  qbittorrent,
-  qbittorrentConnection,
+  downloadClientConnection,
+  downloadProgress,
+  makeConnectionState as connectionStateOf,
   removedDetail,
   removedDownloads,
-  speeds,
-  Torrents,
-  torrentsWatchId
-} from "@quai/domain/integrations/qbittorrent.ts"
+  torrentsWatchId as watchIdOf
+} from "@quai/domain/integrations/downloadClients.ts"
+import type { WatchContext } from "@quai/domain/integrations/Integration.ts"
+import { qbittorrentClient, Torrents } from "@quai/domain/integrations/qbittorrent.ts"
 import { Effect, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { fixture } from "../fixtures.ts"
 import { download } from "../flows/helpers.ts"
+
+const qbittorrent = downloadProgress(qbittorrentClient)
+const qbittorrentConnection = downloadClientConnection(qbittorrentClient)
+
+const torrentsWatchId = watchIdOf("qbittorrent")
+const speeds = (transfer: Transfer) => speedsOf(qbittorrentClient, transfer)
 
 const activity = (stepIndex: number, downloadId: string | null): Activity => ({
   key: `download|${downloadId}`,
@@ -153,7 +159,7 @@ describe("qBittorrent's connection (Not connectable)", () => {
     }))
 
   it("connectable on the first answer (one left from before a restart ends); not connectable since the first answer that isn't", () => {
-    const state = makeConnectionState()
+    const state = connectionStateOf(qbittorrentClient)
     expect(said(state.observe("connected", 0))).toEqual(["up"])
     expect(said(state.observe("firewalled", 1000))).toEqual([`1000:${firewalledDetail}`])
     // The streak keeps its start; what it says follows qBittorrent.
@@ -172,7 +178,7 @@ describe("qBittorrent's connection (Not connectable)", () => {
   })
 
   it("qBittorrent no longer answering ends the streak silently: marked, then over at the next tick", () => {
-    const state = makeConnectionState()
+    const state = connectionStateOf(qbittorrentClient)
     expect(state.notAnswering()).toEqual([])
     state.observe("firewalled", 1000)
     const [silenced] = state.notAnswering()

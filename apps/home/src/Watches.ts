@@ -1,4 +1,5 @@
 import { type HomeEvent, maxWatchSeconds, minWatchSeconds, type Watch } from "@quai/domain/home/HomeLink.ts"
+import { readCall, readTarget } from "@quai/domain/home/HomeReads.ts"
 import { Context, Effect, FiberSet, Layer, type Scope } from "effect"
 import { Calls } from "./Calls.ts"
 
@@ -34,7 +35,7 @@ export class Watches extends Context.Service<Watches, {
             const fibers = yield* FiberSet.make()
             /** The last snapshot sent per watch id, with what it watched. */
             const sent = new Map<string, { readonly target: string; readonly status: number; readonly body: string }>()
-            const targetOf = (watch: Watch) => `${watch.service} ${watch.path}`
+            const targetOf = (watch: Watch) => `${watch.service} ${readTarget(watch)}`
 
             /**
              * A failed poll: each watch hears it once per failure streak, and the next success sends
@@ -60,10 +61,11 @@ export class Watches extends Context.Service<Watches, {
             /** One GET, polled for every watch of it at that pace. */
             const poll = (same: ReadonlyArray<Watch>) =>
               Effect.gen(function*() {
-                const { everySeconds, path, service } = same[0]!
+                const { everySeconds } = same[0]!
+                const call = readCall(same[0]!)
                 let failing = false
                 while (true) {
-                  const result = yield* calls.run({ service, method: "GET", path })
+                  const result = yield* calls.run(call)
                   if (result._tag === "Failed") yield* failedFor(same, result.reason, failing)
                   else yield* answeredFor(same, result.status, result.body)
                   failing = result._tag === "Failed"

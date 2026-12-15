@@ -1,0 +1,133 @@
+import type { DownloadClientService } from "@quai/api"
+import { Schema } from "effect"
+import type { FlowEvent } from "../flows/Events.ts"
+import type { CallRequest } from "../home/HomeLink.ts"
+import type { Read } from "../home/HomeReads.ts"
+
+/** A torrent's progress, as the Download flow shows it. */
+export const TorrentProgress = Schema.Struct({
+  hash: Schema.String,
+  /** 0 to 1. */
+  progress: Schema.Number,
+  /** Bytes per second. */
+  dlspeed: Schema.Number,
+  /** Seconds left; `unknownEta` or more, or negative, when the client can't tell. */
+  eta: Schema.Number
+})
+export type TorrentProgress = typeof TorrentProgress.Type
+
+/** An ETA the client can't tell: qBittorrent's own "unknown" (100 days), which every client's is read as. */
+export const unknownEta = 8_640_000
+
+/**
+ * A finished torrent, as Upcoming and Free up space read it: what Cleanuparr's download cleaner
+ * looks at, and its size. Named as qBittorrent names them; another client's are read into them.
+ */
+export const FinishedTorrent = Schema.Struct({
+  hash: Schema.String,
+  name: Schema.String,
+  /** Transmission has none: the last folder of where it downloads to, as Radarr, Sonarr and Cleanuparr take it. */
+  category: Schema.optional(Schema.String),
+  /** Separated by commas (Transmission's labels). */
+  tags: Schema.optional(Schema.String),
+  progress: Schema.Number,
+  ratio: Schema.Number,
+  /** Its seed time (GLOSSARY): seconds, its pauses left out. */
+  seeding_time: Schema.Number,
+  /** From a private tracker; qBittorrent says it since 5. */
+  private: Schema.optional(Schema.NullOr(Schema.Boolean)),
+  /** As the client says it; `paused…` or `stopped…` when it doesn't seed. */
+  state: Schema.String,
+  /** Bytes of the files it holds (those selected). */
+  size: Schema.Number,
+  /** The folder its files are under, as the client sees the disk: each file's name is relative to it. */
+  save_path: Schema.optional(Schema.String),
+  /** Epoch seconds it was added. */
+  added_on: Schema.optional(Schema.Number),
+  /** Epoch seconds it finished downloading; 0 or less while it hasn't. */
+  completion_on: Schema.optional(Schema.Number),
+  /** The first tracker that works for it (its announce URL); empty when none does. */
+  tracker: Schema.optional(Schema.String)
+})
+export type FinishedTorrent = typeof FinishedTorrent.Type
+
+export const TorrentFile = Schema.Struct({
+  /** Its path under the torrent's folder. */
+  name: Schema.String,
+  /** Bytes. */
+  size: Schema.Number
+})
+export type TorrentFile = typeof TorrentFile.Type
+
+/** The client's speeds now, for the Home's Services tile. */
+export const Transfer = Schema.Struct({
+  /** Bytes per second. */
+  dl_info_speed: Schema.Number,
+  up_info_speed: Schema.Number,
+  /** With the speeds when the client says it in the same answer (qBittorrent): `connected`, or why not. */
+  connection_status: Schema.optional(Schema.String)
+})
+export type Transfer = typeof Transfer.Type
+
+/**
+ * Whether the other peers reach the client (GLOSSARY: not connectable): `connected`, the client's
+ * own word for why not, or nothing when its answer doesn't say.
+ */
+export const Connection = Schema.Struct({ status: Schema.optional(Schema.String) })
+export type Connection = typeof Connection.Type
+
+/** A way a client isn't connectable, in the app's words. */
+export interface NotConnectableWords {
+  /** Before the speeds on the Services tile: "Firewalled". */
+  readonly word: string
+  /** The alert's text. */
+  readonly detail: string
+}
+
+/**
+ * A download client (GLOSSARY): everything Quai reads of one and asks of it, each in the client's
+ * own API, answered in the same words. Adding a client is writing this for it and listing it in
+ * `downloadClients.ts`; the flows, the alerts, Upcoming and Free up space follow.
+ */
+export interface DownloadClient {
+  readonly service: DownloadClientService
+  /** The progress of the torrents of these hashes (lowercase); one the client no longer has is left out. */
+  readonly progressRead: (hashes: ReadonlyArray<string>) => Read<ReadonlyArray<TorrentProgress>>
+  /** Every finished torrent. */
+  readonly finishedRead: Read<ReadonlyArray<FinishedTorrent>>
+  /** A torrent's files: what tells a cross-seed holding part of another's files. */
+  readonly filesRead: (hash: string) => Read<ReadonlyArray<TorrentFile>>
+  readonly transferRead: Read<Transfer>
+  /** Whether peers reach it, and how often to ask: a client that tests its port from outside is asked less. */
+  readonly connectionRead: Read<Connection>
+  readonly connectionEverySeconds: number
+  /** The statuses that aren't `connected`, in words; another one is said as the client says it. */
+  readonly notConnectable: Readonly<Record<string, NotConnectableWords>>
+  /** Takes the torrents out, their files with them. */
+  readonly removeCall: (hashes: ReadonlyArray<string>) => CallRequest
+  /** Why the client refused a call it answered 2xx, in its words (Transmission answers 200 to everything). */
+  readonly refusal: (body: string) => string | undefined
+}
+
+/** "12.4 MB/s", "850 KB/s": decimal units, as qBittorrent's own web UI rounds them. */
+export const speed = (bytesPerSecond: number) => {
+  if (bytesPerSecond >= 1e6) return `${(bytesPerSecond / 1e6).toFixed(1)} MB/s`
+  return `${Math.round(bytesPerSecond / 1e3)} KB/s`
+}
+
+/** "↓ 12.4 MB/s · ↑ 1.1 MB/s"; "Firewalled · ↓ 12.4 MB/s · ↑ 3 KB/s" while peers can't reach it. */
+export const speeds = (client: Pick<DownloadClient, "notConnectable">, transfer: Transfer) => {
+  const status = client.notConnectable[transfer.connection_status ?? "connected"]?.word
+  const figures = `↓ ${speed(transfer.dl_info_speed)} · ↑ ${speed(transfer.up_info_speed)}`
+  return status === undefined ? figures : `${status} · ${figures}`
+}
+
+export const progressEvent = (torrent: TorrentProgress): FlowEvent => ({
+  type: "download.progress",
+  downloadId: torrent.hash.toLowerCase(),
+  values: {
+    progress: torrent.progress,
+    bytesPerSecond: torrent.dlspeed,
+    ...(torrent.eta >= unknownEta || torrent.eta < 0 ? {} : { remainingSeconds: torrent.eta })
+  }
+})

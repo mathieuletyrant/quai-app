@@ -1,6 +1,6 @@
 import { seasonOfRelease } from "../integrations/arr.ts"
 import type { SeedCleanup } from "../integrations/cleanuparr.ts"
-import type { FinishedTorrent } from "../integrations/qbittorrent.ts"
+import type { FinishedTorrent } from "../integrations/downloadClient.ts"
 import type { RadarrGrabs, RadarrMovie } from "../integrations/radarr.ts"
 import { candidateTitleKey, type PlannedCandidate } from "../integrations/reclaimerr.ts"
 import type { SonarrGrabs, SonarrSeries } from "../integrations/sonarr.ts"
@@ -116,7 +116,7 @@ export const torrentInputs = (
   })
 }
 
-/** Space back's input. Torrents Quai can't place (a reached *arr's grabs didn't answer, qBittorrent didn't) make nothing sure. */
+/** Space back's input. Torrents Quai can't place (a reached *arr's grabs didn't answer, the download client didn't) make nothing sure. */
 export const spaceInputs = (reads: SpaceReads): SpaceBackInput => {
   const placeable = Object.values(reads.grabs).every((list) => list !== undefined)
   const sources = { movies: reads.movies ?? undefined, series: reads.series ?? undefined }
