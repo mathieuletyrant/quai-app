@@ -191,6 +191,34 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home-upcoming")
     }
 
+    /// Upcoming as a calendar: this week, its strip and its days.
+    @Test func upcomingCalendar() async throws {
+        // The iPhone's choice, put back as it was: the other screens show the list.
+        UserDefaults.standard.set(UpcomingShownAs.calendar.rawValue, forKey: UpcomingShownAs.storageKey)
+        defer { UserDefaults.standard.removeObject(forKey: UpcomingShownAs.storageKey) }
+        let connection = try await Self.pairedConnection()
+        let window = try Self.show(
+            NavigationStack { UpcomingView() }.tint(.quaiAccent).preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.until("what's coming and going") { connection.upcoming != nil }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-upcoming-calendar")
+    }
+
+    /// The Home with its Upcoming tile as a calendar: this week's strip over the soonest rows.
+    @Test func homeUpcomingTileAsACalendar() async throws {
+        UserDefaults.standard.set(UpcomingShownAs.calendar.rawValue, forKey: UpcomingShownAs.tileStorageKey)
+        defer { UserDefaults.standard.removeObject(forKey: UpcomingShownAs.tileStorageKey) }
+        let connection = try await Self.pairedConnection()
+        let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
+        try await Self.until("the Home's tiles and counts", timeout: .seconds(60)) {
+            connection.fixes != nil && connection.requests != nil && connection.upcoming != nil && connection.alerts != nil
+        }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-upcoming-calendar-tile")
+    }
+
     /// Storage from the Home's disk tile: the preview's month of readings and its marks.
     @Test func storage() async throws {
         let connection = try await Self.pairedConnection()
