@@ -46,6 +46,9 @@ Sonarr and Cleanuparr take it, and its labels are its tags. Deluge's category is
 Label plugin's), rTorrent's its label too (`custom1`); neither has tags. Deluge is read through its
 Web UI, which has a password and no user name; rTorrent through the web server in front of its
 XML-RPC (`/RPC2`), whose login it takes.
+An app from before Transmission reads the services' names strictly: Quai sends the later download
+clients' only to an app that says it reads them (`AppReads`, the `x-quai-reads` header), and leaves
+the rows that name them out for the others.
 _Avoid_: torrent client, downloader, qBittorrent (for whichever the home has)
 
 **Service settings** (`ServiceSettings`). Each service's address and key, as Quai Home uses them:

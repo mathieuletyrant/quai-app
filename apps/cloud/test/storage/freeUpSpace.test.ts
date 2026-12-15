@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi, type SeedingOnly } from "@quai/api"
+import { appReads, appReadsHeader, DeviceAuth, QuaiApi, type SeedingOnly } from "@quai/api"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
 import { FreeUpSpace } from "@quai/domain/storage/FreeUpSpace.ts"
@@ -85,7 +85,7 @@ const routes: Readonly<Record<string, Recording>> = {
 const services = ["radarr", "sonarr", "qbittorrent"] as const
 
 /** A paired iPhone's Storage routes, on a home answering `answer`. */
-const phoneOn = (options: FakeHomeOptions) =>
+const phoneOn = (options: FakeHomeOptions, app: "current" | "before" = "current") =>
   Effect.gen(function*() {
     yield* TestClock.setTime(now)
     const home = yield* makeFakeHome({ services: [...services], disk, ...options })
@@ -98,7 +98,16 @@ const phoneOn = (options: FakeHomeOptions) =>
     })
     const client = yield* HttpApiTest.groups(QuaiApi, ["storage"]).pipe(
       Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
-        next(HttpClientRequest.bearerToken(request, token))))
+        next(
+          // The app says what it reads; one from before the later download clients says nothing.
+          app === "before"
+            ? HttpClientRequest.bearerToken(request, token)
+            : HttpClientRequest.setHeader(
+              HttpClientRequest.bearerToken(request, token),
+              appReadsHeader,
+              appReads.downloadClients
+            )
+        )))
     )
     return { home, api: client.storage }
   })
@@ -697,6 +706,24 @@ describe("Free up space on Transmission", () => {
       const { api } = yield* transmissionPhone(recordedHome({ "radarr GET /api/v3/queue": { json: { records: [] } } }))
       const list = yield* api.seedingOnly({ query: { read: "now" } })
       expect([list.items, list.unavailable]).toEqual([[], ["transmission"]])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an app from before Transmission can't read it: its titles are listed all the same", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ services: ["radarr", "transmission"], disk: alone, answer: rpc() }, "before")
+      yield* TestClock.setTime(later)
+      expect((yield* api.seedingOnly({ query: { read: "now" } })).items).toHaveLength(1)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("and Transmission not answering isn't named to it: a name it can't read would fail its whole list", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({
+        services: ["radarr", "transmission"],
+        disk: alone,
+        answer: recordedHome({ "radarr GET /api/v3/queue": { json: { records: [] } } })
+      }, "before")
+      const list = yield* api.seedingOnly({ query: { read: "now", unavailable: "since" } })
+      expect([list.items, list.unavailable, list.unavailableSince]).toEqual([[], [], []])
     }).pipe(Effect.provide(TestApp)))
 })
 
