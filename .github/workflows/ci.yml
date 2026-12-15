@@ -205,6 +205,13 @@ jobs:
       XCODE_FLAGS: >-
         -project Quai.xcodeproj -scheme Quai -configuration Debug -derivedDataPath build
         -scmProvider system -enableCodeCoverage NO
+      # The compilation cache, restored below. No prefix mappings (SWIFT_ENABLE_PREFIX_MAPPING…), which
+      # would keep the checkout's path out of its keys: on Xcode 26.6 "Extract App Intents Metadata"
+      # looks for the mapped paths and fails, and the runner's path is the same each run anyway.
+      COMPILATION_CACHE: >-
+        COMPILATION_CACHE_ENABLE_CACHING=YES
+        COMPILATION_CACHE_CAS_PATH=$HOME/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
+        INDEX_ENABLE_DATA_STORE=NO
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -233,13 +240,25 @@ jobs:
       # finds its own.
       - name: Xcode version
         id: xcode
-        run: echo "version=$(xcodebuild -version | paste -sd- - | tr -c 'A-Za-z0-9.\n-' '_')" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=$(xcodebuild -version | paste -sd- - | tr -c 'A-Za-z0-9.\n-' '_')" >> "$GITHUB_OUTPUT"
+          echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         with:
           path: apps/ios/build
           key: ios-derived-data-${{ steps.xcode.outputs.version }}-${{ hashFiles('apps/ios/project.yml') }}
           restore-keys: |
             ios-derived-data-${{ steps.xcode.outputs.version }}-
+      # The app's own targets, which the DerivedData above never spares: Xcode's compilation cache
+      # keys each compile on what it reads, not on a file's date, so a file nobody touched comes back
+      # from the cache with the warnings it had, and a changed one compiles. Kept per commit (the
+      # nearest one restored), and started empty each month: nothing else trims it.
+      - uses: actions/cache@v4
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
+          key: ios-compilation-cache-${{ steps.xcode.outputs.version }}-${{ steps.xcode.outputs.month }}-${{ github.sha }}
+          restore-keys: |
+            ios-compilation-cache-${{ steps.xcode.outputs.version }}-${{ steps.xcode.outputs.month }}-
       # Runner images don't always ship the same simulators (some had none): use any available
       # iPhone, else create one, downloading the iOS runtime if it's missing.
       - name: Pick a simulator
@@ -268,7 +287,8 @@ jobs:
           # A compiler warning in the app's targets fails the build here, not in Xcode (project.yml).
           eval xcodebuild build-for-testing $XCODE_FLAGS \
             -destination "'generic/platform=iOS Simulator'" ARCHS=arm64 \
-            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO QUAI_WARNINGS_AS_ERRORS=YES > build.log 2>&1 &
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO QUAI_WARNINGS_AS_ERRORS=YES \
+            $COMPILATION_CACHE > build.log 2>&1 &
           build=$!
           until grep -qE '^(SwiftCompile|CompileSwift|SwiftDriver) ' build.log || ! kill -0 "$build" 2> /dev/null; do sleep 1; done
           echo "Booting the simulator at $(date -u +%T)"
