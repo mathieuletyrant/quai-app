@@ -37,16 +37,16 @@ export const catalog: ReadonlyArray<{
   {
     type: "download.progress",
     subject: "media",
-    label: "Download progress (qBittorrent)",
+    label: "Download progress (qBittorrent, Transmission)",
     data: true,
-    services: ["qbittorrent"]
+    services: ["qbittorrent", "transmission"]
   },
   {
     type: "download.removed",
     subject: "media",
-    label: "Download gone before its import (qBittorrent)",
+    label: "Download gone before its import (qBittorrent, Transmission)",
     data: true,
-    services: ["qbittorrent"]
+    services: ["qbittorrent", "transmission"]
   },
   {
     type: "playback.started",

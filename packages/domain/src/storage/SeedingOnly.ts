@@ -3,11 +3,11 @@
  * seed, and their room comes back once they go. Told by the disk, not by names nor sizes: Radarr
  * and Sonarr import a download as a hardlink, one more link to the very file the torrent seeds. A
  * file whose every link is a torrent's (the one grabbed, and its cross-seeds) is no title's. Pure:
- * the caller reads qBittorrent, the queues and the disk; this decides. Unsure, nothing is listed.
+ * the caller reads the download client, the queues and the disk; this decides. Unsure, nothing is listed.
  */
 import type { SeedingOnlyTitle } from "@quai/api"
 import type { DiskFile } from "../home/HomeLink.ts"
-import type { FinishedTorrent } from "../integrations/qbittorrent.ts"
+import type { FinishedTorrent } from "../integrations/downloadClient.ts"
 
 /** A torrent's file on the disk; undefined when Quai Home can't see it. */
 export type SeededFile = DiskFile | undefined
@@ -79,7 +79,7 @@ const crossSeeded = (seen: ReadonlyArray<Seen>): ReadonlyArray<ReadonlyArray<See
     groups.add(group)
     for (const { files } of group) for (const file of files) groupOf.set(file.id, group)
   }
-  // In the order qBittorrent lists them, whatever order they joined in.
+  // In the order the client lists them, whatever order they joined in.
   const order = new Map(seen.map((member, index) => [member, index]))
   return [...groups].map((group) => group.sort((left, right) => order.get(left)! - order.get(right)!))
 }
@@ -137,7 +137,7 @@ export const trackerHost = (announce: string | undefined): string | undefined =>
   }
 }
 
-/** The set's id: its smallest hash, lowercase, whatever order qBittorrent lists them in. */
+/** The set's id: its smallest hash, lowercase, whatever order the client lists them in. */
 const idOf = (torrents: Torrents) => torrents.map(hashOf).sort()[0]!
 
 /** A seeding-only title as the app lists it: named after the release that says what it is. */

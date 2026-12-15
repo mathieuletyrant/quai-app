@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi, type SeedingOnly } from "@quai/api"
+import { appReads, appReadsHeader, DeviceAuth, QuaiApi, type SeedingOnly } from "@quai/api"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
 import { FreeUpSpace } from "@quai/domain/storage/FreeUpSpace.ts"
@@ -13,7 +13,9 @@ import {
   type FakeHomeOptions,
   makeFakeHome,
   recordedHome,
-  type Recording
+  type Recording,
+  transmissionRoute,
+  transmissionRpc
 } from "../fakeHome.ts"
 import { fixture } from "../fixtures.ts"
 import { TestApp } from "../testApp.ts"
@@ -83,7 +85,7 @@ const routes: Readonly<Record<string, Recording>> = {
 const services = ["radarr", "sonarr", "qbittorrent"] as const
 
 /** A paired iPhone's Storage routes, on a home answering `answer`. */
-const phoneOn = (options: FakeHomeOptions) =>
+const phoneOn = (options: FakeHomeOptions, app: "current" | "before" = "current") =>
   Effect.gen(function*() {
     yield* TestClock.setTime(now)
     const home = yield* makeFakeHome({ services: [...services], disk, ...options })
@@ -96,7 +98,16 @@ const phoneOn = (options: FakeHomeOptions) =>
     })
     const client = yield* HttpApiTest.groups(QuaiApi, ["storage"]).pipe(
       Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
-        next(HttpClientRequest.bearerToken(request, token))))
+        next(
+          // The app says what it reads; one from before the later download clients says nothing.
+          app === "before"
+            ? HttpClientRequest.bearerToken(request, token)
+            : HttpClientRequest.setHeader(
+              HttpClientRequest.bearerToken(request, token),
+              appReadsHeader,
+              appReads.downloadClients
+            )
+        )))
     )
     return { home, api: client.storage }
   })
@@ -585,11 +596,11 @@ describe("POST /api/storage/seeding-only/remove", () => {
       expect(yield* (yield* DiskReadings).marks).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("qBittorrent not reached: refused for that, not a 404, and nothing goes", () =>
+  it.effect("no download client reached: refused for that, not a 404, and nothing goes", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ services: ["radarr", "sonarr"], answer: recordedHome(routes) })
       const error = yield* Effect.flip(api.removeSeedingOnly({ payload: { ids: [aboutTime] } }))
-      expect(error).toMatchObject({ _tag: "FreeUpSpaceFailed", message: "qbittorrent isn't reached" })
+      expect(error).toMatchObject({ _tag: "FreeUpSpaceFailed", message: "no download client is reached" })
       expect(home.calls).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
@@ -612,5 +623,103 @@ describe("POST /api/storage/seeding-only/remove", () => {
       const error = yield* Effect.flip(api.removeSeedingOnly({ payload: { ids: [] } }))
       expect(error._tag).not.toBe("FreeUpSpaceFailed")
       expect(deletes(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("Free up space on Transmission", () => {
+  const dune = "8bb0fb90441a2c49557697a3f0b5ebf949cd540e"
+  const folder = "/downloads/radarr/Dune.Part.Two.2024.1080p.WEB-DL-FLUX"
+  /** Recorded two days before: Dune finished, and nothing in Radarr holds its files any more. */
+  const later = 1_797_318_445_000 + 2 * 24 * 3600_000
+  const alone: FakeHomeOptions["disk"] = {
+    [`${folder}/Dune.nfo`]: { id: "nfo", links: 1 },
+    [`${folder}/Dune.Part.Two.2024.1080p.WEB-DL-FLUX.mkv`]: { id: "mkv", links: 1 }
+  }
+  const rpc = (remove: Recording = { json: { arguments: {}, result: "success" } }) =>
+    recordedHome({
+      [transmissionRoute]: transmissionRpc({
+        "torrent-get": (call) => ({
+          json: fixture(
+            (call.body as { arguments: { fields: ReadonlyArray<string> } }).arguments.fields.includes("files")
+              ? "transmission/torrent-get-files.json"
+              : "transmission/torrent-get.json"
+          )
+        }),
+        "torrent-remove": remove
+      }),
+      "radarr GET /api/v3/queue": { json: { records: [] } },
+      "radarr GET /api/v3/movie/lookup": "radarr/movie-lookup.json"
+    })
+  const transmissionPhone = (answer: NonNullable<FakeHomeOptions["answer"]>) =>
+    Effect.gen(function*() {
+      const phone = yield* phoneOn({ services: ["radarr", "transmission"], disk: alone, answer })
+      yield* TestClock.setTime(later)
+      return phone
+    })
+  const removals = (home: { readonly calls: ReadonlyArray<Call> }) =>
+    home.calls.filter((call) => (call.body as { method?: string } | undefined)?.method === "torrent-remove")
+
+  it.effect("lists what only seeds, its files found where Transmission downloads them", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* transmissionPhone(rpc())
+      const list = yield* api.seedingOnly({ query: { read: "now" } })
+      expect(list.items.map((item) => [item.id, item.title, item.sizeBytes])).toEqual([
+        [dune, "Dune Part Two (2024)", 3_000_007]
+      ])
+      expect(list.items[0]?.torrents).toMatchObject([{
+        hash: dune,
+        category: "radarr",
+        tracker: "tracker.aurora.example"
+      }])
+      expect(list.unavailable).toEqual([])
+      expect(home.received.flatMap((use) => use._tag === "FilesRead" ? use.paths : [])).toContain(`${folder}/Dune.nfo`)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Remove takes them out of Transmission with their files, journaled and marked as its own", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* transmissionPhone(rpc())
+      expect(yield* api.removeSeedingOnly({ payload: { ids: [dune] } })).toEqual({ torrents: 1, sizeBytes: 3_000_007 })
+      expect(removals(home)).toMatchObject([{
+        service: "transmission",
+        method: "POST",
+        path: "/transmission/rpc",
+        body: { method: "torrent-remove", arguments: { ids: [dune], "delete-local-data": true } }
+      }])
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.at(-1)).toMatchObject({ source: "transmission", kind: "storage.freeUpSpace" })
+      expect((yield* (yield* DiskReadings).marks).map((mark) => mark.service)).toEqual(["transmission"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Transmission answering 200 to a removal it refused: a FreeUpSpaceFailed in its words, and no mark", () =>
+    Effect.gen(function*() {
+      const { api } = yield* transmissionPhone(rpc({ json: { arguments: {}, result: "torrent not found" } }))
+      const error = yield* Effect.flip(api.removeSeedingOnly({ payload: { ids: [dune] } }))
+      expect(error).toMatchObject({ _tag: "FreeUpSpaceFailed", message: "Transmission: torrent not found" })
+      expect(yield* (yield* DiskReadings).marks).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Transmission not answering its torrents: nothing listed, and it is said unavailable", () =>
+    Effect.gen(function*() {
+      const { api } = yield* transmissionPhone(recordedHome({ "radarr GET /api/v3/queue": { json: { records: [] } } }))
+      const list = yield* api.seedingOnly({ query: { read: "now" } })
+      expect([list.items, list.unavailable]).toEqual([[], ["transmission"]])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an app from before Transmission can't read it: its titles are listed all the same", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ services: ["radarr", "transmission"], disk: alone, answer: rpc() }, "before")
+      yield* TestClock.setTime(later)
+      expect((yield* api.seedingOnly({ query: { read: "now" } })).items).toHaveLength(1)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("and Transmission not answering isn't named to it: a name it can't read would fail its whole list", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({
+        services: ["radarr", "transmission"],
+        disk: alone,
+        answer: recordedHome({ "radarr GET /api/v3/queue": { json: { records: [] } } })
+      }, "before")
+      const list = yield* api.seedingOnly({ query: { read: "now", unavailable: "since" } })
+      expect([list.items, list.unavailable, list.unavailableSince]).toEqual([[], [], []])
     }).pipe(Effect.provide(TestApp)))
 })

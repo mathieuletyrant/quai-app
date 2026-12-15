@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { epochSeconds, seasonOfRelease } from "@quai/domain/integrations/arr.ts"
 import type { SeedCleanup } from "@quai/domain/integrations/cleanuparr.ts"
-import type { FinishedTorrent } from "@quai/domain/integrations/qbittorrent.ts"
+import type { FinishedTorrent } from "@quai/domain/integrations/downloadClient.ts"
 import { RadarrMovies } from "@quai/domain/integrations/radarr.ts"
 import {
   type Candidate,

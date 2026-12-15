@@ -106,6 +106,8 @@ struct NotificationRowsTests {
         #expect(alerts.map(\.services) == [[], ["radarr"], ["radarr", "prowlarr"]])
         // qBittorrent reached: Not connectable is on offer.
         #expect(NotificationRows.alerts(home: ["qbittorrent"]).map(\.kind) == [.serviceDown, .notConnectable])
+        // Transmission is a download client too.
+        #expect(NotificationRows.alerts(home: ["transmission"]).map(\.services) == [[], ["transmission"]])
         #expect(NotificationRows.gone(home: home).map(\.kind) == [.stuckRemoval, .seedCleanup])
         // Prowlarr reached: the ratio fixes are on offer.
         #expect(NotificationRows.fixes(home: home).map(\.kind) == [.importBlocked, .stuckRemoval, .noSource, .notMonitored, .lowRatio, .ratioBack])

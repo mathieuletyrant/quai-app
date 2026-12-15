@@ -7,6 +7,7 @@ import {
   type SeedingTorrent,
   unlinkedCategory
 } from "@quai/domain/integrations/cleanuparr.ts"
+import { pausedByHand } from "@quai/domain/integrations/transmission.ts"
 import { Schema } from "effect"
 import { fixture } from "../fixtures.ts"
 
@@ -36,7 +37,14 @@ const torrent = (overrides: Partial<SeedingTorrent> = {}): SeedingTorrent => ({
 const run = (
   torrents: ReadonlyArray<SeedingTorrent>,
   overrides: { nextRunAt?: number; settings?: typeof DownloadCleanerSettings.Type } = {}
-) => seedCleanups({ settings: overrides.settings ?? settings(), torrents, nextRunAt: overrides.nextRunAt, now })
+) =>
+  seedCleanups({
+    client: "qbittorrent",
+    settings: overrides.settings ?? settings(),
+    torrents,
+    nextRunAt: overrides.nextRunAt,
+    now
+  })
 
 describe("the download cleaner's rule for a torrent", () => {
   it("is the first by priority that covers it", () => {
@@ -121,6 +129,47 @@ describe("seed cleanups", () => {
   })
 
   it("know the category of torrents no hardlink holds", () => {
-    expect(unlinkedCategory(settings())).toBe("cleanuparr-unlinked")
+    expect(unlinkedCategory(settings(), "qbittorrent")).toBe("cleanuparr-unlinked")
+  })
+
+  describe("with Transmission", () => {
+    /** The fixture's client, as Cleanuparr names a Transmission one. */
+    const transmission = () => {
+      const base = settings()
+      return {
+        ...base,
+        ignoredDownloads: ["keep"],
+        clients: base.clients.map((client) => ({ ...client, downloadClientTypeName: "Transmission" }))
+      }
+    }
+    const cleaned = (torrents: ReadonlyArray<SeedingTorrent>, client: "qbittorrent" | "transmission") =>
+      seedCleanups({ client, settings: transmission(), torrents, nextRunAt: undefined, now })
+
+    it("the rules read are those of the home's download client, as Cleanuparr names its type", () => {
+      expect(cleaned([torrent()], "transmission")).toHaveLength(1)
+      // Cleanuparr cleans Transmission, the home downloads with qBittorrent: nothing Quai can plan.
+      expect(cleaned([torrent()], "qbittorrent")).toEqual([])
+      expect(run([torrent()], { settings: settings() })).toHaveLength(1)
+      expect(
+        seedCleanups({ client: "transmission", settings: settings(), torrents: [torrent()], nextRunAt: undefined, now })
+      )
+        .toEqual([])
+    })
+
+    it("its ignored list doesn't look at Transmission's labels, as it does at qBittorrent's tags", () => {
+      expect(cleaned([torrent({ tags: "keep" })], "transmission")).toHaveLength(1)
+      expect(cleaned([torrent({ category: "keep" })], "transmission")).toEqual([])
+    })
+
+    it("a torrent paused by hand is left alone, even past its limits", () => {
+      expect(cleaned([torrent({ state: pausedByHand, seeding_time: 2160 * 3600 })], "transmission")).toEqual([])
+      expect(cleaned([torrent({ state: "stoppedFinished", seeding_time: 2160 * 3600 })], "transmission")[0]?.at)
+        .toBe(now)
+    })
+
+    it("the category of torrents no hardlink holds is its client's", () => {
+      expect(unlinkedCategory(transmission(), "transmission")).toBe("cleanuparr-unlinked")
+      expect(unlinkedCategory(transmission(), "qbittorrent")).toBeUndefined()
+    })
   })
 })

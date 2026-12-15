@@ -10,8 +10,10 @@ import {
 } from "@quai/api"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
+import { torrentsWatchId as watchIdOf } from "@quai/domain/integrations/downloadClients.ts"
 import { Integrations } from "@quai/domain/integrations/Integration.ts"
-import { torrentsWatchId } from "@quai/domain/integrations/qbittorrent.ts"
+
+const torrentsWatchId = watchIdOf("qbittorrent")
 import { decodeRadarrWebhook, radarrEvents } from "@quai/domain/integrations/radarr.ts"
 import { decodeSonarrWebhook, sonarrEvents } from "@quai/domain/integrations/sonarr.ts"
 import { eventNote } from "@quai/domain/journal/describe.ts"

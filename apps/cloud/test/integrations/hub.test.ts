@@ -3,9 +3,12 @@ import { Activities } from "@quai/domain/flows/Activities.ts"
 import { FlowStore } from "@quai/domain/flows/FlowStore.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
+import { downloadProgress } from "@quai/domain/integrations/downloadClients.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
 import { type Integration, Integrations } from "@quai/domain/integrations/Integration.ts"
-import { qbittorrent } from "@quai/domain/integrations/qbittorrent.ts"
+import { qbittorrentClient } from "@quai/domain/integrations/qbittorrent.ts"
+
+const qbittorrent = downloadProgress(qbittorrentClient)
 import { radarr } from "@quai/domain/integrations/radarr.ts"
 import { Apns } from "@quai/domain/push/Apns.ts"
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"

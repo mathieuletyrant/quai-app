@@ -10,7 +10,7 @@ const inside = (folder: string, path: string) => path.startsWith(`${folder}/`) &
 /**
  * The file at a path in the downloads, as the disk knows it, through its symlinks: undefined when it
  * isn't a file Quai Home can see. Its real path, so a symlink and the file it points to are one path
- * of the file, as its link count has them. The paths come from qBittorrent, which writes in the
+ * of the file, as its link count has them. The paths come from the download client, which writes in the
  * downloads: a path, or a symlink, leading out of them is never looked at, so nothing on the rest of
  * Quai Home's disk (its `/data`) is told.
  */

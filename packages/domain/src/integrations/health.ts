@@ -4,11 +4,20 @@ import { type AlertState, alertState } from "../alerts/Alerts.ts"
 import type { Integration } from "./Integration.ts"
 
 /** How to ask each service whether it's up: a status endpoint that needs its key, every minute. */
-export const probes: Record<HomeProtocol.HomeService, { readonly title: string; readonly path: string }> = {
+export const probes: Record<
+  HomeProtocol.HomeService,
+  { readonly title: string; readonly path: string; readonly body?: unknown }
+> = {
   radarr: { title: "Radarr", path: "/api/v3/system/status" },
   sonarr: { title: "Sonarr", path: "/api/v3/system/status" },
   prowlarr: { title: "Prowlarr", path: "/api/v1/system/status" },
   qbittorrent: { title: "qBittorrent", path: "/api/v2/app/version" },
+  // Its RPC reads by POST: its version, which needs its login.
+  transmission: {
+    title: "Transmission",
+    path: "/transmission/rpc",
+    body: { method: "session-get", arguments: { fields: ["version"] } }
+  },
   jellyfin: { title: "Jellyfin", path: "/System/Info/Public" },
   // Needs the `system:read` scope; without it Reclaimerr answers 403, which still says it's up.
   reclaimerr: { title: "Reclaimerr", path: "/api/v1/system" },
@@ -64,12 +73,16 @@ export const health = Effect.sync((): Integration => {
     alertWatcher: {
       watches: (context) =>
         context.alerts.serviceDown.enabled
-          ? context.services.map((service) => ({
-            id: healthWatchId(service),
-            service,
-            path: probes[service].path,
-            everySeconds: 60
-          }))
+          ? context.services.map((service) => {
+            const { body, path } = probes[service]
+            return {
+              id: healthWatchId(service),
+              service,
+              path,
+              ...(body === undefined ? {} : { body }),
+              everySeconds: 60
+            }
+          })
           : [],
       // Answers 403 without a session (qBittorrent) still prove it's up.
       read: ({ watch, status }) =>

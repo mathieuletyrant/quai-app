@@ -134,6 +134,7 @@ export const watchOf = (id: string, read: Read<unknown>, everySeconds: number): 
   id,
   service: read.service,
   path: read.path,
+  ...(read.body === undefined ? {} : { body: read.body }),
   everySeconds
 })
 

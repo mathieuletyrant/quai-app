@@ -3,10 +3,10 @@ import { Journal } from "../journal/Journal.ts"
 import { arrHealth } from "./arrHealth.ts"
 import { cleanuparr } from "./cleanuparr.ts"
 import { disk } from "./disk.ts"
+import { downloadClientIntegrations } from "./downloadClients.ts"
 import { health } from "./health.ts"
 import { Integrations } from "./Integration.ts"
 import { jellyfin } from "./jellyfin.ts"
-import { qbittorrent, qbittorrentConnection } from "./qbittorrent.ts"
 import { radarr } from "./radarr.ts"
 import { reclaimerrGone } from "./reclaimerrGone.ts"
 import { releases } from "./releases.ts"
@@ -22,8 +22,7 @@ export const IntegrationsLive = Layer.effect(
   Effect.all([
     radarr,
     sonarr,
-    Effect.succeed(qbittorrent),
-    qbittorrentConnection,
+    ...downloadClientIntegrations,
     jellyfin,
     seerr,
     releases,

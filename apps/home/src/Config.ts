@@ -6,7 +6,8 @@ export interface ServiceEndpoint {
   readonly apiKey: Redacted.Redacted<string>
 }
 
-export interface QBittorrentEndpoint {
+/** A download client's: it takes a login, which it may do without, rather than a key. */
+export interface LoginEndpoint {
   readonly url: string
   readonly username: string | null
   readonly password: Redacted.Redacted<string> | null
@@ -36,7 +37,7 @@ export class HomeConfig extends Context.Service<HomeConfig, {
   /** Where the home key and the home's documents live. */
   readonly dataDir: string
   /**
-   * Where the downloads are mounted, read-only, at the path qBittorrent has them: the only folder
+   * Where the downloads are mounted, read-only, at the path the download client has them: the only folder
    * Free up space looks at (`QUAI_DOWNLOADS_DIR`, default `/downloads`).
    */
   readonly downloadsDir: string
@@ -44,7 +45,9 @@ export class HomeConfig extends Context.Service<HomeConfig, {
   readonly internalUrl: string | null
   readonly radarr: ServiceEndpoint | null
   readonly sonarr: ServiceEndpoint | null
-  readonly qbittorrent: QBittorrentEndpoint | null
+  readonly qbittorrent: LoginEndpoint | null
+  /** Transmission: its RPC's user name and password, when it asks for them. */
+  readonly transmission: LoginEndpoint | null
   readonly jellyfin: ServiceEndpoint | null
   /** Reclaimerr's external API: a token from its Settings > Integrations, with `candidates:manage`. */
   readonly reclaimerr: ServiceEndpoint | null
@@ -89,9 +92,15 @@ export class HomeConfig extends Context.Service<HomeConfig, {
           suggestedUrls[service] = trimSlash(url.value.trim())
         }
       }
-      const qbUrl = yield* opt("QUAI_QBITTORRENT_URL")
-      const qbUser = yield* opt("QUAI_QBITTORRENT_USERNAME")
-      const qbPassword = yield* secret("QUAI_QBITTORRENT_PASSWORD")
+      const login = (prefix: string) =>
+        Effect.gen(function*() {
+          const url = yield* opt(`QUAI_${prefix}_URL`)
+          const username = yield* opt(`QUAI_${prefix}_USERNAME`)
+          const password = yield* secret(`QUAI_${prefix}_PASSWORD`)
+          return Option.isSome(url)
+            ? { url: trimSlash(url.value), username: Option.getOrNull(username), password: Option.getOrNull(password) }
+            : null
+        })
       const internalUrl = yield* opt("QUAI_INTERNAL_URL")
       const webAddresses: Partial<Record<HomeProtocol.HomeService, WebAddresses>> = {}
       for (const service of allServices) {
@@ -131,9 +140,8 @@ export class HomeConfig extends Context.Service<HomeConfig, {
         seerr: yield* endpoint("SEERR"),
         cleanuparr: yield* endpoint("CLEANUPARR"),
         prowlarr: yield* endpoint("PROWLARR"),
-        qbittorrent: Option.isSome(qbUrl)
-          ? { url: trimSlash(qbUrl.value), username: Option.getOrNull(qbUser), password: Option.getOrNull(qbPassword) }
-          : null,
+        qbittorrent: yield* login("QBITTORRENT"),
+        transmission: yield* login("TRANSMISSION"),
         suggestedUrls,
         webAddresses
       }

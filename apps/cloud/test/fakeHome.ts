@@ -101,6 +101,21 @@ export const recordedHome = (
   return typeof recording === "function" ? recording(call) : recording
 }
 
+/** Transmission's one route, as `routeOf` names it. */
+export const transmissionRoute = "transmission POST /transmission/rpc"
+
+/**
+ * What Transmission's route answers: each RPC method (the body's `method`) to its recording. Another
+ * method is refused as Transmission refuses it: a 200 whose `result` says why.
+ */
+export const transmissionRpc = (methods: Readonly<Record<string, Recording>>): Recording => (call) => {
+  const method = (call.body as { readonly method?: string } | undefined)?.method ?? ""
+  const recording = methods[method]
+  if (recording === undefined) return { json: { arguments: {}, result: "method name not recognized" } }
+  if (typeof recording === "string") return { json: fixture(recording) }
+  return typeof recording === "function" ? recording(call) : recording
+}
+
 /** What the tests' link reads of the fake home up now. */
 interface UpHome {
   readonly documents: Map<string, unknown>

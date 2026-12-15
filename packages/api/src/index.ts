@@ -13,6 +13,7 @@ import { UpcomingGroup } from "./Upcoming.ts"
 
 export * from "./Activity.ts"
 export * from "./Alerts.ts"
+export * from "./AppReads.ts"
 export * from "./Catalog.ts"
 export * from "./Devices.ts"
 export * from "./Fixes.ts"

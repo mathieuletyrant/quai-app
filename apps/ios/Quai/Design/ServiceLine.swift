@@ -5,7 +5,7 @@ import SwiftUI
 /// services shares.
 enum ServiceLook {
     private static let knownNames: [String: String] = [
-        "radarr": "Radarr", "sonarr": "Sonarr", "prowlarr": "Prowlarr", "qbittorrent": "qBittorrent",
+        "radarr": "Radarr", "sonarr": "Sonarr", "prowlarr": "Prowlarr", "qbittorrent": "qBittorrent", "transmission": "Transmission",
         "jellyfin": "Jellyfin", "seerr": "Seerr", "reclaimerr": "Reclaimerr", "cleanuparr": "Cleanuparr",
         "apple": "Apple", "home": "Quai Home", "cloud": "Quai Cloud",
     ]

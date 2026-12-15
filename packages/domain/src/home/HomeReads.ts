@@ -9,6 +9,11 @@ export interface Read<A> {
   readonly service: HomeProtocol.HomeService
   /** Path and query. */
   readonly path: string
+  /**
+   * What a service that reads by POST is asked (Transmission's RPC: one path, the question in the
+   * body): sent as JSON, and kept, shared and watched like a GET, by its path and body.
+   */
+  readonly body?: unknown
   readonly schema: Schema.Codec<A, unknown>
   /** What a 404 means, when it means something (a request deleted). Otherwise a 404 is None. */
   readonly notFound?: A
@@ -18,6 +23,14 @@ export interface Read<A> {
    */
   readonly tolerated?: boolean
 }
+
+/** The call a read makes: a GET, or a POST of its body. */
+export const readCall = ({ body, path, service }: Pick<Read<unknown>, "service" | "path" | "body">): CallRequest =>
+  body === undefined ? { service, method: "GET", path } : { service, method: "POST", path, body }
+
+/** What a read asks, on its service: its path, and its body when it has one. Two reads of one target share an answer. */
+export const readTarget = ({ body, path }: Pick<Read<unknown>, "path" | "body">) =>
+  body === undefined ? path : `${path} ${JSON.stringify(body)}`
 
 type Reads = Readonly<Record<string, Read<unknown> | null>>
 // Distributive over `Read | null`: a read that may be skipped is an Option of its value all the same.
@@ -305,17 +318,18 @@ export class HomeReads extends Context.Service<HomeReads, {
        * finds it recent enough. The call runs on its own: a read given up (an iPhone that stopped
        * waiting) leaves it to the others. A 2xx answer is kept; anything else is forgotten.
        */
-      const get = (service: HomeProtocol.HomeService, path: string) =>
+      const get = ({ body, path, service }: Pick<Read<unknown>, "service" | "path" | "body">) =>
         Effect.gen(function*() {
           const now = yield* Clock.currentTimeMillis
           const allows = yield* AnswersKeptFor
-          const found = gets.find(service, path, now, allows)
+          const asked = readTarget({ path, body })
+          const found = gets.find(service, asked, now, allows)
           if (found !== undefined) return yield* Deferred.await(found)
           const answer = yield* Deferred.make<Outcome, HomeOffline>()
-          const settle = gets.begin(service, path, answer, { now, allows })
+          const settle = gets.begin(service, asked, answer, { now, allows })
           yield* Effect.forkIn(
             Effect.gen(function*() {
-              const exit = yield* Effect.exit(call({ service, method: "GET", path }))
+              const exit = yield* Effect.exit(call(readCall({ service, path, body })))
               const keep = Exit.isSuccess(exit) && exit.value._tag === "Answered" && isSuccess(exit.value.status)
               settle(yield* Clock.currentTimeMillis, keep)
               yield* Deferred.done(answer, exit)
@@ -343,7 +357,7 @@ export class HomeReads extends Context.Service<HomeReads, {
 
       const read = <A>(spec: Read<A>) =>
         Effect.gen(function*() {
-          const answer = yield* get(spec.service, spec.path)
+          const answer = yield* get(spec)
           const value = valueOf(spec, answer)
           if (Option.isSome(value)) {
             yield* observed(spec.service, null)

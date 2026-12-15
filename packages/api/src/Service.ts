@@ -8,6 +8,7 @@ export const Service = Schema.Literals([
   "radarr",
   "sonarr",
   "qbittorrent",
+  "transmission",
   "jellyfin",
   "reclaimerr",
   "seerr",
@@ -15,3 +16,7 @@ export const Service = Schema.Literals([
   "prowlarr"
 ])
 export type Service = typeof Service.Type
+
+/** The download clients (GLOSSARY) Quai reads: a home has one of them. */
+export const DownloadClientService = Service.pick(["qbittorrent", "transmission"])
+export type DownloadClientService = typeof DownloadClientService.Type

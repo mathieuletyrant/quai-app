@@ -1,9 +1,11 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Activities } from "@quai/domain/flows/Activities.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
+import { torrentsWatchId as watchIdOf } from "@quai/domain/integrations/downloadClients.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
 import { watchIds } from "@quai/domain/integrations/jellyfin.ts"
-import { torrentsWatchId } from "@quai/domain/integrations/qbittorrent.ts"
+
+const torrentsWatchId = watchIdOf("qbittorrent")
 import { Apns } from "@quai/domain/push/Apns.ts"
 import { Effect, Layer, Redacted } from "effect"
 import { TestClock } from "effect/testing"

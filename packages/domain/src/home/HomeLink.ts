@@ -83,6 +83,8 @@ export interface Watch {
   readonly id: string
   readonly service: HomeService
   readonly path: string
+  /** For a service that reads by POST (Transmission's RPC): what it is asked, sent as JSON. */
+  readonly body?: unknown
   /** Between `minWatchSeconds` and `maxWatchSeconds`. */
   readonly everySeconds: number
 }

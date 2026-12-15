@@ -1,0 +1,21 @@
+{
+  "arguments": {
+    "torrents": [
+      {
+        "eta": -1,
+        "hashString": "8bb0fb90441a2c49557697a3f0b5ebf949cd540e",
+        "percentDone": 1,
+        "rateDownload": 0,
+        "status": 6
+      },
+      {
+        "eta": -1,
+        "hashString": "c126d57d4aa3ef5f6e38df0b83de4732aa6b6c11",
+        "percentDone": 0,
+        "rateDownload": 0,
+        "status": 4
+      }
+    ]
+  },
+  "result": "success"
+}

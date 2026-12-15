@@ -1,4 +1,5 @@
 import {
+  DownloadClientService,
   FreeUpSpaceFailed,
   type HomeOffline,
   type SeedingOnly as SeedingOnlyList,
@@ -13,7 +14,8 @@ import { HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { workedOutList, type WorkingOut } from "../home/WorkedOutList.ts"
 import { lookedUpPoster, lookupRead } from "../integrations/arr.ts"
-import { type FinishedTorrent, finishedTorrentsRead, torrentFilesRead } from "../integrations/qbittorrent.ts"
+import type { DownloadClient, FinishedTorrent } from "../integrations/downloadClient.ts"
+import { downloadClientOf } from "../integrations/downloadClients.ts"
 import { radarrQueueRowsRead } from "../integrations/radarr.ts"
 import { sonarrQueueRowsRead } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
@@ -60,7 +62,7 @@ const asAsked = ({ checkedAt, unavailableSince, ...list }: SeedingOnlyList, aske
   ...(asked.since && unavailableSince !== undefined ? { unavailableSince } : {})
 })
 
-/** The list as last worked out, and whether qBittorrent was reached for it. */
+/** The list as last worked out, and whether a download client was reached for it. */
 export interface SeedingOnlyWorkedOut {
   readonly list: SeedingOnlyList
   readonly reached: boolean
@@ -69,7 +71,7 @@ export interface SeedingOnlyWorkedOut {
 /**
  * This working out, or, when a service didn't answer it (nothing is listed: Quai can't be sure),
  * the titles of the last one (GLOSSARY: worked-out list), with since when each is silent.
- * Without qBittorrent, nothing is kept; after a removal (`change`), no title: the last one may
+ * Without a download client, nothing is kept; after a removal (`change`), no title: the last one may
  * hold what was just removed.
  */
 export const carryOverSeedingOnly = (
@@ -92,7 +94,7 @@ export const carryOverSeedingOnly = (
 const titlesText = (titles: ReadonlyArray<string>) =>
   titles.length <= 2 ? titles.join(" and ") : `${titles[0]} and ${titles.length - 1} more`
 
-/** A file's path on the disk, as qBittorrent has it: its name under the torrent's folder. */
+/** A file's path on the disk, as the download client has it: its name under the torrent's folder. */
 const pathOf = (savePath: string, name: string) => `${savePath.replace(/\/+$/, "")}/${name}`
 
 /** The hashes of the downloads in a queue, lowercase. */
@@ -101,10 +103,10 @@ const queuedHashes = (records: ReadonlyArray<{ readonly downloadId?: string | nu
 
 /**
  * Free up space (GLOSSARY): the titles whose torrents only seed (`SeedingOnly.ts`), and Remove,
- * which takes the chosen ones out of qBittorrent with their files. Quai Home's disk says which
+ * which takes the chosen ones out of the download client with their files. Quai Home's disk says which
  * files only torrents hold: without the downloads mounted, nothing is listed. The list is a
  * worked-out list, every 15 minutes with its posters, served as it is: each title's lookup takes
- * seconds. It is worked out again on a pull, after a removal, and once qBittorrent is reached or
+ * seconds. It is worked out again on a pull, after a removal, and once a download client is reached or
  * no longer; a removal reads it anew first.
  */
 export class FreeUpSpace extends Context.Service<FreeUpSpace, {
@@ -130,11 +132,11 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
 
     /**
      * Each finished torrent's file names, by lowercase hash, read once: a torrent's files don't
-     * change. A torrent qBittorrent no longer lists is forgotten; one whose files didn't come
+     * change. A torrent the client no longer lists is forgotten; one whose files didn't come
      * back is asked again next time, and meanwhile isn't listed.
      */
     const fileNames = new Map<string, ReadonlyArray<string>>()
-    const namesOf = (torrents: ReadonlyArray<FinishedTorrent>) =>
+    const namesOf = (client: DownloadClient, torrents: ReadonlyArray<FinishedTorrent>) =>
       Effect.gen(function*() {
         const listed = new Set(torrents.map((torrent) => torrent.hash.toLowerCase()))
         for (const hash of fileNames.keys()) if (!listed.has(hash)) fileNames.delete(hash)
@@ -142,7 +144,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         yield* Effect.forEach(
           unread,
           (hash) =>
-            Effect.map(reads.read(torrentFilesRead(hash)), (files) => {
+            Effect.map(reads.read(client.filesRead(hash)), (files) => {
               if (Option.isSome(files)) fileNames.set(hash, files.value.map((file) => file.name))
             }),
           { concurrency: 8, discard: true }
@@ -151,9 +153,9 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
       })
 
     /** Each torrent's files on Quai Home's disk, by lowercase hash, in one look. */
-    const filesOnDisk = (torrents: ReadonlyArray<FinishedTorrent>) =>
+    const filesOnDisk = (client: DownloadClient, torrents: ReadonlyArray<FinishedTorrent>) =>
       Effect.gen(function*() {
-        const names = yield* namesOf(torrents)
+        const names = yield* namesOf(client, torrents)
         const paths = torrents.map((torrent) => {
           const hash = torrent.hash.toLowerCase()
           const files = names.get(hash)
@@ -216,10 +218,11 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
       Effect.gen(function*() {
         const now = yield* Clock.currentTimeMillis
         const reached = yield* reads.services
-        if (!reached.includes("qbittorrent")) return { ...nothing([]), checkedAt: now }
+        const client = downloadClientOf(reached)
+        if (client === undefined) return { ...nothing([]), checkedAt: now }
         // A download Radarr or Sonarr still has in its queue may wait on an import: each queue is needed.
         const read = yield* reads.all({
-          torrents: finishedTorrentsRead,
+          torrents: client.finishedRead,
           radarrQueue: reached.includes("radarr") ? radarrQueueRowsRead : null,
           sonarrQueue: reached.includes("sonarr") ? sonarrQueueRowsRead : null
         })
@@ -231,7 +234,12 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         const queued = [read.values.radarrQueue, read.values.sonarrQueue].flatMap((queue) =>
           Option.isSome(queue) ? queuedHashes(queue.value.records) : []
         )
-        const items = seedingOnly({ torrents, files: yield* filesOnDisk(torrents), queued: new Set(queued), now })
+        const items = seedingOnly({
+          torrents,
+          files: yield* filesOnDisk(client, torrents),
+          queued: new Set(queued),
+          now
+        })
         return {
           items: asked.posters ? [...yield* withPosters(items, reached)] : [...items],
           sizeBytes: items.reduce((total, item) => total + item.sizeBytes, 0),
@@ -247,18 +255,21 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         Effect.gen(function*() {
           // A pull reads again what was read a moment ago: what it pulls for may be there.
           if (why === "pull") {
-            yield* Effect.forEach(["qbittorrent", "radarr", "sonarr"] as const, (service) => reads.forget(service))
+            yield* Effect.forEach(
+              [...DownloadClientService.literals, "radarr", "sonarr"] as const,
+              (service) => reads.forget(service)
+            )
           }
-          const reached = (yield* reads.services).includes("qbittorrent")
+          const reached = downloadClientOf(yield* reads.services) !== undefined
           const list = yield* workOut({ posters: true })
           return carryOverSeedingOnly(before?.value, { list, reached }, { startedAt, why })
         })
     })
     const list = (asked: Asked & { readonly now: boolean }) =>
       Effect.gen(function*() {
-        const reached = (yield* reads.services).includes("qbittorrent")
+        const reached = downloadClientOf(yield* reads.services) !== undefined
         const last = (yield* kept.latest({ pull: asked.now })).value
-        // qBittorrent reached since, or no longer: the list kept can't say.
+        // A download client reached since, or no longer: the list kept can't say.
         const served = last.reached === reached ? last : yield* kept.workOut("change")
         return asAsked(served.list, asked)
       })
@@ -269,8 +280,9 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
     const remove = (ids: ReadonlyArray<string>) =>
       kept.changing(Effect.gen(function*() {
         // Unreached, the list is empty, not unsure: said here, not as ids no longer listed.
-        if (!(yield* reads.services).includes("qbittorrent")) {
-          return yield* Effect.fail(new FreeUpSpaceFailed({ message: "qbittorrent isn't reached" }))
+        const client = downloadClientOf(yield* reads.services)
+        if (client === undefined) {
+          return yield* Effect.fail(new FreeUpSpaceFailed({ message: "no download client is reached" }))
         }
         const { items, unavailable } = yield* workOut({ posters: false })
         if (unavailable.length > 0) {
@@ -284,28 +296,29 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         yield* journal.outcome(
           {
             level: "info",
-            source: "qbittorrent",
+            source: client.service,
             kind: "storage.freeUpSpace",
             text: `Removed ${hashes.length} torrent${hashes.length === 1 ? "" : "s"} that only seeded: ${
               titlesText(titles.map((item) => item.title))
             } · ${sizeText(sizeBytes)} back`
           },
-          // qBittorrent takes a form, which Quai Home makes of the body; with the files, what frees the space.
-          reads.write({
-            service: "qbittorrent",
-            method: "POST",
-            path: "/api/v2/torrents/delete",
-            body: { hashes: hashes.join("|"), deleteFiles: "true" }
-          }, (message) => new FreeUpSpaceFailed({ message }))
+          // With the files: what frees the space.
+          Effect.flatMap(
+            reads.write(client.removeCall(hashes), (message) => new FreeUpSpaceFailed({ message })),
+            (answer) => {
+              const refusal = client.refusal(answer)
+              return refusal === undefined ? Effect.void : Effect.fail(new FreeUpSpaceFailed({ message: refusal }))
+            }
+          )
         )
-        // Each title a gone mark, on every media disk: Quai can't tell which disk qBittorrent keeps it on.
+        // Each title a gone mark, on every media disk: Quai can't tell which disk the client keeps it on.
         // Items of one title (two of its releases, each with its cross-seeds) are one mark.
         const at = yield* Clock.currentTimeMillis
         const byTitle = new Map<string, number>()
         for (const item of titles) byTitle.set(item.title, (byTitle.get(item.title) ?? 0) + item.sizeBytes)
         yield* Effect.forEach(
           byTitle,
-          ([title, bytes]) => diskReadings.gone({ service: "qbittorrent", at, title, detail: "Free up space", bytes }),
+          ([title, bytes]) => diskReadings.gone({ service: client.service, at, title, detail: "Free up space", bytes }),
           { discard: true }
         )
         return { torrents: hashes.length, sizeBytes }

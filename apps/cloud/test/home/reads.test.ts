@@ -435,4 +435,49 @@ describe("the answers kept", () => {
     gets.begin("radarr", "/movie", "movies", { now: now + 10 * 3_600_000 })
     expect(gets.find("sonarr", "/slow", now + 10 * 3_600_000, 0)).toBe("waiting")
   })
+
+  describe("a read by POST (Transmission's RPC)", () => {
+    const Version = Schema.Struct({ arguments: Schema.Struct({ version: Schema.String }) })
+    const rpc = (method: string) =>
+      ({ service: "transmission", path: "/transmission/rpc", body: { method }, schema: Version }) as const
+    const home = Effect.gen(function*() {
+      const made = yield* makeFakeHome({
+        services: ["transmission"],
+        answer: recordedHome({
+          "transmission POST /transmission/rpc": (call) => ({
+            json: { arguments: { version: (call.body as { method: string }).method } }
+          })
+        })
+      })
+      yield* made.connect
+      return made
+    })
+
+    it.effect("posts its body, and is kept and shared like a GET, by its path and body", () =>
+      Effect.gen(function*() {
+        const made = yield* home
+        const homeReads = yield* HomeReads
+        const [first, again, other] = yield* Effect.all([
+          homeReads.read(rpc("session-get")),
+          homeReads.read(rpc("session-get")),
+          homeReads.read(rpc("session-stats"))
+        ], { concurrency: "unbounded" })
+        expect([first, again, other].map(Option.getOrThrow).map((answer) => answer.arguments.version)).toEqual([
+          "session-get",
+          "session-get",
+          "session-stats"
+        ])
+        expect(made.calls).toEqual([
+          { service: "transmission", method: "POST", path: "/transmission/rpc", body: { method: "session-get" } },
+          { service: "transmission", method: "POST", path: "/transmission/rpc", body: { method: "session-stats" } }
+        ])
+        // Kept: asked again within its time, nothing leaves.
+        yield* homeReads.read(rpc("session-get"))
+        expect(made.calls).toHaveLength(2)
+        // Forgotten with its service's answers, as a GET is.
+        yield* homeReads.forget("transmission")
+        yield* homeReads.read(rpc("session-get"))
+        expect(made.calls).toHaveLength(3)
+      }).pipe(Effect.provide(reads)))
+  })
 })

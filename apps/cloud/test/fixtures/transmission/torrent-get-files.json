@@ -1,0 +1,22 @@
+{
+  "arguments": {
+    "torrents": [
+      {
+        "files": [
+          {
+            "bytesCompleted": 7,
+            "length": 7,
+            "name": "Dune.Part.Two.2024.1080p.WEB-DL-FLUX/Dune.nfo"
+          },
+          {
+            "bytesCompleted": 3000000,
+            "length": 3000000,
+            "name": "Dune.Part.Two.2024.1080p.WEB-DL-FLUX/Dune.Part.Two.2024.1080p.WEB-DL-FLUX.mkv"
+          }
+        ],
+        "hashString": "8bb0fb90441a2c49557697a3f0b5ebf949cd540e"
+      }
+    ]
+  },
+  "result": "success"
+}
