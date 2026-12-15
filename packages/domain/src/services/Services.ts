@@ -7,7 +7,8 @@ import { healthReads } from "../integrations/arrHealth.ts"
 import { strikesRead } from "../integrations/cleanuparr.ts"
 import { type DownloadClient, speeds, type Transfer } from "../integrations/downloadClient.ts"
 import { downloadClients, downloadClientsOf } from "../integrations/downloadClients.ts"
-import { playingFrom, type Sessions, sessionsRead } from "../integrations/jellyfin.ts"
+import type { Playing } from "../integrations/mediaServer.ts"
+import { mediaServers, mediaServersOf } from "../integrations/mediaServers.ts"
 import { radarrMoviesRead } from "../integrations/radarr.ts"
 import { candidatesRead } from "../integrations/reclaimerr.ts"
 import { pendingRead } from "../integrations/seerr.ts"
@@ -23,7 +24,7 @@ export const answerReads: ReadonlyArray<Read<unknown>> = [
   sonarrSeriesRead,
   healthReads.prowlarr,
   ...Object.values(downloadClients).map((client) => client.transferRead),
-  sessionsRead,
+  ...Object.values(mediaServers).map((server) => server.playingRead),
   pendingRead,
   candidatesRead,
   strikesRead
@@ -63,12 +64,12 @@ export const transferOf = (
   }])
 }
 
-/** The tile's line: the download clients' speeds, then what Jellyfin plays; nothing for what didn't answer. */
+/** The tile's line: the download clients' speeds, then what the media servers play; nothing for what didn't answer. */
 export const glanceOf = (
   transfer: Option.Option<readonly [DownloadClient, Transfer]>,
-  sessions: Option.Option<typeof Sessions.Type>
+  playingNow: Option.Option<ReadonlyArray<Playing>>
 ) => {
-  const playing = Option.map(sessions, (all) => playingFrom(all).length)
+  const playing = Option.map(playingNow, (all) => all.length)
   const parts = [
     ...Option.toArray(Option.map(transfer, ([client, read]) => speeds(client, read))),
     ...Option.toArray(Option.flatMap(playing, (count) => count === 0 ? Option.none() : Option.some(`${count} playing`)))
@@ -94,9 +95,7 @@ export class Services extends Context.Service<Services, {
         const home = yield* link.home
         if (Option.isNone(home)) return yield* Effect.fail(new HomeOffline({ message: offlineMessage }))
         const reached = home.value.services
-        const only = <A>(read: Read<A>) =>
-          reached.includes(read.service) ? reads.read(read) : Effect.succeed(Option.none<A>())
-        const [answered, transfer, sessions] = yield* Effect.all([
+        const [answered, transfer, playingNow] = yield* Effect.all([
           Effect.forEach(
             answerReads.filter((read) => reached.includes(read.service)),
             (read) => Effect.map(reads.read(read), (value) => [read.service, Option.isSome(value)] as const),
@@ -110,7 +109,16 @@ export class Services extends Context.Service<Services, {
             ),
             (answers) => transferOf(answers.flatMap((answer) => Option.toArray(answer)))
           ),
-          only(sessionsRead)
+          // What plays on every media server reached, added up; None when none of them answered.
+          Effect.map(
+            Effect.forEach(mediaServersOf(reached), (server) => reads.read(server.playingRead), {
+              concurrency: "unbounded"
+            }),
+            (answers) => {
+              const said = answers.flatMap((answer) => Option.toArray(answer))
+              return said.length === 0 ? Option.none<ReadonlyArray<Playing>>() : Option.some(said.flat())
+            }
+          )
         ], { concurrency: "unbounded" })
         const going = yield* alerts.conditions
         const webUrls = home.value.webUrls ?? {}
@@ -119,7 +127,7 @@ export class Services extends Context.Service<Services, {
             ...serviceState(service, answers, going),
             ...siteOf(service, webUrls)
           })),
-          ...glanceOf(transfer, sessions)
+          ...glanceOf(transfer, playingNow)
         }
       })
 

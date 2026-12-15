@@ -269,8 +269,8 @@ final class Connection {
 
     // MARK: Flows, this iPhone's own
 
-    /// This iPhone's flows in full, as the editor changes them; a playback flow with the Jellyfin
-    /// devices it can follow. Another iPhone has its own.
+    /// This iPhone's flows in full, as the editor changes them; a playback flow with the players
+    /// (GLOSSARY) it can follow. Another iPhone has its own.
     func listFlows() async throws -> [Components.Schemas.IphoneFlow] {
         try await reading { try await $0.listFlows().ok.body.json }
     }

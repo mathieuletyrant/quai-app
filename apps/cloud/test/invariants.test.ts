@@ -7,7 +7,8 @@ import { describe, expect, it } from "@effect/vitest"
 import { unmonitoredCandidate } from "@quai/domain/fixes/series.ts"
 import { lookupIds, type MediaLookup } from "@quai/domain/flows/Events.ts"
 import { epochSeconds, seasonOfRelease } from "@quai/domain/integrations/arr.ts"
-import { matchItem } from "@quai/domain/integrations/jellyfin.ts"
+import { titlesOf } from "@quai/domain/integrations/jellyfin.ts"
+import { matchTitle } from "@quai/domain/integrations/mediaServer.ts"
 import { episodeCode } from "@quai/domain/integrations/sonarr.ts"
 import * as LibraryId from "@quai/domain/library/LibraryId.ts"
 import {
@@ -190,14 +191,14 @@ describe("a title found in Jellyfin", () => {
           Object.entries(Object.fromEntries(item.ProviderIds.map((known) => [known.provider, String(known.id)])))
             .some(([name, known]) => name.toLowerCase() === provider && known === id)
         )
-      expect(matchItem(itemsOf(items), lookupOf(lookup))).toBe(items.find(shares)?.Id ?? null)
+      expect(matchTitle(titlesOf(itemsOf(items)), lookupOf(lookup))).toBe(items.find(shares)?.Id ?? null)
     },
     runs(500)
   )
 
   it.prop("a movie is never found by a TVDB id", { id: between(1, 6) }, ({ id }) => {
     const items = { Items: [{ Id: "series", ProviderIds: { Tvdb: String(id) } }] }
-    expect(matchItem(items, { _tag: "Movie", tmdbId: id, title: "Dark Matter" })).toBeNull()
+    expect(matchTitle(titlesOf(items), { _tag: "Movie", tmdbId: id, title: "Dark Matter" })).toBeNull()
   })
 })
 

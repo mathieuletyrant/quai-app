@@ -1,0 +1,43 @@
+{
+  "MediaContainer": {
+    "size": 4,
+    "Metadata": [
+      {
+        "ratingKey": "221",
+        "type": "episode",
+        "title": "Episode 1",
+        "parentIndex": 1,
+        "index": 1,
+        "grandparentRatingKey": "210",
+        "grandparentTitle": "Notre maison"
+      },
+      {
+        "ratingKey": "222",
+        "type": "episode",
+        "title": "Episode 2",
+        "parentIndex": 1,
+        "index": 2,
+        "grandparentRatingKey": "210",
+        "grandparentTitle": "Notre maison"
+      },
+      {
+        "ratingKey": "223",
+        "type": "episode",
+        "title": "Episode 3",
+        "parentIndex": 1,
+        "index": 3,
+        "grandparentRatingKey": "210",
+        "grandparentTitle": "Notre maison"
+      },
+      {
+        "ratingKey": "224",
+        "type": "episode",
+        "title": "Episode 4",
+        "parentIndex": 1,
+        "index": 4,
+        "grandparentRatingKey": "210",
+        "grandparentTitle": "Notre maison"
+      }
+    ]
+  }
+}

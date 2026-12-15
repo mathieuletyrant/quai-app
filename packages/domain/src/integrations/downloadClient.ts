@@ -1,5 +1,5 @@
 import type { DownloadClientService } from "@quai/api"
-import { Schema, SchemaGetter } from "effect"
+import { Schema } from "effect"
 import type { FlowEvent } from "../flows/Events.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
 import type { Read } from "../home/HomeReads.ts"
@@ -125,22 +125,6 @@ export interface DownloadClient {
     readonly refusal: (body: string) => string | undefined
   }
 }
-
-/**
- * A client's own answer (`from`) read into the words every client's are read with (`to`). Read
- * only: Quai never writes one back.
- */
-export const readAs = <From, To>(
-  from: Schema.Codec<From, unknown>,
-  to: Schema.Codec<To, unknown>,
-  read: (answer: From) => To
-): Schema.Codec<To, unknown> =>
-  from.pipe(
-    Schema.decodeTo(to as Schema.Codec<To, To>, {
-      decode: SchemaGetter.transform(read),
-      encode: SchemaGetter.forbidden<From, To>(() => "a download client's answers are only read")
-    })
-  ) as unknown as Schema.Codec<To, unknown>
 
 /** "12.4 MB/s", "850 KB/s": decimal units, as qBittorrent's own web UI rounds them. */
 export const speed = (bytesPerSecond: number) => {

@@ -1,0 +1,37 @@
+{
+  "MediaContainer": {
+    "size": 2,
+    "totalSize": 412,
+    "offset": 0,
+    "Metadata": [
+      {
+        "ratingKey": "101",
+        "key": "/library/metadata/101",
+        "guid": "plex://movie/5d776d0e7a53e9001e7419f1",
+        "type": "movie",
+        "title": "Dune : Deuxième partie",
+        "year": 2024,
+        "addedAt": 1765790000,
+        "Guid": [
+          {
+            "id": "imdb://tt15239678"
+          },
+          {
+            "id": "tmdb://693134"
+          },
+          {
+            "id": "tvdb://290272"
+          }
+        ]
+      },
+      {
+        "ratingKey": "99",
+        "key": "/library/metadata/99",
+        "guid": "local://99",
+        "type": "movie",
+        "title": "Home video",
+        "addedAt": 1765700000
+      }
+    ]
+  }
+}

@@ -27,6 +27,8 @@ export const probes: Record<
   rtorrent: { title: "rTorrent", path: rtorrentRpcPath, body: xmlRpcCall("system.client_version", []) },
   // Public: answers without the key.
   jellyfin: { title: "Jellyfin", path: "/System/Info/Public" },
+  // Public: answers without the token.
+  plex: { title: "Plex", path: "/identity" },
   // Needs the `system:read` scope; without it Reclaimerr answers 403, which still says it's up.
   reclaimerr: { title: "Reclaimerr", path: "/api/v1/system" },
   // Public: answers without the key.

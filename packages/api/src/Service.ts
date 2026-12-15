@@ -12,6 +12,7 @@ export const Service = Schema.Literals([
   "deluge",
   "rtorrent",
   "jellyfin",
+  "plex",
   "reclaimerr",
   "seerr",
   "cleanuparr",
@@ -26,3 +27,10 @@ export type Service = typeof Service.Type
  */
 export const DownloadClientService = Service.pick(["qbittorrent", "transmission", "deluge", "rtorrent"])
 export type DownloadClientService = typeof DownloadClientService.Type
+
+/**
+ * The media servers (GLOSSARY) Quai reads. A home may have both: every one Quai Home reaches is
+ * read. Each takes a key (Plex's is its token).
+ */
+export const MediaServerService = Service.pick(["jellyfin", "plex"])
+export type MediaServerService = typeof MediaServerService.Type

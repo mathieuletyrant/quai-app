@@ -36,11 +36,11 @@ struct SettingsView: View {
         return names.isEmpty ? "None" : names.joined(separator: ", ")
     }
 
-    /// A flow's row: how many Jellyfin devices a playback flow follows, else nothing (a flow
+    /// A flow's row: how many players a playback flow follows, else nothing (a flow
     /// listed is shown; one this iPhone doesn't want is deleted).
     static func state(of flow: Components.Schemas.IphoneFlow) -> String {
         guard flow.subject == .playback, let devices = flow.filter.devices, !devices.isEmpty else { return "" }
-        return devices.count == 1 ? "1 device" : "\(devices.count) devices"
+        return devices.count == 1 ? "1 player" : "\(devices.count) players"
     }
 
     /// "3.15.2", or nothing until Quai Home answered.

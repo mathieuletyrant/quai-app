@@ -517,6 +517,14 @@ describe("services page", () => {
     expect(verdict("deluge", 200, "{\"result\": null, \"error\": {\"message\": \"Unknown method\", \"code\": 2}}"))
       .toEqual({ outcome: "ok", message: "Deluge reached" })
     expect(verdict("seerr", 200, "{}")).toEqual({ outcome: "ok", message: "Seerr reached" })
+    // Plex's own description of itself: its version, its build left out; a wrong token is a key refused.
+    expect(verdict("plex", 200, JSON.stringify({ MediaContainer: { version: "1.41.3.9314-a0bfb8370" } }))).toEqual({
+      outcome: "ok",
+      message: "Plex 1.41.3.9314",
+      version: "1.41.3.9314"
+    })
+    expect(verdict("plex", 200, "<MediaContainer/>")).toEqual({ outcome: "ok", message: "Plex reached" })
+    expect(verdict("plex", 401, "")).toEqual({ outcome: "refused", message: "Plex refused the key (HTTP 401)" })
     expect(verdict("sonarr", 401, "")).toMatchObject({ outcome: "refused" })
     expect(verdict("sonarr", 500, "")).toMatchObject({ outcome: "failed" })
   })

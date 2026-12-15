@@ -53,6 +53,8 @@ export class HomeConfig extends Context.Service<HomeConfig, {
   /** rTorrent's XML-RPC: the login of the web server in front of it, when it asks for one. */
   readonly rtorrent: LoginEndpoint | null
   readonly jellyfin: ServiceEndpoint | null
+  /** Plex: its key is the owner's token (`X-Plex-Token`). */
+  readonly plex: ServiceEndpoint | null
   /** Reclaimerr's external API: a token from its Settings > Integrations, with `candidates:manage`. */
   readonly reclaimerr: ServiceEndpoint | null
   /** Seerr (Jellyseerr, Overseerr): its API key, from Settings > General. */
@@ -86,7 +88,7 @@ export class HomeConfig extends Context.Service<HomeConfig, {
             ? { url: trimSlash(url.value), apiKey: apiKey.value }
             : null
         })
-      const keyed = ["radarr", "sonarr", "jellyfin", "reclaimerr", "seerr", "cleanuparr", "prowlarr"] as const
+      const keyed = ["radarr", "sonarr", "jellyfin", "plex", "reclaimerr", "seerr", "cleanuparr", "prowlarr"] as const
       const suggestedUrls: Partial<Record<HomeProtocol.HomeService, string>> = {}
       for (const service of keyed) {
         const prefix = service.toUpperCase()
@@ -140,6 +142,7 @@ export class HomeConfig extends Context.Service<HomeConfig, {
         radarr: yield* endpoint("RADARR"),
         sonarr: yield* endpoint("SONARR"),
         jellyfin: yield* endpoint("JELLYFIN"),
+        plex: yield* endpoint("PLEX"),
         reclaimerr: yield* endpoint("RECLAIMERR"),
         seerr: yield* endpoint("SEERR"),
         cleanuparr: yield* endpoint("CLEANUPARR"),

@@ -6,7 +6,7 @@ import { disk } from "./disk.ts"
 import { downloadClientIntegrations } from "./downloadClients.ts"
 import { health } from "./health.ts"
 import { Integrations } from "./Integration.ts"
-import { jellyfin } from "./jellyfin.ts"
+import { mediaServerIntegrations } from "./mediaServers.ts"
 import { radarr } from "./radarr.ts"
 import { reclaimerrGone } from "./reclaimerrGone.ts"
 import { releases } from "./releases.ts"
@@ -23,8 +23,8 @@ export const IntegrationsLive = Layer.effect(
     Effect.all([
       Effect.all([radarr, sonarr]),
       downloadClientIntegrations,
+      mediaServerIntegrations,
       Effect.all([
-        jellyfin,
         seerr,
         releases,
         health,

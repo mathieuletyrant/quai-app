@@ -25,14 +25,14 @@ extension Components.Schemas.IphoneFlow {
 }
 
 extension Components.Schemas.FlowFilter {
-    /// Whether a playback flow follows a Jellyfin device: every one while it names none.
+    /// Whether a playback flow follows a player: every one while it names none.
     func follows(_ device: String) -> Bool {
         guard let devices, !devices.isEmpty else { return true }
         return devices.contains(device)
     }
 
     /// One device checked or unchecked among those offered. Back to every device once all are
-    /// checked, so a device Jellyfin sees later is followed too; none checked is every device too,
+    /// checked, so a player a media server sees later is followed too; none checked is every device too,
     /// as Quai reads it (the editor keeps the last one on).
     func following(_ device: String, _ followed: Bool, among offered: [String]) -> Self {
         var chosen = Set(offered.filter(follows))

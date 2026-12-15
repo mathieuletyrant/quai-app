@@ -78,6 +78,7 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
               case "radarr":
               case "sonarr":
               case "jellyfin":
+              case "plex":
               case "reclaimerr":
               case "seerr":
               case "cleanuparr":
@@ -206,6 +207,8 @@ type Send = (
 /** A request with the service's key, where that service reads it. */
 const withKey = (service: HomeService, key: string) => {
   if (service === "jellyfin") return HttpClientRequest.setHeader("Authorization", `MediaBrowser Token="${key}"`)
+  // Plex answers XML unless asked for JSON.
+  if (service === "plex") return HttpClientRequest.setHeaders({ "X-Plex-Token": key, Accept: "application/json" })
   return service === "reclaimerr" ? HttpClientRequest.bearerToken(key) : HttpClientRequest.setHeader("X-Api-Key", key)
 }
 

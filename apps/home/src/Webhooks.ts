@@ -7,7 +7,7 @@ import { HomeKey } from "./HomeKey.ts"
 import { Journal } from "./Journal.ts"
 import { Link } from "./Link.ts"
 
-/** The services whose webhooks Quai Home receives. Jellyfin is polled (its sessions). */
+/** The services whose webhooks Quai Home receives. A media server is polled (its sessions). */
 export const webhookServices: ReadonlyArray<Service> = ["radarr", "sonarr", "seerr"]
 import { LocalHome } from "./LocalHome.ts"
 

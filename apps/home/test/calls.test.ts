@@ -54,6 +54,26 @@ describe("calls", () => {
     }).pipe(Effect.provide(callsWith(() => ({ json: { version: "5.0" } }), seen)))
   })
 
+  it.effect("Plex is called with its token, and asked for JSON: it answers XML otherwise", () => {
+    const seen: Array<Seen> = []
+    return Effect.gen(function*() {
+      const calls = yield* Calls
+      yield* calls.run(request({ service: "plex", method: "GET", path: "/status/sessions" }))
+      expect(seen[0]!.url.href).toBe("http://plex:32400/status/sessions")
+      expect(seen[0]!.headers["x-plex-token"]).toBe("masked")
+      expect(seen[0]!.headers["accept"]).toBe("application/json")
+      expect(seen[0]!.headers["x-api-key"]).toBeUndefined()
+    }).pipe(
+      Effect.provide(
+        callsWith(
+          () => ({ json: { MediaContainer: { size: 0 } } }),
+          seen,
+          configLayer({ plex: { url: "http://plex:32400", apiKey: Redacted.make("masked") } })
+        )
+      )
+    )
+  })
+
   it.effect("runs the library reads with the service's key", () => {
     const seen: Array<Seen> = []
     return Effect.gen(function*() {

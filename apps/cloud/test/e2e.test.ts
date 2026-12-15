@@ -3,7 +3,7 @@ import { Activities } from "@quai/domain/flows/Activities.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import { torrentsWatchId as watchIdOf } from "@quai/domain/integrations/downloadClients.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
-import { watchIds } from "@quai/domain/integrations/jellyfin.ts"
+import { watchIds as watchIdsOf } from "@quai/domain/integrations/mediaServer.ts"
 
 const torrentsWatchId = watchIdOf("qbittorrent")
 import { Apns } from "@quai/domain/push/Apns.ts"
@@ -14,6 +14,8 @@ import { makeApns } from "../src/push/ApnsClient.ts"
 import { cloudLive, makeFakeHome } from "./fakeHome.ts"
 import { fixture } from "./fixtures.ts"
 import { fakeApns } from "./push/fakeApns.ts"
+
+const watchIds = watchIdsOf("jellyfin")
 
 const keyPem = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).privateKey
   .export({ type: "pkcs8", format: "pem" }).toString()

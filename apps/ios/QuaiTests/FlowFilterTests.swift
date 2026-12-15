@@ -9,7 +9,7 @@ struct FlowFilterTests {
     private let offered = ["Living Room TV", "Kids' iPad", "Firefox"]
     private let playback = Components.Schemas.IphoneFlow(
         id: "playback",
-        name: "Jellyfin playback",
+        name: "Playback",
         builtIn: true,
         enabled: true,
         color: "#4FC3F7",
@@ -57,9 +57,9 @@ struct FlowFilterTests {
         var flow = playback
         #expect(SettingsView.state(of: flow).isEmpty)
         flow.filter.devices = ["Firefox"]
-        #expect(SettingsView.state(of: flow) == "1 device")
+        #expect(SettingsView.state(of: flow) == "1 player")
         flow.filter.devices = ["Firefox", "Living Room TV"]
-        #expect(SettingsView.state(of: flow) == "2 devices")
+        #expect(SettingsView.state(of: flow) == "2 players")
         flow.filter.devices = []
         #expect(SettingsView.state(of: flow).isEmpty)
     }

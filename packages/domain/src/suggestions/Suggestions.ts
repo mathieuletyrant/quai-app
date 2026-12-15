@@ -11,21 +11,15 @@ import { HomeDocuments, HomeLink, offlineMessage, toOffline } from "../home/Home
 import { HomeReads } from "../home/HomeReads.ts"
 import { workedOutList } from "../home/WorkedOutList.ts"
 import { epochSeconds } from "../integrations/arr.ts"
-import {
-  playedRead,
-  playedSeriesIds,
-  seriesRead,
-  usersRead,
-  type Watched,
-  watchedOf
-} from "../integrations/jellyfin.ts"
+import type { Watched } from "../integrations/mediaServer.ts"
+import { mediaServersOf } from "../integrations/mediaServers.ts"
 import { radarrMoviesRead } from "../integrations/radarr.ts"
 import { genresNamed, Seerr } from "../integrations/seerr.ts"
 import { sonarrSeriesRead } from "../integrations/sonarr.ts"
 
 /**
  * For you (GLOSSARY): ideas of titles to add, from TMDB's recommendations for what the home watched
- * last on Jellyfin and the last titles added to Radarr and Sonarr. Quai Home works them out every
+ * last on its media servers and the last titles added to Radarr and Sonarr. Quai Home works them out every
  * hour, and after a title is added: each working out asks Seerr (TMDB) once per title it comes from.
  */
 export const suggestionsWorkedOutEveryMs = 3600_000
@@ -90,7 +84,7 @@ export const latestSources = (titles: ReadonlyArray<Source>): ReadonlyArray<Sour
     sourcesLimit
   )
 
-/** A title the ideas come from: watched on Jellyfin, or only added to the library. */
+/** A title the ideas come from: watched on a media server, or only added to the library. */
 export interface IdeaSource {
   readonly kind: TitleKind
   readonly tmdbId: number
@@ -101,7 +95,7 @@ export interface IdeaSource {
 /**
  * The titles the ideas come from: the ones watched last (by anyone of the home), then the ones
  * added last that aren't among them, none of those `setAside` (the next ones come instead). A title
- * watched is named as the library names it, when it has it (Jellyfin may name it in another language).
+ * watched is named as the library names it, when it has it (a media server may name it in another language).
  */
 export const sourcesOf = (
   watched: ReadonlyArray<Watched>,
@@ -264,34 +258,14 @@ export class Suggestions extends Context.Service<Suggestions, {
       })
 
       /**
-       * What the home watched on Jellyfin, every user of it: nothing when Jellyfin isn't reached or
+       * What the home watched on its media servers, anyone: nothing for one that isn't reached or
        * doesn't answer (the ideas come from the titles added alone, then).
        */
-      const watchedOnJellyfin = (services: ReadonlyArray<string>) =>
-        Effect.gen(function*() {
-          if (!services.includes("jellyfin")) return []
-          const users = Option.getOrElse(yield* reads.read(usersRead), () => [])
-          const perUser = yield* Effect.forEach(
-            users.filter((user) => user.Policy?.IsDisabled !== true),
-            (user) =>
-              Effect.gen(function*() {
-                const { values: { episodes, movies } } = yield* reads.all({
-                  movies: playedRead(user.Id, "Movie"),
-                  episodes: playedRead(user.Id, "Episode")
-                })
-                const played = Option.getOrElse(episodes, () => ({ Items: [] }))
-                const ids = playedSeriesIds(played)
-                const series = ids.length === 0 ? Option.none() : yield* reads.read(seriesRead(user.Id, ids))
-                return watchedOf({
-                  movies: Option.getOrElse(movies, () => ({ Items: [] })),
-                  episodes: played,
-                  series: Option.getOrElse(series, () => ({ Items: [] }))
-                })
-              }),
-            { concurrency: 2 }
-          )
-          return perUser.flat()
-        })
+      const watchedAtHome = (services: ReadonlyArray<string>) =>
+        Effect.map(
+          Effect.forEach(mediaServersOf(services), (server) => server.watched(reads)),
+          (perServer) => perServer.flat()
+        )
 
       const hiddenIds = Effect.map(
         Effect.mapError(documents.list(hiddenPrefix), toOffline),
@@ -313,7 +287,7 @@ export class Suggestions extends Context.Service<Suggestions, {
             })
             const { answered, titles } = yield* library
             if (!answered) return silent()
-            const watched: ReadonlyArray<Watched> = yield* watchedOnJellyfin(home.value.services)
+            const watched: ReadonlyArray<Watched> = yield* watchedAtHome(home.value.services)
             const aside = new Set((yield* setAside).map((source) => source.id))
             const recommended = yield* Effect.forEach(
               sourcesOf(watched, titles, aside),

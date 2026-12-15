@@ -1,5 +1,12 @@
 import { describe, expect, it } from "@effect/vitest"
-import { type ActiveAlerts, appReads, appReadsHeader, HomeProtocol, isLaterDownloadClient } from "@quai/api"
+import {
+  type ActiveAlerts,
+  appReads,
+  appReadsHeader,
+  HomeProtocol,
+  isLaterDownloadClient,
+  isLaterMediaServer
+} from "@quai/api"
 import { appReadsOf, readable, readableAlerts, readableOnly } from "@quai/domain/http/AppReads.ts"
 
 const before = appReadsOf(undefined)
@@ -8,11 +15,25 @@ const current = appReadsOf(appReads.downloadClients)
 describe("what the app says it reads", () => {
   it("named in a header the Cloud passes on to the home; an app from before sends none", () => {
     expect(HomeProtocol.relayedHeaders).toContain(appReadsHeader)
-    expect(before).toEqual({ downloadClients: false })
-    expect(current).toEqual({ downloadClients: true })
-    expect(appReadsOf(" other , downloadClients ")).toEqual({ downloadClients: true })
-    expect(appReadsOf("")).toEqual({ downloadClients: false })
-    expect(appReadsOf("downloadclients")).toEqual({ downloadClients: false })
+    expect(before).toEqual({ downloadClients: false, mediaServers: false })
+    expect(current).toEqual({ downloadClients: true, mediaServers: false })
+    expect(appReadsOf(" other , downloadClients ")).toEqual({ downloadClients: true, mediaServers: false })
+    expect(appReadsOf("")).toEqual({ downloadClients: false, mediaServers: false })
+    expect(appReadsOf("downloadclients")).toEqual({ downloadClients: false, mediaServers: false })
+    expect(appReadsOf("downloadClients,mediaServers")).toEqual({ downloadClients: true, mediaServers: true })
+  })
+
+  it("the later media servers are every one but Jellyfin: Plex, which an app reads only once it says so", () => {
+    expect(["jellyfin", "plex", "radarr", "home"].map(isLaterMediaServer)).toEqual([false, true, false, false])
+    // An app that reads the later download clients but not the media servers still gets no Plex.
+    expect(["jellyfin", "plex", "transmission"].filter(readable(before))).toEqual(["jellyfin"])
+    expect(["jellyfin", "plex", "transmission"].filter(readable(current))).toEqual(["jellyfin", "transmission"])
+    expect(["jellyfin", "plex", "transmission"].filter(readable(appReadsOf("mediaServers")))).toEqual([
+      "jellyfin",
+      "plex"
+    ])
+    expect(["jellyfin", "plex", "transmission"].filter(readable(appReadsOf("downloadClients,mediaServers"))))
+      .toHaveLength(3)
   })
 
   it("the later download clients are every one but qBittorrent, which every app reads", () => {

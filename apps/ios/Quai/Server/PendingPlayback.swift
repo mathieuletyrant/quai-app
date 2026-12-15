@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Play/Pause taps the server hasn't confirmed yet. Quai reads Jellyfin every few seconds, so
+/// The Play/Pause taps the server hasn't confirmed yet. Quai reads the media server every few seconds, so
 /// the activities read right after a tap still carry the old state: until the server says the
 /// same, or a few seconds pass, the app shows what was asked.
 struct PendingPlayback {

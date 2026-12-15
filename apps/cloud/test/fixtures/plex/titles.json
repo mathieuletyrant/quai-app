@@ -1,0 +1,33 @@
+{
+  "MediaContainer": {
+    "size": 2,
+    "Metadata": [
+      {
+        "ratingKey": "101",
+        "type": "movie",
+        "title": "Dune : Deuxième partie",
+        "Guid": [
+          {
+            "id": "imdb://tt15239678"
+          },
+          {
+            "id": "tmdb://693134"
+          }
+        ]
+      },
+      {
+        "ratingKey": "210",
+        "type": "show",
+        "title": "Notre maison",
+        "Guid": [
+          {
+            "id": "tmdb://157014"
+          },
+          {
+            "id": "tvdb://407046"
+          }
+        ]
+      }
+    ]
+  }
+}

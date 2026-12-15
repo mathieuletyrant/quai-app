@@ -21,6 +21,8 @@ export const checkPaths: Record<HomeProtocol.HomeService, string | { readonly pa
     deluge: probes.deluge as { readonly path: string; readonly body: unknown },
     rtorrent: probes.rtorrent as { readonly path: string; readonly body: unknown },
     jellyfin: "/System/Info",
+    // The server's own description: its version, which needs the token.
+    plex: "/",
     reclaimerr: "/api/v1/system",
     seerr: "/api/v1/auth/me",
     cleanuparr: "/api/jobs/QueueCleaner"
@@ -31,6 +33,11 @@ const decodeVersion = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.St
 /** Transmission's `session-get`: "4.0.5 (a6fe2a64aa)", its build left out. */
 const decodeRpcVersion = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ arguments: Schema.Struct({ version: Schema.String }) }))
+)
+
+/** Plex's `/`: "1.41.3.9314-a0bfb8370", its build left out. */
+const decodePlexVersion = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ MediaContainer: Schema.Struct({ version: Schema.String }) }))
 )
 
 const decodeResultVersion = Schema.decodeUnknownOption(
@@ -50,6 +57,8 @@ const versionOf = (service: HomeProtocol.HomeService, body: string): Option.Opti
       return Option.map(decodeResultVersion(body), (decoded) => decoded.result)
     case "rtorrent":
       return Option.filter(xmlRpcAnswer(body), (version) => typeof version === "string") as Option.Option<string>
+    case "plex":
+      return Option.map(decodePlexVersion(body), (decoded) => decoded.MediaContainer.version.split("-")[0]!)
     default:
       return Option.map(decodeVersion(body), (decoded) => decoded.version)
   }

@@ -17,9 +17,9 @@ struct FlowEditorView: View {
     /// The flow as Quai Home has it; nil while a new one isn't saved.
     @State private var saved: Flow?
     @State private var takenIds: Set<String> = []
-    /// The Jellyfin devices a playback flow can follow, as Quai Home last saw them; nil when it
-    /// couldn't ask Jellyfin.
-    @State private var offeredDevices: [Components.Schemas.JellyfinDevice]?
+    /// The players (GLOSSARY) a playback flow can follow, as Quai Home last read them from the home's
+    /// media servers; nil when none answered.
+    @State private var offeredDevices: [Components.Schemas.Player]?
     @State private var status: String?
     @State private var notice: String?
     @State private var busy = false
@@ -141,8 +141,8 @@ struct FlowEditorView: View {
             if let offered = offeredDevices, !offered.isEmpty {
                 deviceToggles(offered)
             } else {
-                GroupedSection(header: "Jellyfin devices", footer: "Jellyfin lists no device: comma-separated, as it names them. Empty: every device.") {
-                    TextField("Every device", text: devicesText)
+                GroupedSection(header: "Players", footer: "No player listed: comma-separated, as Jellyfin or Plex names them. Empty: every player.") {
+                    TextField("Every player", text: devicesText)
                         .font(QuaiFont.body)
                         .textInputAutocapitalization(.never)
                         .padding(.horizontal, 14)
@@ -167,13 +167,13 @@ struct FlowEditorView: View {
         flow.subject == .media ? "Quiet at night: add Quai's filter to your Sleep Focus." : nil
     }
 
-    /// The Jellyfin devices a playback flow follows, each with who last played there: every one
+    /// The players a playback flow follows, each with who last played there when known: every one
     /// while all are on; the last one on stays on.
-    private func deviceToggles(_ offered: [Components.Schemas.JellyfinDevice]) -> some View {
+    private func deviceToggles(_ offered: [Components.Schemas.Player]) -> some View {
         let names = offered.map(\.name)
         let filter = draft?.filter ?? .init()
         let followedCount = names.filter(filter.follows).count
-        return GroupedSection(header: "Jellyfin devices", footer: "Every device while all are on.") {
+        return GroupedSection(header: "Players", footer: "Every player while all are on.") {
             ForEach(offered, id: \.name) { device in
                 Toggle(isOn: Binding(
                     get: { filter.follows(device.name) },

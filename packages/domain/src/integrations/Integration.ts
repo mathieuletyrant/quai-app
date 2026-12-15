@@ -7,7 +7,7 @@ import {
   type IntegrationSource,
   InvalidAction
 } from "@quai/api"
-import { Context, Effect, Option, Schema } from "effect"
+import { Context, Effect, Option, Schema, SchemaGetter } from "effect"
 import type { AlertState } from "../alerts/Alerts.ts"
 import type { Activity } from "../flows/Engine.ts"
 import type { FlowEvent } from "../flows/Events.ts"
@@ -154,3 +154,20 @@ export const readSnapshot = <A>(read: Read<A>, snapshot: Snapshot): Effect.Effec
   const why = snapshot.status === 200 ? "an answer Quai can't read" : `HTTP ${snapshot.status}`
   return Effect.as(Effect.logWarning(`${snapshot.watch.service} ${snapshot.watch.path.split("?")[0]}: ${why}`), value)
 }
+
+/**
+ * A service's own answer (`from`) read into the words every service of its kind is read with (`to`):
+ * a download client's, a media server's. Read
+ * only: Quai never writes one back.
+ */
+export const readAs = <From, To>(
+  from: Schema.Codec<From, unknown>,
+  to: Schema.Codec<To, unknown>,
+  read: (answer: From) => To
+): Schema.Codec<To, unknown> =>
+  from.pipe(
+    Schema.decodeTo(to as Schema.Codec<To, To>, {
+      decode: SchemaGetter.transform(read),
+      encode: SchemaGetter.forbidden<From, To>(() => "a service's answers are only read")
+    })
+  ) as unknown as Schema.Codec<To, unknown>

@@ -29,7 +29,7 @@ _Avoid_: the backend, the server (when it could be Quai Home)
 alert settings, the To fix kinds watched, hidden fixes), stored by Quai Home and read by the domain through its home link.
 
 **Service**. One app of the media stack Quai talks to: Radarr, Sonarr, Prowlarr, qBittorrent,
-Transmission, Deluge, rTorrent, Jellyfin, Seerr, Reclaimerr, Cleanuparr.
+Transmission, Deluge, rTorrent, Jellyfin, Plex, Seerr, Reclaimerr, Cleanuparr.
 _Avoid_: app, integration (that is the domain's module for a service)
 
 **Download client** (`DownloadClient`, `packages/domain/src/integrations/downloadClient.ts`). The
@@ -56,6 +56,21 @@ An app from before Transmission reads the services' names strictly: Quai sends t
 clients' only to an app that says it reads them (`AppReads`, the `x-quai-reads` header), and leaves
 the rows that name them out for the others.
 _Avoid_: torrent client, downloader, qBittorrent (for whichever the home has)
+
+**Media server** (`MediaServer`, `packages/domain/src/integrations/mediaServer.ts`). The service the
+home watches its titles on: Jellyfin or Plex. A home may have both: Quai reads every one Quai Home
+reaches (`mediaServersOf`), Jellyfin first. Everything Quai reads of a server and asks of it goes
+through one interface, each server answering in its own API and in the same words: what plays on it
+now, the players it has seen, its remote control, the titles it got last and a series' episodes
+(what makes a download *Ready to watch*: with two servers, once either has the title), and what the
+home watched on it (For you). Adding a server is writing that interface for it; what a server can't
+do, it refuses in words. A playback's key names Plex (`playback:plex:<session>:<item>`), Jellyfin's
+names none: its buttons go to the server it plays on. Plex takes a key like the others: its owner's
+token. It has no Play/Pause toggle, so Quai sends the one the playback as last read calls for, to
+the player through the server (a player that takes no remote control refuses it); its Stop ends the
+session from the server, which Plex does with a Plex Pass only. An app from before Plex reads the
+services' names strictly: Quai names Plex only to an app that says it reads it (`AppReads`).
+_Avoid_: player (that is what a server plays on), streaming server, Jellyfin (for whichever the home has)
 
 **Service settings** (`ServiceSettings`). Each service's address and key, as Quai Home uses them:
 from an environment variable (`QUAI_RADARR_URL`…), which wins, or from the console's **Services
@@ -175,7 +190,7 @@ hosted Cloud's APNs key, so a flow's Test shows a Live Activity.
 
 **iPhone** (`Device`, `DeviceId`). An iPhone paired with a home: the app on it, its notification
 and push-to-start tokens, its Live Activities' channels, its preferences. The code says *device*, words people read say *iPhone*.
-_Avoid_: device in UI text, client, phone. A Jellyfin *device* (a TV, a player) is never an iPhone.
+_Avoid_: device in UI text, client, phone. A *player* (a TV, a box) is never an iPhone.
 
 **Pairing** (`PairingCode`). Linking an iPhone to a home: the console shows a short-lived code and
 its QR link, the app sends it back and gets its device token.
@@ -225,8 +240,12 @@ needs you: "2 to fix", "1 request", "1 alert", each a button to its screen (To f
 Alerts). A count at zero isn't shown; with nothing to count, there's no row.
 _Avoid_: badges, notifications
 
-**Jellyfin device** (`JellyfinDevice`). A TV, a player, a browser Jellyfin plays on, by the name
-Jellyfin gives it. A playback flow's filter lists the ones it follows. Never an iPhone of Quai's.
+**Player** (`Player`). A TV, a box, a browser a media server plays on, by the name the server gives
+it (Jellyfin's devices, Plex's). A playback flow's filter lists the ones it follows (`filter.devices`,
+its name on the wire from when Jellyfin was the only server); a home with two servers lists the
+players of both, a name both know once. Jellyfin says who last played on each, and lists the most
+recently used first; Plex says neither. Never an iPhone of Quai's.
+_Avoid_: Jellyfin device, device (an iPhone's word in code), client
 
 **Appearance** (`Appearance`). How the app is drawn on an iPhone: *Automatic* (as the iPhone is,
 Settings → Display & Brightness), *Light* or *Dark*. Chosen in Settings → On this iPhone, kept on
@@ -241,12 +260,12 @@ chose none (*Nobody*) *adds* them straight to Radarr and Sonarr instead.
 
 **Flow** (`Flow`, `IphoneFlow`). The description of one kind of Live Activity: its subject and
 filter, its steps, and when it ends. Each paired iPhone's own: it starts with its copies of the
-built-in flows (Download, Jellyfin playback, Requests, Today's releases), edits, deletes and resets
+built-in flows (Download, Playback, Requests, Today's releases), edits, deletes and resets
 them, makes its own from the same pieces, and its activities go to it alone. The engine runs every
 iPhone's flows, each by its owned id (`<deviceId>:<flowId>`).
 _Avoid_: automation, rule, workflow
 
-**Subject** (`FlowSubject`). What one activity follows: a title's download (*media*), a Jellyfin
+**Subject** (`FlowSubject`). What one activity follows: a title's download (*media*), a media server's
 *playback*, a Seerr *request*, or a *day*.
 
 **Step** (`FlowStep`). One stage of a flow, entered by one catalog event, with what it shows
@@ -321,7 +340,7 @@ running activity at a time.
 
 ## Titles and the stack
 
-**Title**. A movie or a series, as Radarr, Sonarr, Seerr and Jellyfin know it, matched across them
+**Title**. A movie or a series, as Radarr, Sonarr, Seerr and the media server know it, matched across them
 by its TMDB, TVDB or IMDb id.
 _Avoid_: media, item (in words people read)
 
@@ -350,11 +369,11 @@ title's *Title page* when the library has it, else Seerr's page, to request it.
 _Avoid_: actor page, cast page
 
 **For you** (`Suggestions`, `GET /api/suggestions`). Ideas of titles to add, from the library: TMDB's
-recommendations (through Seerr) for the 15 titles the home watched last on Jellyfin (anyone, movies and
+recommendations (through Seerr) for the 15 titles the home watched last on its media servers (anyone, movies and
 series) and, after them, added last to Radarr and Sonarr, each idea once with the titles that recommend
 it (its *because*, and *watched* for those watched, which weigh double), most recommended first, then
 the best rated. Only titles free to request: none the library has, Seerr was asked for, or anyone
-played on Jellyfin. Worked out by Quai Home every hour and right after a title is added, the 100 best
+played on a media server. Worked out by Quai Home every hour and right after a title is added, the 100 best
 kept; the iPhone lists them all, the best first: its tile shows the best four, the screen it opens
 every one. A pull works them out again. The screen's filters keep the ideas of a kind, of a genre
 (TMDB's, as Seerr names it for movies or for series; an idea's `genres`), rated 7 or 8 and more, or

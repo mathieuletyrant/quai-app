@@ -26,7 +26,7 @@ export interface Activity {
   readonly downloadId: string | null
   /** How to find the title in the media server, once a service told. */
   readonly lookup: MediaLookup | null
-  /** A playback's Jellyfin device, which an iPhone may not follow. Absent: any other activity, or one from before. */
+  /** A playback's player (GLOSSARY), which an iPhone may not follow. Absent: any other activity, or one from before. */
   readonly device?: string
   /** When the current step began. */
   readonly enteredAt: number

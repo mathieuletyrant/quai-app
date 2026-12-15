@@ -3,12 +3,12 @@ import type { Read } from "../home/HomeReads.ts"
 import {
   type DownloadClient,
   FinishedTorrent,
-  readAs,
   TorrentFile,
   TorrentProgress,
   Transfer,
   unknownEta
 } from "./downloadClient.ts"
+import { readAs } from "./Integration.ts"
 import { readJson } from "./Integration.ts"
 
 const service = "deluge"

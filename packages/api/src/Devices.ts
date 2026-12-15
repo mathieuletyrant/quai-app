@@ -183,23 +183,23 @@ export const DevicePreferences = Schema.Struct({
 }).annotate({ identifier: "DevicePreferences" })
 export type DevicePreferences = typeof DevicePreferences.Type
 
-/** A Jellyfin device a playback flow can follow: a TV, a player, a browser. Never an iPhone of Quai's. */
-export const JellyfinDevice = Schema.Struct({
-  /** As Jellyfin names it, and as filters and preferences list it. */
+/** A player (GLOSSARY) a playback flow can follow: a TV, a box, a browser a media server plays on. Never an iPhone of Quai's. */
+export const Player = Schema.Struct({
+  /** As its media server names it, and as a flow's filter lists it. */
   name: Schema.String,
-  /** The Jellyfin user who last played on it, when Jellyfin says. */
+  /** The media server's user who last played on it, when it says (Jellyfin does). */
   lastUser: Schema.optionalKey(Schema.String)
-}).annotate({ identifier: "JellyfinDevice" })
-export type JellyfinDevice = typeof JellyfinDevice.Type
+}).annotate({ identifier: "Player" })
+export type Player = typeof Player.Type
 
 /**
  * One of this iPhone's flows, as its settings list and edit it. A playback flow also says which
- * Jellyfin devices it can follow, most recently used first: those of its filter, then every one
- * Jellyfin knows. Absent when Jellyfin couldn't be read.
+ * players it can follow (`devices`, as the filter names them): those of its filter, then every one
+ * the home's media servers know, most recently used first when they say. Absent when none could be read.
  */
 export const IphoneFlow = Schema.Struct({
   ...Flow.fields,
-  devices: Schema.optionalKey(Schema.Array(JellyfinDevice))
+  devices: Schema.optionalKey(Schema.Array(Player))
 }).annotate({ identifier: "IphoneFlow" })
 export type IphoneFlow = typeof IphoneFlow.Type
 
