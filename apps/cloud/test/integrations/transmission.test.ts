@@ -1,5 +1,4 @@
 import { describe, expect, it } from "@effect/vitest"
-import { defaultAlertSettings } from "@quai/api"
 import type { Activity } from "@quai/domain/flows/Engine.ts"
 import { speeds } from "@quai/domain/integrations/downloadClient.ts"
 import {
@@ -14,41 +13,10 @@ import { categoryOf, pausedByHand, transmissionClient } from "@quai/domain/integ
 import { Effect, Option } from "effect"
 import { TestClock } from "effect/testing"
 import { fixture } from "../fixtures.ts"
-import { download } from "../flows/helpers.ts"
+import { activity, andor, ctx as clientCtx, dune } from "./clients.ts"
 
-const dune = "8bb0fb90441a2c49557697a3f0b5ebf949cd540e"
-const andor = "c126d57d4aa3ef5f6e38df0b83de4732aa6b6c11"
-
-const activity = (downloadId: string): Activity => ({
-  key: `download|${downloadId}`,
-  flowId: "download",
-  subjectKey: `movie:${downloadId}`,
-  title: "Dune",
-  stepIndex: 1,
-  tone: "active",
-  values: {},
-  downloadId,
-  lookup: null,
-  enteredAt: 0,
-  movedAt: 0,
-  lastEventAt: 0,
-  endedAt: null,
-  pushedAt: 0,
-  pushedFingerprint: null
-})
-
-const ctx = (
-  running: ReadonlyArray<Activity>,
-  services: WatchContext["services"] = ["transmission"]
-): WatchContext => ({
-  flows: [download],
-  running,
-  services,
-  now: 0,
-  timeZone: "UTC",
-  alerts: defaultAlertSettings,
-  gone: []
-})
+const ctx = (running: ReadonlyArray<Activity>, services: WatchContext["services"] = ["transmission"]) =>
+  clientCtx(running, services)
 
 const body = (name: string) => JSON.stringify(fixture(`transmission/${name}.json`))
 /** A recorded answer, changed: what Transmission says of its first torrent. */
@@ -133,10 +101,11 @@ describe("Transmission's torrents", () => {
 })
 
 describe("Transmission's finished torrents", () => {
-  const finished = (answer: string) => Option.getOrThrow(readJson(transmissionClient.finishedRead.schema, answer))
+  const finished = (answer: string) =>
+    Option.getOrThrow(readJson(transmissionClient.seeding.finishedRead.schema, answer))
 
   it("asks every torrent's fields, Transmission filtering nothing itself", () => {
-    expect(transmissionClient.finishedRead).toMatchObject({
+    expect(transmissionClient.seeding.finishedRead).toMatchObject({
       service: "transmission",
       path: "/transmission/rpc",
       body: { method: "torrent-get" }
@@ -179,11 +148,11 @@ describe("Transmission's finished torrents", () => {
   })
 
   it("a refused answer can't be read", () => {
-    expect(Option.isNone(readJson(transmissionClient.finishedRead.schema, refused))).toBe(true)
+    expect(Option.isNone(readJson(transmissionClient.seeding.finishedRead.schema, refused))).toBe(true)
   })
 
   it("a torrent's files, under its folder; a torrent it no longer has: none", () => {
-    const read = transmissionClient.filesRead(dune)
+    const read = transmissionClient.seeding.filesRead(dune)
     expect(read.body).toEqual({ method: "torrent-get", arguments: { ids: [dune], fields: ["files"] } })
     expect(Option.getOrThrow(readJson(read.schema, body("torrent-get-files")))).toEqual([
       { name: "Dune.Part.Two.2024.1080p.WEB-DL-FLUX/Dune.nfo", size: 7 },
@@ -204,15 +173,15 @@ describe("Transmission's speeds and removal", () => {
   })
 
   it("takes torrents out with their files; a 200 that isn't a success is a refusal in its words", () => {
-    expect(transmissionClient.removeCall([dune, andor])).toEqual({
+    expect(transmissionClient.removal.call([dune, andor])).toEqual({
       service: "transmission",
       method: "POST",
       path: "/transmission/rpc",
       body: { method: "torrent-remove", arguments: { ids: [dune, andor], "delete-local-data": true } }
     })
-    expect(transmissionClient.refusal(JSON.stringify({ arguments: {}, result: "success" }))).toBeUndefined()
-    expect(transmissionClient.refusal(refused)).toBe("Transmission: method name not recognized")
-    expect(transmissionClient.refusal("<html>")).toBe("Transmission's answer can't be read")
+    expect(transmissionClient.removal.refusal(JSON.stringify({ arguments: {}, result: "success" }))).toBeUndefined()
+    expect(transmissionClient.removal.refusal(refused)).toBe("Transmission: method name not recognized")
+    expect(transmissionClient.removal.refusal("<html>")).toBe("Transmission's answer can't be read")
   })
 })
 

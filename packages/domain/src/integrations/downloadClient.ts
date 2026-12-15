@@ -1,11 +1,12 @@
 import type { DownloadClientService } from "@quai/api"
-import { Schema } from "effect"
+import { Schema, SchemaGetter } from "effect"
 import type { FlowEvent } from "../flows/Events.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
 import type { Read } from "../home/HomeReads.ts"
 
-/** A torrent's progress, as the Download flow shows it. */
+/** A download's progress, as the Download flow shows it. */
 export const TorrentProgress = Schema.Struct({
+  /** Its download id (GLOSSARY: download): a torrent's hash. */
   hash: Schema.String,
   /** 0 to 1. */
   progress: Schema.Number,
@@ -87,27 +88,56 @@ export interface NotConnectableWords {
 /**
  * A download client (GLOSSARY): everything Quai reads of one and asks of it, each in the client's
  * own API, answered in the same words. Adding a client is writing this for it and listing it in
- * `downloadClients.ts`; the flows, the alerts, Upcoming and Free up space follow.
+ * `downloadClients.ts`; the flows, the alerts, Upcoming and Free up space follow. What a client
+ * can't say or do is left out, and what needs it does without: rTorrent deletes no file (no Free up
+ * space) and doesn't tell whether peers reach it (no Not connectable).
  */
 export interface DownloadClient {
   readonly service: DownloadClientService
-  /** The progress of the torrents of these hashes (lowercase); one the client no longer has is left out. */
-  readonly progressRead: (hashes: ReadonlyArray<string>) => Read<ReadonlyArray<TorrentProgress>>
-  /** Every finished torrent. */
-  readonly finishedRead: Read<ReadonlyArray<FinishedTorrent>>
-  /** A torrent's files: what tells a cross-seed holding part of another's files. */
-  readonly filesRead: (hash: string) => Read<ReadonlyArray<TorrentFile>>
+  /**
+   * The progress of the downloads of these ids (lowercase, as Radarr and Sonarr gave them); one the
+   * client no longer has is left out.
+   */
+  readonly progressRead: (ids: ReadonlyArray<string>) => Read<ReadonlyArray<TorrentProgress>>
   readonly transferRead: Read<Transfer>
-  /** Whether peers reach it, and how often to ask: a client that tests its port from outside is asked less. */
-  readonly connectionRead: Read<Connection>
-  readonly connectionEverySeconds: number
+  /** What it says of the torrents it finished, which it seeds. */
+  readonly seeding: {
+    /** Every finished torrent. */
+    readonly finishedRead: Read<ReadonlyArray<FinishedTorrent>>
+    /** A torrent's files: what tells a cross-seed holding part of another's files. */
+    readonly filesRead: (hash: string) => Read<ReadonlyArray<TorrentFile>>
+  }
+  /** Whether peers reach it, for a client that says it; without it, no Not connectable alert. */
+  readonly connection?: {
+    readonly read: Read<Connection>
+    /** How often to ask: a client that tests its port from outside is asked less. */
+    readonly everySeconds: number
+  }
   /** The statuses that aren't `connected`, in words; another one is said as the client says it. */
   readonly notConnectable: Readonly<Record<string, NotConnectableWords>>
-  /** Takes the torrents out, their files with them. */
-  readonly removeCall: (hashes: ReadonlyArray<string>) => CallRequest
-  /** Why the client refused a call it answered 2xx, in its words (Transmission answers 200 to everything). */
-  readonly refusal: (body: string) => string | undefined
+  /** Taking torrents out with their files, for a client that can; without it, no Free up space. */
+  readonly removal?: {
+    readonly call: (hashes: ReadonlyArray<string>) => CallRequest
+    /** Why the client refused a call it answered 2xx, in its words (Transmission answers 200 to everything). */
+    readonly refusal: (body: string) => string | undefined
+  }
 }
+
+/**
+ * A client's own answer (`from`) read into the words every client's are read with (`to`). Read
+ * only: Quai never writes one back.
+ */
+export const readAs = <From, To>(
+  from: Schema.Codec<From, unknown>,
+  to: Schema.Codec<To, unknown>,
+  read: (answer: From) => To
+): Schema.Codec<To, unknown> =>
+  from.pipe(
+    Schema.decodeTo(to as Schema.Codec<To, To>, {
+      decode: SchemaGetter.transform(read),
+      encode: SchemaGetter.forbidden<From, To>(() => "a download client's answers are only read")
+    })
+  ) as unknown as Schema.Codec<To, unknown>
 
 /** "12.4 MB/s", "850 KB/s": decimal units, as qBittorrent's own web UI rounds them. */
 export const speed = (bytesPerSecond: number) => {

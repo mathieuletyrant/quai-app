@@ -640,12 +640,14 @@ final class Connection {
         alerts?.services?.contains(service) ?? true
     }
 
-    /// The home's download client, by its name: the one Quai Home reaches, qBittorrent first when it
-    /// reaches both; not known yet (the alerts not read), "the download client".
+    /// The home's download client, by its name: the first Quai Home reaches, in the order Quai follows
+    /// them; not known yet (the alerts not read), "the download client".
     var downloadClientName: String {
         guard let services = alerts?.services else { return "the download client" }
         if services.contains(.qbittorrent) { return "qBittorrent" }
-        return services.contains(.transmission) ? "Transmission" : "the download client"
+        if services.contains(.transmission) { return "Transmission" }
+        if services.contains(.deluge) { return "Deluge" }
+        return services.contains(.rtorrent) ? "rTorrent" : "the download client"
     }
 
     // MARK: Journal

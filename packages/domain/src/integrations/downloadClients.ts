@@ -7,25 +7,39 @@ import { Clock, Effect, Option } from "effect"
 import { type AlertState, alertState } from "../alerts/Alerts.ts"
 import type { Activity } from "../flows/Engine.ts"
 import type { FlowEvent } from "../flows/Events.ts"
+import { delugeClient } from "./deluge.ts"
 import type { DownloadClient, TorrentProgress } from "./downloadClient.ts"
 import { progressEvent } from "./downloadClient.ts"
 import { type Integration, readSnapshot, runningWhere, type WatchContext, watchOf } from "./Integration.ts"
 import { qbittorrentClient } from "./qbittorrent.ts"
+import { rtorrentClient } from "./rtorrent.ts"
 import { transmissionClient } from "./transmission.ts"
 
 /** Every download client Quai reads, by its service. */
 export const downloadClients: Readonly<Record<DownloadClientService, DownloadClient>> = {
   qbittorrent: qbittorrentClient,
-  transmission: transmissionClient
+  transmission: transmissionClient,
+  deluge: delugeClient,
+  rtorrent: rtorrentClient
 }
 
 /**
  * The home's download client: the one Quai Home reaches, the first of them when it reaches several
- * (qBittorrent, then Transmission). A grab is in one client only, so Quai follows one.
+ * (in `DownloadClientService`'s order: qBittorrent first). A grab is in one client only, so Quai
+ * follows one.
  */
 export const downloadClientOf = (services: ReadonlyArray<string>): DownloadClient | undefined => {
   const service = DownloadClientServices.literals.find((candidate) => services.includes(candidate))
   return service === undefined ? undefined : downloadClients[service]
+}
+
+/** A client that takes torrents out with their files: what Free up space works on. */
+export type FreeingClient = DownloadClient & Required<Pick<DownloadClient, "removal">>
+
+/** The home's download client, when Free up space can remove from it. */
+export const freeingClientOf = (services: ReadonlyArray<string>): FreeingClient | undefined => {
+  const client = downloadClientOf(services)
+  return client?.removal === undefined ? undefined : client as FreeingClient
 }
 
 export const isDownloadClient = (service: string): service is DownloadClientService =>
@@ -76,7 +90,7 @@ export const downloadProgress = (client: DownloadClient): Integration => {
     watcher: {
       watches: (context) => {
         const hashes = hashesOf(context)
-        return hashes.length === 0 || downloadClientOf(context.services) !== client
+        return hashes.length === 0 || downloadClientOf(context.services)?.service !== client.service
           ? []
           : [watchOf(torrentsWatchId(client.service), client.progressRead(hashes), 5)]
       },
@@ -85,7 +99,8 @@ export const downloadProgress = (client: DownloadClient): Integration => {
           const torrents = yield* readSnapshot(client.progressRead(hashesOf(context)), snapshot)
           if (Option.isNone(torrents)) return []
           const now = yield* Clock.currentTimeMillis
-          return [...torrents.value.map(progressEvent), ...removedDownloads(downloading(context), torrents.value, now)]
+          const removed = removedDownloads(downloading(context), torrents.value, now)
+          return [...torrents.value.map(progressEvent), ...removed]
         })
     },
     actions: {}
@@ -153,21 +168,22 @@ export const makeConnectionState = (client: Pick<DownloadClient, "service" | "no
  * is the client not answering, Service down's: the alert ends without a word. Another refusal (a 403
  * while Quai Home logs in again) says nothing, nor an answer Quai can't read.
  */
-export const downloadClientConnection = (client: DownloadClient) =>
+export const downloadClientConnection = (client: DownloadClient & Required<Pick<DownloadClient, "connection">>) =>
   Effect.sync((): Integration => {
     const state = makeConnectionState(client)
+    const { everySeconds, read: connectionRead } = client.connection
     return {
       service: client.service,
       alertWatcher: {
         watches: (context) =>
-          context.alerts.notConnectable.enabled && downloadClientOf(context.services) === client
-            ? [watchOf(connectionWatchId(client.service), client.connectionRead, client.connectionEverySeconds)]
+          context.alerts.notConnectable.enabled && downloadClientOf(context.services)?.service === client.service
+            ? [watchOf(connectionWatchId(client.service), connectionRead, everySeconds)]
             : [],
         read: (snapshot) =>
           Effect.gen(function*() {
             if (snapshot.status >= 500) return state.notAnswering()
             if (snapshot.status !== 200) return []
-            const connection = yield* readSnapshot(client.connectionRead, snapshot)
+            const connection = yield* readSnapshot(connectionRead, snapshot)
             if (Option.isNone(connection)) return []
             return state.observe(connection.value.status, yield* Clock.currentTimeMillis)
           }),
@@ -181,5 +197,5 @@ export const downloadClientConnection = (client: DownloadClient) =>
 /** Each download client's integrations: its torrents' progress, and its connection. */
 export const downloadClientIntegrations = Object.values(downloadClients).flatMap((client) => [
   Effect.succeed(downloadProgress(client)),
-  downloadClientConnection(client)
+  ...(client.connection === undefined ? [] : [downloadClientConnection({ ...client, connection: client.connection })])
 ])

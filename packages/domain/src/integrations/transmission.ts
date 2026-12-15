@@ -162,30 +162,33 @@ const ConnectionOfPortTest = answer({ "port-is-open": Schema.optional(Schema.Boo
  * torrent's is the last folder it downloads to, as Radarr, Sonarr and Cleanuparr take it; its labels
  * are its tags. Hashes are told apart whatever their case.
  */
-export const transmissionClient: DownloadClient = {
+export const transmissionClient = {
   service,
   progressRead: (hashes) => rpc("torrent-get", { ids: hashes, fields: progress.fields }, progress.schema),
-  finishedRead: rpc("torrent-get", { fields: finished.fields }, finished.schema),
-  filesRead: (hash) => rpc("torrent-get", { ids: [hash], fields: files.fields }, files.schema),
   transferRead: rpc("session-stats", undefined, TransferOfStats),
+  seeding: {
+    finishedRead: rpc("torrent-get", { fields: finished.fields }, finished.schema),
+    filesRead: (hash) => rpc("torrent-get", { ids: [hash], fields: files.fields }, files.schema)
+  },
   // Transmission has its port tested from outside (its own checker's site): asked every 5 minutes, not every one.
-  connectionRead: rpc("port-test", undefined, ConnectionOfPortTest),
-  connectionEverySeconds: 300,
+  connection: { read: rpc("port-test", undefined, ConnectionOfPortTest), everySeconds: 300 },
   notConnectable: {
     [portClosed]: {
       word: "Port closed",
       detail: "Its port is closed: peers can't reach it, so it hardly seeds. Check the port forwarded to it."
     }
   },
-  removeCall: (hashes) => ({
-    service,
-    method: "POST",
-    path: rpcPath,
-    body: { method: "torrent-remove", arguments: { ids: hashes, "delete-local-data": true } }
-  }),
-  refusal: (body) =>
-    Option.match(readJson(Result, body), {
-      onNone: () => "Transmission's answer can't be read",
-      onSome: ({ result }) => result === "success" ? undefined : `Transmission: ${result}`
-    })
-}
+  removal: {
+    call: (hashes) => ({
+      service,
+      method: "POST",
+      path: rpcPath,
+      body: { method: "torrent-remove", arguments: { ids: hashes, "delete-local-data": true } }
+    }),
+    refusal: (body) =>
+      Option.match(readJson(Result, body), {
+        onNone: () => "Transmission's answer can't be read",
+        onSome: ({ result }) => result === "success" ? undefined : `Transmission: ${result}`
+      })
+  }
+} satisfies DownloadClient

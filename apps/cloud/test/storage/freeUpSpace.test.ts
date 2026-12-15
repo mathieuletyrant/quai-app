@@ -600,7 +600,10 @@ describe("POST /api/storage/seeding-only/remove", () => {
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ services: ["radarr", "sonarr"], answer: recordedHome(routes) })
       const error = yield* Effect.flip(api.removeSeedingOnly({ payload: { ids: [aboutTime] } }))
-      expect(error).toMatchObject({ _tag: "FreeUpSpaceFailed", message: "no download client is reached" })
+      expect(error).toMatchObject({
+        _tag: "FreeUpSpaceFailed",
+        message: "no download client that can remove torrents is reached"
+      })
       expect(home.calls).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
@@ -721,5 +724,79 @@ describe("Free up space on Transmission", () => {
       }, "before")
       const list = yield* api.seedingOnly({ query: { read: "now", unavailable: "since" } })
       expect([list.items, list.unavailable, list.unavailableSince]).toEqual([[], [], []])
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("Free up space on Deluge", () => {
+  const dune = "8bb0fb90441a2c49557697a3f0b5ebf949cd540e"
+  const folder = "/downloads/radarr/Dune.Part.Two.2024.1080p.WEB-DL-FLUX"
+  const later = 1_797_320_657_000 + 2 * 24 * 3600_000
+  const alone: FakeHomeOptions["disk"] = {
+    [`${folder}/Dune.nfo`]: { id: "nfo", links: 1 },
+    [`${folder}/Dune.Part.Two.2024.1080p.WEB-DL-FLUX.mkv`]: { id: "mkv", links: 1 }
+  }
+  const methodOf = (call: Call) => (call.body as { method?: string } | undefined)?.method
+  const rpc = (removed: ReadonlyArray<readonly [string, string]> = []) =>
+    recordedHome({
+      "deluge POST /json": (call) => {
+        switch (methodOf(call)) {
+          case "core.get_torrents_status":
+            return { json: fixture("deluge/torrents-status.json") }
+          case "core.get_torrent_status":
+            return { json: fixture("deluge/torrent-status-files.json") }
+          case "core.remove_torrents":
+            return { json: { result: removed, error: null, id: 1 } }
+          default:
+            return { json: { result: null, error: { message: "Unknown method", code: 2 }, id: 1 } }
+        }
+      },
+      "radarr GET /api/v3/queue": { json: { records: [] } },
+      "radarr GET /api/v3/movie/lookup": "radarr/movie-lookup.json"
+    })
+  const delugePhone = (answer: NonNullable<FakeHomeOptions["answer"]>) =>
+    Effect.gen(function*() {
+      const phone = yield* phoneOn({ services: ["radarr", "deluge"], disk: alone, answer })
+      yield* TestClock.setTime(later)
+      return phone
+    })
+
+  it.effect("lists what only seeds, and Remove takes it out of Deluge with its files", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* delugePhone(rpc())
+      const list = yield* api.seedingOnly({ query: { read: "now" } })
+      expect(list.items.map((item) => [item.id, item.sizeBytes])).toEqual([[dune, 3_000_007]])
+      expect(yield* api.removeSeedingOnly({ payload: { ids: [dune] } })).toEqual({ torrents: 1, sizeBytes: 3_000_007 })
+      expect(home.calls.filter((call) => methodOf(call) === "core.remove_torrents")).toMatchObject([{
+        service: "deluge",
+        method: "POST",
+        path: "/json",
+        body: { method: "core.remove_torrents", params: [[dune], true] }
+      }])
+      expect((yield* (yield* DiskReadings).marks).map((mark) => mark.service)).toEqual(["deluge"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a torrent Deluge couldn't take out: a FreeUpSpaceFailed in its words, and no mark", () =>
+    Effect.gen(function*() {
+      const { api } = yield* delugePhone(rpc([[dune, "Torrent ID does not exist."]]))
+      const error = yield* Effect.flip(api.removeSeedingOnly({ payload: { ids: [dune] } }))
+      expect(error).toMatchObject({ _tag: "FreeUpSpaceFailed", message: "Deluge: Torrent ID does not exist." })
+      expect(yield* (yield* DiskReadings).marks).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("Free up space on rTorrent, which deletes no file", () => {
+  it.effect("nothing is listed, nothing asked of it, and Remove is refused for that", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ services: ["radarr", "rtorrent"], answer: recordedHome(routes) })
+      const list = yield* api.seedingOnly({ query: { read: "now" } })
+      expect([list.items, list.unavailable]).toEqual([[], []])
+      const error = yield* Effect.flip(
+        api.removeSeedingOnly({ payload: { ids: ["8bb0fb90441a2c49557697a3f0b5ebf949cd540e"] } })
+      )
+      expect(error).toMatchObject({
+        _tag: "FreeUpSpaceFailed",
+        message: "no download client that can remove torrents is reached"
+      })
+      expect(home.calls.filter((call) => call.service === "rtorrent")).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 })

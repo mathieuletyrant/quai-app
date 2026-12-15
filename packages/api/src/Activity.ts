@@ -92,7 +92,8 @@ export type EventType = typeof EventType.Type
  * decides itself (the day's end). Not every service: only those a flow hears from.
  */
 export const ServiceName = Schema.Literals([
-  ...Service.pick(["radarr", "sonarr", "qbittorrent", "transmission", "jellyfin", "seerr"]).literals,
+  ...Service.pick(["radarr", "sonarr", "qbittorrent", "transmission", "deluge", "rtorrent", "jellyfin", "seerr"])
+    .literals,
   "quai"
 ]).annotate({ identifier: "ServiceName" })
 export type ServiceName = typeof ServiceName.Type

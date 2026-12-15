@@ -72,7 +72,7 @@ const readStack = (reads: HomeReads["Service"], reach: Reach, calendar: DayReads
     calendars: reads.all({ episodes: calendar.episodes, movies: calendar.movies }),
     cleaner: reach.cleaning ? reads.read(downloadCleanerRead) : none,
     job: reach.cleaning ? reads.read(downloadCleanerJobRead) : none,
-    finished: reach.client === undefined ? none : reads.read(reach.client.finishedRead)
+    finished: reach.client === undefined ? none : reads.read(reach.client.seeding.finishedRead)
   }, { concurrency: "unbounded" })
 }
 
@@ -245,7 +245,7 @@ export const spaceBackOfCarriedOut = (
     const stack = yield* Effect.all({
       cleaner: reach.cleaning ? reads.read(downloadCleanerRead) : none,
       job: reach.cleaning ? reads.read(downloadCleanerJobRead) : none,
-      finished: reach.client === undefined ? none : reads.read(reach.client.finishedRead)
+      finished: reach.client === undefined ? none : reads.read(reach.client.seeding.finishedRead)
     }, { concurrency: "unbounded" })
     const library = yield* readLibrary(reads, reach, grabsSince(addedOnOf(stack.finished), now))
     const plans = { planned: [planned], cleanups: cleanupsOf(reach, stack, now) }

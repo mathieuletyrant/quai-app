@@ -129,6 +129,12 @@ export const anyEnabledFlow = (context: Pick<WatchContext, "flows">, subject: Fl
 export const readJson = <A, I>(schema: Schema.Codec<A, I>, body: string) =>
   Schema.decodeUnknownOption(Schema.fromJsonString(schema))(body)
 
+/** A read's body against its schema: JSON, or what the read parses it as; `None` when it doesn't fit. */
+export const readBody = <A>(read: Pick<Read<A>, "schema" | "parse">, body: string): Option.Option<A> =>
+  read.parse === undefined
+    ? readJson(read.schema, body)
+    : Option.flatMap(read.parse(body), Schema.decodeUnknownOption(read.schema))
+
 /** A read watched: Quai Home polls the same GET the domain reads once, so both are defined once. */
 export const watchOf = (id: string, read: Read<unknown>, everySeconds: number): Watch => ({
   id,
@@ -143,7 +149,7 @@ export const watchOf = (id: string, read: Read<unknown>, everySeconds: number): 
  * (never what it answered), when the service answered other than 200 or with what Quai can't read.
  */
 export const readSnapshot = <A>(read: Read<A>, snapshot: Snapshot): Effect.Effect<Option.Option<A>> => {
-  const value = snapshot.status === 200 ? readJson(read.schema, snapshot.body) : Option.none<A>()
+  const value = snapshot.status === 200 ? readBody(read, snapshot.body) : Option.none<A>()
   if (Option.isSome(value)) return Effect.succeed(value)
   const why = snapshot.status === 200 ? "an answer Quai can't read" : `HTTP ${snapshot.status}`
   return Effect.as(Effect.logWarning(`${snapshot.watch.service} ${snapshot.watch.path.split("?")[0]}: ${why}`), value)

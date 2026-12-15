@@ -1,4 +1,5 @@
 import type { ActionType, EventType, Flow, FlowSubject, ServiceName, StepShow } from "./Activity.ts"
+import { DownloadClientService } from "./Service.ts"
 
 /**
  * Every event a flow can use, with its subject, the services that produce it, and how the app
@@ -37,16 +38,16 @@ export const catalog: ReadonlyArray<{
   {
     type: "download.progress",
     subject: "media",
-    label: "Download progress (qBittorrent, Transmission)",
+    label: "Download progress (the download client)",
     data: true,
-    services: ["qbittorrent", "transmission"]
+    services: DownloadClientService.literals
   },
   {
     type: "download.removed",
     subject: "media",
-    label: "Download gone before its import (qBittorrent, Transmission)",
+    label: "Download gone before its import (a torrent client)",
     data: true,
-    services: ["qbittorrent", "transmission"]
+    services: ["qbittorrent", "transmission", "deluge", "rtorrent"]
   },
   {
     type: "playback.started",

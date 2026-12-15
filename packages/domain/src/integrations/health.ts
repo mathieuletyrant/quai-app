@@ -1,7 +1,10 @@
 import type { HomeProtocol } from "@quai/api"
 import { Clock, Effect } from "effect"
 import { type AlertState, alertState } from "../alerts/Alerts.ts"
+import { rpcBody, rpcPath as delugeRpcPath } from "./deluge.ts"
 import type { Integration } from "./Integration.ts"
+import { rpcPath as rtorrentRpcPath } from "./rtorrent.ts"
+import { xmlRpcCall } from "./xmlRpc.ts"
 
 /** How to ask each service whether it's up: a status endpoint that needs its key, every minute. */
 export const probes: Record<
@@ -18,6 +21,11 @@ export const probes: Record<
     path: "/transmission/rpc",
     body: { method: "session-get", arguments: { fields: ["version"] } }
   },
+  // Its Web UI's JSON-RPC: the daemon's version, which needs its password.
+  deluge: { title: "Deluge", path: delugeRpcPath, body: rpcBody("daemon.get_version", []) },
+  // Its XML-RPC, by POST.
+  rtorrent: { title: "rTorrent", path: rtorrentRpcPath, body: xmlRpcCall("system.client_version", []) },
+  // Public: answers without the key.
   jellyfin: { title: "Jellyfin", path: "/System/Info/Public" },
   // Needs the `system:read` scope; without it Reclaimerr answers 403, which still says it's up.
   reclaimerr: { title: "Reclaimerr", path: "/api/v1/system" },

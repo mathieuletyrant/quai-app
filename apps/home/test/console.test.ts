@@ -339,6 +339,16 @@ describe("services page", () => {
       username: null,
       password: null
     })
+    // Deluge and rTorrent too.
+    expect(merged("deluge", { url: "http://deluge:8112/", secret: "pw" }, undefined)).toEqual({
+      url: "http://deluge:8112",
+      secret: "pw"
+    })
+    expect(endpointOf("rtorrent", { url: "http://rtorrent:8080" })).toEqual({
+      url: "http://rtorrent:8080",
+      username: null,
+      password: null
+    })
     expect(merged("radarr", { url: "http://radarr:7878", secret: "k", username: "ignored" }, undefined)).toEqual({
       url: "http://radarr:7878",
       secret: "k"
@@ -489,6 +499,23 @@ describe("services page", () => {
       outcome: "refused",
       message: "Transmission refused the login (HTTP 401)"
     })
+    // Deluge's `daemon.get_version`, rTorrent's `system.client_version`, as recorded.
+    expect(verdict("deluge", 200, "{\"result\": \"2.1.2.dev0\", \"error\": null, \"id\": 1}")).toEqual({
+      outcome: "ok",
+      message: "Deluge 2.1.2.dev0",
+      version: "2.1.2.dev0"
+    })
+    expect(
+      verdict(
+        "rtorrent",
+        200,
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?><methodResponse><params><param><value><string>0.9.8</string></value></param></params></methodResponse>"
+      )
+    ).toEqual({ outcome: "ok", message: "rTorrent 0.9.8", version: "0.9.8" })
+    // An answer that says no version: reached all the same.
+    expect(verdict("rtorrent", 200, "<html>")).toEqual({ outcome: "ok", message: "rTorrent reached" })
+    expect(verdict("deluge", 200, "{\"result\": null, \"error\": {\"message\": \"Unknown method\", \"code\": 2}}"))
+      .toEqual({ outcome: "ok", message: "Deluge reached" })
     expect(verdict("seerr", 200, "{}")).toEqual({ outcome: "ok", message: "Seerr reached" })
     expect(verdict("sonarr", 401, "")).toMatchObject({ outcome: "refused" })
     expect(verdict("sonarr", 500, "")).toMatchObject({ outcome: "failed" })

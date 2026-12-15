@@ -29,18 +29,23 @@ _Avoid_: the backend, the server (when it could be Quai Home)
 alert settings, the To fix kinds watched, hidden fixes), stored by Quai Home and read by the domain through its home link.
 
 **Service**. One app of the media stack Quai talks to: Radarr, Sonarr, Prowlarr, qBittorrent,
-Transmission, Jellyfin, Seerr, Reclaimerr, Cleanuparr.
+Transmission, Deluge, rTorrent, Jellyfin, Seerr, Reclaimerr, Cleanuparr.
 _Avoid_: app, integration (that is the domain's module for a service)
 
 **Download client** (`DownloadClient`, `packages/domain/src/integrations/downloadClient.ts`). The
-service that downloads what Radarr and Sonarr grab, and seeds it: qBittorrent or Transmission. A home
-has one: the one Quai Home reaches, qBittorrent first when it reaches both (`downloadClientOf`), since
-a grab is in one client only. Everything Quai reads of it and asks of it goes through one interface,
+service that downloads what Radarr and Sonarr grab, and seeds it: qBittorrent, Transmission, Deluge
+or rTorrent, torrent clients all. A home has one: the first of these, in that order, that Quai Home
+reaches (`downloadClientOf`), since a grab is in one client only. Everything Quai reads of it and asks of it goes through one interface,
 each client answering in its own API and in the same words: its torrents' progress, the finished
 torrents, their files, its speeds, whether peers reach it, taking torrents out. Adding a client is
-writing that interface for it. It takes a login, which it may do without, where the other services
+writing that interface for it; what a client can't say or do is left out of it, and what needs it
+does without (rTorrent deletes no file and doesn't tell whether peers reach it: no *Free up space*,
+no *Not connectable*). It takes a login, which it may do without, where the other services
 take a key. Transmission has no category: a torrent's is the last folder it downloads to, as Radarr,
-Sonarr and Cleanuparr take it, and its labels are its tags.
+Sonarr and Cleanuparr take it, and its labels are its tags. Deluge's category is its label (the
+Label plugin's), rTorrent's its label too (`custom1`); neither has tags. Deluge is read through its
+Web UI, which has a password and no user name; rTorrent through the web server in front of its
+XML-RPC (`/RPC2`), whose login it takes.
 An app from before Transmission reads the services' names strictly: Quai sends the later download
 clients' only to an app that says it reads them (`AppReads`, the `x-quai-reads` header), and leaves
 the rows that name them out for the others.
@@ -396,7 +401,8 @@ A tool, not a fix: nothing notifies.
 _Avoid_: make room, cleanup (Cleanuparr's), reclaim
 
 **Seed time** (`seedingSeconds`). How long a torrent has seeded, as its download client counts it
-(qBittorrent's `seeding_time`, Transmission's `secondsSeeding`): its pauses left out, not since it finished. *Free up space* shows each torrent's
+(qBittorrent's `seeding_time`, Transmission's `secondsSeeding`, Deluge's `seeding_time`): its pauses left out, not since it finished.
+rTorrent counts none: the time since the torrent finished is taken, as Cleanuparr takes it. *Free up space* shows each torrent's
 and, under a title's size, the shortest of its torrents': the one a tracker may still count on
 (often a cross-seed added since), not the original's.
 _Avoid_: seeding time, age, uptime
@@ -492,7 +498,9 @@ answering Quai but out of reach of the other peers, for the home's minutes (15 b
 hardly seeds, so the trackers' ratios and bonus points stop growing. Each client says it its own
 way, read by its integration: Transmission's port test, every 5 minutes (Transmission has its port
 tried from outside), *port closed*; qBittorrent's transfer info, every minute, *firewalled* (the port
-forwarded to it is closed) or *disconnected*, which the Services tile also shows before the speeds.
+forwarded to it is closed) or *disconnected*, which the Services tile also shows before the speeds;
+Deluge's session, every minute, *no incoming connection* (no peer came in since it started).
+rTorrent doesn't say: no alert for it.
 A client that doesn't answer is *service down*, not this: the alert then ends without a word.
 _Avoid_: firewalled or port closed alone (that is what a client says), unreachable
 
