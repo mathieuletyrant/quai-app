@@ -76,8 +76,7 @@ struct PairingLinkTests {
         #expect(PairingLink(typedCode: " ", address: PairingLink.hostedCloud) == nil)
         #expect(PairingLink(typedCode: "ABCD2345", address: "") == nil)
         #expect(PairingLink(typedCode: "ABCD2345", address: "cloud.quai.stream") == nil)
-        // App Review types its code, with or without its address.
-        #expect(PairingLink(typedCode: "QUAIREVIEW", address: PairingLink.hostedCloud) == .review)
+        // The demo home's code, with or without its address.
         #expect(PairingLink(typedCode: "quaidemo ", address: PairingLink.hostedCloud) == .demo)
         #expect(PairingLink(typedCode: "QUAIDEMO", address: "https://demo.quai.stream") == .demo)
     }
@@ -85,7 +84,6 @@ struct PairingLinkTests {
     @Test func theDemoHomeIsKnownByItsServer() {
         #expect(PairingLink.demo.serverURLs.map(\.absoluteString) == ["https://demo.quai.stream"])
         #expect(PairingLink.isDemo(PairingLink.demo.serverURLs.first))
-        #expect(PairingLink.isDemo(PairingLink.review.serverURLs.first))
         #expect(!PairingLink.isDemo(URL(string: PairingLink.hostedCloud)))
         #expect(!PairingLink.isDemo(nil))
     }
