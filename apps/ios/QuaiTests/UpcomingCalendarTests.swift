@@ -36,6 +36,15 @@ struct UpcomingCalendarTests {
         #expect(days[4].items.isEmpty)
     }
 
+    @MainActor @Test func eachOfTodaysDotsHasItsRowOnTheTile() throws {
+        // Three things today, one tomorrow: the strip draws three dots, the tile lists those three.
+        let items = try [deletion(1_795_640_400), episode(1_795_723_200), deletion(1_795_608_000), episode(1_795_636_800)]
+        let week = try #require(schedule.weeks(items).first)
+        let dots = week.days[2].items.prefix(UpcomingWeekStrip.dotsPerDay)
+        #expect(dots.count == 3)
+        #expect(Set(dots.map(\.id)) == Set(schedule.soonest(items, count: UpcomingTile.rows).map(\.id)))
+    }
+
     @Test func onlyThisWeekAndTheWeeksWithSomethingAreKept() throws {
         // Mon Nov 30 (next week), Wed Dec 16 (three weeks on): the week of Dec 7 has nothing.
         let weeks = try schedule.weeks([deletion(1_796_032_800), deletion(1_797_415_200)])
