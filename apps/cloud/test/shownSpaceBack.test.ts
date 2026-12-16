@@ -41,6 +41,16 @@ describe("the space back Upcoming last showed", () => {
       expect(yield* shown.heldBy(7)).toEqual([])
     }).pipe(Effect.provide(Shown)))
 
+  it.effect("a torrent now holding a deletion's files: the space it gave back before is no longer said", () =>
+    Effect.gen(function*() {
+      const shown = yield* ShownSpaceBack
+      yield* shown.remember(new Map([[7, 5]]))
+      // A cross-seed added since: Upcoming says who holds the files, it isn't unsure.
+      yield* shown.remember(new Map(), new Map([[7, ["aaa"]]]))
+      expect(yield* shown.of(7)).toBeUndefined()
+      expect(yield* shown.heldBy(7)).toEqual(["aaa"])
+    }).pipe(Effect.provide(Shown)))
+
   it.effect("a thousand at most: the longest not shown are let go first", () =>
     Effect.gen(function*() {
       const shown = yield* ShownSpaceBack

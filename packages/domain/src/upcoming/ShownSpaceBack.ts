@@ -48,7 +48,8 @@ export class ShownSpaceBack extends Context.Service<ShownSpaceBack, {
   /**
    * Upcoming's space back for its planned deletions, and the torrents (lowercase hashes) holding
    * the files of those that give none: each replaces what was remembered for it. A deletion that
-   * gives space back has no torrent left to hold its files.
+   * gives space back has no torrent left to hold its files, and one whose files a torrent holds
+   * no longer gives back what it did; one Upcoming is merely unsure of keeps what was remembered.
    */
   readonly remember: (
     deletions: ReadonlyMap<number, number>,
@@ -155,7 +156,10 @@ export class ShownSpaceBack extends Context.Service<ShownSpaceBack, {
             }
             for (const [candidateId, hashes] of held ?? []) {
               holders.delete(candidateId)
-              if (hashes.length > 0 && (deletions.get(candidateId) ?? 0) <= 0) holders.set(candidateId, hashes)
+              if (hashes.length === 0 || (deletions.get(candidateId) ?? 0) > 0) continue
+              holders.set(candidateId, hashes)
+              // Upcoming says who holds its files: the space it once gave back by itself is no longer so.
+              shown.delete(candidateId)
             }
             for (const kept of [shown, holders]) {
               for (const candidateId of [...kept.keys()].slice(0, Math.max(0, kept.size - rememberedAtMost))) {
