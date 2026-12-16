@@ -121,7 +121,7 @@ private struct PosterFan: View {
         var id: String { item.id }
     }
 
-    /// Back to front: the oldest first, so the newest is drawn last.
+    /// Back to front: the first item is drawn last, so it sits in front.
     private var layers: [Layer] {
         let placements: [(angle: Double, offset: CGFloat)] = [(0, 0), (8, spread), (-8, -spread)]
         return zip(items, placements).map { Layer(item: $0.0, angle: $0.1.angle, offset: $0.1.offset) }.reversed()

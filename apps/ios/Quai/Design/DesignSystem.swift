@@ -295,14 +295,12 @@ struct ProgressBar: View {
     var value: Double
     var color: Color
     var height: CGFloat = 6
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .leading) {
                 Capsule().fill(Palette.barTrack)
                 Capsule().fill(color).frame(width: geometry.size.width * min(max(value, 0), 1))
-                    .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: value)
             }
         }
         .frame(height: height)
