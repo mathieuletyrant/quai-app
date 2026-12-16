@@ -9,6 +9,8 @@ struct ServicesTile: View {
     var small = false
 
     private var color: Color { overview.notAnswering.isEmpty ? Palette.ok : Palette.alert }
+    /// One more that doesn't answer, or one that answers again: the header's symbol bounces.
+    private var bouncesOn: [String] { overview.notAnswering.map(\.id) }
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .leading), count: 4)
 
     var body: some View {
@@ -17,7 +19,7 @@ struct ServicesTile: View {
 
     private var smallBody: some View {
         SquareTile {
-            TileHeader(title: "Services", systemImage: "server.rack", color: color)
+            TileHeader(title: "Services", systemImage: "server.rack", color: color, bouncesOn: bouncesOn)
             Spacer(minLength: 8)
             TileFigure(
                 count: overview.items.count - overview.notAnswering.count,
@@ -28,7 +30,7 @@ struct ServicesTile: View {
             )
             HStack(spacing: 5) {
                 ForEach(overview.items) { item in
-                    Circle().fill(item.answers ? Palette.ok : Palette.alert).frame(width: 8, height: 8)
+                    Circle().fill(item.answers ? Palette.ok : Palette.alert).frame(width: 8, height: 8).animation(.smooth, value: item.answers)
                 }
             }
             .padding(.top, 8)
@@ -39,14 +41,15 @@ struct ServicesTile: View {
 
     private var largeBody: some View {
         Tile {
-            TileHeader(title: "Services", systemImage: "server.rack", color: color, opens: true)
+            TileHeader(title: "Services", systemImage: "server.rack", color: color, opens: true, bouncesOn: bouncesOn)
             Text(overview.headline)
                 .font(TileFont.headline)
                 .foregroundStyle(TileInk.text)
+                .rolls(with: overview.headline)
             LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
                 ForEach(overview.items) { item in
                     HStack(spacing: 6) {
-                        Circle().fill(item.answers ? Palette.ok : Palette.alert).frame(width: 8, height: 8)
+                        Circle().fill(item.answers ? Palette.ok : Palette.alert).frame(width: 8, height: 8).animation(.smooth, value: item.answers)
                         Text(item.name)
                             .font(TileFont.caption)
                             .foregroundStyle(item.answers ? TileInk.muted : TileInk.alert)

@@ -43,10 +43,11 @@ struct StorageTile: View {
                 .font(TileFont.reading)
                 .monospacedDigit()
                 .foregroundStyle(isLow ? Palette.toFix : TileInk.text)
+                .rolls(with: reading.free)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             TileCaption(text: reading.ofTotal)
-            ProgressBar(value: reading.usedShare, color: color)
+            TileDrawing { ProgressBar(value: reading.usedShare * $0, color: color) }
                 .padding(.top, 10)
                 .accessibilityHidden(true)
         }
@@ -81,11 +82,12 @@ struct StorageTile: View {
                 .font(TileFont.value)
                 .monospacedDigit()
                 .foregroundStyle(isLow ? Palette.toFix : TileInk.text)
+                .rolls(with: reading.free)
             TileCaption(text: reading.ofTotal)
             Spacer(minLength: 8)
             TileChevron()
         }
-        ProgressBar(value: reading.usedShare, color: color)
+        TileDrawing { ProgressBar(value: reading.usedShare * $0, color: color) }
             .accessibilityHidden(true)
     }
 }
@@ -122,7 +124,7 @@ struct FreeUpSpaceLine: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TileButtonStyle(isPart: true))
         .accessibilityHint("Opens Free up space")
     }
 }

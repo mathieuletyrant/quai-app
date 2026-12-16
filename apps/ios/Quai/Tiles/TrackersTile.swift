@@ -39,6 +39,7 @@ struct TrackersTile: View {
                                 .accessibilityLabel(trend.label)
                         }
                         Text(tracker.tileRatio)
+                            .rolls(with: tracker.tileRatio)
                             .font(TileFont.value)
                             .monospacedDigit()
                             .foregroundStyle(tracker.notRead != nil ? Palette.toFix : tracker.ratioInk)
@@ -118,11 +119,15 @@ private struct TrackerTileRow: View {
             }
             Spacer(minLength: 8)
             if tracker.points.count > 1 {
-                RatioSparkline(points: tracker.points, color: curveColor)
+                TileDrawing { drawn in
+                    RatioSparkline(points: tracker.points, color: curveColor)
+                        .mask(alignment: .leading) { Rectangle().scaleEffect(x: drawn, anchor: .leading) }
+                }
                     .frame(width: 64, height: 22)
             }
             VStack(alignment: .trailing, spacing: 0) {
                 Text(tracker.tileRatio)
+                    .rolls(with: tracker.tileRatio)
                     .font(TileFont.value)
                     .monospacedDigit()
                     .foregroundStyle(tracker.notRead != nil ? TileInk.muted : tracker.ratioInk)
