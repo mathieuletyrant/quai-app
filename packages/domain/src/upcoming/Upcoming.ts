@@ -29,9 +29,11 @@ import { radarrGrabsRead, radarrMoviesRead } from "../integrations/radarr.ts"
 import type { PlannedCandidate } from "../integrations/reclaimerr.ts"
 import { sonarrGrabsRead, sonarrSeriesRead } from "../integrations/sonarr.ts"
 import { type DayReads, rangeReads, rangeReleases } from "../releases/ReleaseDays.ts"
+import { copies, onlyTorrents } from "../storage/Copies.ts"
+import { SeededFiles } from "../storage/SeededFiles.ts"
 import { byDate, plannedDeletionItems, releaseItems, seedItems, stuckRemovalItems } from "./Rows.ts"
 import { ShownSpaceBack } from "./ShownSpaceBack.ts"
-import { type SpaceBack, spaceBack } from "./SpaceBack.ts"
+import { type SharedFiles, type SpaceBack, spaceBack } from "./SpaceBack.ts"
 import { spaceInputs } from "./SpaceInputs.ts"
 
 /** A torrent older than this is never looked up in the *arr history. */
@@ -45,7 +47,11 @@ export const grabsSince = (addedOn: ReadonlyArray<number>, now: number) =>
 const known = <A>(reached: boolean, value: Option.Option<A>): A | null | undefined =>
   reached ? Option.getOrUndefined(value) : null
 
-const nothingBack: SpaceBack = { deletions: new Map<number, number>(), torrents: new Map<string, number>() }
+const nothingBack: SpaceBack = {
+  deletions: new Map<number, number>(),
+  torrents: new Map<string, number>(),
+  held: new Map<number, ReadonlyArray<string>>()
+}
 
 /** The services Upcoming reads. */
 export interface Reach {
@@ -122,6 +128,30 @@ const readLibrary = (reads: HomeReads["Service"], reach: Reach, since: number) =
 
 export type LibraryReads = Effect.Success<ReturnType<typeof readLibrary>>
 
+/**
+ * The torrents sharing files, as Quai Home's disk shows them now (GLOSSARY: copies). Undefined when
+ * a client didn't answer or the disk couldn't be asked: the torrents are placed by their size then.
+ * Without the downloads mounted no file is seen, and every torrent is placed that way.
+ */
+export const readCopies = (
+  seeded: SeededFiles["Service"],
+  reach: Reach,
+  finished: ReadonlyArray<FinishedOf>
+): Effect.Effect<ReadonlyArray<SharedFiles> | undefined> =>
+  Effect.gen(function*() {
+    if (Option.isNone(allFinished(finished))) return undefined
+    const by = finished.flatMap(({ client, torrents }) => {
+      const reached = reach.clients.find((candidate) => candidate.service === client)
+      return reached === undefined ? [] : [{ client: reached, torrents: Option.getOrElse(torrents, () => []) }]
+    })
+    const files = yield* Effect.option(seeded.onDisk(by))
+    if (Option.isNone(files)) return undefined
+    return copies({ torrents: by.flatMap((of) => of.torrents), files: files.value }).map((set) => ({
+      hashes: set.torrents.map((torrent) => torrent.hash.toLowerCase()),
+      elsewhere: !onlyTorrents(set)
+    }))
+  })
+
 /** What frees space: Reclaimerr's planned deletions and the download cleaner's seed cleanups. */
 export interface Plans {
   readonly planned: ReadonlyArray<PlannedCandidate>
@@ -179,6 +209,8 @@ export interface Gathered {
   readonly plans: Plans
   /** Undefined when nothing frees space, so it wasn't read. */
   readonly library: LibraryReads | undefined
+  /** The torrents sharing files, as the disk showed them; undefined when it wasn't read. */
+  readonly copies?: ReadonlyArray<SharedFiles> | undefined
 }
 
 const hardlinksOf = (library: LibraryReads) => ({
@@ -193,10 +225,11 @@ interface SpaceSources {
   readonly plans: Plans
   readonly stack: Pick<StackReads, "finished" | "cleaner">
   readonly library: LibraryReads | undefined
+  readonly copies?: ReadonlyArray<SharedFiles> | undefined
 }
 
 /** The space each planned deletion and seed cleanup gives back. */
-export const spaceFreed = ({ library, now, plans, reach, stack }: SpaceSources): SpaceBack => {
+export const spaceFreed = ({ copies: shared, library, now, plans, reach, stack }: SpaceSources): SpaceBack => {
   if (library === undefined) return nothingBack
   return spaceBack(spaceInputs({
     now,
@@ -210,6 +243,7 @@ export const spaceFreed = ({ library, now, plans, reach, stack }: SpaceSources):
     hardlinks: hardlinksOf(library),
     torrents: known(reach.clients.length > 0, allFinished(stack.finished)),
     cleanups: plans.cleanups,
+    copies: shared,
     // One category for the home: the first client's that has one (Cleanuparr names it the same on each).
     unlinkedCategory: Option.getOrUndefined(
       Option.map(
@@ -262,15 +296,26 @@ export const upcomingOf = (gathered: Gathered, frees: SpaceBack = spaceFreed(gat
 
 /**
  * The space a deletion Reclaimerr has just carried out gave back (Gone), read now: as Upcoming would
- * have said it, with the deletion due now. Undefined when not sure: a torrent still seeds the files,
- * the title isn't found anymore, its size was never read.
+ * have said it, with the deletion due now; and, when none surely did, the torrents surely holding
+ * its files still. `bytes` undefined when not sure: a torrent still seeds the files, the title isn't
+ * found anymore, its size was never read. The torrents are placed by their grabs, not by the disk:
+ * it no longer shows the copy just deleted.
  */
+export interface CarriedOut {
+  /** The space surely back; undefined when not sure. */
+  readonly bytes: number | undefined
+  /** The torrents (lowercase hashes) that surely hold its files still, as placed now. */
+  readonly heldBy: ReadonlyArray<string>
+  /** Every finished torrent in its client now; undefined when a client didn't answer. */
+  readonly seeding: ReadonlySet<string> | undefined
+}
+
 export const spaceBackOfCarriedOut = (
   reads: HomeReads["Service"],
   reach: Reach,
   planned: PlannedCandidate,
   now: number
-): Effect.Effect<number | undefined, HomeOffline> =>
+): Effect.Effect<CarriedOut, HomeOffline> =>
   Effect.gen(function*() {
     const none = Effect.succeed(Option.none<never>())
     const stack = yield* Effect.all({
@@ -280,7 +325,15 @@ export const spaceBackOfCarriedOut = (
     }, { concurrency: "unbounded" })
     const library = yield* readLibrary(reads, reach, grabsSince(addedOnOf(stack.finished), now))
     const plans = { planned: [planned], cleanups: cleanupsOf(stack, now) }
-    return spaceFreed({ reach, now, plans, stack, library }).deletions.get(planned.candidate.id)
+    const frees = spaceFreed({ reach, now, plans, stack, library })
+    return {
+      bytes: frees.deletions.get(planned.candidate.id),
+      heldBy: frees.held.get(planned.candidate.id) ?? [],
+      seeding: Option.getOrUndefined(
+        Option.map(allFinished(stack.finished), (torrents) =>
+          new Set(torrents.map((torrent) => torrent.hash.toLowerCase())))
+      )
+    }
   })
 
 /** The services Upcoming reads of its own, beside the To fix list. */
@@ -300,6 +353,8 @@ export interface OwnReads {
   readonly stack: StackReads
   /** Read once something freed space; kept for the working outs after. */
   readonly library: LibraryReads | undefined
+  /** The torrents sharing files, as the disk showed them, read with the library; undefined when it couldn't be. */
+  readonly copies?: ReadonlyArray<SharedFiles> | undefined
   readonly silent: ReadonlyArray<OwnService>
   /** Since when (epoch milliseconds) each service of `silent` hasn't answered, in its order. */
   readonly since: ReadonlyArray<{ readonly service: OwnService; readonly at: number }>
@@ -360,6 +415,8 @@ export const carryOverReads = (
     today: reading.today,
     stack,
     library,
+    // Never the disk as it was before: a copy may have gone since, and nothing would be sure.
+    copies: reading.copies,
     silent,
     since: silent.map((service) => ({ service, at: sinceBefore.get(service) ?? startedAt }))
   }
@@ -412,6 +469,7 @@ export class Upcoming extends Context.Service<Upcoming, {
       const time = yield* HomeTime
       const shown = yield* ShownSpaceBack
       const fixes = yield* Fixes
+      const seeded = yield* SeededFiles
 
       const linked = Effect.flatMap(link.home, (home) =>
         Option.isNone(home)
@@ -429,12 +487,16 @@ export class Upcoming extends Context.Service<Upcoming, {
        * What Gone says once the stack did it, kept: the space back of each planned deletion, and the
        * finished torrents (none while a client didn't answer) with the space back of their seed cleanups.
        */
-      const remembered = (frees: SpaceBack, stack: Pick<StackReads, "finished">) =>
+      const remembered = (
+        frees: SpaceBack,
+        stack: Pick<StackReads, "finished">,
+        shared: ReadonlyArray<SharedFiles> | undefined
+      ) =>
         Effect.andThen(
-          shown.remember(frees.deletions),
+          shown.remember(frees.deletions, frees.held),
           Option.match(allFinished(stack.finished), {
             onNone: () => Effect.void,
-            onSome: (torrents) => shown.rememberSeeds(torrents, frees.torrents)
+            onSome: (torrents) => shown.rememberSeeds(torrents, frees.torrents, shared)
           })
         )
 
@@ -453,10 +515,11 @@ export class Upcoming extends Context.Service<Upcoming, {
               : undefined
             // Remembered here too, not only when listed: Reclaimerr deletes at night, no iPhone
             // having opened Upcoming, and Gone can't tell the title from the library once it left.
-            yield* remembered(spaceFreed({ reach, now: day.now, plans, stack, library }), stack)
+            const shared = library === undefined ? undefined : yield* readCopies(seeded, reach, stack.finished)
+            yield* remembered(spaceFreed({ reach, now: day.now, plans, stack, library, copies: shared }), stack, shared)
             return carryOverReads(
               before?.value,
-              { today: day.today, stack, library },
+              { today: day.today, stack, library, copies: shared },
               silentOf(reach, stack),
               startedAt
             )
@@ -487,9 +550,21 @@ export class Upcoming extends Context.Service<Upcoming, {
           const library = ownReads.library === undefined && freesSpace(plans)
             ? yield* libraryFor(reach, ownReads.stack, day.now)
             : ownReads.library
-          const gathered = { ...day, reach, stack: ownReads.stack, silent: ownReads.silent, toFix, plans, library }
+          const shared = ownReads.library === undefined && library !== undefined
+            ? yield* readCopies(seeded, reach, ownReads.stack.finished)
+            : ownReads.copies
+          const gathered = {
+            ...day,
+            reach,
+            stack: ownReads.stack,
+            silent: ownReads.silent,
+            toFix,
+            plans,
+            library,
+            copies: shared
+          }
           const frees = spaceFreed(gathered)
-          yield* remembered(frees, ownReads.stack)
+          yield* remembered(frees, ownReads.stack, shared)
           const upcoming = upcomingOf(gathered, frees)
           return asked?.since === true
             ? { ...upcoming, unavailableSince: upcomingSinceOf(upcoming.unavailable, ownReads, toFix) }

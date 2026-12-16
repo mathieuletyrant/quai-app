@@ -6,6 +6,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { unmonitoredCandidate } from "@quai/domain/fixes/series.ts"
 import { lookupIds, type MediaLookup } from "@quai/domain/flows/Events.ts"
+import { HomeDocuments } from "@quai/domain/home/HomeLink.ts"
 import { epochSeconds, seasonOfRelease } from "@quai/domain/integrations/arr.ts"
 import { titlesOf } from "@quai/domain/integrations/jellyfin.ts"
 import { matchTitle } from "@quai/domain/integrations/mediaServer.ts"
@@ -28,7 +29,7 @@ import {
   torrentGoing,
   type TorrentInput
 } from "@quai/domain/upcoming/SpaceBack.ts"
-import { Effect, Schema } from "effect"
+import { Effect, Layer, Schema } from "effect"
 
 const between = (minimum: number, maximum: number) => Schema.Int.check(Schema.isBetween({ minimum, maximum }))
 const runs = (count: number) => ({ arbitrary: { runs: count } })
@@ -701,7 +702,7 @@ describe("the space back Upcoming showed", () => {
         for (let candidateId = 0; candidateId <= 9; candidateId++) {
           expect(yield* remembered.of(candidateId)).toBe(expected.get(candidateId))
         }
-      }).pipe(Effect.provide(ShownSpaceBack.layer))
+      }).pipe(Effect.provide(ShownSpaceBack.layer.pipe(Layer.provide(HomeDocuments.memory))))
   )
 
   it.effect("remembers the last 1000 deletions, the oldest let go first", () =>
@@ -713,5 +714,5 @@ describe("the space back Upcoming showed", () => {
       expect(yield* remembered.of(200)).toBeUndefined()
       expect(yield* remembered.of(201)).toBe(202)
       expect(yield* remembered.of(1199)).toBe(1200)
-    }).pipe(Effect.provide(ShownSpaceBack.layer)))
+    }).pipe(Effect.provide(ShownSpaceBack.layer.pipe(Layer.provide(HomeDocuments.memory)))))
 })

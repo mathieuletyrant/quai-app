@@ -27,6 +27,7 @@ import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Channels } from "@quai/domain/push/Channels.ts"
 import { Notifier } from "@quai/domain/push/Notifier.ts"
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
+import { SeededFiles } from "@quai/domain/storage/SeededFiles.ts"
 import { ShownSpaceBack } from "@quai/domain/upcoming/ShownSpaceBack.ts"
 import { Context, Effect, Layer, Option, Queue } from "effect"
 import { fixture } from "./fixtures.ts"
@@ -371,7 +372,7 @@ export const cloud = <E, R>(
   Hub.layerFed.pipe(
     Layer.provideMerge(Layer.mergeAll(Notifier.layer, Alerts.layer, Gone.layer)),
     Layer.provideMerge(Layer.mergeAll(Activities.layer, Channels.layer, integrations)),
-    Layer.provideMerge(Layer.mergeAll(DiskReadings.layer, ShownSpaceBack.layer)),
+    Layer.provideMerge(Layer.mergeAll(DiskReadings.layer, ShownSpaceBack.layer, SeededFiles.layer)),
     Layer.provideMerge(HomeTime.layer),
     Layer.provideMerge(FlowStore.layer.pipe(Layer.provideMerge(Devices.layer))),
     Layer.provideMerge(Layer.mergeAll(HomeLink.documents, HomeReads.layer)),

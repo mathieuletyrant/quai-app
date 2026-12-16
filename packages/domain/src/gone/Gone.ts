@@ -21,11 +21,19 @@ export interface GoneItem {
   readonly detail: string
   /** The space surely back, for its disk mark. */
   readonly spaceBack?: number
+  /** Why none came back, when Quai is sure: the copies that still hold its files. */
+  readonly copiesLeft?: CopiesLeft
   /** What it was, when the service says: the disks holding it get its mark, else every media disk. */
   readonly holds?: DiskHolds
   /** Reclaimerr moved it rather than deleting it. */
   readonly moved?: boolean
 }
+
+/**
+ * The copies still holding the files of what is gone (GLOSSARY: copy): the torrents seeding them,
+ * or a copy that is no torrent's (the library's, or one left elsewhere on the disk).
+ */
+export type CopiesLeft = { readonly torrents: number } | { readonly elsewhere: true }
 
 /** What happened longer ago than this goes to the journal only: a notification would come too late. */
 export const freshForMs = 3600_000
@@ -49,6 +57,26 @@ export const sizeText = (bytes: number) => {
 /** " · 24 GB back" when space surely came back, nothing otherwise. */
 export const spaceBackText = (bytes: number | undefined) =>
   bytes === undefined || bytes <= 0 ? "" : ` · ${sizeText(bytes)} back`
+
+/** " · 2 torrents still seed its files", " · a copy still holds its files": nothing when Quai can't say. */
+export const copiesLeftText = (left: CopiesLeft | undefined) => {
+  if (left === undefined) return ""
+  if ("elsewhere" in left) return " · a copy still holds its files"
+  return left.torrents === 1
+    ? " · 1 torrent still seeds its files"
+    : ` · ${left.torrents} torrents still seed its files`
+}
+
+/** What a gone says after who did it: the space back when sure, else the copies left when sure. */
+export const outcomeText = (spaceBack: number | undefined, left: CopiesLeft | undefined) =>
+  spaceBackText(spaceBack) || copiesLeftText(left)
+
+/** A mark's words for the copies left: " · 2 torrents left", " · a copy left". */
+export const copiesLeftWords = (left: CopiesLeft | undefined) => {
+  if (left === undefined) return ""
+  if ("elsewhere" in left) return " · a copy left"
+  return left.torrents === 1 ? " · 1 torrent left" : ` · ${left.torrents} torrents left`
+}
 
 /**
  * Gone: a notification to the iPhones that turned its kind

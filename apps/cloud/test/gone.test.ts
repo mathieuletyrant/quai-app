@@ -1,6 +1,15 @@
 import { describe, expect, it } from "@effect/vitest"
 import type { DeviceId, GoneKind } from "@quai/api"
-import { goneItem, goneTitle, isFresh, sizeText, spaceBackText } from "@quai/domain/gone/Gone.ts"
+import {
+  copiesLeftText,
+  copiesLeftWords,
+  goneItem,
+  goneTitle,
+  isFresh,
+  outcomeText,
+  sizeText,
+  spaceBackText
+} from "@quai/domain/gone/Gone.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import { HomeDocuments } from "@quai/domain/home/HomeLink.ts"
 import { IntegrationsLive } from "@quai/domain/integrations/All.ts"
@@ -52,6 +61,20 @@ describe("gone: the words", () => {
     expect(spaceBackText(24_491_050_987)).toBe(" · 24 GB back")
     expect(spaceBackText(undefined)).toBe("")
     expect(spaceBackText(0)).toBe("")
+  })
+
+  it("the copies left, said only when no space came back", () => {
+    expect(copiesLeftText({ torrents: 1 })).toBe(" · 1 torrent still seeds its files")
+    expect(copiesLeftText({ torrents: 3 })).toBe(" · 3 torrents still seed its files")
+    expect(copiesLeftText({ elsewhere: true })).toBe(" · a copy still holds its files")
+    expect(copiesLeftText(undefined)).toBe("")
+    expect(copiesLeftWords({ torrents: 1 })).toBe(" · 1 torrent left")
+    expect(copiesLeftWords({ torrents: 3 })).toBe(" · 3 torrents left")
+    expect(copiesLeftWords({ elsewhere: true })).toBe(" · a copy left")
+    expect(copiesLeftWords(undefined)).toBe("")
+    expect(outcomeText(24_491_050_987, { torrents: 1 })).toBe(" · 24 GB back")
+    expect(outcomeText(undefined, { torrents: 1 })).toBe(" · 1 torrent still seeds its files")
+    expect(outcomeText(0, undefined)).toBe("")
   })
 
   it("notified within the hour it happened, the journal only after", () => {
@@ -700,6 +723,40 @@ describe("gone: the space a seed cleanup gave back", () => {
       })
     ))
 
+  it.effect("the disk showed which torrents share files: a cross-seed of another size is the same episode, once", () =>
+    withApple(() =>
+      Effect.gen(function*() {
+        const home = yield* cleanedHome(cleanerRules)
+        // E01's cross-seed weighs a few bytes less under its tracker's name; another title weighs what E02 does.
+        const torrents = [
+          { hash: "aaa", size: 2_354_392_886 },
+          { hash: "bbb", size: 2_354_390_000 },
+          { hash: "ccc", size: 2_022_052_492 },
+          { hash: "eee", size: 2_022_052_492 }
+        ]
+        yield* (yield* ShownSpaceBack).rememberSeeds(torrents, new Map(), [
+          { hashes: ["aaa", "bbb"], elsewhere: true },
+          { hashes: ["ccc"], elsewhere: true },
+          { hashes: ["eee"], elsewhere: true }
+        ])
+        yield* home.snapshot(cleanedWatchId, unlinkedCleaned())
+        expect((yield* marks).map((mark) => mark[2])).toEqual([2_354_392_886, undefined, 2_022_052_492])
+      })
+    ))
+
+  it.effect("files the disk showed the torrents' alone come back, cleaned in the library's category too", () =>
+    withApple(() =>
+      Effect.gen(function*() {
+        const home = yield* cleanedHome(cleanerRules)
+        yield* (yield* ShownSpaceBack).rememberSeeds(listed, new Map(), [
+          { hashes: ["aaa", "bbb"], elsewhere: false },
+          { hashes: ["ccc"], elsewhere: true }
+        ])
+        yield* home.snapshot(cleanedWatchId, unlinkedCleaned("tv-sonarr"))
+        expect((yield* marks).map((mark) => mark[2])).toEqual([2_354_392_886, undefined, undefined])
+      })
+    ))
+
   it.effect("a cross-seed still in its client holds the files: no space back for the one cleaned", () =>
     withApple(() =>
       Effect.gen(function*() {
@@ -707,6 +764,193 @@ describe("gone: the space a seed cleanup gave back", () => {
         yield* (yield* ShownSpaceBack).rememberSeeds([...listed, { hash: "eee", size: 2_022_052_492 }], new Map())
         yield* home.snapshot(cleanedWatchId, unlinkedCleaned())
         expect((yield* marks).map((mark) => mark[2])).toEqual([2_354_392_886, undefined, undefined])
+      })
+    ))
+})
+
+/**
+ * A movie watched, once the stack did what Upcoming showed: Reclaimerr deletes it from the library,
+ * the download cleaner takes its torrent later. Its room is on the mark of the copy that went last.
+ */
+describe("gone: a watched movie, from the library to its last copy", () => {
+  const deletedWatch = fileEventsWatchId("candidate.deleted")
+  const runner = "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00"
+  const release = "Runner.2026.MULTi.1080p.WEB.H264-QUAI"
+  const size = 7_268_360_548
+  const seeding = {
+    hash: runner,
+    name: release,
+    category: "radarr",
+    progress: 1,
+    ratio: 0.6,
+    seeding_time: 30 * 86400,
+    state: "stalledUP",
+    size,
+    added_on: now / 1000 - 30 * 86400
+  }
+  const watchedHome = (torrents: ReadonlyArray<typeof seeding>) =>
+    recordedHome({
+      "radarr GET /api/v3/movie": {
+        json: [{ id: 55, title: "Runner", year: 2026, tmdbId: 1377237, hasFile: false, sizeOnDisk: 0 }]
+      },
+      "radarr GET /api/v3/history/since": {
+        json: [{
+          movieId: 55,
+          sourceTitle: release,
+          downloadId: runner.toUpperCase(),
+          eventType: "grabbed",
+          date: "2026-10-25T20:00:00Z"
+        }]
+      },
+      "radarr GET /api/v3/config/mediamanagement": "radarr/mediamanagement.json",
+      "qbittorrent GET /api/v2/torrents/info": { json: torrents },
+      "reclaimerr GET /api/v1/candidates": "real/reclaimerr/candidates.json",
+      "cleanuparr GET /api/configuration/download_cleaner": "cleanuparr/download-cleaner.json"
+    })
+  /** Reclaimerr's event of the deletion of the real home's Runner (candidate 9). */
+  const runnerDeleted = {
+    items: [{
+      id: "r1",
+      type: "candidate.deleted",
+      occurred_at: "2026-11-25T10:00:07Z",
+      candidate_id: null,
+      actor: { type: "system", id: null },
+      payload: { action: "deleted", media_type: "movie", title: "Runner", tmdb_id: 1377237, candidate_id: 9 }
+    }]
+  }
+  /** The download cleaner's event, the torrent found with no hardlink left and taken with its file. */
+  const runnerCleaned = {
+    items: [{
+      id: "0195f200-0009-7000-8000-000000000009",
+      timestamp: "2026-11-25T10:30:00.0000000+00:00",
+      eventType: "DownloadCleaned",
+      isDryRun: false,
+      itemTitle: release,
+      itemHash: runner,
+      cleanReason: "MaxSeedTimeReached",
+      cleanedCategory: "cleanuparr-unlinked",
+      seedRatio: 1.2,
+      seedingTimeHours: 8760
+    }]
+  }
+  const services = ["radarr", "qbittorrent", "reclaimerr", "cleanuparr"] as const
+  const marks = Effect.map(
+    Effect.flatMap(Effect.service(DiskReadings), (readings) => readings.marks),
+    (all) =>
+      all.map((mark) => [mark.service, mark.detail, mark.bytes]).sort((left, right) =>
+        `${right[0]}`.localeCompare(`${left[0]}`)
+      )
+  )
+
+  it.effect("deleted while its torrent seeds: Reclaimerr's mark says a torrent is left, the seed cleanup's the space", () =>
+    withApple((apple) =>
+      Effect.gen(function*() {
+        yield* TestClock.setTime(now)
+        const home = yield* makeFakeHome({ services: [...services], answer: watchedHome([seeding]) })
+        yield* home.connect
+        yield* paired("Mathieu", "note-mathieu", ["plannedDeletion", "seedCleanup"])
+        yield* (yield* Hub).sync
+        // Upcoming's last look, the movie still in the library: its torrent holds the file past the deletion.
+        // (A movie version deleted can't be told from Radarr anymore: what was last shown says it.)
+        yield* (yield* ShownSpaceBack).remember(new Map(), new Map([[9, [runner]]]))
+        yield* home.snapshot(deletionsWatchId, fixture("real/reclaimerr/candidates.json"))
+        yield* home.snapshot(deletedWatch, runnerDeleted)
+        expect(yield* marks).toEqual([["reclaimerr", "Deleted · 1 torrent left", undefined]])
+        // Upcoming's next look: the torrent, its file the torrent's alone now.
+        yield* (yield* ShownSpaceBack).rememberSeeds([seeding], new Map(), [{ hashes: [runner], elsewhere: false }])
+        yield* TestClock.setTime(Date.parse("2026-11-25T10:31:00Z"))
+        yield* home.snapshot(cleanedWatchId, runnerCleaned)
+        expect(yield* marks).toEqual([
+          ["reclaimerr", "Deleted · 1 torrent left", undefined],
+          ["cleanuparr", "Seed cleanup", size]
+        ])
+        expect(pushed(apple)).toEqual([
+          ["Runner is gone", "Deleted by Reclaimerr · 1 torrent still seeds its files", "gone.plannedDeletion"],
+          [
+            "Runner (2026) is gone",
+            "Cleanuparr took it out of the download client after seeding · 7 GB back",
+            "gone.seedCleanup"
+          ]
+        ])
+        expect(yield* journalLines("reclaimerr.deleted")).toEqual([
+          "Reclaimerr deleted Runner · 1 torrent still seeds its files"
+        ])
+      })
+    ))
+
+  it.effect("its torrent removed by hand before: no seed cleanup comes, Reclaimerr's mark has the space", () =>
+    withApple((apple) =>
+      Effect.gen(function*() {
+        yield* TestClock.setTime(now)
+        const home = yield* makeFakeHome({ services: [...services], answer: watchedHome([]) })
+        yield* home.connect
+        yield* paired("Mathieu", "note-mathieu", ["plannedDeletion", "seedCleanup"])
+        yield* (yield* Hub).sync
+        // Upcoming's last look, the torrent already gone: the deletion alone gives the space back.
+        yield* (yield* ShownSpaceBack).remember(new Map([[9, size]]))
+        yield* home.snapshot(deletionsWatchId, fixture("real/reclaimerr/candidates.json"))
+        yield* home.snapshot(deletedWatch, runnerDeleted)
+        expect(yield* marks).toEqual([["reclaimerr", "Deleted", size]])
+        expect(pushed(apple)).toEqual([["Runner is gone", "Deleted by Reclaimerr · 7 GB back", "gone.plannedDeletion"]])
+      })
+    ))
+
+  it.effect("its torrent removed by hand since Upcoming's last look: no torrent is said left, nothing guessed", () =>
+    withApple(() =>
+      Effect.gen(function*() {
+        yield* TestClock.setTime(now)
+        const home = yield* makeFakeHome({ services: [...services], answer: watchedHome([]) })
+        yield* home.connect
+        yield* (yield* ShownSpaceBack).remember(new Map(), new Map([[9, [runner]]]))
+        yield* home.snapshot(deletionsWatchId, fixture("real/reclaimerr/candidates.json"))
+        yield* home.snapshot(deletedWatch, runnerDeleted)
+        expect(yield* marks).toEqual([["reclaimerr", "Deleted", undefined]])
+      })
+    ))
+
+  it.effect("the download client not answering when it is deleted: no torrent is said left", () =>
+    withApple(() =>
+      Effect.gen(function*() {
+        yield* TestClock.setTime(now)
+        const silent = watchedHome([seeding])
+        const home = yield* makeFakeHome({
+          services: [...services],
+          answer: (call) => call.service === "qbittorrent" ? { status: 500 } : silent(call)
+        })
+        yield* home.connect
+        yield* (yield* ShownSpaceBack).remember(new Map(), new Map([[9, [runner]]]))
+        yield* home.snapshot(deletionsWatchId, fixture("real/reclaimerr/candidates.json"))
+        yield* home.snapshot(deletedWatch, runnerDeleted)
+        expect(yield* marks).toEqual([["reclaimerr", "Deleted", undefined]])
+      })
+    ))
+
+  it.effect("a seed cleanup while the library still holds the file: its mark says a copy is left, no space", () =>
+    withApple(() =>
+      Effect.gen(function*() {
+        yield* TestClock.setTime(Date.parse("2026-11-25T10:31:00Z"))
+        const home = yield* makeFakeHome({ services: [...services], answer: watchedHome([seeding]) })
+        yield* home.connect
+        yield* (yield* ShownSpaceBack).rememberSeeds([seeding], new Map(), [{ hashes: [runner], elsewhere: true }])
+        yield* home.snapshot(cleanedWatchId, {
+          items: runnerCleaned.items.map((event) => ({ ...event, cleanedCategory: "radarr" }))
+        })
+        expect(yield* marks).toEqual([["cleanuparr", "Seed cleanup · a copy left", undefined]])
+      })
+    ))
+
+  it.effect("a seed cleanup while a cross-seed still seeds the file: its mark says a torrent is left", () =>
+    withApple(() =>
+      Effect.gen(function*() {
+        yield* TestClock.setTime(Date.parse("2026-11-25T10:31:00Z"))
+        const home = yield* makeFakeHome({ services: [...services], answer: watchedHome([seeding]) })
+        yield* home.connect
+        const crossSeed = { hash: "bbb", size: size - 1000 }
+        yield* (yield* ShownSpaceBack).rememberSeeds([seeding, crossSeed], new Map(), [
+          { hashes: [runner, "bbb"], elsewhere: false }
+        ])
+        yield* home.snapshot(cleanedWatchId, runnerCleaned)
+        expect(yield* marks).toEqual([["cleanuparr", "Seed cleanup · 1 torrent left", undefined]])
       })
     ))
 })

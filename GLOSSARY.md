@@ -408,11 +408,18 @@ disk. The disk low alert and the disk readings are per media disk.
 a *gone* (what Upcoming showed as going, done, or a title *Free up space* removed), or an *arrived*
 (a title's files imported, one mark per title and day). Only what a service said it did; a change no mark explains stays unexplained.
 
+**Copy**. One path the disk has for a file of a title: the library's (Radarr's or Sonarr's import)
+or a torrent's (the one grabbed, each cross-seed). Radarr and Sonarr import by hardlink, so every
+copy is the very same file and takes its room once; the room comes back when the last copy goes.
+*Copies*: what Quai Home's disk says of the files the torrents seed, each with its torrents' copies
+and those that are no torrent's. Told by the disk, never by names or sizes; a file Quai Home can't
+see has no copies counted. Free up space and *space back* both read them.
+_Avoid_: holder, link (that's the home link), hardlink (outside explaining a copy)
+
 **Seeding only**. A finished torrent, with its cross-seeds, whose files no title in Radarr or Sonarr
-holds any more: it only seeds, and its room comes back once it goes. Told by Quai Home's disk, never
-by names or sizes: Radarr and Sonarr import by hardlink, so a file the library holds has a link no
-torrent has. A torrent is seeding only when every link of every one of its files is a torrent's,
-none of them is still in a queue, and all finished a day ago. Its cross-seeds are the torrents
+holds any more: it only seeds, and its room comes back once it goes. Told by the *copies*: a file
+the library holds has a copy no torrent has. A torrent is seeding only when every copy of every one
+of its files is a torrent's, none of them is still in a queue, and all finished a day ago. Its cross-seeds are the torrents
 linked to the same files. A file Quai Home can't see (the downloads not mounted) is never listed.
 _Avoid_: orphan, unlinked (that's Cleanuparr's word for its own check), dead torrent
 
@@ -624,13 +631,18 @@ _Avoid_: removal planned, planned removal, strike
 has seeded long enough (or reached its ratio), with its files.
 _Avoid_: stuck removal (that is the queue cleaner)
 
-**Space back**. When a title's room on the disk really comes back: once its copy in the library and
-every torrent seeding the same files (cross-seeds too) are gone. With hardlinks, a planned deletion
-or a seed cleanup alone may give nothing back. Once carried out, a *gone* says it only when sure: a
-deletion, what Upcoming last worked out for it; a seed cleanup, that too, or the torrent's size as
-last listed when Cleanuparr cleaned it in its unlinked category (no hardlink held its files) and
-every seeding rule covering that category deletes them, once for the torrents of the same size
-cleaned together, and never while another of that size is still in its client.
+**Space back**. When a title's room on the disk really comes back: once its last *copy* is gone,
+the library's and every torrent's seeding the same files (cross-seeds too). A planned deletion or a
+seed cleanup alone may give nothing back. Upcoming says it on the row of the copy that surely goes
+last, by the *copies* when Quai Home sees the downloads, else by what Radarr and Sonarr grabbed and
+the torrents' sizes. Once carried out, a *gone* says it only when sure: a deletion, what the stack
+says right then, else what Upcoming last worked out for it; a seed cleanup, what Upcoming last
+worked out, or the torrent's size as last listed when its files were the torrents' alone (the disk
+last showed it, or Cleanuparr cleaned it in its unlinked category under rules that all delete),
+once for the torrents that shared its files, and never while another of them is still in its
+client. A gone that gave nothing back says the copies left when Quai is sure of them: the torrents
+still seeding its files, or a copy that is no torrent's. Quai Home keeps what Upcoming last worked
+out, so a restart forgets nothing.
 _Avoid_: freed space, reclaimed space
 
 **Gone**. What Upcoming showed as *going* that the stack has now done on its own: a planned

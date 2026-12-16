@@ -8,7 +8,7 @@ import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
-import { makeFakeHome, recordedHome, type Recording } from "../fakeHome.ts"
+import { type Call, makeFakeHome, recordedHome, type Recording } from "../fakeHome.ts"
 import { fixture } from "../fixtures.ts"
 import { TestApp, testAppDroppingOn } from "../testApp.ts"
 
@@ -92,6 +92,60 @@ describe("upcoming route", () => {
       expect(deletion.fixId).toBe("deletion-9")
       // Its delay ends on the 30th at 10:00, after that day's run: the next one, at 02:00, takes it.
       expect(deletion).toMatchObject({ at: Date.parse("2026-12-01T02:00:00Z") / 1000, timed: true, earliest: false })
+    }).pipe(Effect.provide(TestApp)))
+
+  // The real home's two torrents, with their files: Our House imported (a copy more), Phony's the torrent's alone.
+  const ourHouse = "a023231bf0630af6d783211374ac3d1ac6a8ef36"
+  const phony = "1067651561d6178f478bbf8eaba7879964e393b2"
+  const phonyFile = "Phony.S01E07.VOSTFR.1080p.DSNP.WEB-DL.DDP5.1.H.264-TVPASSION.mkv"
+  const withFiles = (routes: Readonly<Record<string, Recording>>) => {
+    const recorded = recordedHome(routes)
+    return (call: Call) => {
+      if (call.service !== "qbittorrent" || !call.path.startsWith("/api/v2/torrents/files")) return recorded(call)
+      const hash = new URLSearchParams(call.path.split("?")[1]).get("hash")
+      return {
+        json: [{ name: hash === phony ? phonyFile : "Notre.maison.2022.S01.VF.1080p.WEB.H264/E01.mkv", size: 1 }]
+      }
+    }
+  }
+  const disk = {
+    "/downloads/complete/sonarr/Notre.maison.2022.S01.VF.1080p.WEB.H264/E01.mkv": { id: "our-house", links: 2 },
+    [`/downloads/complete/sonarr/${phonyFile}`]: { id: "phony", links: 1 }
+  }
+
+  it.effect("the disk shows whose the files are: a torrent holding the last copies frees its space, one imported doesn't", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(now)
+      const home = yield* makeFakeHome({ services: [...everything], answer: withFiles(realHome), disk })
+      yield* home.connect
+      const upcoming = yield* (yield* pairedApi).upcoming.list({ query: {} })
+      const seed = upcoming.items.find((item) => item.kind === "seedCleanup")!
+      // Without the disk neither was sure (the test above): Phony's series isn't in Sonarr, its files may be.
+      expect(seed.count).toBe(2)
+      expect(seed.freesBytes).toBe(1_035_243_237)
+      const seeds = yield* (yield* ShownSpaceBack).seeds
+      expect(seeds.get(phony)).toEqual({
+        size: 1_035_243_237,
+        frees: 1_035_243_237,
+        present: true,
+        shares: [phony],
+        alone: true
+      })
+      expect(seeds.get(ourHouse)).toMatchObject({ frees: undefined, shares: [ourHouse], alone: false })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the downloads not mounted in Quai Home: the torrents are placed as without the disk", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(now)
+      const home = yield* makeFakeHome({ services: [...everything], answer: withFiles(realHome), disk: {} })
+      yield* home.connect
+      const upcoming = yield* (yield* pairedApi).upcoming.list({ query: {} })
+      expect(upcoming.items.find((item) => item.kind === "seedCleanup")!.freesBytes).toBeUndefined()
+      expect((yield* (yield* ShownSpaceBack).seeds).get(phony)).toEqual({
+        size: 1_035_243_237,
+        frees: undefined,
+        present: true
+      })
     }).pipe(Effect.provide(TestApp)))
 
   // Vampire Diaries in Sonarr and no torrent left: its season surely gives its space back.
@@ -321,4 +375,141 @@ describe("upcoming route", () => {
       yield* home.connect
       expect((yield* Effect.flip((yield* pairedApi).upcoming.list({ query: {} })))._tag).toBe("HomeOffline")
     }).pipe(Effect.provide(testAppDroppingOn("radarr GET /api/v3/calendar"))))
+})
+
+/**
+ * A movie watched, as a home lives it: Reclaimerr plans to delete it from the library, the download
+ * cleaner takes its torrent a year after it finished. Both hold the same file, hardlinked: its
+ * room comes back on the row of the copy that goes last.
+ */
+describe("upcoming: a watched movie, from the library to its last copy", () => {
+  const now = Date.parse("2026-11-24T21:00:00Z")
+  const runner = "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00"
+  const release = "Runner.2026.MULTi.1080p.WEB.H264-QUAI"
+  const size = 7_268_360_548
+  const seeding = {
+    hash: runner,
+    name: release,
+    category: "radarr",
+    private: true,
+    progress: 1,
+    ratio: 0.6,
+    // Finished 30 days ago, seeding since.
+    added_on: now / 1000 - 30 * 86400,
+    completion_on: now / 1000 - 30 * 86400,
+    seeding_time: 30 * 86400,
+    state: "stalledUP",
+    size,
+    save_path: "/downloads/complete/radarr"
+  }
+  /** The home's download cleaner, its private torrents kept a year instead of 90 days. */
+  const aYearOfSeeding = (() => {
+    const settings = fixture("cleanuparr/download-cleaner.json") as {
+      clients: Array<{ seedingRules: Array<{ maxSeedTime: number }> }>
+    }
+    return {
+      ...settings,
+      clients: settings.clients.map((client) => ({
+        ...client,
+        seedingRules: client.seedingRules.map((rule) =>
+          rule.maxSeedTime === 2160 ? { ...rule, maxSeedTime: 8760 } : rule
+        )
+      }))
+    }
+  })()
+  const watchedHome = (torrents: ReadonlyArray<typeof seeding>) => {
+    const recorded = recordedHome({
+      "radarr GET /api/v3/calendar": { json: [] },
+      "radarr GET /api/v3/movie": {
+        json: [{ id: 55, title: "Runner", year: 2026, tmdbId: 1377237, hasFile: true, sizeOnDisk: size }]
+      },
+      "radarr GET /api/v3/history/since": {
+        json: [{
+          movieId: 55,
+          sourceTitle: release,
+          downloadId: runner.toUpperCase(),
+          eventType: "grabbed",
+          date: "2026-10-25T20:00:00Z"
+        }]
+      },
+      "radarr GET /api/v3/config/mediamanagement": "radarr/mediamanagement.json",
+      "radarr GET /api/v3/queue": { json: { records: [] } },
+      "reclaimerr GET /api/v1/candidates": "real/reclaimerr/candidates.json",
+      "reclaimerr GET /api/v1/tasks/delete_cleanup_candidates": realHome[
+        "reclaimerr GET /api/v1/tasks/delete_cleanup_candidates"
+      ]!,
+      "cleanuparr GET /api/strikes": "real/cleanuparr/strikes.json",
+      "cleanuparr GET /api/configuration/queue_cleaner": "real/cleanuparr/queue-cleaner.json",
+      "cleanuparr GET /api/queue-rules/stall": "real/cleanuparr/stall-rules.json",
+      "cleanuparr GET /api/queue-rules/slow": "real/cleanuparr/slow-rules.json",
+      "cleanuparr GET /api/jobs/QueueCleaner": "real/cleanuparr/job-queue-cleaner.json",
+      "cleanuparr GET /api/configuration/download_cleaner": { json: aYearOfSeeding },
+      "cleanuparr GET /api/jobs/DownloadCleaner": "cleanuparr/job-download-cleaner.json",
+      "qbittorrent GET /api/v2/torrents/info": { json: torrents }
+    })
+    return (call: Call) =>
+      call.service === "qbittorrent" && call.path.startsWith("/api/v2/torrents/files")
+        ? { json: [{ name: `${release}.mkv`, size }] }
+        : recorded(call)
+  }
+  /** The disk: the torrent's file, and the library's import of it, one more copy of the same file. */
+  const imported = { [`/downloads/complete/radarr/${release}.mkv`]: { id: "runner", links: 2 } }
+  const services = ["radarr", "reclaimerr", "cleanuparr", "qbittorrent"] as const
+  const rowsOf = (items: ReadonlyArray<UpcomingItem>) =>
+    items.filter((item) => item.kind === "plannedDeletion" || item.kind === "seedCleanup")
+      .filter((item) => item.kind === "seedCleanup" || item.title === "Runner")
+      .map((item) => [item.kind, new Date((item.at ?? 0) * 1000).toISOString().slice(0, 10), item.freesBytes])
+
+  it.effect("Reclaimerr deletes it first, its torrent seeds a year: the space is on the seed cleanup's row", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(now)
+      const home = yield* makeFakeHome({ services: [...services], answer: watchedHome([seeding]), disk: imported })
+      yield* home.connect
+      const upcoming = yield* (yield* pairedApi).upcoming.list({ query: {} })
+      // The deletion alone gives nothing back: the torrent still holds the file, eleven months more.
+      expect(rowsOf(upcoming.items)).toEqual([
+        ["plannedDeletion", "2026-12-01", undefined],
+        ["seedCleanup", "2027-10-25", size]
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("its torrent removed by hand: no seed cleanup is planned, the space is on the deletion's row", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(now)
+      // The file is the library's alone now: Quai Home's disk has nothing left to show of the torrent.
+      const home = yield* makeFakeHome({ services: [...services], answer: watchedHome([]), disk: {} })
+      yield* home.connect
+      const upcoming = yield* (yield* pairedApi).upcoming.list({ query: {} })
+      expect(rowsOf(upcoming.items)).toEqual([["plannedDeletion", "2026-12-01", size]])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the torrent removed between two looks: the space moves from the seed cleanup's row to the deletion's", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(now)
+      let torrents: ReadonlyArray<typeof seeding> = [seeding]
+      const home = yield* makeFakeHome({
+        services: [...services],
+        answer: (call) => watchedHome(torrents)(call),
+        disk: imported
+      })
+      yield* home.connect
+      const api = yield* pairedApi
+      expect(rowsOf((yield* api.upcoming.list({ query: {} })).items).map((row) => row[2])).toEqual([undefined, size])
+      torrents = []
+      expect(rowsOf((yield* api.upcoming.list({ query: { read: "now" } })).items)).toEqual([
+        ["plannedDeletion", "2026-12-01", size]
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the downloads not mounted in Quai Home: the same rows, the torrent placed by what Radarr grabbed", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(now)
+      const home = yield* makeFakeHome({ services: [...services], answer: watchedHome([seeding]) })
+      yield* home.connect
+      const upcoming = yield* (yield* pairedApi).upcoming.list({ query: {} })
+      expect(rowsOf(upcoming.items).map((row) => [row[0], row[2]])).toEqual([
+        ["plannedDeletion", undefined],
+        ["seedCleanup", size]
+      ])
+    }).pipe(Effect.provide(TestApp)))
 })
