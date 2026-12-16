@@ -19,8 +19,9 @@ import { canRemove, downloadClientsOf, type FreeingClient } from "../integration
 import { radarrQueueRowsRead } from "../integrations/radarr.ts"
 import { sonarrQueueRowsRead } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
+import type { SeededFile } from "./Copies.ts"
 import { DiskReadings } from "./DiskReadings.ts"
-import { posterLookup, type SeededFile, seedingOnly } from "./SeedingOnly.ts"
+import { posterLookup, seedingOnly } from "./SeedingOnly.ts"
 
 /** The services of `unavailable` that Free up space reads, in order. */
 const ofSeedingOnly = (services: ReadonlyArray<string>): Array<SeedingOnlyService> =>

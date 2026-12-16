@@ -2,11 +2,11 @@ import { describe, expect, it } from "@effect/vitest"
 import type { DiskFile } from "@quai/domain/home/HomeLink.ts"
 import { lookedUpPoster } from "@quai/domain/integrations/arr.ts"
 import type { FinishedTorrent } from "@quai/domain/integrations/downloadClient.ts"
+import type { SeededFile } from "@quai/domain/storage/Copies.ts"
 import {
   importWindowMs,
   posterLookup,
   releaseKindOf,
-  type SeededFile,
   seedingOnly,
   type SeedingOnlyInput,
   shownTitle,
