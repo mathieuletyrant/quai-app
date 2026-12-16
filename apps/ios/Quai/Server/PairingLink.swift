@@ -31,3 +31,34 @@ struct PairingLink: Equatable {
             .filter { $0.scheme == "http" || $0.scheme == "https" }
     }
 }
+
+extension PairingLink {
+    /// Our Quai Cloud, which most homes link to.
+    static let hostedCloud = "https://cloud.quai.stream"
+    /// The demo home (GLOSSARY: Demo home). Its code is public, and any number of iPhones pair with it.
+    static let demo = PairingLink(code: "QUAIDEMO", serverURLs: [URL(string: "https://demo.quai.stream")].compactMap(\.self))
+
+    /// Whether this server is the demo home's.
+    static func isDemo(_ server: URL?) -> Bool { server != nil && server?.host() == demo.serverURLs.first?.host() }
+
+    /// What a QR code holds, when it is the console's.
+    init?(scanned text: String) {
+        guard let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)) else { return nil }
+        self.init(url)
+    }
+
+    /// A code and an address typed by hand; none until both can be one. The demo's code goes to the
+    /// demo home whatever the address: App Review types it, and the address is filled in with ours.
+    init?(typedCode: String, address: String) {
+        let code = typedCode.trimmingCharacters(in: .whitespaces)
+        if code.uppercased() == Self.demo.code {
+            self = Self.demo
+            return
+        }
+        guard !code.isEmpty,
+              let url = URL(string: address.trimmingCharacters(in: .whitespaces)),
+              url.scheme == "https" || url.scheme == "http", url.host() != nil
+        else { return nil }
+        self.init(code: code, serverURLs: [url])
+    }
+}

@@ -61,6 +61,39 @@ struct PairingLinkTests {
         #expect(try PairingLink(#require(URL(string: "quai://other?code=X"))) == nil)
         #expect(try PairingLink(#require(URL(string: "quai://pair"))) == nil)
     }
+
+    @Test func theScannerTakesTheConsolesCodeAndNoOther() {
+        #expect(PairingLink(scanned: "quai://pair?code=ABCD2345&url=https%3A%2F%2Fcloud.quai.stream\n")?.code == "ABCD2345")
+        #expect(PairingLink(scanned: "https://quai.stream") == nil)
+        #expect(PairingLink(scanned: "WIFI:S:Home;;") == nil)
+        #expect(PairingLink(scanned: "") == nil)
+    }
+
+    @Test func aTypedCodeNeedsAnAddressToGoWith() {
+        let typed = PairingLink(typedCode: " ABCD2345 ", address: " https://cloud.quai.stream ")
+        #expect(typed?.code == "ABCD2345")
+        #expect(typed?.serverURLs.map(\.absoluteString) == ["https://cloud.quai.stream"])
+        #expect(PairingLink(typedCode: " ", address: PairingLink.hostedCloud) == nil)
+        #expect(PairingLink(typedCode: "ABCD2345", address: "") == nil)
+        #expect(PairingLink(typedCode: "ABCD2345", address: "cloud.quai.stream") == nil)
+        // App Review types the demo's code, with or without its address.
+        #expect(PairingLink(typedCode: "quaidemo ", address: PairingLink.hostedCloud) == .demo)
+        #expect(PairingLink(typedCode: "QUAIDEMO", address: "https://demo.quai.stream") == .demo)
+    }
+
+    @Test func theDemoHomeIsKnownByItsServer() {
+        #expect(PairingLink.demo.serverURLs.map(\.absoluteString) == ["https://demo.quai.stream"])
+        #expect(PairingLink.isDemo(PairingLink.demo.serverURLs.first))
+        #expect(!PairingLink.isDemo(URL(string: PairingLink.hostedCloud)))
+        #expect(!PairingLink.isDemo(nil))
+    }
+
+    /// A device that can't read a code isn't told to allow the camera.
+    @Test func theScannerSaysWhatIsMissing() {
+        #expect(PairingScanner.Camera(supported: true, granted: true) == .ready)
+        #expect(PairingScanner.Camera(supported: true, granted: false) == .denied)
+        #expect(PairingScanner.Camera(supported: false, granted: false) == .missing)
+    }
 }
 
 struct TodayTests {

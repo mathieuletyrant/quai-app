@@ -61,7 +61,7 @@ Quai Cloud asks Quai Home for nothing: it can only pass on requests, and Quai Ho
 
 ## Try it without a server
 
-The demo home is a made-up home with no stack behind it: recorded answers, open movies and invented series. Install the app, and on its pairing screen type the Quai Cloud address `https://demo.quai.stream` and the code `QUAIDEMO` instead of scanning a QR code. Everyone who tries it shares that one home, and it starts over when its server restarts. To leave it and pair with your own Quai Home: the app's Settings → **Disconnect this iPhone**.
+The demo home is a made-up home with no stack behind it: recorded answers, open movies and invented series. Install the app, and on its first screen tap **Try the demo home** (or **Type the code**: the code `QUAIDEMO`, the Quai Cloud address `https://demo.quai.stream`). Everyone who tries it shares that one home, and it starts over when its server restarts. To leave it and pair with your own Quai Home: the app's Settings → **Leave the demo home**.
 
 ## Choose your setup
 
@@ -110,7 +110,7 @@ Requirements: a server that runs Docker (or Umbrel), your media apps on it, an i
 3. At the foot of the console's sidebar, Quai Cloud shows its version with a green dot: Quai Home is linked to it. (With the hosted Cloud there is nothing to set, so there is no Settings page; with your own Cloud, Settings shows its address, push key and public address.)
 4. **Services**: for each service you use, enter its address as Quai Home reaches it and its API key. Each key is checked as you save it, and each service should read "Connected".
 5. Install the app from the App Store: https://apps.apple.com/app/id6836390669
-6. **iPhones → Pair an iPhone** in the console shows a QR code. Scan it with the iPhone's Camera app: it opens Quai and pairs. Allow Live Activities and notifications when asked.
+6. **iPhones → Pair an iPhone** in the console shows a QR code. In the app, tap **Scan the QR code** (the iPhone's Camera app reads it too, and opens Quai). Without a camera, **Type the code** shown under it. Allow Live Activities and notifications when asked.
 7. **Flows**, in the app (Settings → Flows): check that the Live Activities you want are on, and use a flow's **Test on this iPhone** (in Edit flow) to see one.
 
 Away from home there is nothing more to do: the app reaches the hosted Quai Cloud at `https://cloud.quai.stream`, which relays to your Quai Home over its link.
