@@ -131,8 +131,7 @@ struct LibraryView: View {
         }
         .sheet(item: $selected) { item in
             TitleSheet { TitleDetailView(item: item) }
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
+                .titleSheetSize()
         }
     }
 

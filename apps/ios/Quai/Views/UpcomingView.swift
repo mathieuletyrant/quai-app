@@ -294,8 +294,7 @@ struct UpcomingView: View {
         }
         .sheet(item: $selected) { title in
             TitleSheet { TitleDetailView(item: title) }
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
+                .titleSheetSize()
         }
     }
 

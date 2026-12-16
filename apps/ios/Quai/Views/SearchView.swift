@@ -254,58 +254,37 @@ struct SearchResultDetail: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if closeSheet == nil {
-                    HStack {
-                        Spacer()
-                        GlassIconButton(systemImage: "xmark", label: "Close") { dismiss() }
-                    }
-                }
-                HStack(alignment: .bottom, spacing: 16) {
-                    Poster(url: PosterSize.grid.url(result.posterUrl), title: result.title, cornerRadius: 14)
-                        .frame(width: 104)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(result.title)
-                            .font(QuaiFont.title)
-                            .tracking(-0.3)
-                            .foregroundStyle(Palette.primaryText)
-                            .lineLimit(3)
-                        Text([result.facts, Rating.label(info?.rating ?? result.rating)].compactMap(\.self).joined(separator: " · "))
-                            .scaledFont(14)
-                            .foregroundStyle(Palette.secondaryText)
-                        Text(stateLine.text)
-                            .font(QuaiFont.eyebrow)
-                            .foregroundStyle(stateLine.color)
-                    }
-                    .padding(.bottom, 4)
-                }
-                if let tagline = info?.tagline {
-                    Tagline(text: tagline)
-                }
-                if let notice {
-                    MessageTile(title: noticeTitle, message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
-                }
-                if let button = state.requestButton(for: result.kind) {
-                    Button(button.label(requests: connection.requestsThroughSeerr), action: request)
-                        .buttonStyle(PillButtonStyle())
-                }
-                if let overview = result.overview {
-                    Card(spacing: 8) {
-                        Text("STORY").font(QuaiFont.eyebrow).foregroundStyle(Palette.secondaryText)
-                        Text(overview)
-                            .font(QuaiFont.subheadline)
-                            .foregroundStyle(Palette.primaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                if let info {
-                    TitleInfoSections(info: info)
+        TitlePage(
+            poster: result.posterUrl,
+            title: result.title,
+            facts: [result.facts, Rating.label(info?.rating ?? result.rating)].compactMap(\.self).joined(separator: " · "),
+            status: stateLine,
+            close: closeSheet == nil ? { dismiss() } : nil
+        ) {
+            if let tagline = info?.tagline {
+                Tagline(text: tagline)
+            }
+            if let notice {
+                MessageTile(title: noticeTitle, message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
+            }
+            if let button = state.requestButton(for: result.kind) {
+                Button(button.label(requests: connection.requestsThroughSeerr), action: request)
+                    .buttonStyle(PillButtonStyle())
+            }
+        } details: {
+            if let overview = result.overview {
+                Card(spacing: 8) {
+                    Text("STORY").font(QuaiFont.eyebrow).foregroundStyle(Palette.secondaryText)
+                    Text(overview)
+                        .font(QuaiFont.subheadline)
+                        .foregroundStyle(Palette.primaryText)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .padding(Metrics.gutter)
+            if let info {
+                TitleInfoSections(info: info)
+            }
         }
-        .scrollIndicators(.hidden)
         .posterBackdrop(PosterSize.grid.url(result.posterUrl))
         .pushedInTitleSheet(closeSheet)
         .task(id: result.id) {

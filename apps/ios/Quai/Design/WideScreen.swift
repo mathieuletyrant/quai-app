@@ -59,3 +59,141 @@ enum TitleColumns {
     /// Cards: one on an iPhone held upright, two on a wider page.
     static let cards = [GridItem(.adaptive(minimum: 300), spacing: Metrics.tileSpacing, alignment: .top)]
 }
+
+/// How a title's page lays itself out in its room: one column on an iPhone held upright; two on a wide
+/// screen (iPhone Duo open, an iPhone on its side), what the title is on the left, the rest on the right.
+struct TitlePageColumns: Equatable {
+    /// The left column, on a wide page.
+    static let side: CGFloat = 220
+    /// Between the two.
+    static let gap: CGFloat = 24
+    /// Under it, the right column would be narrower than the page of the smallest iPhone.
+    private static let narrowestDetails: CGFloat = 288
+
+    let wide: Bool
+    let posterWidth: CGFloat
+
+    init(in room: CGSize) {
+        wide = room.width - 2 * Metrics.gutter >= Self.side + Self.gap + Self.narrowestDetails
+        // On its side an iPhone is low: the poster leaves room for the title and its button under it.
+        posterWidth = wide ? min(Self.side, (room.height * 0.36).rounded()) : 104
+    }
+
+    /// How far down the left column goes to stay in view while the page scrolls: from its top in the
+    /// scroll view (`top`, negative once scrolled), never before its own end was seen.
+    static func pinned(top: CGFloat, height: CGFloat, room: CGFloat) -> CGFloat {
+        max(0, -top - max(0, height - room))
+    }
+}
+
+/// A title's page: its poster, name, facts and where it stands, `actions` (its buttons and their
+/// news), then `details`. The same views in one column or two, so opening or closing the iPhone keeps
+/// what was unfolded.
+struct TitlePage<Actions: View, Details: View>: View {
+    /// Its public address, as the service gives it.
+    let poster: String?
+    let title: String
+    let facts: String
+    var genres: String?
+    let status: (text: String, color: Color)
+    /// Closes the page from its own button; nil where the navigation bar has one.
+    let close: (() -> Void)?
+    @ViewBuilder let actions: Actions
+    @ViewBuilder let details: Details
+    @State private var columns = TitlePageColumns(in: .zero)
+
+    var body: some View {
+        let layout = columns.wide
+            ? AnyLayout(HStackLayout(alignment: .top, spacing: TitlePageColumns.gap))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if !columns.wide { closeRow }
+                layout {
+                    VStack(alignment: .leading, spacing: 16) {
+                        heading
+                        actions
+                    }
+                    .frame(width: columns.wide ? TitlePageColumns.side : nil)
+                    .visualEffect { [wide = columns.wide] content, geometry in
+                        content.offset(y: wide ? TitlePageColumns.pinned(
+                            top: geometry.frame(in: .scrollView).minY - Metrics.gutter,
+                            height: geometry.size.height + 2 * Metrics.gutter,
+                            room: geometry.bounds(of: .scrollView)?.height ?? 0
+                        ) : 0)
+                    }
+                    VStack(alignment: .leading, spacing: 16) {
+                        if columns.wide { closeRow }
+                        details
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(Metrics.gutter)
+        }
+        .scrollIndicators(.hidden)
+        .onGeometryChange(for: TitlePageColumns.self) { TitlePageColumns(in: $0.size) } action: { columns = $0 }
+    }
+
+    @ViewBuilder private var closeRow: some View {
+        if let close {
+            HStack {
+                Spacer()
+                GlassIconButton(systemImage: "xmark", label: "Close", action: close)
+            }
+        }
+    }
+
+    private var heading: some View {
+        let layout = columns.wide
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+            : AnyLayout(HStackLayout(alignment: .bottom, spacing: 16))
+        return layout {
+            // Held upright, the Library's own size: it is already there when the page opens.
+            Poster(url: (columns.wide ? PosterSize.page : .grid).url(poster), title: title, cornerRadius: 14)
+                .frame(width: columns.posterWidth)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title)
+                    .font(QuaiFont.title)
+                    .tracking(-0.3)
+                    .foregroundStyle(Palette.primaryText)
+                    .lineLimit(3)
+                Text(facts)
+                    .scaledFont(14)
+                    .foregroundStyle(Palette.secondaryText)
+                if let genres {
+                    Text(genres)
+                        .font(.system(.footnote, weight: .semibold))
+                        .foregroundStyle(Palette.tertiaryText)
+                        .oneLineUnlessLarge()
+                }
+                Text(status.text)
+                    .font(QuaiFont.eyebrow)
+                    .foregroundStyle(status.color)
+            }
+            .padding(.bottom, 4)
+        }
+    }
+}
+
+/// A title's sheet half up, on an iPhone held upright. On a wide screen, or a low one (an iPhone on
+/// its side), half would show only the poster: the page opens whole.
+struct HalfPage: CustomPresentationDetent {
+    static func height(in context: Context) -> CGFloat? {
+        height(of: context.maxDetentValue, horizontal: context.horizontalSizeClass, vertical: context.verticalSizeClass)
+    }
+
+    /// The whole height, not nil: where it is the only size left, iOS gives a nil one no height.
+    static func height(of room: CGFloat, horizontal: UserInterfaceSizeClass?, vertical: UserInterfaceSizeClass?) -> CGFloat {
+        horizontal == .regular || vertical == .compact ? room : room / 2
+    }
+}
+
+extension View {
+    /// A title's page in a sheet, half up then whole, and as wide as a wide screen lets it.
+    func titleSheetSize() -> some View {
+        presentationDetents([.custom(HalfPage.self), .large])
+            .presentationDragIndicator(.visible)
+            .presentationSizing(.page)
+    }
+}

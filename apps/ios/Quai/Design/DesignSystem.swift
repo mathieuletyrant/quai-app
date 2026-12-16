@@ -344,11 +344,14 @@ struct Badge: View {
 enum PosterSize: String {
     /// A row's thumbnail.
     case small = "w185"
-    /// The Library grid and a title's detail (104 pt wide, 312 px at 3x).
+    /// The Library grid (104 pt wide, 312 px at 3x).
     case grid = "w342"
+    /// A title's page, whose poster is twice as wide on a wide screen.
+    case page = "w500"
 
     func url(_ poster: String?) -> URL? {
-        poster.flatMap { URL(string: $0.replacingOccurrences(of: "/t/p/original/", with: "/t/p/\(rawValue)/")) }
+        // Radarr's and Sonarr's come in full, Seerr's at the grid's width.
+        poster.flatMap { URL(string: $0.replacing(/\/t\/p\/(original|w342)\//, with: "/t/p/\(rawValue)/")) }
     }
 }
 
