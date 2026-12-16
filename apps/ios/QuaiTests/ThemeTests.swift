@@ -78,9 +78,9 @@ struct ThemeTests {
         let told = Counter()
         withObservationTracking { _ = current.colors.accent } onChange: { told.add() }
         current.choice = ThemeChoice()
-        #expect(told.count == 0)
+        #expect(told.times == 0)
         current.choice.theme = .forest
-        #expect(told.count == 1)
+        #expect(told.times == 1)
         #expect(Self.hexes(current.colors.accent) == [Theme.forest.light.accent, Theme.forest.dark.accent])
         // Kept: the next launch opens on it.
         #expect(try ThemeChoice(kept: #require(UserDefaults(suiteName: suite))).theme == .forest)
@@ -100,6 +100,6 @@ struct ThemeTests {
 private final class Counter: @unchecked Sendable {
     private let lock = NSLock()
     private var happened = 0
-    var count: Int { lock.withLock { happened } }
+    var times: Int { lock.withLock { happened } }
     func add() { lock.withLock { happened += 1 } }
 }
