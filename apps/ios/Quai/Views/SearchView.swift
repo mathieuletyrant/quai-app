@@ -306,7 +306,7 @@ struct SearchResultDetail: View {
             .padding(Metrics.gutter)
         }
         .scrollIndicators(.hidden)
-        .background(Palette.background.ignoresSafeArea())
+        .posterBackdrop(PosterSize.grid.url(result.posterUrl))
         .pushedInTitleSheet(closeSheet)
         .task(id: result.id) {
             info = try? await connection.titleInfo(result.kind, tmdbId: result.tmdbId)

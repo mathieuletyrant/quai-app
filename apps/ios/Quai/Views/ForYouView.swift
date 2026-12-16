@@ -325,7 +325,7 @@ struct ForYouView: View {
     private func hide(_ idea: Suggestion) {
         Task {
             do {
-                try await connection.hide(idea)
+                try await Felt.result { try await connection.hide(idea) }
             } catch {
                 fail("Couldn't hide it", error)
             }
@@ -346,7 +346,7 @@ struct ForYouView: View {
         withAnimation(.smooth) { working = true }
         Task {
             do {
-                try await change()
+                try await Felt.result(change)
             } catch {
                 fail(title, error)
             }
