@@ -1,19 +1,20 @@
 import SwiftUI
 
 /// Quai's type scale (the mockups': SF at fixed sizes, tabular digits where numbers move).
+/// The app's type scale, on iOS's text styles: it follows the iPhone's text size (`TextSize.swift`).
 enum QuaiFont {
-    static let largeTitle = Font.system(size: 34, weight: .bold)
-    static let title = Font.system(size: 28, weight: .bold)
+    static let largeTitle = Font.system(.largeTitle, weight: .bold)
+    static let title = Font.system(.title, weight: .bold)
     /// The date above a large title, a section's header, a tile's label.
-    static let eyebrow = Font.system(size: 13, weight: .semibold)
-    static let headline = Font.system(size: 17, weight: .semibold)
-    static let value = Font.system(size: 28, weight: .bold)
-    static let body = Font.system(size: 16)
-    static let bodyEmphasized = Font.system(size: 16, weight: .semibold)
-    static let subheadline = Font.system(size: 15)
-    static let caption = Font.system(size: 13)
+    static let eyebrow = Font.system(.footnote, weight: .semibold)
+    static let headline = Font.system(.body, weight: .semibold)
+    static let value = Font.system(.title, weight: .bold)
+    static let body = Font.system(.callout)
+    static let bodyEmphasized = Font.system(.callout, weight: .semibold)
+    static let subheadline = Font.system(.subheadline)
+    static let caption = Font.system(.footnote)
     /// A service's name over a title, in small capitals.
-    static let tag = Font.system(size: 11, weight: .bold)
+    static let tag = Font.system(.caption2, weight: .bold)
 }
 
 enum Metrics {
@@ -25,6 +26,13 @@ enum Metrics {
     static let tileSpacing: CGFloat = 12
     /// Room under the scroll content for the floating tab bar.
     static let tabBarClearance: CGFloat = 24
+
+    /// Room over a page's header, under what iOS keeps for itself at the top (`safeArea`). Where it
+    /// keeps nothing, the clock being on the side (iPhone Duo, an iPhone on its side), the header
+    /// still stays clear of the screen's edge and its round corners. A sheet has its own edge.
+    static func headerClearance(safeArea: CGFloat, inSheet: Bool) -> CGFloat {
+        inSheet ? 8 : max(8, 28 - safeArea)
+    }
 }
 
 // MARK: Screen
@@ -42,11 +50,15 @@ struct Screen<Header: View, Content: View>: View {
     @ViewBuilder var content: Content
     /// True on a pushed page, and on a sheet's root: SwiftUI tells the two apart no further.
     @Environment(\.isPresented) private var isPresented
+    @State private var topSafeArea: CGFloat = 0
+
+    private var headerClearance: CGFloat { Metrics.headerClearance(safeArea: topSafeArea, inSheet: isSheetRoot) }
 
     var body: some View {
         Group {
             if swipeableRows { rows } else { page }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topSafeArea = $0 }
         .scrollIndicators(.hidden)
         .background(Palette.background.ignoresSafeArea())
         // The content scrolls under a blurred status bar, never through the clock.
@@ -69,7 +81,7 @@ struct Screen<Header: View, Content: View>: View {
                 content
             }
             .padding(.horizontal, Metrics.gutter)
-            .padding(.top, 8)
+            .padding(.top, headerClearance)
             .padding(.bottom, Metrics.tabBarClearance)
         }
     }
@@ -88,7 +100,7 @@ struct Screen<Header: View, Content: View>: View {
         .listStyle(.plain)
         .listRowSpacing(Metrics.tileSpacing)
         .scrollContentBackground(.hidden)
-        .contentMargins(.top, 8, for: .scrollContent)
+        .contentMargins(.top, headerClearance, for: .scrollContent)
         .contentMargins(.bottom, Metrics.tabBarClearance, for: .scrollContent)
     }
 }
@@ -141,7 +153,7 @@ struct ScreenHeader<Trailing: View>: View {
                     Text(eyebrow)
                         .font(QuaiFont.eyebrow)
                         .foregroundStyle(Palette.secondaryText)
-                        .lineLimit(1)
+                        .oneLineUnlessLarge()
                 }
                 HStack(spacing: 12) {
                     Text(title)
@@ -453,7 +465,7 @@ struct PillButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 15, weight: .semibold))
+            .font(.system(.subheadline, weight: .semibold))
             .frame(maxWidth: .infinity, minHeight: 50)
             .foregroundStyle(prominent ? Palette.onAccent : Palette.primaryText)
             .background(prominent ? Palette.accent : Palette.raised, in: Capsule())
@@ -583,7 +595,7 @@ struct Chip: View {
             Text(title)
                 .font(QuaiFont.eyebrow)
                 .padding(.horizontal, 12)
-                .frame(height: 34)
+                .frame(minHeight: 34)
                 .foregroundStyle(selected ? Palette.accent : Palette.chipText)
                 .overlay(Capsule().strokeBorder(selected ? Palette.accent : Palette.outline, lineWidth: 1))
         }
@@ -674,21 +686,23 @@ struct ListRow<Trailing: View>: View {
                     .frame(width: 30, height: 30)
                     .background(iconColor.opacity(0.18), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
-            Text(title)
-                .font(QuaiFont.body)
-                .foregroundStyle(Palette.primaryText)
-            Spacer(minLength: 8)
-            trailing
-                .font(QuaiFont.subheadline)
-                .foregroundStyle(Palette.secondaryText)
+            TitleAndValue {
+                Text(title)
+                    .font(QuaiFont.body)
+                    .foregroundStyle(Palette.primaryText)
+            } value: {
+                trailing
+                    .font(QuaiFont.subheadline)
+                    .foregroundStyle(Palette.secondaryText)
+            }
             if chevron {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(.footnote, weight: .semibold))
                     .foregroundStyle(Palette.tertiaryText)
             }
         }
         .padding(.horizontal, 14)
-        .frame(minHeight: 48)
+        .rowHeight(48)
         .contentShape(Rectangle())
     }
 }
@@ -717,7 +731,7 @@ struct FormField<Content: View>: View {
                 .font(QuaiFont.body)
                 .foregroundStyle(Palette.primaryText)
                 .padding(.horizontal, 14)
-                .frame(height: 50)
+                .frame(minHeight: 50)
                 .background(Palette.field, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.outline, lineWidth: 1))
         }

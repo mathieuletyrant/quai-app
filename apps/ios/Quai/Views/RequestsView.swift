@@ -108,7 +108,7 @@ private struct RequestCard: View {
                 RequestPoster(request: request)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(request.title)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.system(.callout, weight: .semibold))
                         .foregroundStyle(Palette.primaryText)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(request.facts)
@@ -120,7 +120,7 @@ private struct RequestCard: View {
                 if busy { ProgressView() }
             }
             .accessibilityElement(children: .combine)
-            HStack(spacing: 8) {
+            ButtonRow {
                 Button("Approve", action: approve).buttonStyle(FixButtonStyle())
                 // On the button itself: on iOS 26 the dialog is a popover pointing at the view it hangs on.
                 Button("Decline") { confirmingDecline = true }

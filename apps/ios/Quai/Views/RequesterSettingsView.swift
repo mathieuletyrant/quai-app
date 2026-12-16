@@ -100,12 +100,12 @@ private struct RequesterRow: View {
                 Spacer(minLength: 8)
                 if selected {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(.subheadline, weight: .semibold))
                         .foregroundStyle(Palette.accent)
                 }
             }
             .padding(.horizontal, 14)
-            .frame(minHeight: 52)
+            .rowHeight(52)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -237,7 +237,7 @@ struct TrackerCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.up.arrow.down")
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.system(.footnote, weight: .bold))
                     .foregroundStyle(tint)
                 Text(tracker.name.uppercased())
                     .font(QuaiFont.eyebrow)
@@ -403,18 +403,18 @@ private struct CurveTab: View {
         Button(action: select) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title.uppercased())
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(.caption, weight: .semibold))
                     .foregroundStyle(Palette.secondaryText)
                     .lineLimit(1)
                 Text(value)
-                    .font(.system(size: 26, weight: .bold))
+                    .scaledFont(26, weight: .bold, relativeTo: .title)
                     .monospacedDigit()
                     .foregroundStyle(Palette.primaryText)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                 if let change {
                     Text(change)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(.footnote, weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(changeColor)
                         .lineLimit(1)

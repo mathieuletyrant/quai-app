@@ -11,7 +11,7 @@ struct DetailHeading: View {
 
     var body: some View {
         Text(title)
-            .font(.system(size: 20, weight: .bold))
+            .font(.system(.title3, weight: .bold))
             .foregroundStyle(Palette.primaryText)
             .accessibilityAddTraits(.isHeader)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -142,7 +142,7 @@ struct SeasonsSection: View {
                         }
                         Text(season.summary)
                         Image(systemName: "chevron.down")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(.footnote, weight: .semibold))
                             .foregroundStyle(Palette.tertiaryText)
                             .rotationEffect(.degrees(isOpen ? 180 : 0))
                     }

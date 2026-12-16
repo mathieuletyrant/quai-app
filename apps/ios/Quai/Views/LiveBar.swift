@@ -122,13 +122,13 @@ private struct LiveBarLabel: View {
                 .background(item.color.opacity(0.18), in: Circle())
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.activity.attributes.title)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(.subheadline, weight: .semibold))
                     .foregroundStyle(Palette.primaryText)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 if !compact {
                     Text(item.subtitle)
-                        .font(.system(size: 12))
+                        .font(.system(.caption))
                         .foregroundStyle(Palette.secondaryText)
                         .lineLimit(1)
                 }
@@ -138,6 +138,7 @@ private struct LiveBarLabel: View {
                 PageDots(index: position.index, count: position.count)
             }
         }
+        .largestTextSizeInFixedRoom()
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
@@ -154,8 +155,9 @@ private struct LiveBarTrailing: View {
         case let .media(activity):
             if let progress = activity.content.progress {
                 Text(Format.percent(progress))
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.system(.subheadline, weight: .bold))
                     .monospacedDigit()
+                    .largestTextSizeInFixedRoom()
                     .foregroundStyle(item.color)
             }
         }

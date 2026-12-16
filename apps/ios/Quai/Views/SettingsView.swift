@@ -16,6 +16,9 @@ struct SettingsView: View {
 
     private var host: String { connection.serverURL?.host() ?? connection.serverURL?.absoluteString ?? "—" }
 
+    /// The demo home is left, for a home of one's own.
+    private var isDemo: Bool { PairingLink.isDemo(connection.serverURL) }
+
     /// "umbrel.local:3078", "quai.example.com".
     private static func address(_ url: URL) -> String {
         guard let host = url.host() else { return url.absoluteString }
@@ -78,17 +81,19 @@ struct SettingsView: View {
                                 .foregroundStyle(Palette.accent)
                                 .frame(width: 40, height: 40)
                                 .background(Palette.avatarFill, in: Circle())
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Quai Cloud").font(QuaiFont.bodyEmphasized).foregroundStyle(Palette.primaryText)
-                                Text(host).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText).lineLimit(1)
+                            TitleAndValue {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Quai Cloud").font(QuaiFont.bodyEmphasized).foregroundStyle(Palette.primaryText)
+                                    Text(host).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText).lineLimit(1)
+                                }
+                            } value: {
+                                Text(connection.status.label.lowercased())
+                                    .font(QuaiFont.subheadline)
+                                    .foregroundStyle(statusColor)
                             }
-                            Spacer(minLength: 8)
-                            Text(connection.status.label.lowercased())
-                                .font(QuaiFont.subheadline)
-                                .foregroundStyle(statusColor)
                         }
                         .padding(.horizontal, 14)
-                        .frame(minHeight: 64)
+                        .rowHeight(64)
                         // The one place, with the Home title's red dot, that says why the server is out of reach.
                         if let error = connection.lastError {
                             Text(error)
@@ -137,7 +142,7 @@ struct SettingsView: View {
                             ListRow(title: "Appearance", systemImage: "circle.lefthalf.filled", iconColor: Palette.accent) {
                                 HStack(spacing: 4) {
                                     Text(appearance.label)
-                                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .semibold))
+                                    Image(systemName: "chevron.up.chevron.down").font(.system(.caption2, weight: .semibold))
                                 }
                             }
                         }
@@ -172,7 +177,7 @@ struct SettingsView: View {
                                 Spacer()
                             }
                             .padding(.horizontal, 14)
-                            .frame(minHeight: 48)
+                            .rowHeight(48)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -240,7 +245,7 @@ struct SettingsView: View {
                                 Spacer()
                             }
                             .padding(.horizontal, 14)
-                            .frame(minHeight: 48)
+                            .rowHeight(48)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -250,19 +255,19 @@ struct SettingsView: View {
                     GroupedSection {
                         Button { confirmDisconnect = true } label: {
                             HStack {
-                                Text("Disconnect this iPhone").font(QuaiFont.body).foregroundStyle(Palette.alert)
+                                Text(isDemo ? "Leave the demo home" : "Disconnect this iPhone").font(QuaiFont.body).foregroundStyle(Palette.alert)
                                 Spacer()
                             }
                             .padding(.horizontal, 14)
-                            .frame(minHeight: 48)
+                            .rowHeight(48)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
                 }
             }
-            .confirmationDialog("Disconnect from the server?", isPresented: $confirmDisconnect, titleVisibility: .visible) {
-                Button("Disconnect", role: .destructive) { connection.disconnect() }
+            .confirmationDialog(isDemo ? "Leave the demo home?" : "Disconnect from the server?", isPresented: $confirmDisconnect, titleVisibility: .visible) {
+                Button(isDemo ? "Leave" : "Disconnect", role: .destructive) { connection.leave() }
             }
             // Which services Quai Home reaches decides the settings worth offering.
             .task { await connection.loadAlerts() }

@@ -78,6 +78,7 @@ struct RecentlyAddedTile: View {
                             .lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .largestTextSizeInFixedRoom()
                 }
                 // Four columns, however many titles: a poster keeps its size.
                 ForEach(highlights.latest.count..<4, id: \.self) { _ in
@@ -92,10 +93,11 @@ struct RecentlyAddedTile: View {
     private var smallBody: some View {
         SquareTile {
             TileHeader(title: "Recently added", systemImage: "sparkles", color: Palette.library)
-            Spacer(minLength: 8)
+            // Small enough to stay a square on the narrowest Home (iPhone Duo closed).
+            Spacer(minLength: 4)
             PosterFan(items: highlights.latest)
                 .frame(maxWidth: .infinity)
-            Spacer(minLength: 8)
+            Spacer(minLength: 4)
             Text(highlights.latest.first?.title ?? "")
                 .font(TileFont.nameEmphasized)
                 .foregroundStyle(TileInk.text)
@@ -174,7 +176,7 @@ struct WantedTile: View {
                         Text(item.title)
                             .font(TileFont.nameEmphasized)
                             .foregroundStyle(TileInk.text)
-                            .lineLimit(1)
+                            .oneLineUnlessLarge()
                         TileCaption(text: item.caption)
                     }
                 }

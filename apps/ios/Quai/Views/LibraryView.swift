@@ -79,8 +79,6 @@ struct LibraryView: View {
     /// The titles shown, worked out once for each change rather than at each drawing.
     @State private var memo = LibraryShown()
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: 3)
-
     private var inScope: [LibraryItem] { memo.inScope(connection.library?.items ?? [], scope) }
     private var shown: [LibraryItem] {
         memo.titles(.init(items: connection.library?.items ?? [], scope: scope, filter: filter, sort: sort, search: search))
@@ -163,7 +161,7 @@ struct LibraryView: View {
                     .font(QuaiFont.bodyEmphasized)
                     .foregroundStyle(Palette.primaryText)
                     .padding(.horizontal, 16)
-                    .frame(height: 44)
+                    .frame(minHeight: 44)
             }
             .buttonStyle(.plain)
             .glassEffect(.regular.interactive(), in: Capsule())
@@ -219,7 +217,7 @@ struct LibraryView: View {
         } else if connection.awaits(connection.library, failure: connection.libraryError) {
             ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
         } else if layout == .list {
-            LazyVStack(spacing: Metrics.tileSpacing) {
+            LazyVGrid(columns: TitleColumns.cards, alignment: .leading, spacing: Metrics.tileSpacing) {
                 ForEach(shown) { item in
                     Button { selected = item } label: { LibraryCard(item: item) }
                         .buttonStyle(.plain)
@@ -230,7 +228,7 @@ struct LibraryView: View {
             .padding(.top, 4)
             .padding(.trailing, indexed ? 14 : 0)
         } else {
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
+            LazyVGrid(columns: TitleColumns.posters, alignment: .leading, spacing: 14) {
                 ForEach(shown) { item in
                     Button { selected = item } label: { PosterCell(item: item) }
                         .buttonStyle(.plain)
@@ -271,7 +269,7 @@ struct LibrarySearchField: View {
         }
         .font(QuaiFont.body)
         .padding(.horizontal, 16)
-        .frame(height: 48)
+        .frame(minHeight: 48)
         .glassEffect(.regular.interactive(), in: Capsule())
         .accessibilityIdentifier("library-search")
     }
@@ -332,7 +330,7 @@ struct LibraryCard: View {
                 StatusPill(item: item)
                 if let quality = item.quality {
                     Text(quality)
-                        .font(.system(size: 12, weight: .bold))
+                        .font(.system(.caption, weight: .bold))
                         .foregroundStyle(Palette.primaryText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -341,9 +339,10 @@ struct LibraryCard: View {
                 }
             }
             .frame(width: 108)
+            .largestTextSizeInFixedRoom()
             VStack(alignment: .leading, spacing: 5) {
                 Text(item.title)
-                    .font(.system(size: 20, weight: .bold))
+                    .font(.system(.title3, weight: .bold))
                     .tracking(-0.3)
                     .foregroundStyle(Palette.primaryText)
                     .lineLimit(2)
@@ -366,9 +365,9 @@ struct LibraryCard: View {
                 }
                 if let genres = item.genres, !genres.isEmpty {
                     Text(genres.prefix(3).joined(separator: ", "))
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(.footnote, weight: .semibold))
                         .foregroundStyle(Palette.secondaryText)
-                        .lineLimit(1)
+                        .oneLineUnlessLarge()
                         .padding(.top, 2)
                 }
             }
@@ -391,7 +390,7 @@ struct StatusPill: View {
         } icon: {
             if let symbol = pill.systemImage { Image(systemName: symbol) }
         }
-        .font(.system(size: 12, weight: .bold))
+        .font(.system(.caption, weight: .bold))
         .foregroundStyle(pill.color)
         .lineLimit(1)
         .frame(maxWidth: .infinity, minHeight: 26)
@@ -436,14 +435,15 @@ struct PosterCell: View {
             Poster(url: item.posterThumbnail, title: item.title, cornerRadius: 12)
                 .overlay(alignment: .topTrailing) { StatusBadge(item: item).padding(6) }
             Text(item.title)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(.caption, weight: .semibold))
                 .foregroundStyle(Palette.primaryText)
                 .lineLimit(1)
             Text(item.gridCaption())
-                .font(.system(size: 11))
+                .font(.system(.caption2))
                 .foregroundStyle(Palette.tertiaryText)
                 .lineLimit(1)
         }
+        .largestTextSizeInFixedRoom()
         .accessibilityElement(children: .combine)
     }
 }

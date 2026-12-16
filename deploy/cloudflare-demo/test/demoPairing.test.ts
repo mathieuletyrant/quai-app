@@ -1,13 +1,34 @@
 import { describe, expect, it } from "vitest"
-import { demoCode, isDemoCode, isPublic, withFreshCode } from "../src/demoPairing.ts"
+import { homeAt, isCodeOf, isPublic, withFreshCode } from "../src/demoPairing.ts"
 
 describe("the demo's pairing", () => {
-  it("knows the demo code however it is typed, nothing else", () => {
-    expect(isDemoCode(demoCode)).toBe(true)
-    expect(isDemoCode(" quaidemo ")).toBe(true)
-    expect(isDemoCode("ABCD2345")).toBe(false)
-    expect(isDemoCode(undefined)).toBe(false)
-    expect(isDemoCode(42)).toBe(false)
+  const demo = { container: "quai-demo", code: "QUAIDEMO" }
+
+  it("serves App Review a home of its own, and none at another address", () => {
+    const settings = { QUAI_REVIEW_CODE: " for-apple " }
+    expect(homeAt("demo.quai.stream", settings)).toEqual(demo)
+    expect(homeAt("review.quai.stream", settings)).toEqual({ container: "quai-review", code: "FOR-APPLE" })
+    expect(homeAt("quai.stream", settings)).toBeUndefined()
+    expect(homeAt("constructor", settings)).toBeUndefined()
+  })
+
+  it("pairs nobody with App Review's home while its code isn't set", () => {
+    for (const settings of [{}, { QUAI_REVIEW_CODE: "" }, { QUAI_REVIEW_CODE: "  " }]) {
+      const review = homeAt("review.quai.stream", settings)
+      expect(review).toEqual({ container: "quai-review", code: undefined })
+      for (const code of ["", " ", "undefined", "QUAIDEMO", undefined]) {
+        expect(review !== undefined && isCodeOf(review, code)).toBe(false)
+      }
+    }
+  })
+
+  it("knows a home's code however it is typed, nothing else, not the other home's", () => {
+    expect(isCodeOf(demo, "QUAIDEMO")).toBe(true)
+    expect(isCodeOf(demo, " quaidemo ")).toBe(true)
+    expect(isCodeOf(demo, "FOR-APPLE")).toBe(false)
+    expect(isCodeOf(demo, "ABCD2345")).toBe(false)
+    expect(isCodeOf(demo, undefined)).toBe(false)
+    expect(isCodeOf(demo, 42)).toBe(false)
   })
 
   it("sends the pairing on with the fresh code, the rest as the iPhone sent it", () => {

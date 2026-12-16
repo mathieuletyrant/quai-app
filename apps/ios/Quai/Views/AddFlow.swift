@@ -298,7 +298,7 @@ private struct SeasonRow: View {
             }
             .tint(.quaiAccent)
             .padding(.horizontal, 14)
-            .frame(minHeight: 56)
+            .rowHeight(56)
         } else {
             ListRow(title: season.label, value: season.stateLabel)
         }

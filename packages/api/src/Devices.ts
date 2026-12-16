@@ -243,6 +243,9 @@ export class DevicesGroup extends HttpApiGroup.make("devices")
       .middleware(DeviceAuth)
   )
   .add(
+    HttpApiEndpoint.delete("leave", "/devices/me").annotate(OpenApi.Identifier, "leaveHome").middleware(DeviceAuth)
+  )
+  .add(
     HttpApiEndpoint.post("activityToken", "/devices/me/activity-tokens", { payload: ActivityToken }).annotate(
       OpenApi.Identifier,
       "reportActivityToken"

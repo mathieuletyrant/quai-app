@@ -123,7 +123,8 @@ const steps = [
   { title: "Open Quai on the iPhone", text: "From TestFlight or an Xcode build." },
   {
     title: "Scan this code",
-    text: "With the Camera app. On the iPhone itself, tap Open in Quai. One code pairs one iPhone."
+    text:
+      "In Quai, tap Scan the QR code, or use the Camera app. On the iPhone itself, tap Open in Quai. One code pairs one iPhone."
   },
   { title: "Allow Live Activities", text: "The iPhone shows up below, ready to receive them." }
 ]

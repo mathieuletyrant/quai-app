@@ -181,10 +181,14 @@ other services still show. A service Quai Home doesn't reach at all is neither: 
 Not the *service down* alert, which is unavailable for minutes in a row.
 
 **Demo home**. A home with no stack: Quai Cloud linked to a fake Quai Home answering from recorded
-responses, on demo.quai.stream, for App Review and for whoever tries Quai before installing Quai
-Home (the site says how). Its trackers are made up (`demoTrackers`: Aurora, Lantern, Old Reel), so
+responses, on demo.quai.stream, for whoever tries Quai before installing Quai
+Home (the site says how). Everyone on it shares it: what one sets for *this home*, the others see. Its trackers are made up (`demoTrackers`: Aurora, Lantern, Old Reel), so
 its Trackers tile names no real site. Paired with the code `QUAIDEMO`, by any number of iPhones at once; it pushes with the
 hosted Cloud's APNs key, so a flow's Test shows a Live Activity.
+
+**Review home**. App Review's own demo home, on review.quai.stream: the same
+made-up home in a container apart, so no visitor changes what a reviewer sees nor takes its Live
+Activities' channels. Its code is a secret (`QUAI_REVIEW_CODE`), told to Apple alone in App Store Connect's review notes.
 
 ## iPhones
 
@@ -230,6 +234,8 @@ health*, *Not connectable*; *Planned deletion*, *Import blocked*, *Stuck removal
 added, Wanted, *For you*, Storage, Services, Trackers), in the order an iPhone chose, without the ones it hid,
 each *large* (the whole width) or *small* (half of it: two small tiles in a row share it, a small one
 before a large one stays alone on its half; Recently added and Wanted small until chosen otherwise).
+On a wide screen (iPhone Duo open, an iPhone on its side) the Home has two columns, and the whole width is a
+column's: the same order, left then right.
 Arranged on the Home itself: a tile's long press resizes or hides it, or edits the Home, where tiles
 are dragged onto one another to move. The Upcoming tile's long press also chooses its view (list or calendar). Part of its preferences. A tile with nothing to show stays out wherever it is placed, but Services, which always
 has the services' state to show. To fix, Requests and Alerts aren't tiles: they are the Home counts.

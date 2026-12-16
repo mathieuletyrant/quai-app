@@ -242,7 +242,7 @@ struct DiskCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Image(systemName: "internaldrive.fill")
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.system(.footnote, weight: .bold))
                     .foregroundStyle(tint)
                 Text(disk.label)
                     .font(QuaiFont.eyebrow)
@@ -309,7 +309,7 @@ struct DiskMarkRow: View {
                 Text(mark.title)
                     .font(QuaiFont.bodyEmphasized)
                     .foregroundStyle(Palette.primaryText)
-                    .lineLimit(1)
+                    .oneLineUnlessLarge()
                 ServiceLine(services: [mark.service.rawValue], detail: Text(mark.detail))
             }
             Spacer(minLength: 8)

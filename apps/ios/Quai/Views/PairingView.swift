@@ -1,59 +1,166 @@
 import SwiftUI
 
+/// The first screen, until this iPhone is paired: scan the console's QR code, or try the demo home;
+/// typing the code and getting a Quai Home come after.
 struct PairingView: View {
     @Environment(Connection.self) private var connection
     @Binding var link: PairingLink?
-    @State private var address = ""
+    @State private var sheet: PairingSheet?
+    @State private var pairing: Pairing?
+    @State private var error: String?
+
+    private enum PairingSheet: Identifiable {
+        case scanner, code
+        var id: Self { self }
+    }
+
+    /// What is being paired with, so that its own button waits.
+    private enum Pairing { case home, demo }
+
+    private static let setup = URL(string: "https://quai.stream/#setup")
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 32) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("WELCOME TO QUAI")
+                        .font(QuaiFont.eyebrow)
+                        .foregroundStyle(Palette.accent)
+                    Text("Your movies and series, from your iPhone")
+                        .font(.system(.largeTitle, weight: .bold))
+                        .tracking(-0.5)
+                        .foregroundStyle(Palette.primaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("Quai follows Radarr, Sonarr, Jellyfin and the rest through Quai Home, which runs on your server.")
+                        .font(QuaiFont.body)
+                        .foregroundStyle(Palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                VStack(spacing: 12) {
+                    Button { sheet = .scanner } label: {
+                        label("Scan the QR code", systemImage: "qrcode.viewfinder", waits: pairing == .home)
+                    }
+                    .buttonStyle(PillButtonStyle())
+                    .accessibilityIdentifier("scan")
+                    Button {
+                        Task { await pair(.demo, showing: .demo) }
+                    } label: {
+                        label("Try the demo home", systemImage: "play.fill", waits: pairing == .demo)
+                    }
+                    .buttonStyle(PillButtonStyle(prominent: false))
+                    .accessibilityIdentifier("demo")
+                    Text(error ?? "The demo home is made up: nothing to install, and you leave it whenever you like.")
+                        .font(QuaiFont.caption)
+                        .foregroundStyle(error == nil ? Palette.secondaryText : Palette.alert)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 12)
+                }
+                .disabled(pairing != nil)
+
+                GroupedSection {
+                    if let setup = Self.setup {
+                        Link(destination: setup) {
+                            ListRow(title: "Set up Quai Home", systemImage: "server.rack", chevron: true)
+                        }
+                    }
+                    Button { sheet = .code } label: {
+                        ListRow(title: "Type the code", systemImage: "keyboard", chevron: true)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("type-code")
+                }
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 72)
+            .padding(.bottom, 32)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(Palette.background.ignoresSafeArea())
+        .sheet(item: $sheet) { shown in
+            switch shown {
+            case .scanner:
+                PairingScanner(
+                    found: { found in
+                        // Once: the camera keeps reading until the sheet is gone.
+                        guard sheet == .scanner else { return }
+                        sheet = nil
+                        Task { await pair(found, showing: .home) }
+                    },
+                    typeCode: { sheet = .code }
+                )
+            case .code:
+                PairingCodeForm()
+            }
+        }
+        // The Camera app read the QR code and opened Quai.
+        .onChange(of: link, initial: true) { _, link in
+            guard let link else { return }
+            sheet = nil
+            Task { await pair(link, showing: .home) }
+        }
+    }
+
+    private func label(_ title: String, systemImage: String, waits: Bool) -> some View {
+        HStack(spacing: 8) {
+            if waits { ProgressView() } else { Image(systemName: systemImage) }
+            Text(title)
+        }
+    }
+
+    private func pair(_ link: PairingLink, showing: Pairing) async {
+        pairing = showing
+        defer { pairing = nil }
+        do {
+            try await connection.pair(link, name: "iPhone")
+            error = nil
+        } catch {
+            self.error = error.message(replacing: self.error)
+        }
+    }
+}
+
+/// Pairing without a camera: the address and the code the console shows under its QR code.
+private struct PairingCodeForm: View {
+    @Environment(Connection.self) private var connection
+    @Environment(\.dismiss) private var dismiss
+    @State private var address = PairingLink.hostedCloud
     @State private var code = ""
     @State private var name = "iPhone"
     @State private var busy = false
     @State private var error: String?
 
+    private var link: PairingLink? { PairingLink(typedCode: code, address: address) }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("PAIR THIS IPHONE")
-                        .font(QuaiFont.eyebrow)
-                        .foregroundStyle(Palette.accent)
-                    Text("Connect the app to your Quai server")
-                        .font(.system(size: 30, weight: .bold))
-                        .tracking(-0.4)
-                        .foregroundStyle(Palette.primaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("The app talks to Quai Home, which runs on your server next to Radarr, Sonarr and Jellyfin. In its console, open **iPhones** and scan the QR code.")
-                        .font(QuaiFont.subheadline)
-                        .foregroundStyle(Palette.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                ScanHint()
-
-                NoQuaiHome()
-
-                VStack(alignment: .leading, spacing: 12) {
-                    FormField(label: "Or type the Quai Cloud address") {
-                        TextField("Quai Cloud address", text: $address, prompt: Text(verbatim: "https://cloud.quai.stream"))
-                            .keyboardType(.URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                    }
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
                     FormField(label: "Code") {
                         TextField("Code", text: $code, prompt: Text(verbatim: "ABCD2345"))
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
                             .font(.body.monospaced())
                     }
-                    Text("The address is Quai Cloud's, not Quai Home's: https://cloud.quai.stream with ours. The code is the one under the QR code in Quai Home's console, not Jellyfin's Quick Connect.")
+                    Text("Under the QR code in Quai Home's console, **iPhones**. Not Jellyfin's Quick Connect.")
+                        .font(QuaiFont.caption)
+                        .foregroundStyle(Palette.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    FormField(label: "Quai Cloud address") {
+                        TextField("Quai Cloud address", text: $address, prompt: Text(verbatim: PairingLink.hostedCloud))
+                            .keyboardType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                    }
+                    Text("Change it only if you host your own Quai Cloud. Never Quai Home's address.")
                         .font(QuaiFont.caption)
                         .foregroundStyle(Palette.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                     FormField(label: "This iPhone's name in the console") {
                         TextField("Name in the console", text: $name)
                     }
-                }
-
-                VStack(spacing: 10) {
                     Button {
                         Task { await submit() }
                     } label: {
@@ -63,88 +170,41 @@ struct PairingView: View {
                         }
                     }
                     .buttonStyle(PillButtonStyle())
-                    .disabled(busy || code.isEmpty || address.isEmpty)
-                    .opacity(busy || code.isEmpty || address.isEmpty ? 0.5 : 1)
-
+                    .disabled(busy || link == nil)
+                    .opacity(busy || link == nil ? 0.5 : 1)
+                    .padding(.top, 8)
                     if let error {
                         Text(error)
                             .font(QuaiFont.caption)
                             .foregroundStyle(Palette.alert)
                             .multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity)
-                    } else {
-                        Text("Then allow Live Activities when iOS asks.")
-                            .font(QuaiFont.caption)
-                            .foregroundStyle(Palette.secondaryText)
-                            .frame(maxWidth: .infinity)
                     }
                 }
+                .padding(24)
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 48)
-            .padding(.bottom, 32)
+            .scrollDismissesKeyboard(.interactively)
+            .background(Palette.background.ignoresSafeArea())
+            .navigationTitle("Type the code")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", systemImage: "xmark") { dismiss() }
+                }
+            }
         }
-        .scrollDismissesKeyboard(.interactively)
-        .background(Palette.background.ignoresSafeArea())
-        .onChange(of: link, initial: true) { _, link in
-            guard let link else { return }
-            code = link.code
-            address = link.serverURLs.first?.absoluteString ?? address
-            Task { await submit(link) }
-        }
+        .tint(.quaiAccent)
     }
 
-    private func submit(_ scanned: PairingLink? = nil) async {
-        let typed = URL(string: address.trimmingCharacters(in: .whitespaces)).map { [$0] } ?? []
-        let target = scanned ?? PairingLink(code: code.trimmingCharacters(in: .whitespaces), serverURLs: typed)
+    private func submit() async {
+        guard let link else { return }
         busy = true
         defer { busy = false }
         do {
-            try await connection.pair(target, name: name)
-            error = nil
+            try await connection.pair(link, name: name)
+            dismiss()
         } catch {
             self.error = error.message(replacing: self.error)
         }
-    }
-}
-
-/// For someone who came from the App Store: the app pairs with a Quai Home, never with a service directly.
-private struct NoQuaiHome: View {
-    private static let setup = URL(string: "https://quai.stream/#setup")
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("No Quai Home yet?")
-                .font(QuaiFont.headline)
-                .foregroundStyle(Palette.primaryText)
-            Text("Install it on your server with Docker first: one container, then add your services in its console.")
-                .font(QuaiFont.subheadline)
-                .foregroundStyle(Palette.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
-            if let setup = Self.setup {
-                Link("How to set up Quai Home", destination: setup)
-                    .font(QuaiFont.subheadline.weight(.semibold))
-                    .foregroundStyle(Palette.accent)
-                    .padding(.top, 4)
-            }
-        }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.field, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-    }
-}
-
-/// The console's QR code, as a reminder: the Camera app reads it and opens Quai.
-private struct ScanHint: View {
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Palette.field)
-            Image(systemName: "qrcode.viewfinder")
-                .font(.system(size: 72, weight: .regular))
-                .foregroundStyle(Palette.accent)
-        }
-        .frame(height: 200)
-        .accessibilityElement()
-        .accessibilityLabel("Scan the console's QR code with the Camera app")
     }
 }

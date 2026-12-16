@@ -62,14 +62,14 @@ struct HomeCountsRow: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { buttons(size: 15) }
-            HStack(spacing: 6) { buttons(size: 13) }.controlSize(.small)
-            VStack(alignment: .leading, spacing: 8) { buttons(size: 15) }
+            HStack(spacing: 8) { buttons(.subheadline, symbolHeight: 15) }
+            HStack(spacing: 6) { buttons(.footnote, symbolHeight: 13) }.controlSize(.small)
+            VStack(alignment: .leading, spacing: 8) { buttons(.subheadline, symbolHeight: 15) }
         }
         .padding(.horizontal, 4)
     }
 
-    private func buttons(size: CGFloat) -> some View {
+    private func buttons(_ style: Font.TextStyle, symbolHeight: CGFloat) -> some View {
         ForEach(counts) { count in
             NavigationLink {
                 destination(count)
@@ -80,8 +80,11 @@ struct HomeCountsRow: View {
                 } icon: {
                     Image(systemName: count.systemImage)
                         .foregroundStyle(count.color)
+                        // The text's line alone sets the height: a symbol taller than another (the wrench)
+                        // would make its button taller too.
+                        .frame(height: symbolHeight)
                 }
-                .font(.system(size: size, weight: .semibold))
+                .font(.system(style, weight: .semibold))
                 .monospacedDigit()
                 .lineLimit(1)
             }

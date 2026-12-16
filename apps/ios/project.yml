@@ -63,6 +63,8 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         NSLocalNetworkUsageDescription: Quai talks to your server on your home network.
+        # The first screen's scanner: the console's QR code, to pair.
+        NSCameraUsageDescription: Quai reads the QR code your Quai Home shows, to pair this iPhone.
         # The search's dictation: a title said out loud, recognized on the iPhone when it can.
         NSMicrophoneUsageDescription: Quai listens while you say the title to search for.
         NSSpeechRecognitionUsageDescription: Quai turns the title you say into text to search Seerr.

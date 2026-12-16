@@ -143,16 +143,19 @@ struct HomeView: View {
     }
 
     /// The tiles once the first reads have answered, as this iPhone arranged them: each one only
-    /// when it has something to show and isn't hidden; two small ones in a row side by side.
+    /// when it has something to show and isn't hidden; two small ones in a row side by side, and the
+    /// rows in two columns on a wide screen.
     private var tiles: some View {
-        ForEach(layout.rows(showing: has), id: \.self) { row in
-            if row.count == 1, let only = row.first, !layout.isSmall(only) {
-                cell(only)
-            } else {
-                TileRow {
-                    ForEach(row) { cell($0) }
-                    // A small tile alone keeps its half, on the left.
-                    if row.count == 1 { Color.clear.frame(maxWidth: .infinity) }
+        TileColumns {
+            ForEach(layout.rows(showing: has), id: \.self) { row in
+                if row.count == 1, let only = row.first, !layout.isSmall(only) {
+                    cell(only)
+                } else {
+                    TileRow {
+                        ForEach(row) { cell($0) }
+                        // A small tile alone keeps its half, on the left.
+                        if row.count == 1 { Color.clear.frame(maxWidth: .infinity) }
+                    }
                 }
             }
         }
@@ -332,7 +335,7 @@ private struct HomeSkeleton: View {
     let showsStorage: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Metrics.tileSpacing) {
+        TileColumns {
             SkeletonTile(rows: 3)
             SkeletonTile(rows: 2)
             SkeletonTile(rows: 2, showsValue: false)

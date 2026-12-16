@@ -190,6 +190,21 @@ final class Connection {
         await refresh()
     }
 
+    /// Disconnecting from Settings: the home is told, so it stops pushing to this iPhone. Told in the
+    /// background, tried again a few times: leaving never waits for a home out of reach. One from
+    /// before this route doesn't know it, and keeps the iPhone until the console removes it.
+    func leave() {
+        if let session {
+            Task {
+                for delay in BackgroundCall.delays {
+                    try? await Task.sleep(for: delay)
+                    if await (try? session.connect().client.leaveHome().noContent) != nil { return }
+                }
+            }
+        }
+        disconnect()
+    }
+
     func disconnect() {
         ServerSession.clear()
         PendingReports.clear()

@@ -1,4 +1,4 @@
-# The demo home for App Review: the preview server (apps/cloud/test/preview.ts), the real Quai
+# The demo home, and App Review's: the preview server (apps/cloud/test/preview.ts), the real Quai
 # Cloud linked in memory to a fake Quai Home answering from the recorded fixtures, dates moved to
 # today. No APNs key: no Live Activity, no notification. Nothing is kept: a restart starts over.
 FROM --platform=$BUILDPLATFORM node:22-alpine AS build

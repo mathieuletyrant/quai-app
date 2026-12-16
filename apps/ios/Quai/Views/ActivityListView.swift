@@ -61,12 +61,12 @@ struct ActivityRow: View {
                 Text(activity.attributes.title)
                     .font(QuaiFont.headline)
                     .foregroundStyle(Palette.primaryText)
-                    .lineLimit(1)
+                    .oneLineUnlessLarge()
                     .truncationMode(.middle)
                 Spacer(minLength: 8)
                 if let progress = activity.content.progress, activity.content.endsAt == nil {
                     Text(Format.percent(progress))
-                        .font(.system(size: 17, weight: .bold))
+                        .font(.system(.body, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(activity.tint)
                 } else if activity.content.endsAt != nil || activity.content.paused != nil {

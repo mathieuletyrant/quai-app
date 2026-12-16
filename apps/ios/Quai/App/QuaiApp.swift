@@ -21,6 +21,7 @@ struct QuaiApp: App {
             RootView(pendingLink: $pendingLink, searchLink: $searchLink)
                 .environment(connection)
                 .preferredColorScheme(appearance.colorScheme)
+                .largestTextSize()
                 // The Camera app opens the console's QR code as a quai://pair link; the Lock
                 // Screen's widget and control, quai://search.
                 .onOpenURL { url in
