@@ -30,4 +30,12 @@ struct WideScreenTests {
         #expect(TileColumns.place(heights: [90], in: 812).height == 90)
         #expect(TileColumns.columnWidth(in: 0) == 0)
     }
+
+    @Test func theHeaderStaysClearOfTheEdgeWhereIOSKeepsNoRoomAtTheTop() {
+        // An iPhone held upright, the clock over the page; then iPhone Duo, the clock on the side.
+        #expect(Metrics.headerClearance(safeArea: 59, inSheet: false) == 8)
+        #expect(Metrics.headerClearance(safeArea: 0, inSheet: false) == 28)
+        #expect(Metrics.headerClearance(safeArea: 12, inSheet: false) == 16)
+        #expect(Metrics.headerClearance(safeArea: 0, inSheet: true) == 8)
+    }
 }
