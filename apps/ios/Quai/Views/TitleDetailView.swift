@@ -60,115 +60,89 @@ struct TitleDetailView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if closeSheet == nil {
-                    HStack {
-                        Spacer()
-                        GlassIconButton(systemImage: "xmark", label: "Close") { dismiss() }
-                    }
-                }
-                HStack(alignment: .bottom, spacing: 16) {
-                    Poster(url: item.posterThumbnail, title: item.title, cornerRadius: 14)
-                        .frame(width: 104)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(item.title)
-                            .font(QuaiFont.title)
-                            .tracking(-0.3)
-                            .foregroundStyle(Palette.primaryText)
-                            .lineLimit(3)
-                        Text([item.caption, item.runtimeLabel, Rating.label(info?.rating)].compactMap(\.self).joined(separator: " · "))
-                            .scaledFont(14)
-                            .foregroundStyle(Palette.secondaryText)
-                        if let genres = item.genres, !genres.isEmpty {
-                            Text(genres.prefix(3).joined(separator: ", "))
-                                .font(.system(.footnote, weight: .semibold))
-                                .foregroundStyle(Palette.tertiaryText)
-                                .oneLineUnlessLarge()
-                        }
-                        Text(statusLine.text)
-                            .font(QuaiFont.eyebrow)
-                            .foregroundStyle(statusLine.color)
-                    }
-                    .padding(.bottom, 4)
-                }
-                if item.status == .downloading, let progress = item.progress {
-                    ProgressBar(value: progress, color: Palette.downloads)
-                }
-                if let tagline = info?.tagline {
-                    Tagline(text: tagline)
-                }
-                if let notice {
-                    MessageTile(title: noticeTitle, message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
-                }
-                if detail?.searchable == true {
-                    searchNowButton
-                }
-                if item.status == .notMonitored {
-                    monitorButton
-                }
-                if let series = requestable {
-                    if working == series.id {
-                        ProgressView().frame(maxWidth: .infinity)
-                    } else {
-                        // Second to Search now or Monitor when they show: one main action per page.
-                        Button(RequestButton.moreSeasons.label(requests: connection.requestsThroughSeerr)) { adding = series }
-                            .buttonStyle(PillButtonStyle(prominent: detail?.searchable != true && item.status != .notMonitored))
-                            .accessibilityIdentifier("request-more-seasons")
-                    }
-                }
-                GroupedSection {
-                    if let episodesLine {
-                        ListRow(title: "Episodes", value: episodesLine)
-                    }
-                    ListRow(title: "On disk", value: item.sizeBytes > 0 ? Format.bytes(item.sizeBytes) : (item.status == .notMonitored ? "Nothing" : "Nothing yet"))
-                    if let releaseDay = item.releaseDay.flatMap({ Format.day($0) }) {
-                        ListRow(title: "Release day", value: releaseDay)
-                    }
-                    if let addedAt = item.addedAt {
-                        ListRow(title: "Added", value: Date(timeIntervalSince1970: addedAt).formatted(date: .abbreviated, time: .omitted))
-                    }
-                    ListRow(title: "In", value: item.serviceName)
-                }
-                if let file = detail?.file {
-                    MediaFileSection(file: file)
-                }
-                if let seasons = detail?.seasons, !seasons.isEmpty {
-                    SeasonsSection(seasons: seasons, next: detail?.next, searching: searching, searched: searched) { searchNow($0) }
-                }
-                if let detailError {
-                    Text(detailError)
-                        .font(QuaiFont.caption)
-                        .foregroundStyle(Palette.secondaryText)
-                        .padding(.horizontal, 4)
-                }
-                if let overview = item.overview {
-                    Card(spacing: 8) {
-                        Text("STORY").font(QuaiFont.eyebrow).foregroundStyle(Palette.secondaryText)
-                        Text(overview)
-                            .font(QuaiFont.subheadline)
-                            .foregroundStyle(Palette.primaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                if let info {
-                    TitleInfoSections(info: info)
-                }
-                if let webUrls = item.webUrls, !webUrls.isEmpty {
-                    GroupedSection {
-                        Button {
-                            Task { if let page = await connection.siteToOpen(webUrls) { openURL(page) } }
-                        } label: {
-                            ListRow(title: "Open in \(item.serviceName)", systemImage: "arrow.up.right.square", iconColor: Palette.accent, chevron: true)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("open-in-service")
-                    }
+        TitlePage(
+            poster: item.posterUrl,
+            title: item.title,
+            facts: [item.caption, item.runtimeLabel, Rating.label(info?.rating)].compactMap(\.self).joined(separator: " · "),
+            genres: item.genres.flatMap { $0.isEmpty ? nil : $0.prefix(3).joined(separator: ", ") },
+            status: statusLine,
+            close: closeSheet == nil ? { dismiss() } : nil
+        ) {
+            if item.status == .downloading, let progress = item.progress {
+                ProgressBar(value: progress, color: Palette.downloads)
+            }
+            if let tagline = info?.tagline {
+                Tagline(text: tagline)
+            }
+            if let notice {
+                MessageTile(title: noticeTitle, message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
+            }
+            if detail?.searchable == true {
+                searchNowButton
+            }
+            if item.status == .notMonitored {
+                monitorButton
+            }
+            if let series = requestable {
+                if working == series.id {
+                    ProgressView().frame(maxWidth: .infinity)
+                } else {
+                    // Second to Search now or Monitor when they show: one main action per page.
+                    Button(RequestButton.moreSeasons.label(requests: connection.requestsThroughSeerr)) { adding = series }
+                        .buttonStyle(PillButtonStyle(prominent: detail?.searchable != true && item.status != .notMonitored))
+                        .accessibilityIdentifier("request-more-seasons")
                 }
             }
-            .padding(Metrics.gutter)
+        } details: {
+            GroupedSection {
+                if let episodesLine {
+                    ListRow(title: "Episodes", value: episodesLine)
+                }
+                ListRow(title: "On disk", value: item.sizeBytes > 0 ? Format.bytes(item.sizeBytes) : (item.status == .notMonitored ? "Nothing" : "Nothing yet"))
+                if let releaseDay = item.releaseDay.flatMap({ Format.day($0) }) {
+                    ListRow(title: "Release day", value: releaseDay)
+                }
+                if let addedAt = item.addedAt {
+                    ListRow(title: "Added", value: Date(timeIntervalSince1970: addedAt).formatted(date: .abbreviated, time: .omitted))
+                }
+                ListRow(title: "In", value: item.serviceName)
+            }
+            if let file = detail?.file {
+                MediaFileSection(file: file)
+            }
+            if let seasons = detail?.seasons, !seasons.isEmpty {
+                SeasonsSection(seasons: seasons, next: detail?.next, searching: searching, searched: searched) { searchNow($0) }
+            }
+            if let detailError {
+                Text(detailError)
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.secondaryText)
+                    .padding(.horizontal, 4)
+            }
+            if let overview = item.overview {
+                Card(spacing: 8) {
+                    Text("STORY").font(QuaiFont.eyebrow).foregroundStyle(Palette.secondaryText)
+                    Text(overview)
+                        .font(QuaiFont.subheadline)
+                        .foregroundStyle(Palette.primaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if let info {
+                TitleInfoSections(info: info)
+            }
+            if let webUrls = item.webUrls, !webUrls.isEmpty {
+                GroupedSection {
+                    Button {
+                        Task { if let page = await connection.siteToOpen(webUrls) { openURL(page) } }
+                    } label: {
+                        ListRow(title: "Open in \(item.serviceName)", systemImage: "arrow.up.right.square", iconColor: Palette.accent, chevron: true)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("open-in-service")
+                }
+            }
         }
-        .scrollIndicators(.hidden)
         .posterBackdrop(item.posterThumbnail)
         .addFlow($adding, working: $working) { outcome in
             noticeTitle = outcome.title

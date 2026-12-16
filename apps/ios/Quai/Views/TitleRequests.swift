@@ -72,6 +72,7 @@ private struct TitleRequestSheets: ViewModifier {
         content
             .sheet(item: $requests.opened) { item in
                 TitleSheet { TitleDetailView(item: item) }
+                    .presentationSizing(.page)
             }
             .sheet(item: $requests.previewing, onDismiss: {
                 guard let result = requests.requestAfterPreview else { return }
@@ -84,6 +85,7 @@ private struct TitleRequestSheets: ViewModifier {
                         requests.previewing = nil
                     }
                 }
+                .presentationSizing(.page)
             })
             .addFlow($requests.adding, working: $requests.working) { outcome in requests.added(outcome) }
     }

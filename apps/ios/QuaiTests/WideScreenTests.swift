@@ -1,4 +1,4 @@
-import CoreGraphics
+import SwiftUI
 import Testing
 @testable import Quai
 
@@ -37,5 +37,43 @@ struct WideScreenTests {
         #expect(Metrics.headerClearance(safeArea: 0, inSheet: false) == 28)
         #expect(Metrics.headerClearance(safeArea: 12, inSheet: false) == 16)
         #expect(Metrics.headerClearance(safeArea: 0, inSheet: true) == 8)
+    }
+
+    @Test func aTitlePageIsOneColumnOnAnIPhoneHeldUpright() {
+        for room in [CGSize.zero, CGSize(width: 320, height: 568), CGSize(width: 402, height: 874), CGSize(width: 563, height: 800)] {
+            let columns = TitlePageColumns(in: room)
+            #expect(!columns.wide)
+            #expect(columns.posterWidth == 104)
+        }
+    }
+
+    @Test func aTitlePageIsTwoColumnsOnceItsDetailsHoldAnIPhonesWidth() {
+        #expect(TitlePageColumns(in: CGSize(width: 564, height: 835)) == TitlePageColumns(in: CGSize(width: 951, height: 835)))
+        #expect(TitlePageColumns(in: CGSize(width: 564, height: 835)).posterWidth == TitlePageColumns.side)
+        // An iPhone on its side: a smaller poster, so the title under it shows.
+        #expect(TitlePageColumns(in: CGSize(width: 800, height: 400)).posterWidth == 144)
+    }
+
+    @Test func thePosterStaysInViewWhileTheDetailsScroll() {
+        #expect(TitlePageColumns.pinned(top: 0, height: 500, room: 800) == 0)
+        #expect(TitlePageColumns.pinned(top: 60, height: 500, room: 800) == 0)
+        #expect(TitlePageColumns.pinned(top: -300, height: 500, room: 800) == 300)
+        // Taller than the page: its end shows before it stays.
+        #expect(TitlePageColumns.pinned(top: -100, height: 1000, room: 800) == 0)
+        #expect(TitlePageColumns.pinned(top: -300, height: 1000, room: 800) == 100)
+    }
+
+    @Test func aTitleSheetOpensHalfUpOnlyOnAnIPhoneHeldUpright() {
+        #expect(HalfPage.height(of: 800, horizontal: .compact, vertical: .regular) == 400)
+        #expect(HalfPage.height(of: 800, horizontal: nil, vertical: nil) == 400)
+        #expect(HalfPage.height(of: 835, horizontal: .regular, vertical: .regular) == 835)
+        #expect(HalfPage.height(of: 400, horizontal: .compact, vertical: .compact) == 400)
+    }
+
+    @Test func aTitlePagesPosterIsLargerThanTheLibrarysWhoeverGivesIt() {
+        #expect(PosterSize.page.url("https://image.tmdb.org/t/p/original/a.jpg")?.absoluteString == "https://image.tmdb.org/t/p/w500/a.jpg")
+        #expect(PosterSize.page.url("https://image.tmdb.org/t/p/w342/a.jpg")?.absoluteString == "https://image.tmdb.org/t/p/w500/a.jpg")
+        #expect(PosterSize.page.url("https://quai.stream/posters/a.jpg")?.absoluteString == "https://quai.stream/posters/a.jpg")
+        #expect(PosterSize.page.url(nil) == nil)
     }
 }
