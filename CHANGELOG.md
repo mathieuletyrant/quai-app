@@ -1,5 +1,26 @@
 # Changelog
 
+## [3.36.0](https://github.com/mathieuletyrant/quai-app/compare/v3.35.0...v3.36.0) (2026-12-16)
+
+
+### ✨ Features
+
+* **ios:** a title's page uses the width of a wide screen ([d574d49](https://github.com/mathieuletyrant/quai-app/commit/d574d497db1ed85745c89c61c53b8b039e492d1b))
+* **ios:** an action's end is felt, and a title's page takes its poster's colors ([3dfff9d](https://github.com/mathieuletyrant/quai-app/commit/3dfff9d6bc177c041bf7b0793790a7f9d551a6f5))
+* **ios:** an action's end is felt, and a title's page takes its poster's colors ([#342](https://github.com/mathieuletyrant/quai-app/issues/342)) ([4990dcb](https://github.com/mathieuletyrant/quai-app/commit/4990dcbf6c0b0221ac910f265f7155fb40a05e87))
+* **ios:** the app follows the iPhone's text size ([#343](https://github.com/mathieuletyrant/quai-app/issues/343)) ([1a1c073](https://github.com/mathieuletyrant/quai-app/commit/1a1c0732f90eb0e0cb0bac7577f89ca25cfb01c8))
+* **ios:** the Home in two columns and more posters in a row on iPhone Duo open ([#339](https://github.com/mathieuletyrant/quai-app/issues/339)) ([c707944](https://github.com/mathieuletyrant/quai-app/commit/c7079442c044641231ce4e5562d8a6e8d460b938))
+* **ios:** the Home tiles move, and Wanted shows posters ([#337](https://github.com/mathieuletyrant/quai-app/issues/337)) ([e84b1b9](https://github.com/mathieuletyrant/quai-app/commit/e84b1b93af8280311d12f9167d94862e6f0ce3c3))
+* **ios:** themes and a custom color, in Settings, On this iPhone ([#336](https://github.com/mathieuletyrant/quai-app/issues/336)) ([34aa3ab](https://github.com/mathieuletyrant/quai-app/commit/34aa3abf9839a9c84ed0c33ea25e604391e1dc52))
+* the demo home has a poster and a summary for every title ([#345](https://github.com/mathieuletyrant/quai-app/issues/345)) ([9aee349](https://github.com/mathieuletyrant/quai-app/commit/9aee349417d0eee231fb2c677c97d578d8f176ca))
+* the first screen scans and opens the demo home, App Review has its own ([#338](https://github.com/mathieuletyrant/quai-app/issues/338)) ([e32e99e](https://github.com/mathieuletyrant/quai-app/commit/e32e99e6c80f2bfcede0364535948c6f5ff1c518))
+
+
+### 🐛 Fixes
+
+* **ios:** the poster's fade takes its color from the palette ([51a0f24](https://github.com/mathieuletyrant/quai-app/commit/51a0f24fbfef21a6960dd9d4e79804a0a652efb0))
+* **ios:** the Upcoming tile's calendar lists as many things as a day has dots ([#341](https://github.com/mathieuletyrant/quai-app/issues/341)) ([e4235c3](https://github.com/mathieuletyrant/quai-app/commit/e4235c3af25ba9a2baa8479612b80c631cdeb9fe))
+
 ## [3.35.0](https://github.com/mathieuletyrant/quai-app/compare/v3.34.2...v3.35.0) (2026-12-16)
 
 
