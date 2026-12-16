@@ -201,8 +201,9 @@ struct UpcomingWeekStrip: View {
                             .font(QuaiFont.tag)
                             .foregroundStyle(Palette.tertiaryText)
                         Text("\(day.number)")
+                            // Proportional digits: a tabular "1" sits to the right of its cell, and
+                            // "16" then reads off-centre on today's disc. Each number has its own frame.
                             .font(day.isToday ? QuaiFont.bodyEmphasized : QuaiFont.body)
-                            .monospacedDigit()
                             .foregroundStyle(ink(day))
                             .frame(width: 32, height: 32)
                             .background(day.isToday ? Palette.accent : Color.clear, in: Circle())

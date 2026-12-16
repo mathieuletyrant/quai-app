@@ -243,7 +243,7 @@ describe("Cleanuparr: the journal of its removals", () => {
   })
 
   const layer = cloud(
-    Layer.effect(Integrations, Effect.map(Effect.service(Journal), (journal) => [cleanuparr(journal)]))
+    Layer.effect(Integrations, Effect.map(cleanuparr, (integration) => [integration]))
   )
     .pipe(Layer.provide(Layer.effect(Apns, makeApns(null))))
   const removedLines = Effect.map(

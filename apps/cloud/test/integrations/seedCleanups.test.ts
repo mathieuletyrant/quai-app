@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import {
+  cleanedAlone,
   DownloadCleanerSettings,
   seedCleanups,
   type SeedingRule,
@@ -130,6 +131,35 @@ describe("seed cleanups", () => {
 
   it("know the category of torrents no hardlink holds", () => {
     expect(unlinkedCategory(settings(), "qbittorrent")).toBe("cleanuparr-unlinked")
+  })
+
+  it("a torrent cleaned in that category had its files to itself, and took them with it", () => {
+    expect(cleanedAlone(settings(), ["qbittorrent"], "cleanuparr-unlinked")).toBe(true)
+    expect(cleanedAlone(settings(), ["qbittorrent"], "Cleanuparr-Unlinked")).toBe(true)
+    // Any other category: the library may hold its files by a hardlink.
+    expect(cleanedAlone(settings(), ["qbittorrent"], "tv-sonarr")).toBe(false)
+    expect(cleanedAlone(settings(), ["qbittorrent"], null)).toBe(false)
+    expect(cleanedAlone(settings(), ["qbittorrent"], undefined)).toBe(false)
+    // A client the home doesn't have, or none.
+    expect(cleanedAlone(settings(), ["transmission"], "cleanuparr-unlinked")).toBe(false)
+    expect(cleanedAlone(settings(), [], "cleanuparr-unlinked")).toBe(false)
+  })
+
+  it("not alone for sure: a rule of that category keeps the files, none covers it, or the unlinked check is off", () => {
+    const keeps = withRules(rules().map((rule, index) => index === 1 ? { ...rule, deleteSourceFiles: false } : rule))
+    expect(cleanedAlone(keeps, ["qbittorrent"], "cleanuparr-unlinked")).toBe(false)
+    const stops = withRules(rules().map((rule, index) => index === 1 ? { ...rule, action: "Stop" } : rule))
+    expect(cleanedAlone(stops, ["qbittorrent"], "cleanuparr-unlinked")).toBe(false)
+    expect(cleanedAlone(withRules([]), ["qbittorrent"], "cleanuparr-unlinked")).toBe(false)
+    const base = settings()
+    const off = {
+      ...base,
+      clients: base.clients.map((client) => ({
+        ...client,
+        unlinkedConfig: { enabled: false, targetCategory: "cleanuparr-unlinked" }
+      }))
+    }
+    expect(cleanedAlone(off, ["qbittorrent"], "cleanuparr-unlinked")).toBe(false)
   })
 
   describe("with Transmission", () => {

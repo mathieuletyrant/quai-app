@@ -1,5 +1,12 @@
 import { describe, expect, it } from "@effect/vitest"
-import { spaceBack, type SpaceBackInput, surelyLast, type TorrentInput } from "@quai/domain/upcoming/SpaceBack.ts"
+import {
+  cleanedSpaceBack,
+  type SeenSeed,
+  spaceBack,
+  type SpaceBackInput,
+  surelyLast,
+  type TorrentInput
+} from "@quai/domain/upcoming/SpaceBack.ts"
 
 const day = 24 * 3600_000
 const T1 = Date.parse("2026-11-30T10:00:00Z")
@@ -247,5 +254,70 @@ describe("space back says nothing it can't be sure of", () => {
         })
       )
     ).toEqual(nothing)
+  })
+})
+
+describe("space back of seed cleanups carried out", () => {
+  const seed = (overrides: Partial<SeenSeed> = {}): SeenSeed => ({
+    size: 2e9,
+    frees: undefined,
+    present: true,
+    ...overrides
+  })
+  const seen = (seeds: Record<string, SeenSeed>) => new Map(Object.entries(seeds))
+
+  it("files that were the torrent's alone come back with it, at its size", () => {
+    expect([...cleanedSpaceBack([{ hash: "AAA", alone: true }], seen({ aaa: seed() }))]).toEqual([["aaa", 2e9]])
+  })
+
+  it("cross-seeds cleaned together held the same files: their space comes back once", () => {
+    const back = cleanedSpaceBack(
+      [{ hash: "aaa", alone: true }, { hash: "bbb", alone: true }, { hash: "ccc", alone: true }],
+      seen({ aaa: seed(), bbb: seed(), ccc: seed({ size: 3e9 }) })
+    )
+    expect([...back]).toEqual([["aaa", 2e9], ["ccc", 3e9]])
+  })
+
+  it("nothing while a torrent holding the same files is still in its client; one gone from it doesn't hold them", () => {
+    const cleaned = [{ hash: "aaa", alone: true }]
+    expect(cleanedSpaceBack(cleaned, seen({ aaa: seed(), bbb: seed() })).size).toBe(0)
+    expect([...cleanedSpaceBack(cleaned, seen({ aaa: seed(), bbb: seed({ present: false }) }))]).toEqual([
+      ["aaa", 2e9]
+    ])
+  })
+
+  it("nothing when its files may be someone else's: the library's, or one of two cleaned together", () => {
+    expect(cleanedSpaceBack([{ hash: "aaa", alone: false }], seen({ aaa: seed() })).size).toBe(0)
+    expect(
+      cleanedSpaceBack(
+        [{ hash: "aaa", alone: true }, { hash: "bbb", alone: false }],
+        seen({ aaa: seed(), bbb: seed() })
+      )
+        .size
+    ).toBe(0)
+  })
+
+  it("what Upcoming was sure of comes back on its row, whatever the category it was cleaned in", () => {
+    const back = cleanedSpaceBack(
+      [{ hash: "aaa", alone: false }, { hash: "bbb", alone: false }],
+      seen({ aaa: seed(), bbb: seed({ frees: 2e9 }) })
+    )
+    expect([...back]).toEqual([["bbb", 2e9]])
+  })
+
+  it("cross-seeds Upcoming each said go last, at two working outs: their space still comes back once", () => {
+    const back = cleanedSpaceBack(
+      [{ hash: "aaa", alone: true }, { hash: "bbb", alone: true }],
+      seen({ aaa: seed({ frees: 2e9 }), bbb: seed({ frees: 2e9 }) })
+    )
+    expect([...back]).toEqual([["aaa", 2e9]])
+  })
+
+  it("nothing for a torrent never listed (its size isn't known), one listed twice counts once, none cleaned: none", () => {
+    expect(cleanedSpaceBack([{ hash: "zzz", alone: true }], seen({ aaa: seed({ present: false }) })).size).toBe(0)
+    expect(cleanedSpaceBack([{ hash: "aaa", alone: true }], seen({ aaa: seed({ size: 0 }) })).size).toBe(0)
+    expect([...cleanedSpaceBack([{ hash: "aaa", alone: true }, { hash: "AAA", alone: true }], seen({ aaa: seed() }))])
+      .toEqual([["aaa", 2e9]])
+    expect(cleanedSpaceBack([], seen({ aaa: seed() })).size).toBe(0)
   })
 })

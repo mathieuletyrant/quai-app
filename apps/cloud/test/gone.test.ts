@@ -600,3 +600,113 @@ describe("gone: what Cleanuparr removed or cleaned", () => {
       })
     ))
 })
+
+/**
+ * Cleanuparr's events of the season a home deleted: its torrents found unlinked and cleaned in the
+ * same run, an episode grabbed twice (a cross-seed), newest first as Cleanuparr lists them.
+ */
+const unlinkedCleaned = (category: string | null = "cleanuparr-unlinked") => ({
+  items: [
+    ["0195f200-0003-7000-8000-000000000003", "VisionQuest.S01E02.MULTi.1080p.WEB.H264-SUPPLY", "ccc", ".950"],
+    ["0195f200-0002-7000-8000-000000000002", "VisionQuest.S01E01.MULTi.1080p.WEB.H264-SUPPLY", "bbb", ".900"],
+    ["0195f200-0001-7000-8000-000000000001", "VisionQuest.S01E01.MULTi.1080p.WEB.H264-SUPPLY", "aaa", ".890"]
+  ].map(([id, itemTitle, itemHash, fraction]) => ({
+    id,
+    timestamp: `2026-12-16T09:00:24${fraction}0000+00:00`,
+    eventType: "DownloadCleaned",
+    isDryRun: false,
+    itemTitle,
+    itemHash,
+    cleanReason: "MaxSeedTimeReached",
+    cleanedCategory: category,
+    seedRatio: 0.4,
+    seedingTimeHours: 800
+  }))
+})
+
+describe("gone: the space a seed cleanup gave back", () => {
+  const at = Date.parse("2026-12-16T09:05:00Z")
+  const cleanerRules = { "cleanuparr GET /api/configuration/download_cleaner": "cleanuparr/download-cleaner.json" }
+  /** The torrents as Upcoming listed them before: E01 twice (2.4 GB), E02 (2 GB), another title still seeding. */
+  const listed = [
+    { hash: "aaa", size: 2_354_392_886 },
+    { hash: "bbb", size: 2_354_392_886 },
+    { hash: "ccc", size: 2_022_052_492 },
+    { hash: "ddd", size: 9_000_000_000 }
+  ]
+  const cleanedHome = (recorded: Readonly<Record<string, Recording>>) =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(at)
+      const home = yield* makeFakeHome({ services: ["cleanuparr", "qbittorrent"], answer: recordedHome(recorded) })
+      yield* home.connect
+      yield* paired("Mathieu", "note-mathieu", ["seedCleanup"])
+      return home
+    })
+  const marks = Effect.map(
+    Effect.flatMap(Effect.service(DiskReadings), (readings) => readings.marks),
+    (all) => all.map((mark) => [mark.title, mark.detail, mark.bytes, mark.holds]).reverse()
+  )
+
+  it.effect("torrents Cleanuparr found unlinked: their files' size, once for an episode's cross-seeds", () =>
+    withApple((apple) =>
+      Effect.gen(function*() {
+        const home = yield* cleanedHome(cleanerRules)
+        yield* (yield* ShownSpaceBack).rememberSeeds(listed, new Map())
+        yield* home.snapshot(cleanedWatchId, unlinkedCleaned())
+        const after = "Cleanuparr took it out of the download client after seeding"
+        expect(pushed(apple)).toEqual([
+          ["VisionQuest · S01E01 is gone", `${after} · 2 GB back`, "gone.seedCleanup"],
+          ["VisionQuest · S01E01 is gone", after, "gone.seedCleanup"],
+          ["VisionQuest · S01E02 is gone", `${after} · 2 GB back`, "gone.seedCleanup"]
+        ])
+        expect(yield* marks).toEqual([
+          ["VisionQuest · S01E01", "Seed cleanup", 2_354_392_886, "shows"],
+          ["VisionQuest · S01E01", "Seed cleanup", undefined, "shows"],
+          ["VisionQuest · S01E02", "Seed cleanup", 2_022_052_492, "shows"]
+        ])
+        expect((yield* journalLines("cleanuparr.cleaned"))[0]).toBe(
+          "Cleanuparr took VisionQuest.S01E01.MULTi.1080p.WEB.H264-SUPPLY out of the download client after seeding (ratio 0.4, 33 days) · 2 GB back"
+        )
+      })
+    ))
+
+  it.effect("cleaned in a category the library may still hold: no space back, unless Upcoming was sure of it", () =>
+    withApple(() =>
+      Effect.gen(function*() {
+        const home = yield* cleanedHome(cleanerRules)
+        yield* (yield* ShownSpaceBack).rememberSeeds(listed, new Map([["ccc", 2_022_052_492]]))
+        yield* home.snapshot(cleanedWatchId, unlinkedCleaned("tv-sonarr"))
+        expect((yield* marks).map((mark) => mark[2])).toEqual([undefined, undefined, 2_022_052_492])
+      })
+    ))
+
+  it.effect("torrents Upcoming never listed, or a category Cleanuparr doesn't say: no space back", () =>
+    withApple(() =>
+      Effect.gen(function*() {
+        const home = yield* cleanedHome(cleanerRules)
+        yield* home.snapshot(cleanedWatchId, unlinkedCleaned())
+        expect((yield* marks).map((mark) => mark[2])).toEqual([undefined, undefined, undefined])
+      })
+    ))
+
+  it.effect("Cleanuparr not answering its rules: nothing is sure, the cleanups are still gone", () =>
+    withApple((apple) =>
+      Effect.gen(function*() {
+        const home = yield* cleanedHome({})
+        yield* (yield* ShownSpaceBack).rememberSeeds(listed, new Map())
+        yield* home.snapshot(cleanedWatchId, unlinkedCleaned())
+        expect(pushed(apple)).toHaveLength(3)
+        expect((yield* marks).map((mark) => mark[2])).toEqual([undefined, undefined, undefined])
+      })
+    ))
+
+  it.effect("a cross-seed still in its client holds the files: no space back for the one cleaned", () =>
+    withApple(() =>
+      Effect.gen(function*() {
+        const home = yield* cleanedHome(cleanerRules)
+        yield* (yield* ShownSpaceBack).rememberSeeds([...listed, { hash: "eee", size: 2_022_052_492 }], new Map())
+        yield* home.snapshot(cleanedWatchId, unlinkedCleaned())
+        expect((yield* marks).map((mark) => mark[2])).toEqual([2_354_392_886, undefined, undefined])
+      })
+    ))
+})

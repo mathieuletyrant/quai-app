@@ -425,6 +425,19 @@ export class Upcoming extends Context.Service<Upcoming, {
       const libraryFor = (reach: Reach, stack: StackReads, now: number) =>
         readLibrary(reads, reach, grabsSince(addedOnOf(stack.finished), now))
 
+      /**
+       * What Gone says once the stack did it, kept: the space back of each planned deletion, and the
+       * finished torrents (none while a client didn't answer) with the space back of their seed cleanups.
+       */
+      const remembered = (frees: SpaceBack, stack: Pick<StackReads, "finished">) =>
+        Effect.andThen(
+          shown.remember(frees.deletions),
+          Option.match(allFinished(stack.finished), {
+            onNone: () => Effect.void,
+            onSome: (torrents) => shown.rememberSeeds(torrents, frees.torrents)
+          })
+        )
+
       const own = yield* workedOutList<OwnReads, HomeOffline, never>({
         everyMs: upcomingWorkedOutEveryMs,
         workOut: (why, before, startedAt) =>
@@ -440,7 +453,7 @@ export class Upcoming extends Context.Service<Upcoming, {
               : undefined
             // Remembered here too, not only when listed: Reclaimerr deletes at night, no iPhone
             // having opened Upcoming, and Gone can't tell the title from the library once it left.
-            yield* shown.remember(spaceFreed({ reach, now: day.now, plans, stack, library }).deletions)
+            yield* remembered(spaceFreed({ reach, now: day.now, plans, stack, library }), stack)
             return carryOverReads(
               before?.value,
               { today: day.today, stack, library },
@@ -476,7 +489,7 @@ export class Upcoming extends Context.Service<Upcoming, {
             : ownReads.library
           const gathered = { ...day, reach, stack: ownReads.stack, silent: ownReads.silent, toFix, plans, library }
           const frees = spaceFreed(gathered)
-          yield* shown.remember(frees.deletions)
+          yield* remembered(frees, ownReads.stack)
           const upcoming = upcomingOf(gathered, frees)
           return asked?.since === true
             ? { ...upcoming, unavailableSince: upcomingSinceOf(upcoming.unavailable, ownReads, toFix) }

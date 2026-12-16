@@ -1,11 +1,19 @@
-import { type DownloadClientService, type JournalNote, journalSourceNames, type RemovalReason } from "@quai/api"
+import {
+  type DiskHolds,
+  type DownloadClientService,
+  type JournalNote,
+  journalSourceNames,
+  type RemovalReason
+} from "@quai/api"
 import { Effect, Option, Schema } from "effect"
 import type { Detected, RemovalTarget } from "../fixes/Detected.ts"
 import * as FixId from "../fixes/FixId.ts"
 import type { QueuedMedia } from "../fixes/MediaFixes.ts"
-import { type GoneItem, goneItem } from "../gone/Gone.ts"
-import type { Read } from "../home/HomeReads.ts"
-import type { Journal } from "../journal/Journal.ts"
+import { type GoneItem, goneItem, spaceBackText } from "../gone/Gone.ts"
+import { HomeReads, type Read } from "../home/HomeReads.ts"
+import { Journal } from "../journal/Journal.ts"
+import { ShownSpaceBack } from "../upcoming/ShownSpaceBack.ts"
+import { cleanedSpaceBack } from "../upcoming/SpaceBack.ts"
 import { epochSeconds, type QueueRecord } from "./arr.ts"
 import { eventFeed, unseenSince } from "./EventFeed.ts"
 
@@ -16,9 +24,10 @@ import { eventFeed, unseenSince } from "./EventFeed.ts"
  */
 export const isDownloadId = (value: unknown) =>
   typeof value === "string" && (/^[0-9a-fA-F]{40}$/.test(value) || /^SABnzbd_nzo_[A-Za-z0-9_]{1,80}$/.test(value))
-import { shownTitle } from "../storage/SeedingOnly.ts"
+import { releaseKindOf, shownTitle } from "../storage/SeedingOnly.ts"
 import { pausedByHand } from "./downloadClient.ts"
-import { type Integration, readSnapshot, watchOf } from "./Integration.ts"
+import { downloadClientsOf } from "./downloadClients.ts"
+import { type Integration, readSnapshot, type WatchContext, watchOf } from "./Integration.ts"
 
 /**
  * Cleanuparr (github.com/Cleanuparr/Cleanuparr, 2.11): removes stalled, slow, failed-import and
@@ -140,6 +149,11 @@ const CleanedEvent = Schema.Struct({
   itemHash: Schema.optional(Schema.NullOr(Schema.String)),
   /** `CleanReason`: MaxRatioReached, MaxSeedTimeReached. */
   cleanReason: Schema.optional(Schema.NullOr(Schema.String)),
+  /**
+   * The category it was in when cleaned: the unlinked one for a torrent moved there in the same run
+   * (`TorrentDownloadService.CleanDownloadsAsync` publishes `torrent.Category`, as just changed).
+   */
+  cleanedCategory: Schema.optional(Schema.NullOr(Schema.String)),
   seedRatio: Schema.optional(Schema.NullOr(Schema.Number)),
   seedingTimeHours: Schema.optional(Schema.NullOr(Schema.Number)),
   isDryRun: Schema.optional(Schema.Boolean)
@@ -558,6 +572,25 @@ export const unlinkedCategory = (
   return config?.enabled === true ? config.targetCategory : undefined
 }
 
+/**
+ * Whether a torrent cleaned in `category` had its files to itself and took them with it: the
+ * category is the one Cleanuparr gives torrents no hardlink holds, in one of the home's clients, and
+ * every seeding rule that covers it deletes with the source files (which rule took it isn't said).
+ */
+export const cleanedAlone = (
+  settings: DownloadCleanerSettings,
+  clients: ReadonlyArray<DownloadClientService>,
+  category: string | null | undefined
+): boolean => {
+  if (!category) return false
+  return clients.some((service) => {
+    const client = cleanedClient(settings, service)
+    if (client === undefined || !sameId(unlinkedCategory(settings, service) ?? "", category)) return false
+    const rules = client.seedingRules.filter((rule) => rule.categories.some((covered) => sameId(covered, category)))
+    return rules.length > 0 && rules.every((rule) => rule.action === "Delete" && rule.deleteSourceFiles)
+  })
+}
+
 // The journal: what Cleanuparr removed.
 
 /** Why Cleanuparr removed a download (`DeleteReason`), in words. */
@@ -590,14 +623,16 @@ export const removalNote = (event: RemovalEvent): JournalNote => {
   }
 }
 
-/** "Cleanuparr took Dune.Part.Two.2024.1080p-FLUX out of the download client after seeding (ratio 2.1, 14 days)". */
-export const cleanedNote = (event: CleanedEvent): JournalNote => {
+/** "Cleanuparr took Dune.Part.Two.2024.1080p-FLUX out of the download client after seeding (ratio 2.1, 14 days) · 6 GB back". */
+export const cleanedNote = (event: CleanedEvent, spaceBack?: number): JournalNote => {
   const title = event.itemTitle ?? "a torrent"
   return {
     level: "info",
     source: "cleanuparr",
     kind: "cleanuparr.cleaned",
-    text: `Cleanuparr took ${title} out of the download client after seeding${seededText(event)}`,
+    text: `Cleanuparr took ${title} out of the download client after seeding${seededText(event)}${
+      spaceBackText(spaceBack)
+    }`,
     ...(event.itemTitle ? { title: event.itemTitle } : {})
   }
 }
@@ -630,15 +665,28 @@ export const removalGone = (event: RemovalEvent, at: number): GoneItem => {
   })
 }
 
-/** A seed cleanup, gone: "Fool Night · Season 1", "Cleanuparr took it out of the download client after seeding". */
-export const cleanedGone = (event: CleanedEvent, at: number): GoneItem =>
-  goneItem({
+/** What a release is of, for the disks its mark goes on; undefined when its name doesn't say. */
+const holdsOf = (release: string | null | undefined): DiskHolds | undefined => {
+  const kind = release ? releaseKindOf(release) : undefined
+  return kind === undefined ? undefined : kind === "movie" ? "movies" : "shows"
+}
+
+/**
+ * A seed cleanup, gone: "Fool Night · Season 1", "Cleanuparr took it out of the download client
+ * after seeding · 6 GB back" (the space only when it surely came back).
+ */
+export const cleanedGone = (event: CleanedEvent, at: number, spaceBack?: number): GoneItem => {
+  const holds = holdsOf(event.itemTitle)
+  return goneItem({
     kind: "seedCleanup",
     source: "cleanuparr",
     at,
     title: event.itemTitle ? shownTitle(event.itemTitle) : "A torrent",
-    detail: "Cleanuparr took it out of the download client after seeding"
+    detail: `Cleanuparr took it out of the download client after seeding${spaceBackText(spaceBack)}`,
+    ...(spaceBack === undefined || spaceBack <= 0 ? {} : { spaceBack }),
+    ...(holds === undefined ? {} : { holds })
   })
+}
 
 /** Cleanuparr's events are read this often. */
 export const removalsEverySeconds = 300
@@ -667,10 +715,36 @@ export const newRemovals = (
  * removed from a queue and the torrents it cleaned after seeding. Each is logged once in the
  * journal, and is gone (a stuck removal, a seed cleanup).
  */
-export const cleanuparr = (journal: Journal["Service"]): Integration => {
+export const cleanuparr = Effect.gen(function*() {
+  const journal = yield* Journal
+  const reads = yield* HomeReads
+  const shown = yield* ShownSpaceBack
   const removals = eventFeed(journal, { source: "cleanuparr", kinds: ["cleanuparr.removed"] })
   const cleaned = eventFeed(journal, { source: "cleanuparr", kinds: ["cleanuparr.cleaned"] })
-  return {
+
+  /**
+   * The space each torrent just cleaned gave back, by lowercase hash (`cleanedSpaceBack`): from the
+   * torrents Upcoming last listed and the download cleaner's rules, read now. Without its rules
+   * (Cleanuparr or Quai Home not answering), only what Upcoming was sure of.
+   */
+  const spaceBackOf = (events: ReadonlyArray<CleanedEvent>, context: WatchContext) =>
+    Effect.gen(function*() {
+      const settings = yield* reads.read(downloadCleanerRead).pipe(Effect.orElseSucceed(() => Option.none()))
+      const clients = downloadClientsOf(context.services).map((client) => client.service)
+      return cleanedSpaceBack(
+        events.flatMap((event) =>
+          event.itemHash
+            ? [{
+              hash: event.itemHash,
+              alone: Option.isSome(settings) && cleanedAlone(settings.value, clients, event.cleanedCategory)
+            }]
+            : []
+        ),
+        yield* shown.seeds
+      )
+    })
+
+  const integration: Integration = {
     service: "cleanuparr",
     goneWatcher: {
       watches: (context) =>
@@ -680,14 +754,17 @@ export const cleanuparr = (journal: Journal["Service"]): Integration => {
             watchOf(cleanedWatchId, cleanedRead, removalsEverySeconds)
           ]
           : [],
-      read: (snapshot) =>
+      read: (snapshot, context) =>
         Effect.gen(function*() {
           if (snapshot.watch.id === cleanedWatchId) {
             const events = yield* readSnapshot(cleanedRead, snapshot)
             if (Option.isNone(events)) return []
             const fresh = yield* cleaned.fresh(dated(events.value.items))
-            yield* Effect.forEach(fresh, (event) => journal.log(cleanedNote(event)), { discard: true })
-            return fresh.map((event) => cleanedGone(event, event.at))
+            if (fresh.length === 0) return []
+            const back = yield* spaceBackOf(fresh, context)
+            const backOf = (event: CleanedEvent) => back.get(event.itemHash?.toLowerCase() ?? "")
+            yield* Effect.forEach(fresh, (event) => journal.log(cleanedNote(event, backOf(event))), { discard: true })
+            return fresh.map((event) => cleanedGone(event, event.at, backOf(event)))
           }
           const events = yield* readSnapshot(removalsRead, snapshot)
           if (Option.isNone(events)) return []
@@ -698,4 +775,5 @@ export const cleanuparr = (journal: Journal["Service"]): Integration => {
     },
     actions: {}
   }
-}
+  return integration
+})

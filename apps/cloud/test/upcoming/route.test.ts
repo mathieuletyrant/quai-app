@@ -122,6 +122,31 @@ describe("upcoming route", () => {
       expect(yield* shown.of(9)).toBeUndefined()
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("each working out remembers the finished torrents, with the space their seed cleanups give back", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(now)
+      const home = yield* makeFakeHome({ services: [...everything], answer: recordedHome(realHome) })
+      yield* home.connect
+      const shown = yield* ShownSpaceBack
+      yield* (yield* Upcoming).check
+      const torrents = fixture("real/qbittorrent/torrents-info.json") as Array<{ hash: string; size: number }>
+      const seeds = yield* shown.seeds
+      expect(seeds.size).toBe(torrents.length)
+      expect(seeds.get(torrents[0]!.hash)).toEqual({ size: torrents[0]!.size, frees: undefined, present: true })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a download client that didn't answer: the torrents remembered before are kept as they were", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(now)
+      const { ["qbittorrent GET /api/v2/torrents/info"]: _, ...silent } = realHome
+      const home = yield* makeFakeHome({ services: [...everything], answer: recordedHome(silent) })
+      yield* home.connect
+      const shown = yield* ShownSpaceBack
+      yield* shown.rememberSeeds([{ hash: "aaa", size: 5 }], new Map())
+      yield* (yield* Upcoming).check
+      expect([...(yield* shown.seeds)]).toEqual([["aaa", { size: 5, frees: undefined, present: true }]])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("a working out with Quai Home offline remembers nothing, and doesn't fail", () =>
     Effect.gen(function*() {
       yield* TestClock.setTime(now)
