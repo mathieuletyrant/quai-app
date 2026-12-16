@@ -10,6 +10,11 @@ import SwiftUI
 //   content      a small tile: a TileFigure (count, "/total", caption) or a reading; a large one:
 //                rows, each a name (`TileFont.name`) and a value (`TileFont.value`).
 //   TileFootnote "+ 2 more", a service down: the faint grey, or the alert red.
+//
+// A tile moves only when something happens: it gives under the finger (`TileButtonStyle`), a value
+// that changes rolls (`rolls(with:)`), a bar or a curve is drawn the first time it is seen
+// (`TileDrawing`), its symbol bounces on an event (`TileHeader.bouncesOn`). Nothing loops, and with
+// Reduce Motion nothing moves.
 
 /// The tiles' type scale: every text on a tile is set in one of these.
 enum TileFont {
@@ -96,6 +101,61 @@ struct TileRow<Content: View>: View {
     }
 }
 
+// MARK: Motion
+
+/// A tile under the finger: it gives a little, and comes back. With Reduce Motion it dims instead.
+struct TileButtonStyle: ButtonStyle {
+    /// One of several buttons sharing a tile (Storage over Free up space): it dims, as moving alone
+    /// would tear it off the tile.
+    var isPart = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        let dims = isPart || reduceMotion
+        configuration.label
+            .scaleEffect(configuration.isPressed && !dims ? 0.97 : 1)
+            .opacity(configuration.isPressed && dims ? 0.6 : 1)
+            .animation(.snappy(duration: 0.25), value: configuration.isPressed)
+    }
+}
+
+/// What a bar or a curve draws itself with: 0 until it is first seen on the Home, then 1, animated,
+/// once. Always 1 with Reduce Motion.
+struct TileDrawing<Content: View>: View {
+    @ViewBuilder var content: (_ drawn: Double) -> Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var seen = false
+
+    var body: some View {
+        content(Self.drawn(seen: seen, reduceMotion: reduceMotion))
+            .animation(reduceMotion ? nil : .smooth(duration: 0.8), value: seen)
+            // Seen, not appeared: the tiles under the fold appear with the first ones.
+            .onScrollVisibilityChange(threshold: 0.5) { visible in
+                if visible { seen = true }
+            }
+    }
+}
+
+extension TileDrawing {
+    nonisolated static func drawn(seen: Bool, reduceMotion: Bool) -> Double { seen || reduceMotion ? 1 : 0 }
+}
+
+private struct RollingValue<Value: Equatable>: ViewModifier {
+    let value: Value
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .contentTransition(reduceMotion ? .identity : .numericText())
+            .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: value)
+    }
+}
+
+extension View {
+    /// A text whose digits roll when `value`, what it says, changes.
+    func rolls(with value: some Equatable) -> some View { modifier(RollingValue(value: value)) }
+}
+
 // MARK: Header
 
 /// A tile's label: a colored symbol and a grey title.
@@ -103,12 +163,17 @@ struct TileLabel: View {
     var title: String
     var systemImage: String
     var color: Color
+    /// The symbol bounces when it changes.
+    var bouncesOn: [String] = []
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Label {
             Text(title)
         } icon: {
-            Image(systemName: systemImage).foregroundStyle(color)
+            Image(systemName: systemImage)
+                .foregroundStyle(color)
+                .symbolEffect(.bounce, value: reduceMotion ? [] : bouncesOn)
         }
         .labelStyle(TileLabelStyle())
     }
@@ -135,11 +200,13 @@ struct TileHeader: View {
     var opens = false
     /// The detail under the label rather than beside it: a small tile too narrow for both on a line.
     var stacked = false
+    /// What the symbol tells of by a bounce when it changes: the services that don't answer.
+    var bouncesOn: [String] = []
 
     var body: some View {
         if stacked, let detail {
             VStack(alignment: .leading, spacing: 2) {
-                TileLabel(title: title, systemImage: systemImage, color: color)
+                TileLabel(title: title, systemImage: systemImage, color: color, bouncesOn: bouncesOn)
                 Text(detail)
                     .font(TileFont.caption)
                     .foregroundStyle(TileInk.faint)
@@ -152,7 +219,7 @@ struct TileHeader: View {
 
     private var line: some View {
         HStack(spacing: 6) {
-            TileLabel(title: title, systemImage: systemImage, color: color)
+            TileLabel(title: title, systemImage: systemImage, color: color, bouncesOn: bouncesOn)
             if let detail {
                 Text("· \(detail)")
                     .font(TileFont.caption)
@@ -178,8 +245,30 @@ struct TileChevron: View {
 
 // MARK: Content
 
-/// A small tile's count, large, with what it's out of after it when it is a share ("8/8"), and
-/// what it counts under it: the number in the tile's color, the rest in the captions' grey.
+/// A small tile's number, large and in the tile's color, with what it's out of after it when it is
+/// a share ("8/8"). It rolls when it changes.
+struct TileCount: View {
+    let count: Int
+    var total: Int?
+    let color: Color
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 1) {
+            Text("\(count)")
+                .font(TileFont.figure)
+                .foregroundStyle(color)
+                .rolls(with: count)
+            if let total {
+                Text("/\(total)")
+                    .font(TileFont.figureTotal)
+                    .foregroundStyle(TileInk.muted)
+            }
+        }
+        .monospacedDigit()
+    }
+}
+
+/// A `TileCount` and what it counts under it, in the captions' grey.
 struct TileFigure: View {
     let count: Int
     var total: Int?
@@ -190,17 +279,7 @@ struct TileFigure: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline, spacing: 1) {
-                Text("\(count)")
-                    .font(TileFont.figure)
-                    .foregroundStyle(color)
-                if let total {
-                    Text("/\(total)")
-                        .font(TileFont.figureTotal)
-                        .foregroundStyle(TileInk.muted)
-                }
-            }
-            .monospacedDigit()
+            TileCount(count: count, total: total, color: color)
             TileCaption(text: caption, alert: alert)
         }
     }
@@ -230,5 +309,6 @@ struct TileFootnote: View {
             .font(TileFont.caption)
             .foregroundStyle(color)
             .lineLimit(1)
+            .rolls(with: text)
     }
 }

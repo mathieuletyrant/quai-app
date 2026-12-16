@@ -107,9 +107,12 @@ struct RecentlyAddedTile: View {
     }
 }
 
-/// Up to three posters, the newest in front, the others tilted behind it.
+/// Up to three posters, the first in front, the others tilted behind it.
 private struct PosterFan: View {
     let items: [LibraryItem]
+    /// The front poster's width, and how far the others show on its sides.
+    var width: CGFloat = 48
+    var spread: CGFloat = 22
 
     private struct Layer: Identifiable {
         let item: LibraryItem
@@ -118,9 +121,9 @@ private struct PosterFan: View {
         var id: String { item.id }
     }
 
-    /// Back to front: the oldest first, so the newest is drawn last.
+    /// Back to front: the first item is drawn last, so it sits in front.
     private var layers: [Layer] {
-        let placements: [(angle: Double, offset: CGFloat)] = [(0, 0), (8, 22), (-8, -22)]
+        let placements: [(angle: Double, offset: CGFloat)] = [(0, 0), (8, spread), (-8, -spread)]
         return zip(items, placements).map { Layer(item: $0.0, angle: $0.1.angle, offset: $0.1.offset) }.reversed()
     }
 
@@ -129,18 +132,19 @@ private struct PosterFan: View {
             ForEach(layers) { layer in
                 // Only the front poster falls back to its title: behind, it would peek out cut.
                 Poster(url: PosterSize.small.url(layer.item.posterUrl), title: layer.angle == 0 ? layer.item.title : "", cornerRadius: 8)
-                    .frame(width: 48)
+                    .frame(width: width)
                     .shadow(color: Palette.shadow.opacity(0.45), radius: 6, y: 3)
                     .rotationEffect(.degrees(layer.angle))
                     .offset(x: layer.offset, y: layer.angle == 0 ? 0 : 4)
             }
         }
-        .frame(height: 76)
+        // The poster, and what the tilted ones stand out by.
+        .frame(height: width * 1.5 + 4)
     }
 }
 
-/// Small, a square: how many titles Radarr and Sonarr are still looking for, in large. Large: how
-/// many, then the first of them.
+/// Small, a square: how many titles Radarr and Sonarr are still looking for, in large, beside the
+/// first of them fanned out. Large: how many, then the first of them.
 struct WantedTile: View {
     let highlights: LibraryHighlights
     var small = true
@@ -180,6 +184,25 @@ struct WantedTile: View {
         .accessibilityHint("Opens what's wanted in the Library")
     }
 
+    @ViewBuilder private var wantedPosters: some View {
+        let shown = highlights.wantedItems.prefix(Self.posters(beside: count))
+        if !shown.isEmpty {
+            PosterFan(items: Array(shown), width: 40, spread: shown.count > 1 ? 14 : 0)
+                // The fan's tilted sides don't count in its own width.
+                .frame(width: shown.count > 1 ? 76 : 40)
+        }
+    }
+
+    /// How many posters fit beside the count on half the Home's width: the number always shows whole.
+    nonisolated static func posters(beside count: Int) -> Int {
+        switch count {
+        case ..<1: 0
+        case ..<100: 3
+        case ..<1000: 1
+        default: 0
+        }
+    }
+
     private var smallBody: some View {
         SquareTile {
             TileHeader(title: "Wanted", systemImage: "magnifyingglass", color: color)
@@ -192,7 +215,14 @@ struct WantedTile: View {
                     TileCaption(text: LibraryHighlights.wantedCaption(count))
                 }
             } else {
-                TileFigure(count: count, color: color, caption: LibraryHighlights.wantedCaption(count))
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .bottom, spacing: 0) {
+                        TileCount(count: count, color: color)
+                        Spacer(minLength: 4)
+                        wantedPosters
+                    }
+                    TileCaption(text: LibraryHighlights.wantedCaption(count))
+                }
             }
         }
         .accessibilityElement(children: .combine)

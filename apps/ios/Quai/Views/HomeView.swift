@@ -64,6 +64,8 @@ struct HomeView: View {
     @State private var editStatus: String?
     /// Free up space, opened from the large Storage tile's line.
     @State private var freesUpSpace = false
+    /// Ties each tile to the screen it opens (`opening`).
+    @Namespace private var zoom
 
     init(tab: Binding<AppTab>, libraryFilter: Binding<LibraryFilter>, editing: Bool = false) {
         _tab = tab
@@ -174,7 +176,12 @@ struct HomeView: View {
         let small = layout.isSmall(tile)
         // Only Upcoming has two views to choose from.
         let shownAs = tile == .upcoming ? $upcomingTileShownAs : nil
-        return HomeTileCell(tile: tile, small: small, editing: editing, edit: edit, shownAs: shownAs) { content(tile, small: small) }
+        return HomeTileCell(tile: tile, small: small, editing: editing, edit: edit, shownAs: shownAs) {
+            content(tile, small: small)
+                .matchedTransitionSource(id: tile, in: zoom) {
+                    $0.clipShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
+                }
+        }
     }
 
     @ViewBuilder private func content(_ tile: HomeTile, small: Bool) -> some View {
@@ -191,8 +198,7 @@ struct HomeView: View {
 
     @ViewBuilder private func upcomingTile(small: Bool) -> some View {
         if let upcoming {
-            NavigationLink { UpcomingView() } label: { UpcomingTile(upcoming: upcoming, small: small, shownAs: upcomingTileShownAs) }
-                .buttonStyle(.plain)
+            opening(.upcoming) { UpcomingView() } label: { UpcomingTile(upcoming: upcoming, small: small, shownAs: upcomingTileShownAs) }
         }
     }
 
@@ -214,15 +220,13 @@ struct HomeView: View {
             Group {
                 if !small, let seedingOnly = connection.seedingOnly, !seedingOnly.items.isEmpty {
                     VStack(spacing: 0) {
-                        NavigationLink { StorageView() } label: { StorageTile(reading: reading, isLow: diskIsLow, framed: false) }
-                            .buttonStyle(.plain)
+                        opening(.storage, isPart: true) { StorageView() } label: { StorageTile(reading: reading, isLow: diskIsLow, framed: false) }
                         Rectangle().fill(Palette.separator).frame(height: 1)
                         FreeUpSpaceLine(list: seedingOnly, isLow: diskIsLow) { freesUpSpace = true }
                     }
                     .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
                 } else {
-                    NavigationLink { StorageView() } label: { StorageTile(reading: reading, isLow: diskIsLow, small: small) }
-                        .buttonStyle(.plain)
+                    opening(.storage) { StorageView() } label: { StorageTile(reading: reading, isLow: diskIsLow, small: small) }
                 }
             }
             // On the tile, not its line: once all is removed the line goes, the sheet saying what came back stays.
@@ -243,8 +247,7 @@ struct HomeView: View {
     /// It opens the services' sites.
     @ViewBuilder private func servicesTile(small: Bool) -> some View {
         if let services = connection.services {
-            NavigationLink { ServicesView() } label: { ServicesTile(overview: services, small: small) }
-                .buttonStyle(.plain)
+            opening(.services) { ServicesView() } label: { ServicesTile(overview: services, small: small) }
                 .accessibilityIdentifier("services-tile")
         }
     }
@@ -252,15 +255,13 @@ struct HomeView: View {
     /// Only while Quai Home has ideas: the best of them. It opens For you.
     @ViewBuilder private func forYouTile(small: Bool) -> some View {
         if let ideas = connection.suggestions?.items, !ideas.isEmpty {
-            NavigationLink { ForYouView() } label: { ForYouTile(ideas: ideas, small: small) }
-                .buttonStyle(.plain)
+            opening(.forYou) { ForYouView() } label: { ForYouTile(ideas: ideas, small: small) }
         }
     }
 
     @ViewBuilder private func trackersTile(small: Bool) -> some View {
         if let trackers = connection.trackersTile {
-            NavigationLink { TrackersView() } label: { TrackersTile(trackers: trackers, small: small) }
-                .buttonStyle(.plain)
+            opening(.trackers) { TrackersView() } label: { TrackersTile(trackers: trackers, small: small) }
                 .accessibilityIdentifier("trackers-tile")
         }
     }
@@ -295,6 +296,21 @@ struct HomeView: View {
         }
     }
 
+    /// A tile that opens its screen: it grows into it, and the screen goes back into the tile.
+    private func opening(
+        _ tile: HomeTile,
+        isPart: Bool = false,
+        @ViewBuilder screen: @escaping () -> some View,
+        @ViewBuilder label: () -> some View
+    ) -> some View {
+        NavigationLink {
+            screen().zooms(from: tile, in: zoom)
+        } label: {
+            label()
+        }
+        .buttonStyle(TileButtonStyle(isPart: isPart))
+    }
+
     /// A tile that opens the Library tab on one of its filters, and in an order when it says one.
     private func openLibrary(
         _ filter: LibraryFilter,
@@ -307,7 +323,7 @@ struct HomeView: View {
             if let sort { librarySort = sort }
             tab = .library
         } label: { tile }
-            .buttonStyle(.plain)
+            .buttonStyle(TileButtonStyle())
     }
 }
 
