@@ -123,7 +123,7 @@ private struct TrackerTileRow: View {
                     RatioSparkline(points: tracker.points, color: curveColor)
                         .mask(alignment: .leading) { Rectangle().scaleEffect(x: drawn, anchor: .leading) }
                 }
-                    .frame(width: 64, height: 22)
+                .frame(width: 64, height: 22)
             }
             VStack(alignment: .trailing, spacing: 0) {
                 Text(tracker.tileRatio)
