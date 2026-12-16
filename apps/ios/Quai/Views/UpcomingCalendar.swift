@@ -190,6 +190,9 @@ struct UpcomingItemShape<S: InsettableShape>: View {
 /// and a line under the week when something goes over the whole of it. Only drawn: the days are
 /// read where their rows are.
 struct UpcomingWeekStrip: View {
+    /// The most dots a day's column has room for.
+    static let dotsPerDay = 3
+
     let week: UpcomingWeek
 
     var body: some View {
@@ -208,7 +211,7 @@ struct UpcomingWeekStrip: View {
                             .frame(width: 32, height: 32)
                             .background(day.isToday ? Palette.accent : Color.clear, in: Circle())
                         HStack(spacing: 3) {
-                            ForEach(day.items.prefix(3)) { item in
+                            ForEach(day.items.prefix(Self.dotsPerDay)) { item in
                                 UpcomingItemShape(item: item, shape: Circle()).frame(width: 6, height: 6)
                             }
                         }
