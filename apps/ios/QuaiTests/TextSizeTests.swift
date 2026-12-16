@@ -47,4 +47,26 @@ struct TextSizeTests {
         #expect(height(long, at: .large) == height(short, at: .large))
         #expect(height(long, at: .accessibility2) > height(short, at: .accessibility2))
     }
+
+    @Test func aCardsButtonsStackOnlyAtTheAccessibilitySizes() {
+        let one = ButtonRow { Button("Keep") {}.buttonStyle(FixButtonStyle()) }
+        let two = ButtonRow {
+            Button("Keep") {}.buttonStyle(FixButtonStyle())
+            Button("Let it go") {}.buttonStyle(FixButtonStyle(prominent: false))
+        }
+        #expect(height(two, at: .xxxLarge) == height(one, at: .xxxLarge))
+        #expect(height(two, at: .accessibility1) == 2 * height(one, at: .accessibility1) + 8)
+    }
+
+    @Test func theServicesTileHasFourNamesOnALineTwoAtTheAccessibilitySizes() throws {
+        let two = try ServicesTile(overview: overview(["radarr", "sonarr"]))
+        let four = try ServicesTile(overview: overview(["radarr", "sonarr", "prowlarr", "seerr"]))
+        #expect(height(four, at: .xxxLarge) == height(two, at: .xxxLarge))
+        #expect(height(four, at: .accessibility1) > height(two, at: .accessibility1))
+    }
+
+    private func overview(_ services: [String]) throws -> Components.Schemas.ServicesOverview {
+        let items = services.map { #"{"service":"\#($0)","answers":true}"# }.joined(separator: ",")
+        return try JSONDecoder().decode(Components.Schemas.ServicesOverview.self, from: Data(#"{"items":[\#(items)]}"#.utf8))
+    }
 }
