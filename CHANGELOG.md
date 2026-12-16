@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.34.1](https://github.com/mathieuletyrant/quai-app/compare/v3.34.0...v3.34.1) (2026-12-16)
+
+
+### 🐛 Fixes
+
+* a deletion Reclaimerr carries out says its space back with no iPhone having opened Upcoming ([#329](https://github.com/mathieuletyrant/quai-app/issues/329)) ([5fa9168](https://github.com/mathieuletyrant/quai-app/commit/5fa916883e1d235cc0e153a38f4cd855d822e526))
+* a week's dots take their service's colour, as their rows do ([#330](https://github.com/mathieuletyrant/quai-app/issues/330)) ([d04b8f5](https://github.com/mathieuletyrant/quai-app/commit/d04b8f5c1cd5b3722245c4e3747f39eff5fd539c))
+
 ## [3.34.0](https://github.com/mathieuletyrant/quai-app/compare/v3.33.0...v3.34.0) (2026-12-15)
 
 
