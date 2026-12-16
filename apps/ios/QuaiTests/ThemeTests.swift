@@ -73,7 +73,8 @@ struct ThemeTests {
     /// What has the app drawn again: a reading of a color is told when the theme changes, and only then.
     @Test func whoReadAColorIsToldTheThemeChanged() throws {
         let suite = "ThemeTests.\(UUID().uuidString)"
-        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
         let current = CurrentTheme(defaults: UserDefaults(suiteName: suite) ?? .standard)
         let told = Counter()
         withObservationTracking { _ = current.colors.accent } onChange: { told.add() }
@@ -83,7 +84,7 @@ struct ThemeTests {
         #expect(told.times == 1)
         #expect(Self.hexes(current.colors.accent) == [Theme.forest.light.accent, Theme.forest.dark.accent])
         // Kept: the next launch opens on it.
-        #expect(try ThemeChoice(kept: #require(UserDefaults(suiteName: suite))).theme == .forest)
+        #expect(ThemeChoice(kept: defaults).theme == .forest)
     }
 
     @Test func aPickedColorOutOfRangeIsBroughtIntoIt() {

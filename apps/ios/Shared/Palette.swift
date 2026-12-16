@@ -265,6 +265,14 @@ extension Color {
 }
 
 extension UIColor {
+    /// "#RRGGBB", a color out of the screen's common range (the picker gives some) brought into it.
+    var hex: String {
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0
+        getRed(&red, green: &green, blue: &blue, alpha: nil)
+        let channels = [red, green, blue].map { Int((min(max($0, 0), 1) * 255).rounded()) }
+        return String(format: "#%02X%02X%02X", channels[0], channels[1], channels[2])
+    }
+
     /// "#RRGGBB"; falls back to Quai's teal.
     convenience init(hex: String) {
         let rgb = RGB(hex: hex) ?? .teal
