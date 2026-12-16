@@ -233,6 +233,19 @@ struct AppScreenshots {
         try await Self.settle()
         Self.screenshot(window, "01-home-storage")
 
+        // A mark picked, in light: its row filled edge to edge, within the card's corners.
+        // The first row takes the card's top corners; the second has none, square on every side.
+        let marks = connection.storage?.disks.first?.marks ?? []
+        try #require(marks.count > 2, "Fewer than three marks in the preview's Storage")
+        for (mark, name) in [(marks[0], "01-home-storage-mark"), (marks[1], "01-home-storage-mark-second")] {
+            let picked = try Self.show(
+                NavigationStack { StorageView(mark: mark.id) }.tint(.quaiAccent).preferredColorScheme(.light),
+                connection
+            )
+            try await Self.settle()
+            Self.screenshot(picked, name)
+        }
+
         // Its sheet: a movie with a cross-seed under another name, folded, and one alone.
         let sheet = try Self.show(
             FreeUpSpaceSheet().tint(.quaiAccent).preferredColorScheme(.dark),

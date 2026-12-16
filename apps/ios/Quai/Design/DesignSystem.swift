@@ -643,6 +643,8 @@ struct GroupedSection<Content: View>: View {
                 }
             }
             .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+            // A row's own background (a selected one) never leaves the card's corners.
+            .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
             if let footer {
                 Text(footer)
                     .font(QuaiFont.caption)
