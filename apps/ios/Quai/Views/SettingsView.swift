@@ -255,7 +255,7 @@ struct SettingsView: View {
                 }
             }
             .confirmationDialog("Disconnect from the server?", isPresented: $confirmDisconnect, titleVisibility: .visible) {
-                Button("Disconnect", role: .destructive) { connection.disconnect() }
+                Button("Disconnect", role: .destructive) { connection.leave() }
             }
             // Which services Quai Home reaches decides the settings worth offering.
             .task { await connection.loadAlerts() }

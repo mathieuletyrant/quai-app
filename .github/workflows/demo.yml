@@ -1,4 +1,4 @@
-# The demo home for App Review (deploy/cloudflare-demo, demo.quai.stream): deployed when main changes
+# The demo home and App Review's (deploy/cloudflare-demo, demo.quai.stream and review.quai.stream): deployed when main changes
 # what it runs, checked on pull requests that touch it. It pushes with the hosted Quai Cloud's APNs
 # key, so App Review sees Live Activities.
 name: demo

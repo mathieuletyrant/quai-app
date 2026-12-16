@@ -87,6 +87,28 @@ describe("pairing", () => {
       expect(Exit.isFailure(yield* Effect.exit(phone.devices.activities()))).toBe(true)
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("an iPhone that disconnects is forgotten, its flows and channels with it, the others kept", () =>
+    Effect.gen(function*() {
+      const home = yield* connectedHome
+      const console = (yield* HttpApiTest.groups(QuaiApi, ["console"])).console
+      const pair = Effect.gen(function*() {
+        const { code } = yield* console.createPairingCode({ payload: { serverUrls: [] } })
+        return yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({ payload: { ...iphone, code } })
+      })
+      const leaving = yield* pair
+      const staying = yield* pair
+      const phone = yield* signedIn(leaving.token)
+      yield* (yield* Devices).openedChannel(leaving.deviceId, "movie:tmdb:1", "channel-1")
+
+      yield* phone.devices.leave()
+
+      expect((yield* console.devices()).map((device) => device.id)).toEqual([staying.deviceId])
+      expect((yield* (yield* Devices).channels).filter((channel) => channel.deviceId === leaving.deviceId)).toEqual([])
+      expect([...home.documents.keys()].filter((key) => key.includes(leaving.deviceId))).toEqual([])
+      // Its token is worth nothing any more: leaving again is refused as any unknown iPhone is.
+      expect(Exit.isFailure(yield* Effect.exit(phone.devices.leave()))).toBe(true)
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("an iPhone paired while a title downloads finds it at its first read", () =>
     Effect.gen(function*() {
       yield* connectedHome

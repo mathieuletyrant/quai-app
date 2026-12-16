@@ -61,7 +61,7 @@ Quai Cloud asks Quai Home for nothing: it can only pass on requests, and Quai Ho
 
 ## Try it without a server
 
-The demo home is a made-up home with no stack behind it: recorded answers, open movies and invented series. Install the app, and on its pairing screen type the Quai Cloud address `https://demo.quai.stream` and the code `QUAIDEMO` instead of scanning a QR code. Everyone who tries it shares that one home, and it starts over when its server restarts. To leave it and pair with your own Quai Home: the app's Settings → **Disconnect this iPhone**.
+The demo home is a made-up home with no stack behind it: recorded answers, open movies and invented series. Install the app, and on its pairing screen type the Quai Cloud address `https://demo.quai.stream` and the code `QUAIDEMO` instead of scanning a QR code. Everyone who tries it shares that one home, and it starts over when its server restarts. To leave it and pair with your own Quai Home: the app's Settings → **Disconnect this iPhone**: the home forgets the iPhone and sends it nothing more.
 
 ## Choose your setup
 
