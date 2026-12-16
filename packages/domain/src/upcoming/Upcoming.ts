@@ -434,9 +434,13 @@ export class Upcoming extends Context.Service<Upcoming, {
             const stack = yield* readStack(reads, reach, rangeReads(day.today, upcomingReleaseDays, day.zone))
             const toFix = yield* fixes.workedOut().pipe(Effect.provideService(ReaderSeesToFix, false))
             // Once space was decided on, the library is read each time: a plan may come between two.
-            const library = freesSpace(plansOf(toFix, stack, day.now)) || before?.value.library !== undefined
+            const plans = plansOf(toFix, stack, day.now)
+            const library = freesSpace(plans) || before?.value.library !== undefined
               ? yield* libraryFor(reach, stack, day.now)
               : undefined
+            // Remembered here too, not only when listed: Reclaimerr deletes at night, no iPhone
+            // having opened Upcoming, and Gone can't tell the title from the library once it left.
+            yield* shown.remember(spaceFreed({ reach, now: day.now, plans, stack, library }).deletions)
             return carryOverReads(
               before?.value,
               { today: day.today, stack, library },

@@ -103,7 +103,7 @@ export const reclaimerrGone = Effect.gen(function*() {
       ).pipe(
         Effect.orElseSucceed(() => undefined)
       )
-      // Read now when the stack says it, else as Upcoming last showed it: a service busy with the
+      // Read now when the stack says it, else as Upcoming last worked it out: a service busy with the
       // deletion may not answer right then, and the space it was sure of still comes back.
       const spaceBack = read !== undefined && read > 0 ? read : yield* shown.of(planned.candidate.id)
       const title = planned.candidate.title
