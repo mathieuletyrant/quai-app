@@ -387,3 +387,60 @@ export const spaceBack = (input: SpaceBackInput): SpaceBack => {
   }
   return { deletions, torrents }
 }
+
+/** A finished torrent as its download client last listed it: what a seed cleanup carried out is decided on. */
+export interface SeenSeed {
+  readonly size: number
+  /** The space back Upcoming was last sure its seed cleanup gives; undefined when it never was. */
+  readonly frees: number | undefined
+  /** In its download client at the last read. */
+  readonly present: boolean
+}
+
+/** A torrent the download cleaner took out of its client. */
+export interface CleanedSeed {
+  readonly hash: string
+  /**
+   * The download cleaner found no hardlink holding its files (its unlinked category) and took them
+   * with it: they were the torrents' alone.
+   */
+  readonly alone: boolean
+}
+
+/** The torrents cleaned together, by the size they weigh: those of one size held the same files. Never listed: left out. */
+const cleanedSets = (cleaned: ReadonlyArray<CleanedSeed>, seen: ReadonlyMap<string, SeenSeed>) => {
+  const sets = new Map<number, Array<string>>()
+  for (const hash of new Set(cleaned.map((seed) => seed.hash.toLowerCase()))) {
+    const size = seen.get(hash)?.size ?? 0
+    if (size <= 0) continue
+    sets.set(size, [...(sets.get(size) ?? []), hash])
+  }
+  return sets
+}
+
+/** The sizes of the torrents still in their client, those just cleaned left out: their files stay. */
+const sizesStillHeld = (gone: ReadonlySet<string>, seen: ReadonlyMap<string, SeenSeed>) =>
+  new Set([...seen].flatMap(([hash, seed]) => seed.present && !gone.has(hash) ? [seed.size] : []))
+
+/**
+ * The space the seed cleanups just carried out gave back, by lowercase hash, only when sure. The
+ * torrents cleaned together that weigh the same, to the byte, held the same files: their space comes
+ * back once, on the one Upcoming said goes last, else on the first when their files were theirs
+ * alone. None for a torrent never listed (its size isn't known), nor while another torrent holding
+ * the same files is still in its client.
+ */
+export const cleanedSpaceBack = (
+  cleaned: ReadonlyArray<CleanedSeed>,
+  seen: ReadonlyMap<string, SeenSeed>
+): ReadonlyMap<string, number> => {
+  const back = new Map<string, number>()
+  const alone = new Map(cleaned.map((seed) => [seed.hash.toLowerCase(), seed.alone]))
+  const held = sizesStillHeld(new Set(alone.keys()), seen)
+  for (const [size, set] of cleanedSets(cleaned, seen)) {
+    if (held.has(size)) continue
+    const planned = set.filter((hash) => (seen.get(hash)?.frees ?? 0) > 0)
+    for (const hash of planned) back.set(hash, seen.get(hash)!.frees!)
+    if (planned.length === 0 && set.every((hash) => alone.get(hash) === true)) back.set(set[0]!, size)
+  }
+  return back
+}

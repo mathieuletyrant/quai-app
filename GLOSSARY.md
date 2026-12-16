@@ -626,7 +626,11 @@ _Avoid_: stuck removal (that is the queue cleaner)
 
 **Space back**. When a title's room on the disk really comes back: once its copy in the library and
 every torrent seeding the same files (cross-seeds too) are gone. With hardlinks, a planned deletion
-or a seed cleanup alone may give nothing back.
+or a seed cleanup alone may give nothing back. Once carried out, a *gone* says it only when sure: a
+deletion, what Upcoming last worked out for it; a seed cleanup, that too, or the torrent's size as
+last listed when Cleanuparr cleaned it in its unlinked category (no hardlink held its files) with a
+rule that deletes them, once for the torrents of the same size cleaned together, and never while
+another of that size is still in its client.
 _Avoid_: freed space, reclaimed space
 
 **Gone**. What Upcoming showed as *going* that the stack has now done on its own: a planned

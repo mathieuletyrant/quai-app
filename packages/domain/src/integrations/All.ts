@@ -1,5 +1,4 @@
 import { Effect, Layer } from "effect"
-import { Journal } from "../journal/Journal.ts"
 import { arrHealth } from "./arrHealth.ts"
 import { cleanuparr } from "./cleanuparr.ts"
 import { disk } from "./disk.ts"
@@ -28,7 +27,7 @@ export const IntegrationsLive = Layer.effect(
         seerr,
         releases,
         health,
-        Effect.map(Effect.service(Journal), cleanuparr),
+        cleanuparr,
         disk,
         arrHealth,
         reclaimerrGone

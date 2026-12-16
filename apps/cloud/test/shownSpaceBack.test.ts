@@ -33,4 +33,40 @@ describe("the space back Upcoming last showed", () => {
       expect(yield* shown.of(1)).toBeUndefined()
       expect(yield* shown.of(1000)).toBe(3)
     }).pipe(Effect.provide(ShownSpaceBack.layer)))
+
+  it.effect("the finished torrents: one no longer listed is kept as gone from its client, with its size", () =>
+    Effect.gen(function*() {
+      const shown = yield* ShownSpaceBack
+      expect((yield* shown.seeds).size).toBe(0)
+      yield* shown.rememberSeeds([{ hash: "AAA", size: 2e9 }, { hash: "bbb", size: 3e9 }], new Map([["aaa", 2e9]]))
+      yield* shown.rememberSeeds([{ hash: "bbb", size: 3e9 }], new Map())
+      expect([...(yield* shown.seeds)]).toEqual([
+        ["aaa", { size: 2e9, frees: 2e9, present: false }],
+        ["bbb", { size: 3e9, frees: undefined, present: true }]
+      ])
+    }).pipe(Effect.provide(ShownSpaceBack.layer)))
+
+  it.effect("nothing back never replaces the space Upcoming was sure of for a seed cleanup; a new one does", () =>
+    Effect.gen(function*() {
+      const shown = yield* ShownSpaceBack
+      yield* shown.rememberSeeds([{ hash: "aaa", size: 2e9 }], new Map([["aaa", 2e9]]))
+      yield* shown.rememberSeeds([{ hash: "aaa", size: 2e9 }], new Map([["aaa", 0]]))
+      expect((yield* shown.seeds).get("aaa")?.frees).toBe(2e9)
+      yield* shown.rememberSeeds([{ hash: "aaa", size: 2e9 }], new Map([["aaa", 1e9]]))
+      expect((yield* shown.seeds).get("aaa")).toEqual({ size: 2e9, frees: 1e9, present: true })
+    }).pipe(Effect.provide(ShownSpaceBack.layer)))
+
+  it.effect("five thousand torrents at most: the longest gone are let go first", () =>
+    Effect.gen(function*() {
+      const shown = yield* ShownSpaceBack
+      yield* shown.rememberSeeds([{ hash: "old", size: 1 }], new Map())
+      yield* shown.rememberSeeds(
+        Array.from({ length: 5000 }, (_, index) => ({ hash: `t${index}`, size: 1 })),
+        new Map()
+      )
+      const seeds = yield* shown.seeds
+      expect(seeds.size).toBe(5000)
+      expect(seeds.has("old")).toBe(false)
+      expect(seeds.has("t0")).toBe(true)
+    }).pipe(Effect.provide(ShownSpaceBack.layer)))
 })
