@@ -42,7 +42,7 @@ struct TrackersTests {
     @Test func theSmallTilesArrowSaysHowTheRatioMovedThisWeek() throws {
         let up = try #require(try TrackersTile.trend(tracker(ratios: [2.23, 2.41])))
         #expect(up.systemImage == "arrow.up")
-        #expect(up.color == Palette.accent)
+        #expect(up.color == Palette.ok)
         let down = try #require(try TrackersTile.trend(tracker(ratios: [1.17, 1.12])))
         #expect(down.systemImage == "arrow.down")
         // No arrow when it didn't move, under two readings, or not read.

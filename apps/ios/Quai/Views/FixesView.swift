@@ -19,7 +19,7 @@ extension Components.Schemas.Fix {
         case .notMonitored: ("eye.slash", Palette.downloads)
         case .importBlocked: ("exclamationmark.triangle", Palette.alert)
         case .lowRatio: ("arrow.up.arrow.down", Palette.toFix)
-        case .ratioBack: ("arrow.up.arrow.down", Palette.accent)
+        case .ratioBack: ("arrow.up.arrow.down", Palette.ok)
         }
     }
 
@@ -521,8 +521,8 @@ private struct ReleaseRow: View {
             HStack(spacing: 8) {
                 Badge(
                     text: release.quality,
-                    fill: release.rejected ? Palette.raised : Palette.accent.opacity(0.18),
-                    color: release.rejected ? Palette.secondaryText : Palette.accent
+                    fill: release.rejected ? Palette.raised : Palette.ok.opacity(0.18),
+                    color: release.rejected ? Palette.secondaryText : Palette.ok
                 )
                 Text(facts)
                     .font(QuaiFont.caption)

@@ -53,7 +53,7 @@ extension Components.Schemas.TrackerRatio {
         if notRead != nil { return ("Not read", Palette.toFix) }
         if isDisabled { return ("Disabled", TileInk.muted) }
         guard let change = change(over: TrackersTile.period, locale: locale), !change.amount.isEmpty else { return nil }
-        return (change.amount, change.isUp ? Palette.accent : TileInk.muted)
+        return (change.amount, change.isUp ? Palette.ok : TileInk.muted)
     }
 
     /// Under "Ratio not read": the last ratio read, when there is one, then what to do.
@@ -248,7 +248,7 @@ struct TrackerCard: View {
                 } else if tracker.isDisabled {
                     Badge(text: "DISABLED", fill: Palette.raised, color: Palette.secondaryText)
                 } else if tracker.freeleech == true {
-                    Badge(text: "FREELEECH", fill: Palette.accent.opacity(0.16), color: Palette.accent)
+                    Badge(text: "FREELEECH", fill: Palette.ok.opacity(0.16), color: Palette.ok)
                 }
             }
             figures
@@ -307,7 +307,7 @@ struct TrackerCard: View {
                     title: "Ratio",
                     value: tracker.ratio.map { Format.ratio($0) } ?? "–",
                     change: change?.text,
-                    changeColor: change?.isUp == true ? Palette.accent : Palette.secondaryText,
+                    changeColor: change?.isUp == true ? Palette.ok : Palette.secondaryText,
                     tint: curveTint,
                     isSelected: !showsBonusPoints
                 ) { curve = .ratio }
@@ -330,7 +330,7 @@ struct TrackerCard: View {
                     Text(change.text)
                         .font(QuaiFont.subheadline)
                         .monospacedDigit()
-                        .foregroundStyle(change.isUp ? Palette.accent : Palette.secondaryText)
+                        .foregroundStyle(change.isUp ? Palette.ok : Palette.secondaryText)
                 }
             }
         }

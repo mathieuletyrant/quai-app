@@ -55,12 +55,12 @@ struct TrackersTile: View {
         .accessibilityHint("Opens Trackers: the ratios over time")
     }
 
-    /// How a ratio moved over the tile's week: up in the accent, down in grey; none when it didn't
+    /// How a ratio moved over the tile's week: up in the good green, down in grey; none when it didn't
     /// move, or isn't read.
     nonisolated static func trend(_ tracker: TrackerRatio) -> RatioTrend? {
         guard tracker.notRead == nil, let change = tracker.change(over: period), !change.amount.isEmpty else { return nil }
         return change.isUp
-            ? RatioTrend(systemImage: "arrow.up", color: Palette.accent, label: "up \(change.amount) this week")
+            ? RatioTrend(systemImage: "arrow.up", color: Palette.ok, label: "up \(change.amount) this week")
             : RatioTrend(systemImage: "arrow.down", color: TileInk.muted, label: "down \(change.amount) this week")
     }
 
@@ -102,7 +102,7 @@ private struct TrackerTileRow: View {
 
     /// Teal while it climbs; grey otherwise, once a read failed, and while it is disabled.
     private var curveColor: Color {
-        tracker.notRead == nil && !tracker.isDisabled && tracker.change(over: TrackersTile.period)?.isUp == true ? Palette.accent : TileInk.muted
+        tracker.notRead == nil && !tracker.isDisabled && tracker.change(over: TrackersTile.period)?.isUp == true ? Palette.ok : TileInk.muted
     }
 
     var body: some View {
@@ -113,7 +113,7 @@ private struct TrackerTileRow: View {
                     .foregroundStyle(tracker.nameInk)
                     .lineLimit(1)
                 if tracker.isFreeleech {
-                    Badge(text: "FREELEECH", fill: Palette.accent.opacity(0.16), color: Palette.accent)
+                    Badge(text: "FREELEECH", fill: Palette.ok.opacity(0.16), color: Palette.ok)
                 }
             }
             Spacer(minLength: 8)
