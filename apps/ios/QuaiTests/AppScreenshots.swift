@@ -233,6 +233,15 @@ struct AppScreenshots {
         try await Self.settle()
         Self.screenshot(window, "01-home-storage")
 
+        // A mark picked, in light: its row filled edge to edge, within the card's corners.
+        let mark = try #require(connection.storage?.disks.first?.marks.first, "No mark in the preview's Storage")
+        let picked = try Self.show(
+            NavigationStack { StorageView(mark: mark.id) }.tint(.quaiAccent).preferredColorScheme(.light),
+            connection
+        )
+        try await Self.settle()
+        Self.screenshot(picked, "01-home-storage-mark")
+
         // Its sheet: a movie with a cross-seed under another name, folded, and one alone.
         let sheet = try Self.show(
             FreeUpSpaceSheet().tint(.quaiAccent).preferredColorScheme(.dark),

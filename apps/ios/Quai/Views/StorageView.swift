@@ -98,6 +98,9 @@ struct StorageView: View {
     @State private var showsAllMarks = false
     @State private var freesUpSpace = false
 
+    /// `mark`: the mark shown on the chart from the start (the screenshots').
+    init(mark: String? = nil) { _selectedMark = State(initialValue: mark) }
+
     private var storage: Components.Schemas.Storage? { connection.storage }
     private var disks: [StorageDisk] { storage?.disks ?? [] }
     /// One disk is always selected: the one tapped, else the fullest.
@@ -325,7 +328,8 @@ struct DiskMarkRow: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(selected ? Palette.raised : .clear)
+        // Edge to edge: its section clips it to the card's corners, whichever row it is.
+        .background { Rectangle().fill(selected ? Palette.raised : .clear) }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
