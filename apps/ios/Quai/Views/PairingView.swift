@@ -27,7 +27,7 @@ struct PairingView: View {
                         .font(QuaiFont.eyebrow)
                         .foregroundStyle(Palette.accent)
                     Text("Your movies and series, from your iPhone")
-                        .font(.system(size: 34, weight: .bold))
+                        .font(.system(.largeTitle, weight: .bold))
                         .tracking(-0.5)
                         .foregroundStyle(Palette.primaryText)
                         .fixedSize(horizontal: false, vertical: true)

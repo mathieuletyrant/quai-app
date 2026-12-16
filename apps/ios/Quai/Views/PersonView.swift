@@ -127,7 +127,7 @@ struct PersonView: View {
                 .accessibilityAddTraits(.isHeader)
             if let facts = person?.facts(), !facts.isEmpty {
                 Text(facts)
-                    .font(.system(size: 14))
+                    .scaledFont(14)
                     .foregroundStyle(Palette.secondaryText)
                     .multilineTextAlignment(.center)
             }

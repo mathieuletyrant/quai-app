@@ -1,19 +1,20 @@
 import SwiftUI
 
 /// Quai's type scale (the mockups': SF at fixed sizes, tabular digits where numbers move).
+/// The app's type scale, on iOS's text styles: it follows the iPhone's text size (`TextSize.swift`).
 enum QuaiFont {
-    static let largeTitle = Font.system(size: 34, weight: .bold)
-    static let title = Font.system(size: 28, weight: .bold)
+    static let largeTitle = Font.system(.largeTitle, weight: .bold)
+    static let title = Font.system(.title, weight: .bold)
     /// The date above a large title, a section's header, a tile's label.
-    static let eyebrow = Font.system(size: 13, weight: .semibold)
-    static let headline = Font.system(size: 17, weight: .semibold)
-    static let value = Font.system(size: 28, weight: .bold)
-    static let body = Font.system(size: 16)
-    static let bodyEmphasized = Font.system(size: 16, weight: .semibold)
-    static let subheadline = Font.system(size: 15)
-    static let caption = Font.system(size: 13)
+    static let eyebrow = Font.system(.footnote, weight: .semibold)
+    static let headline = Font.system(.body, weight: .semibold)
+    static let value = Font.system(.title, weight: .bold)
+    static let body = Font.system(.callout)
+    static let bodyEmphasized = Font.system(.callout, weight: .semibold)
+    static let subheadline = Font.system(.subheadline)
+    static let caption = Font.system(.footnote)
     /// A service's name over a title, in small capitals.
-    static let tag = Font.system(size: 11, weight: .bold)
+    static let tag = Font.system(.caption2, weight: .bold)
 }
 
 enum Metrics {
@@ -152,7 +153,7 @@ struct ScreenHeader<Trailing: View>: View {
                     Text(eyebrow)
                         .font(QuaiFont.eyebrow)
                         .foregroundStyle(Palette.secondaryText)
-                        .lineLimit(1)
+                        .oneLineUnlessLarge()
                 }
                 HStack(spacing: 12) {
                     Text(title)
@@ -464,7 +465,7 @@ struct PillButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 15, weight: .semibold))
+            .font(.system(.subheadline, weight: .semibold))
             .frame(maxWidth: .infinity, minHeight: 50)
             .foregroundStyle(prominent ? Palette.onAccent : Palette.primaryText)
             .background(prominent ? Palette.accent : Palette.raised, in: Capsule())
@@ -594,7 +595,7 @@ struct Chip: View {
             Text(title)
                 .font(QuaiFont.eyebrow)
                 .padding(.horizontal, 12)
-                .frame(height: 34)
+                .frame(minHeight: 34)
                 .foregroundStyle(selected ? Palette.accent : Palette.chipText)
                 .overlay(Capsule().strokeBorder(selected ? Palette.accent : Palette.outline, lineWidth: 1))
         }
@@ -685,21 +686,23 @@ struct ListRow<Trailing: View>: View {
                     .frame(width: 30, height: 30)
                     .background(iconColor.opacity(0.18), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
-            Text(title)
-                .font(QuaiFont.body)
-                .foregroundStyle(Palette.primaryText)
-            Spacer(minLength: 8)
-            trailing
-                .font(QuaiFont.subheadline)
-                .foregroundStyle(Palette.secondaryText)
+            TitleAndValue {
+                Text(title)
+                    .font(QuaiFont.body)
+                    .foregroundStyle(Palette.primaryText)
+            } value: {
+                trailing
+                    .font(QuaiFont.subheadline)
+                    .foregroundStyle(Palette.secondaryText)
+            }
             if chevron {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(.footnote, weight: .semibold))
                     .foregroundStyle(Palette.tertiaryText)
             }
         }
         .padding(.horizontal, 14)
-        .frame(minHeight: 48)
+        .rowHeight(48)
         .contentShape(Rectangle())
     }
 }
@@ -728,7 +731,7 @@ struct FormField<Content: View>: View {
                 .font(QuaiFont.body)
                 .foregroundStyle(Palette.primaryText)
                 .padding(.horizontal, 14)
-                .frame(height: 50)
+                .frame(minHeight: 50)
                 .background(Palette.field, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.outline, lineWidth: 1))
         }

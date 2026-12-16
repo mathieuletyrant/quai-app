@@ -21,9 +21,9 @@ enum TileFont {
     /// The label's title.
     static let label = QuaiFont.eyebrow
     /// The label's symbol, and a symbol beside a reading.
-    static let symbol = Font.system(size: 13, weight: .bold)
+    static let symbol = Font.system(.footnote, weight: .bold)
     /// The chevron of a large tile.
-    static let chevron = Font.system(size: 13, weight: .semibold)
+    static let chevron = Font.system(.footnote, weight: .semibold)
     /// What a count or a row says under it, the header's detail, a footnote.
     static let caption = QuaiFont.caption
     /// A caption that must be read first: an alert, an amount, an action.
@@ -43,9 +43,9 @@ enum TileFont {
     /// A row's name that leads it: a title.
     static let nameEmphasized = QuaiFont.subheadline.weight(.semibold)
     /// A row's value, at its end (a ratio), or a reading on a large tile's header line.
-    static let value = Font.system(size: 17, weight: .bold)
+    static let value = Font.system(.body, weight: .bold)
     /// A note under a value (its change this week).
-    static let note = Font.system(size: 11, weight: .semibold)
+    static let note = Font.system(.caption2, weight: .semibold)
     /// An arrow beside a value (which way it moved).
     static let trend = Font.system(size: 10, weight: .bold)
 }
@@ -87,6 +87,7 @@ struct SquareTile<Content: View>: View {
             .padding(Metrics.tilePadding)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .aspectRatio(1, contentMode: .fit)
+            .largestTextSizeInFixedRoom()
             .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
     }
@@ -294,7 +295,7 @@ struct TileCaption: View {
         Text(text)
             .font(alert ? TileFont.captionEmphasized : TileFont.caption)
             .foregroundStyle(alert ? TileInk.alert : TileInk.muted)
-            .lineLimit(1)
+            .oneLineUnlessLarge()
     }
 }
 

@@ -52,7 +52,7 @@ struct AlertRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(alert.title)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(.subheadline, weight: .semibold))
                 .foregroundStyle(Palette.primaryText)
             if let detail = alert.detail {
                 Text(detail)

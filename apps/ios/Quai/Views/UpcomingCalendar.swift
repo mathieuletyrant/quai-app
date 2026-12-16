@@ -224,6 +224,7 @@ struct UpcomingWeekStrip: View {
                 .fill(week.goesAllWeek ? Palette.toFix : Color.clear)
                 .frame(height: 3)
         }
+        .largestTextSizeInFixedRoom()
         .accessibilityHidden(true)
     }
 
@@ -321,11 +322,12 @@ struct UpcomingCalendar<Row: View>: View {
                     .font(QuaiFont.tag)
                     .foregroundStyle(day.isToday ? Palette.accent : Palette.tertiaryText)
                 Text("\(day.number)")
-                    .font(.system(size: 22, weight: .bold))
+                    .font(.system(.title2, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(dayInk(day))
             }
             .frame(width: 40)
+            .largestTextSizeInFixedRoom()
             .padding(.top, 10)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(day.isToday ? "Today" : schedule.format("EEEE MMMM d", day.date))

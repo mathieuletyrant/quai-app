@@ -61,16 +61,16 @@ struct ServiceLine: View {
     var body: some View {
         HStack(spacing: 6) {
             ServiceDot(services: services)
-            HStack(spacing: 0) {
-                Text(ServiceLook.names(services))
-                if let detail {
-                    Text(" · ")
-                    detail
-                }
-            }
-            .font(QuaiFont.caption)
-            .foregroundStyle(Palette.secondaryText)
-            .lineLimit(1)
+            line
+                .font(QuaiFont.caption)
+                .foregroundStyle(Palette.secondaryText)
+                .oneLineUnlessLarge()
         }
+    }
+
+    /// One text, so it wraps as one at a large text size.
+    private var line: Text {
+        let names = ServiceLook.names(services)
+        return detail.map { Text("\(names) · \($0)") } ?? Text(names)
     }
 }

@@ -142,7 +142,7 @@ struct JournalRow: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if entry.metadata?.isEmpty == false {
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(.caption2, weight: .semibold))
                         .foregroundStyle(Palette.tertiaryText)
                         .rotationEffect(.degrees(unfolded ? 180 : 0))
                         .accessibilityHidden(true)

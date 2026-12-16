@@ -11,7 +11,11 @@ struct ServicesTile: View {
     private var color: Color { overview.notAnswering.isEmpty ? Palette.ok : Palette.alert }
     /// One more that doesn't answer, or one that answers again: the header's symbol bounces.
     private var bouncesOn: [String] { overview.notAnswering.map(\.id) }
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .leading), count: 4)
+    @Environment(\.dynamicTypeSize) private var textSize
+    /// Four names on a line, two at the accessibility text sizes: they are read, not guessed.
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .leading), count: textSize.isAccessibilitySize ? 2 : 4)
+    }
 
     var body: some View {
         if small { smallBody } else { largeBody }
