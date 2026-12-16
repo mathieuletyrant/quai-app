@@ -6,7 +6,7 @@ import { candidateTitleKey, type PlannedCandidate } from "../integrations/reclai
 import type { SonarrGrabs, SonarrSeries } from "../integrations/sonarr.ts"
 import * as LibraryId from "../library/LibraryId.ts"
 import { dueAt } from "./Rows.ts"
-import type { ReleaseInput, SpaceBackInput, TitleKey, TorrentInput } from "./SpaceBack.ts"
+import type { ReleaseInput, SharedFiles, SpaceBackInput, TitleKey, TorrentInput } from "./SpaceBack.ts"
 
 /**
  * What space back is decided on, from what Upcoming read. Pure. A read is `null` when its service
@@ -26,6 +26,8 @@ export interface SpaceReads {
   /** The download cleaner's plans for the torrents. */
   readonly cleanups: ReadonlyArray<SeedCleanup>
   readonly unlinkedCategory: string | undefined
+  /** The torrents sharing files as Quai Home's disk shows them; undefined when it wasn't read. */
+  readonly copies?: ReadonlyArray<SharedFiles> | undefined
 }
 
 /** The grabs of every service that grabs; `null` when not reached, `undefined` when it didn't answer. */
@@ -137,6 +139,7 @@ export const spaceInputs = (reads: SpaceReads): SpaceBackInput => {
     releases: releasesOf(reads.grabs),
     inLibrary: libraryHolds(reads),
     hardlinks: reads.hardlinks,
-    unlinkedCategory: reads.unlinkedCategory
+    unlinkedCategory: reads.unlinkedCategory,
+    copies: reads.copies
   }
 }

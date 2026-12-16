@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import {
+  cleanedCopiesLeft,
   cleanedSpaceBack,
   type SeenSeed,
   spaceBack,
@@ -210,12 +211,93 @@ describe("space back, with hardlinks", () => {
   })
 })
 
-describe("space back, with copies", () => {
+describe("space back, without hardlinks", () => {
   it("each copy is its own space", () => {
     expect(claims(base({ hardlinks: { movie: false, series: true } }))).toEqual({
       deletions: [[9, 57e9]],
       torrents: [["aaa", 58e9]]
     })
+  })
+})
+
+describe("the torrents holding a deletion's files", () => {
+  const held = (input: SpaceBackInput) => [...spaceBack(input).held]
+
+  it("are said when the deletion isn't the last copy to go, or isn't surely", () => {
+    expect(held(base())).toEqual([[9, ["aaa"]]])
+    expect(held(base({ torrents: [movieTorrent({ hash: "AAA", cleanup: undefined })] }))).toEqual([[9, ["aaa"]]])
+  })
+
+  it("are none when the deletion goes last, or no torrent is placed on its files", () => {
+    expect(held(base({ torrents: [movieTorrent({ cleanup: { at: T1 - day, timing: "at", freesFiles: true } })] })))
+      .toEqual([])
+    expect(held(base({ torrents: [] }))).toEqual([])
+    expect(held(base({ grabs: new Map() }))).toEqual([])
+    expect(held(base({ torrents: undefined }))).toEqual([])
+  })
+
+  it("every set on its files counts: the one grabbed and a cross-seed the disk shows with it", () => {
+    const crossSeed = movieTorrent({ hash: "bbb", name: "Dune.mkv", size: 57e9 })
+    expect(held(base({
+      torrents: [movieTorrent(), crossSeed],
+      copies: [{ hashes: ["aaa", "bbb"], elsewhere: true }]
+    }))).toEqual([[9, ["aaa", "bbb"]]])
+  })
+})
+
+describe("space back, by the copies the disk shows", () => {
+  const crossSeed = movieTorrent({ hash: "bbb", name: "Dune.mkv", size: 57_999_999_000 })
+
+  it("a cross-seed of another size is the same files: the space comes back once, on the last to go", () => {
+    const later = { ...crossSeed, cleanup: { at: T2 + day, timing: "at" as const, freesFiles: true } }
+    // By their sizes they were two sets: the seed's cleanup claimed the space while the cross-seed still held the files.
+    expect(claims(base({ torrents: [movieTorrent(), later] })).torrents).toEqual([["aaa", 58e9]])
+    expect(claims(base({
+      torrents: [movieTorrent(), later],
+      copies: [{ hashes: ["aaa", "bbb"], elsewhere: true }]
+    }))).toEqual({ deletions: [], torrents: [["bbb", 58e9]] })
+  })
+
+  it("two torrents of one size that share no file are two sets, each its own space", () => {
+    const other = movieTorrent({ hash: "bbb", name: "Arrival.2016.1080p", category: "cleanuparr-unlinked" })
+    expect(
+      claims(base({
+        deletions: [],
+        torrents: [movieTorrent({ category: "cleanuparr-unlinked" }), other],
+        grabs: new Map(),
+        copies: [{ hashes: ["aaa"], elsewhere: false }, { hashes: ["bbb"], elsewhere: false }]
+      })).torrents
+    ).toEqual([["aaa", 58e9], ["bbb", 58e9]])
+  })
+
+  it("files no copy holds but the torrents' come back with the last torrent, whatever it was grabbed for", () => {
+    // The library's file is another (an upgrade since): the deletion gives its own size, the seed its own.
+    expect(claims(base({ copies: [{ hashes: ["aaa"], elsewhere: false }] })))
+      .toEqual({ deletions: [[9, 57e9]], torrents: [["aaa", 58e9]] })
+  })
+
+  it("a copy elsewhere with no deletion to take it gives nothing, even gone from the library", () => {
+    const input = base({ deletions: [], inLibrary: () => false })
+    expect(claims(input).torrents).toEqual([["aaa", 58e9]])
+    expect(claims({ ...input, copies: [{ hashes: ["aaa"], elsewhere: true }] })).toEqual(nothing)
+  })
+
+  it("a copy the disk shows is a hardlink, whatever the setting says", () => {
+    const input = base({ hardlinks: { movie: false, series: false }, copies: [{ hashes: ["aaa"], elsewhere: true }] })
+    expect(claims(input)).toEqual({ deletions: [], torrents: [["aaa", 58e9]] })
+  })
+
+  it("a copy elsewhere of torrents no grab places gives nothing", () => {
+    expect(claims(base({ grabs: new Map(), copies: [{ hashes: ["aaa"], elsewhere: true }] })).torrents).toEqual([])
+  })
+
+  it("a torrent the disk didn't show is placed by its size, as without the disk", () => {
+    expect(claims(base({ copies: [] }))).toEqual(claims(base()))
+    expect(claims(base({ copies: [{ hashes: ["zzz"], elsewhere: false }] }))).toEqual(claims(base()))
+  })
+
+  it("the hashes are matched whatever their case", () => {
+    expect(claims(base({ copies: [{ hashes: ["AAA"], elsewhere: false }] })).torrents).toEqual([["aaa", 58e9]])
   })
 })
 
@@ -319,5 +401,77 @@ describe("space back of seed cleanups carried out", () => {
     expect([...cleanedSpaceBack([{ hash: "aaa", alone: true }, { hash: "AAA", alone: true }], seen({ aaa: seed() }))])
       .toEqual([["aaa", 2e9]])
     expect(cleanedSpaceBack([], seen({ aaa: seed() })).size).toBe(0)
+  })
+
+  describe("with the copies the disk last showed", () => {
+    const pack = { shares: ["aaa", "bbb"] }
+
+    it("a cross-seed of another size held the same files: one space, the larger size", () => {
+      const back = cleanedSpaceBack(
+        [{ hash: "aaa", alone: true }, { hash: "bbb", alone: true }],
+        seen({ aaa: seed(pack), bbb: seed({ ...pack, size: 1_999_999_000 }) })
+      )
+      expect([...back]).toEqual([["aaa", 2e9]])
+    })
+
+    it("two torrents of one size that shared no file each give their own space", () => {
+      const back = cleanedSpaceBack(
+        [{ hash: "aaa", alone: true }, { hash: "bbb", alone: true }],
+        seen({ aaa: seed({ shares: ["aaa"] }), bbb: seed({ shares: ["bbb"] }) })
+      )
+      expect([...back]).toEqual([["aaa", 2e9], ["bbb", 2e9]])
+    })
+
+    it("nothing while a torrent sharing its files is still in its client; another of its size isn't one", () => {
+      const cleaned = [{ hash: "aaa", alone: true }]
+      expect(cleanedSpaceBack(cleaned, seen({ aaa: seed(pack), bbb: seed({ ...pack, size: 1e9 }) })).size).toBe(0)
+      expect([...cleanedSpaceBack(cleaned, seen({ aaa: seed({ shares: ["aaa"] }), bbb: seed({ shares: ["bbb"] }) }))])
+        .toEqual([["aaa", 2e9]])
+    })
+
+    it("files the disk showed theirs alone come back, in whatever category they were cleaned", () => {
+      expect([
+        ...cleanedSpaceBack([{ hash: "aaa", alone: false }], seen({ aaa: seed({ shares: ["aaa"], alone: true }) }))
+      ])
+        .toEqual([["aaa", 2e9]])
+    })
+
+    it("nothing when the disk showed a copy elsewhere and the download cleaner didn't find them alone", () => {
+      const held = seen({ aaa: seed({ shares: ["aaa"], alone: false }) })
+      expect(cleanedSpaceBack([{ hash: "aaa", alone: false }], held).size).toBe(0)
+      // The title left the library since that look: the download cleaner, who checked as it cleaned, says so.
+      expect([...cleanedSpaceBack([{ hash: "aaa", alone: true }], held)]).toEqual([["aaa", 2e9]])
+    })
+
+    it("a torrent sharing its files that was never listed doesn't hold them", () => {
+      expect([...cleanedSpaceBack([{ hash: "aaa", alone: true }], seen({ aaa: seed(pack) }))]).toEqual([["aaa", 2e9]])
+    })
+  })
+
+  describe("the copies left of a torrent that gave nothing back", () => {
+    const left = (cleaned: Parameters<typeof cleanedCopiesLeft>[0], seeds: Record<string, SeenSeed>) => [
+      ...cleanedCopiesLeft(cleaned, seen(seeds))
+    ]
+    const pack = { shares: ["aaa", "bbb", "ccc"] }
+
+    it("the torrents sharing its files still in their client", () => {
+      expect(left([{ hash: "AAA", alone: true }], { aaa: seed(pack), bbb: seed(pack), ccc: seed(pack) }))
+        .toEqual([["aaa", { torrents: 2 }]])
+    })
+
+    it("not those cleaned with it, nor those gone from their client", () => {
+      const seeds = { aaa: seed(pack), bbb: seed(pack), ccc: seed({ ...pack, present: false }) }
+      expect(left([{ hash: "aaa", alone: true }, { hash: "bbb", alone: true }], seeds)).toEqual([])
+    })
+
+    it("a copy that is no torrent's, unless the download cleaner found none as it cleaned", () => {
+      const seeds = { aaa: seed({ shares: ["aaa"], alone: false }) }
+      expect(left([{ hash: "aaa", alone: false }], seeds)).toEqual([["aaa", { elsewhere: true }]])
+      expect(left([{ hash: "aaa", alone: true }], seeds)).toEqual([])
+    })
+
+    it("nothing for a torrent the disk didn't show, or never listed", () => {
+      expect(left([{ hash: "aaa", alone: false }, { hash: "zzz", alone: false }], { aaa: seed() })).toEqual([])
+    })
   })
 })

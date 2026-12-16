@@ -1,10 +1,10 @@
 import { type JournalNote } from "@quai/api"
 import { Effect, Option } from "effect"
-import { goneItem, spaceBackText } from "../gone/Gone.ts"
+import { type CopiesLeft, goneItem, outcomeText } from "../gone/Gone.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { Journal } from "../journal/Journal.ts"
 import { ShownSpaceBack } from "../upcoming/ShownSpaceBack.ts"
-import { reachOf, spaceBackOfCarriedOut } from "../upcoming/Upcoming.ts"
+import { type CarriedOut, reachOf, spaceBackOfCarriedOut } from "../upcoming/Upcoming.ts"
 import { eventFeed, type FeedEvent } from "./EventFeed.ts"
 import { type Integration, readSnapshot, type WatchContext, watchOf } from "./Integration.ts"
 import {
@@ -32,20 +32,44 @@ export const fileEventsWatchId = (type: FileEventType) => `reclaimerr:${type}`
 /** How often Quai Home reads Reclaimerr's event feed while an iPhone wants what it carried out. */
 export const fileEventsEverySeconds = 60
 
-/** "Deleted by Reclaimerr · 24 GB back", "Moved by Reclaimerr". */
-export const carriedOutDetail = (event: FileEvent, spaceBack: number | undefined) =>
-  `${event.type === "candidate.moved" ? "Moved" : "Deleted"} by Reclaimerr${spaceBackText(spaceBack)}`
+/** "Deleted by Reclaimerr · 24 GB back", "Deleted by Reclaimerr · 2 torrents still seed its files", "Moved by Reclaimerr". */
+export const carriedOutDetail = (event: FileEvent, spaceBack: number | undefined, left?: CopiesLeft) =>
+  `${event.type === "candidate.moved" ? "Moved" : "Deleted"} by Reclaimerr${outcomeText(spaceBack, left)}`
 
 /** The journal's line: "Reclaimerr deleted Vampire Diaries S07 · 24 GB back". */
-export const carriedOutNote = (title: string, event: FileEvent, spaceBack: number | undefined): JournalNote => {
+export const carriedOutNote = (
+  title: string,
+  event: FileEvent,
+  spaceBack: number | undefined,
+  left?: CopiesLeft
+): JournalNote => {
   const moved = event.type === "candidate.moved"
   return {
     level: "info",
     source: "reclaimerr",
     kind: moved ? "reclaimerr.moved" : "reclaimerr.deleted",
-    text: `Reclaimerr ${moved ? "moved" : "deleted"} ${title}${spaceBackText(spaceBack)}`,
+    text: `Reclaimerr ${moved ? "moved" : "deleted"} ${title}${outcomeText(spaceBack, left)}`,
     title
   }
+}
+
+/**
+ * The torrents that hold a deleted title's files still, said only when nothing came back: those
+ * placed now, else those Upcoming last said hold them that are in their client now (a movie
+ * version deleted can't be told from Radarr anymore). Undefined when none surely does.
+ */
+export const torrentsLeft = (
+  read: Pick<CarriedOut, "heldBy" | "seeding"> | undefined,
+  heldBefore: ReadonlyArray<string>
+): CopiesLeft | undefined => {
+  if (read === undefined) return undefined
+  const seeding = read.seeding
+  const torrents = read.heldBy.length > 0
+    ? read.heldBy.length
+    : seeding === undefined
+    ? 0
+    : heldBefore.filter((hash) => seeding.has(hash)).length
+  return torrents > 0 ? { torrents } : undefined
 }
 
 /**
@@ -105,16 +129,21 @@ export const reclaimerrGone = Effect.gen(function*() {
       )
       // Read now when the stack says it, else as Upcoming last worked it out: a service busy with the
       // deletion may not answer right then, and the space it was sure of still comes back.
-      const spaceBack = read !== undefined && read > 0 ? read : yield* shown.of(planned.candidate.id)
+      const bytes = read?.bytes
+      const spaceBack = bytes !== undefined && bytes > 0 ? bytes : yield* shown.of(planned.candidate.id)
+      const left = (spaceBack ?? 0) > 0 || event.type === "candidate.moved"
+        ? undefined
+        : torrentsLeft(read, yield* shown.heldBy(planned.candidate.id))
       const title = planned.candidate.title
-      yield* journal.log(carriedOutNote(title, event, spaceBack))
+      yield* journal.log(carriedOutNote(title, event, spaceBack, left))
       return goneItem({
         kind: "plannedDeletion",
         source: "reclaimerr",
         at: event.at,
         title,
-        detail: carriedOutDetail(event, spaceBack),
+        detail: carriedOutDetail(event, spaceBack, left),
         ...(spaceBack === undefined || spaceBack <= 0 ? {} : { spaceBack }),
+        ...(left === undefined ? {} : { copiesLeft: left }),
         holds: isMovie(planned.candidate) ? "movies" : "shows",
         ...(event.type === "candidate.moved" ? { moved: true } : {})
       })

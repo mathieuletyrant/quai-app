@@ -10,7 +10,6 @@ import {
 import { Clock, Context, Effect, Layer, Option, Schedule } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { sizeText } from "../gone/Gone.ts"
-import { HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { workedOutList, type WorkingOut } from "../home/WorkedOutList.ts"
 import { lookedUpPoster, lookupRead } from "../integrations/arr.ts"
@@ -19,8 +18,8 @@ import { canRemove, downloadClientsOf, type FreeingClient } from "../integration
 import { radarrQueueRowsRead } from "../integrations/radarr.ts"
 import { sonarrQueueRowsRead } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
-import type { SeededFile } from "./Copies.ts"
 import { DiskReadings } from "./DiskReadings.ts"
+import { SeededFiles } from "./SeededFiles.ts"
 import { posterLookup, seedingOnly } from "./SeedingOnly.ts"
 
 /** The services of `unavailable` that Free up space reads, in order. */
@@ -143,9 +142,6 @@ const removalsOf = (titles: ReadonlyArray<SeedingOnlyTitle>, owners: Owners) => 
 const titlesText = (titles: ReadonlyArray<string>) =>
   titles.length <= 2 ? titles.join(" and ") : `${titles[0]} and ${titles.length - 1} more`
 
-/** A file's path on the disk, as the download client has it: its name under the torrent's folder. */
-const pathOf = (savePath: string, name: string) => `${savePath.replace(/\/+$/, "")}/${name}`
-
 /** The hashes of the downloads in a queue, lowercase. */
 const queuedHashes = (records: ReadonlyArray<{ readonly downloadId?: string | null | undefined }>) =>
   records.flatMap((record) => record.downloadId ? [record.downloadId.toLowerCase()] : [])
@@ -177,56 +173,9 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
 }>()("quai/FreeUpSpace") {
   static readonly make = Effect.gen(function*() {
     const reads = yield* HomeReads
-    const link = yield* HomeLink
     const journal = yield* Journal
     const diskReadings = yield* DiskReadings
-
-    /**
-     * Each finished torrent's file names, by lowercase hash, read once: a torrent's files don't
-     * change. A torrent the client no longer lists is forgotten; one whose files didn't come
-     * back is asked again next time, and meanwhile isn't listed.
-     */
-    const fileNames = new Map<string, ReadonlyArray<string>>()
-    const namesOf = (torrents: ReadonlyArray<FinishedTorrent>, owners: Owners) =>
-      Effect.gen(function*() {
-        const listed = new Set(torrents.map((torrent) => torrent.hash.toLowerCase()))
-        for (const hash of fileNames.keys()) if (!listed.has(hash)) fileNames.delete(hash)
-        const unread = [...listed].filter((hash) => !fileNames.has(hash))
-        yield* Effect.forEach(
-          unread,
-          (hash) =>
-            Effect.map(reads.read(owners.get(hash)![0]!.seeding.filesRead(hash)), (files) => {
-              if (Option.isSome(files)) fileNames.set(hash, files.value.map((file) => file.name))
-            }),
-          { concurrency: 8, discard: true }
-        )
-        return fileNames
-      })
-
-    /** Each torrent's files on Quai Home's disk, by lowercase hash, in one look. */
-    const filesOnDisk = (torrents: ReadonlyArray<FinishedTorrent>, owners: Owners) =>
-      Effect.gen(function*() {
-        const names = yield* namesOf(torrents, owners)
-        const paths = torrents.map((torrent) => {
-          const hash = torrent.hash.toLowerCase()
-          const files = names.get(hash)
-          return {
-            hash,
-            paths: files === undefined || torrent.save_path === undefined
-              ? undefined
-              : files.map((name) => pathOf(torrent.save_path!, name))
-          }
-        })
-        const found = yield* Effect.mapError(link.files(paths.flatMap((torrent) => torrent.paths ?? [])), toOffline)
-        const files = new Map<string, ReadonlyArray<SeededFile>>()
-        let at = 0
-        for (const torrent of paths) {
-          if (torrent.paths === undefined) continue
-          files.set(torrent.hash, found.slice(at, at + torrent.paths.length))
-          at += torrent.paths.length
-        }
-        return files
-      })
+    const seededFiles = yield* SeededFiles
 
     /**
      * Each lookup's poster (none when the title wasn't found), kept once Radarr or Sonarr
@@ -295,7 +244,9 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         )
         const items = seedingOnly({
           torrents,
-          files: yield* filesOnDisk(torrents, owners),
+          files: yield* seededFiles.onDisk(
+            finished.map((of) => ({ client: of.client, torrents: Option.getOrElse(of.torrents, () => []) }))
+          ),
           queued: new Set(queued),
           now
         }).filter((item) => item.torrents.every((torrent) => removersOf(owners, torrent.hash) !== undefined))

@@ -63,6 +63,18 @@ export interface SpaceBackInput {
   readonly hardlinks: { readonly movie: boolean | undefined; readonly series: boolean | undefined }
   /** Cleanuparr's category for torrents no hardlink holds: their files aren't in the library. */
   readonly unlinkedCategory: string | undefined
+  /**
+   * The torrents sharing files as Quai Home's disk shows them (GLOSSARY: copies); undefined when it
+   * wasn't read. A torrent in none of them (its files not seen) is placed by its size, as before.
+   */
+  readonly copies?: ReadonlyArray<SharedFiles> | undefined
+}
+
+/** Torrents the disk shows sharing files, by lowercase hash. */
+export interface SharedFiles {
+  readonly hashes: ReadonlyArray<string>
+  /** A copy that is no torrent's holds some of their files too: the library's, or one left elsewhere. */
+  readonly elsewhere: boolean
 }
 
 export interface SpaceBack {
@@ -70,6 +82,8 @@ export interface SpaceBack {
   readonly deletions: ReadonlyMap<number, number>
   /** Bytes that come back when the download cleaner takes the torrent, by lowercase hash. */
   readonly torrents: ReadonlyMap<string, number>
+  /** The torrents (lowercase hashes) that hold a deletion's files when it isn't surely their last copy, by candidate. */
+  readonly held: ReadonlyMap<number, ReadonlyArray<string>>
 }
 
 const kindOf = (key: TitleKey): TitleKind => LibraryId.parse(key)?.kind ?? "series"
@@ -92,13 +106,39 @@ export interface FileSet {
   readonly torrents: ReadonlyArray<TorrentInput>
   /** The title they are in the library as; `null` when known not to be; undefined when Quai can't place them. */
   readonly key: TitleKey | null | undefined
+  /** The disk shows a copy that is no torrent's on their files; undefined when the disk didn't tell. */
+  readonly elsewhere?: boolean
 }
 
-/** The torrents grouped by the files they share, each set with the title it is in the library. */
-const fileSets = (
-  input: Pick<SpaceBackInput, "grabs" | "unlinkedCategory">,
-  torrents: ReadonlyArray<TorrentInput>
-): ReadonlyArray<FileSet> => {
+type Placing = Pick<SpaceBackInput, "grabs" | "unlinkedCategory">
+
+/** The one title the torrents were grabbed for; undefined when none was, or when they disagree. */
+const grabbedFor = (input: Placing, members: ReadonlyArray<TorrentInput>): TitleKey | undefined => {
+  const keys = new Set(members.flatMap((member) => {
+    const key = input.grabs.get(member.hash.toLowerCase())
+    return key === undefined ? [] : [key]
+  }))
+  return keys.size === 1 ? [...keys][0]! : undefined
+}
+
+/** The sets the disk shows: the files of one no copy holds but its torrents are in no library. */
+const sharedSets = (
+  input: Placing,
+  byHash: ReadonlyMap<string, TorrentInput>,
+  copies: ReadonlyArray<SharedFiles>
+): ReadonlyArray<FileSet> =>
+  copies.flatMap((shared): ReadonlyArray<FileSet> => {
+    const members = shared.hashes.flatMap((hash) => byHash.get(hash.toLowerCase()) ?? [])
+    if (members.length === 0) return []
+    return [{
+      torrents: members,
+      key: shared.elsewhere ? grabbedFor(input, members) : null,
+      elsewhere: shared.elsewhere
+    }]
+  })
+
+/** The torrents the disk didn't show, grouped by their size, each set placed by its grabs. */
+const sizedSets = (input: Placing, torrents: ReadonlyArray<TorrentInput>): ReadonlyArray<FileSet> => {
   const sets = new Map<string, Array<TorrentInput>>()
   for (const torrent of torrents) {
     const files = filesOf(torrent)
@@ -107,16 +147,26 @@ const fileSets = (
     else set.push(torrent)
   }
   return [...sets.values()].map((members): FileSet => {
-    const keys = new Set(members.flatMap((member) => {
-      const key = input.grabs.get(member.hash.toLowerCase())
-      return key === undefined ? [] : [key]
-    }))
-    if (keys.size > 1) return { torrents: members, key: undefined }
-    if (keys.size === 1) return { torrents: members, key: [...keys][0]! }
+    const grabbed = members.some((member) => input.grabs.has(member.hash.toLowerCase()))
+    if (grabbed) return { torrents: members, key: grabbedFor(input, members) }
     const unlinked = input.unlinkedCategory !== undefined &&
       members.some((member) => member.category === input.unlinkedCategory)
     return { torrents: members, key: unlinked ? null : undefined }
   })
+}
+
+/**
+ * The torrents grouped by the files they share, each set with the title it is in the library: as
+ * the disk shows them when it was read, by their size otherwise.
+ */
+const fileSets = (
+  input: Placing & Pick<SpaceBackInput, "copies">,
+  torrents: ReadonlyArray<TorrentInput>
+): ReadonlyArray<FileSet> => {
+  const byHash = new Map(torrents.map((torrent) => [torrent.hash.toLowerCase(), torrent]))
+  const shared = sharedSets(input, byHash, input.copies ?? [])
+  const seen = new Set(shared.flatMap((set) => set.torrents))
+  return [...shared, ...sizedSets(input, torrents.filter((torrent) => !seen.has(torrent)))]
 }
 
 /** One copy of the files going: the earliest and latest it can, and the row that says so. */
@@ -329,7 +379,8 @@ const copiesOf = (
   firstDeletionOf: (key: TitleKey) => DeletionInput | undefined
 ): ReadonlyArray<Going> | undefined => {
   if (set.key === undefined) return undefined
-  const hardlinked = set.key === null ? false : input.hardlinks[kindOf(set.key)]
+  // A copy the disk shows is a hardlink, whatever the setting says of the imports to come.
+  const hardlinked = set.key === null ? false : set.elsewhere === true ? true : input.hardlinks[kindOf(set.key)]
   if (hardlinked === undefined) return undefined
   const torrents = set.torrents.map(torrentGoing)
   if (!hardlinked || set.key === null) return torrents
@@ -337,55 +388,85 @@ const copiesOf = (
   if (deletion !== undefined) {
     return [...torrents, { row: { deletion: deletion.candidateId }, earliest: deletion.at, latest: deletion.at }]
   }
-  return input.inLibrary(set.key) ? undefined : torrents
+  // The copy the disk shows stays with no deletion to take it, even if the library lost the title.
+  return set.elsewhere === true || input.inLibrary(set.key) ? undefined : torrents
 }
 
+/** Who holds a title's files, as far as the torrents tell. */
+interface Holds {
+  /** A set placed on the title's files, or on those of one covering it. */
+  readonly placed: (key: TitleKey) => boolean
+  /** A set the disk shows linked to them, whatever the import setting says now. */
+  readonly linked: (key: TitleKey) => boolean
+  /** A torrent Quai couldn't place may hold them (`mayHold`). */
+  readonly might: (deletion: DeletionInput) => boolean
+}
+
+const holdsOf = (sets: ReadonlyArray<FileSet>, releases: ReadonlyArray<ReleaseInput>): Holds => ({
+  placed: placedOverlap(sets),
+  linked: placedOverlap(sets.filter((set) => set.elsewhere === true)),
+  might: mayHold(sets.filter((set) => set.key === undefined), releases)
+})
+
 /**
- * The space a deletion gives back by itself, when no set's last copy accounted for it: a copy goes
- * by itself; hardlinked files only when no torrent holds them, or might.
+ * The space a deletion gives back by itself, when no set's last copy accounted for it: files
+ * imported without hardlinks go by themselves (unless the disk shows torrents linked to them);
+ * hardlinked files only when no torrent holds them, or might.
  */
-const deletionAlone = (
-  input: SpaceBackInput,
-  deletion: DeletionInput,
-  held: (key: TitleKey) => boolean,
-  mightBeHeld: (deletion: DeletionInput) => boolean
-): number | undefined => {
+const deletionAlone = (input: SpaceBackInput, deletion: DeletionInput, holds: Holds): number | undefined => {
   const key = deletion.key
   if (key === undefined || deletion.sizeBytes === undefined) return undefined
-  if (input.hardlinks[kindOf(key)] === false) return deletion.sizeBytes
-  return held(key) || mightBeHeld(deletion) ? undefined : deletion.sizeBytes
+  if (input.hardlinks[kindOf(key)] === false && !holds.linked(key)) return deletion.sizeBytes
+  return holds.placed(key) || holds.might(deletion) ? undefined : deletion.sizeBytes
+}
+
+/** The deletion among a set's copies that isn't surely the last of them to go: its torrents outlive it, or may. */
+const outlivedDeletion = (copies: ReadonlyArray<Going> | undefined, last: Going | undefined) => {
+  const row = copies?.flatMap((copy) => "deletion" in copy.row ? [copy.row] : [])[0]
+  return row === undefined || last?.row === row ? undefined : row.deletion
 }
 
 /**
- * The space each planned deletion and seed cleanup gives back, only when sure: on the row of the
- * copy that surely goes last, the size of the files. Copies (no hardlinks) are each their own space.
- * A torrent Quai can't place that may hold a title's files (`mayHold`) keeps its hardlinked
- * deletion from freeing anything by itself.
+ * Each set's space, on the row of the copy that surely goes last, and the torrents of the sets a
+ * deletion doesn't surely outlast.
  */
-export const spaceBack = (input: SpaceBackInput): SpaceBack => {
+const lastCopies = (input: SpaceBackInput, sets: ReadonlyArray<FileSet>) => {
   const deletions = new Map<number, number>()
   const torrents = new Map<string, number>()
-  if (input.torrents === undefined) return { deletions, torrents }
-  const sets = fileSets(input, input.torrents)
+  const held = new Map<number, ReadonlyArray<string>>()
   const firstDeletionOf = firstDeletions(input.deletions)
-
   for (const set of sets) {
     const copies = copiesOf(input, set, firstDeletionOf)
     const last = copies === undefined ? undefined : surelyLast(copies)
+    const outlived = outlivedDeletion(copies, last)
+    if (outlived !== undefined) {
+      held.set(outlived, [...(held.get(outlived) ?? []), ...set.torrents.map((member) => member.hash.toLowerCase())])
+    }
     if (last === undefined) continue
     const size = Math.max(...set.torrents.map((member) => member.size))
     if ("deletion" in last.row) add(deletions, last.row.deletion, size)
     else add(torrents, last.row.torrent, size)
   }
+  return { deletions, torrents, held }
+}
 
-  const held = placedOverlap(sets)
-  const mightBeHeld = mayHold(sets.filter((set) => set.key === undefined), input.releases)
+/**
+ * The space each planned deletion and seed cleanup gives back, only when sure: on the row of the
+ * copy that surely goes last, the size of the files. Files imported without hardlinks are each
+ * their own space. A torrent Quai can't place that may hold a title's files (`mayHold`) keeps its
+ * hardlinked deletion from freeing anything by itself.
+ */
+export const spaceBack = (input: SpaceBackInput): SpaceBack => {
+  if (input.torrents === undefined) return { deletions: new Map(), torrents: new Map(), held: new Map() }
+  const sets = fileSets(input, input.torrents)
+  const { deletions, held, torrents } = lastCopies(input, sets)
+  const holds = holdsOf(sets, input.releases)
   for (const deletion of input.deletions) {
     if (deletions.has(deletion.candidateId)) continue
-    const bytes = deletionAlone(input, deletion, held, mightBeHeld)
+    const bytes = deletionAlone(input, deletion, holds)
     if (bytes !== undefined) deletions.set(deletion.candidateId, bytes)
   }
-  return { deletions, torrents }
+  return { deletions, torrents, held }
 }
 
 /** A finished torrent as its download client last listed it: what a seed cleanup carried out is decided on. */
@@ -395,6 +476,13 @@ export interface SeenSeed {
   readonly frees: number | undefined
   /** In its download client at the last read. */
   readonly present: boolean
+  /**
+   * The torrents sharing its files, itself among them, by lowercase hash, as Quai Home's disk last
+   * showed them (GLOSSARY: copies); absent when the disk didn't show its files.
+   */
+  readonly shares?: ReadonlyArray<string>
+  /** With `shares`: no copy but those torrents' held the files then. */
+  readonly alone?: boolean
 }
 
 /** A torrent the download cleaner took out of its client. */
@@ -407,42 +495,80 @@ export interface CleanedSeed {
   readonly alone: boolean
 }
 
-/** The torrents cleaned together, by the size they weigh: those of one size held the same files. Never listed: left out. */
-const cleanedSets = (cleaned: ReadonlyArray<CleanedSeed>, seen: ReadonlyMap<string, SeenSeed>) => {
-  const sets = new Map<number, Array<string>>()
-  for (const hash of new Set(cleaned.map((seed) => seed.hash.toLowerCase()))) {
-    const size = seen.get(hash)?.size ?? 0
-    if (size <= 0) continue
-    sets.set(size, [...(sets.get(size) ?? []), hash])
-  }
-  return sets
+/** The torrents cleaned together that held the same files, what they weigh, and whether another torrent still holds them. */
+interface CleanedSet {
+  readonly hashes: Array<string>
+  size: number
+  held: boolean
 }
 
-/** The sizes of the torrents still in their client, those just cleaned left out: their files stay. */
-const sizesStillHeld = (gone: ReadonlySet<string>, seen: ReadonlyMap<string, SeenSeed>) =>
-  new Set([...seen].flatMap(([hash, seed]) => seed.present && !gone.has(hash) ? [seed.size] : []))
+/**
+ * The torrents cleaned, by the files they held: those the disk showed sharing files, else those of
+ * one size, to the byte. A set is still held while another torrent on its files (the disk's, or of
+ * that size) is in its client. Never listed: left out.
+ */
+const cleanedSets = (gone: ReadonlySet<string>, seen: ReadonlyMap<string, SeenSeed>) => {
+  const stays = (hash: string) => seen.get(hash)?.present === true && !gone.has(hash)
+  const sizesHeld = new Set([...seen].flatMap(([hash, seed]) => stays(hash) ? [seed.size] : []))
+  const sets = new Map<string, CleanedSet>()
+  for (const hash of gone) {
+    const seed = seen.get(hash)
+    if (seed === undefined || seed.size <= 0) continue
+    const shares = seed.shares
+    const key = shares === undefined ? `size ${seed.size}` : `files ${[...shares].sort()[0]}`
+    const set = sets.get(key) ??
+      { hashes: [], size: 0, held: shares === undefined ? sizesHeld.has(seed.size) : shares.some(stays) }
+    set.hashes.push(hash)
+    set.size = Math.max(set.size, seed.size)
+    sets.set(key, set)
+  }
+  return [...sets.values()]
+}
 
 /**
  * The space the seed cleanups just carried out gave back, by lowercase hash, only when sure. The
- * torrents cleaned together that weigh the same, to the byte, held the same files: their space comes
- * back once, on the one Upcoming said goes last, else on the first when their files were theirs
- * alone. None for a torrent never listed (its size isn't known), nor while another torrent holding
- * the same files is still in its client.
+ * torrents cleaned together that held the same files (as the disk showed them, else of one size to
+ * the byte) give their space back once: on the one Upcoming said goes last, else on the first when
+ * their files were theirs alone, as the download cleaner found or as the disk last showed. None for
+ * a torrent never listed (its size isn't known), nor while another torrent holding the same files
+ * is still in its client.
  */
 export const cleanedSpaceBack = (
   cleaned: ReadonlyArray<CleanedSeed>,
   seen: ReadonlyMap<string, SeenSeed>
 ): ReadonlyMap<string, number> => {
   const back = new Map<string, number>()
-  const alone = new Map(cleaned.map((seed) => [seed.hash.toLowerCase(), seed.alone]))
-  const held = sizesStillHeld(new Set(alone.keys()), seen)
-  for (const [size, set] of cleanedSets(cleaned, seen)) {
-    if (held.has(size)) continue
+  const foundAlone = new Map(cleaned.map((seed) => [seed.hash.toLowerCase(), seed.alone]))
+  const alone = (hash: string) => foundAlone.get(hash) === true || seen.get(hash)?.alone === true
+  for (const set of cleanedSets(new Set(foundAlone.keys()), seen)) {
+    if (set.held) continue
     // One row for the set, however many of its torrents Upcoming once said go last (the last copy
     // may move between two working outs, and what it was sure of is kept).
-    const planned = set.find((hash) => (seen.get(hash)?.frees ?? 0) > 0)
+    const planned = set.hashes.find((hash) => (seen.get(hash)?.frees ?? 0) > 0)
     if (planned !== undefined) back.set(planned, seen.get(planned)!.frees!)
-    else if (set.every((hash) => alone.get(hash) === true)) back.set(set[0]!, size)
+    else if (set.hashes.every(alone)) back.set(set.hashes[0]!, set.size)
   }
   return back
+}
+
+/**
+ * Why a torrent just cleaned gave no space back, when the disk last showed it (by lowercase hash):
+ * the torrents sharing its files still in their client, else a copy that was no torrent's, unless
+ * the download cleaner found none as it cleaned. Nothing for one the disk didn't show.
+ */
+export const cleanedCopiesLeft = (
+  cleaned: ReadonlyArray<CleanedSeed>,
+  seen: ReadonlyMap<string, SeenSeed>
+): ReadonlyMap<string, { readonly torrents: number } | { readonly elsewhere: true }> => {
+  const left = new Map<string, { readonly torrents: number } | { readonly elsewhere: true }>()
+  const gone = new Set(cleaned.map((seed) => seed.hash.toLowerCase()))
+  for (const seed of cleaned) {
+    const hash = seed.hash.toLowerCase()
+    const last = seen.get(hash)
+    if (last?.shares === undefined) continue
+    const seeding = last.shares.filter((other) => seen.get(other)?.present === true && !gone.has(other)).length
+    if (seeding > 0) left.set(hash, { torrents: seeding })
+    else if (last.alone === false && !seed.alone) left.set(hash, { elsewhere: true })
+  }
+  return left
 }

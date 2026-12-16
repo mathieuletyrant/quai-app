@@ -10,7 +10,7 @@ import {
   type StoragePeriod
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
-import type { GoneItem } from "../gone/Gone.ts"
+import { copiesLeftWords, type GoneItem } from "../gone/Gone.ts"
 import { dayOf } from "../home/Day.ts"
 import { HomeDocuments, toOffline } from "../home/HomeLink.ts"
 import { HomeTime } from "../home/HomeTime.ts"
@@ -170,12 +170,18 @@ const goneWords: Record<GoneItem["kind"], string> = {
   seedCleanup: "Seed cleanup"
 }
 
-/** Something gone as its mark says it: "Deleted", "Seed cleanup" (the service and the space back are shown beside). */
+/**
+ * Something gone as its mark says it: "Deleted", "Seed cleanup", "Deleted · 2 torrents left" (the
+ * service and the space back are shown beside).
+ */
 export const departureOf = (item: GoneItem): Departure => ({
   service: item.source,
   at: item.at,
   title: item.title,
-  detail: item.moved === true ? "Moved" : goneWords[item.kind],
+  // The copies left explain a mark without space back; one with it has none left.
+  detail: `${item.moved === true ? "Moved" : goneWords[item.kind]}${
+    item.spaceBack === undefined ? copiesLeftWords(item.copiesLeft) : ""
+  }`,
   ...(item.spaceBack === undefined ? {} : { bytes: item.spaceBack }),
   ...(item.holds === undefined ? {} : { holds: item.holds })
 })

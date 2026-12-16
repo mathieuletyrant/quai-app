@@ -9,11 +9,11 @@ import { Effect, Option, Schema } from "effect"
 import type { Detected, RemovalTarget } from "../fixes/Detected.ts"
 import * as FixId from "../fixes/FixId.ts"
 import type { QueuedMedia } from "../fixes/MediaFixes.ts"
-import { type GoneItem, goneItem, spaceBackText } from "../gone/Gone.ts"
+import { type CopiesLeft, type GoneItem, goneItem, outcomeText } from "../gone/Gone.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
 import { Journal } from "../journal/Journal.ts"
 import { ShownSpaceBack } from "../upcoming/ShownSpaceBack.ts"
-import { cleanedSpaceBack } from "../upcoming/SpaceBack.ts"
+import { cleanedCopiesLeft, cleanedSpaceBack } from "../upcoming/SpaceBack.ts"
 import { epochSeconds, type QueueRecord } from "./arr.ts"
 import { eventFeed, unseenSince } from "./EventFeed.ts"
 
@@ -624,14 +624,14 @@ export const removalNote = (event: RemovalEvent): JournalNote => {
 }
 
 /** "Cleanuparr took Dune.Part.Two.2024.1080p-FLUX out of the download client after seeding (ratio 2.1, 14 days) · 6 GB back". */
-export const cleanedNote = (event: CleanedEvent, spaceBack?: number): JournalNote => {
+export const cleanedNote = (event: CleanedEvent, spaceBack?: number, left?: CopiesLeft): JournalNote => {
   const title = event.itemTitle ?? "a torrent"
   return {
     level: "info",
     source: "cleanuparr",
     kind: "cleanuparr.cleaned",
     text: `Cleanuparr took ${title} out of the download client after seeding${seededText(event)}${
-      spaceBackText(spaceBack)
+      outcomeText(spaceBack, left)
     }`,
     ...(event.itemTitle ? { title: event.itemTitle } : {})
   }
@@ -675,15 +675,16 @@ const holdsOf = (release: string | null | undefined): DiskHolds | undefined => {
  * A seed cleanup, gone: "Fool Night · Season 1", "Cleanuparr took it out of the download client
  * after seeding · 6 GB back" (the space only when it surely came back).
  */
-export const cleanedGone = (event: CleanedEvent, at: number, spaceBack?: number): GoneItem => {
+export const cleanedGone = (event: CleanedEvent, at: number, spaceBack?: number, left?: CopiesLeft): GoneItem => {
   const holds = holdsOf(event.itemTitle)
   return goneItem({
     kind: "seedCleanup",
     source: "cleanuparr",
     at,
     title: event.itemTitle ? shownTitle(event.itemTitle) : "A torrent",
-    detail: `Cleanuparr took it out of the download client after seeding${spaceBackText(spaceBack)}`,
+    detail: `Cleanuparr took it out of the download client after seeding${outcomeText(spaceBack, left)}`,
     ...(spaceBack === undefined || spaceBack <= 0 ? {} : { spaceBack }),
+    ...((spaceBack ?? 0) > 0 || left === undefined ? {} : { copiesLeft: left }),
     ...(holds === undefined ? {} : { holds })
   })
 }
@@ -723,7 +724,8 @@ export const cleanuparr = Effect.gen(function*() {
   const cleaned = eventFeed(journal, { source: "cleanuparr", kinds: ["cleanuparr.cleaned"] })
 
   /**
-   * The space each torrent just cleaned gave back, by lowercase hash (`cleanedSpaceBack`): from the
+   * The space each torrent just cleaned gave back, by lowercase hash (`cleanedSpaceBack`), and the
+   * copies left of those that gave none (`cleanedCopiesLeft`): from the
    * torrents Upcoming last listed and the download cleaner's rules, read now. Without its rules
    * (Cleanuparr or Quai Home not answering), only what Upcoming was sure of.
    */
@@ -731,17 +733,16 @@ export const cleanuparr = Effect.gen(function*() {
     Effect.gen(function*() {
       const settings = yield* reads.read(downloadCleanerRead).pipe(Effect.orElseSucceed(() => Option.none()))
       const clients = downloadClientsOf(context.services).map((client) => client.service)
-      return cleanedSpaceBack(
-        events.flatMap((event) =>
-          event.itemHash
-            ? [{
-              hash: event.itemHash,
-              alone: Option.isSome(settings) && cleanedAlone(settings.value, clients, event.cleanedCategory)
-            }]
-            : []
-        ),
-        yield* shown.seeds
+      const seeds = events.flatMap((event) =>
+        event.itemHash
+          ? [{
+            hash: event.itemHash,
+            alone: Option.isSome(settings) && cleanedAlone(settings.value, clients, event.cleanedCategory)
+          }]
+          : []
       )
+      const seen = yield* shown.seeds
+      return { back: cleanedSpaceBack(seeds, seen), left: cleanedCopiesLeft(seeds, seen) }
     })
 
   const integration: Integration = {
@@ -761,10 +762,16 @@ export const cleanuparr = Effect.gen(function*() {
             if (Option.isNone(events)) return []
             const fresh = yield* cleaned.fresh(dated(events.value.items))
             if (fresh.length === 0) return []
-            const back = yield* spaceBackOf(fresh, context)
+            const { back, left } = yield* spaceBackOf(fresh, context)
             const backOf = (event: CleanedEvent) => back.get(event.itemHash?.toLowerCase() ?? "")
-            yield* Effect.forEach(fresh, (event) => journal.log(cleanedNote(event, backOf(event))), { discard: true })
-            return fresh.map((event) => cleanedGone(event, event.at, backOf(event)))
+            // The copies left are said only of a torrent that gave nothing back, nor shared a set that did.
+            const leftOf = (event: CleanedEvent) => left.get(event.itemHash?.toLowerCase() ?? "")
+            yield* Effect.forEach(
+              fresh,
+              (event) => journal.log(cleanedNote(event, backOf(event), leftOf(event))),
+              { discard: true }
+            )
+            return fresh.map((event) => cleanedGone(event, event.at, backOf(event), leftOf(event)))
           }
           const events = yield* readSnapshot(removalsRead, snapshot)
           if (Option.isNone(events)) return []
