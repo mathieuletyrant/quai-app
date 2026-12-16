@@ -8,21 +8,23 @@
       "mediaType": "movie",
       "title": "Sintel",
       "releaseDate": "2010-09-27",
-      "overview": "Demo content for Quai: an open movie by the Blender Foundation, or a made-up series.",
+      "overview": "A young woman crosses deserts and mountains in search of the dragon she raised.",
       "voteAverage": 7.8,
       "voteCount": 13000,
       "mediaInfo": {
         "status": 5
-      }
+      },
+      "posterPath": "https://quai.stream/posters/sintel.jpg"
     },
     {
       "id": 90228,
       "mediaType": "tv",
       "name": "The Quiet Station",
       "firstAirDate": "2024-11-17",
-      "overview": "Demo content for Quai: an open movie by the Blender Foundation, or a made-up series.",
+      "overview": "A night shift at a lighthouse radio station picks up voices from the sea.",
       "voteAverage": 7.0,
-      "voteCount": 800
+      "voteCount": 800,
+      "posterPath": "https://quai.stream/posters/the-quiet-station.jpg"
     },
     {
       "id": 587807,
@@ -33,7 +35,8 @@
       "voteCount": 400,
       "mediaInfo": {
         "status": 5
-      }
+      },
+      "posterPath": "https://quai.stream/posters/spring.jpg"
     }
   ]
 }

@@ -32,5 +32,6 @@
       "subtitles": "fre/eng"
     },
     "id": 120
-  }
+  },
+  {"movieId": 57, "relativePath": "Sintel.2010.MULTi.1080p.BluRay.x264-DEMO.mkv", "size": 7945689497, "dateAdded": "2025-09-14T20:11:00Z", "quality": {"quality": {"id": 0, "name": "Bluray-1080p", "source": "bluray", "resolution": 1080, "modifier": "none"}, "revision": {"version": 1, "real": 0, "isRepack": false}}, "mediaInfo": {"audioChannels": 5.1, "audioCodec": "EAC3", "audioLanguages": "fre/eng", "audioStreamCount": 2, "videoBitDepth": 8, "videoCodec": "x264", "videoFps": 24, "resolution": "1920x1080", "runTime": "14:48", "scanType": "Progressive", "subtitles": "fre/eng"}, "id": 570}
 ]

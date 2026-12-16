@@ -12,7 +12,8 @@
       "voteCount": 1200,
       "mediaInfo": {
         "status": 4
-      }
+      },
+      "posterPath": "https://quai.stream/posters/harbor-lights.jpg"
     },
     {
       "id": 693134,
@@ -24,7 +25,8 @@
       "voteCount": 900,
       "mediaInfo": {
         "status": 5
-      }
+      },
+      "posterPath": "https://quai.stream/posters/big-buck-bunny.jpg"
     },
     {
       "id": 90228,
@@ -33,7 +35,8 @@
       "firstAirDate": "2024-11-17",
       "job": "Director",
       "voteAverage": 7.0,
-      "voteCount": 800
+      "voteCount": 800,
+      "posterPath": "https://quai.stream/posters/the-quiet-station.jpg"
     }
   ]
 }

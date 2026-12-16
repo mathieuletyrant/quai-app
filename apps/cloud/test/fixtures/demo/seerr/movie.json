@@ -19,7 +19,7 @@
   "imdbId": "tt14776330",
   "originalLanguage": "en",
   "originalTitle": "Sprite Fright",
-  "overview": "Demo content for Quai: an open movie by the Blender Foundation, or a made-up series.",
+  "overview": "Rowdy teenagers trip into the woods around a quiet village, and the sprites who live there have had enough.",
   "popularity": 312.4,
   "releaseDate": "2024-11-08",
   "revenue": 0,
@@ -43,5 +43,6 @@
     "status": 2,
     "requests": []
   },
-  "watchProviders": []
+  "watchProviders": [],
+  "posterPath": "https://quai.stream/posters/sprite-fright.jpg"
 }

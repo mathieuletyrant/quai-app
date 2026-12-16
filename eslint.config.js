@@ -215,6 +215,8 @@ export default tseslint.config(
     }
   },
   { files: [".github/**/*.mjs"], languageOptions: { globals: globals.node } },
+  // Draws in a browser page it drives from Node.
+  { files: ["apps/site/posters/*.mjs"], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
   {
     files: ["apps/console/**/*.tsx"],
     plugins: { "react-hooks": reactHooks },
