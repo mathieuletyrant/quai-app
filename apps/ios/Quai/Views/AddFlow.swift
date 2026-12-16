@@ -84,11 +84,7 @@ private struct AddFlow: ViewModifier {
         working = result.id
         Task {
             do {
-                let outcome = if requests {
-                    try await request(result, choice)
-                } else {
-                    try await add(result, choice)
-                }
+                let outcome = try await Felt.result(await requests ? request(result, choice) : add(result, choice))
                 done(outcome)
             } catch {
                 failure = error.message(replacing: failure)

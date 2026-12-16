@@ -613,7 +613,8 @@ struct AppScreenshots {
 
     private static func until(
         _ what: String,
-        timeout: Duration = .seconds(20),
+        // CI's simulator is at times ten times slower than the run before; a wait that is met ends at once.
+        timeout: Duration = .seconds(60),
         _ condition: () -> Bool
     ) async throws {
         let deadline = ContinuousClock.now + timeout

@@ -260,7 +260,7 @@ struct FreeUpSpaceSheet: View {
         removing = true
         Task {
             do {
-                freed = try await connection.removeSeedingOnly(ids)
+                freed = try await Felt.result(await connection.removeSeedingOnly(ids))
                 picked = []
                 failure = nil
             } catch {
