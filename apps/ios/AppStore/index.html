@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <title>Quai App Store screenshots</title>
 <!--
-  The App Store screenshots, one <section class="shot"> each, 1320 × 2868 (iPhone 6.9").
+  The App Store screenshots, one <section class="shot"> each, 1320 × 2868 (iPhone 6.9"), and
+  <section class="shot duo">, 2853 × 2007 (iPhone Duo open, its inner display).
   Edit the headline, the screen (an app capture in screens/, or a Lock Screen drawn here), then:
   node apps/ios/AppStore/render.mjs   →  apps/ios/AppStore/out/01-….png
   README.md says how to refresh the captures.
@@ -40,6 +41,13 @@ body { background: #000; font-family: Inter, -apple-system, system-ui, sans-seri
 .status { position: absolute; top: 0; left: 0; right: 0; height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 6px 34px 0 46px; font-size: 17px; font-weight: 600; z-index: 2; }
 .status .icons { display: flex; gap: 6px; align-items: center; }
 .home-bar { position: absolute; bottom: 8px; left: 50%; width: 140px; height: 5px; margin-left: -70px; border-radius: 3px; background: rgba(255, 255, 255, .85); }
+
+/* iPhone Duo open, on its side: an app capture of the inner display (2853 × 2007). */
+.duo { width: 2853px; height: 2007px; }
+.duo .headline { top: 150px; }
+.duo .headline h1 { font-size: 124px; }
+.duo .phone { top: 420px; width: 2060px; height: 1460px; border-radius: 96px; }
+.duo .screen { width: 2020px; height: 1420px; border-radius: 78px; }
 
 /* The Lock Screen */
 .lock { position: absolute; inset: 0; background: radial-gradient(420px 380px at 80% 0%, #4A3412, transparent 70%), radial-gradient(420px 420px at 0% 70%, #10302B, transparent 70%), #0C0B10; }
@@ -243,6 +251,30 @@ body { background: #000; font-family: Inter, -apple-system, system-ui, sans-seri
       <div><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#6FD3C2" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none; margin-top: 4px;"><path d="M5 12l5 5 9-10"/></svg><span><b>Open source.</b><br>Host every part of it yourself if you like.</span></div>
     </div>
   </div>
+</section>
+
+<!-- iPhone Duo 1 · Home -->
+<section class="shot duo" id="duo-01-home">
+  <div class="headline"><h1>What to fix, approve <em>and watch today.</em></h1></div>
+  <div class="phone"><div class="screen"><img src="screens/duo-home.png" alt=""></div></div>
+</section>
+
+<!-- iPhone Duo 2 · Library -->
+<section class="shot duo" id="duo-02-library" style="--glow: rgba(139, 140, 248, .2);">
+  <div class="headline"><h1>Your whole library, <em>opened up.</em></h1></div>
+  <div class="phone"><div class="screen"><img src="screens/duo-library.png" alt=""></div></div>
+</section>
+
+<!-- iPhone Duo 3 · Upcoming -->
+<section class="shot duo" id="duo-03-upcoming" style="--glow: rgba(111, 211, 194, .16);">
+  <div class="headline"><h1>Know what’s coming, <em>and what’s going.</em></h1></div>
+  <div class="phone"><div class="screen"><img src="screens/duo-upcoming.png" alt=""></div></div>
+</section>
+
+<!-- iPhone Duo 4 · Search and add -->
+<section class="shot duo" id="duo-04-search" style="--glow: rgba(111, 211, 194, .16);">
+  <div class="headline"><h1>Search it. <em>Add it.</em></h1></div>
+  <div class="phone"><div class="screen"><img src="screens/duo-search.png" alt=""></div></div>
 </section>
 
 <script>
