@@ -438,9 +438,11 @@ export const cleanedSpaceBack = (
   const held = sizesStillHeld(new Set(alone.keys()), seen)
   for (const [size, set] of cleanedSets(cleaned, seen)) {
     if (held.has(size)) continue
-    const planned = set.filter((hash) => (seen.get(hash)?.frees ?? 0) > 0)
-    for (const hash of planned) back.set(hash, seen.get(hash)!.frees!)
-    if (planned.length === 0 && set.every((hash) => alone.get(hash) === true)) back.set(set[0]!, size)
+    // One row for the set, however many of its torrents Upcoming once said go last (the last copy
+    // may move between two working outs, and what it was sure of is kept).
+    const planned = set.find((hash) => (seen.get(hash)?.frees ?? 0) > 0)
+    if (planned !== undefined) back.set(planned, seen.get(planned)!.frees!)
+    else if (set.every((hash) => alone.get(hash) === true)) back.set(set[0]!, size)
   }
   return back
 }

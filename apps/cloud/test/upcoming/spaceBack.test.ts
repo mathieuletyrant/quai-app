@@ -305,6 +305,14 @@ describe("space back of seed cleanups carried out", () => {
     expect([...back]).toEqual([["bbb", 2e9]])
   })
 
+  it("cross-seeds Upcoming each said go last, at two working outs: their space still comes back once", () => {
+    const back = cleanedSpaceBack(
+      [{ hash: "aaa", alone: true }, { hash: "bbb", alone: true }],
+      seen({ aaa: seed({ frees: 2e9 }), bbb: seed({ frees: 2e9 }) })
+    )
+    expect([...back]).toEqual([["aaa", 2e9]])
+  })
+
   it("nothing for a torrent never listed (its size isn't known), one listed twice counts once, none cleaned: none", () => {
     expect(cleanedSpaceBack([{ hash: "zzz", alone: true }], seen({ aaa: seed({ present: false }) })).size).toBe(0)
     expect(cleanedSpaceBack([{ hash: "aaa", alone: true }], seen({ aaa: seed({ size: 0 }) })).size).toBe(0)
