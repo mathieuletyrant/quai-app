@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// The Settings tab: this iPhone's Live Activities (its flows), its notifications (Alerts, To fix,
-/// Upcoming; Alerts also holds the home's), what else is set on this iPhone (appearance, requester),
+/// Upcoming; Alerts also holds the home's), what else is set on this iPhone (appearance, theme, requester),
 /// the posters, the connection, disconnecting.
 struct SettingsView: View {
     @Environment(Connection.self) private var connection
@@ -143,6 +143,13 @@ struct SettingsView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("appearance")
+                        NavigationLink {
+                            ThemeView()
+                        } label: {
+                            ListRow(title: "Theme", systemImage: "paintpalette.fill", value: CurrentTheme.shared.choice.theme.label, chevron: true)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("theme")
                         // Who requests in Seerr: nothing to choose without Seerr.
                         if connection.reaches(.seerr) {
                             NavigationLink {

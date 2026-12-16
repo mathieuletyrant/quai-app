@@ -25,7 +25,7 @@ struct PaletteTests {
     }
 
     @Test func aColorFollowsTheAppearance() {
-        let accent = UIColor(Palette.accent)
+        let accent = UIColor(Palette.ok)
         let light = accent.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
         let dark = accent.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))
         #expect(light == UIColor(hex: "#0E8070"))

@@ -4,27 +4,32 @@ import UIKit
 /// Colors shared by the app and the Live Activity. Each follows the iPhone's appearance: the dark
 /// value is Quai's original look; the light one is the same hue, darker where it's text or a symbol
 /// on a light surface, so it still reads (4.5:1 on white).
+///
+/// The surfaces and the accent are the theme's (`Theme`), read from `CurrentTheme` each time: never
+/// keep one in a `static let`. Every other color says something, and is the same in every theme.
 enum Palette {
-    static let accent = Color(light: "#0E8070", dark: "#6FD3C2")
+    private static var theme: ThemeColors { CurrentTheme.shared.colors }
+
+    /// What can be pressed, what is selected, today. Not "all good": that is `ok`.
+    static var accent: Color { theme.accent }
     /// Text and symbols drawn on the accent.
-    static let onAccent = Color(light: "#FFFFFF", dark: "#04201B")
+    static var onAccent: Color { theme.onAccent }
     /// A Live Activity that reached its end: Quai's own green, like every "all good" in the app.
-    static let ready = accent
+    static let ready = ok
     static let stalled = Color(light: "#8A8A8E", dark: "#8C8C8C")
     /// A Live Activity's empty bar, on its own background.
     static let track = Color(light: UIColor.black.withAlphaComponent(0.1), dark: UIColor.white.withAlphaComponent(0.14))
 
     // Surfaces
-    static let background = Color(light: "#F2F2F7", dark: backgroundDark)
-    private static let backgroundDark = "#0B0B0F"
+    static var background: Color { theme.background }
     /// Tiles and grouped lists.
-    static let tile = Color(light: "#FFFFFF", dark: "#1A1A20")
+    static var tile: Color { theme.tile }
     /// Controls inside a tile (buttons, the selected segment, empty posters).
-    static let raised = Color(light: "#EBEBF0", dark: "#24242B")
-    static let poster = Color(light: "#E3E3E8", dark: "#1F1F26")
+    static var raised: Color { theme.raised }
+    static var poster: Color { theme.poster }
     static let separator = Color(light: UIColor.black.withAlphaComponent(0.08), dark: UIColor.white.withAlphaComponent(0.06))
     /// A text field's well.
-    static let field = Color(light: "#EBEBF0", dark: "#16161C")
+    static var field: Color { theme.field }
     /// A thin line around a chip or a badge.
     static let outline = Color(light: UIColor.black.withAlphaComponent(0.1), dark: UIColor.white.withAlphaComponent(0.12))
     /// The light band that sweeps over a loading block.
@@ -40,7 +45,7 @@ enum Palette {
     static let symbolSquare = Color(light: "#1C1C1E", dark: "#000000")
     /// Text or a symbol over a color that is bright on a dark screen (Radarr's, Sonarr's): dark
     /// there, white on a light screen, where that color deepens.
-    static let inkOnBright = Color(light: "#FFFFFF", dark: backgroundDark)
+    static let inkOnBright = Color(light: "#FFFFFF", dark: "#0B0B0F")
     /// Text or a symbol over a color that is deep in both appearances (most services').
     static let inkOnDeep = Color.white
     /// What a floating element casts, with its own `opacity`.
@@ -65,7 +70,7 @@ enum Palette {
     static let chipText = Color(light: "#3A3A3C", dark: "#D1D1D6")
 
     /// Progress bars' track inside a tile.
-    static let barTrack = Color(light: "#E5E5EA", dark: "#34343C")
+    static var barTrack: Color { theme.barTrack }
 
     // What a tile is about
     static let downloads = Color(light: "#A86400", dark: "#FFC230")
@@ -81,8 +86,8 @@ enum Palette {
     /// The trackers' ratios.
     static let trackers = Color(light: "#4A7F00", dark: "#A3E635")
     /// All good (services that answer, connected, space freed, in the library): Quai's own
-    /// green, one green for the whole app rather than a second, system one beside it.
-    static let ok = accent
+    /// green, whatever the theme, rather than a second, system one beside it.
+    static let ok = Color(light: "#0E8070", dark: "#6FD3C2")
 
     /// The "wanted" badge on a poster.
     static let wantedFill = Color(light: "#FFEDD9", dark: "#3A2A1E")
@@ -90,7 +95,7 @@ enum Palette {
     /// The "downloading" badge on a poster.
     static let downloadingFill = Color(light: "#FFF1D1", dark: "#3A3220")
     /// The circle behind the home's initial (Settings).
-    static let avatarFill = Color(light: "#D5F2EC", dark: "#1E3A35")
+    static var avatarFill: Color { theme.avatarFill }
 
     /// An activity's tint: its flow's color while active, grey when stalled, green when done.
     /// `tone` is the raw value both the ActivityKit state and the API client carry.
@@ -124,6 +129,56 @@ enum Palette {
     ]
 }
 
+/// A theme's colors, ready to draw: the three it is made of, and the shades between its surfaces,
+/// worked out from them so that a grey never sits on a tinted tile.
+struct ThemeColors: Equatable {
+    let background: Color
+    let tile: Color
+    let raised: Color
+    let poster: Color
+    let field: Color
+    let barTrack: Color
+    let accent: Color
+    let onAccent: Color
+    let avatarFill: Color
+
+    init(_ choice: ThemeChoice) {
+        let light = choice.light, dark = choice.dark
+        background = Color(light: light.background, dark: dark.background)
+        tile = Color(light: light.tile, dark: dark.tile)
+        accent = Color(light: light.accent, dark: dark.accent)
+        if choice.theme == .quai {
+            // Quai's own, chosen by hand: its look before there were themes.
+            raised = Color(light: "#EBEBF0", dark: "#24242B")
+            poster = Color(light: "#E3E3E8", dark: "#1F1F26")
+            field = Color(light: "#EBEBF0", dark: "#16161C")
+            barTrack = Color(light: "#E5E5EA", dark: "#34343C")
+        } else {
+            raised = Color(light: light.background.mixed(with: .black, 0.03), dark: dark.tile.mixed(with: .white, 0.05))
+            poster = Color(light: light.background.mixed(with: .black, 0.06), dark: dark.tile.mixed(with: .white, 0.025))
+            field = Color(light: light.background.mixed(with: .black, 0.03), dark: dark.background.mixed(with: RGB(hex: dark.tile) ?? .black, 0.7))
+            barTrack = Color(light: light.background.mixed(with: .black, 0.055), dark: dark.tile.mixed(with: .white, 0.12))
+        }
+        if choice == ThemeChoice() {
+            onAccent = Color(light: "#FFFFFF", dark: "#04201B")
+            avatarFill = Color(light: "#D5F2EC", dark: "#1E3A35")
+        } else {
+            onAccent = Color(light: "#FFFFFF", dark: dark.background)
+            avatarFill = Color(light: light.accent.mixed(with: .white, 0.84), dark: dark.tile.mixed(with: RGB(hex: dark.accent) ?? .white, 0.17))
+        }
+    }
+}
+
+private extension String {
+    /// This "#RRGGBB" moved toward another color, 0 to 1 of the way.
+    func mixed(with other: RGB, _ part: Double) -> String { RGB(hex: self)?.mixed(with: other, part).hex ?? self }
+}
+
+extension ThemeChoice {
+    /// The custom color as it was picked, for the picker: not lightened nor darkened.
+    var picked: Color? { customColor.map { Color(hex: $0) } }
+}
+
 /// A color's three channels, 0 to 255.
 struct RGB: Equatable {
     let red: Int
@@ -141,6 +196,42 @@ struct RGB: Equatable {
 
     /// Quai's teal, for a color that isn't one.
     static let teal = RGB(red: 0x6F, green: 0xD3, blue: 0xC2)
+
+    static let black = RGB(red: 0, green: 0, blue: 0)
+    static let white = RGB(red: 255, green: 255, blue: 255)
+
+    var hex: String { String(format: "#%02X%02X%02X", red, green, blue) }
+
+    /// This color moved toward another, 0 to 1 of the way.
+    func mixed(with other: RGB, _ part: Double) -> RGB {
+        func channel(_ from: Int, _ to: Int) -> Int { Int((Double(from) + Double(to - from) * part).rounded()) }
+        return RGB(red: channel(red, other.red), green: channel(green, other.green), blue: channel(blue, other.blue))
+    }
+
+    /// WCAG's contrast between two colors, 1 to 21.
+    func contrast(with other: RGB) -> Double {
+        let (one, two) = (luminance, other.luminance)
+        return (max(one, two) + 0.05) / (min(one, two) + 0.05)
+    }
+
+    private var luminance: Double {
+        func linear(_ channel: Int) -> Double {
+            let value = Double(channel) / 255
+            return value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+    }
+
+    /// This color, moved toward black or white only as far as text in it reads (4.5:1) on each of
+    /// these.
+    func readable(on behind: [RGB], toward end: RGB) -> RGB {
+        let steps = 50
+        for step in 0..<steps {
+            let shade = mixed(with: end, Double(step) / Double(steps))
+            if behind.allSatisfy({ shade.contrast(with: $0) >= 4.5 }) { return shade }
+        }
+        return end
+    }
 
     private init(red: Int, green: Int, blue: Int) {
         self.red = red
@@ -170,7 +261,7 @@ extension Color {
         self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
     }
 
-    static let quaiAccent = Palette.accent
+    static var quaiAccent: Color { Palette.accent }
 }
 
 extension UIColor {

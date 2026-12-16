@@ -251,7 +251,18 @@ _Avoid_: Jellyfin device, device (an iPhone's word in code), client
 Settings → Display & Brightness), *Light* or *Dark*. Chosen in Settings → On this iPhone, kept on
 the iPhone alone: its home never sees it, so it isn't one of its iPhone preferences. The icon and the
 Live Activity follow the iPhone whatever the app is set to.
-_Avoid_: theme, mode, design
+_Avoid_: theme (its colors, below), mode, design
+
+**Theme** (`Theme`, `ThemeChoice`). The app's colors on an iPhone: its background, its tiles and its
+*accent* (what can be pressed, what is selected, today) together, each with a light and a dark value, so
+it goes with any Appearance: *Quai* (its own look), *Midnight*, *Cinema*, *Forest*, *Plum* or *Paper*. What
+a color says (to fix, an alert, all good, a service's logo, a flow) is the same in every theme. Chosen in
+Settings → On this iPhone, kept on the iPhone alone, as Appearance is; the icon and the Live Activity stay Quai's.
+_Avoid_: skin, palette, color scheme
+
+**Custom color** (`customColor`). The accent an iPhone picked in place of its theme's, kept when the theme
+changes; shown lighter on a dark screen, or darker on a light one, only as far as it takes to read.
+_Avoid_: tint, accent color
 
 **Requester** (`seerrUserId`). The Seerr user an iPhone requests titles as, through Seerr; one that
 chose none (*Nobody*) *adds* them straight to Radarr and Sonarr instead.
