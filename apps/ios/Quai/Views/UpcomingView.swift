@@ -8,8 +8,11 @@ extension Components.Schemas.UpcomingItem {
     /// It arrives (a release) rather than goes (a deletion, a removal, a seed cleanup).
     var isComing: Bool { kind == .releaseDay }
 
-    /// The service's color over the title: what comes in the releases' blue, what goes in the To fix orange.
+    /// A row without a poster: what comes in the releases' blue, what goes in the To fix orange.
     var tint: Color { isComing ? Palette.releases : Palette.toFix }
+
+    /// The colour of the service that does it: its row's dot, and its dot on a week.
+    var serviceColor: Color { ServiceLook.color(service.rawValue) }
 
     /// "Severance · S02E05", "Dune", "14 torrents"
     var headline: String { episode.map { "\(title) · \($0)" } ?? title }

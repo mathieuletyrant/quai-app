@@ -37,8 +37,8 @@ struct UpcomingTile: View {
         .accessibilityHint("Opens what's coming and going")
     }
 
-    /// This week day by day: a block per thing, what comes in the releases' blue over what goes in
-    /// the To fix orange, each day's letter under its bar, today's in the accent.
+    /// This week day by day: a block per thing in its service's colour (filled for what comes, an
+    /// outline for what goes), each day's letter under its bar, today's in the accent.
     private var smallCalendar: some View {
         let schedule = schedule
         let counts = schedule.thisWeek(upcoming.items)
@@ -50,7 +50,7 @@ struct UpcomingTile: View {
                     ForEach(week.days) { day in
                         VStack(spacing: 2) {
                             ForEach(day.items.prefix(4)) { item in
-                                RoundedRectangle(cornerRadius: 3, style: .continuous).fill(item.tint).frame(height: 9)
+                                UpcomingItemShape(item: item, shape: RoundedRectangle(cornerRadius: 3, style: .continuous)).frame(height: 9)
                             }
                             Capsule().fill(Palette.barTrack).frame(height: 3)
                             Text(day.weekday.prefix(1))
