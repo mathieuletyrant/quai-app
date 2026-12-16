@@ -6,10 +6,10 @@
 // Test, and the demo's own downloads. A home's code pairs any number of iPhones: the Worker trades it for a fresh
 // one-time code, which only it can ask for.
 import { Container } from "@cloudflare/containers"
-import { homeAt, isCodeOf, isPublic, type MadeUpHome, withFreshCode } from "./demoPairing.ts"
+import { homeAt, isCodeOf, isPublic, type MadeUpHome, type ReviewSettings, withFreshCode } from "./demoPairing.ts"
 import { containerEnvironment, type DemoSettings } from "./environment.ts"
 
-interface Env extends DemoSettings {
+interface Env extends DemoSettings, ReviewSettings {
   readonly QUAI_DEMO: DurableObjectNamespace<QuaiDemo>
 }
 
@@ -57,7 +57,7 @@ const pair = async (request: Request, env: Env, home: MadeUpHome, url: URL): Pro
 export default {
   fetch: (request, env) => {
     const url = new URL(request.url)
-    const home = homeAt(url.hostname)
+    const home = homeAt(url.hostname, env)
     if (home === undefined || !isPublic(url.pathname)) return new Response("Not found", { status: 404 })
     if (request.method === "POST" && url.pathname === "/api/devices") return pair(request, env, home, url)
     return containerOf(env, home).fetch(request)

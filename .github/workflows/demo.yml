@@ -49,9 +49,14 @@ jobs:
           QUAI_APNS_KEY: ${{ secrets.QUAI_APNS_KEY }}
           QUAI_APNS_KEY_ID: ${{ secrets.QUAI_APNS_KEY_ID }}
           QUAI_APNS_TEAM_ID: ${{ secrets.QUAI_APNS_TEAM_ID }}
+          # The Review home's code, told to Apple alone: in App Store Connect's review notes.
+          QUAI_REVIEW_CODE: ${{ secrets.QUAI_REVIEW_CODE }}
         run: |
+          if [ -z "$QUAI_REVIEW_CODE" ]; then
+            echo "::warning::The QUAI_REVIEW_CODE secret isn't set: App Review can't pair with the Review home."
+          fi
           secrets="$RUNNER_TEMP/quai-demo-secrets.json"
-          jq -n '{QUAI_APNS_KEY: env.QUAI_APNS_KEY, QUAI_APNS_KEY_ID: env.QUAI_APNS_KEY_ID, QUAI_APNS_TEAM_ID: env.QUAI_APNS_TEAM_ID}
+          jq -n '{QUAI_APNS_KEY: env.QUAI_APNS_KEY, QUAI_APNS_KEY_ID: env.QUAI_APNS_KEY_ID, QUAI_APNS_TEAM_ID: env.QUAI_APNS_TEAM_ID, QUAI_REVIEW_CODE: env.QUAI_REVIEW_CODE}
             | with_entries(select(.value != null and .value != ""))' > "$secrets"
           pnpm exec wrangler deploy --secrets-file "$secrets"
           rm "$secrets"

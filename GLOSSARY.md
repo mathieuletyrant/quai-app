@@ -186,9 +186,9 @@ Home (the site says how). Everyone on it shares it: what one sets for *this home
 its Trackers tile names no real site. Paired with the code `QUAIDEMO`, by any number of iPhones at once; it pushes with the
 hosted Cloud's APNs key, so a flow's Test shows a Live Activity.
 
-**Review home**. App Review's own demo home, on review.quai.stream with the code `QUAIREVIEW`: the same
+**Review home**. App Review's own demo home, on review.quai.stream: the same
 made-up home in a container apart, so no visitor changes what a reviewer sees nor takes its Live
-Activities' channels. Named in App Store Connect's review notes, nowhere else people read.
+Activities' channels. Its code is a secret (`QUAI_REVIEW_CODE`), told to Apple alone in App Store Connect's review notes.
 
 ## iPhones
 
