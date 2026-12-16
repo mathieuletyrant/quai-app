@@ -246,7 +246,7 @@ struct FixesView: View {
     private func run(_ fix: Fix, _ work: @escaping @MainActor () async throws -> Void) {
         working = fix.id
         Task {
-            do { try await work() } catch { failure = error.message(replacing: failure) }
+            do { try await Felt.result(await work()) } catch { failure = error.message(replacing: failure) }
             working = nil
         }
     }
@@ -487,7 +487,7 @@ private struct ReleasesSheet: View {
         grabbing = release.guid
         Task {
             do {
-                try await connection.grab(release, for: fix)
+                try await Felt.result(await connection.grab(release, for: fix))
                 dismiss()
             } catch {
                 failure = error.message(replacing: failure)
@@ -614,7 +614,7 @@ private struct MonitorSheet: View {
         monitoring = true
         Task {
             do {
-                try await connection.monitor(fix, seasons: chosen.sorted())
+                try await Felt.result(await connection.monitor(fix, seasons: chosen.sorted()))
                 dismiss()
             } catch {
                 failure = error.message(replacing: failure)
@@ -722,7 +722,7 @@ private struct ImportSheet: View {
         importing = true
         Task {
             do {
-                try await connection.importDownload(fix, episodes: chosen)
+                try await Felt.result(await connection.importDownload(fix, episodes: chosen))
                 dismiss()
             } catch {
                 failure = error.message(replacing: failure)
