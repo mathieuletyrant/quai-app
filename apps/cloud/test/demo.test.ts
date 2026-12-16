@@ -51,6 +51,12 @@ describe("the demo home", () => {
     ).toEqual([])
   })
 
+  it("says what each title is about, in its own words", () => {
+    expect(files(demoFixtures).filter((path) => readFileSync(path, "utf8").includes("Demo content for Quai"))).toEqual(
+      []
+    )
+  })
+
   it("names only posters the site serves", () => {
     const names = files(demoFixtures).flatMap((path) =>
       [...readFileSync(path, "utf8").matchAll(/https:\/\/quai\.stream\/posters\/([^"]+)/g)].map((match) =>
@@ -216,6 +222,39 @@ describe("the demo home", () => {
         ["Harbor Lights", "Creator"],
         ["Big Buck Bunny", "Director"]
       ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("has a poster for every title Seerr gives: found, asked for, For you, and a person's", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(recordedDay)
+      const home = yield* makeFakeHome(previewHomeOptions(0))
+      yield* home.connect
+      const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+        payload: { serverUrls: [] }
+      })
+      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { name: "App Review", apnsEnvironment: "production", code: qr.code }
+      })
+      const { requests } = yield* HttpApiTest.groups(QuaiApi, ["requests"]).pipe(
+        Effect.provide(
+          HttpApiMiddleware.layerClient(
+            DeviceAuth,
+            ({ request, next }) => next(HttpClientRequest.bearerToken(request, token))
+          )
+        )
+      )
+      const found = (yield* requests.search({ query: { query: "sintel" } })).items
+      const asked = (yield* requests.list({ query: {} })).items
+      const ideas = (yield* requests.suggestions({ query: {} })).items.map((idea) => idea.title)
+      const made = (yield* requests.person({ params: { id: "7001" } })).filmography.map((entry) => entry.title)
+      for (const titles of [found, asked, ideas, made]) {
+        expect(titles.length).toBeGreaterThan(0)
+        expect(
+          titles.filter((title) => title.posterUrl?.startsWith("https://quai.stream/posters/") !== true).map((title) =>
+            title.title
+          )
+        ).toEqual([])
+      }
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("has ideas For you from the titles watched and added last, made-up ones only", () =>

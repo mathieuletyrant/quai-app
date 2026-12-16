@@ -9,7 +9,7 @@
       "airDate": "2024-11-17",
       "episodeCount": 6,
       "name": "Season 1",
-      "overview": "Demo content for Quai: an open movie by the Blender Foundation, or a made-up series.",
+      "overview": "Where it begins.",
       "seasonNumber": 1
     },
     {
@@ -17,12 +17,13 @@
       "airDate": null,
       "episodeCount": 6,
       "name": "Season 2",
-      "overview": "Demo content for Quai: an open movie by the Blender Foundation, or a made-up series.",
+      "overview": "The sea gives some of it back.",
       "seasonNumber": 2
     }
   ],
   "externalIds": {
     "tvdbId": 409413
   },
-  "mediaInfo": null
+  "mediaInfo": null,
+  "posterPath": "https://quai.stream/posters/the-quiet-station.jpg"
 }

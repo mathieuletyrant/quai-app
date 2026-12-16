@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
 import {
+  posterUrl,
   searchPath,
   searchResults,
   seasonChoices,
@@ -31,6 +32,23 @@ const seerrAnswers = (
     "seerr GET /api/v1/user": "seerr/users.json",
     "seerr POST /api/v1/request": () => created()
   })
+
+describe("a Seerr title's poster", () => {
+  it("is TMDB's from its path, or a whole https address as it is", () => {
+    expect(posterUrl("/d5NXSklXo0qyIYkgV94XAgMIckC.jpg")).toBe(
+      "https://image.tmdb.org/t/p/w342/d5NXSklXo0qyIYkgV94XAgMIckC.jpg"
+    )
+    expect(posterUrl("https://quai.stream/posters/sintel.jpg")).toBe("https://quai.stream/posters/sintel.jpg")
+  })
+
+  it("is none when missing, or anything else than those", () => {
+    for (
+      const path of [undefined, null, "", "http://quai.stream/a.jpg", "https://", "/../a b.jpg", "javascript:alert(1)"]
+    ) {
+      expect(posterUrl(path)).toBeUndefined()
+    }
+  })
+})
 
 describe("Seerr's search, read", () => {
   it("keeps the movies and series, in Seerr's order, with where each stands", () => {

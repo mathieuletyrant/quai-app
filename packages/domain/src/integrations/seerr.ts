@@ -55,10 +55,17 @@ export const requestPath = (id: number) => `/api/v1/request/${id}`
 export const decisionPath = (id: number, decision: "approve" | "decline") => `/api/v1/request/${id}/${decision}`
 export const detailsPath = (kind: "movie" | "tv", tmdbId: number) => `/api/v1/${kind}/${tmdbId}`
 
-/** TMDB's public poster URL, at the width the app shows. */
+/**
+ * The poster's public URL: TMDB's, at the width the app shows, from the path Seerr gives. A whole
+ * https address is kept as it is, as Radarr's and Sonarr's are: the demo home's posters aren't TMDB's.
+ */
 export const posterUrl = (posterPath: string | null | undefined) =>
-  posterPath !== undefined && posterPath !== null && /^\/[\w.-]+$/.test(posterPath)
+  posterPath === undefined || posterPath === null
+    ? undefined
+    : /^\/[\w.-]+$/.test(posterPath)
     ? `https://image.tmdb.org/t/p/w342${posterPath}`
+    : /^https:\/\/[^\s/]+\/\S+$/.test(posterPath)
+    ? posterPath
     : undefined
 
 /** TMDB's average vote, rounded to a tenth; none while nobody voted (TMDB says 0). */

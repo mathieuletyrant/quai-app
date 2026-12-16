@@ -13,7 +13,7 @@
       ],
       "originalLanguage": "en",
       "originalTitle": "Sintel",
-      "overview": "Demo content for Quai: an open movie by the Blender Foundation, or a made-up series.",
+      "overview": "A young woman crosses deserts and mountains in search of the dragon she raised.",
       "popularity": 180.3,
       "releaseDate": "2021-09-15",
       "title": "Sintel",
@@ -25,7 +25,8 @@
         "tmdbId": 438631,
         "status": 5,
         "status4k": 1
-      }
+      },
+      "posterPath": "https://quai.stream/posters/sintel.jpg"
     },
     {
       "id": 693134,
@@ -37,7 +38,7 @@
       ],
       "originalLanguage": "en",
       "originalTitle": "Big Buck Bunny",
-      "overview": "Demo content for Quai: an open movie by the Blender Foundation, or a made-up series.",
+      "overview": "A gentle giant of a rabbit has had enough of three small bullies. His plan takes a bow, a swing and a lot of patience.",
       "popularity": 150.1,
       "releaseDate": "2024-02-27",
       "title": "Big Buck Bunny",
@@ -49,7 +50,8 @@
         "tmdbId": 693134,
         "status": 3,
         "status4k": 1
-      }
+      },
+      "posterPath": "https://quai.stream/posters/big-buck-bunny.jpg"
     },
     {
       "id": 90228,
@@ -64,12 +66,13 @@
       ],
       "originalLanguage": "en",
       "originalName": "The Quiet Station",
-      "overview": "Demo content for Quai: an open movie by the Blender Foundation, or a made-up series.",
+      "overview": "A night shift at a lighthouse radio station picks up voices from the sea.",
       "popularity": 90.4,
       "firstAirDate": "2024-11-17",
       "name": "The Quiet Station",
       "voteAverage": 7.0,
-      "voteCount": 800
+      "voteCount": 800,
+      "posterPath": "https://quai.stream/posters/the-quiet-station.jpg"
     },
     {
       "id": 841,
@@ -80,15 +83,16 @@
         878
       ],
       "originalLanguage": "en",
-      "originalTitle": "Sintel",
-      "overview": "Demo content for Quai: an open movie by the Blender Foundation, or a made-up series.",
+      "originalTitle": "Coffee Run",
+      "overview": "Fueled by caffeine, a young woman runs through the bittersweet memories of a past relationship.",
       "popularity": 30.2,
-      "releaseDate": "1984-12-14",
-      "title": "Sintel",
+      "releaseDate": "2020-05-29",
+      "title": "Coffee Run",
       "video": false,
       "voteAverage": 6.2,
       "voteCount": 3000,
-      "mediaInfo": null
+      "mediaInfo": null,
+      "posterPath": "https://quai.stream/posters/coffee-run.jpg"
     },
     {
       "id": 1225914,
@@ -99,11 +103,12 @@
       ],
       "originalLanguage": "en",
       "originalTitle": "Spring",
-      "overview": "Demo content for Quai: an open movie by the Blender Foundation, or a made-up series.",
+      "overview": "A shepherd girl and her dog face ancient spirits to bring winter to its end.",
       "popularity": 20.0,
       "releaseDate": "",
       "title": "Spring",
-      "video": false
+      "video": false,
+      "posterPath": "https://quai.stream/posters/spring.jpg"
     },
     {
       "id": 59341,

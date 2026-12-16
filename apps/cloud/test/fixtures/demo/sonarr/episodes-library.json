@@ -376,5 +376,19 @@
     "hasFile": true,
     "monitored": true,
     "id": 7108
-  }
+  },
+  {"seriesId": 11, "tvdbId": 11401, "episodeFileId": 11401, "seasonNumber": 4, "episodeNumber": 1, "title": "Letter 1", "airDate": "2025-03-04", "airDateUtc": "2025-03-04T20:00:00Z", "runtime": 50, "hasFile": true, "monitored": true, "id": 11401},
+  {"seriesId": 11, "tvdbId": 11402, "episodeFileId": 11402, "seasonNumber": 4, "episodeNumber": 2, "title": "Letter 2", "airDate": "2025-03-08", "airDateUtc": "2025-03-08T20:00:00Z", "runtime": 50, "hasFile": true, "monitored": true, "id": 11402},
+  {"seriesId": 11, "tvdbId": 11403, "episodeFileId": 11403, "seasonNumber": 4, "episodeNumber": 3, "title": "Letter 3", "airDate": "2025-03-12", "airDateUtc": "2025-03-12T20:00:00Z", "runtime": 50, "hasFile": true, "monitored": true, "id": 11403},
+  {"seriesId": 11, "tvdbId": 11404, "episodeFileId": 11404, "seasonNumber": 4, "episodeNumber": 4, "title": "Letter 4", "airDate": "2025-03-16", "airDateUtc": "2025-03-16T20:00:00Z", "runtime": 50, "hasFile": true, "monitored": true, "id": 11404},
+  {"seriesId": 11, "tvdbId": 11405, "episodeFileId": 11405, "seasonNumber": 4, "episodeNumber": 5, "title": "Letter 5", "airDate": "2025-03-20", "airDateUtc": "2025-03-20T20:00:00Z", "runtime": 50, "hasFile": true, "monitored": true, "id": 11405},
+  {"seriesId": 11, "tvdbId": 11406, "episodeFileId": 11406, "seasonNumber": 4, "episodeNumber": 6, "title": "Letter 6", "airDate": "2025-03-24", "airDateUtc": "2025-03-24T20:00:00Z", "runtime": 50, "hasFile": true, "monitored": true, "id": 11406},
+  {"seriesId": 11, "tvdbId": 11501, "episodeFileId": 11501, "seasonNumber": 5, "episodeNumber": 1, "title": "Letter 1", "airDate": "2026-11-05", "airDateUtc": "2026-11-05T20:00:00Z", "runtime": 50, "hasFile": true, "monitored": true, "id": 11501},
+  {"seriesId": 11, "tvdbId": 11502, "episodeFileId": 11502, "seasonNumber": 5, "episodeNumber": 2, "title": "Letter 2", "airDate": "2026-11-06", "airDateUtc": "2026-11-06T20:00:00Z", "runtime": 50, "hasFile": true, "monitored": true, "id": 11502},
+  {"seriesId": 13, "tvdbId": 13101, "episodeFileId": 13101, "seasonNumber": 1, "episodeNumber": 1, "title": "Night 1", "airDate": "2025-03-04", "airDateUtc": "2025-03-04T20:00:00Z", "runtime": 50, "hasFile": true, "monitored": true, "id": 13101},
+  {"seriesId": 13, "tvdbId": 13102, "episodeFileId": 13102, "seasonNumber": 1, "episodeNumber": 2, "title": "Night 2", "airDate": "2025-03-08", "airDateUtc": "2025-03-08T20:00:00Z", "runtime": 50, "hasFile": true, "monitored": true, "id": 13102},
+  {"seriesId": 13, "tvdbId": 13103, "episodeFileId": 13103, "seasonNumber": 1, "episodeNumber": 3, "title": "Night 3", "airDate": "2025-03-12", "airDateUtc": "2025-03-12T20:00:00Z", "runtime": 50, "hasFile": true, "monitored": true, "id": 13103},
+  {"seriesId": 13, "tvdbId": 13104, "episodeFileId": 13104, "seasonNumber": 1, "episodeNumber": 4, "title": "Night 4", "airDate": "2025-03-16", "airDateUtc": "2025-03-16T20:00:00Z", "runtime": 50, "hasFile": true, "monitored": true, "id": 13104},
+  {"seriesId": 13, "tvdbId": 13105, "episodeFileId": 13105, "seasonNumber": 1, "episodeNumber": 5, "title": "Night 5", "airDate": "2025-03-20", "airDateUtc": "2025-03-20T20:00:00Z", "runtime": 50, "hasFile": true, "monitored": true, "id": 13105},
+  {"seriesId": 13, "tvdbId": 13106, "episodeFileId": 13106, "seasonNumber": 1, "episodeNumber": 6, "title": "Night 6", "airDate": "2025-03-24", "airDateUtc": "2025-03-24T20:00:00Z", "runtime": 50, "hasFile": true, "monitored": true, "id": 13106}
 ]

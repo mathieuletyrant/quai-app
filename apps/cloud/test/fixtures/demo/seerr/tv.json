@@ -35,7 +35,7 @@
   "numberOfSeasons": 2,
   "originalLanguage": "en",
   "originalName": "Harbor Lights",
-  "overview": "Demo content for Quai: an open movie by the Blender Foundation, or a made-up series.",
+  "overview": "A lighthouse keeper's daughter comes home to a harbor whose boats have begun to vanish, one clear night at a time.",
   "popularity": 201.2,
   "seasons": [
     {
@@ -43,7 +43,7 @@
       "airDate": "2022-02-17",
       "episodeCount": 2,
       "name": "Specials",
-      "overview": "Demo content for Quai: an open movie by the Blender Foundation, or a made-up series.",
+      "overview": "From the keeper's logbook.",
       "seasonNumber": 0
     },
     {
@@ -51,7 +51,7 @@
       "airDate": "2022-02-17",
       "episodeCount": 9,
       "name": "Season 1",
-      "overview": "Demo content for Quai: an open movie by the Blender Foundation, or a made-up series.",
+      "overview": "Where it begins.",
       "seasonNumber": 1
     },
     {
@@ -59,7 +59,7 @@
       "airDate": "2025-01-16",
       "episodeCount": 10,
       "name": "Season 2",
-      "overview": "Demo content for Quai: an open movie by the Blender Foundation, or a made-up series.",
+      "overview": "The sea gives some of it back.",
       "seasonNumber": 2
     },
     {
@@ -67,7 +67,7 @@
       "airDate": null,
       "episodeCount": 1,
       "name": "Season 3",
-      "overview": "Demo content for Quai: an open movie by the Blender Foundation, or a made-up series.",
+      "overview": "The last winter at the harbor.",
       "seasonNumber": 3
     }
   ],
@@ -220,5 +220,6 @@
       "logoPath": null,
       "originCountry": "FR"
     }
-  ]
+  ],
+  "posterPath": "https://quai.stream/posters/harbor-lights.jpg"
 }
