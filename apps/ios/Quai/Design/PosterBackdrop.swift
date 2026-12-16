@@ -26,7 +26,8 @@ private struct PosterBackdrop: View {
                     .blur(radius: 50, opaque: true)
                     .clipped()
                     .opacity(strength)
-                    .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
+                    // A mask reads the opacity alone: any opaque color fades the same.
+                    .mask(LinearGradient(colors: [Palette.background, .clear], startPoint: .top, endPoint: .bottom))
                 }
             }
             .ignoresSafeArea()
