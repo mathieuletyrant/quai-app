@@ -20,6 +20,7 @@ import { Journal } from "../journal/Journal.ts"
 import { Apns } from "../push/Apns.ts"
 import { Notifier } from "../push/Notifier.ts"
 import { refusalText, sendTest } from "../push/PlainNotification.ts"
+import { makeForgetIphone } from "./forgetIphone.ts"
 
 /**
  * The journal's line for an iPhone turning quiet on or off: when a download skipped its Live
@@ -44,6 +45,7 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
     const actions = yield* ActionRunner
     const notifier = yield* Notifier
     const journal = yield* Journal
+    const forgetIphone = yield* makeForgetIphone
     const plain = { apns: yield* Apns, devices, journal }
     return handlers
       .handle("pair", ({ payload }) =>
@@ -62,6 +64,7 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
           const turned = yield* devices.update(device.id, payload)
           if (Option.isSome(turned)) yield* journal.log(quietNote(device.name, turned.value))
         }))
+      .handle("leave", () => Effect.flatMap(CurrentDevice, (device) => Effect.asVoid(forgetIphone(device.id))))
       .handle("testNotification", () =>
         Effect.gen(function*() {
           const device = yield* CurrentDevice

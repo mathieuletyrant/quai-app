@@ -16,6 +16,9 @@ struct SettingsView: View {
 
     private var host: String { connection.serverURL?.host() ?? connection.serverURL?.absoluteString ?? "—" }
 
+    /// The demo home is left, for a home of one's own.
+    private var isDemo: Bool { PairingLink.isDemo(connection.serverURL) }
+
     /// "umbrel.local:3078", "quai.example.com".
     private static func address(_ url: URL) -> String {
         guard let host = url.host() else { return url.absoluteString }
@@ -250,7 +253,7 @@ struct SettingsView: View {
                     GroupedSection {
                         Button { confirmDisconnect = true } label: {
                             HStack {
-                                Text("Disconnect this iPhone").font(QuaiFont.body).foregroundStyle(Palette.alert)
+                                Text(isDemo ? "Leave the demo home" : "Disconnect this iPhone").font(QuaiFont.body).foregroundStyle(Palette.alert)
                                 Spacer()
                             }
                             .padding(.horizontal, 14)
@@ -261,8 +264,8 @@ struct SettingsView: View {
                     }
                 }
             }
-            .confirmationDialog("Disconnect from the server?", isPresented: $confirmDisconnect, titleVisibility: .visible) {
-                Button("Disconnect", role: .destructive) { connection.disconnect() }
+            .confirmationDialog(isDemo ? "Leave the demo home?" : "Disconnect from the server?", isPresented: $confirmDisconnect, titleVisibility: .visible) {
+                Button(isDemo ? "Leave" : "Disconnect", role: .destructive) { connection.leave() }
             }
             // Which services Quai Home reaches decides the settings worth offering.
             .task { await connection.loadAlerts() }
