@@ -606,7 +606,8 @@ already can (To fix). Not the queue: what downloads now is an activity.
 **Upcoming's view** (`UpcomingShownAs`). How an iPhone shows Upcoming: as a *list* (its rows by
 period: today, this week, this month, then month by month) or as a *calendar* (one week at a time,
 Monday to Sunday: its strip, what it adds up to, what takes the whole week, then each day's rows;
-only this week and the weeks with something). Chosen on the Upcoming screen, and for the Home's
+only this week and the weeks with something). On the strip, a dot per thing in its service's colour,
+the one its row's dot has: filled for what is *coming*, an outline for what is *going*. Chosen on the Upcoming screen, and for the Home's
 Upcoming tile from its long press: each keeps its own, on the iPhone only (not part of its
 preferences), a list until chosen otherwise.
 _Avoid_: mode, layout (that is the Library's, and the Home's)

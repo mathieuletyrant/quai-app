@@ -169,9 +169,24 @@ struct UpcomingShownAsToggle: View {
     }
 }
 
+/// One thing drawn small on a week (a dot on the strip, a block on the small tile), in its service's
+/// colour, the one its row's dot has: filled when it comes, an outline when it goes.
+struct UpcomingItemShape<S: InsettableShape>: View {
+    let item: UpcomingItem
+    let shape: S
+
+    var body: some View {
+        if item.isComing {
+            shape.fill(item.serviceColor)
+        } else {
+            shape.strokeBorder(item.serviceColor, lineWidth: 1.5)
+        }
+    }
+}
+
 /// A week at a glance, Monday to Sunday: each day's number (today on the accent, the past greyed),
 /// a dot per thing that day, three at most: a day's column has no room for more, and its rows list
-/// them all (what comes in the releases' blue, what goes in the To fix orange),
+/// them all (each in its service's colour, filled for what comes, an outline for what goes),
 /// and a line under the week when something goes over the whole of it. Only drawn: the days are
 /// read where their rows are.
 struct UpcomingWeekStrip: View {
@@ -193,7 +208,7 @@ struct UpcomingWeekStrip: View {
                             .background(day.isToday ? Palette.accent : Color.clear, in: Circle())
                         HStack(spacing: 3) {
                             ForEach(day.items.prefix(3)) { item in
-                                Circle().fill(item.tint).frame(width: 6, height: 6)
+                                UpcomingItemShape(item: item, shape: Circle()).frame(width: 6, height: 6)
                             }
                         }
                         .frame(height: 6)

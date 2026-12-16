@@ -109,6 +109,18 @@ struct UpcomingCalendarTests {
         #expect(weeks[1].days[0].items.count == 1)
     }
 
+    @Test func onAWeekAThingHasItsServicesColourAndGoesAsAnOutline() throws {
+        let coming = try episode(1_795_636_800)
+        let going = try deletion(1_795_683_600)
+        // The colour of its row's dot, so a day's dots and its rows read as the same things.
+        #expect(coming.serviceColor == ServiceLook.color("sonarr"))
+        #expect(going.serviceColor == ServiceLook.color("reclaimerr"))
+        #expect(coming.serviceColor != going.serviceColor)
+        // Filled when it comes, an outline when it goes.
+        #expect(coming.isComing)
+        #expect(!going.isComing)
+    }
+
     @Test func underItsDayARowSaysItsTimeWhenItHasOne() throws {
         // Thu Nov 26, 21:00.
         #expect(try schedule.whenOnItsDay(episode(1_795_723_200)) == "21:00")
