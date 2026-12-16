@@ -80,6 +80,9 @@ struct HomeCountsRow: View {
                 } icon: {
                     Image(systemName: count.systemImage)
                         .foregroundStyle(count.color)
+                        // The text's line alone sets the height: a symbol taller than another (the wrench)
+                        // would make its button taller too.
+                        .frame(height: size)
                 }
                 .font(.system(size: size, weight: .semibold))
                 .monospacedDigit()
