@@ -79,8 +79,6 @@ struct LibraryView: View {
     /// The titles shown, worked out once for each change rather than at each drawing.
     @State private var memo = LibraryShown()
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: 3)
-
     private var inScope: [LibraryItem] { memo.inScope(connection.library?.items ?? [], scope) }
     private var shown: [LibraryItem] {
         memo.titles(.init(items: connection.library?.items ?? [], scope: scope, filter: filter, sort: sort, search: search))
@@ -219,7 +217,7 @@ struct LibraryView: View {
         } else if connection.awaits(connection.library, failure: connection.libraryError) {
             ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
         } else if layout == .list {
-            LazyVStack(spacing: Metrics.tileSpacing) {
+            LazyVGrid(columns: TitleColumns.cards, alignment: .leading, spacing: Metrics.tileSpacing) {
                 ForEach(shown) { item in
                     Button { selected = item } label: { LibraryCard(item: item) }
                         .buttonStyle(.plain)
@@ -230,7 +228,7 @@ struct LibraryView: View {
             .padding(.top, 4)
             .padding(.trailing, indexed ? 14 : 0)
         } else {
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
+            LazyVGrid(columns: TitleColumns.posters, alignment: .leading, spacing: 14) {
                 ForEach(shown) { item in
                     Button { selected = item } label: { PosterCell(item: item) }
                         .buttonStyle(.plain)

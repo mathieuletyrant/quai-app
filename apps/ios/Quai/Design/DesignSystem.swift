@@ -25,6 +25,13 @@ enum Metrics {
     static let tileSpacing: CGFloat = 12
     /// Room under the scroll content for the floating tab bar.
     static let tabBarClearance: CGFloat = 24
+
+    /// Room over a page's header, under what iOS keeps for itself at the top (`safeArea`). Where it
+    /// keeps nothing, the clock being on the side (iPhone Duo, an iPhone on its side), the header
+    /// still stays clear of the screen's edge and its round corners. A sheet has its own edge.
+    static func headerClearance(safeArea: CGFloat, inSheet: Bool) -> CGFloat {
+        inSheet ? 8 : max(8, 28 - safeArea)
+    }
 }
 
 // MARK: Screen
@@ -42,11 +49,15 @@ struct Screen<Header: View, Content: View>: View {
     @ViewBuilder var content: Content
     /// True on a pushed page, and on a sheet's root: SwiftUI tells the two apart no further.
     @Environment(\.isPresented) private var isPresented
+    @State private var topSafeArea: CGFloat = 0
+
+    private var headerClearance: CGFloat { Metrics.headerClearance(safeArea: topSafeArea, inSheet: isSheetRoot) }
 
     var body: some View {
         Group {
             if swipeableRows { rows } else { page }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topSafeArea = $0 }
         .scrollIndicators(.hidden)
         .background(Palette.background.ignoresSafeArea())
         // The content scrolls under a blurred status bar, never through the clock.
@@ -69,7 +80,7 @@ struct Screen<Header: View, Content: View>: View {
                 content
             }
             .padding(.horizontal, Metrics.gutter)
-            .padding(.top, 8)
+            .padding(.top, headerClearance)
             .padding(.bottom, Metrics.tabBarClearance)
         }
     }
@@ -88,7 +99,7 @@ struct Screen<Header: View, Content: View>: View {
         .listStyle(.plain)
         .listRowSpacing(Metrics.tileSpacing)
         .scrollContentBackground(.hidden)
-        .contentMargins(.top, 8, for: .scrollContent)
+        .contentMargins(.top, headerClearance, for: .scrollContent)
         .contentMargins(.bottom, Metrics.tabBarClearance, for: .scrollContent)
     }
 }

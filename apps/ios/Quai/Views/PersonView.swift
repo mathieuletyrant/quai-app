@@ -67,8 +67,6 @@ struct PersonView: View {
     @State private var filter = FilmographyFilter.all
     @State private var biographyOpen = false
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: 3)
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -152,7 +150,7 @@ struct PersonView: View {
                 }
                 .pickerStyle(.segmented)
             }
-            LazyVGrid(columns: columns, spacing: 14) {
+            LazyVGrid(columns: TitleColumns.posters, spacing: 14) {
                 ForEach(shown, id: \.title.id) { entry in
                     NavigationLink(value: DiscoverPage.title(entry.title)) {
                         TitleCard(title: entry.title, role: entry.role)

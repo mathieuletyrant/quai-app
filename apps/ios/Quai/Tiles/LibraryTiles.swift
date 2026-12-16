@@ -92,10 +92,11 @@ struct RecentlyAddedTile: View {
     private var smallBody: some View {
         SquareTile {
             TileHeader(title: "Recently added", systemImage: "sparkles", color: Palette.library)
-            Spacer(minLength: 8)
+            // Small enough to stay a square on the narrowest Home (iPhone Duo closed).
+            Spacer(minLength: 4)
             PosterFan(items: highlights.latest)
                 .frame(maxWidth: .infinity)
-            Spacer(minLength: 8)
+            Spacer(minLength: 4)
             Text(highlights.latest.first?.title ?? "")
                 .font(TileFont.nameEmphasized)
                 .foregroundStyle(TileInk.text)
