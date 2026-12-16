@@ -201,7 +201,7 @@ struct TitleDetailView: View {
         notice = nil
         Task {
             do {
-                try await Felt.result { try await connection.monitor(item) }
+                try await Felt.result(await connection.monitor(item))
                 noticeTitle = "Monitored"
                 notice = "\(item.serviceName) is looking for it, and grabs what it finds as it would on its own."
             } catch {
@@ -252,7 +252,7 @@ struct TitleDetailView: View {
         searching = id
         Task {
             do {
-                try await Felt.result { try await connection.searchNow(id) }
+                try await Felt.result(await connection.searchNow(id))
                 searched.insert(id)
             } catch {
                 failureTitle = "Couldn't search"

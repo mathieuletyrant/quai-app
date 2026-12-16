@@ -4,11 +4,11 @@ import UIKit
 /// added, a problem fixed, a release grabbed. iOS plays nothing when its System Haptics are off.
 @MainActor
 enum Felt {
-    /// Runs `work`, then plays how it ended. The view that asked may be gone by then (a sheet closed
-    /// by its own success), so it is played here and not by a view's `sensoryFeedback`. Work given
-    /// up is not a failure: nothing is played.
+    /// Runs `work` (the call itself, not a block), then plays how it ended. The view that asked may be
+    /// gone by then (a sheet closed by its own success), so it is played here and not by a view's
+    /// `sensoryFeedback`. Work given up is not a failure: nothing is played.
     static func result<Value>(
-        _ work: () async throws -> Value,
+        _ work: @autoclosure () async throws -> Value,
         play: (UINotificationFeedbackGenerator.FeedbackType) -> Void = { UINotificationFeedbackGenerator().notificationOccurred($0) }
     ) async throws -> Value {
         do {

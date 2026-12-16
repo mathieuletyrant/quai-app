@@ -21,3 +21,5 @@
 --stripunusedargs closure-only
 # Five digits and more are grouped (86_400, 1_795_521_600), shorter ones not (1024).
 --decimalgrouping 3,5
+# `Felt.result(await …)` takes the call unrun: Swift wants its `await` inside, so it is not hoisted.
+--async-capturing result

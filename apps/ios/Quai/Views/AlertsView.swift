@@ -94,7 +94,7 @@ struct AlertRow: View {
         Button {
             testing = true
             Task {
-                do { try await Felt.result { try await connection.testAgain(alert) } } catch { failure = error.message(replacing: failure) }
+                do { try await Felt.result(await connection.testAgain(alert)) } catch { failure = error.message(replacing: failure) }
                 testing = false
             }
         } label: {
