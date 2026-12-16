@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.34.2](https://github.com/mathieuletyrant/quai-app/compare/v3.34.1...v3.34.2) (2026-12-16)
+
+
+### 🐛 Fixes
+
+* a seed cleanup says the space it gave back, once the title has left the library ([#332](https://github.com/mathieuletyrant/quai-app/issues/332)) ([b540771](https://github.com/mathieuletyrant/quai-app/commit/b540771ce62d34fd7229fc042525017490c89882))
+
 ## [3.34.1](https://github.com/mathieuletyrant/quai-app/compare/v3.34.0...v3.34.1) (2026-12-16)
 
 
