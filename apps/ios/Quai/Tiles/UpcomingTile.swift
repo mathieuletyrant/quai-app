@@ -2,12 +2,15 @@ import SwiftUI
 
 /// The Home's Upcoming tile, as a list or as a calendar (GLOSSARY: Upcoming's view). As a list:
 /// large, the three soonest rows, whatever their day, and what goes this week; small, how many come
-/// and how many go this week. As a calendar: large, this week's strip, the two soonest rows and
-/// what goes this week; small, this week's days as bars. Hidden when nothing is planned.
+/// and how many go this week. As a calendar: large, this week's strip over the same rows and what
+/// goes this week; small, this week's days as bars. Hidden when nothing is planned.
 struct UpcomingTile: View {
     let upcoming: Components.Schemas.Upcoming
     var small = false
     var shownAs = UpcomingShownAs.list
+
+    /// The large tile's rows, as many as a day's dots on the strip: each of today's dots has its row.
+    static let rows = UpcomingWeekStrip.dotsPerDay
 
     private var schedule: UpcomingSchedule { UpcomingSchedule(timeZone: upcoming.timeZone) }
 
@@ -15,8 +18,7 @@ struct UpcomingTile: View {
         switch (small, shownAs) {
         case (true, .list): smallBody
         case (true, .calendar): smallCalendar
-        case (false, .list): largeBody(rows: 3)
-        case (false, .calendar): largeBody(rows: 2)
+        case (false, _): largeBody
         }
     }
 
@@ -70,7 +72,7 @@ struct UpcomingTile: View {
     }
 
     /// The soonest rows and what goes this week; as a calendar, this week's strip over them.
-    private func largeBody(rows: Int) -> some View {
+    private var largeBody: some View {
         // One schedule for the rows, not one each.
         let schedule = schedule
         return Tile {
@@ -81,7 +83,7 @@ struct UpcomingTile: View {
                 TileHeader(title: "Upcoming", systemImage: "calendar", color: Palette.releases, opens: true)
             }
             VStack(alignment: .leading, spacing: 10) {
-                ForEach(schedule.soonest(upcoming.items, count: rows)) { item in
+                ForEach(schedule.soonest(upcoming.items, count: Self.rows)) { item in
                     UpcomingRow(item: item, when: schedule.when(item), compact: true)
                 }
             }
