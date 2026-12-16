@@ -405,7 +405,7 @@ struct UpcomingRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
                     Text(item.title)
-                        .lineLimit(1)
+                        .oneLineUnlessLarge()
                     if let episode = item.episode {
                         Text("· \(episode)")
                             .lineLimit(1)
@@ -429,7 +429,7 @@ struct UpcomingRow: View {
             Spacer(minLength: 8)
             if item.opens, opens, !compact {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(.footnote, weight: .semibold))
                     .foregroundStyle(Palette.tertiaryText)
             }
         }

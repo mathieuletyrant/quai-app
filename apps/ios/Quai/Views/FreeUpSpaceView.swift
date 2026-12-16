@@ -107,7 +107,7 @@ struct FreeUpSpaceRow: View {
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(.footnote, weight: .semibold))
                     .foregroundStyle(Palette.tertiaryText)
             }
             .padding(14)
@@ -329,14 +329,14 @@ struct SeedingOnlyRow: View {
                     Text(item.title)
                         .font(QuaiFont.bodyEmphasized)
                         .foregroundStyle(Palette.primaryText)
-                        .lineLimit(1)
+                        .oneLineUnlessLarge()
                     Spacer(minLength: 8)
                     Text(Format.bytes(item.sizeBytes))
                         .font(QuaiFont.subheadline.monospacedDigit())
                         .fontWeight(.semibold)
                         .foregroundStyle(Palette.storage)
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(.caption2, weight: .semibold))
                         .foregroundStyle(Palette.tertiaryText)
                         .rotationEffect(.degrees(unfolded ? 180 : 0))
                         .accessibilityHidden(true)
@@ -382,7 +382,7 @@ struct SeedTimeLabel: View {
     var body: some View {
         HStack(spacing: 3) {
             Image(systemName: "clock")
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(.caption2, weight: .semibold))
             Text(Format.seedTime(seconds, short: true))
                 .monospacedDigit()
         }
@@ -404,7 +404,7 @@ struct FreeUpSpaceSummary: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(Format.bytes(list.sizeBytes))
-                        .font(.system(size: 24, weight: .bold))
+                        .scaledFont(24, weight: .bold, relativeTo: .title2)
                         .monospacedDigit()
                         .tracking(-0.3)
                         .foregroundStyle(Palette.storage)
@@ -431,7 +431,7 @@ struct FreeUpSpaceSummary: View {
     private func hint(_ systemImage: String, _ text: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: systemImage)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(.caption, weight: .semibold))
                 .foregroundStyle(Palette.storage)
                 .frame(width: 16)
             Text(text)

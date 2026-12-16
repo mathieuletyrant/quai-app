@@ -320,7 +320,7 @@ private struct CursorReadout: View {
                 .font(QuaiFont.caption.monospacedDigit().weight(.semibold))
                 .foregroundStyle(Palette.primaryText)
             Text(when)
-                .font(.system(size: 11).monospacedDigit())
+                .font(.system(.caption2).monospacedDigit())
                 .foregroundStyle(Palette.secondaryText)
         }
         .padding(.horizontal, 8)

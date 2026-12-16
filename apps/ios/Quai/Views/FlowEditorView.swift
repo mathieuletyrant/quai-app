@@ -78,7 +78,7 @@ struct FlowEditorView: View {
     @ViewBuilder private func form(_ flow: Flow) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             TextField("Name", text: binding(\.name, limit: FlowEditing.maxName))
-                .font(.system(size: 28, weight: .bold))
+                .font(.system(.title, weight: .bold))
                 .foregroundStyle(Palette.primaryText)
                 .accessibilityLabel("Name")
             Text(FlowEditing.kindLine(flow.subject))
@@ -135,7 +135,7 @@ struct FlowEditorView: View {
                     .fixedSize()
                 }
                 .padding(.horizontal, 14)
-                .frame(minHeight: 48)
+                .rowHeight(48)
             }
         case .playback:
             if let offered = offeredDevices, !offered.isEmpty {
@@ -146,7 +146,7 @@ struct FlowEditorView: View {
                         .font(QuaiFont.body)
                         .textInputAutocapitalization(.never)
                         .padding(.horizontal, 14)
-                        .frame(minHeight: 48)
+                        .rowHeight(48)
                 }
             }
         case .day:
@@ -155,7 +155,7 @@ struct FlowEditorView: View {
                     .font(QuaiFont.body.monospacedDigit())
                     .keyboardType(.numbersAndPunctuation)
                     .padding(.horizontal, 14)
-                    .frame(minHeight: 48)
+                    .rowHeight(48)
             }
         case .request:
             EmptyView()
@@ -223,7 +223,7 @@ struct FlowEditorView: View {
                         Spacer()
                     }
                     .padding(.horizontal, 14)
-                    .frame(minHeight: 48)
+                    .rowHeight(48)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -243,7 +243,7 @@ struct FlowEditorView: View {
             }
             .tint(Palette.secondaryText)
             .padding(.horizontal, 14)
-            .frame(minHeight: 48)
+            .rowHeight(48)
             MinutesRow(title: "Stays after its end", minutes: binding(\.lingerMinutes), range: 0...60, step: 5)
             if flow.subject == .media {
                 OptionalMinutesRow(title: "Grey when stalled", minutes: binding(\.stalledAfterMinutes), defaultMinutes: 120)
@@ -486,7 +486,7 @@ struct StepEditorView: View {
                     TextField("Name", text: Binding(get: { step.label }, set: { step.label = String($0.prefix(FlowEditing.maxLabel)) }))
                         .font(QuaiFont.body)
                         .padding(.horizontal, 14)
-                        .frame(minHeight: 48)
+                        .rowHeight(48)
                     Picker(selection: $step.on) {
                         ForEach(catalog.stepEvents(subject), id: \._type) { event in
                             Text(FlowEditing.eventName(event.label)).tag(event._type)
@@ -496,7 +496,7 @@ struct StepEditorView: View {
                     }
                     .tint(Palette.secondaryText)
                     .padding(.horizontal, 14)
-                    .frame(minHeight: 48)
+                    .rowHeight(48)
                 }
                 GroupedSection(header: "Symbol") {
                     SymbolGrid(selection: $step.icon, colour: Palette.accent)
@@ -531,7 +531,7 @@ struct StepEditorView: View {
                     }
                     .tint(.quaiAccent)
                     .padding(.horizontal, 14)
-                    .frame(minHeight: 48)
+                    .rowHeight(48)
                 }
             }
         }
@@ -554,7 +554,7 @@ struct StepEditorView: View {
                     }
                     .tint(.quaiAccent)
                     .padding(.horizontal, 14)
-                    .frame(minHeight: 48)
+                    .rowHeight(48)
                 }
             }
         }
@@ -724,7 +724,7 @@ private struct MinutesRow: View {
             }
         }
         .padding(.horizontal, 14)
-        .frame(minHeight: 48)
+        .rowHeight(48)
     }
 }
 

@@ -78,13 +78,13 @@ struct TitleDetailView: View {
                             .foregroundStyle(Palette.primaryText)
                             .lineLimit(3)
                         Text([item.caption, item.runtimeLabel, Rating.label(info?.rating)].compactMap(\.self).joined(separator: " · "))
-                            .font(.system(size: 14))
+                            .scaledFont(14)
                             .foregroundStyle(Palette.secondaryText)
                         if let genres = item.genres, !genres.isEmpty {
                             Text(genres.prefix(3).joined(separator: ", "))
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(.system(.footnote, weight: .semibold))
                                 .foregroundStyle(Palette.tertiaryText)
-                                .lineLimit(1)
+                                .oneLineUnlessLarge()
                         }
                         Text(statusLine.text)
                             .font(QuaiFont.eyebrow)

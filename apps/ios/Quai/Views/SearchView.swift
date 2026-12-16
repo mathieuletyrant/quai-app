@@ -272,7 +272,7 @@ struct SearchResultDetail: View {
                             .foregroundStyle(Palette.primaryText)
                             .lineLimit(3)
                         Text([result.facts, Rating.label(info?.rating ?? result.rating)].compactMap(\.self).joined(separator: " · "))
-                            .font(.system(size: 14))
+                            .scaledFont(14)
                             .foregroundStyle(Palette.secondaryText)
                         Text(stateLine.text)
                             .font(QuaiFont.eyebrow)
@@ -323,7 +323,7 @@ private struct ListeningCard: View {
         Card(spacing: 12) {
             HStack(spacing: 10) {
                 Image(systemName: "waveform")
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.system(.title3, weight: .semibold))
                     .foregroundStyle(Palette.requests)
                     .symbolEffect(.variableColor.iterative, options: .repeating)
                 Text("Listening…")
@@ -358,7 +358,7 @@ struct SearchResultRow: View {
             .frame(width: 52, height: 78)
             VStack(alignment: .leading, spacing: 3) {
                 Text(result.title)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(.callout, weight: .semibold))
                     .foregroundStyle(Palette.primaryText)
                     .fixedSize(horizontal: false, vertical: true)
                 Text([result.facts, Rating.label(result.rating)].compactMap(\.self).joined(separator: " · "))

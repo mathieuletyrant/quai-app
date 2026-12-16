@@ -39,7 +39,7 @@ struct ThemeView: View {
                     Text("Custom color").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
                 }
                 .padding(.horizontal, 14)
-                .frame(minHeight: 48)
+                .rowHeight(48)
                 if choice.customColor != nil {
                     Button {
                         withAnimation(.smooth(duration: 0.3)) { CurrentTheme.shared.choice.customColor = nil }

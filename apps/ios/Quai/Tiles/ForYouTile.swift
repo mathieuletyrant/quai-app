@@ -82,6 +82,7 @@ struct ForYouTile: View {
                         .lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .largestTextSizeInFixedRoom()
                 }
                 // Four columns, however many ideas: a poster keeps its size.
                 ForEach(shown.count..<4, id: \.self) { _ in

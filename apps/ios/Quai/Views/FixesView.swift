@@ -319,7 +319,7 @@ private struct FixCard: View {
                 FixPoster(fix: fix)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(fix.headline)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.system(.callout, weight: .semibold))
                         .foregroundStyle(Palette.primaryText)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(fix.detail)
@@ -331,7 +331,7 @@ private struct FixCard: View {
                 if busy { ProgressView() }
             }
             .accessibilityElement(children: .combine)
-            HStack(spacing: 8) { buttons }
+            ButtonRow { buttons }
                 .disabled(busy)
         }
     }
@@ -410,7 +410,7 @@ struct FixButtonLabel: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .font(.system(size: 14, weight: .semibold))
+            .scaledFont(14, weight: .semibold)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             .padding(.horizontal, 14)
@@ -515,7 +515,7 @@ private struct ReleaseRow: View {
     var body: some View {
         Card(spacing: 8) {
             Text(release.title)
-                .font(.system(size: 14, weight: .semibold))
+                .scaledFont(14, weight: .semibold)
                 .foregroundStyle(Palette.primaryText)
                 .lineLimit(3)
             HStack(spacing: 8) {
@@ -587,7 +587,7 @@ private struct MonitorSheet: View {
                         }
                         .tint(.quaiAccent)
                         .padding(.horizontal, 14)
-                        .frame(minHeight: 56)
+                        .rowHeight(56)
                     }
                 }
                 Button {
@@ -656,7 +656,7 @@ private struct ImportSheet: View {
                     ForEach(preview.files, id: \.file) { file in
                         Card(spacing: 8) {
                             Text(file.file)
-                                .font(.system(size: 14, weight: .semibold))
+                                .scaledFont(14, weight: .semibold)
                                 .foregroundStyle(Palette.primaryText)
                                 .lineLimit(3)
                             if let quality = file.quality {

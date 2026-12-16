@@ -78,6 +78,7 @@ struct RecentlyAddedTile: View {
                             .lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .largestTextSizeInFixedRoom()
                 }
                 // Four columns, however many titles: a poster keeps its size.
                 ForEach(highlights.latest.count..<4, id: \.self) { _ in
@@ -175,7 +176,7 @@ struct WantedTile: View {
                         Text(item.title)
                             .font(TileFont.nameEmphasized)
                             .foregroundStyle(TileInk.text)
-                            .lineLimit(1)
+                            .oneLineUnlessLarge()
                         TileCaption(text: item.caption)
                     }
                 }

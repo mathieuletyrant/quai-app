@@ -121,7 +121,7 @@ private struct ServiceRow: View {
             }
         }
         .padding(.horizontal, 14)
-        .frame(minHeight: 56)
+        .rowHeight(56)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }

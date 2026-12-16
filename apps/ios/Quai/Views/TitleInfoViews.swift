@@ -232,7 +232,7 @@ struct Tagline: View {
 
     var body: some View {
         Text("“\(text)”")
-            .font(.system(size: 15).italic())
+            .font(.system(.subheadline).italic())
             .foregroundStyle(Palette.secondaryText)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -246,19 +246,20 @@ private struct CreditFace: View {
         VStack(spacing: 6) {
             Avatar(url: credit.photoUrl.flatMap(URL.init(string:)), initials: credit.initials, size: 72)
             Text(credit.name)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(.caption, weight: .semibold))
                 .foregroundStyle(Palette.primaryText)
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
             if let role = credit.role {
                 Text(role)
-                    .font(.system(size: 11))
+                    .font(.system(.caption2))
                     .foregroundStyle(Palette.secondaryText)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
             }
         }
         .frame(width: 80)
+        .largestTextSizeInFixedRoom()
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
     }
@@ -322,7 +323,7 @@ private struct WhereToWatchSection: View {
                             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                             .accessibilityHidden(true)
                             Text(service.name)
-                                .font(.system(size: 14, weight: .semibold))
+                                .scaledFont(14, weight: .semibold)
                                 .foregroundStyle(Palette.primaryText)
                         }
                         .padding(.leading, 8)
@@ -337,7 +338,7 @@ private struct WhereToWatchSection: View {
             .padding(.horizontal, -Metrics.gutter)
             if let footnote = WhereToWatch.footnote(region: WhereToWatch.region) {
                 Text(footnote)
-                    .font(.system(size: 11))
+                    .font(.system(.caption2))
                     .foregroundStyle(Palette.tertiaryText)
                     .padding(.horizontal, 4)
             }
@@ -360,21 +361,22 @@ struct TitleCard: View {
                     }
                 }
             Text(title.title)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(.footnote, weight: .semibold))
                 .foregroundStyle(Palette.primaryText)
                 .lineLimit(1)
                 .padding(.top, 3)
             Text(title.cardLine)
-                .font(.system(size: 11))
+                .font(.system(.caption2))
                 .foregroundStyle(Palette.secondaryText)
                 .lineLimit(1)
             if let role {
                 Text(role)
-                    .font(.system(size: 11))
+                    .font(.system(.caption2))
                     .foregroundStyle(Palette.tertiaryText)
                     .lineLimit(2)
             }
         }
+        .largestTextSizeInFixedRoom()
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
     }
