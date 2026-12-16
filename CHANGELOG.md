@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.35.0](https://github.com/mathieuletyrant/quai-app/compare/v3.34.2...v3.35.0) (2026-12-16)
+
+
+### ✨ Features
+
+* space back told by the disk's copies, and a gone says the copies left ([#334](https://github.com/mathieuletyrant/quai-app/issues/334)) ([85c6417](https://github.com/mathieuletyrant/quai-app/commit/85c64172f5a97ed0f43a7e9bb7ee5c8088dc9840))
+
 ## [3.34.2](https://github.com/mathieuletyrant/quai-app/compare/v3.34.1...v3.34.2) (2026-12-16)
 
 
