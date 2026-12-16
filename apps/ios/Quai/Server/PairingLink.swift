@@ -38,8 +38,15 @@ extension PairingLink {
     /// The demo home (GLOSSARY: Demo home). Its code is public, and any number of iPhones pair with it.
     static let demo = PairingLink(code: "QUAIDEMO", serverURLs: [URL(string: "https://demo.quai.stream")].compactMap(\.self))
 
-    /// Whether this server is the demo home's.
-    static func isDemo(_ server: URL?) -> Bool { server != nil && server?.host() == demo.serverURLs.first?.host() }
+    /// App Review's own (GLOSSARY: Review home).
+    static let review = PairingLink(code: "QUAIREVIEW", serverURLs: [URL(string: "https://review.quai.stream")].compactMap(\.self))
+    private static let madeUp = [demo, review]
+
+    /// Whether this server is a made-up home's: the demo home's, or App Review's.
+    static func isDemo(_ server: URL?) -> Bool {
+        guard let host = server?.host() else { return false }
+        return madeUp.contains { $0.serverURLs.first?.host() == host }
+    }
 
     /// What a QR code holds, when it is the console's.
     init?(scanned text: String) {
@@ -47,12 +54,12 @@ extension PairingLink {
         self.init(url)
     }
 
-    /// A code and an address typed by hand; none until both can be one. The demo's code goes to the
-    /// demo home whatever the address: App Review types it, and the address is filled in with ours.
+    /// A code and an address typed by hand; none until both can be one. A made-up home's code goes
+    /// to it whatever the address: App Review types one, and the address is filled in with ours.
     init?(typedCode: String, address: String) {
         let code = typedCode.trimmingCharacters(in: .whitespaces)
-        if code.uppercased() == Self.demo.code {
-            self = Self.demo
+        if let home = Self.madeUp.first(where: { $0.code == code.uppercased() }) {
+            self = home
             return
         }
         guard !code.isEmpty,

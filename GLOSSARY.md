@@ -181,10 +181,14 @@ other services still show. A service Quai Home doesn't reach at all is neither: 
 Not the *service down* alert, which is unavailable for minutes in a row.
 
 **Demo home**. A home with no stack: Quai Cloud linked to a fake Quai Home answering from recorded
-responses, on demo.quai.stream, for App Review and for whoever tries Quai before installing Quai
-Home (the site says how). Its trackers are made up (`demoTrackers`: Aurora, Lantern, Old Reel), so
+responses, on demo.quai.stream, for whoever tries Quai before installing Quai
+Home (the site says how). Everyone on it shares it: what one sets for *this home*, the others see. Its trackers are made up (`demoTrackers`: Aurora, Lantern, Old Reel), so
 its Trackers tile names no real site. Paired with the code `QUAIDEMO`, by any number of iPhones at once; it pushes with the
 hosted Cloud's APNs key, so a flow's Test shows a Live Activity.
+
+**Review home**. App Review's own demo home, on review.quai.stream with the code `QUAIREVIEW`: the same
+made-up home in a container apart, so no visitor changes what a reviewer sees nor takes its Live
+Activities' channels. Named in App Store Connect's review notes, nowhere else people read.
 
 ## iPhones
 
