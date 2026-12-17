@@ -201,7 +201,11 @@ export const TitleDeletion = Schema.Struct({
     leaveSeeding: Schema.Finite,
     withTorrents: Schema.Finite
   })),
-  /** Quai can't rule out other torrents seeding its files: they would stay. */
+  /**
+   * Quai can't rule out other torrents seeding its files: they would stay. So when the disk has a copy
+   * that is none of the title's torrents': a torrent not finished, or of a client Quai doesn't reach,
+   * may be what holds it.
+   */
   othersMaySeed: Schema.Boolean,
   /** A series that isn't over: it can stay in Sonarr for its next seasons. */
   nextSeasons: Schema.Boolean,

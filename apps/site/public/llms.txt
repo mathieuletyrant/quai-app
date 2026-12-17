@@ -186,7 +186,7 @@ To see everything your Quai Home answers, and to whom, open `/home-api/openapi.j
 | `QUAI_HOME_PORT` | The console, the webhooks and `/health`. Default `8788`. |
 | `QUAI_INTERNAL_URL` | How Radarr, Sonarr and Seerr reach Quai Home, for the webhooks it sets up. |
 | `QUAI_DATA_DIR` | Where Quai Home keeps its data. `/data` in the image. |
-| `QUAI_DOWNLOADS_DIR` | Where the downloads are mounted, read-only, at the path the download client (qBittorrent, Transmission, Deluge) has them. Default `/downloads`. The only folder Quai Home looks at, for Free up space, for the cross-seeds on a title's page and for the space Upcoming says comes back. |
+| `QUAI_DOWNLOADS_DIR` | Where the downloads are mounted, read-only, at the path the download client (qBittorrent, Transmission, Deluge) has them. Default `/downloads`. The only folder Quai Home looks at, for Free up space, for the cross-seeds on a title's page, and for the space Upcoming and Delete say comes back. |
 | `QUAI_TZ` | Time zone for "today", until an iPhone reports its own. Default `UTC`. |
 | `QUAI_RADARR_URL`, `QUAI_RADARR_API_KEY` | Radarr (key in Settings → General). |
 | `QUAI_SONARR_URL`, `QUAI_SONARR_API_KEY` | Sonarr (key in Settings → General). |
