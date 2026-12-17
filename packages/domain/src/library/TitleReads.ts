@@ -1,6 +1,7 @@
 import { type HomeOffline, LibraryFailed, type TitleTorrents } from "@quai/api"
 import { Context, Effect, Layer, Option } from "effect"
 import { HttpApiError } from "effect/http-api"
+import { type DiskFile, HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
 import type { ArrFile, ArrImports } from "../integrations/arr.ts"
 import { downloadClientsOf } from "../integrations/downloadClients.ts"
@@ -9,7 +10,7 @@ import { episodeFilesRead, seriesImportsRead, type SonarrSeries, sonarrSeriesRea
 import { nothingOnDisk, type OnDisk } from "../storage/Copies.ts"
 import { answeredTorrents, type Finished, FinishedTorrents, silentClients } from "../storage/FinishedTorrents.ts"
 import * as LibraryId from "./LibraryId.ts"
-import { importsByTorrent, titleTorrents } from "./TitleTorrents.ts"
+import { importsByTorrent, libraryHoldings, titleTorrents } from "./TitleTorrents.ts"
 
 export type TitleError = HomeOffline | LibraryFailed | HttpApiError.NotFound
 
@@ -28,9 +29,11 @@ export interface Seeded extends TitleTorrents {
   /** The title's files of now. */
   readonly files: ReadonlyArray<ArrFile>
   readonly history: ArrImports
+  /** Those files on the disk, by their id; missing for one Quai Home can't see (a library it isn't given). */
+  readonly library: ReadonlyMap<number, DiskFile>
   /** Every download client's finished torrents. */
   readonly finished: Finished
-  /** Those torrents' files on the disk; none read when the title was imported from no torrent. */
+  /** Those torrents' files on the disk; none read when nothing of the title could tie one to it. */
   readonly onDisk: OnDisk
 }
 
@@ -50,6 +53,7 @@ export class TitleReads extends Context.Service<TitleReads, {
     Effect.gen(function*() {
       const reads = yield* HomeReads
       const finishedTorrents = yield* FinishedTorrents
+      const link = yield* HomeLink
 
       const required = <A>(read: Read<A> & { readonly service: "radarr" | "sonarr" }) =>
         Effect.flatMap(
@@ -82,6 +86,18 @@ export class TitleReads extends Context.Service<TitleReads, {
           return { files, history }
         })
 
+      /** The title's files Quai Home sees, at the path Radarr or Sonarr has them. */
+      const libraryOnDisk = (files: ReadonlyArray<ArrFile>) =>
+        Effect.gen(function*() {
+          const placed = files.flatMap(({ id, path }) => path === undefined ? [] : [{ id, path }])
+          if (placed.length === 0) return new Map<number, DiskFile>()
+          const seen = yield* Effect.mapError(link.files(placed.map(({ path }) => path)), toOffline)
+          return new Map(placed.flatMap(({ id }, index): ReadonlyArray<[number, DiskFile]> => {
+            const file = seen[index]
+            return file === undefined ? [] : [[id, file]]
+          }))
+        })
+
       const seeded = (libraryId: LibraryId.LibraryId) =>
         Effect.gen(function*() {
           const clients = downloadClientsOf(yield* reads.services)
@@ -89,12 +105,18 @@ export class TitleReads extends Context.Service<TitleReads, {
             filesOf(libraryId),
             finishedTorrents.read(clients)
           ], { concurrency: "unbounded" })
-          const told = { files, history, finished, unavailable: [...silentClients(finished)] }
+          const library = yield* libraryOnDisk(files)
+          const told = { files, library, history, finished, unavailable: [...silentClients(finished)] }
           const imports = importsByTorrent(files, history)
-          // Nothing to find cross-seeds of: the disk isn't asked.
-          if (imports.size === 0) return { ...told, torrents: [], onDisk: nothingOnDisk }
+          // Nothing to find its torrents by: the disk isn't asked for theirs.
+          if (imports.size === 0 && library.size === 0) return { ...told, torrents: [], onDisk: nothingOnDisk }
           const onDisk = yield* finishedTorrents.onDisk(finished)
-          const torrents = titleTorrents({ imports, torrents: answeredTorrents(finished), files: onDisk.files })
+          const torrents = titleTorrents({
+            imports,
+            library: libraryHoldings(files, library),
+            torrents: answeredTorrents(finished),
+            files: onDisk.files
+          })
           return { ...told, torrents: [...torrents], onDisk }
         })
 

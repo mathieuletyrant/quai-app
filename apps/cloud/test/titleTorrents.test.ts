@@ -1,8 +1,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
+import type { DiskFile } from "@quai/domain/home/HomeLink.ts"
 import type { ArrImports } from "@quai/domain/integrations/arr.ts"
 import type { FinishedTorrent } from "@quai/domain/integrations/downloadClient.ts"
-import { importsByTorrent, titleTorrents } from "@quai/domain/library/TitleTorrents.ts"
+import { importsByTorrent, libraryHoldings, titleTorrents } from "@quai/domain/library/TitleTorrents.ts"
 import type { SeededFile } from "@quai/domain/storage/Copies.ts"
 import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
@@ -27,7 +28,7 @@ const imported = (hash: string | null, fileId: number, path?: string): ArrImport
   data: { fileId: String(fileId), ...(path === undefined ? {} : { droppedPath: path }) }
 })
 
-const file = (id: string, path: string): SeededFile => ({ id, links: 2, realPath: path })
+const file = (id: string, path: string): DiskFile => ({ id, links: 2, realPath: path })
 
 /** Each torrent found, with its seasons. */
 const found = (options: {
@@ -35,9 +36,12 @@ const found = (options: {
   readonly history: ArrImports
   readonly torrents: ReadonlyArray<string>
   readonly disk?: Readonly<Record<string, ReadonlyArray<SeededFile>>>
+  /** The library's files Quai Home sees, by their id. */
+  readonly seen?: ReadonlyArray<readonly [number, DiskFile]>
 }) =>
   titleTorrents({
     imports: importsByTorrent(options.library, options.history),
+    library: libraryHoldings(options.library, new Map(options.seen)),
     torrents: options.torrents.map(torrent),
     files: new Map(Object.entries(options.disk ?? {}))
   }).map((one) => [one.torrent.hash, one.seasons])
@@ -54,6 +58,25 @@ describe("a title's torrents", () => {
         other: [file("other", "/downloads/other.mkv")]
       }
     })).toEqual([["aaa", []], ["ccc", []]])
+  })
+
+  it("with the library in sight: every torrent sharing its file, the one imported from gone or not known", () => {
+    const disk = { x: [file("film", "/c/x.mkv")], y: [file("film", "/c/y.mkv")], other: [file("other", "/d/o.mkv")] }
+    const seen = [[7, file("film", "/library/film.mkv")]] as const
+    const torrents = ["x", "other", "y"]
+    expect(found({ library: [{ id: 7 }], history: [imported("gone", 7)], torrents, disk, seen }))
+      .toEqual([["x", []], ["y", []]])
+    expect(found({ library: [{ id: 7 }], history: [], torrents, disk, seen })).toEqual([["x", []], ["y", []]])
+  })
+
+  it("with the library in sight: a pack's cross-seed is placed in the seasons whose files it shares", () => {
+    expect(found({
+      library: [{ id: 1, seasonNumber: 1 }, { id: 2, seasonNumber: 2 }],
+      history: [],
+      torrents: ["first", "pack"],
+      disk: { first: [file("one", "/c/a.mkv")], pack: [file("one", "/d/a.mkv"), file("two", "/d/b.mkv")] },
+      seen: [[1, file("one", "/library/a.mkv")], [2, file("two", "/library/b.mkv")]]
+    })).toEqual([["first", [1]], ["pack", [1, 2]]])
   })
 
   it("leaves out the torrent of a file replaced since, and its cross-seed", () => {

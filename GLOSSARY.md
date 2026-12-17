@@ -453,7 +453,9 @@ see has no copies counted. Free up space and *space back* both read them.
 _Avoid_: holder, link (that's the home link), hardlink (outside explaining a copy)
 
 **Title's torrents**. The finished torrents seeding the files a title has in the library now: the
-ones those files were imported from, as Radarr or Sonarr remembers it, and their cross-seeds. Shown
+ones those files were imported from, as Radarr or Sonarr remembers it, and their cross-seeds; and,
+when Quai Home sees the library's own files, every torrent that shares them, the one imported from
+gone or not. Shown
 with the movie's file or under the season, each with its ratio and *seed time*; 0 when Quai found
 none and every download client answered. One Quai can't surely
 tie to the title isn't shown. One whose file was replaced since isn't among them.
