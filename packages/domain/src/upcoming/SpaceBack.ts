@@ -164,9 +164,14 @@ const sizedSets = (input: Placing, torrents: ReadonlyArray<TorrentInput>): Reado
   return [...sets.values()].map((members): FileSet => {
     const known = placed(input, members)
     if (known.key !== undefined) return { torrents: members, ...known }
-    const unlinked = input.unlinkedCategory !== undefined &&
-      !members.some((member) => input.titles.has(member.hash.toLowerCase())) &&
-      members.some((member) => member.category === input.unlinkedCategory)
+    const isUnlinked = (member: TorrentInput) =>
+      input.unlinkedCategory !== undefined && member.category === input.unlinkedCategory
+    // Cleanuparr's check is of one torrent's files: another of that size that may be a title's stays unsure.
+    const mayBeTitles = members.some((member) => {
+      const hash = member.hash.toLowerCase()
+      return input.titles.has(hash) || (!isUnlinked(member) && input.maybe?.has(hash) === true)
+    })
+    const unlinked = !mayBeTitles && members.some(isUnlinked)
     return { torrents: members, ...(unlinked ? { key: null } : known) }
   })
 }

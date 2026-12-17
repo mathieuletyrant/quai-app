@@ -271,6 +271,11 @@ describe("a torrent Quai knows of but can't surely tie to a title", () => {
       .toEqual([["aaa", 58e9]])
   })
 
+  it("of one size with a torrent Cleanuparr found unlinked: that says nothing of its own files", () => {
+    const unlinked = movieTorrent({ hash: "bbb", category: "cleanuparr-unlinked" })
+    expect(claims(unsure({ torrents: [movieTorrent(), unlinked] }))).toEqual(nothing)
+  })
+
   it("of one size with a torrent tied to another title: neither is sure", () => {
     const other = movieTorrent({ hash: "bbb", category: "cleanuparr-unlinked" })
     expect(claims(unsure({ torrents: [movieTorrent(), other], titles: new Map([["bbb", "movie:2"]]) })))

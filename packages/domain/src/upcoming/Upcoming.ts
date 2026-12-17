@@ -356,7 +356,7 @@ const ownServices: ReadonlyArray<OwnService> = ["radarr", "sonarr", "cleanuparr"
 
 /**
  * How often Quai Home works Upcoming's own reads out: every 10 minutes. They are the calendars, the
- * torrents, the download cleaner, and, when something frees space, the library and its grabs: what
+ * torrents, the download cleaner, and, when something frees space, the library, its grabs and its imports: what
  * they plan moves by the hour. What goes is the To fix list's, every 2 minutes.
  */
 export const upcomingWorkedOutEveryMs = 10 * 60_000
