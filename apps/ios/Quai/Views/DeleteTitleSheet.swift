@@ -48,6 +48,15 @@ extension TitleDeletion {
         return notes
     }
 
+    /// What becomes of the torrents left seeding. Free up space lists them once no one else has their files:
+    /// surely so when they alone hold back the size of every file of the title.
+    var leaveSeedingNote: String {
+        guard let spaceBack, sizeBytes > 0, spaceBack.withTorrents - spaceBack.leaveSeeding == sizeBytes else {
+            return "Its torrents keep their files"
+        }
+        return "Remove them later in Free up space"
+    }
+
     /// The space surely back when they are left seeding, "0 GB" included; nil when Quai isn't sure.
     var leaveSeedingBack: String? { spaceBack.map { Self.back($0.leaveSeeding) } }
 
@@ -171,7 +180,7 @@ struct DeleteTitleSheet: View {
             } else if let deletion {
                 if deletion.asksAboutTorrents {
                     DeletionChoice(
-                        label: "Delete, leave seeding", note: "Its torrents keep their files",
+                        label: "Delete, leave seeding", note: deletion.leaveSeedingNote,
                         symbol: "arrow.up", back: deletion.leaveSeedingBack
                     ) { delete([]) }
                         .accessibilityIdentifier("delete-leave-seeding")

@@ -135,14 +135,19 @@ const phoneOn = (
     const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
       payload: { name: "iPhone de Julie", apnsEnvironment: "development", code: qr.code }
     })
-    const { fixes, library } = yield* HttpApiTest.groups(QuaiApi, ["library", "fixes"]).pipe(
+    const { fixes, library, storage } = yield* HttpApiTest.groups(QuaiApi, ["library", "fixes", "storage"]).pipe(
       Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
         next(HttpClientRequest.bearerToken(request, token))))
     )
     return {
       home,
-      toFix: () =>
-        Effect.map(fixes.list({ query: {} }), (list) => list.items.map((fix) => fix.id)),
+      freeUpSpace: () =>
+        Effect.map(
+          storage.seedingOnly({ query: { read: "now" } }),
+          (list) =>
+            list.items.map((item) => item.torrents.map((one) => one.hash))
+        ),
+      toFix: () => Effect.map(fixes.list({ query: {} }), (list) => list.items.map((fix) => fix.id)),
       deletion: (id: string) => library.deletion({ params: { id } }),
       remove: (id: string, torrents: ReadonlyArray<string> = [], keepForNextSeasons = false) =>
         library.delete({ params: { id }, payload: { torrents: [...torrents], keepForNextSeasons } }),
@@ -310,6 +315,23 @@ describe("POST /api/library/:id/delete", () => {
         ["qbittorrent", "iPhone de Julie"],
         ["seerr", "iPhone de Julie"]
       ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("left seeding, its torrents are in Free up space", () =>
+    Effect.gen(function*() {
+      const disk = { ...hardlinked }
+      const { freeUpSpace, remove } = yield* phoneOn({
+        "radarr DELETE /api/v3/movie/12": () => {
+          // The library's link goes: the torrents' two are left.
+          for (const path of ["/downloads/film.mkv", "/downloads/cross-seed/film.mkv"]) {
+            disk[path] = { id: "film", links: 2 }
+          }
+          return { json: {} }
+        }
+      }, { disk })
+      expect(yield* freeUpSpace()).toEqual([[unrelated]])
+      yield* remove("movie:12")
+      expect(yield* freeUpSpace()).toContainEqual([grabbed, crossSeed])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("its fix is gone from To fix as soon as it is deleted", () =>

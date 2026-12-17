@@ -10,6 +10,25 @@ struct DeleteTitleTests {
         return try JSONDecoder().decode(TitleDeletion.self, from: Data(json.utf8))
     }
 
+    @Test func freeUpSpaceIsOnlyPromisedWhenTheTorrentsAloneKeepTheFiles() throws {
+        func note(_ spaceBack: String, size: Int = 100) throws -> String {
+            try deletion(
+                #""kind":"movie","sizeBytes":\#(size),"torrentsCanGo":true,"othersMaySeed":false,"nextSeasons":false\#(spaceBack)"#,
+                torrents: 1
+            ).leaveSeedingNote
+        }
+        let later = "Remove them later in Free up space"
+        let kept = "Its torrents keep their files"
+        // Hardlinked, then copied.
+        #expect(try note(#","spaceBack":{"leaveSeeding":0,"withTorrents":100}"#) == later)
+        #expect(try note(#","spaceBack":{"leaveSeeding":100,"withTorrents":200}"#) == later)
+        // Another copy somewhere, for all of it or a part; not sure; no file.
+        #expect(try note(#","spaceBack":{"leaveSeeding":0,"withTorrents":0}"#) == kept)
+        #expect(try note(#","spaceBack":{"leaveSeeding":0,"withTorrents":60}"#) == kept)
+        #expect(try note("") == kept)
+        #expect(try note(#","spaceBack":{"leaveSeeding":0,"withTorrents":0}"#, size: 0) == kept)
+    }
+
     @Test func seerrIsOnlyNamedWhenTheHomeHasIt() throws {
         let fields = #""kind":"movie","sizeBytes":0,"torrentsCanGo":false,"othersMaySeed":false,"nextSeasons":false"#
         #expect(try deletion(fields).fates(keeping: false).map(\.place) == ["Library files", "Radarr", "Seerr"])
