@@ -17,11 +17,13 @@ struct DeleteTitleTests {
         )
         let size = Format.bytes(18_000_000_000)
         #expect(movie.asksAboutTorrents)
-        #expect(movie.leaveSeedingNote == "No space back while they seed")
-        #expect(movie.withTorrentsNote == "\(size) back · their ratio and seed time stop there")
+        #expect(movie.leaveSeedingBack == "0 GB")
+        #expect(movie.withTorrentsBack == size)
         #expect(movie.torrentsNotes.isEmpty)
-        #expect(movie.summary(keeping: false, seerr: true) == "It leaves Radarr with its files (\(size)), and Seerr with everyone's requests for it.")
-        #expect(movie.summary(keeping: false, seerr: false) == "It leaves Radarr with its files (\(size)).")
+        let fates = movie.fates(keeping: false, seerr: true)
+        #expect(fates.map(\.place) == ["Files", "Radarr", "Seerr"])
+        #expect(fates.map(\.outcome) == ["\(size) deleted", "Removed", "Removed, with every request"])
+        #expect(movie.fates(keeping: false, seerr: false).map(\.place) == ["Files", "Radarr"])
     }
 
     @Test func noSpaceIsPromisedWhenQuaiIsntSure() throws {
@@ -29,10 +31,12 @@ struct DeleteTitleTests {
             #""kind":"series","sizeBytes":0,"torrentsCanGo":true,"othersMaySeed":true,"nextSeasons":true"#,
             torrents: 1
         )
-        #expect(series.leaveSeedingNote == nil)
-        #expect(series.withTorrentsNote == "Their ratio and seed time stop there")
+        #expect(series.leaveSeedingBack == nil)
+        #expect(series.withTorrentsBack == nil)
         #expect(series.torrentsNotes == ["Quai can't tell whether other torrents seed its files too: any that do stay."])
-        #expect(series.summary(keeping: true, seerr: true).hasPrefix("It has no file to delete. The series stays there"))
+        let kept = series.fates(keeping: true, seerr: true)
+        #expect(kept.map(\.outcome) == ["None", "Kept for next seasons", "Kept"])
+        #expect(kept.allSatisfy { !$0.goes })
     }
 
     @Test func noTorrentFoundIsSaid() throws {

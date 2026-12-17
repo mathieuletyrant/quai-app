@@ -17,15 +17,22 @@ extension TitleDeletion {
 
     var heading: String { kind == .movie ? "Delete movie" : "Delete series" }
 
-    /// What goes, and from where.
-    func summary(keeping: Bool, seerr: Bool) -> String {
-        let files = sizeBytes > 0 ? "its files (\(Format.bytes(sizeBytes)))" : nil
-        if keeping {
-            let going = files.map { "Sonarr deletes \($0)." } ?? "It has no file to delete."
-            return "\(going) The series stays there: what aired isn't downloaded again, what airs from now on is."
-        }
-        let left = "It leaves \(serviceName)" + (files.map { " with \($0)" } ?? "")
-        return seerr ? "\(left), and Seerr with everyone's requests for it." : "\(left)."
+    /// What becomes of the title, place by place.
+    func fates(keeping: Bool, seerr: Bool) -> [Fate] {
+        [
+            Fate(place: "Files", symbol: "internaldrive", outcome: sizeBytes > 0 ? "\(Format.bytes(sizeBytes)) deleted" : "None", goes: sizeBytes > 0),
+            Fate(place: serviceName, symbol: kind == .movie ? "film" : "tv", outcome: keeping ? "Kept for next seasons" : "Removed", goes: !keeping),
+            seerr ? Fate(place: "Seerr", symbol: "person.2", outcome: keeping ? "Kept" : "Removed, with every request", goes: !keeping) : nil,
+        ].compactMap(\.self)
+    }
+
+    /// One place a title is in, and what its deletion does there.
+    struct Fate: Equatable, Identifiable {
+        let place: String
+        let symbol: String
+        let outcome: String
+        let goes: Bool
+        var id: String { place }
     }
 
     /// Whether there is a choice to make about its torrents.
@@ -45,22 +52,18 @@ extension TitleDeletion {
         return notes
     }
 
-    /// Under "leave seeding": the space it surely gives back.
-    var leaveSeedingNote: String? {
-        spaceBack.map { $0.leaveSeeding > 0 ? "\(Format.bytes($0.leaveSeeding)) back" : "No space back while they seed" }
-    }
+    /// The space surely back when they are left seeding, "0 GB" included; nil when Quai isn't sure.
+    var leaveSeedingBack: String? { spaceBack.map { Self.back($0.leaveSeeding) } }
 
-    /// Under "with its torrents": the space surely back, and what stops.
-    var withTorrentsNote: String {
-        let stops = "their ratio and seed time stop there"
-        guard let spaceBack else { return stops.prefix(1).uppercased() + stops.dropFirst() }
-        let back = spaceBack.withTorrents > 0 ? "\(Format.bytes(spaceBack.withTorrents)) back" : "No space back, a copy stays elsewhere"
-        return "\(back) · \(stops)"
-    }
+    /// The space surely back when they go too; nil when Quai isn't sure.
+    var withTorrentsBack: String? { spaceBack.map { Self.back($0.withTorrents) } }
+
+    private static func back(_ bytes: Double) -> String { bytes > 0 ? Format.bytes(bytes) : "0 GB" }
 }
 
-/// Delete's confirmation: what goes, its torrents, and the choice to leave them seeding or not, none
-/// made in advance; a series can stay in Sonarr for its next seasons.
+/// Delete's confirmation, under the title's poster: what becomes of it place by place, its torrents,
+/// and, always in sight at the foot, the choice to leave them seeding or not, none made in advance. A
+/// series can stay in Sonarr for its next seasons.
 struct DeleteTitleSheet: View {
     let target: TitleToDelete
     /// Once deleted: the page it was opened from closes.
@@ -75,9 +78,13 @@ struct DeleteTitleSheet: View {
     @State private var notFollowed: [String]?
     @State private var detent = PresentationDetent.medium
 
+    /// The title in the Library, for its poster.
+    private var item: LibraryItem? { connection.library?.items.first { $0.id == target.id } }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 20) {
+                header
                 if let notFollowed {
                     MessageTile(
                         title: "Deleted, but not everywhere",
@@ -85,90 +92,113 @@ struct DeleteTitleSheet: View {
                         systemImage: "exclamationmark.triangle.fill",
                         color: Palette.toFix
                     )
-                    Button("Done") { close() }.buttonStyle(PillButtonStyle())
                 } else {
                     if let failure {
                         MessageTile(title: "Couldn't delete it", message: failure, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
                     }
                     if let deletion {
-                        confirmation(deletion)
+                        details(deletion)
                     } else if failure == nil {
-                        ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+                        ProgressView().frame(maxWidth: .infinity).padding(.top, 20)
                     }
                 }
             }
-            .padding(Metrics.gutter)
+            .padding(.horizontal, Metrics.gutter)
+            .padding(.bottom, Metrics.gutter)
         }
         .scrollIndicators(.hidden)
-        .background(Palette.background.ignoresSafeArea())
-        .sheetBar(deletion?.heading ?? "Delete", subtitle: target.title)
+        .scrollBounceBehavior(.basedOnSize)
+        .safeAreaBar(edge: .bottom) { foot }
+        .posterBackdrop(item?.posterThumbnail)
+        .sheetBar(deletion?.heading ?? "Delete", subtitle: "")
         .interactiveDismissDisabled(deleting)
         .presentationDetents([.medium, .large], selection: $detent)
         .presentationDragIndicator(.visible)
         .task(id: target.id) { await load() }
     }
 
-    @ViewBuilder private func confirmation(_ deletion: TitleDeletion) -> some View {
-        Text(deletion.summary(keeping: keeping, seerr: connection.reaches(.seerr)))
-            .font(QuaiFont.subheadline)
-            .foregroundStyle(Palette.primaryText)
-            .fixedSize(horizontal: false, vertical: true)
+    private var header: some View {
+        HStack(spacing: 14) {
+            Poster(url: item?.posterThumbnail, title: target.title)
+                .frame(width: 64)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(target.title)
+                    .font(.system(.title2, weight: .bold))
+                    .foregroundStyle(Palette.primaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let caption = item?.caption {
+                    Text(caption).font(QuaiFont.subheadline).foregroundStyle(Palette.secondaryText)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func details(_ deletion: TitleDeletion) -> some View {
+        GroupedSection {
+            ForEach(deletion.fates(keeping: keeping, seerr: connection.reaches(.seerr))) { fate in
+                ListRow(title: fate.place, systemImage: fate.symbol, iconColor: fate.goes ? Palette.alert : Palette.ok, value: fate.outcome)
+            }
+        }
+        .animation(.smooth(duration: 0.25), value: keeping)
         if deletion.nextSeasons {
-            GroupedSection {
+            GroupedSection(footer: "What aired isn't downloaded again; what airs from now on is.") {
                 Toggle(isOn: $keeping) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Keep for next seasons").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
-                        Text("It stays in Sonarr, without its files").font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
-                    }
+                    Text("Keep for next seasons").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
                 }
                 .tint(.quaiAccent)
                 .padding(.horizontal, 14)
-                .rowHeight(56)
+                .rowHeight(52)
                 .accessibilityIdentifier("keep-for-next-seasons")
             }
         }
         if !deletion.torrents.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(deletion.torrents.count == 1 ? "1 torrent seeds its files" : "\(deletion.torrents.count) torrents seed its files")
-                    .font(QuaiFont.subheadline)
-                    .foregroundStyle(Palette.primaryText)
-                SeedingTorrents(torrents: deletion.torrents.map(\.torrent))
+            GroupedSection(header: deletion.torrents.count == 1 ? "1 torrent seeds it" : "\(deletion.torrents.count) torrents seed it") {
+                ForEach(deletion.torrents, id: \.torrent.hash) { DeletionTorrentRow(torrent: $0.torrent) }
             }
         }
         ForEach(deletion.torrentsNotes, id: \.self) { note in
             Text(note)
                 .font(QuaiFont.caption)
                 .foregroundStyle(Palette.secondaryText)
+                .padding(.horizontal, 16)
                 .fixedSize(horizontal: false, vertical: true)
-        }
-        if deleting {
-            ProgressView().frame(maxWidth: .infinity, minHeight: 50)
-        } else if deletion.asksAboutTorrents {
-            choice("Delete, leave seeding", note: deletion.leaveSeedingNote, id: "delete-leave-seeding") { delete([]) }
-            choice("Delete with its torrents", note: deletion.withTorrentsNote, id: "delete-with-torrents") {
-                delete(deletion.torrents.map(\.torrent.hash))
-            }
-        } else {
-            choice("Delete", note: nil, id: "delete") { delete([]) }
         }
     }
 
-    private func choice(_ label: String, note: String?, id: String, act: @escaping () -> Void) -> some View {
-        Button(role: .destructive, action: act) {
-            VStack(spacing: 2) {
-                Text(label).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Palette.alert)
-                if let note {
-                    Text(note).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText).multilineTextAlignment(.center)
+    /// The buttons, whatever the number of torrents above.
+    private var foot: some View {
+        VStack(spacing: 10) {
+            if notFollowed != nil {
+                Button("Done") { close() }.buttonStyle(PillButtonStyle())
+            } else if deleting {
+                ProgressView().frame(maxWidth: .infinity, minHeight: 50)
+            } else if let deletion {
+                if deletion.asksAboutTorrents {
+                    DeletionChoice(
+                        label: "Delete, leave seeding", note: "Its torrents keep their files",
+                        symbol: "arrow.up", back: deletion.leaveSeedingBack
+                    ) { delete([]) }
+                        .accessibilityIdentifier("delete-leave-seeding")
+                    DeletionChoice(
+                        label: "Delete with its torrents", note: "Their ratio and seed time stop",
+                        symbol: "trash.fill", back: deletion.withTorrentsBack
+                    ) { delete(deletion.torrents.map(\.torrent.hash)) }
+                        .accessibilityIdentifier("delete-with-torrents")
+                } else {
+                    Button(role: .destructive) { delete([]) } label: {
+                        Text(keeping ? "Delete its files" : deletion.heading)
+                            .font(.system(.subheadline, weight: .semibold))
+                            .frame(maxWidth: .infinity, minHeight: 50)
+                            .foregroundStyle(Palette.inkOnDeep)
+                            .background(Palette.alert, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("delete")
                 }
             }
-            .padding(.vertical, 10)
-            .padding(.horizontal, 14)
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 25, style: .continuous))
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(id)
+        .padding(.horizontal, Metrics.gutter)
+        .padding(.vertical, 10)
     }
 
     private func load() async {
@@ -203,6 +233,81 @@ struct DeleteTitleSheet: View {
     private func close() {
         dismiss()
         deleted()
+    }
+}
+
+/// A torrent of the title to delete: what it would lose, its ratio and its seed time, on the right.
+private struct DeletionTorrentRow: View {
+    let torrent: SeedingTorrent
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(torrent.name)
+                    .font(QuaiFont.subheadline)
+                    .foregroundStyle(Palette.primaryText)
+                    // Whole: the season, or the pack, is in the middle of it.
+                    .fixedSize(horizontal: false, vertical: true)
+                if let tracker = torrent.tracker {
+                    Text(tracker).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text("ratio \(torrent.ratio.formatted(.number.precision(.fractionLength(2))))")
+                    .font(QuaiFont.subheadline)
+                    .foregroundStyle(Palette.primaryText)
+                if let seconds = torrent.seedingSeconds {
+                    Text(Format.seedTime(seconds)).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
+                }
+            }
+            .monospacedDigit()
+            .fixedSize()
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .rowHeight(56)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// One of the two ways to delete a title that seeds, with the space it gives back when Quai is sure.
+private struct DeletionChoice: View {
+    let label: String
+    let note: String
+    let symbol: String
+    let back: String?
+    let act: () -> Void
+
+    var body: some View {
+        Button(role: .destructive, action: act) {
+            HStack(spacing: 12) {
+                Image(systemName: symbol)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Palette.inkOnDeep)
+                    .frame(width: 34, height: 34)
+                    .background(Palette.alert, in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(label).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Palette.alert)
+                    Text(note).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
+                }
+                Spacer(minLength: 0)
+                if let back {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(back).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Palette.primaryText)
+                        Text("back").font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
+                    }
+                    .monospacedDigit()
+                    .fixedSize()
+                }
+            }
+            .padding(.horizontal, 14)
+            .rowHeight(64)
+            .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
     }
 }
 
