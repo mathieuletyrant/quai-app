@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import type { DiskFile } from "@quai/domain/home/HomeLink.ts"
 import type { FinishedTorrent } from "@quai/domain/integrations/downloadClient.ts"
-import { copies, type CopiesInput, onlyTorrents, type SeededFile } from "@quai/domain/storage/Copies.ts"
+import { type CopiesInput, onDiskOf, onlyTorrents, type SeededFile } from "@quai/domain/storage/Copies.ts"
 
 const torrent = (hash: string, name = hash): FinishedTorrent => ({
   hash,
@@ -21,6 +21,8 @@ const input = (
   torrents: ReadonlyArray<FinishedTorrent>,
   files: Readonly<Record<string, ReadonlyArray<SeededFile>>>
 ): CopiesInput => ({ torrents, files: new Map(Object.entries(files)) })
+
+const copies = (from: CopiesInput) => onDiskOf(from).copies()
 
 describe("copies: who still holds the files the torrents seed", () => {
   it("a file the library imported has a copy that is no torrent's", () => {

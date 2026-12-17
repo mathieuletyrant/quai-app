@@ -2,8 +2,8 @@ import { describe, expect, it } from "@effect/vitest"
 import type { DownloadClientService } from "@quai/api"
 import { DownloadCleanerSettings } from "@quai/domain/integrations/cleanuparr.ts"
 import type { FinishedTorrent } from "@quai/domain/integrations/downloadClient.ts"
+import { allFinished } from "@quai/domain/storage/FinishedTorrents.ts"
 import {
-  allFinished,
   carryOverReads,
   type OwnReads,
   plansOf,

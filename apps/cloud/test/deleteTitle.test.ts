@@ -3,7 +3,7 @@ import { QuaiApi } from "@quai/api"
 import { deviceKeyOf } from "@quai/domain/home/RequestSignature.ts"
 import type { ArrImports } from "@quai/domain/integrations/arr.ts"
 import { deletionSpace } from "@quai/domain/library/TitleDeletion.ts"
-import type { SeededFile } from "@quai/domain/storage/Copies.ts"
+import { nothingOnDisk, onDiskOf, type SeededFile } from "@quai/domain/storage/Copies.ts"
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
 import { Effect } from "effect"
 import { HttpApiTest } from "effect/http-api"
@@ -24,11 +24,13 @@ const imported = (hash: string | null, fileId: number, path?: string): ArrImport
 
 describe("the space a deletion gives back", () => {
   const file = (id: string, realPath: string, links: number): SeededFile => ({ id, links, realPath })
+  const seen = (files: Readonly<Record<string, ReadonlyArray<SeededFile>>>) =>
+    onDiskOf({ torrents: [], files: new Map(Object.entries(files)) })
   const space = (files: ReadonlyArray<SeededFile> | undefined, history = [imported("a", 1, "/data/film.mkv")]) =>
     deletionSpace({
       files: [{ id: 1, size: 100 }],
       history,
-      onDisk: new Map(files === undefined ? [] : [["a", files]])
+      onDisk: seen(files === undefined ? {} : { a: files })
     })
 
   it("hardlinked: nothing while its torrent seeds, all of it with its torrent", () => {
@@ -47,7 +49,7 @@ describe("the space a deletion gives back", () => {
     expect(deletionSpace({
       files: [{ id: 1, size: 100 }],
       history: [imported("a", 1, "/data/film.mkv")],
-      onDisk: new Map([["a", [file("f", "/d/film.mkv", 3)]], ["b", [file("f", "/cross/film.mkv", 3)]]])
+      onDisk: seen({ a: [file("f", "/d/film.mkv", 3)], b: [file("f", "/cross/film.mkv", 3)] })
     })).toEqual({ leaveSeeding: 0, withTorrents: 100 })
   })
 
@@ -62,12 +64,15 @@ describe("the space a deletion gives back", () => {
     expect(deletionSpace({
       files: [{ id: 1, size: 100 }, { id: 2, size: 50 }],
       history: [imported("a", 1, "/data/film.mkv")],
-      onDisk: new Map([["a", [file("f", "/d/film.mkv", 2)]]])
+      onDisk: seen({ a: [file("f", "/d/film.mkv", 2)] })
     })).toBeUndefined()
   })
 
   it("no file: nothing back", () => {
-    expect(deletionSpace({ files: [], history: [], onDisk: new Map() })).toEqual({ leaveSeeding: 0, withTorrents: 0 })
+    expect(deletionSpace({ files: [], history: [], onDisk: nothingOnDisk })).toEqual({
+      leaveSeeding: 0,
+      withTorrents: 0
+    })
   })
 })
 
