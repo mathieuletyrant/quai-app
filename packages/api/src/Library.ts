@@ -1,7 +1,8 @@
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
-import { Service } from "./Service.ts"
+import { SeedingTorrent } from "./SeedingTorrent.ts"
+import { DownloadClientService, Service } from "./Service.ts"
 import { TitleKind } from "./Title.ts"
 
 /**
@@ -163,6 +164,23 @@ export const TitleDetail = Schema.Struct({
 }).annotate({ identifier: "TitleDetail" })
 export type TitleDetail = typeof TitleDetail.Type
 
+/** One of a title's torrents (GLOSSARY), and the seasons whose files it seeds. */
+export const TitleTorrent = Schema.Struct({
+  torrent: SeedingTorrent,
+  /** A series' seasons it holds files of, by number; empty for a movie. Several: a pack. */
+  seasons: Schema.Array(Schema.Int)
+}).annotate({ identifier: "TitleTorrent" })
+export type TitleTorrent = typeof TitleTorrent.Type
+
+/** The torrents seeding the files a title has in the library now: only those Quai is sure of. */
+export const TitleTorrents = Schema.Struct({
+  /** The ones Radarr or Sonarr imported from first, then their cross-seeds. */
+  torrents: Schema.Array(TitleTorrent),
+  /** The download clients that didn't answer: their torrents are missing. */
+  unavailable: Schema.Array(DownloadClientService)
+}).annotate({ identifier: "TitleTorrents" })
+export type TitleTorrents = typeof TitleTorrents.Type
+
 /** Search now has nothing to look for: the title, or the season, misses nothing Radarr or Sonarr wants. */
 export class NothingToSearch extends Schema.TaggedError<NothingToSearch>()("NothingToSearch", {
   message: Schema.String
@@ -215,6 +233,14 @@ export class LibraryGroup extends HttpApiGroup.make("library")
       error: [LibraryFailed, HttpApiError.NotFound]
     })
       .annotate(OpenApi.Identifier, "getTitle")
+      .middleware(DeviceAuth),
+    // Read apart from the title: the download clients and the disk take longer than Radarr or Sonarr.
+    HttpApiEndpoint.get("torrents", "/library/:id/torrents", {
+      params: id,
+      success: TitleTorrents,
+      error: [LibraryFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "getTitleTorrents")
       .middleware(DeviceAuth),
     // Radarr or Sonarr searches the indexers now for what the title (or the season,
     // `series:<id>:s<n>`) misses, and grabs what it finds as it would on its own.

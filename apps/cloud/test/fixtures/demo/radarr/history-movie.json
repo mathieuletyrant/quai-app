@@ -1,0 +1,15 @@
+[
+  {
+    "movieId": 12,
+    "sourceTitle": "Big.Buck.Bunny.2008.MULTi.2160p.BluRay.x265-DEMO",
+    "date": "2026-10-02T19:41:07Z",
+    "downloadId": "B0B12C3D4E5F60718293A4B5C6D7E8F901234567",
+    "eventType": "downloadFolderImported",
+    "data": {
+      "fileId": "120",
+      "droppedPath": "/downloads/complete/radarr/Big.Buck.Bunny.2008.MULTi.2160p.BluRay.x265-DEMO.mkv",
+      "downloadClient": "qBittorrent"
+    },
+    "id": 901
+  }
+]

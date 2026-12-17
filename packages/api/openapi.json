@@ -946,6 +946,98 @@
         }
       }
     },
+    "/api/library/{id}/torrents": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "operationId": "getTitleTorrents",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "TitleTorrents",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitleTorrents"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "LibraryFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/library/{id}/search": {
       "post": {
         "tags": [
@@ -8306,6 +8398,55 @@
           "later",
           "nextSeasons"
         ]
+      },
+      "TitleTorrents": {
+        "type": "object",
+        "properties": {
+          "torrents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TitleTorrent"
+            }
+          },
+          "unavailable": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "qbittorrent",
+                "transmission",
+                "deluge",
+                "rtorrent"
+              ]
+            }
+          }
+        },
+        "required": [
+          "torrents",
+          "unavailable"
+        ],
+        "additionalProperties": false
+      },
+      "TitleTorrent": {
+        "type": "object",
+        "properties": {
+          "torrent": {
+            "$ref": "#/components/schemas/SeedingTorrent"
+          },
+          "seasons": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        "required": [
+          "torrent",
+          "seasons"
+        ],
+        "additionalProperties": false
       },
       "TitleDetail": {
         "type": "object",

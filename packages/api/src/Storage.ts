@@ -2,6 +2,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
 import { LibraryService } from "./Library.ts"
+import { SeedingTorrent } from "./SeedingTorrent.ts"
 import { Service } from "./Service.ts"
 
 /** The stretch of time the Storage screen shows: hourly readings on 7 and 30 days, daily beyond. */
@@ -101,20 +102,6 @@ export const SeedingOnlyReason = Schema.Literals(["unlinked", "noFile", "notInLi
   identifier: "SeedingOnlyReason"
 })
 export type SeedingOnlyReason = typeof SeedingOnlyReason.Type
-
-/** One torrent of a seeding-only title. */
-export const SeedingTorrent = Schema.Struct({
-  hash: Schema.String,
-  /** As the download client names it: the release. */
-  name: Schema.String,
-  category: Schema.optionalKey(Schema.String),
-  ratio: Schema.Finite,
-  /** The host of the tracker it seeds to ("c411.org"); absent while no tracker works for it. */
-  tracker: Schema.optionalKey(Schema.String),
-  /** Its seed time (GLOSSARY): the seconds it has seeded, as the download client counts them, its pauses left out. Only when asked. */
-  seedingSeconds: Schema.optionalKey(Schema.Finite)
-}).annotate({ identifier: "SeedingTorrent" })
-export type SeedingTorrent = typeof SeedingTorrent.Type
 
 /** A title no longer in the library whose torrents (one, and its cross-seeds) still hold its files. */
 export const SeedingOnlyTitle = Schema.Struct({

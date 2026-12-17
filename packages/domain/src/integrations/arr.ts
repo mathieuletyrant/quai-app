@@ -358,6 +358,26 @@ export const ArrFile = Schema.Struct({
 export type ArrFile = typeof ArrFile.Type
 export const ArrFiles = Schema.Array(ArrFile)
 
+/**
+ * The imports of a title's history (Radarr's `/api/v3/history/movie`, Sonarr's `/api/v3/history/series`):
+ * which download each file came from. Its whole history, unlike the grabs since a date.
+ */
+export const ArrImports = Schema.Array(Schema.Struct({
+  eventType: Schema.optional(Schema.String),
+  /** The download's id: a torrent's hash. None for a file imported by hand. */
+  downloadId: Schema.optional(Schema.NullOr(Schema.String)),
+  data: Schema.optional(Schema.NullOr(Schema.Struct({
+    /** The file it made in the library: a file replaced since has another id. */
+    fileId: Schema.optional(Schema.NullOr(Schema.String)),
+    /** The download's own file, where Radarr or Sonarr saw it. */
+    droppedPath: Schema.optional(Schema.NullOr(Schema.String))
+  })))
+}))
+export type ArrImports = typeof ArrImports.Type
+
+/** The history's event for a download's file imported. */
+export const importedEvent = "downloadFolderImported"
+
 /** A file as a title's page shows it. */
 export const mediaFile = (file: ArrFile): MediaFile => {
   const quality = qualityName(file.quality)

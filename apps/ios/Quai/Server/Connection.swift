@@ -451,6 +451,15 @@ final class Connection {
         try await reading { try await $0.getTitle(path: .init(id: item.id)).ok.body.json }
     }
 
+    /// The torrents seeding the files a title has now; nil from a Quai Home before them.
+    func titleTorrents(_ item: LibraryItem) async throws -> Components.Schemas.TitleTorrents? {
+        do {
+            return try await reading { try await $0.getTitleTorrents(path: .init(id: item.id)).ok.body.json }
+        } catch ConnectionError.server(404) {
+            return nil
+        }
+    }
+
     /// Search now: Radarr or Sonarr looks for what the title, or one season (its id), misses.
     func searchNow(_ id: String) async throws {
         _ = try await requiredClient().searchTitle(path: .init(id: id)).noContent

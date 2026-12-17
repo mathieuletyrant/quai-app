@@ -182,6 +182,24 @@ describe("the demo home", () => {
       )
         .toEqual([[1, 9, 9, 0], [2, 8, 10, 2]])
       expect(byId.get("series:7")?.searchable).toBe(false)
+      // Their torrents: a movie's with its cross-seed, each season's with the pack of both.
+      const torrentsOf = (id: string) =>
+        Effect.map(library.torrents({ params: { id } }), ({ torrents, unavailable }) => ({
+          torrents: torrents.map(({ torrent, seasons }) => [torrent.name, torrent.tracker, seasons]),
+          unavailable
+        }))
+      expect(yield* torrentsOf("movie:12")).toEqual({
+        torrents: [
+          ["Big.Buck.Bunny.2008.MULTi.2160p.BluRay.x265-DEMO.mkv", "aurora.demo.quai.stream", []],
+          ["Big Buck Bunny 2008 2160p", "lantern.demo.quai.stream", []]
+        ],
+        unavailable: []
+      })
+      expect((yield* torrentsOf("series:3")).torrents.map(([name, , seasons]) => [name, seasons])).toEqual([
+        ["Harbor.Lights.S01.MULTi.1080p.WEB.H264-DEMO", [1]],
+        ["Harbor.Lights.S02.MULTi.1080p.WEB.H264-DEMO", [2]],
+        ["Harbor.Lights.S01-S02.MULTi.1080p.WEB.H264-PACK", [1, 2]]
+      ])
       yield* library.search({ params: { id: "series:3:s2" } })
       yield* library.search({ params: { id: "movie:48" } })
     }).pipe(Effect.provide(TestApp)))

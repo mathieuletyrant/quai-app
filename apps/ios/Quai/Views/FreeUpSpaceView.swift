@@ -446,6 +446,8 @@ struct FreeUpSpaceSummary: View {
 /// seeds, its ratio and its seed time.
 struct SeedingTorrents: View {
     let torrents: [SeedingTorrent]
+    /// A line more under a torrent, by its hash.
+    var notes: [String: String] = [:]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -460,6 +462,11 @@ struct SeedingTorrents: View {
                     Text(torrent.detail())
                         .font(QuaiFont.caption)
                         .foregroundStyle(Palette.tertiaryText)
+                    if let note = notes[torrent.hash] {
+                        Text(note)
+                            .font(QuaiFont.caption)
+                            .foregroundStyle(Palette.wantedText)
+                    }
                 }
             }
         }
