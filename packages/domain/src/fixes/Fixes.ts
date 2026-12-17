@@ -13,6 +13,7 @@ import {
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schedule, Schema, Semaphore } from "effect"
 import { HttpApiError } from "effect/http-api"
+import { HomeChanges } from "../home/HomeChanges.ts"
 import { type CallRequest, HomeDocuments, HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { workedOutList } from "../home/WorkedOutList.ts"
@@ -132,8 +133,6 @@ export class Fixes extends Context.Service<Fixes, {
   readonly workedOut: (asked?: { readonly pull?: boolean }) => Effect.Effect<WorkedOut, HomeOffline>
   /** Works the list out, as Quai Home does every 2 minutes. Never fails: offline, the next one. */
   readonly check: Effect.Effect<void>
-  /** An action made elsewhere that changes what the list holds: worked out again before it answers. */
-  readonly changing: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
   readonly remove: (id: string, blocklist: boolean) => Effect.Effect<void, FixError>
   readonly importPreview: (id: string) => Effect.Effect<ImportPreview, FixError>
   readonly importDownload: (id: string, assignments: ImportAssignments) => Effect.Effect<void, FixError>
@@ -165,6 +164,7 @@ export class Fixes extends Context.Service<Fixes, {
       const link = yield* HomeLink
       const journal = yield* Journal
       const notices = yield* FixNotices
+      const changes = yield* HomeChanges
 
       /** A write (or a read that must succeed) through Quai Home: its failure, or the service's refusal, in words. */
       const write = (call: CallRequest, options?: { readonly timeoutMs?: number }) =>
@@ -377,6 +377,8 @@ export class Fixes extends Context.Service<Fixes, {
         })
 
       const changing = toFix.changing
+      // A title deleted takes its fixes with it; a tracker enabled, its Ratio back.
+      yield* changes.follow(["titleDeleted", "trackerSwitched"], { waited: changing })
 
       const check = workOut("check").pipe(
         Effect.asVoid,
@@ -487,7 +489,6 @@ export class Fixes extends Context.Service<Fixes, {
         list,
         workedOut,
         check,
-        changing,
 
         remove: (id, blocklist) =>
           changing(Effect.flatMap(
@@ -611,19 +612,22 @@ export class Fixes extends Context.Service<Fixes, {
           )),
 
         deleteTitle: (id) =>
-          changing(Effect.flatMap(
-            offering(id, "delete"),
-            (found) =>
-              acted(
-                "delete",
-                "Deleted, its files left on disk",
-                found,
-                onMedia(found, "nothing to delete", (adapter, target) =>
-                  isNotMonitored(target)
-                    ? Effect.forEach(adapter.delete(target), (call) => write(call), { discard: true })
-                    : undefined)
-              )
-          )),
+          changes.changing(
+            "titleDeleted",
+            Effect.flatMap(
+              offering(id, "delete"),
+              (found) =>
+                acted(
+                  "delete",
+                  "Deleted, its files left on disk",
+                  found,
+                  onMedia(found, "nothing to delete", (adapter, target) =>
+                    isNotMonitored(target)
+                      ? Effect.forEach(adapter.delete(target), (call) => write(call), { discard: true })
+                      : undefined)
+                )
+            )
+          ),
 
         releases: (id) =>
           Effect.flatMap(
@@ -633,8 +637,9 @@ export class Fixes extends Context.Service<Fixes, {
                 isMissing(target) ? searchReleases(adapter, target) : undefined)
           ),
 
-        disable: (id) => changing(onTracker(id, "disable", "Disabled in Prowlarr for its ratio")),
-        enable: (id) => changing(onTracker(id, "enable", "Enabled again in Prowlarr")),
+        disable: (id) =>
+          changes.changing("trackerSwitched", onTracker(id, "disable", "Disabled in Prowlarr for its ratio")),
+        enable: (id) => changes.changing("trackerSwitched", onTracker(id, "enable", "Enabled again in Prowlarr")),
 
         grab: (id, release) =>
           changing( // Still without a file now: a title that got one in the meantime is no longer a problem (404).

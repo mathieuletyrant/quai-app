@@ -20,6 +20,7 @@ import type { Activity } from "../flows/Engine.ts"
 import { movieKey, seriesKey } from "../flows/Events.ts"
 import { FlowStore } from "../flows/FlowStore.ts"
 import { isOwnedBy, runningFlow } from "../flows/Owned.ts"
+import { HomeChanges } from "../home/HomeChanges.ts"
 import { HomeLink, offlineMessage } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { readJson } from "../integrations/Integration.ts"
@@ -114,6 +115,7 @@ export class Library extends Context.Service<Library, {
       const seerr = yield* Seerr
       const fixes = yield* Fixes
       const titles = yield* TitleReads
+      const changes = yield* HomeChanges
       const { movieOf, required, seriesOf } = titles
 
       const list = (deviceId: DeviceId) =>
@@ -336,7 +338,14 @@ export class Library extends Context.Service<Library, {
           )
         })
 
-      return { list, title, torrents, search, add, monitor }
+      return {
+        list,
+        title,
+        torrents,
+        search,
+        add: (device, request) => changes.changing("titleAdded", add(device, request)),
+        monitor
+      }
     })
   ).pipe(Layer.provide(TitleReads.layer))
 }

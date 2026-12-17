@@ -19,6 +19,7 @@ import {
 import { Context, Data, Effect, Layer, Option, Schema } from "effect"
 import type { Activity } from "../flows/Engine.ts"
 import { type FlowEvent, requestKey, type Subject } from "../flows/Events.ts"
+import { HomeChanges } from "../home/HomeChanges.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
 import { epochSeconds, knownYear, ratingOf } from "./arr.ts"
 import {
@@ -1010,12 +1011,13 @@ export const outcome = (activity: Activity, request: SeerrRequest | "gone"): Rea
 
 export const seerr = Effect.gen(function*() {
   const requests = yield* Seerr
+  const changes = yield* HomeChanges
 
   // The same decision as the Requests screen's: only on a request that still waits.
   const decide = (decision: "approve" | "decline"): ActionHandler => (activity) => {
     const id = requestIdOf(activity.subjectKey)
     if (id === null) return Effect.fail(new InvalidAction({ message: "Not a request." }))
-    return requests.decide(id, decision).pipe(
+    return changes.changing("requestDecided", requests.decide(id, decision)).pipe(
       Effect.catchTags({
         NotPending: () =>
           Effect.fail(new InvalidAction({ message: "This request was already approved, declined or removed." })),

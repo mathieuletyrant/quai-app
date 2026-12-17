@@ -17,6 +17,7 @@ import { Context, Effect, Layer, Option, Schedule } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { requestKey } from "../flows/Events.ts"
 import { Devices } from "../home/Devices.ts"
+import { HomeChanges } from "../home/HomeChanges.ts"
 import { HomeLink, offlineMessage } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { workedOutList } from "../home/WorkedOutList.ts"
@@ -103,6 +104,7 @@ export class Requests extends Context.Service<Requests, {
       const hub = yield* Hub
       const journal = yield* Journal
       const devices = yield* Devices
+      const changes = yield* HomeChanges
 
       const reaches = Effect.map(reads.services, (services) => services.includes("seerr"))
       /** Whether the search, the users and new requests can go: `ok`, or why not. */
@@ -159,6 +161,8 @@ export class Requests extends Context.Service<Requests, {
           })
       })
 
+      yield* changes.follow(["requestDecided"], { waited: waiting.changing })
+
       const users = Effect.gen(function*(): Effect.fn.Return<SeerrUsers, HomeOffline> {
         const status = yield* searchable
         if (status !== "ok") return { items: [], status }
@@ -181,26 +185,29 @@ export class Requests extends Context.Service<Requests, {
         ),
 
         decide: (raw, decision) =>
-          waiting.changing(Effect.gen(function*() {
-            const id = Number(raw)
-            if (!(yield* reaches) || !/^\d+$/.test(raw) || id <= 0) {
-              return yield* Effect.fail(new HttpApiError.NotFound())
-            }
-            // Only a request that still waits: one approved or declined meanwhile is a 404.
-            yield* journal.outcome(
-              {
-                level: "info",
-                source: "seerr",
-                kind: `request.${decision}`,
-                subject: requestKey(id),
-                ...named(id, decision)
-              },
-              seerr.decide(id, decision).pipe(
-                Effect.catchTag("NotPending", () => Effect.fail(new HttpApiError.NotFound()))
+          changes.changing(
+            "requestDecided",
+            Effect.gen(function*() {
+              const id = Number(raw)
+              if (!(yield* reaches) || !/^\d+$/.test(raw) || id <= 0) {
+                return yield* Effect.fail(new HttpApiError.NotFound())
+              }
+              // Only a request that still waits: one approved or declined meanwhile is a 404.
+              yield* journal.outcome(
+                {
+                  level: "info",
+                  source: "seerr",
+                  kind: `request.${decision}`,
+                  subject: requestKey(id),
+                  ...named(id, decision)
+                },
+                seerr.decide(id, decision).pipe(
+                  Effect.catchTag("NotPending", () => Effect.fail(new HttpApiError.NotFound()))
+                )
               )
-            )
-            yield* hub.refresh("seerr")
-          })),
+              yield* hub.refresh("seerr")
+            })
+          ),
 
         search: (raw) =>
           Effect.gen(function*() {

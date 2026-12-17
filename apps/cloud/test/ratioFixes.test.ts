@@ -289,6 +289,18 @@ describe("POST /api/trackers/{tracker}/enable", () => {
       expect(enabled[7]).toBe(true)
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("its Ratio back leaves To fix at once, as Enable on the fix itself", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* setUp({ answer: prowlarr({}) })
+      yield* api.fixes.list({ query: {} })
+      yield* api.fixes.disable({ params: { id: "low-ratio-v3x" } })
+      yield* TestClock.adjust("2 days")
+      home.documents.set("trackers/status/v3x", read(1.12))
+      expect((yield* api.fixes.list({ query: {} })).items.map((fix) => fix.id)).toEqual(["ratio-back-v3x"])
+      yield* api.trackers.enable({ params: { tracker: "v3x" } })
+      expect((yield* api.fixes.list({ query: {} })).items).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("a tracker Quai doesn't read is a 404; Prowlarr failing, a 502 in its words", () =>
     Effect.gen(function*() {
       const { api } = yield* setUp({ answer: prowlarr({}, true) })
