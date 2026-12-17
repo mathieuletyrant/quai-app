@@ -8,7 +8,14 @@ import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
-import { type Call, makeFakeHome, recordedHome, type Recording } from "../fakeHome.ts"
+import {
+  type Call,
+  type FakeHomeOptions,
+  historySince,
+  makeFakeHome,
+  recordedHome,
+  type Recording
+} from "../fakeHome.ts"
 import { fixture } from "../fixtures.ts"
 import { TestApp, testAppDroppingOn } from "../testApp.ts"
 
@@ -417,21 +424,39 @@ describe("upcoming: a watched movie, from the library to its last copy", () => {
       }))
     }
   })()
-  const watchedHome = (torrents: ReadonlyArray<typeof seeding>) => {
+  /** Radarr's history of a file imported from the torrent, or by hand (no torrent). */
+  const importOf = (
+    { date, fileId, from = runner, movieId = 55 }: {
+      readonly date: string
+      readonly fileId: number
+      readonly from?: string | null
+      readonly movieId?: number
+    }
+  ) => ({
+    movieId,
+    sourceTitle: release,
+    downloadId: from?.toUpperCase() ?? null,
+    eventType: "downloadFolderImported",
+    date,
+    data: { fileId: String(fileId), droppedPath: `/downloads/complete/radarr/${release}.mkv` }
+  })
+  const importedOnce = [importOf({ date: "2026-10-25T21:00:00Z", fileId: 900 })]
+  const watchedHome = (torrents: ReadonlyArray<typeof seeding>, imports = importedOnce) => {
     const recorded = recordedHome({
       "radarr GET /api/v3/calendar": { json: [] },
       "radarr GET /api/v3/movie": {
-        json: [{ id: 55, title: "Runner", year: 2026, tmdbId: 1377237, hasFile: true, sizeOnDisk: size }]
+        json: [
+          { id: 55, title: "Runner", year: 2026, tmdbId: 1377237, hasFile: true, sizeOnDisk: size },
+          { id: 56, title: "Walker", year: 2026, tmdbId: 56, hasFile: true, sizeOnDisk: size }
+        ]
       },
-      "radarr GET /api/v3/history/since": {
-        json: [{
-          movieId: 55,
-          sourceTitle: release,
-          downloadId: runner.toUpperCase(),
-          eventType: "grabbed",
-          date: "2026-10-25T20:00:00Z"
-        }]
-      },
+      "radarr GET /api/v3/history/since": historySince([{
+        movieId: 55,
+        sourceTitle: release,
+        downloadId: runner.toUpperCase(),
+        eventType: "grabbed",
+        date: "2026-10-25T20:00:00Z"
+      }, ...imports]),
       "radarr GET /api/v3/config/mediamanagement": "radarr/mediamanagement.json",
       "radarr GET /api/v3/queue": { json: { records: [] } },
       "reclaimerr GET /api/v1/candidates": "real/reclaimerr/candidates.json",
@@ -501,7 +526,7 @@ describe("upcoming: a watched movie, from the library to its last copy", () => {
       ])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("the downloads not mounted in Quai Home: the same rows, the torrent placed by what Radarr grabbed", () =>
+  it.effect("the downloads not mounted in Quai Home: the same rows, the torrent placed by what Radarr imported", () =>
     Effect.gen(function*() {
       yield* TestClock.setTime(now)
       const home = yield* makeFakeHome({ services: [...services], answer: watchedHome([seeding]) })
@@ -511,5 +536,66 @@ describe("upcoming: a watched movie, from the library to its last copy", () => {
         ["plannedDeletion", undefined],
         ["seedCleanup", size]
       ])
+    }).pipe(Effect.provide(TestApp)))
+
+  /** The space on the deletion's row and on the seed cleanup's. */
+  const spaceWith = (imports: typeof importedOnce, disk?: FakeHomeOptions["disk"]) =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(now)
+      const home = yield* makeFakeHome({
+        services: [...services],
+        answer: watchedHome([seeding], imports),
+        ...(disk === undefined ? {} : { disk })
+      })
+      yield* home.connect
+      const { items } = yield* (yield* pairedApi).upcoming.list({ query: {} })
+      return { space: rowsOf(items).map((row) => row[2]), calls: home.calls }
+    })
+
+  it.effect("its file replaced since by another: the torrent isn't the title's any more, its space isn't said", () =>
+    Effect.gen(function*() {
+      const replaced = [...importedOnce, importOf({ date: "2026-11-02T21:00:00Z", fileId: 901, from: null })]
+      expect((yield* spaceWith(replaced)).space).toEqual([undefined, undefined])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("grabbed for it, imported by hand as another movie: it holds that movie's file, not this one's", () =>
+    Effect.gen(function*() {
+      const asWalker = [importOf({ date: "2026-10-25T21:00:00Z", fileId: 900, movieId: 56 })]
+      expect((yield* spaceWith(asWalker)).space).toEqual([size, undefined])
+      expect((yield* spaceWith(asWalker, imported)).space).toEqual([size, undefined])
+    }).pipe(Effect.provide(TestApp)))
+
+  /** What is kept of the torrent's space, once sure of it, after a working out with these imports. */
+  const keptWith = (imports: typeof importedOnce) =>
+    Effect.gen(function*() {
+      const shown = yield* ShownSpaceBack
+      yield* shown.rememberSeeds([seeding], new Map([[runner, size]]))
+      yield* spaceWith(imports)
+      return (yield* shown.seeds).get(runner)?.frees
+    })
+
+  it.effect("the space kept for a torrent tied to another movie since is forgotten: Gone won't say it", () =>
+    Effect.gen(function*() {
+      const asWalker = [importOf({ date: "2026-10-25T21:00:00Z", fileId: 900, movieId: 56 })]
+      expect(yield* keptWith(asWalker)).toBeUndefined()
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the space kept for a torrent Quai is merely unsure of now (its file replaced) stays", () =>
+    Effect.gen(function*() {
+      const replaced = [...importedOnce, importOf({ date: "2026-11-02T21:00:00Z", fileId: 901, from: null })]
+      expect(yield* keptWith(replaced)).toBe(size)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("grabbed, never imported (blocked): its space isn't said to be the title's", () =>
+    Effect.gen(function*() {
+      expect((yield* spaceWith([])).space).toEqual([undefined, undefined])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the imports are read for the whole library in one call, none per title", () =>
+    Effect.gen(function*() {
+      const { calls } = yield* spaceWith(importedOnce)
+      const history = calls.filter((call) => call.path.startsWith("/api/v3/history"))
+      expect(history.filter((call) => !call.path.startsWith("/api/v3/history/since"))).toEqual([])
+      expect(history.filter((call) => call.path.includes("eventType=downloadFolderImported"))).toHaveLength(1)
     }).pipe(Effect.provide(TestApp)))
 })

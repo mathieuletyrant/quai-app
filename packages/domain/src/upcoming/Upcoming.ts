@@ -15,7 +15,7 @@ import { HomeLink, type LinkedHome, offlineMessage } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { HomeTime } from "../home/HomeTime.ts"
 import { workedOutList } from "../home/WorkedOutList.ts"
-import { epochSeconds, mediaManagementRead } from "../integrations/arr.ts"
+import { epochSeconds, libraryImportsRead, mediaManagementRead } from "../integrations/arr.ts"
 import {
   downloadCleanerJobRead,
   downloadCleanerRead,
@@ -40,7 +40,7 @@ import { spaceInputs } from "./SpaceInputs.ts"
 /** A torrent older than this is never looked up in the *arr history. */
 export const maxGrabLookbackMs = 400 * 24 * 3600_000
 
-/** How far back the grabs are read: a day before the oldest torrent (epoch seconds added), at most `maxGrabLookbackMs`. */
+/** How far back the grabs and the imports are read: a day before the oldest torrent (epoch seconds added), at most `maxGrabLookbackMs`. */
 export const grabsSince = (addedOn: ReadonlyArray<number>, now: number) =>
   Math.max(Math.min(now, ...addedOn.map((seconds) => seconds * 1000)) - 24 * 3600_000, now - maxGrabLookbackMs)
 
@@ -51,7 +51,8 @@ const known = <A>(reached: boolean, value: Option.Option<A>): A | null | undefin
 const nothingBack: SpaceBack = {
   deletions: new Map<number, number>(),
   torrents: new Map<string, number>(),
-  held: new Map<number, ReadonlyArray<string>>()
+  held: new Map<number, ReadonlyArray<string>>(),
+  disproved: new Set<string>()
 }
 
 /** The services Upcoming reads. */
@@ -109,16 +110,29 @@ export type StackReads = Effect.Success<ReturnType<typeof readStack>>
  */
 export type ToFix = Pick<WorkedOut, "detected" | "planned" | "unavailable" | "since">
 
-/** The library, its grabs since `since` and its hardlink settings: what space back is decided on. */
+/** The library, its grabs and imports since `since` and its hardlink settings: what space back is decided on. */
 const readLibrary = (reads: HomeReads["Service"], reach: Reach, since: number) =>
   reads.all({
     movies: reach.has("radarr") ? radarrMoviesRead : null,
     series: reach.has("sonarr") ? sonarrSeriesRead : null,
     radarrGrabs: reach.has("radarr") ? radarrGrabsRead(since) : null,
     sonarrGrabs: reach.has("sonarr") ? sonarrGrabsRead(since) : null,
+    radarrImports: reach.has("radarr") ? libraryImportsRead("radarr", since) : null,
+    sonarrImports: reach.has("sonarr") ? libraryImportsRead("sonarr", since) : null,
     radarrSettings: reach.has("radarr") ? mediaManagementRead("radarr") : null,
     sonarrSettings: reach.has("sonarr") ? mediaManagementRead("sonarr") : null
-  }, { optional: ["movies", "series", "radarrGrabs", "sonarrGrabs", "radarrSettings", "sonarrSettings"] }).pipe(
+  }, {
+    optional: [
+      "movies",
+      "series",
+      "radarrGrabs",
+      "sonarrGrabs",
+      "radarrImports",
+      "sonarrImports",
+      "radarrSettings",
+      "sonarrSettings"
+    ]
+  }).pipe(
     Effect.map(({ values }) => values)
   )
 
@@ -236,6 +250,10 @@ export const spaceFreed = ({ copies: shared, library, now, plans, reach, stack }
       radarr: known(reach.has("radarr"), library.radarrGrabs),
       sonarr: known(reach.has("sonarr"), library.sonarrGrabs)
     },
+    imports: {
+      radarr: known(reach.has("radarr"), library.radarrImports),
+      sonarr: known(reach.has("sonarr"), library.sonarrImports)
+    },
     hardlinks: hardlinksOf(library),
     torrents: known(reach.clients.length > 0, allFinished(stack.finished)),
     cleanups: plans.cleanups,
@@ -294,7 +312,7 @@ export const upcomingOf = (gathered: Gathered, frees: SpaceBack = spaceFreed(gat
  * The space a deletion Reclaimerr has just carried out gave back (Gone), read now: as Upcoming would
  * have said it, with the deletion due now; and, when none surely did, the torrents surely holding
  * its files still. `bytes` undefined when not sure: a torrent still seeds the files, the title isn't
- * found anymore, its size was never read. The torrents are placed by their grabs, not by the disk:
+ * found anymore, its size was never read. The torrents are placed by their imports, not by the disk:
  * it no longer shows the copy just deleted.
  */
 export interface CarriedOut {
@@ -338,7 +356,7 @@ const ownServices: ReadonlyArray<OwnService> = ["radarr", "sonarr", "cleanuparr"
 
 /**
  * How often Quai Home works Upcoming's own reads out: every 10 minutes. They are the calendars, the
- * torrents, the download cleaner, and, when something frees space, the library and its grabs: what
+ * torrents, the download cleaner, and, when something frees space, the library, its grabs and its imports: what
  * they plan moves by the hour. What goes is the To fix list's, every 2 minutes.
  */
 export const upcomingWorkedOutEveryMs = 10 * 60_000
@@ -403,6 +421,8 @@ export const carryOverReads = (
     series: orBefore(is("sonarr"), reading.library.series, was.series),
     radarrGrabs: orBefore(is("radarr"), reading.library.radarrGrabs, was.radarrGrabs),
     sonarrGrabs: orBefore(is("sonarr"), reading.library.sonarrGrabs, was.sonarrGrabs),
+    radarrImports: orBefore(is("radarr"), reading.library.radarrImports, was.radarrImports),
+    sonarrImports: orBefore(is("sonarr"), reading.library.sonarrImports, was.sonarrImports),
     radarrSettings: orBefore(is("radarr"), reading.library.radarrSettings, was.radarrSettings),
     sonarrSettings: orBefore(is("sonarr"), reading.library.sonarrSettings, was.sonarrSettings)
   }
@@ -492,7 +512,7 @@ export class Upcoming extends Context.Service<Upcoming, {
           shown.remember(frees.deletions, frees.held),
           Option.match(allFinished(stack.finished), {
             onNone: () => Effect.void,
-            onSome: (torrents) => shown.rememberSeeds(torrents, frees.torrents, shared)
+            onSome: (torrents) => shown.rememberSeeds(torrents, frees.torrents, shared, frees.disproved)
           })
         )
 

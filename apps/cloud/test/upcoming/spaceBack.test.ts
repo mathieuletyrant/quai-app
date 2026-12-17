@@ -25,7 +25,7 @@ const movieTorrent = (overrides: Partial<TorrentInput> = {}): TorrentInput => ({
 const base = (overrides: Partial<SpaceBackInput> = {}): SpaceBackInput => ({
   deletions: [{ candidateId: 9, title: "Dune", key: "movie:1", at: T1, sizeBytes: 57e9 }],
   torrents: [movieTorrent()],
-  grabs: new Map([["aaa", "movie:1"]]),
+  titles: new Map([["aaa", "movie:1"]]),
   releases: [{ key: "movie:1", name: "Dune.2021.1080p", size: 58e9 }],
   inLibrary: () => true,
   hardlinks: { movie: true, series: true },
@@ -135,7 +135,7 @@ describe("space back, with hardlinks", () => {
   it("a title that's only a year or a letter still matches by name", () => {
     const year = { candidateId: 10, title: "1917", key: "movie:3", at: T1, sizeBytes: 5e9 }
     const release = movieTorrent({ hash: "zzz", name: "1917.2019.2160p.UHD", size: 30e9, cleanup: undefined })
-    expect(claims(base({ deletions: [year], torrents: [release], grabs: new Map() }))).toEqual(nothing)
+    expect(claims(base({ deletions: [year], torrents: [release], titles: new Map() }))).toEqual(nothing)
   })
 
   it("a torrent Quai can't place that can't hold the title doesn't keep it from freeing", () => {
@@ -159,11 +159,11 @@ describe("space back, with hardlinks", () => {
     const release = { key: "movie:2", name: "Chainsaw.Man.The.Movie.Reze.Arc.2025.1080p-GRP", size: 5.5e9 }
     // Its hash is the cross-seed's own, not the grab's: by the release's name (a single file adds its extension)…
     const named = movieTorrent({ hash: "zzz", name: `${release.name}.mkv`, size: 5.6e9, cleanup: undefined })
-    expect(claims(base({ deletions: [reze], torrents: [named], grabs: new Map(), releases: [release] })))
+    expect(claims(base({ deletions: [reze], torrents: [named], titles: new Map(), releases: [release] })))
       .toEqual(nothing)
     // …or by its very size, under a name of another tracker.
     const sized = movieTorrent({ hash: "zzz", name: "Reze.2025.1080p.WEB", size: 5.5e9, cleanup: undefined })
-    expect(claims(base({ deletions: [reze], torrents: [sized], grabs: new Map(), releases: [release] })))
+    expect(claims(base({ deletions: [reze], torrents: [sized], titles: new Map(), releases: [release] })))
       .toEqual(nothing)
   })
 
@@ -186,7 +186,7 @@ describe("space back, with hardlinks", () => {
       { key: "series:123:s7", name: "Vampire.Diaries.2009.S07.MULTI.VFF.1080p.WEB.EAC3.5.1.x264-BTT", size: 42.4e9 },
       { key: "movie:270", name: "La.Liste.De.Schindler.1993.MULTI.VFF.1080p.BluRay.Remux-HDForever", size: 41.2e9 }
     ]
-    expect(claims(base({ deletions: [season7], torrents: [remux], grabs: new Map(), releases })))
+    expect(claims(base({ deletions: [season7], torrents: [remux], titles: new Map(), releases })))
       .toEqual({ deletions: [[4, 42.5e9]], torrents: [] })
   })
 
@@ -194,9 +194,11 @@ describe("space back, with hardlinks", () => {
     const season7 = { candidateId: 4, title: "Vampire Diaries S07", key: "series:123:s7", at: T1, sizeBytes: 42.5e9 }
     const season8 = movieTorrent({ hash: "zzz", name: "TVD.S08.1080p", size: 10.2e9, cleanup: undefined })
     const of = (key: string) => [{ key, name: "The.Vampire.Diaries.S08.MULTi.1080p.WEB.H265-CHiLL", size: 10.2e9 }]
-    expect(claims(base({ deletions: [season7], torrents: [season8], grabs: new Map(), releases: of("series:123:s8") })))
+    expect(
+      claims(base({ deletions: [season7], torrents: [season8], titles: new Map(), releases: of("series:123:s8") }))
+    )
       .toEqual({ deletions: [[4, 42.5e9]], torrents: [] })
-    expect(claims(base({ deletions: [season7], torrents: [season8], grabs: new Map(), releases: of("series:123") })))
+    expect(claims(base({ deletions: [season7], torrents: [season8], titles: new Map(), releases: of("series:123") })))
       .toEqual(nothing)
   })
 
@@ -205,7 +207,7 @@ describe("space back, with hardlinks", () => {
     const input = base({
       deletions: [{ candidateId: 7, title: "Show", key: "series:5:s2", at: T1, sizeBytes: 2e10 }],
       torrents: [pack],
-      grabs: new Map([["ppp", "series:5"]])
+      titles: new Map([["ppp", "series:5"]])
     })
     expect(claims(input)).toEqual(nothing)
   })
@@ -232,7 +234,7 @@ describe("the torrents holding a deletion's files", () => {
     expect(held(base({ torrents: [movieTorrent({ cleanup: { at: T1 - day, timing: "at", freesFiles: true } })] })))
       .toEqual([])
     expect(held(base({ torrents: [] }))).toEqual([])
-    expect(held(base({ grabs: new Map() }))).toEqual([])
+    expect(held(base({ titles: new Map() }))).toEqual([])
     expect(held(base({ torrents: undefined }))).toEqual([])
   })
 
@@ -242,6 +244,59 @@ describe("the torrents holding a deletion's files", () => {
       torrents: [movieTorrent(), crossSeed],
       copies: [{ hashes: ["aaa", "bbb"], elsewhere: true }]
     }))).toEqual([[9, ["aaa", "bbb"]]])
+  })
+})
+
+describe("a torrent Quai knows of but can't surely tie to a title", () => {
+  const unsure = (overrides: Partial<SpaceBackInput> = {}) =>
+    base({ titles: new Map(), maybe: new Map([["aaa", ["movie:1"]]]), ...overrides })
+
+  it("gives nothing, and keeps the deletion of a title it may hold from giving its own", () => {
+    expect(claims(unsure())).toEqual(nothing)
+    expect(claims(unsure({ torrents: [movieTorrent({ name: "renamed" })], releases: [] }))).toEqual(nothing)
+  })
+
+  it("says nothing of another title, even one its name has every word of", () => {
+    expect(claims(unsure({ maybe: new Map([["aaa", ["movie:2"]]]), releases: [] })))
+      .toEqual({ deletions: [[9, 57e9]], torrents: [] })
+  })
+
+  it("imports that are copies, not hardlinks: its files are its own all the same", () => {
+    expect(claims(unsure({ hardlinks: { movie: false, series: false } })))
+      .toEqual({ deletions: [[9, 57e9]], torrents: [["aaa", 58e9]] })
+  })
+
+  it("Cleanuparr found no hardlink holding its files: they are its alone", () => {
+    expect(claims(unsure({ torrents: [movieTorrent({ category: "cleanuparr-unlinked" })] })).torrents)
+      .toEqual([["aaa", 58e9]])
+  })
+
+  it("of one size with a torrent Cleanuparr found unlinked: that says nothing of its own files", () => {
+    const unlinked = movieTorrent({ hash: "bbb", category: "cleanuparr-unlinked" })
+    expect(claims(unsure({ torrents: [movieTorrent(), unlinked] }))).toEqual(nothing)
+  })
+
+  it("of one size with a torrent tied to another title: neither is sure", () => {
+    const other = movieTorrent({ hash: "bbb", category: "cleanuparr-unlinked" })
+    expect(claims(unsure({ torrents: [movieTorrent(), other], titles: new Map([["bbb", "movie:2"]]) })))
+      .toEqual(nothing)
+  })
+})
+
+describe("a torrent imported as another title than the one grabbed", () => {
+  const retied = (
+    overrides: Partial<SpaceBackInput> = {}
+  ) => [...spaceBack(base({ titles: new Map([["aaa", "movie:2"]]), retied: new Set(["aaa"]), ...overrides })).disproved]
+
+  it("disproves what was worked out for it and its cross-seeds, while it gives nothing back", () => {
+    expect(retied({ torrents: [movieTorrent({ hash: "AAA" }), movieTorrent({ hash: "bbb" })] })).toEqual(["aaa", "bbb"])
+    expect(retied({ retied: new Set() })).toEqual([])
+  })
+
+  it("not once its own space is sure, nor when the torrents weren't read", () => {
+    expect(retied({ inLibrary: () => false })).toEqual([])
+    expect(retied({ copies: [{ hashes: ["aaa"], elsewhere: false }] })).toEqual([])
+    expect(retied({ torrents: undefined })).toEqual([])
   })
 })
 
@@ -264,7 +319,7 @@ describe("space back, by the copies the disk shows", () => {
       claims(base({
         deletions: [],
         torrents: [movieTorrent({ category: "cleanuparr-unlinked" }), other],
-        grabs: new Map(),
+        titles: new Map(),
         copies: [{ hashes: ["aaa"], elsewhere: false }, { hashes: ["bbb"], elsewhere: false }]
       })).torrents
     ).toEqual([["aaa", 58e9], ["bbb", 58e9]])
@@ -287,8 +342,8 @@ describe("space back, by the copies the disk shows", () => {
     expect(claims(input)).toEqual({ deletions: [], torrents: [["aaa", 58e9]] })
   })
 
-  it("a copy elsewhere of torrents no grab places gives nothing", () => {
-    expect(claims(base({ grabs: new Map(), copies: [{ hashes: ["aaa"], elsewhere: true }] })).torrents).toEqual([])
+  it("a copy elsewhere of torrents no import places gives nothing", () => {
+    expect(claims(base({ titles: new Map(), copies: [{ hashes: ["aaa"], elsewhere: true }] })).torrents).toEqual([])
   })
 
   it("a torrent the disk didn't show is placed by its size, as without the disk", () => {
@@ -314,7 +369,7 @@ describe("space back says nothing it can't be sure of", () => {
         base({
           deletions: [],
           torrents: [unlinked],
-          grabs: new Map(),
+          titles: new Map(),
           hardlinks: { movie: undefined, series: undefined }
         })
       )

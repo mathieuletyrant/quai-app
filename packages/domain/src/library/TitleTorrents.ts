@@ -1,54 +1,24 @@
 /**
- * A title's torrents (GLOSSARY): the ones seeding the files it has in the library now. Radarr's or
- * Sonarr's history says which download each file was imported from; the disk's copies, which
+ * A title's torrents (GLOSSARY): the ones seeding the files it has in the library now. The
+ * imports say which download each file came from (`TorrentImports.ts`); the disk's copies, which
  * torrents share those files (its cross-seeds). Never by names nor sizes: a torrent Quai isn't sure
  * of is left out, and one whose file was replaced since isn't the title's any more. Pure.
  */
 import type { TitleTorrent } from "@quai/api"
-import { type ArrFile, type ArrImports, importedEvent } from "../integrations/arr.ts"
+import type { ArrFile, ArrImports } from "../integrations/arr.ts"
 import type { FinishedTorrent } from "../integrations/downloadClient.ts"
 import type { SeededFile } from "../storage/Copies.ts"
 import { seedingTorrent } from "../storage/SeedingOnly.ts"
+import { baseName, type Imported, importsOf } from "./TorrentImports.ts"
 
 /** What the library holds of a file: a movie's, or a season's by its number. */
 type Holding = "movie" | number
 
-/** A file of the library now, and the download's file it came from. */
-interface Imported {
-  readonly holding: Holding
-  /** The download's file, without its folders: Radarr may see them under another path. */
-  readonly name: string | undefined
-}
-
 /** The imports that made the title's files of now, by their torrent's lowercase hash. */
-export type ImportsByTorrent = ReadonlyMap<string, ReadonlyArray<Imported>>
+export type ImportsByTorrent = ReadonlyMap<string, ReadonlyArray<Imported<Holding>>>
 
-/** A path's last part. */
-export const baseName = (path: string) => path.split(/[\\/]/).at(-1)!
-
-/** The files a history says were imported, each with the download it came from. */
-export const importedFiles = (history: ArrImports) =>
-  history.flatMap(({ data, downloadId, eventType }) =>
-    (eventType ?? importedEvent) !== importedEvent || !data?.fileId || !downloadId ? [] : [{
-      fileId: data.fileId,
-      /** Its torrent's, lowercase. */
-      hash: downloadId.toLowerCase(),
-      name: data.droppedPath ? baseName(data.droppedPath) : undefined
-    }]
-  )
-
-export const importsByTorrent = (files: ReadonlyArray<ArrFile>, history: ArrImports): ImportsByTorrent => {
-  const holdings = new Map(files.map((file): [string, Holding] => [String(file.id), file.seasonNumber ?? "movie"]))
-  const imports = new Map<string, Array<Imported>>()
-  for (const { fileId, hash, name } of importedFiles(history)) {
-    const holding = holdings.get(fileId)
-    if (holding === undefined) continue
-    const known = imports.get(hash)
-    if (known === undefined) imports.set(hash, [{ holding, name }])
-    else known.push({ holding, name })
-  }
-  return imports
-}
+export const importsByTorrent = (files: ReadonlyArray<ArrFile>, history: ArrImports): ImportsByTorrent =>
+  importsOf(new Map(files.map((file): [string, Holding] => [String(file.id), file.seasonNumber ?? "movie"])), history)
 
 export interface TitleTorrentsInput {
   readonly imports: ImportsByTorrent
@@ -63,7 +33,7 @@ export interface TitleTorrentsInput {
  * holding's, when it has only one: in a pack of several seasons, Quai can't tell whose it is, nor
  * of a name two seasons share.
  */
-const holdingOf = (imported: ReadonlyArray<Imported>) => {
+const holdingOf = (imported: ReadonlyArray<Imported<Holding>>) => {
   const all = new Set(imported.map(({ holding }) => holding))
   const named = new Set(imported.map(({ name }) => name))
   return (file: string): Holding | undefined => {

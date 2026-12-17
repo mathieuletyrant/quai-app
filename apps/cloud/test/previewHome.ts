@@ -8,7 +8,7 @@ import { torrentsWatchId as watchIdOf } from "@quai/domain/integrations/download
 
 const torrentsWatchId = watchIdOf("qbittorrent")
 import { Effect } from "effect"
-import { type FakeHome, type FakeHomeOptions, recordedHome, type Recording } from "./fakeHome.ts"
+import { type FakeHome, type FakeHomeOptions, historySince, recordedHome, type Recording } from "./fakeHome.ts"
 import { fixture } from "./fixtures.ts"
 
 /**
@@ -54,6 +54,14 @@ const ofParent = (path: string, parameter: "movieId" | "seriesId", days: number)
     return { json: json.filter((row) => row[parameter] === id) }
   }
 }
+
+/** The whole library's history: its grabs, and the imports a title's page reads title by title. */
+const previewHistory = (grabs: string, imports: string, days: number): Recording =>
+  historySince(
+    [grabs, imports].flatMap((path) =>
+      (shifted(path, days) as { readonly json: ReadonlyArray<{ readonly eventType: string }> }).json
+    )
+  )
 
 /** The episodes of the library's series (`episodes-library.json`), and To fix's series 9 (`episodes.json`). */
 const previewEpisodes = (days: number) => {
@@ -135,7 +143,11 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "sonarr GET /api/v3/rootfolder": "demo/sonarr/rootfolder.json",
   "radarr GET /api/v3/queue": shifted("demo/radarr/queue.json", days),
   "radarr GET /api/v3/wanted/missing": "demo/radarr/wanted-missing.json",
-  "radarr GET /api/v3/history/since": shifted("demo/radarr/history-since.json", days),
+  "radarr GET /api/v3/history/since": previewHistory(
+    "demo/radarr/history-since.json",
+    "demo/radarr/history-movie.json",
+    days
+  ),
   "radarr GET /api/v3/release": "demo/radarr/release.json",
   "radarr GET /api/v3/manualimport": "demo/radarr/manualimport.json",
   "radarr GET /api/v3/calendar": shifted("demo/radarr/calendar.json", days),
@@ -144,7 +156,11 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "sonarr GET /api/v3/series/lookup": { json: [] },
   "sonarr GET /api/v3/queue": shifted("demo/sonarr/queue.json", days),
   "sonarr GET /api/v3/wanted/missing": "demo/sonarr/wanted-missing.json",
-  "sonarr GET /api/v3/history/since": shifted("demo/sonarr/history-since.json", days),
+  "sonarr GET /api/v3/history/since": previewHistory(
+    "demo/sonarr/history-since.json",
+    "demo/sonarr/history-series.json",
+    days
+  ),
   "sonarr GET /api/v3/release": "demo/sonarr/release.json",
   "sonarr GET /api/v3/manualimport": "demo/sonarr/manualimport.json",
   "sonarr GET /api/v3/episode": previewEpisodes(days),

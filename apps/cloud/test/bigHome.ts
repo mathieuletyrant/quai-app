@@ -11,7 +11,7 @@
  * The recorded candidates are titles cut from the recorded library: each copy's candidates are tied,
  * in turn, to that copy's movies and series by TMDB id, so the joins find something.
  */
-import { QueuePage } from "@quai/domain/integrations/arr.ts"
+import { LibraryImports, QueuePage } from "@quai/domain/integrations/arr.ts"
 import {
   DownloadCleanerSettings,
   settingsRead,
@@ -192,6 +192,10 @@ const candidateList = (copies: number, radarr: number, sonarr: number) => {
 
 const decode = <A, I>(schema: Schema.Codec<A, I>, value: unknown): A => Schema.decodeUnknownSync(schema)(value)
 
+/** Each grab's file, imported: its row's id stands for the file's. */
+const importsOf = (grabs: ReadonlyArray<Json>) =>
+  grabs.map((grab) => ({ ...grab, eventType: "downloadFolderImported", data: { fileId: String(grab.id) } }))
+
 /** The real home, `factor` times over (or as many copies as `Copies` says for each service). */
 export const bigHome = (factor: number | Copies) => {
   const copies: Copies = typeof factor === "number"
@@ -204,11 +208,13 @@ export const bigHome = (factor: number | Copies) => {
     movies: decode(RadarrMovies, radarr.movies),
     radarrMissing: decode(RadarrMissing, { records: radarr.missing }).records,
     radarrGrabs: decode(RadarrGrabs, radarr.grabs),
+    radarrImports: decode(LibraryImports, importsOf(radarr.grabs)),
     radarrCalendar: decode(RadarrCalendar, radarr.calendar),
     radarrQueue: decode(QueuePage, { records: queues.radarrQueue }).records,
     series: decode(SonarrSeries, sonarr.series),
     sonarrMissing: decode(SonarrMissing, { records: sonarr.missing }).records,
     sonarrGrabs: decode(SonarrGrabs, sonarr.grabs),
+    sonarrImports: decode(LibraryImports, importsOf(sonarr.grabs)),
     sonarrCalendar: decode(SonarrCalendar, sonarr.calendar),
     episodes: decode(SonarrEpisodes, sonarr.episodes),
     sonarrQueue: decode(QueuePage, { records: queues.sonarrQueue }).records,

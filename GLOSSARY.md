@@ -677,7 +677,7 @@ _Avoid_: stuck removal (that is the queue cleaner)
 **Space back**. When a title's room on the disk really comes back: once its last *copy* is gone,
 the library's and every torrent's seeding the same files (cross-seeds too). A planned deletion or a
 seed cleanup alone may give nothing back. Upcoming says it on the row of the copy that surely goes
-last, by the *copies* when Quai Home sees the downloads, else by what Radarr and Sonarr grabbed and
+last, by the *copies* when Quai Home sees the downloads, else by what Radarr and Sonarr imported and
 the torrents' sizes. Once carried out, a *gone* says it only when sure: a deletion, what the stack
 says right then, else what Upcoming last worked out for it; a seed cleanup, what Upcoming last
 worked out, or the torrent's size as last listed when its files were the torrents' alone (the disk

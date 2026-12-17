@@ -291,7 +291,7 @@ export const RadarrGrabs = Schema.Array(Schema.Struct({
   data: Schema.optional(Schema.Struct({ size: Schema.optional(Schema.NullOr(Schema.String)) }))
 }))
 
-/** The grabs since `ms`: what To fix knows was grabbed, what Upcoming ties each torrent to. */
+/** The grabs since `ms`: what To fix knows was grabbed, the releases Upcoming matches a cross-seed to. */
 export const radarrGrabsRead = (ms: number): Read<typeof RadarrGrabs.Type> & { readonly service: "radarr" } => ({
   service: "radarr",
   path: grabsSincePath(ms),
