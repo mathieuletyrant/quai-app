@@ -491,7 +491,7 @@ describe("space back", () => {
       sizeBytes: deletion.sizeBytes
     })),
     torrents,
-    grabs: new Map(
+    titles: new Map(
       world.torrents.flatMap((torrent, index) =>
         torrent.grabbedFor === undefined ? [] : [[hashOf(index), torrent.grabbedFor] as const]
       )
@@ -629,7 +629,7 @@ describe("space back", () => {
           category: undefined,
           cleanup: undefined
         })),
-        grabs: new Map(),
+        titles: new Map(),
         releases: [],
         inLibrary: () => true,
         hardlinks: { movie: true, series: true },
@@ -652,7 +652,7 @@ describe("space back", () => {
           category: undefined,
           cleanup: undefined
         }],
-        grabs: new Map(),
+        titles: new Map(),
         releases: [],
         inLibrary: () => true,
         hardlinks: { movie: true, series: true },

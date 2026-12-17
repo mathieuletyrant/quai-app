@@ -6,7 +6,7 @@ import type { CallRequest } from "../home/HomeLink.ts"
 import type { ArrFile, ArrImports } from "../integrations/arr.ts"
 import { monitorNewSeasons } from "../integrations/sonarr.ts"
 import { copiedFiles, type SeededFile } from "../storage/Copies.ts"
-import { baseName, importedFiles } from "./TitleTorrents.ts"
+import { baseName, importedFiles } from "./TorrentImports.ts"
 
 export interface DeletionSpace {
   readonly leaveSeeding: number

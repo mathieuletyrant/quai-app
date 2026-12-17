@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { epochSeconds, seasonOfRelease } from "@quai/domain/integrations/arr.ts"
+import { epochSeconds, type LibraryImports, seasonOfRelease } from "@quai/domain/integrations/arr.ts"
 import type { SeedCleanup } from "@quai/domain/integrations/cleanuparr.ts"
 import type { FinishedTorrent } from "@quai/domain/integrations/downloadClient.ts"
 import { RadarrMovies } from "@quai/domain/integrations/radarr.ts"
@@ -12,11 +12,11 @@ import {
 import { SonarrSeries } from "@quai/domain/integrations/sonarr.ts"
 import {
   grabKey,
-  grabsByHash,
   libraryHolds,
   releasesOf,
   spaceInputs,
-  type SpaceReads
+  type SpaceReads,
+  titlesByHash
 } from "@quai/domain/upcoming/SpaceInputs.ts"
 import { grabsSince, maxGrabLookbackMs } from "@quai/domain/upcoming/Upcoming.ts"
 import { Schema } from "effect"
@@ -62,19 +62,6 @@ describe("where a release's files are in the library", () => {
     expect(grabKey({ movieId: 304 })).toBe("movie:304")
   })
 
-  it("each torrent's hash, in lowercase, to its title", () => {
-    expect([...grabsByHash({
-      radarr: [{ movieId: 304, date: "2026-11-22T10:59:31Z", downloadId: "D3904AE6" }],
-      sonarr: [{
-        episodeId: 1,
-        seriesId: 233,
-        date: "2026-11-24T09:33:01Z",
-        downloadId: "A0232",
-        sourceTitle: "Notre.Maison.S01"
-      }, { episodeId: 2, date: "x", downloadId: null }]
-    })]).toEqual([["d3904ae6", "movie:304"], ["a0232", "series:233:s1"]])
-  })
-
   it("each release grabbed, with its title and the size its indexer listed", () => {
     expect(releasesOf({
       radarr: [{
@@ -96,6 +83,92 @@ describe("where a release's files are in the library", () => {
       { key: "series:123:s8", name: "Vampire.Diaries.S08", size: undefined }
     ])
     expect(releasesOf({ radarr: null, sonarr: undefined })).toEqual([])
+  })
+})
+
+/** An episode's file imported: from a torrent, or by hand (null). */
+const episodeImport = (
+  hash: string | null,
+  fileId: number,
+  [season, episode]: readonly [number, number],
+  date = "2026-11-02T00:00:00Z"
+): LibraryImports[number] => ({
+  eventType: "downloadFolderImported",
+  seriesId: 5,
+  episodeId: season * 100 + episode,
+  episode: { seasonNumber: season },
+  date,
+  downloadId: hash,
+  data: { fileId: String(fileId) }
+})
+
+/** The titles of the one torrent "AAA", grabbed for series 5 by that release name. */
+const tied = (release: string | undefined, sonarr: LibraryImports, radarr: LibraryImports = []) => {
+  const { maybe, titles } = titlesByHash({
+    grabs: {
+      radarr: [],
+      sonarr: release === undefined ? [] : [{
+        episodeId: 101,
+        seriesId: 5,
+        date: "2026-11-01T00:00:00Z",
+        downloadId: "AAA",
+        sourceTitle: release
+      }]
+    },
+    imports: { radarr, sonarr }
+  })
+  return { title: titles.get("aaa"), maybe: maybe?.get("aaa") }
+}
+
+describe("the title a torrent is tied to", () => {
+  it("the season its files were imported as, with or without a grab, whatever the hash's case", () => {
+    expect(tied("Show.S01.1080p", [episodeImport("AAA", 1, [1, 1])])).toEqual({ title: "series:5:s1" })
+    expect(tied(undefined, [episodeImport("aaa", 1, [1, 1])])).toEqual({ title: "series:5:s1" })
+  })
+
+  it("the season imported, not the one its name says", () => {
+    expect(tied("Show.S01.1080p", [episodeImport("AAA", 1, [2, 1])])).toEqual({ title: "series:5:s2" })
+  })
+
+  it("a pack: the whole series, even with one season imported or left of it", () => {
+    expect(tied("Show.S01-S02", [episodeImport("AAA", 1, [1, 1]), episodeImport("AAA", 2, [2, 1])]))
+      .toEqual({ title: "series:5" })
+    expect(tied("Show.INTEGRALE", [episodeImport("AAA", 1, [1, 1])])).toEqual({ title: "series:5" })
+    const replaced = episodeImport("BBB", 3, [2, 1], "2026-11-09T00:00:00Z")
+    expect(tied("Show.S01", [episodeImport("AAA", 1, [1, 1]), episodeImport("AAA", 2, [2, 1]), replaced]))
+      .toEqual({ title: "series:5" })
+  })
+
+  it("every file replaced since, by another torrent or by hand: not surely, whatever the history's order", () => {
+    const first = episodeImport("AAA", 1, [1, 1])
+    for (const from of ["BBB", null]) {
+      const then = episodeImport(from, 2, [1, 1], "2026-11-09T00:00:00Z")
+      expect(tied("Show.S01", [first, then])).toEqual({ maybe: ["series:5:s1"] })
+      expect(tied("Show.S01", [then, first])).toEqual({ maybe: ["series:5:s1"] })
+    }
+  })
+
+  it("one of its files replaced since: still the season's", () => {
+    const imports = [episodeImport("AAA", 1, [1, 1]), episodeImport("AAA", 2, [1, 2])]
+    expect(tied("Show.S01", [...imports, episodeImport("BBB", 3, [1, 2], "2026-11-09T00:00:00Z")]))
+      .toEqual({ title: "series:5:s1" })
+  })
+
+  it("grabbed and never imported, or imported as two series: not surely", () => {
+    expect(tied("Show.S01", [])).toEqual({ maybe: ["series:5:s1"] })
+    expect(tied("Show.S01", [episodeImport("AAA", 1, [1, 1]), { ...episodeImport("AAA", 2, [1, 9]), seriesId: 6 }]))
+      .toEqual({ maybe: ["series:5:s1", "series:6:s1"] })
+  })
+
+  it("an import that names no season is the series'; another event, or no file named, is no import", () => {
+    expect(tied(undefined, [{ ...episodeImport("AAA", 1, [1, 1]), episode: null }])).toEqual({ title: "series:5" })
+    expect(tied(undefined, [{ ...episodeImport("AAA", 1, [1, 1]), eventType: "grabbed" }])).toEqual({})
+    expect(tied(undefined, [{ ...episodeImport("AAA", 1, [1, 1]), data: null }])).toEqual({})
+  })
+
+  it("a file's id is its service's own: Radarr's and Sonarr's of one number are two files", () => {
+    const movie = { movieId: 55, date: "2026-11-09T00:00:00Z", downloadId: "BBB", data: { fileId: "1" } }
+    expect(tied("Show.S01", [episodeImport("AAA", 1, [1, 1])], [movie])).toEqual({ title: "series:5:s1" })
   })
 })
 
@@ -156,6 +229,10 @@ describe("space back's input", () => {
     movies: radarrMovie(),
     series: null,
     grabs: { radarr: [{ movieId: 55, date: "2026-11-01T00:00:00Z", downloadId: "AAA" }], sonarr: null },
+    imports: {
+      radarr: [{ movieId: 55, date: "2026-11-01T01:00:00Z", downloadId: "AAA", data: { fileId: "900" } }],
+      sonarr: null
+    },
     hardlinks: { movie: true, series: undefined },
     torrents: [finished],
     cleanups: [],
@@ -180,14 +257,16 @@ describe("space back's input", () => {
       category: "radarr",
       cleanup: { at: now + day, timing: "at", freesFiles: true }
     }])
-    expect([...input.grabs]).toEqual([["aaa", "movie:55"]])
+    expect([...input.titles]).toEqual([["aaa", "movie:55"]])
   })
 
-  it("no qBittorrent reached: no torrent holds anything; reached but silent, or the grabs silent: nothing is sure", () => {
+  it("no qBittorrent reached: no torrent holds anything; reached but silent, or the history silent: nothing is sure", () => {
     expect(spaceInputs(reads({ torrents: null })).torrents).toEqual([])
     expect(spaceInputs(reads({ torrents: undefined })).torrents).toBeUndefined()
     expect(spaceInputs(reads({ grabs: { radarr: undefined, sonarr: [] } })).torrents).toBeUndefined()
     expect(spaceInputs(reads({ grabs: { radarr: [], sonarr: undefined } })).torrents).toBeUndefined()
+    expect(spaceInputs(reads({ imports: { radarr: undefined, sonarr: [] } })).torrents).toBeUndefined()
+    expect(spaceInputs(reads({ imports: { radarr: [], sonarr: undefined } })).torrents).toBeUndefined()
   })
 
   it("reads the grabs from a day before the oldest torrent, at most 400 days back", () => {

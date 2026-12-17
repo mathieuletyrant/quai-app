@@ -800,6 +800,13 @@ describe("gone: a watched movie, from the library to its last copy", () => {
           downloadId: runner.toUpperCase(),
           eventType: "grabbed",
           date: "2026-10-25T20:00:00Z"
+        }, {
+          movieId: 55,
+          sourceTitle: release,
+          downloadId: runner.toUpperCase(),
+          eventType: "downloadFolderImported",
+          date: "2026-10-25T21:00:00Z",
+          data: { fileId: "900", droppedPath: `/downloads/complete/radarr/${release}.mkv` }
         }]
       },
       "radarr GET /api/v3/config/mediamanagement": "radarr/mediamanagement.json",

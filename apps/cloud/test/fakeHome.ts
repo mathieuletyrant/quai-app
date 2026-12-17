@@ -102,6 +102,13 @@ export const recordedHome = (
   return typeof recording === "function" ? recording(call) : recording
 }
 
+/** Radarr's or Sonarr's history since a date: the rows of the event asked, as they filter it themselves. */
+export const historySince =
+  <Row extends { readonly eventType: string }>(rows: ReadonlyArray<Row>): Recording => (call) => {
+    const event = new URLSearchParams(call.path.split("?")[1]).get("eventType")
+    return { json: rows.filter((row) => row.eventType === event) }
+  }
+
 /** Transmission's one route, as `routeOf` names it. */
 export const transmissionRoute = "transmission POST /transmission/rpc"
 

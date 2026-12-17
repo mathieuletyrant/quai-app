@@ -53,8 +53,10 @@ export interface SpaceBackInput {
   readonly deletions: ReadonlyArray<DeletionInput>
   /** Every finished torrent; undefined when the download client couldn't be read (nothing can be sure then). */
   readonly torrents: ReadonlyArray<TorrentInput> | undefined
-  /** The title each download was grabbed for, by lowercase hash. */
-  readonly grabs: ReadonlyMap<string, TitleKey>
+  /** The title whose files of now each torrent was imported as, by lowercase hash. */
+  readonly titles: ReadonlyMap<string, TitleKey>
+  /** The titles a torrent not surely tied to one may hold files of, by lowercase hash: it was grabbed or imported as them. */
+  readonly maybe?: ReadonlyMap<string, ReadonlyArray<TitleKey>> | undefined
   /** The releases grabbed, with their titles: what a cross-seed under another hash is matched to. */
   readonly releases: ReadonlyArray<ReleaseInput>
   /** Whether the title's files may still be in the library (true when Quai can't tell). */
@@ -106,19 +108,20 @@ export interface FileSet {
   readonly torrents: ReadonlyArray<TorrentInput>
   /** The title they are in the library as; `null` when known not to be; undefined when Quai can't place them. */
   readonly key: TitleKey | null | undefined
+  /** With no `key`: the titles whose files they may be; none when nothing says. */
+  readonly maybe?: ReadonlyArray<TitleKey>
   /** The disk shows a copy that is no torrent's on their files; undefined when the disk didn't tell. */
   readonly elsewhere?: boolean
 }
 
-type Placing = Pick<SpaceBackInput, "grabs" | "unlinkedCategory">
+type Placing = Pick<SpaceBackInput, "titles" | "maybe" | "unlinkedCategory">
 
-/** The one title the torrents were grabbed for; undefined when none was, or when they disagree. */
-const grabbedFor = (input: Placing, members: ReadonlyArray<TorrentInput>): TitleKey | undefined => {
-  const keys = new Set(members.flatMap((member) => {
-    const key = input.grabs.get(member.hash.toLowerCase())
-    return key === undefined ? [] : [key]
-  }))
-  return keys.size === 1 ? [...keys][0]! : undefined
+/** The one title the torrents are tied to; when there isn't one surely, those they may be of. */
+const placed = (input: Placing, members: ReadonlyArray<TorrentInput>): Pick<FileSet, "key" | "maybe"> => {
+  const hashes = members.map((member) => member.hash.toLowerCase())
+  const tied = new Set(hashes.flatMap((hash) => input.titles.get(hash) ?? []))
+  const all = [...new Set([...tied, ...hashes.flatMap((hash) => input.maybe?.get(hash) ?? [])])]
+  return tied.size === 1 && all.length === 1 ? { key: all[0] } : { key: undefined, maybe: all }
 }
 
 /** The sets the disk shows: the files of one no copy holds but its torrents are in no library. */
@@ -132,12 +135,17 @@ const sharedSets = (
     if (members.length === 0) return []
     return [{
       torrents: members,
-      key: shared.elsewhere ? grabbedFor(input, members) : null,
+      ...(shared.elsewhere ? placed(input, members) : { key: null }),
       elsewhere: shared.elsewhere
     }]
   })
 
-/** The torrents the disk didn't show, grouped by their size, each set placed by its grabs. */
+/**
+ * The torrents the disk didn't show, grouped by their size. The one place a size stands for the
+ * files: with the downloads not mounted in Quai Home nothing else tells a cross-seed, and taking
+ * it for another file would say space comes back while it still holds it. The title itself is
+ * never told by the size: only by the imports of one of them.
+ */
 const sizedSets = (input: Placing, torrents: ReadonlyArray<TorrentInput>): ReadonlyArray<FileSet> => {
   const sets = new Map<string, Array<TorrentInput>>()
   for (const torrent of torrents) {
@@ -147,11 +155,12 @@ const sizedSets = (input: Placing, torrents: ReadonlyArray<TorrentInput>): Reado
     else set.push(torrent)
   }
   return [...sets.values()].map((members): FileSet => {
-    const grabbed = members.some((member) => input.grabs.has(member.hash.toLowerCase()))
-    if (grabbed) return { torrents: members, key: grabbedFor(input, members) }
+    const known = placed(input, members)
+    if (known.key !== undefined) return { torrents: members, ...known }
     const unlinked = input.unlinkedCategory !== undefined &&
+      !members.some((member) => input.titles.has(member.hash.toLowerCase())) &&
       members.some((member) => member.category === input.unlinkedCategory)
-    return { torrents: members, key: unlinked ? null : undefined }
+    return { torrents: members, ...(unlinked ? { key: null } : known) }
   })
 }
 
@@ -355,14 +364,13 @@ const firstDeletions = (deletions: ReadonlyArray<DeletionInput>) => {
       .sort((left, right) => left.deletion.at - right.deletion.at || left.index - right.index)[0]?.deletion
 }
 
-/** Whether a set placed in the library may share files with `key`, one covering the other: indexed once, then looked up. */
+/** Whether a set placed in the library, or that may be, may share files with `key`, one covering the other: indexed once, then looked up. */
 const placedOverlap = (sets: ReadonlyArray<FileSet>) => {
   const placed = new Set<TitleKey>()
   const titles = new Set<TitleKey>()
-  for (const set of sets) {
-    if (typeof set.key !== "string") continue
-    placed.add(set.key)
-    titles.add(titleOf(set.key))
+  for (const key of sets.flatMap((set) => set.key === undefined ? set.maybe ?? [] : set.key ?? [])) {
+    placed.add(key)
+    titles.add(titleOf(key))
   }
   // A set of the title or of its series covers it; a whole title covers the sets of its seasons.
   return (key: TitleKey) => placed.has(key) || placed.has(titleOf(key)) || (key === titleOf(key) && titles.has(key))
@@ -378,12 +386,15 @@ const copiesOf = (
   set: FileSet,
   firstDeletionOf: (key: TitleKey) => DeletionInput | undefined
 ): ReadonlyArray<Going> | undefined => {
-  if (set.key === undefined) return undefined
+  // Not surely which title's, but surely a movie's or a series': enough to know its imports are copies.
+  const known = set.key === undefined ? set.maybe?.[0] : set.key
+  if (known === undefined) return undefined
   // A copy the disk shows is a hardlink, whatever the setting says of the imports to come.
-  const hardlinked = set.key === null ? false : set.elsewhere === true ? true : input.hardlinks[kindOf(set.key)]
+  const hardlinked = known === null ? false : set.elsewhere === true ? true : input.hardlinks[kindOf(known)]
   if (hardlinked === undefined) return undefined
   const torrents = set.torrents.map(torrentGoing)
   if (!hardlinked || set.key === null) return torrents
+  if (set.key === undefined) return undefined
   const deletion = firstDeletionOf(set.key)
   if (deletion !== undefined) {
     return [...torrents, { row: { deletion: deletion.candidateId }, earliest: deletion.at, latest: deletion.at }]
@@ -394,7 +405,7 @@ const copiesOf = (
 
 /** Who holds a title's files, as far as the torrents tell. */
 interface Holds {
-  /** A set placed on the title's files, or on those of one covering it. */
+  /** A set placed on the title's files, or on those of one covering it; or that may be. */
   readonly placed: (key: TitleKey) => boolean
   /** A set the disk shows linked to them, whatever the import setting says now. */
   readonly linked: (key: TitleKey) => boolean
@@ -405,7 +416,8 @@ interface Holds {
 const holdsOf = (sets: ReadonlyArray<FileSet>, releases: ReadonlyArray<ReleaseInput>): Holds => ({
   placed: placedOverlap(sets),
   linked: placedOverlap(sets.filter((set) => set.elsewhere === true)),
-  might: mayHold(sets.filter((set) => set.key === undefined), releases)
+  // One known to be some title's, if not surely which, is told by those titles: its name says no more.
+  might: mayHold(sets.filter((set) => set.key === undefined && (set.maybe ?? []).length === 0), releases)
 })
 
 /**

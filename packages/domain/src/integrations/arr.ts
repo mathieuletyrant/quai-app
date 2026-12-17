@@ -128,9 +128,12 @@ export const QueuePage = Schema.Struct({ records: Schema.Array(QueueRecord) })
 /** The queue's largest page: one read covers any home's queue. */
 export const queuePageSize = 500
 
+/** The history's `eventType` rows since `ms` (epoch milliseconds), the whole library's. */
+const historySincePath = (ms: number, eventType: string) =>
+  `/api/v3/history/since?date=${encodeURIComponent(new Date(ms).toISOString())}&eventType=${eventType}`
+
 /** The grabs since `ms` (epoch milliseconds). */
-export const grabsSincePath = (ms: number) =>
-  `/api/v3/history/since?date=${encodeURIComponent(new Date(ms).toISOString())}&eventType=grabbed`
+export const grabsSincePath = (ms: number) => historySincePath(ms, "grabbed")
 
 /** How far back the grabs are read: a grab older than this, still without a file, doesn't count. */
 export const grabLookbackMs = 30 * 24 * 3600_000
@@ -374,7 +377,7 @@ export const ArrFiles = Schema.Array(ArrFile)
  * The imports of a title's history (Radarr's `/api/v3/history/movie`, Sonarr's `/api/v3/history/series`):
  * which download each file came from. Its whole history, unlike the grabs since a date.
  */
-export const ArrImports = Schema.Array(Schema.Struct({
+const importFields = {
   eventType: Schema.optional(Schema.String),
   /** The download's id: a torrent's hash. None for a file imported by hand. */
   downloadId: Schema.optional(Schema.NullOr(Schema.String)),
@@ -384,11 +387,34 @@ export const ArrImports = Schema.Array(Schema.Struct({
     /** The download's own file, where Radarr or Sonarr saw it. */
     droppedPath: Schema.optional(Schema.NullOr(Schema.String))
   })))
-}))
+}
+export const ArrImports = Schema.Array(Schema.Struct(importFields))
 export type ArrImports = typeof ArrImports.Type
 
 /** The history's event for a download's file imported. */
 export const importedEvent = "downloadFolderImported"
+
+/** The whole library's imports since a date: each with the movie, or the series and the episode, it was for. */
+export const LibraryImports = Schema.Array(Schema.Struct({
+  ...importFields,
+  date: Schema.String,
+  movieId: Schema.optional(Schema.Number),
+  seriesId: Schema.optional(Schema.Number),
+  episodeId: Schema.optional(Schema.Number),
+  /** Sonarr's only: an import says its season nowhere else. */
+  episode: Schema.optional(Schema.NullOr(Schema.Struct({ seasonNumber: Schema.Number })))
+}))
+export type LibraryImports = typeof LibraryImports.Type
+
+/** Every file Radarr or Sonarr imported since `ms`, in one call: what Upcoming ties each torrent to its title by. */
+export const libraryImportsRead = <S extends "radarr" | "sonarr">(
+  service: S,
+  ms: number
+): Read<LibraryImports> & { readonly service: S } => ({
+  service,
+  path: historySincePath(ms, importedEvent) + (service === "sonarr" ? "&includeEpisode=true" : ""),
+  schema: LibraryImports
+})
 
 /** A file as a title's page shows it. */
 export const mediaFile = (file: ArrFile): MediaFile => {

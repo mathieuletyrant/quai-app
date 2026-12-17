@@ -65,6 +65,7 @@ const spaceReadsOf = (home: BigHome): SpaceReads => ({
   movies: home.movies,
   series: home.series,
   grabs: { radarr: home.radarrGrabs, sonarr: home.sonarrGrabs },
+  imports: { radarr: home.radarrImports, sonarr: home.sonarrImports },
   hardlinks: { movie: true, series: true },
   torrents: home.torrents,
   cleanups: cleanupsOf(home),
@@ -116,6 +117,8 @@ export const gatheredOf = (home: BigHome): Gathered => {
       series: Option.some(home.series),
       radarrGrabs: Option.some(home.radarrGrabs),
       sonarrGrabs: Option.some(home.sonarrGrabs),
+      radarrImports: Option.some(home.radarrImports),
+      sonarrImports: Option.some(home.sonarrImports),
       radarrSettings: hardlinks,
       sonarrSettings: hardlinks
     }

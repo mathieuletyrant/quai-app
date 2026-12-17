@@ -1,10 +1,11 @@
-import { seasonOfRelease } from "../integrations/arr.ts"
+import { type LibraryImports, seasonOfRelease } from "../integrations/arr.ts"
 import type { SeedCleanup } from "../integrations/cleanuparr.ts"
 import type { FinishedTorrent } from "../integrations/downloadClient.ts"
 import type { RadarrGrabs, RadarrMovie } from "../integrations/radarr.ts"
 import { candidateTitleKey, type PlannedCandidate } from "../integrations/reclaimerr.ts"
 import type { SonarrGrabs, SonarrSeries } from "../integrations/sonarr.ts"
 import * as LibraryId from "../library/LibraryId.ts"
+import { type ImportedTitles, importedTitles } from "../library/TorrentImports.ts"
 import { dueAt } from "./Rows.ts"
 import type { ReleaseInput, SharedFiles, SpaceBackInput, TitleKey, TorrentInput } from "./SpaceBack.ts"
 
@@ -20,6 +21,8 @@ export interface SpaceReads {
   readonly series: ReadonlyArray<SonarrSeries> | null | undefined
   /** Each grabbing service's grabs, by service: a tool that grabs gets its key here, and every rule reads it. */
   readonly grabs: GrabReads
+  /** Radarr's and Sonarr's imports: what each torrent is tied to its title by. */
+  readonly imports: ImportReads
   /** Whether Radarr's and Sonarr's imports are hardlinks: undefined when not read. */
   readonly hardlinks: { readonly movie: boolean | undefined; readonly series: boolean | undefined }
   readonly torrents: ReadonlyArray<FinishedTorrent> | null | undefined
@@ -34,6 +37,12 @@ export interface SpaceReads {
 export interface GrabReads {
   readonly radarr: typeof RadarrGrabs.Type | null | undefined
   readonly sonarr: typeof SonarrGrabs.Type | null | undefined
+}
+
+/** Each service's imports, as `GrabReads`. */
+export interface ImportReads {
+  readonly radarr: LibraryImports | null | undefined
+  readonly sonarr: LibraryImports | null | undefined
 }
 
 /** Every grab of every service, whatever the service: the one list the rules below go through. */
@@ -54,13 +63,50 @@ export const grabKey = (
 }
 
 /** Each torrent's hash (lowercase) to the title it was grabbed for. */
-export const grabsByHash = (reads: GrabReads): ReadonlyMap<string, TitleKey> => {
+const grabsByHash = (reads: GrabReads): ReadonlyMap<string, TitleKey> => {
   const grabs = new Map<string, TitleKey>()
   for (const grab of allGrabs(reads)) {
     const key = grabKey(grab)
     if (key !== undefined && grab.downloadId) grabs.set(grab.downloadId.toLowerCase(), key)
   }
   return grabs
+}
+
+/**
+ * The one title whose files of now a torrent was imported as; undefined when none is, or several.
+ * A season only when the torrent surely holds no other: its whole series for a pack, even when
+ * the library took (or kept) one season of it, since a set's space is the whole torrent's.
+ */
+const tiedTo = (imported: ImportedTitles, grabbed: TitleKey | undefined): TitleKey | undefined => {
+  const titles = new Set([...imported.now].map(LibraryId.titleOf))
+  if (titles.size !== 1) return undefined
+  const title = [...titles][0]!
+  const keys = [...imported.ever].filter((key) => LibraryId.titleOf(key) === title)
+  return keys.length === 1 && grabbed !== title ? keys[0] : title
+}
+
+/**
+ * The title each torrent (lowercase hash) is surely tied to, by its imports as on a title's page
+ * (`TorrentImports.ts`); and, for one that isn't (its file replaced since, never imported, imported
+ * as several titles), the titles it was imported or grabbed as: it may hold their files.
+ */
+export const titlesByHash = (
+  reads: Pick<SpaceReads, "grabs" | "imports">
+): Pick<SpaceBackInput, "titles" | "maybe"> => {
+  const grabs = grabsByHash(reads.grabs)
+  const imports = new Map(
+    Object.values(reads.imports).flatMap((history) => [...importedTitles(history ?? [])])
+  )
+  const titles = new Map<string, TitleKey>()
+  const maybe = new Map<string, ReadonlyArray<TitleKey>>()
+  for (const hash of new Set([...grabs.keys(), ...imports.keys()])) {
+    const grabbed = grabs.get(hash)
+    const imported = imports.get(hash)
+    const key = imported === undefined ? undefined : tiedTo(imported, grabbed)
+    if (key !== undefined) titles.set(hash, key)
+    else maybe.set(hash, [...new Set([...(imported?.ever ?? []), ...(grabbed === undefined ? [] : [grabbed])])])
+  }
+  return { titles, maybe }
 }
 
 /** Each release grabbed, with its title, name and listed size: what a cross-seed is matched to. */
@@ -118,9 +164,9 @@ export const torrentInputs = (
   })
 }
 
-/** Space back's input. Torrents Quai can't place (a reached *arr's grabs didn't answer, the download client didn't) make nothing sure. */
+/** Space back's input. Torrents Quai can't place (a reached *arr's grabs or imports didn't answer, the download client didn't) make nothing sure. */
 export const spaceInputs = (reads: SpaceReads): SpaceBackInput => {
-  const placeable = Object.values(reads.grabs).every((list) => list !== undefined)
+  const placeable = [...Object.values(reads.grabs), ...Object.values(reads.imports)].every((list) => list !== undefined)
   const sources = { movies: reads.movies ?? undefined, series: reads.series ?? undefined }
   return {
     deletions: reads.planned.map((planned) => ({
@@ -135,7 +181,7 @@ export const spaceInputs = (reads: SpaceReads): SpaceBackInput => {
       : reads.torrents === undefined || !placeable
       ? undefined
       : torrentInputs(reads.torrents, reads.cleanups),
-    grabs: grabsByHash(reads.grabs),
+    ...titlesByHash(reads),
     releases: releasesOf(reads.grabs),
     inLibrary: libraryHolds(reads),
     hardlinks: reads.hardlinks,
