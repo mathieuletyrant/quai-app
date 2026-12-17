@@ -57,6 +57,19 @@ struct LibraryHighlightsTests {
         #expect(highlights.addedThisWeek == 0)
     }
 
+    @Test @MainActor func onlyTheLargeWantedTileHasALineOpeningWhatIsNotOutYet() throws {
+        let waiting = LibraryHighlights(try items(#"""
+        [{"id":"movie:1","kind":"movie","title":"A","status":"wanted","sizeBytes":0},
+         {"id":"movie:2","kind":"movie","title":"B","status":"notAvailable","sizeBytes":0},
+         {"id":"series:3","kind":"series","title":"C","status":"notAvailable","sizeBytes":0}]
+        """#), now: now)
+        let large = WantedTileButtons(highlights: waiting, small: false) { _ in }
+        #expect(large.line?.text == "2 not out yet")
+        #expect(large.line?.opens == .notOutYet)
+        #expect(WantedTileButtons(highlights: waiting, small: true) { _ in }.line == nil)
+        #expect(WantedTileButtons(highlights: LibraryHighlights([], now: now), small: false) { _ in }.line == nil)
+    }
+
     @Test func writesTheWantedCaption() {
         #expect(LibraryHighlights.wantedCaption(0) == "Nothing missing")
         #expect(LibraryHighlights.wantedCaption(1) == "title missing")

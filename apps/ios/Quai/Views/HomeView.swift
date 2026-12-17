@@ -205,22 +205,14 @@ struct HomeView: View {
         }
     }
 
-    /// Recently added or Wanted: each opens the Library on its filter. Large, while titles aren't out
-    /// yet, Wanted has a line opening those.
+    /// Recently added or Wanted: each opens the Library on its filter.
     @ViewBuilder private func libraryTile(_ tile: HomeTile, small: Bool) -> some View {
         if let highlights {
             if tile == .wanted {
-                if !small, let notOutYet = highlights.notOutYetText {
-                    SplitTile {
-                        openLibrary(.wanted, isPart: true) { WantedTile(highlights: highlights, small: false, framed: false) }
-                    } line: {
-                        NotOutYetLine(text: notOutYet) { showLibrary(.notOutYet) }
-                    }
-                } else {
-                    openLibrary(.wanted) { WantedTile(highlights: highlights, small: small) }
-                }
+                WantedTileButtons(highlights: highlights, small: small) { showLibrary($0) }
             } else {
-                openLibrary(.all, sortedBy: .recent) { RecentlyAddedTile(highlights: highlights, small: small) }
+                Button { showLibrary(.all, sortedBy: .recent) } label: { RecentlyAddedTile(highlights: highlights, small: small) }
+                    .buttonStyle(TileButtonStyle())
             }
         }
     }
@@ -322,18 +314,7 @@ struct HomeView: View {
         .buttonStyle(TileButtonStyle(isPart: isPart))
     }
 
-    /// A tile that opens the Library tab on one of its filters, and in an order when it says one.
-    private func openLibrary(
-        _ filter: LibraryFilter,
-        sortedBy sort: LibrarySort? = nil,
-        isPart: Bool = false,
-        @ViewBuilder _ content: () -> some View
-    ) -> some View {
-        let tile = content()
-        return Button { showLibrary(filter, sortedBy: sort) } label: { tile }
-            .buttonStyle(TileButtonStyle(isPart: isPart))
-    }
-
+    /// The Library tab on one of its filters, and in an order when a tile says one.
     private func showLibrary(_ filter: LibraryFilter, sortedBy sort: LibrarySort? = nil) {
         libraryFilter = filter
         if let sort { librarySort = sort }

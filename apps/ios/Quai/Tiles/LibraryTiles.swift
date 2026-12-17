@@ -244,6 +244,34 @@ struct WantedTile: View {
     }
 }
 
+/// The Wanted tile as the Home opens it, on the Library's Wanted; large, while titles aren't out yet,
+/// its line opens those.
+struct WantedTileButtons: View {
+    let highlights: LibraryHighlights
+    let small: Bool
+    let open: (LibraryFilter) -> Void
+
+    /// The line under the tile, and the filter it opens; nil without one, the whole tile opening Wanted.
+    var line: (text: String, opens: LibraryFilter)? {
+        guard !small, let text = highlights.notOutYetText else { return nil }
+        return (text, .notOutYet)
+    }
+
+    var body: some View {
+        if let line {
+            SplitTile {
+                Button { open(.wanted) } label: { WantedTile(highlights: highlights, small: false, framed: false) }
+                    .buttonStyle(TileButtonStyle(isPart: true))
+            } line: {
+                NotOutYetLine(text: line.text) { open(line.opens) }
+            }
+        } else {
+            Button { open(.wanted) } label: { WantedTile(highlights: highlights, small: small) }
+                .buttonStyle(TileButtonStyle())
+        }
+    }
+}
+
 /// The large Wanted tile's line while titles aren't out yet: how many, opening them in the Library.
 struct NotOutYetLine: View {
     let text: String
