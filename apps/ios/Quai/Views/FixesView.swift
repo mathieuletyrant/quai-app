@@ -151,6 +151,7 @@ private enum FixSheet: Identifiable {
 struct FixesView: View {
     @Environment(Connection.self) private var connection
     @State private var sheet: FixSheet?
+    @State private var toDelete: TitleToDelete?
     @State private var working: String?
     @State private var failure: String?
 
@@ -207,6 +208,7 @@ struct FixesView: View {
                     .presentationDragIndicator(.visible)
             }
         }
+        .deleteTitleSheet($toDelete)
         .alert("Couldn't fix it", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -224,13 +226,22 @@ struct FixesView: View {
             } else {
                 run(fix) { try await connection.monitor(fix, seasons: nil) }
             }
-        case .delete: run(fix) { try await connection.deleteTitle(fix) }
+        case .delete: delete(fix)
         case .letGo: run(fix) { try await connection.letGo(fix) }
         case let .ignoreAndWait(days): run(fix) { try await connection.ignoreAndWait(fix, days: days) }
         case .searchReleases: sheet = .releases(fix)
         case .importAnyway: sheet = .importing(fix)
         case let .remove(blocklist): run(fix) { try await connection.removeDownload(fix, blocklist: blocklist) }
         case .disable, .enable: switchIndexer(action, of: fix)
+        }
+    }
+
+    /// Delete's confirmation, as on the title's page; an older Quai, which gives no library id, deletes it at once.
+    private func delete(_ fix: Fix) {
+        if let id = fix.libraryId {
+            toDelete = TitleToDelete(id: id, title: fix.title)
+        } else {
+            run(fix) { try await connection.deleteTitle(fix) }
         }
     }
 
@@ -370,14 +381,17 @@ private struct FixCard: View {
 extension FixCard {
     /// Like Remove, confirmed in a dialog hung on the button.
     private var deleteButton: some View {
-        Button("Delete") { confirmingDelete = true }
-            .buttonStyle(FixButtonStyle(prominent: false))
-            .confirmationDialog("Delete from \(fix.serviceName)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                Button("Delete", role: .destructive) { act(.delete) }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Its files, if any, stay on the disk. It can be requested again later.")
-            }
+        Button("Delete") {
+            // Its own confirmation says what goes; without a library id (an older Quai), the one here.
+            if fix.libraryId == nil { confirmingDelete = true } else { act(.delete) }
+        }
+        .buttonStyle(FixButtonStyle(prominent: false))
+        .confirmationDialog("Delete from \(fix.serviceName)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { act(.delete) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Its files, if any, stay on the disk. It can be requested again later.")
+        }
     }
 
     /// Attached to the button itself: on iOS 26 the dialog is a popover pointing at the view it hangs on.

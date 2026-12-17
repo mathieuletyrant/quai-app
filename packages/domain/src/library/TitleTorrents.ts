@@ -23,7 +23,8 @@ interface Imported {
 /** The imports that made the title's files of now, by their torrent's lowercase hash. */
 export type ImportsByTorrent = ReadonlyMap<string, ReadonlyArray<Imported>>
 
-const baseName = (path: string) => path.split(/[\\/]/).at(-1)!
+/** A path's last part. */
+export const baseName = (path: string) => path.split(/[\\/]/).at(-1)!
 
 export const importsByTorrent = (files: ReadonlyArray<ArrFile>, history: ArrImports): ImportsByTorrent => {
   const holdings = new Map(files.map((file): [string, Holding] => [String(file.id), file.seasonNumber ?? "movie"]))

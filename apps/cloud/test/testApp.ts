@@ -23,6 +23,7 @@ import { TrackersHandlers } from "@quai/domain/http/TrackersHandlers.ts"
 import { UpcomingHandlers } from "@quai/domain/http/UpcomingHandlers.ts"
 import { IntegrationsLive } from "@quai/domain/integrations/All.ts"
 import { Seerr } from "@quai/domain/integrations/seerr.ts"
+import { DeleteTitle } from "@quai/domain/library/DeleteTitle.ts"
 import { Library } from "@quai/domain/library/Library.ts"
 import { PublicAccess } from "@quai/domain/PublicAccess.ts"
 import { Apns, type ApnsError, type ApnsRequest } from "@quai/domain/push/Apns.ts"
@@ -72,6 +73,7 @@ export const testAppWith = <E>(
       Layer.mergeAll(
         TestRunner.layer,
         Library.layer.pipe(Layer.provide(Seerr.layer)),
+        DeleteTitle.layer.pipe(Layer.provide(Seerr.layer)),
         Storage.layer,
         FreeUpSpace.layerWithoutLoop,
         Requests.layerWithoutLoop.pipe(Layer.provide(Seerr.layer)),

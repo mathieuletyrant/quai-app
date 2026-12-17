@@ -1228,6 +1228,220 @@
         }
       }
     },
+    "/api/library/{id}/deletion": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "operationId": "getTitleDeletion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "TitleDeletion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitleDeletion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "CantDelete",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CantDeleteEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "LibraryFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/library/{id}/delete": {
+      "post": {
+        "tags": [
+          "library"
+        ],
+        "operationId": "deleteLibraryTitle",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "TitleDeleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitleDeleted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "CantDelete",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CantDeleteEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "LibraryFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteTitle"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/api/storage": {
       "get": {
         "tags": [
@@ -1548,6 +1762,17 @@
               "type": "string",
               "enum": [
                 "since"
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "library",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "id"
               ]
             },
             "required": false
@@ -7782,6 +8007,9 @@
           },
           "ratio": {
             "$ref": "#/components/schemas/RatioFix"
+          },
+          "libraryId": {
+            "type": "string"
           }
         },
         "required": [
@@ -8330,6 +8558,138 @@
         ],
         "additionalProperties": false
       },
+      "CantDeleteEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": {
+            "type": "string",
+            "enum": [
+              "CantDelete"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "_tag",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "TitleDeleted": {
+        "type": "object",
+        "properties": {
+          "spaceBack": {
+            "type": "number"
+          },
+          "notFollowed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "notFollowed"
+        ],
+        "additionalProperties": false
+      },
+      "DeleteTitle": {
+        "type": "object",
+        "properties": {
+          "torrents": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "keepForNextSeasons": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "torrents",
+          "keepForNextSeasons"
+        ],
+        "additionalProperties": false
+      },
+      "TitleDeletion": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TitleKind"
+          },
+          "sizeBytes": {
+            "type": "number"
+          },
+          "torrents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TitleTorrent"
+            }
+          },
+          "torrentsCanGo": {
+            "type": "boolean"
+          },
+          "spaceBack": {
+            "type": "object",
+            "properties": {
+              "leaveSeeding": {
+                "type": "number"
+              },
+              "withTorrents": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "leaveSeeding",
+              "withTorrents"
+            ],
+            "additionalProperties": false
+          },
+          "othersMaySeed": {
+            "type": "boolean"
+          },
+          "nextSeasons": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "title",
+          "kind",
+          "sizeBytes",
+          "torrents",
+          "torrentsCanGo",
+          "othersMaySeed",
+          "nextSeasons"
+        ],
+        "additionalProperties": false
+      },
+      "TitleTorrent": {
+        "type": "object",
+        "properties": {
+          "torrent": {
+            "$ref": "#/components/schemas/SeedingTorrent"
+          },
+          "seasons": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        "required": [
+          "torrent",
+          "seasons"
+        ],
+        "additionalProperties": false
+      },
       "NothingToSearchEncoded": {
         "type": "object",
         "properties": {
@@ -8424,27 +8784,6 @@
         "required": [
           "torrents",
           "unavailable"
-        ],
-        "additionalProperties": false
-      },
-      "TitleTorrent": {
-        "type": "object",
-        "properties": {
-          "torrent": {
-            "$ref": "#/components/schemas/SeedingTorrent"
-          },
-          "seasons": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "minimum": -9007199254740991,
-              "maximum": 9007199254740991
-            }
-          }
-        },
-        "required": [
-          "torrent",
-          "seasons"
         ],
         "additionalProperties": false
       },

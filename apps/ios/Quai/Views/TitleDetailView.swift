@@ -26,6 +26,7 @@ struct TitleDetailView: View {
     /// Its torrents, read after the rest: nil until then, or when they couldn't be.
     @State private var torrents: TitleTorrents?
     @State private var torrentsError: String?
+    @State private var toDelete: TitleToDelete?
     /// The id (the title's, or a season's) whose Search now runs, and those that ran.
     @State private var searching: String?
     @State private var searched: Set<String> = []
@@ -147,6 +148,15 @@ struct TitleDetailView: View {
                     .accessibilityIdentifier("open-in-service")
                 }
             }
+            if item.canBeDeleted {
+                GroupedSection {
+                    Button { toDelete = TitleToDelete(id: item.id, title: item.title) } label: {
+                        ListRow(title: item.deleteLabel, systemImage: "trash", iconColor: Palette.alert)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("delete-title")
+                }
+            }
         }
         .posterBackdrop(item.posterThumbnail)
         .addFlow($adding, working: $working) { outcome in
@@ -154,6 +164,8 @@ struct TitleDetailView: View {
             notice = outcome.notice
         }
         .pushedInTitleSheet(closeSheet)
+        // Gone from the library, or without its files: its page closes.
+        .deleteTitleSheet($toDelete) { if let closeSheet { closeSheet() } else { dismiss() } }
         .task(id: item.id) { await loadDetail() }
         .task(id: item.id) { await loadTorrents() }
         .task(id: item.tmdbId) { await loadInfo() }

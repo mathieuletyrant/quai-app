@@ -155,6 +155,8 @@ const LibrarySeries = Schema.Struct({
   titleSlug: Schema.optional(Schema.String),
   added: Schema.optional(Schema.String),
   monitored: Schema.optional(Schema.Boolean),
+  /** continuing, ended, upcoming, deleted (from TheTVDB). */
+  status: Schema.optional(Schema.String),
   /** The next monitored episode's air date, when one is coming. */
   nextAiring: Schema.optional(Schema.String),
   /** An episode's minutes, 0 when unknown. */

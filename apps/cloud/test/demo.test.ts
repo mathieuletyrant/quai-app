@@ -200,6 +200,15 @@ describe("the demo home", () => {
         ["Harbor.Lights.S02.MULTi.1080p.WEB.H264-DEMO", [2]],
         ["Harbor.Lights.S01-S02.MULTi.1080p.WEB.H264-PACK", [1, 2]]
       ])
+      // Delete, with its torrents or kept for its next seasons: said done, and the demo keeps it.
+      const deletion = yield* library.deletion({ params: { id: "series:3" } })
+      expect([deletion.torrents.length, deletion.torrentsCanGo, deletion.nextSeasons]).toEqual([3, true, true])
+      const hashes = deletion.torrents.map(({ torrent }) => torrent.hash)
+      for (const [id, torrents, keepForNextSeasons] of [["series:3", hashes, true], ["movie:57", [], false]] as const) {
+        const done = yield* library.delete({ params: { id }, payload: { torrents: [...torrents], keepForNextSeasons } })
+        expect(done.notFollowed).toEqual([])
+      }
+      expect((yield* library.library()).items).toHaveLength(items.length)
       yield* library.search({ params: { id: "series:3:s2" } })
       yield* library.search({ params: { id: "movie:48" } })
     }).pipe(Effect.provide(TestApp)))

@@ -28,7 +28,8 @@ export type FixService = typeof FixService.Type
  * - `searchReleases`: list the releases the indexers have, to grab one;
  * - `ignoreAndWait`: hide it until a release is grabbed, or for some days;
  * - `monitor`: monitor the movie, or the series and the seasons chosen, and search for them;
- * - `delete`: delete the movie or the series from Radarr or Sonarr (its files stay on disk);
+ * - `delete`: delete the movie or the series from Radarr or Sonarr (its files stay on disk); an app that
+ *   reads `libraryId` deletes it as from its page instead (`deleteLibraryTitle`);
  * - `disable`: disable the tracker's indexer in Prowlarr (Radarr and Sonarr stop downloading from it);
  * - `enable`: enable it again.
  */
@@ -146,7 +147,9 @@ export const Fix = Schema.Struct({
   missing: Schema.optionalKey(MissingMedia),
   /** `notMonitored` on a series: its seasons with aired episodes missing, by number. */
   seasons: Schema.optionalKey(Schema.Array(UnmonitoredSeason)),
-  ratio: Schema.optionalKey(RatioFix)
+  ratio: Schema.optionalKey(RatioFix),
+  /** `notMonitored`: the title's library id, to delete it. Sent when asked (`library=id`). */
+  libraryId: Schema.optionalKey(Schema.String)
 }).annotate({ identifier: "Fix" })
 export type Fix = typeof Fix.Type
 
@@ -322,7 +325,11 @@ export const WorkedOutQuery = {
 /** The To fix list, for the app. */
 export class FixesGroup extends HttpApiGroup.make("fixes")
   .add(
-    HttpApiEndpoint.get("list", "/fixes", { query: WorkedOutQuery, success: Fixes })
+    HttpApiEndpoint.get("list", "/fixes", {
+      // `library=id`: each not monitored title with its `libraryId`, which an app from before it can't read.
+      query: { ...WorkedOutQuery, library: Schema.optionalKey(Schema.Literal("id")) },
+      success: Fixes
+    })
       .annotate(OpenApi.Identifier, "listFixes"),
     HttpApiEndpoint.get("settings", "/fixes/settings", { success: FixSettings })
       .annotate(OpenApi.Identifier, "getFixSettings"),

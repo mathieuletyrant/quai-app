@@ -21,21 +21,13 @@ import { movieKey, seriesKey } from "../flows/Events.ts"
 import { FlowStore } from "../flows/FlowStore.ts"
 import { isOwnedBy, runningFlow } from "../flows/Owned.ts"
 import { HomeLink, offlineMessage } from "../home/HomeLink.ts"
-import { HomeReads, type Read } from "../home/HomeReads.ts"
-import { downloadClientsOf } from "../integrations/downloadClients.ts"
+import { HomeReads } from "../home/HomeReads.ts"
 import { readJson } from "../integrations/Integration.ts"
-import { libraryMovie, movieFilesRead, movieImportsRead, radarrMoviesRead } from "../integrations/radarr.ts"
+import { libraryMovie, movieFilesRead, radarrMoviesRead } from "../integrations/radarr.ts"
 import { Seerr } from "../integrations/seerr.ts"
-import {
-  episodeFilesRead,
-  episodesRead,
-  librarySeries,
-  seriesImportsRead,
-  sonarrSeriesRead
-} from "../integrations/sonarr.ts"
+import { episodeFilesRead, episodesRead, librarySeries, sonarrSeriesRead } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
 import { readMediaDisks } from "../storage/MediaDisks.ts"
-import { SeededFiles } from "../storage/SeededFiles.ts"
 import {
   Added,
   addedText,
@@ -50,11 +42,7 @@ import {
 } from "./AddTitle.ts"
 import * as LibraryId from "./LibraryId.ts"
 import { episodesToSearch, movieDetail, movieSearchable, seriesDetail } from "./TitleDetail.ts"
-import { importsByTorrent, titleTorrents } from "./TitleTorrents.ts"
-
-type TitleError = HomeOffline | LibraryFailed | HttpApiError.NotFound
-
-const serviceName = { radarr: "Radarr", sonarr: "Sonarr" } as const
+import { serviceName, type TitleError, TitleReads } from "./TitleReads.ts"
 
 /**
  * A torrent of this title is being downloaded: one of this iPhone's activities sits on the step a
@@ -125,7 +113,8 @@ export class Library extends Context.Service<Library, {
       const journal = yield* Journal
       const seerr = yield* Seerr
       const fixes = yield* Fixes
-      const seededFiles = yield* SeededFiles
+      const titles = yield* TitleReads
+      const { movieOf, required, seriesOf } = titles
 
       const list = (deviceId: DeviceId) =>
         Effect.gen(function*() {
@@ -161,25 +150,6 @@ export class Library extends Context.Service<Library, {
           return { items, ...(disk === undefined ? {} : { disk }), unavailable }
         })
 
-      /** A read that must answer: Radarr or Sonarr silent is said in words. */
-      const required = <A>(read: Read<A> & { readonly service: "radarr" | "sonarr" }) =>
-        Effect.flatMap(
-          reads.read(read),
-          Option.match({
-            onNone: () => Effect.fail(new LibraryFailed({ message: `${serviceName[read.service]} didn't answer` })),
-            onSome: Effect.succeed
-          })
-        )
-
-      const found = <A>(value: A | undefined) =>
-        value === undefined ? Effect.fail(new HttpApiError.NotFound()) : Effect.succeed(value)
-
-      const movieOf = (id: number) =>
-        Effect.flatMap(required(radarrMoviesRead), (movies) => found(movies.find((movie) => movie.id === id)))
-
-      const seriesOf = (id: number) =>
-        Effect.flatMap(required(sonarrSeriesRead), (series) => found(series.find((show) => show.id === id)))
-
       const nowSeconds = Effect.map(Clock.currentTimeMillis, (ms) => Math.floor(ms / 1000))
 
       const title = (libraryId: LibraryId.LibraryId) =>
@@ -199,43 +169,8 @@ export class Library extends Context.Service<Library, {
           return seriesDetail(series, episodes, files, yield* nowSeconds)
         })
 
-      /** The title's files of now, by the torrent each was imported from. */
-      const importsOf = (libraryId: LibraryId.LibraryId) =>
-        Effect.gen(function*() {
-          const parsed = LibraryId.parse(libraryId)
-          if (parsed === undefined || parsed.season !== undefined) return yield* new HttpApiError.NotFound()
-          const isMovie = parsed.kind === "movie"
-          yield* (isMovie ? Effect.asVoid(movieOf(parsed.id)) : Effect.asVoid(seriesOf(parsed.id)))
-          const [files, history] = yield* Effect.all([
-            required(isMovie ? movieFilesRead(parsed.id) : episodeFilesRead(parsed.id)),
-            required(isMovie ? movieImportsRead(parsed.id) : seriesImportsRead(parsed.id))
-          ], { concurrency: "unbounded" })
-          return importsByTorrent(files, history)
-        })
-
       const torrents = (libraryId: LibraryId.LibraryId) =>
-        Effect.gen(function*() {
-          const clients = downloadClientsOf(yield* reads.services)
-          const [imports, finished] = yield* Effect.all([
-            importsOf(libraryId),
-            Effect.forEach(
-              clients,
-              (client) => Effect.map(reads.read(client.seeding.finishedRead), (answer) => ({ client, answer })),
-              { concurrency: "unbounded" }
-            )
-          ], { concurrency: "unbounded" })
-          const unavailable = finished.flatMap(({ answer, client }) => Option.isNone(answer) ? [client.service] : [])
-          const seeded = finished.flatMap(({ answer, client }) =>
-            Option.isNone(answer) ? [] : [{ client, torrents: answer.value }]
-          )
-          // Nothing to find cross-seeds of: the disk isn't asked.
-          if (imports.size === 0) return { torrents: [], unavailable }
-          const files = yield* seededFiles.onDisk(seeded)
-          return {
-            torrents: titleTorrents({ imports, torrents: seeded.flatMap((of) => of.torrents), files }),
-            unavailable
-          }
-        })
+        Effect.map(titles.seeded(libraryId), ({ torrents, unavailable }) => ({ torrents, unavailable }))
 
       const searchCommand = (libraryId: LibraryId.LibraryId) =>
         Effect.gen(function*() {
@@ -405,5 +340,5 @@ export class Library extends Context.Service<Library, {
 
       return { list, title, torrents, search, add, monitor }
     })
-  )
+  ).pipe(Layer.provide(TitleReads.layer))
 }

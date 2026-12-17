@@ -13,7 +13,6 @@ import { sizeText } from "../gone/Gone.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { workedOutList, type WorkingOut } from "../home/WorkedOutList.ts"
 import { lookedUpPoster, lookupRead } from "../integrations/arr.ts"
-import type { DownloadClient, FinishedTorrent } from "../integrations/downloadClient.ts"
 import { canRemove, downloadClientsOf, type FreeingClient } from "../integrations/downloadClients.ts"
 import { radarrQueueRowsRead } from "../integrations/radarr.ts"
 import { sonarrQueueRowsRead } from "../integrations/sonarr.ts"
@@ -21,6 +20,7 @@ import { Journal } from "../journal/Journal.ts"
 import { DiskReadings } from "./DiskReadings.ts"
 import { SeededFiles } from "./SeededFiles.ts"
 import { posterLookup, seedingOnly } from "./SeedingOnly.ts"
+import { noOwner, type Owners, ownersOf, removersOf, removeWithFiles } from "./TorrentRemoval.ts"
 
 /** The services of `unavailable` that Free up space reads, in order. */
 const ofSeedingOnly = (services: ReadonlyArray<string>): Array<SeedingOnlyService> =>
@@ -88,31 +88,6 @@ export const carryOverSeedingOnly = (
   }))
   const kept = before?.reached === true && next.list.items.length === 0 && why !== "change" ? before.list : next.list
   return { reached: true, list: { ...next.list, items: kept.items, sizeBytes: kept.sizeBytes, unavailableSince } }
-}
-
-/** The download clients that have each finished torrent, by lowercase hash: one, unless two were given the same torrent. */
-type Owners = ReadonlyMap<string, ReadonlyArray<DownloadClient>>
-const noOwner: Owners = new Map()
-
-const ownersOf = (
-  finished: ReadonlyArray<
-    { readonly client: DownloadClient; readonly torrents: Option.Option<ReadonlyArray<FinishedTorrent>> }
-  >
-): Owners => {
-  const owners = new Map<string, Array<DownloadClient>>()
-  for (const { client, torrents } of finished) {
-    for (const torrent of Option.getOrElse(torrents, () => [])) {
-      const hash = torrent.hash.toLowerCase()
-      owners.set(hash, [...(owners.get(hash) ?? []), client])
-    }
-  }
-  return owners
-}
-
-/** The clients to take a torrent out of; undefined when one that has it can't remove with the files. */
-const removersOf = (owners: Owners, hash: string): ReadonlyArray<FreeingClient> | undefined => {
-  const clients = owners.get(hash.toLowerCase()) ?? []
-  return clients.length > 0 && clients.every(canRemove) ? clients : undefined
 }
 
 /**
@@ -319,13 +294,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
               }${back}`
             },
             // With the files: what frees the space.
-            Effect.flatMap(
-              reads.write(client.removal.call(theirs), (message) => new FreeUpSpaceFailed({ message })),
-              (answer) => {
-                const refusal = client.removal.refusal(answer)
-                return refusal === undefined ? Effect.void : Effect.fail(new FreeUpSpaceFailed({ message: refusal }))
-              }
-            )
+            removeWithFiles(reads, client, theirs, (message) => new FreeUpSpaceFailed({ message }))
           ), { discard: true })
         // Each title a gone mark, on every media disk: Quai can't tell which disk the client keeps it on.
         // Items of one title (two of its releases, each with its cross-seeds) are one mark, its first client's.

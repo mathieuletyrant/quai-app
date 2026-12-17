@@ -181,6 +181,57 @@ export const TitleTorrents = Schema.Struct({
 }).annotate({ identifier: "TitleTorrents" })
 export type TitleTorrents = typeof TitleTorrents.Type
 
+/**
+ * What deleting a title (GLOSSARY: delete) would take, for its confirmation: nothing goes until
+ * `deleteLibraryTitle`.
+ */
+export const TitleDeletion = Schema.Struct({
+  title: Schema.String,
+  kind: TitleKind,
+  /** Its files in the library; 0 without any. */
+  sizeBytes: Schema.Finite,
+  /** The title's torrents, as its page shows them: the only ones that may go with it. */
+  torrents: Schema.Array(TitleTorrent),
+  /** Whether they can go with their files: false when a download client holding one deletes no file. */
+  torrentsCanGo: Schema.Boolean,
+  /** The space surely back for each choice; absent when Quai can't be sure. */
+  spaceBack: Schema.optionalKey(Schema.Struct({
+    leaveSeeding: Schema.Finite,
+    withTorrents: Schema.Finite
+  })),
+  /** Quai can't rule out other torrents seeding its files: they would stay. */
+  othersMaySeed: Schema.Boolean,
+  /** A series that isn't over: it can stay in Sonarr for its next seasons. */
+  nextSeasons: Schema.Boolean
+}).annotate({ identifier: "TitleDeletion" })
+export type TitleDeletion = typeof TitleDeletion.Type
+
+/** How to delete a title, as its confirmation was answered. */
+export const DeleteTitle = Schema.Struct({
+  /**
+   * The torrents to delete with it, by hash, among the title's: those the confirmation showed, so
+   * none goes unseen. Empty: they are left seeding.
+   */
+  torrents: Schema.Array(Schema.String),
+  /** A series: its files go, and it stays in Sonarr, which downloads only what airs from now on. */
+  keepForNextSeasons: Schema.Boolean
+}).annotate({ identifier: "DeleteTitle" })
+export type DeleteTitle = typeof DeleteTitle.Type
+
+/** A title deleted from Radarr or Sonarr, and what didn't follow. */
+export const TitleDeleted = Schema.Struct({
+  /** The space surely back; absent when Quai can't be sure. */
+  spaceBack: Schema.optionalKey(Schema.Finite),
+  /** What is still there, in words: "Seerr still has its requests: Seerr didn't answer". */
+  notFollowed: Schema.Array(Schema.String)
+}).annotate({ identifier: "TitleDeleted" })
+export type TitleDeleted = typeof TitleDeleted.Type
+
+/** The title can't be deleted, or not this way: it downloads, or the choice doesn't fit it. */
+export class CantDelete extends Schema.TaggedError<CantDelete>()("CantDelete", {
+  message: Schema.String
+}, { httpApiStatus: 400 }) {}
+
 /** Search now has nothing to look for: the title, or the season, misses nothing Radarr or Sonarr wants. */
 export class NothingToSearch extends Schema.TaggedError<NothingToSearch>()("NothingToSearch", {
   message: Schema.String
@@ -266,6 +317,24 @@ export class LibraryGroup extends HttpApiGroup.make("library")
       error: [NothingToSearch, LibraryFailed, HttpApiError.NotFound]
     })
       .annotate(OpenApi.Identifier, "monitorLibraryTitle")
+      .middleware(DeviceAuth),
+    // What deleting it would take, for the confirmation.
+    HttpApiEndpoint.get("deletion", "/library/:id/deletion", {
+      params: id,
+      success: TitleDeletion,
+      error: [CantDelete, LibraryFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "getTitleDeletion")
+      .middleware(DeviceAuth),
+    // Deletes it with its files: from Radarr or Sonarr first (refused there, nothing goes), then its
+    // torrents, then Seerr.
+    HttpApiEndpoint.post("delete", "/library/:id/delete", {
+      params: id,
+      payload: DeleteTitle,
+      success: TitleDeleted,
+      error: [CantDelete, LibraryFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "deleteLibraryTitle")
       .middleware(DeviceAuth)
   )
   .middleware(HomeRequired)

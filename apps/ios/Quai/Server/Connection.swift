@@ -471,7 +471,7 @@ final class Connection {
     /// `now` (a pull) has it worked out again, every service read anew.
     func loadFixes(now: Bool = false) async {
         await read(\.fixes, failure: \.fixesError) {
-            try await $0.listFixes(query: .init(read: now ? .now : nil, unavailable: .since)).ok.body.json
+            try await $0.listFixes(query: .init(read: now ? .now : nil, unavailable: .since, library: .id)).ok.body.json
         }
     }
 
@@ -520,7 +520,8 @@ final class Connection {
         await didFix(fix)
     }
 
-    /// Deletes the movie or the series from Radarr or Sonarr; its files stay on disk.
+    /// Deletes the movie or the series from Radarr or Sonarr; its files stay on disk. For a home whose Quai
+    /// doesn't give the fix its library id.
     func deleteTitle(_ fix: Components.Schemas.Fix) async throws {
         _ = try await requiredClient().deleteTitle(path: .init(id: fix.id)).noContent
         await didFix(fix)
@@ -849,6 +850,21 @@ final class Connection {
         _ = try await requiredClient().monitorLibraryTitle(path: .init(id: item.id)).noContent
         await loadLibrary()
         await loadFixes()
+    }
+
+    /// What deleting a title would take, read anew for its confirmation.
+    func titleDeletion(_ id: String) async throws -> Components.Schemas.TitleDeletion {
+        try await reading { try await $0.getTitleDeletion(path: .init(id: id)).ok.body.json }
+    }
+
+    /// Deletes a title with its files, and those torrents; or only its files, kept in Sonarr for its next seasons.
+    func deleteTitle(_ id: String, torrents: [String], keepForNextSeasons: Bool) async throws -> Components.Schemas.TitleDeleted {
+        let outcome = try await requiredClient()
+            .deleteLibraryTitle(path: .init(id: id), body: .json(.init(torrents: torrents, keepForNextSeasons: keepForNextSeasons)))
+            .ok.body.json
+        await loadLibrary()
+        await loadFixes()
+        return outcome
     }
 
     /// Seerr's users, for Settings → Request as.

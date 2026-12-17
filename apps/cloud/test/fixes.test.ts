@@ -797,6 +797,18 @@ describe("not monitored", () => {
       expect(kinds.indexOf("notMonitored")).toBeLessThan(kinds.indexOf("importBlocked"))
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("a not monitored title gives its library id when asked: an older app can't read it", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp({ answer: withNotMonitored() })
+      const idsOf = (items: ReadonlyArray<{ readonly id: string; readonly libraryId?: string }>) =>
+        items.flatMap((fix) => fix.libraryId === undefined ? [] : [[fix.id, fix.libraryId]])
+      expect(idsOf((yield* api.list({ query: {} })).items)).toEqual([])
+      const asked = (yield* api.list({ query: { library: "id" } })).items
+      expect(idsOf(asked)).toContainEqual(["unmonitored-movie-61", "movie:61"])
+      // Only those: no other fix deletes a title.
+      expect(idsOf(asked)).toHaveLength(asked.filter((fix) => fix.kind === "notMonitored").length)
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("monitor: monitored in Radarr, then searched for, in the journal", () =>
     Effect.gen(function*() {
       const { home, api } = yield* setUp({ answer: withNotMonitored() })

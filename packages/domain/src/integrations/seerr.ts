@@ -107,6 +107,11 @@ export const pendingRead: Read<typeof SeerrRequestPage.Type> = {
   schema: SeerrRequestPage
 }
 
+/** Seerr's own entry for a title, absent until it was requested or found on the media server. */
+const SeerrHeld = Schema.Struct({
+  mediaInfo: Schema.optional(Schema.NullOr(Schema.Struct({ id: Schema.optional(Schema.Number) })))
+})
+
 /** `GET /api/v1/movie/{id}` and `GET /api/v1/tv/{id}`: a movie has a title, a series a name. */
 export const SeerrTitle = Schema.Struct({
   title: Schema.optional(Schema.String),
@@ -808,6 +813,11 @@ export class Seerr extends Context.Service<Seerr, {
     request: CreateRequest,
     userId: number | undefined
   ) => Effect.Effect<"approved" | "pending", HomeOffline | RequestFailed>
+  /**
+   * Drops what Seerr holds of a title, everyone's requests for it too, so it can be requested again.
+   * False when it holds nothing. Seerr not answering, or refusing, is a `RequestFailed` in its words.
+   */
+  readonly drop: (kind: TitleKind, tmdbId: number) => Effect.Effect<boolean, HomeOffline | RequestFailed>
 }>()("quai/Seerr") {
   static readonly layer = Layer.effect(
     Seerr,
@@ -943,6 +953,18 @@ export class Seerr extends Context.Service<Seerr, {
             return Option.isSome(created) && created.value.status === RequestStatus.approved
               ? "approved" as const
               : "pending" as const
+          }),
+        drop: (kind, tmdbId) =>
+          Effect.gen(function*() {
+            const page = yield* tmdbPage(detailsPath(kind === "movie" ? "movie" : "tv", tmdbId), SeerrHeld)
+            if (Option.isNone(page)) return yield* new RequestFailed({ message: "Seerr didn't answer" })
+            const held = page.value === "unknown" ? undefined : page.value.mediaInfo?.id
+            if (held === undefined) return false
+            yield* reads.write(
+              { service: "seerr", method: "DELETE", path: `/api/v1/media/${held}` },
+              (message) => new RequestFailed({ message })
+            )
+            return true
           })
       }
     })

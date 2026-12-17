@@ -1,0 +1,249 @@
+import {
+  CantDelete,
+  type DeleteTitle as Choice,
+  type DownloadClientService,
+  journalSourceNames,
+  LibraryFailed,
+  type TitleDeleted,
+  type TitleDeletion,
+  type TitleKind
+} from "@quai/api"
+import { Clock, Context, Effect, Layer } from "effect"
+import { HttpApiError } from "effect/http-api"
+import { copiesLeftWords } from "../gone/Gone.ts"
+import type { CallRequest } from "../home/HomeLink.ts"
+import { HomeReads } from "../home/HomeReads.ts"
+import type { FreeingClient } from "../integrations/downloadClients.ts"
+import { radarrQueueRowsRead } from "../integrations/radarr.ts"
+import { Seerr } from "../integrations/seerr.ts"
+import { sonarrQueueRowsRead } from "../integrations/sonarr.ts"
+import { Journal } from "../journal/Journal.ts"
+import { DiskReadings } from "../storage/DiskReadings.ts"
+import { ownersOf, removersOf, removeWithFiles } from "../storage/TorrentRemoval.ts"
+import * as LibraryId from "./LibraryId.ts"
+import { deleteMovie, deleteSeries, deletionSpace, hasNextSeasons, keepForNextSeasons } from "./TitleDeletion.ts"
+import { serviceName, type TitleError, TitleReads } from "./TitleReads.ts"
+
+/** Deleting a whole series' files takes Sonarr a while on a slow disk. */
+const deleteTimeoutMs = 60_000
+
+const torrentsText = (count: number) => `${count} torrent${count === 1 ? "" : "s"}`
+
+/**
+ * Delete (GLOSSARY): a title out of the library with its files, by someone, after a confirmation
+ * that says what goes. Radarr or Sonarr first: refused there, nothing else goes. Then the torrents
+ * the confirmation showed, when they were to go too, and Seerr's requests: what doesn't follow is said.
+ */
+export class DeleteTitle extends Context.Service<DeleteTitle, {
+  /** What deleting it would take. `CantDelete` while it downloads. */
+  readonly deletion: (libraryId: LibraryId.LibraryId) => Effect.Effect<TitleDeletion, TitleError | CantDelete>
+  readonly delete: (
+    device: { readonly name: string },
+    libraryId: LibraryId.LibraryId,
+    choice: Choice
+  ) => Effect.Effect<TitleDeleted, TitleError | CantDelete>
+}>()("quai/DeleteTitle") {
+  static readonly layer = Layer.effect(
+    DeleteTitle,
+    Effect.gen(function*() {
+      const reads = yield* HomeReads
+      const titles = yield* TitleReads
+      const seerr = yield* Seerr
+      const journal = yield* Journal
+      const diskReadings = yield* DiskReadings
+
+      /** The movie or the series, as Delete needs it. */
+      const titleOf = (libraryId: LibraryId.LibraryId) =>
+        Effect.gen(function*() {
+          const parsed = LibraryId.parse(libraryId)
+          if (parsed === undefined || parsed.season !== undefined) return yield* new HttpApiError.NotFound()
+          const { id, kind } = parsed
+          if (kind === "movie") {
+            const { title, tmdbId } = yield* titles.movieOf(id)
+            return { id, kind, service: "radarr" as const, title, tmdbId, nextSeasons: false }
+          }
+          const { status, title, tmdbId } = yield* titles.seriesOf(id)
+          return { id, kind, service: "sonarr" as const, title, tmdbId, nextSeasons: hasNextSeasons(status) }
+        })
+
+      /** Refused while Radarr or Sonarr has a download of it: its import would come after. */
+      const notDownloading = (title: { readonly id: number; readonly kind: TitleKind }) =>
+        Effect.gen(function*() {
+          const queue = yield* titles.required(title.kind === "movie" ? radarrQueueRowsRead : sonarrQueueRowsRead)
+          const queued = queue.records.some((row) =>
+            (title.kind === "movie" ? row.movieId : row.seriesId) === title.id &&
+            row.trackedDownloadState !== "imported"
+          )
+          if (queued) {
+            const service = title.kind === "movie" ? "Radarr" : "Sonarr"
+            return yield* new CantDelete({
+              message: `${service} still has a download of it in its queue: wait for it, or remove it first`
+            })
+          }
+        })
+
+      const workedOut = (libraryId: LibraryId.LibraryId) =>
+        Effect.gen(function*() {
+          const title = yield* titleOf(libraryId)
+          const [seeded] = yield* Effect.all([titles.seeded(libraryId), notDownloading(title)], {
+            concurrency: "unbounded"
+          })
+          const owners = ownersOf(seeded.finished)
+          const spaceBack = seeded.unavailable.length > 0 ? undefined : deletionSpace(seeded)
+          const deletion: TitleDeletion = {
+            title: title.title,
+            kind: title.kind,
+            sizeBytes: seeded.files.reduce((total, file) => total + (file.size ?? 0), 0),
+            torrents: seeded.torrents,
+            torrentsCanGo: seeded.torrents.length > 0 &&
+              seeded.torrents.every(({ torrent }) => removersOf(owners, torrent.hash) !== undefined),
+            ...(spaceBack === undefined ? {} : { spaceBack }),
+            othersMaySeed: spaceBack === undefined && seeded.files.length > 0 && seeded.finished.length > 0,
+            nextSeasons: title.nextSeasons
+          }
+          return { title, deletion, files: seeded.files, owners }
+        })
+
+      type WorkedOut = Effect.Success<ReturnType<typeof workedOut>>
+
+      /** The torrents to delete: those chosen that are the title's still. One that isn't stays. */
+      const torrentsToGo = ({ deletion }: WorkedOut, choice: Choice) => {
+        const chosen = new Set(choice.torrents.map((hash) => hash.toLowerCase()))
+        return deletion.torrents.map(({ torrent }) => torrent.hash).filter((hash) => chosen.has(hash.toLowerCase()))
+      }
+
+      /** Why the choice doesn't fit the title. */
+      const misfit = ({ deletion }: WorkedOut, choice: Choice) => {
+        if (choice.keepForNextSeasons && !deletion.nextSeasons) {
+          return deletion.kind === "movie" ? "A movie has no seasons" : "It's over: no season will come"
+        }
+        if (choice.torrents.length > 0 && deletion.torrents.length > 0 && !deletion.torrentsCanGo) {
+          return "Its download client can't delete a torrent's files"
+        }
+        return undefined
+      }
+
+      /** Out of Radarr or Sonarr, with its files; or only its files, for its next seasons. */
+      const fromLibrary = ({ files, title }: WorkedOut, keep: boolean, device: string) => {
+        const calls: ReadonlyArray<CallRequest> = keep
+          ? keepForNextSeasons(title.id, files)
+          : [title.kind === "movie" ? deleteMovie(title.id) : deleteSeries(title.id)]
+        return journal.outcome(
+          {
+            level: "info",
+            source: title.service,
+            kind: "library.delete",
+            title: title.title,
+            text: keep
+              ? `Deleted the files of ${title.title}, kept for its next seasons, from ${device}`
+              : `Deleted ${title.title} with its files from ${device}`
+          },
+          Effect.forEach(
+            calls,
+            (call) => reads.write(call, (message) => new LibraryFailed({ message }), { timeoutMs: deleteTimeoutMs }),
+            { discard: true }
+          )
+        )
+      }
+
+      /** What follows, done or said in words: the title has left already, so it never fails. */
+      const following = <E extends { readonly message: string }>(still: string, effect: Effect.Effect<unknown, E>) =>
+        effect.pipe(Effect.as([]), Effect.catch((error) => Effect.succeed([`${still}: ${error.message}`])))
+
+      /** Each client's torrents, out with their files. Gives those that went, and what is still there. */
+      const removeTorrents = ({ owners, title }: WorkedOut, hashes: ReadonlyArray<string>) =>
+        Effect.gen(function*() {
+          const byClient = new Map<FreeingClient, Array<string>>()
+          for (const hash of hashes) {
+            for (const client of removersOf(owners, hash) ?? []) {
+              byClient.set(client, [...(byClient.get(client) ?? []), hash])
+            }
+          }
+          return yield* Effect.forEach(byClient, ([client, theirs]) => {
+            const name = journalSourceNames[client.service satisfies DownloadClientService]
+            return following(
+              `${name} still has ${torrentsText(theirs.length)}`,
+              journal.outcome(
+                {
+                  level: "info",
+                  source: client.service,
+                  kind: "library.delete",
+                  title: title.title,
+                  text: `Removed ${torrentsText(theirs.length)} with their files: ${title.title}`
+                },
+                removeWithFiles(reads, client, theirs, (message) => new LibraryFailed({ message }))
+              )
+            )
+          })
+        })
+
+      const fromSeerr = ({ title }: WorkedOut) =>
+        Effect.gen(function*() {
+          if (!(yield* reads.services).includes("seerr")) return
+          if (title.tmdbId === undefined || title.tmdbId <= 0) {
+            return yield* new LibraryFailed({ message: `${serviceName[title.service]} doesn't know its TMDB id` })
+          }
+          const note = {
+            source: "seerr" as const,
+            title: title.title,
+            text: `Removed with its requests: ${title.title}`
+          }
+          // Nothing to say of a title Seerr never had.
+          const dropped = yield* Effect.tapError(seerr.drop(title.kind, title.tmdbId), (error) =>
+            journal.log({
+              ...note,
+              level: "warn",
+              kind: "library.delete.failed",
+              text: `${note.text}: failed, ${error.message}`
+            }))
+          if (dropped) yield* journal.log({ ...note, level: "info", kind: "library.delete" })
+        })
+
+      /** Its gone mark, on the disks that hold its kind. */
+      const mark = ({ deletion, title }: WorkedOut, left: number, spaceBack: number | undefined) =>
+        Effect.gen(function*() {
+          if (deletion.sizeBytes === 0) return
+          const back = spaceBack !== undefined && spaceBack > 0
+          yield* diskReadings.gone({
+            service: title.service,
+            at: yield* Clock.currentTimeMillis,
+            title: title.title,
+            detail: `Deleted${back || left === 0 ? "" : copiesLeftWords({ torrents: left })}`,
+            ...(back ? { bytes: spaceBack } : {}),
+            holds: title.kind === "movie" ? "movies" : "shows"
+          })
+        })
+
+      const spaceBackOf = ({ deletion }: WorkedOut, gone: number) => {
+        // Some of its torrents gone, not all: what comes back isn't either choice's.
+        if (gone === 0) return deletion.spaceBack?.leaveSeeding
+        return gone === deletion.torrents.length ? deletion.spaceBack?.withTorrents : undefined
+      }
+
+      return {
+        deletion: (libraryId) => Effect.map(workedOut(libraryId), (found) => found.deletion),
+        delete: (device, libraryId, choice) =>
+          Effect.gen(function*() {
+            const found = yield* workedOut(libraryId)
+            const wrong = misfit(found, choice)
+            if (wrong !== undefined) return yield* new CantDelete({ message: wrong })
+            const hashes = torrentsToGo(found, choice)
+            yield* fromLibrary(found, choice.keepForNextSeasons, device.name)
+            const torrentsStill = (yield* removeTorrents(found, hashes)).flat()
+            // Kept for its next seasons, it stays in Seerr, which sees its files gone at its own check.
+            const seerrStill = choice.keepForNextSeasons
+              ? []
+              : yield* following("Seerr still has its requests", fromSeerr(found))
+            // A client refused: which of its torrents went isn't sure.
+            const gone = torrentsStill.length === 0 ? hashes.length : undefined
+            const spaceBack = gone === undefined ? undefined : spaceBackOf(found, gone)
+            yield* mark(found, found.deletion.torrents.length - (gone ?? 0), spaceBack)
+            return {
+              ...(spaceBack === undefined ? {} : { spaceBack }),
+              notFollowed: [...torrentsStill, ...seerrStill]
+            }
+          })
+      } satisfies DeleteTitle["Service"]
+    })
+  ).pipe(Layer.provide(TitleReads.layer))
+}
