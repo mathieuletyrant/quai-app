@@ -4,6 +4,7 @@ import { Activities } from "@quai/domain/flows/Activities.ts"
 import { FlowStore } from "@quai/domain/flows/FlowStore.ts"
 import { Gone } from "@quai/domain/gone/Gone.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
+import { HomeChanges } from "@quai/domain/home/HomeChanges.ts"
 import {
   type CallRequest,
   type ConsoleHandler,
@@ -382,7 +383,7 @@ export const cloud = <E, R>(
     Layer.provideMerge(Layer.mergeAll(DiskReadings.layer, ShownSpaceBack.layer, FinishedTorrents.layer)),
     Layer.provideMerge(HomeTime.layer),
     Layer.provideMerge(FlowStore.layer.pipe(Layer.provideMerge(Devices.layer))),
-    Layer.provideMerge(Layer.mergeAll(HomeLink.documents, HomeReads.layer)),
+    Layer.provideMerge(Layer.mergeAll(HomeLink.documents, HomeReads.layer, HomeChanges.layer)),
     Layer.provideMerge(Journal.layer),
     Layer.provideMerge(link)
   )

@@ -19,7 +19,7 @@ import { Effect, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
-import { type Answer, type Call, type FakeHomeOptions, makeFakeHome, recordedHome } from "../fakeHome.ts"
+import { type Answer, type Call, type FakeHomeOptions, makeFakeHome, recordedHome, settle } from "../fakeHome.ts"
 import { fixture } from "../fixtures.ts"
 import { TestApp } from "../testApp.ts"
 
@@ -286,11 +286,11 @@ describe("For you routes", () => {
       const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
         payload: { ...iphone, code: qr.code }
       })
-      const api = yield* HttpApiTest.groups(QuaiApi, ["requests"]).pipe(
+      const api = yield* HttpApiTest.groups(QuaiApi, ["requests", "fixes"]).pipe(
         Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
           next(HttpClientRequest.bearerToken(request, token))))
       )
-      return { home, api: api.requests }
+      return { home, api: api.requests, fixes: api.fixes }
     })
 
   // The library: Runner and Nero added last, then Severance, The Bear, Dune: Part Two. TMDB knows
@@ -451,6 +451,39 @@ describe("For you routes", () => {
       expect(list.status).toBe("ok")
       expect(ids(list)).toEqual(["movie:329865", "series:125988", "movie:273481"])
       expect(list.items.some((idea) => idea.watched !== undefined)).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a title deleted from To fix recommends no more, from now", () =>
+    Effect.gen(function*() {
+      const movies = fixture("radarr/movies.json") as ReadonlyArray<{ readonly id: number }>
+      const state = { deleted: false }
+      const { api, fixes } = yield* setUp({
+        services,
+        answer: library({
+          "radarr GET /api/v3/queue": "radarr/queue.json",
+          "radarr GET /api/v3/wanted/missing": "radarr/wanted-missing.json",
+          "radarr GET /api/v3/history/since": "radarr/history-since.json",
+          // Runner, not monitored and without its file: To fix offers to delete it.
+          "radarr GET /api/v3/movie": () => ({
+            json: movies.flatMap((movie) =>
+              movie.id !== 48 ? [movie] : state.deleted ? [] : [{ ...movie, monitored: false }]
+            )
+          }),
+          "radarr DELETE /api/v3/movie/48": () => {
+            state.deleted = true
+            return { json: {} }
+          }
+        })
+      })
+      const because = Effect.map(
+        api.suggestions({ query: {} }),
+        (list) => new Set(list.items.flatMap((idea) => idea.because))
+      )
+      expect(yield* because).toEqual(new Set(["Runner", "Nero", "Severance"]))
+      yield* fixes.delete({ params: { id: "unmonitored-movie-48" } })
+      // Worked out in the background: an hour before the next on its own.
+      yield* settle
+      expect(yield* because).toEqual(new Set(["Nero", "Severance"]))
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("an idea hidden stays hidden for the whole home; an id that isn't one: NotFound", () =>

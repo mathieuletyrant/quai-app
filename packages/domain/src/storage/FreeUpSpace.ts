@@ -10,6 +10,7 @@ import {
 import { Clock, Context, Effect, Layer, Option, Schedule } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { sizeText } from "../gone/Gone.ts"
+import { HomeChanges } from "../home/HomeChanges.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { workedOutList, type WorkingOut } from "../home/WorkedOutList.ts"
 import { lookedUpPoster, lookupRead } from "../integrations/arr.ts"
@@ -151,6 +152,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
     const journal = yield* Journal
     const diskReadings = yield* DiskReadings
     const finishedTorrents = yield* FinishedTorrents
+    const changes = yield* HomeChanges
 
     /**
      * Each lookup's poster (none when the title wasn't found), kept once Radarr or Sonarr
@@ -254,6 +256,8 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
       Effect.asVoid,
       Effect.catch((error) => Effect.logDebug(`seeding only not worked out: ${error.message}`))
     )
+    // A title deleted's torrents, left seeding, only seed now.
+    yield* changes.follow(["titleDeleted"], { after: check })
     const remove = (ids: ReadonlyArray<string>) =>
       kept.changing(Effect.gen(function*() {
         // Unreached, the list is empty, not unsure: said here, not as ids no longer listed.

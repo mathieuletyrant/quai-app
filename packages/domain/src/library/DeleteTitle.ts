@@ -10,6 +10,7 @@ import {
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Result } from "effect"
 import { copiesLeftWords } from "../gone/Gone.ts"
+import { HomeChanges } from "../home/HomeChanges.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import type { FreeingClient } from "../integrations/downloadClients.ts"
@@ -72,6 +73,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
       const seerr = yield* Seerr
       const journal = yield* Journal
       const diskReadings = yield* DiskReadings
+      const changes = yield* HomeChanges
 
       /** The movie or the series, as Delete needs it. */
       const titleOf = (libraryId: LibraryId.LibraryId) =>
@@ -252,27 +254,30 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
         deletion: (device, libraryId) =>
           Effect.andThen(signing(device), Effect.map(workedOut(libraryId), (found) => found.deletion)),
         delete: (device, libraryId, choice) =>
-          Effect.gen(function*() {
-            yield* signing(device)
-            const found = yield* workedOut(libraryId)
-            const wrong = misfit(found, choice)
-            if (wrong !== undefined) return yield* new CantDelete({ message: wrong })
-            const hashes = torrentsToGo(found, choice)
-            yield* fromLibrary(found, choice.keepForNextSeasons, device.name)
-            const torrentsStill = (yield* removeTorrents(found, hashes)).flat()
-            // Kept for its next seasons, it stays in Seerr, which sees its files gone at its own check.
-            const seerrStill = choice.keepForNextSeasons
-              ? []
-              : yield* following("Seerr still has its requests", fromSeerr(found))
-            // A client refused: which of its torrents went isn't sure.
-            const gone = torrentsStill.length === 0 ? hashes.length : undefined
-            const spaceBack = gone === undefined ? undefined : spaceBackOf(found, gone)
-            yield* mark(found, gone === undefined ? undefined : found.deletion.torrents.length - gone, spaceBack)
-            return {
-              ...(spaceBack === undefined ? {} : { spaceBack }),
-              notFollowed: [...torrentsStill, ...seerrStill]
-            }
-          })
+          changes.changing(
+            "titleDeleted",
+            Effect.gen(function*() {
+              yield* signing(device)
+              const found = yield* workedOut(libraryId)
+              const wrong = misfit(found, choice)
+              if (wrong !== undefined) return yield* new CantDelete({ message: wrong })
+              const hashes = torrentsToGo(found, choice)
+              yield* fromLibrary(found, choice.keepForNextSeasons, device.name)
+              const torrentsStill = (yield* removeTorrents(found, hashes)).flat()
+              // Kept for its next seasons, it stays in Seerr, which sees its files gone at its own check.
+              const seerrStill = choice.keepForNextSeasons
+                ? []
+                : yield* following("Seerr still has its requests", fromSeerr(found))
+              // A client refused: which of its torrents went isn't sure.
+              const gone = torrentsStill.length === 0 ? hashes.length : undefined
+              const spaceBack = gone === undefined ? undefined : spaceBackOf(found, gone)
+              yield* mark(found, gone === undefined ? undefined : found.deletion.torrents.length - gone, spaceBack)
+              return {
+                ...(spaceBack === undefined ? {} : { spaceBack }),
+                notFollowed: [...torrentsStill, ...seerrStill]
+              }
+            })
+          )
       } satisfies DeleteTitle["Service"]
     })
   ).pipe(Layer.provide(TitleReads.layer))

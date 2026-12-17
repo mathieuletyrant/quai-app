@@ -11,6 +11,7 @@ import { TestRunner } from "./flows/TestRunner.ts"
 import { Gone } from "./gone/Gone.ts"
 import { ConsoleOnlyThroughHome, ConsoleRelayLive } from "./home/ConsoleRelay.ts"
 import { Devices } from "./home/Devices.ts"
+import { HomeChanges } from "./home/HomeChanges.ts"
 import { HomeLink } from "./home/HomeLink.ts"
 import { HomeReads } from "./home/HomeReads.ts"
 import { HomeTime } from "./home/HomeTime.ts"
@@ -34,7 +35,7 @@ import { Upcoming } from "./upcoming/Upcoming.ts"
 
 const HomeData = FlowStore.layer.pipe(
   Layer.provideMerge(Devices.layer),
-  Layer.provideMerge(Layer.mergeAll(HomeLink.documents, HomeReads.layer)),
+  Layer.provideMerge(Layer.mergeAll(HomeLink.documents, HomeReads.layer, HomeChanges.layer)),
   Layer.provideMerge(Journal.layer)
 )
 

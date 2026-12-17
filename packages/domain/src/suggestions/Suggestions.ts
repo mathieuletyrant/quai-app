@@ -7,6 +7,7 @@ import {
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schedule, Schema } from "effect"
 import { HttpApiError } from "effect/http-api"
+import { HomeChanges } from "../home/HomeChanges.ts"
 import { HomeDocuments, HomeLink, offlineMessage, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { workedOutList } from "../home/WorkedOutList.ts"
@@ -20,7 +21,7 @@ import { sonarrSeriesRead } from "../integrations/sonarr.ts"
 /**
  * For you (GLOSSARY): ideas of titles to add, from TMDB's recommendations for what the home watched
  * last on its media servers and the last titles added to Radarr and Sonarr. Quai Home works them out every
- * hour, and after a title is added: each working out asks Seerr (TMDB) once per title it comes from.
+ * hour, and after a title is added or deleted: each working out asks Seerr (TMDB) once per title it comes from.
  */
 export const suggestionsWorkedOutEveryMs = 3600_000
 
@@ -226,6 +227,7 @@ export class Suggestions extends Context.Service<Suggestions, {
       const link = yield* HomeLink
       const seerr = yield* Seerr
       const documents = yield* HomeDocuments
+      const changes = yield* HomeChanges
 
       /** The library's titles with a TMDB id: an idea from Radarr and Sonarr each, whichever answers. */
       const library = Effect.gen(function*() {
@@ -332,6 +334,13 @@ export class Suggestions extends Context.Service<Suggestions, {
           })
       })
 
+      const check = workedOut.workOut("check").pipe(
+        Effect.asVoid,
+        Effect.catch((error) => Effect.logDebug(`suggestions not worked out: ${error.message}`))
+      )
+      // For you leaves out a title added, and its recommendations count; a title deleted's no longer do.
+      yield* changes.follow(["titleAdded", "titleDeleted"], { after: check })
+
       return {
         list: (asked) =>
           Effect.gen(function*() {
@@ -347,10 +356,7 @@ export class Suggestions extends Context.Service<Suggestions, {
             }
           }),
 
-        check: workedOut.workOut("check").pipe(
-          Effect.asVoid,
-          Effect.catch((error) => Effect.logDebug(`suggestions not worked out: ${error.message}`))
-        ),
+        check,
 
         hide: (id) =>
           workedOut.changing(Effect.gen(function*() {
