@@ -35,6 +35,20 @@ struct LibraryQueryTests {
         #expect(LibrarySort.size.sorted(titles).map(\.id) == ["series:2", "movie:4", "movie:3", "movie:1"])
     }
 
+    @Test func sortsTheBestRatedFirstAndThoseNobodyRatedLast() throws {
+        let titles = try items(#"""
+        [
+          {"id":"movie:1","kind":"movie","title":"A","status":"wanted","sizeBytes":0},
+          {"id":"series:2","kind":"series","title":"B","status":"available","sizeBytes":1,"rating":7.9},
+          {"id":"movie:3","kind":"movie","title":"C","status":"available","sizeBytes":1,"rating":8.7},
+          {"id":"movie:4","kind":"movie","title":"D","status":"available","sizeBytes":1,"rating":7.9},
+          {"id":"movie:5","kind":"movie","title":"E","status":"notAvailable","sizeBytes":0}
+        ]
+        """#)
+        // Ties, and the titles without a rating, keep Quai Home's order.
+        #expect(LibrarySort.rating.sorted(titles).map(\.id) == ["movie:3", "series:2", "movie:4", "movie:1", "movie:5"])
+    }
+
     @Test func searchesTheTitleAnyCaseOrAccentAndTheYear() throws {
         let titles = try library()
         #expect(titles.filter { $0.matches("ete") }.map(\.id) == ["movie:3"])

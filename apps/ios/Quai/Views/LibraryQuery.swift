@@ -2,7 +2,7 @@ import Foundation
 
 /// How the Library orders its titles, kept on the iPhone.
 enum LibrarySort: String, CaseIterable, Identifiable {
-    case recent, title, year, size
+    case recent, title, year, rating, size
     static let storageKey = "librarySort"
     /// Until the iPhone chooses: A to Z, with the index down the edge.
     static let standard = LibrarySort.title
@@ -13,6 +13,7 @@ enum LibrarySort: String, CaseIterable, Identifiable {
         case .recent: "Recently added"
         case .title: "Title"
         case .year: "Year"
+        case .rating: "Rating"
         case .size: "Size on disk"
         }
     }
@@ -22,11 +23,12 @@ enum LibrarySort: String, CaseIterable, Identifiable {
         case .recent: "clock"
         case .title: "textformat"
         case .year: "calendar"
+        case .rating: "star"
         case .size: "internaldrive"
         }
     }
 
-    /// Newest, A to Z, latest year or largest first; ties keep the order Quai Home gave (newest first).
+    /// Newest, A to Z, latest year, best rated or largest first; ties keep the order Quai Home gave (newest first).
     func sorted(_ items: [LibraryItem]) -> [LibraryItem] {
         // Each title's A to Z form is worked out once, not at each of the n log n comparisons.
         let titles = self == .title ? items.map(\.sortTitle) : []
@@ -45,6 +47,8 @@ enum LibrarySort: String, CaseIterable, Identifiable {
         case .title: titles[left].localizedStandardCompare(titles[right])
         // A title without a year goes last.
         case .year: descending(items[left].year ?? Int.min, items[right].year ?? Int.min)
+        // A title nobody rated goes last.
+        case .rating: descending(items[left].rating ?? 0, items[right].rating ?? 0)
         case .size: descending(items[left].sizeBytes, items[right].sizeBytes)
         }
     }
