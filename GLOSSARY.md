@@ -690,7 +690,9 @@ worked out, or the torrent's size as last listed when its files were the torrent
 last showed it, or Cleanuparr cleaned it in its unlinked category under rules that all delete),
 once for the torrents that shared its files, and never while another of them is still in its
 client. A gone that gave nothing back says the copies left when Quai is sure of them: the torrents
-still seeding its files, or a copy that is no torrent's. Quai Home keeps what Upcoming last worked
+still seeding its files, or a copy that is no torrent's. *Delete* says it by the copies of the
+library's own files when Quai Home sees them, else by those of the torrents they were imported
+from. Quai Home keeps what Upcoming last worked
 out, so a restart forgets nothing.
 _Avoid_: freed space, reclaimed space
 

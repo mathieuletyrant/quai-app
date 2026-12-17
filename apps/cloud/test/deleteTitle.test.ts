@@ -26,31 +26,40 @@ describe("the space a deletion gives back", () => {
   const file = (id: string, realPath: string, links: number): SeededFile => ({ id, links, realPath })
   const seen = (files: Readonly<Record<string, ReadonlyArray<SeededFile>>>) =>
     onDiskOf({ torrents: [], files: new Map(Object.entries(files)) })
+  /** What is told with the library out of Quai Home's sight. */
+  const unseen = { library: new Map(), torrents: ["a", "b"], allAnswered: true }
+  const told = (leaveSeeding: number, withTorrents: number, copyElsewhere = false) => ({
+    leaveSeeding,
+    withTorrents,
+    copyElsewhere
+  })
   const space = (files: ReadonlyArray<SeededFile> | undefined, history = [imported("a", 1, "/data/film.mkv")]) =>
     deletionSpace({
+      ...unseen,
       files: [{ id: 1, size: 100 }],
       history,
       onDisk: seen(files === undefined ? {} : { a: files })
     })
 
   it("hardlinked: nothing while its torrent seeds, all of it with its torrent", () => {
-    expect(space([file("f", "/d/film.mkv", 2)])).toEqual({ leaveSeeding: 0, withTorrents: 100 })
+    expect(space([file("f", "/d/film.mkv", 2)])).toEqual(told(0, 100))
   })
 
   it("copied: the library's copy at once, both with its torrent", () => {
-    expect(space([file("f", "/d/film.mkv", 1)])).toEqual({ leaveSeeding: 100, withTorrents: 200 })
+    expect(space([file("f", "/d/film.mkv", 1)])).toEqual(told(100, 200))
   })
 
   it("hardlinked, and somewhere else too: nothing either way", () => {
-    expect(space([file("f", "/d/film.mkv", 3)])).toEqual({ leaveSeeding: 0, withTorrents: 0 })
+    expect(space([file("f", "/d/film.mkv", 3)])).toEqual(told(0, 0, true))
   })
 
   it("a cross-seed's path is a torrent's, not another copy", () => {
     expect(deletionSpace({
+      ...unseen,
       files: [{ id: 1, size: 100 }],
       history: [imported("a", 1, "/data/film.mkv")],
       onDisk: seen({ a: [file("f", "/d/film.mkv", 3)], b: [file("f", "/cross/film.mkv", 3)] })
-    })).toEqual({ leaveSeeding: 0, withTorrents: 100 })
+    })).toEqual(told(0, 100))
   })
 
   it("not sure: its torrent gone, out of sight, imported by hand, or of no known file", () => {
@@ -62,6 +71,7 @@ describe("the space a deletion gives back", () => {
 
   it("one file not told, and none of the title is", () => {
     expect(deletionSpace({
+      ...unseen,
       files: [{ id: 1, size: 100 }, { id: 2, size: 50 }],
       history: [imported("a", 1, "/data/film.mkv")],
       onDisk: seen({ a: [file("f", "/d/film.mkv", 2)] })
@@ -69,9 +79,32 @@ describe("the space a deletion gives back", () => {
   })
 
   it("no file: nothing back", () => {
-    expect(deletionSpace({ files: [], history: [], onDisk: nothingOnDisk })).toEqual({
-      leaveSeeding: 0,
-      withTorrents: 0
+    expect(deletionSpace({ ...unseen, files: [], history: [], onDisk: nothingOnDisk })).toEqual(told(0, 0))
+  })
+
+  describe("the library's file seen", () => {
+    const own = (links: number, files: Readonly<Record<string, ReadonlyArray<SeededFile>>>, id = "f") =>
+      deletionSpace({
+        files: [{ id: 1, size: 100 }],
+        library: new Map([[1, { id, links, realPath: "/library/film.mkv" }]]),
+        history: [imported("a", 1, "/data/film.mkv")],
+        torrents: ["A"],
+        onDisk: seen(files),
+        allAnswered: false
+      })
+
+    it("alone: all of it, whatever its torrents; a copy the torrent has goes with it", () => {
+      expect(own(1, {})).toEqual(told(100, 100))
+      expect(own(1, { a: [file("other", "/d/film.mkv", 1)] })).toEqual(told(100, 200))
+    })
+
+    it("linked to its torrents: with them; to another's torrent too: not at all", () => {
+      expect(own(2, { a: [file("f", "/d/film.mkv", 2)] })).toEqual(told(0, 100))
+      expect(own(3, { a: [file("f", "/d/film.mkv", 3)], z: [file("f", "/z/film.mkv", 3)] })).toEqual(told(0, 0, true))
+    })
+
+    it("seeded from the library itself: one path, one copy", () => {
+      expect(own(1, { a: [file("f", "/library/film.mkv", 1)] })).toEqual(told(100, 100))
     })
   })
 })
@@ -289,6 +322,118 @@ describe("POST /api/library/:id/delete", () => {
       const sent = JSON.stringify(home.calls.find((call) => call.path === "/api/v2/torrents/delete")!.body)
       expect(sent.includes(crossSeed)).toBe(false)
     }).pipe(Effect.provide(TestApp)))
+
+  describe("the space back told by the library's own file", () => {
+    const path = "/downloads/movies/Dune/film.mkv"
+    const library = { "radarr GET /api/v3/moviefile": { json: [{ id: 120, movieId: 12, size: 100, path }] } }
+    const noImport = { ...library, "radarr GET /api/v3/history/movie": { json: [] } }
+    const lastMark = Effect.flatMap(DiskReadings, (readings) => Effect.map(readings.marks, (marks) => marks[0]))
+
+    it.effect("no torrent, no other copy: all of it, on the confirmation, the answer and the mark", () =>
+      Effect.gen(function*() {
+        const { deletion, remove } = yield* phoneOn(noImport, { disk: { [path]: { id: "film", links: 1 } } })
+        expect(yield* deletion("movie:12")).toMatchObject({
+          torrents: [],
+          spaceBack: { leaveSeeding: 100, withTorrents: 100 },
+          othersMaySeed: false
+        })
+        expect(yield* remove("movie:12")).toEqual({ spaceBack: 100, notFollowed: [] })
+        expect(yield* lastMark).toMatchObject({ kind: "gone", detail: "Deleted", bytes: 100 })
+      }).pipe(Effect.provide(TestApp)))
+
+    it.effect("its torrent gone from the download client: all of it too", () =>
+      Effect.gen(function*() {
+        const { remove } = yield* phoneOn(
+          { ...library, "qbittorrent GET /api/v2/torrents/info": { json: [] } },
+          { disk: { [path]: { id: "film", links: 1 } } }
+        )
+        expect(yield* remove("movie:12")).toEqual({ spaceBack: 100, notFollowed: [] })
+      }).pipe(Effect.provide(TestApp)))
+
+    it.effect("no other copy is sure even when a download client doesn't answer", () =>
+      Effect.gen(function*() {
+        const { remove } = yield* phoneOn(noImport, {
+          services: ["radarr", "qbittorrent", "deluge"],
+          disk: { [path]: { id: "film", links: 1 } }
+        })
+        expect(yield* remove("movie:12")).toEqual({ spaceBack: 100, notFollowed: [] })
+      }).pipe(Effect.provide(TestApp)))
+
+    it.effect("a copy no torrent of the title has: nothing back, and the mark says why", () =>
+      Effect.gen(function*() {
+        const { deletion, remove } = yield* phoneOn(noImport, { disk: { [path]: { id: "film", links: 2 } } })
+        expect(yield* deletion("movie:12")).toMatchObject({
+          spaceBack: { leaveSeeding: 0, withTorrents: 0 },
+          othersMaySeed: true
+        })
+        expect(yield* remove("movie:12")).toEqual({ spaceBack: 0, notFollowed: [] })
+        const mark = yield* lastMark
+        expect(mark).toMatchObject({ detail: "Deleted · a copy left" })
+        expect(mark).not.toHaveProperty("bytes")
+      }).pipe(Effect.provide(TestApp)))
+
+    it.effect("hardlinked to its torrents: as they tell it", () =>
+      Effect.gen(function*() {
+        const { deletion, remove } = yield* phoneOn(library, {
+          disk: { ...hardlinked, [path]: { id: "film", links: 3 } }
+        })
+        expect((yield* deletion("movie:12")).spaceBack).toEqual({ leaveSeeding: 0, withTorrents: 100 })
+        expect(yield* remove("movie:12", [grabbed, crossSeed])).toEqual({ spaceBack: 100, notFollowed: [] })
+      }).pipe(Effect.provide(TestApp)))
+
+    it.effect("copied, and its torrents refused to go: the library's copy is back all the same", () =>
+      Effect.gen(function*() {
+        const { remove } = yield* phoneOn(
+          { ...library, "qbittorrent POST /api/v2/torrents/delete": { status: 403, body: "Forbidden" } },
+          {
+            disk: {
+              "/downloads/film.mkv": { id: "film", links: 2 },
+              "/downloads/cross-seed/film.mkv": { id: "film", links: 2 },
+              [path]: { id: "copy", links: 1 }
+            }
+          }
+        )
+        expect(yield* remove("movie:12", [grabbed, crossSeed])).toMatchObject({ spaceBack: 100 })
+        expect(yield* lastMark).toMatchObject({ bytes: 100 })
+      }).pipe(Effect.provide(TestApp)))
+
+    it.effect("a library out of Quai Home's sight, and no torrent: no space said", () =>
+      Effect.gen(function*() {
+        const { remove } = yield* phoneOn(noImport)
+        expect(yield* remove("movie:12")).toEqual({ notFollowed: [] })
+        expect(yield* lastMark).not.toHaveProperty("bytes")
+      }).pipe(Effect.provide(TestApp)))
+
+    it.effect("a series: every file told, or none is", () =>
+      Effect.gen(function*() {
+        const files = {
+          "sonarr GET /api/v3/episodefile": {
+            json: [
+              { id: 31, seasonNumber: 1, size: 60, path: "/downloads/shows/e1.mkv" },
+              { id: 32, seasonNumber: 2, size: 40, path: "/downloads/shows/e2.mkv" }
+            ]
+          }
+        }
+        const seen = { "/downloads/shows/e1.mkv": { id: "e1", links: 1 } }
+        const part = yield* phoneOn(files, { disk: seen })
+        expect((yield* part.deletion("series:3")).spaceBack).toBeUndefined()
+      }).pipe(Effect.provide(TestApp)))
+
+    it.effect("a series whose files are the last copies: all of it", () =>
+      Effect.gen(function*() {
+        const { remove } = yield* phoneOn({
+          "sonarr GET /api/v3/episodefile": {
+            json: [
+              { id: 31, seasonNumber: 1, size: 60, path: "/downloads/shows/e1.mkv" },
+              { id: 32, seasonNumber: 2, size: 40, path: "/downloads/shows/e2.mkv" }
+            ]
+          }
+        }, {
+          disk: { "/downloads/shows/e1.mkv": { id: "e1", links: 1 }, "/downloads/shows/e2.mkv": { id: "e2", links: 1 } }
+        })
+        expect(yield* remove("series:3")).toEqual({ spaceBack: 100, notFollowed: [] })
+      }).pipe(Effect.provide(TestApp)))
+  })
 
   it.effect("refused by Radarr: nothing else goes", () =>
     Effect.gen(function*() {
