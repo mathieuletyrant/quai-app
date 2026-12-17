@@ -9,10 +9,11 @@ import {
   type TitleDeletion
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Result } from "effect"
-import { copiesLeftWords } from "../gone/Gone.ts"
+import { type CopiesLeft, copiesLeftWords } from "../gone/Gone.ts"
 import { HomeChanges } from "../home/HomeChanges.ts"
-import type { CallRequest } from "../home/HomeLink.ts"
+import { type CallRequest, type DiskFile, HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
+import type { ArrFile } from "../integrations/arr.ts"
 import type { FreeingClient } from "../integrations/downloadClients.ts"
 import { deleteMovie, radarrQueueRowsRead } from "../integrations/radarr.ts"
 import { Seerr } from "../integrations/seerr.ts"
@@ -74,6 +75,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
       const journal = yield* Journal
       const diskReadings = yield* DiskReadings
       const changes = yield* HomeChanges
+      const link = yield* HomeLink
 
       /** The movie or the series, as Delete needs it. */
       const titleOf = (libraryId: LibraryId.LibraryId) =>
@@ -104,6 +106,18 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
           }
         })
 
+      /** The title's files on the disk, by their id: those Quai Home sees, at the path Radarr or Sonarr has them. */
+      const onDisk = (files: ReadonlyArray<ArrFile>) =>
+        Effect.gen(function*() {
+          const placed = files.flatMap(({ id, path }) => path === undefined ? [] : [{ id, path }])
+          if (placed.length === 0) return new Map<number, DiskFile>()
+          const seen = yield* Effect.mapError(link.files(placed.map(({ path }) => path)), toOffline)
+          return new Map(placed.flatMap(({ id }, index): ReadonlyArray<[number, DiskFile]> => {
+            const file = seen[index]
+            return file === undefined ? [] : [[id, file]]
+          }))
+        })
+
       const workedOut = (libraryId: LibraryId.LibraryId) =>
         Effect.gen(function*() {
           const title = yield* titleOf(libraryId)
@@ -111,7 +125,13 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
             concurrency: "unbounded"
           })
           const owners = ownersOf(seeded.finished)
-          const spaceBack = seeded.unavailable.length > 0 ? undefined : deletionSpace(seeded)
+          const space = deletionSpace({
+            ...seeded,
+            library: yield* onDisk(seeded.files),
+            torrents: seeded.torrents.map(({ torrent }) => torrent.hash),
+            allAnswered: seeded.unavailable.length === 0
+          })
+          const copyElsewhere = space?.copyElsewhere === true
           const deletion: TitleDeletion = {
             title: title.title,
             kind: title.kind,
@@ -119,12 +139,15 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
             torrents: seeded.torrents,
             torrentsCanGo: seeded.torrents.length > 0 &&
               seeded.torrents.every(({ torrent }) => removersOf(owners, torrent.hash) !== undefined),
-            ...(spaceBack === undefined ? {} : { spaceBack }),
-            othersMaySeed: spaceBack === undefined && seeded.files.length > 0 && seeded.finished.length > 0,
+            ...(space === undefined
+              ? {}
+              : { spaceBack: { leaveSeeding: space.leaveSeeding, withTorrents: space.withTorrents } }),
+            othersMaySeed: (space === undefined || copyElsewhere) && seeded.files.length > 0 &&
+              seeded.finished.length > 0,
             nextSeasons: title.nextSeasons,
             seerr: (yield* reads.services).includes("seerr")
           }
-          return { title, deletion, files: seeded.files, owners }
+          return { title, deletion, files: seeded.files, owners, copyElsewhere }
         })
 
       type WorkedOut = Effect.Success<ReturnType<typeof workedOut>>
@@ -227,8 +250,14 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
           )
         })
 
-      /** Its gone mark, on the disks that hold its kind; `left`: the torrents that still seed it, when Quai is sure. */
-      const mark = ({ deletion, title }: WorkedOut, left: number | undefined, spaceBack: number | undefined) =>
+      /** The copies that keep its files, when Quai is sure; `torrents`: those of the title that still seed it. */
+      const copiesLeft = ({ copyElsewhere }: WorkedOut, torrents: number | undefined): CopiesLeft | undefined => {
+        if (torrents !== undefined && torrents > 0) return { torrents }
+        return copyElsewhere ? { elsewhere: true } : undefined
+      }
+
+      /** Its gone mark, on the disks that hold its kind. */
+      const mark = ({ deletion, title }: WorkedOut, left: CopiesLeft | undefined, spaceBack: number | undefined) =>
         Effect.gen(function*() {
           if (deletion.sizeBytes === 0) return
           const back = spaceBack !== undefined && spaceBack > 0
@@ -236,18 +265,18 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
             service: title.service,
             at: yield* Clock.currentTimeMillis,
             title: title.title,
-            detail: `Deleted${
-              back || left === 0 ? "" : copiesLeftWords(left === undefined ? undefined : { torrents: left })
-            }`,
+            detail: `Deleted${back ? "" : copiesLeftWords(left)}`,
             ...(back ? { bytes: spaceBack } : {}),
             holds: title.kind === "movie" ? "movies" : "shows"
           })
         })
 
-      const spaceBackOf = ({ deletion }: WorkedOut, gone: number) => {
-        // Some of its torrents gone, not all: what comes back isn't either choice's.
-        if (gone === 0) return deletion.spaceBack?.leaveSeeding
-        return gone === deletion.torrents.length ? deletion.spaceBack?.withTorrents : undefined
+      /** The space surely back, `gone` of its torrents gone with it; undefined: which of them went isn't sure. */
+      const spaceBackOf = ({ deletion: { spaceBack, torrents } }: WorkedOut, gone: number | undefined) => {
+        if (spaceBack === undefined || gone === 0) return spaceBack?.leaveSeeding
+        if (gone === torrents.length) return spaceBack.withTorrents
+        // Some gone, not all: what the library alone held is back, and maybe more. Nothing isn't said.
+        return spaceBack.leaveSeeding > 0 ? spaceBack.leaveSeeding : undefined
       }
 
       return {
@@ -270,8 +299,9 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
                 : yield* following("Seerr still has its requests", fromSeerr(found))
               // A client refused: which of its torrents went isn't sure.
               const gone = torrentsStill.length === 0 ? hashes.length : undefined
-              const spaceBack = gone === undefined ? undefined : spaceBackOf(found, gone)
-              yield* mark(found, gone === undefined ? undefined : found.deletion.torrents.length - gone, spaceBack)
+              const spaceBack = spaceBackOf(found, gone)
+              const left = copiesLeft(found, gone === undefined ? undefined : found.deletion.torrents.length - gone)
+              yield* mark(found, left, spaceBack)
               return {
                 ...(spaceBack === undefined ? {} : { spaceBack }),
                 notFollowed: [...torrentsStill, ...seerrStill]

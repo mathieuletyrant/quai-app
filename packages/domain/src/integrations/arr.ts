@@ -363,6 +363,8 @@ export const ArrFile = Schema.Struct({
   /** Sonarr's only. */
   seasonNumber: Schema.optional(Schema.Number),
   size: Schema.optional(Schema.Number),
+  /** Where the service has it: the same path in Quai Home when the library is inside the downloads it sees. */
+  path: Schema.optional(Schema.String),
   quality: Schema.optional(Schema.Unknown),
   mediaInfo: Schema.optional(Schema.NullOr(Schema.Struct({
     audioLanguages: Schema.optional(Schema.String),
