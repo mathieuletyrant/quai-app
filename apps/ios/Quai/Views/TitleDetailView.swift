@@ -23,6 +23,9 @@ struct TitleDetailView: View {
     /// Read when the page opens: nil until then, or when it couldn't be.
     @State private var detail: TitleDetail?
     @State private var detailError: String?
+    /// Its torrents, read after the rest: nil until then, or when they couldn't be.
+    @State private var torrents: TitleTorrents?
+    @State private var torrentsError: String?
     /// The id (the title's, or a season's) whose Search now runs, and those that ran.
     @State private var searching: String?
     @State private var searched: Set<String> = []
@@ -108,13 +111,15 @@ struct TitleDetailView: View {
                 ListRow(title: "In", value: item.serviceName)
             }
             if let file = detail?.file {
-                MediaFileSection(file: file)
+                MediaFileSection(file: file, torrents: torrents?.torrents ?? [])
             }
             if let seasons = detail?.seasons, !seasons.isEmpty {
-                SeasonsSection(seasons: seasons, next: detail?.next, searching: searching, searched: searched) { searchNow($0) }
+                SeasonsSection(
+                    seasons: seasons, next: detail?.next, torrents: torrents, searching: searching, searched: searched
+                ) { searchNow($0) }
             }
-            if let detailError {
-                Text(detailError)
+            ForEach([detailError, torrentsError ?? torrents?.unavailableLine].compactMap(\.self), id: \.self) { problem in
+                Text(problem)
                     .font(QuaiFont.caption)
                     .foregroundStyle(Palette.secondaryText)
                     .padding(.horizontal, 4)
@@ -150,6 +155,7 @@ struct TitleDetailView: View {
         }
         .pushedInTitleSheet(closeSheet)
         .task(id: item.id) { await loadDetail() }
+        .task(id: item.id) { await loadTorrents() }
         .task(id: item.tmdbId) { await loadInfo() }
         .alert(failureTitle, isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
@@ -201,6 +207,17 @@ struct TitleDetailView: View {
             return
         } catch {
             detailError = "Couldn't read its files: \(error.quaiMessage)"
+        }
+    }
+
+    private func loadTorrents() async {
+        do {
+            torrents = try await connection.titleTorrents(item)
+            torrentsError = nil
+        } catch where error.isCancellation {
+            return
+        } catch {
+            torrentsError = "Couldn't read its torrents: \(error.quaiMessage)"
         }
     }
 

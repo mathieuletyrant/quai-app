@@ -64,19 +64,36 @@ const previewEpisodes = (days: number) => {
       : library(call)
 }
 
-/** The finished torrents (`torrents-real.json`), each with its one file. */
-const previewTorrents = fixture("demo/qbittorrent/torrents-real.json") as ReadonlyArray<{
+interface PreviewTorrent {
   readonly hash: string
   readonly name: string
   readonly size: number
   readonly save_path: string
-}>
+}
+/** The torrents of titles in the library (a title's page shows them): `history-movie.json` and `history-series.json` name them. */
+const libraryTorrents = fixture("demo/qbittorrent/torrents-library.json") as ReadonlyArray<PreviewTorrent>
+/** The finished torrents: `torrents-real.json`, each with its one file, and the library's. */
+const previewTorrents = [
+  ...fixture("demo/qbittorrent/torrents-real.json") as ReadonlyArray<PreviewTorrent>,
+  ...libraryTorrents
+]
+/** Harbor Lights' files in a torrent of its seasons: 9 episodes, then 8. */
+const harborFiles = (name: string) =>
+  [[1, 9], [2, 8]].flatMap(([season, episodes]) =>
+    name.includes(`S0${season}`)
+      ? Array.from({ length: episodes! }, (_, index) => `Harbor.Lights.S0${season}E0${index + 1}.mkv`)
+      : []
+  )
 /** A torrent's file, as qBittorrent names it under its save path: itself, or the .mkv in its folder. */
 const fileNameOf = (name: string) => /\.mkv$/i.test(name) ? name : `${name}/${name}.mkv`
+const fileNamesOf = (name: string) =>
+  name.startsWith("Harbor.Lights.") ? harborFiles(name).map((file) => `${name}/${file}`) : [fileNameOf(name)]
 const previewTorrentFiles = (call: { readonly path: string }) => {
   const hash = new URLSearchParams(call.path.split("?")[1]).get("hash")
   const torrent = previewTorrents.find((candidate) => candidate.hash === hash)
-  return torrent === undefined ? { status: 404 } : { json: [{ name: fileNameOf(torrent.name), size: torrent.size }] }
+  if (torrent === undefined) return { status: 404 }
+  const names = fileNamesOf(torrent.name)
+  return { json: names.map((name) => ({ name, size: torrent.size / names.length })) }
 }
 /** What the demo home played (For you's "Because you watched"): a movie, no episode; else the library lookup. */
 const previewJellyfinItems = (call: { readonly path: string }) => {
@@ -92,11 +109,20 @@ const seededAlone: Readonly<Record<string, string>> = {
   "Cosmos.Laundromat.2015.MULTi.1080p.WEB.H264-DEMO.mkv": "cosmos-laundromat",
   "Cosmos Laundromat.mkv": "cosmos-laundromat"
 }
-/** Quai Home's disk: those files linked by their torrents alone; every other one by the library too. */
-const previewFiles: FakeHomeOptions["disk"] = Object.fromEntries(previewTorrents.map((torrent) => {
+/** A library torrent's file on the disk: a movie's, or an episode's, the same one for each cross-seed. */
+const libraryFileId = (file: string) => file.startsWith("Big") ? "big-buck-bunny" : file.split("/").at(-1)!
+const isLibraryTorrent = (torrent: PreviewTorrent) => libraryTorrents.includes(torrent)
+/**
+ * Quai Home's disk: those files linked by their torrents alone; every other one by the library too
+ * (the library torrents' by two torrents and the library).
+ */
+const previewFiles: FakeHomeOptions["disk"] = Object.fromEntries(previewTorrents.flatMap((torrent) => {
   const alone = seededAlone[torrent.name]
   const links = alone === undefined ? 2 : Object.values(seededAlone).filter((id) => id === alone).length
-  return [`${torrent.save_path}/${fileNameOf(torrent.name)}`, { id: alone ?? torrent.hash, links }]
+  return fileNamesOf(torrent.name).map((file) => [
+    `${torrent.save_path}/${file}`,
+    isLibraryTorrent(torrent) ? { id: libraryFileId(file), links: 3 } : { id: alone ?? torrent.hash, links }
+  ])
 }))
 
 /** Every route the preview's Quai Home answers. */
@@ -125,6 +151,9 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   // A title's page: its files' quality and languages.
   "radarr GET /api/v3/moviefile": ofParent("demo/radarr/moviefile.json", "movieId", days),
   "sonarr GET /api/v3/episodefile": ofParent("demo/sonarr/episodefile.json", "seriesId", days),
+  // And its torrents: what its files were imported from.
+  "radarr GET /api/v3/history/movie": ofParent("demo/radarr/history-movie.json", "movieId", days),
+  "sonarr GET /api/v3/history/series": ofParent("demo/sonarr/history-series.json", "seriesId", days),
   // Search now, and To fix's searches: taken, nothing comes of them.
   "radarr POST /api/v3/command": { json: { id: 1, status: "queued" } },
   "sonarr POST /api/v3/command": { json: { id: 1, status: "queued" } },
@@ -168,7 +197,7 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "radarr GET /api/v3/config/mediamanagement": "demo/radarr/mediamanagement.json",
   "sonarr GET /api/v3/config/mediamanagement": "demo/radarr/mediamanagement.json",
   // Upcoming's finished torrents; the download's progress comes from the watch's snapshots below.
-  "qbittorrent GET /api/v2/torrents/info": "demo/qbittorrent/torrents-real.json",
+  "qbittorrent GET /api/v2/torrents/info": { json: previewTorrents },
   "qbittorrent GET /api/v2/torrents/files": previewTorrentFiles,
   "qbittorrent GET /api/v2/transfer/info": "demo/qbittorrent/transfer-info.json",
   "prowlarr GET /api/v1/health": "demo/prowlarr/health.json",

@@ -378,7 +378,8 @@ _Avoid_: score, note
 **Title page**. What the app shows of one title of the *Library*, opened from its poster or its
 card: where it stands; a movie's file (its quality, its video, the audio and subtitle languages read
 off it); a series' next episode and its seasons, each with what it has on disk, its episodes (each on
-disk, missing, not monitored or to air) and the languages every one of its episodes has. Subtitles
+disk, missing, not monitored or to air) and the languages every one of its episodes has; and the
+*title's torrents*. Subtitles
 beside a file (Bazarr's) aren't counted. Under it, the title's *Title info*.
 _Avoid_: detail (in words people read)
 
@@ -443,6 +444,12 @@ copy is the very same file and takes its room once; the room comes back when the
 and those that are no torrent's. Told by the disk, never by names or sizes; a file Quai Home can't
 see has no copies counted. Free up space and *space back* both read them.
 _Avoid_: holder, link (that's the home link), hardlink (outside explaining a copy)
+
+**Title's torrents**. The finished torrents seeding the files a title has in the library now: the
+ones those files were imported from, as Radarr or Sonarr remembers it, and their cross-seeds. Shown
+with the movie's file or under the season, each with its ratio and *seed time*. One Quai can't surely
+tie to the title isn't shown. One whose file was replaced since isn't among them.
+_Avoid_: linked torrents, associated torrents
 
 **Seeding only**. A finished torrent, with its cross-seeds, whose files no title in Radarr or Sonarr
 holds any more: it only seeds, and its room comes back once it goes. Told by the *copies*: a file

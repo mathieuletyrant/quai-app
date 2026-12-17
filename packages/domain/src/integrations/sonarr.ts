@@ -8,12 +8,14 @@ import { type Arrival, DiskReadings } from "../storage/DiskReadings.ts"
 import {
   ArrFiles,
   ArrImage,
+  ArrImports,
   ArrRating,
   epochSeconds,
   grabMetadata,
   GrabRelease,
   grabsSincePath,
   importBlockedDetail,
+  importedEvent,
   knownYear,
   posterOf,
   QueuePage,
@@ -313,6 +315,13 @@ export const episodeFilesRead = (seriesId: number): Read<typeof ArrFiles.Type> &
   service: "sonarr",
   path: `/api/v3/episodefile?seriesId=${seriesId}`,
   schema: ArrFiles
+})
+
+/** What a series' files were imported from. */
+export const seriesImportsRead = (seriesId: number): Read<ArrImports> & { readonly service: "sonarr" } => ({
+  service: "sonarr",
+  path: `/api/v3/history/series?seriesId=${seriesId}&eventType=${importedEvent}`,
+  schema: ArrImports
 })
 
 /** "S02E03" */

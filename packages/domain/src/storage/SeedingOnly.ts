@@ -5,7 +5,7 @@
  * no title's. Pure: the caller reads the download client, the queues and the disk; this decides.
  * Unsure, nothing is listed.
  */
-import type { SeedingOnlyTitle } from "@quai/api"
+import type { SeedingOnlyTitle, SeedingTorrent } from "@quai/api"
 import type { FinishedTorrent } from "../integrations/downloadClient.ts"
 import { copies, type CopiesInput, onlyTorrents } from "./Copies.ts"
 
@@ -87,6 +87,19 @@ export const trackerHost = (announce: string | undefined): string | undefined =>
 /** The set's id: its smallest hash, lowercase, whatever order the client lists them in. */
 const idOf = (torrents: Torrents) => torrents.map(hashOf).sort()[0]!
 
+/** A finished torrent as the app shows it. */
+export const seedingTorrent = (torrent: FinishedTorrent): SeedingTorrent => {
+  const tracker = trackerHost(torrent.tracker)
+  return {
+    hash: hashOf(torrent),
+    name: torrent.name,
+    ...(torrent.category === undefined || torrent.category === "" ? {} : { category: torrent.category }),
+    ratio: torrent.ratio,
+    ...(tracker === undefined ? {} : { tracker }),
+    seedingSeconds: torrent.seeding_time
+  }
+}
+
 /** A seeding-only title as the app lists it: named after the release that says what it is. */
 const itemOf = (torrents: Torrents): SeedingOnlyTitle => ({
   id: idOf(torrents),
@@ -94,17 +107,7 @@ const itemOf = (torrents: Torrents): SeedingOnlyTitle => ({
   title: shownTitle((torrents.find((torrent) => releaseKindOf(torrent.name) !== undefined) ?? torrents[0]!).name),
   sizeBytes: Math.max(...torrents.map((torrent) => torrent.size)),
   why: "notInLibrary",
-  torrents: torrents.map((torrent) => {
-    const tracker = trackerHost(torrent.tracker)
-    return {
-      hash: hashOf(torrent),
-      name: torrent.name,
-      ...(torrent.category === undefined || torrent.category === "" ? {} : { category: torrent.category }),
-      ratio: torrent.ratio,
-      ...(tracker === undefined ? {} : { tracker }),
-      seedingSeconds: torrent.seeding_time
-    }
-  })
+  torrents: torrents.map(seedingTorrent)
 })
 
 /**
