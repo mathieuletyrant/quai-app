@@ -4,17 +4,13 @@
  */
 import { Effect, Option } from "effect"
 import type { HomeReads } from "../home/HomeReads.ts"
-import type { DownloadClient, FinishedTorrent } from "../integrations/downloadClient.ts"
+import type { DownloadClient } from "../integrations/downloadClient.ts"
 import { canRemove, type FreeingClient } from "../integrations/downloadClients.ts"
+import type { Finished } from "./FinishedTorrents.ts"
 
 /** The download clients that have each finished torrent, by lowercase hash: one, unless two were given the same torrent. */
 export type Owners = ReadonlyMap<string, ReadonlyArray<DownloadClient>>
 export const noOwner: Owners = new Map()
-
-/** What each client answered: None, it didn't. */
-export type Finished = ReadonlyArray<
-  { readonly client: DownloadClient; readonly torrents: Option.Option<ReadonlyArray<FinishedTorrent>> }
->
 
 export const ownersOf = (finished: Finished): Owners => {
   const owners = new Map<string, Array<DownloadClient>>()

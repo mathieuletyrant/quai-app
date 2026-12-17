@@ -104,7 +104,7 @@ private struct AddFlow: ViewModifier {
     }
 
     private func add(_ result: SearchResult, _ choice: AddChoice) async throws -> AddOutcome {
-        let service = result.kind == .movie ? "Radarr" : "Sonarr"
+        let service = result.kind.serviceName
         switch choice {
         case let .now(seasons):
             _ = try await connection.add(result, mode: .now, seasons: seasons)

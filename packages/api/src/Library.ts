@@ -204,7 +204,9 @@ export const TitleDeletion = Schema.Struct({
   /** Quai can't rule out other torrents seeding its files: they would stay. */
   othersMaySeed: Schema.Boolean,
   /** A series that isn't over: it can stay in Sonarr for its next seasons. */
-  nextSeasons: Schema.Boolean
+  nextSeasons: Schema.Boolean,
+  /** Whether Quai Home reaches a Seerr, which the title leaves too. */
+  seerr: Schema.Boolean
 }).annotate({ identifier: "TitleDeletion" })
 export type TitleDeletion = typeof TitleDeletion.Type
 

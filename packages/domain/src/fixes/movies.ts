@@ -15,6 +15,7 @@ import {
   type QueueRecord
 } from "../integrations/arr.ts"
 import {
+  deleteMovie,
   type MissingMovie,
   RadarrGrabs,
   radarrGrabsRead,
@@ -232,12 +233,8 @@ export const movies: MediaFixes<MovieTarget> = {
   importFiles: movieImportFiles,
   releaseSearch: (target) => `/api/v3/release?movieId=${target.movieId}`,
   usable: () => true,
-  // It has no file to delete; Radarr may add it again later (no import exclusion).
-  delete: (target) => [{
-    service: "radarr",
-    method: "DELETE",
-    path: `/api/v3/movie/${target.movieId}?deleteFiles=false&addImportExclusion=false`
-  }],
+  // It has no file to delete.
+  delete: (target) => [deleteMovie(target.movieId, { files: false })],
   // Monitored, Radarr only grabs what its RSS brings next: the search finds what is already out.
   monitor: (target, seasons) =>
     seasons.length > 0 ? Result.fail(new InvalidFix({ message: "A movie has no seasons" })) : Result.succeed([

@@ -2,6 +2,7 @@ import type { LibraryItem } from "@quai/api"
 import { Clock, Effect, Schema } from "effect"
 import type { FlowEvent } from "../flows/Events.ts"
 import { knownId, seriesKey } from "../flows/Events.ts"
+import type { CallRequest } from "../home/HomeLink.ts"
 import type { Read } from "../home/HomeReads.ts"
 import * as LibraryId from "../library/LibraryId.ts"
 import { type Arrival, DiskReadings } from "../storage/DiskReadings.ts"
@@ -359,3 +360,18 @@ export const sonarrQueueRowsRead: Read<typeof QueuePage.Type> & { readonly servi
   path: `/api/v3/queue?page=1&pageSize=${queuePageSize}`,
   schema: QueuePage
 }
+
+/** Sonarr deletes the series, with its files or leaving them on disk; it may be added again (no exclusion). */
+export const deleteSeries = (id: number, { files }: { readonly files: boolean }): CallRequest => ({
+  service: "sonarr",
+  method: "DELETE",
+  path: `/api/v3/series/${id}?deleteFiles=${files}&addImportListExclusion=false`
+})
+
+/** Sonarr follows the series: its seasons to come are monitored as they are announced. */
+export const monitorNewSeasons = (id: number): CallRequest => ({
+  service: "sonarr",
+  method: "PUT",
+  path: "/api/v3/series/editor",
+  body: { seriesIds: [id], monitored: true, monitorNewItems: "all" }
+})

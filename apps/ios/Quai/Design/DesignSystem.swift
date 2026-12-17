@@ -465,15 +465,20 @@ struct GlassIconButton: View {
 /// A full-width capsule button: the accent one for the main action, raised for the others.
 struct PillButtonStyle: ButtonStyle {
     var prominent = true
+    /// What can't be undone: red.
+    var destructive = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(.subheadline, weight: .semibold))
             .frame(maxWidth: .infinity, minHeight: 50)
-            .foregroundStyle(prominent ? Palette.onAccent : Palette.primaryText)
-            .background(prominent ? Palette.accent : Palette.raised, in: Capsule())
+            .foregroundStyle(ink)
+            .background(fill, in: Capsule())
             .opacity(configuration.isPressed ? 0.8 : 1)
     }
+
+    private var ink: Color { destructive ? Palette.inkOnDeep : prominent ? Palette.onAccent : Palette.primaryText }
+    private var fill: Color { destructive ? Palette.alert : prominent ? Palette.accent : Palette.raised }
 }
 
 /// What a screen shows when there is nothing yet, or an error.

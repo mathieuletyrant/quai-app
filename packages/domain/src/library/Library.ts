@@ -42,7 +42,7 @@ import {
 } from "./AddTitle.ts"
 import * as LibraryId from "./LibraryId.ts"
 import { episodesToSearch, movieDetail, movieSearchable, seriesDetail } from "./TitleDetail.ts"
-import { serviceName, type TitleError, TitleReads } from "./TitleReads.ts"
+import { serviceName, type TitleError, TitleReads, wholeTitle } from "./TitleReads.ts"
 
 /**
  * A torrent of this title is being downloaded: one of this iPhone's activities sits on the step a
@@ -154,8 +154,7 @@ export class Library extends Context.Service<Library, {
 
       const title = (libraryId: LibraryId.LibraryId) =>
         Effect.gen(function*() {
-          const parsed = LibraryId.parse(libraryId)
-          if (parsed === undefined || parsed.season !== undefined) return yield* new HttpApiError.NotFound()
+          const parsed = yield* wholeTitle(libraryId)
           if (parsed.kind === "movie") {
             const movie = yield* movieOf(parsed.id)
             const files = movie.hasFile === true ? yield* required(movieFilesRead(movie.id)) : []
@@ -315,8 +314,7 @@ export class Library extends Context.Service<Library, {
 
       const monitor = (libraryId: LibraryId.LibraryId) =>
         Effect.gen(function*() {
-          const parsed = LibraryId.parse(libraryId)
-          if (parsed === undefined || parsed.season !== undefined) return yield* new HttpApiError.NotFound()
+          const parsed = yield* wholeTitle(libraryId)
           const fixId = parsed.kind === "movie"
             ? FixId.notMonitoredMovie(parsed.id)
             : FixId.notMonitoredSeries(parsed.id)

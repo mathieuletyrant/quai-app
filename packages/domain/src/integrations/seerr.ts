@@ -807,11 +807,10 @@ export class Seerr extends Context.Service<Seerr, {
     request: CreateRequest,
     userId: number | undefined
   ) => Effect.Effect<"approved" | "pending", HomeOffline | RequestFailed>
-  /**
-   * Drops what Seerr holds of a title, everyone's requests for it too, so it can be requested again.
-   * False when it holds nothing. Seerr not answering, or refusing, is a `RequestFailed` in its words.
-   */
-  readonly drop: (kind: TitleKind, tmdbId: number) => Effect.Effect<boolean, HomeOffline | RequestFailed>
+  /** The id Seerr holds a title under; undefined when it holds nothing of it. `RequestFailed` when it didn't answer. */
+  readonly heldAs: (kind: TitleKind, tmdbId: number) => Effect.Effect<number | undefined, HomeOffline | RequestFailed>
+  /** Drops what it holds under that id, everyone's requests too, so the title can be requested again. */
+  readonly drop: (heldId: number) => Effect.Effect<void, HomeOffline | RequestFailed>
 }>()("quai/Seerr") {
   static readonly layer = Layer.effect(
     Seerr,
@@ -948,18 +947,17 @@ export class Seerr extends Context.Service<Seerr, {
               ? "approved" as const
               : "pending" as const
           }),
-        drop: (kind, tmdbId) =>
+        heldAs: (kind, tmdbId) =>
           Effect.gen(function*() {
-            const page = yield* tmdbPage(detailsPath(kind === "movie" ? "movie" : "tv", tmdbId), SeerrHeld)
+            const page = yield* tmdbPage(titlePath(kind, tmdbId), SeerrHeld)
             if (Option.isNone(page)) return yield* new RequestFailed({ message: "Seerr didn't answer" })
-            const held = page.value === "unknown" ? undefined : page.value.mediaInfo?.id
-            if (held === undefined) return false
-            yield* reads.write(
-              { service: "seerr", method: "DELETE", path: `/api/v1/media/${held}` },
-              (message) => new RequestFailed({ message })
-            )
-            return true
-          })
+            return page.value === "unknown" ? undefined : page.value.mediaInfo?.id
+          }),
+        drop: (heldId) =>
+          Effect.asVoid(reads.write(
+            { service: "seerr", method: "DELETE", path: `/api/v1/media/${heldId}` },
+            (message) => new RequestFailed({ message })
+          ))
       }
     })
   )

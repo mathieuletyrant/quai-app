@@ -132,6 +132,8 @@ export class Fixes extends Context.Service<Fixes, {
   readonly workedOut: (asked?: { readonly pull?: boolean }) => Effect.Effect<WorkedOut, HomeOffline>
   /** Works the list out, as Quai Home does every 2 minutes. Never fails: offline, the next one. */
   readonly check: Effect.Effect<void>
+  /** An action made elsewhere that changes what the list holds: worked out again before it answers. */
+  readonly changing: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
   readonly remove: (id: string, blocklist: boolean) => Effect.Effect<void, FixError>
   readonly importPreview: (id: string) => Effect.Effect<ImportPreview, FixError>
   readonly importDownload: (id: string, assignments: ImportAssignments) => Effect.Effect<void, FixError>
@@ -485,6 +487,7 @@ export class Fixes extends Context.Service<Fixes, {
         list,
         workedOut,
         check,
+        changing,
 
         remove: (id, blocklist) =>
           changing(Effect.flatMap(

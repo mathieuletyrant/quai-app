@@ -7,14 +7,22 @@ import { downloadClientsOf } from "../integrations/downloadClients.ts"
 import { movieFilesRead, movieImportsRead, type RadarrMovie, radarrMoviesRead } from "../integrations/radarr.ts"
 import { episodeFilesRead, seriesImportsRead, type SonarrSeries, sonarrSeriesRead } from "../integrations/sonarr.ts"
 import type { SeededFile } from "../storage/Copies.ts"
+import { type Finished, readFinished } from "../storage/FinishedTorrents.ts"
 import { SeededFiles } from "../storage/SeededFiles.ts"
-import { type Finished } from "../storage/TorrentRemoval.ts"
 import * as LibraryId from "./LibraryId.ts"
 import { importsByTorrent, titleTorrents } from "./TitleTorrents.ts"
 
 export type TitleError = HomeOffline | LibraryFailed | HttpApiError.NotFound
 
 export const serviceName = { radarr: "Radarr", sonarr: "Sonarr" } as const
+
+/** The movie or the series an id names: a season, or no title's id, isn't found. */
+export const wholeTitle = (libraryId: LibraryId.LibraryId) => {
+  const parsed = LibraryId.parse(libraryId)
+  return parsed === undefined || parsed.season !== undefined
+    ? Effect.fail(new HttpApiError.NotFound())
+    : Effect.succeed(parsed)
+}
 
 /** A title's torrents, and what they were told by. */
 export interface Seeded extends TitleTorrents {
@@ -65,8 +73,7 @@ export class TitleReads extends Context.Service<TitleReads, {
       /** The title's files of now, and what they were imported from. */
       const filesOf = (libraryId: LibraryId.LibraryId) =>
         Effect.gen(function*() {
-          const parsed = LibraryId.parse(libraryId)
-          if (parsed === undefined || parsed.season !== undefined) return yield* new HttpApiError.NotFound()
+          const parsed = yield* wholeTitle(libraryId)
           const isMovie = parsed.kind === "movie"
           yield* (isMovie ? Effect.asVoid(movieOf(parsed.id)) : Effect.asVoid(seriesOf(parsed.id)))
           const [files, history] = yield* Effect.all([
@@ -81,11 +88,7 @@ export class TitleReads extends Context.Service<TitleReads, {
           const clients = downloadClientsOf(yield* reads.services)
           const [{ files, history }, finished] = yield* Effect.all([
             filesOf(libraryId),
-            Effect.forEach(
-              clients,
-              (client) => Effect.map(reads.read(client.seeding.finishedRead), (torrents) => ({ client, torrents })),
-              { concurrency: "unbounded" }
-            )
+            readFinished(reads, clients)
           ], { concurrency: "unbounded" })
           const unavailable = finished.flatMap(({ client, torrents }) =>
             Option.isNone(torrents) ? [client.service] : []

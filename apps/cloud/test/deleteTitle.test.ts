@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
 import type { ArrImports } from "@quai/domain/integrations/arr.ts"
+import { Journal } from "@quai/domain/journal/Journal.ts"
 import { deletionSpace } from "@quai/domain/library/TitleDeletion.ts"
 import type { SeededFile } from "@quai/domain/storage/Copies.ts"
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
@@ -134,14 +135,15 @@ const phoneOn = (
     const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
       payload: { name: "iPhone de Julie", apnsEnvironment: "development", code: qr.code }
     })
-    const { library } = yield* HttpApiTest.groups(QuaiApi, ["library"]).pipe(
+    const { fixes, library } = yield* HttpApiTest.groups(QuaiApi, ["library", "fixes"]).pipe(
       Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
         next(HttpClientRequest.bearerToken(request, token))))
     )
     return {
       home,
-      deletion: (id: string) =>
-        library.deletion({ params: { id } }),
+      toFix: () =>
+        Effect.map(fixes.list({ query: {} }), (list) => list.items.map((fix) => fix.id)),
+      deletion: (id: string) => library.deletion({ params: { id } }),
       remove: (id: string, torrents: ReadonlyArray<string> = [], keepForNextSeasons = false) =>
         library.delete({ params: { id }, payload: { torrents: [...torrents], keepForNextSeasons } }),
       /** The writes, in order. */
@@ -169,7 +171,8 @@ describe("GET /api/library/:id/deletion", () => {
         torrentsCanGo: true,
         spaceBack: { leaveSeeding: 0, withTorrents: 100 },
         othersMaySeed: false,
-        nextSeasons: false
+        nextSeasons: false,
+        seerr: true
       })
       expect(writes()).toEqual([])
     }).pipe(Effect.provide(TestApp)))
@@ -184,7 +187,12 @@ describe("GET /api/library/:id/deletion", () => {
   it.effect("no other torrent to speak of without a download client", () =>
     Effect.gen(function*() {
       const { deletion } = yield* phoneOn({}, { services: ["radarr"] })
-      expect(yield* deletion("movie:12")).toMatchObject({ torrents: [], torrentsCanGo: false, othersMaySeed: false })
+      expect(yield* deletion("movie:12")).toMatchObject({
+        torrents: [],
+        torrentsCanGo: false,
+        othersMaySeed: false,
+        seerr: false
+      })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a series can stay for its next seasons unless it's over", () =>
@@ -280,6 +288,46 @@ describe("POST /api/library/:id/delete", () => {
         ]
       })
       expect(writes()).toHaveLength(3)
+      // Which of them went isn't sure: the mark doesn't count any.
+      expect((yield* (yield* DiskReadings).marks)[0]).toMatchObject({ detail: "Deleted" })
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.filter((entry) => entry.source === "seerr")).toMatchObject([{
+        kind: "library.delete.failed",
+        deviceName: "iPhone de Julie",
+        text: "Removed with its requests: Dune: Part Two: failed, Failed to delete media"
+      }])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("every line it leaves in the Journal names the iPhone", () =>
+    Effect.gen(function*() {
+      const { remove } = yield* phoneOn()
+      yield* remove("movie:12", [grabbed, crossSeed])
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(
+        entries.filter((entry) => entry.kind === "library.delete").map((entry) => [entry.source, entry.deviceName])
+      ).toEqual([
+        ["radarr", "iPhone de Julie"],
+        ["qbittorrent", "iPhone de Julie"],
+        ["seerr", "iPhone de Julie"]
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("its fix is gone from To fix as soon as it is deleted", () =>
+    Effect.gen(function*() {
+      const [movie] = fixture("radarr/movies.json") as ReadonlyArray<object>
+      let held = true
+      const { remove, toFix } = yield* phoneOn({
+        "radarr GET /api/v3/movie": () => ({ json: held ? [{ ...movie, monitored: false, hasFile: false }] : [] }),
+        "radarr GET /api/v3/wanted/missing": { json: { records: [] } },
+        "radarr GET /api/v3/history/since": { json: [] },
+        "radarr DELETE /api/v3/movie/12": () => {
+          held = false
+          return { json: {} }
+        }
+      }, { services: ["radarr"] })
+      expect(yield* toFix()).toHaveLength(1)
+      yield* remove("movie:12")
+      expect(yield* toFix()).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("nothing to drop in Seerr, or no Seerr: nothing to say", () =>

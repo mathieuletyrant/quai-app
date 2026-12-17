@@ -2,6 +2,7 @@ import type { LibraryItem } from "@quai/api"
 import { Clock, Effect, Option, Schema } from "effect"
 import type { FlowEvent } from "../flows/Events.ts"
 import { knownId, movieKey } from "../flows/Events.ts"
+import type { CallRequest } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
 import * as LibraryId from "../library/LibraryId.ts"
 import { type Arrival, DiskReadings } from "../storage/DiskReadings.ts"
@@ -327,3 +328,10 @@ export const radarrQueueRowsRead: Read<typeof QueuePage.Type> & { readonly servi
   path: `/api/v3/queue?page=1&pageSize=${queuePageSize}`,
   schema: QueuePage
 }
+
+/** Radarr deletes the movie, with its files or leaving them on disk; it may be added again (no exclusion). */
+export const deleteMovie = (id: number, { files }: { readonly files: boolean }): CallRequest => ({
+  service: "radarr",
+  method: "DELETE",
+  path: `/api/v3/movie/${id}?deleteFiles=${files}&addImportExclusion=false`
+})

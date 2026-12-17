@@ -13,16 +13,12 @@ struct TitleToDelete: Identifiable, Equatable {
 
 /// What the confirmation says of a deletion, apart from its views.
 extension TitleDeletion {
-    private var serviceName: String { kind == .movie ? "Radarr" : "Sonarr" }
-
-    var heading: String { kind == .movie ? "Delete movie" : "Delete series" }
-
-    /// What becomes of the title, place by place.
-    func fates(keeping: Bool, seerr: Bool) -> [Fate] {
+    /// What will become of the title, place by place: nothing is done yet.
+    func fates(keeping: Bool) -> [Fate] {
         [
-            Fate(place: "Files", symbol: "internaldrive", outcome: sizeBytes > 0 ? "\(Format.bytes(sizeBytes)) deleted" : "None", goes: sizeBytes > 0),
-            Fate(place: serviceName, symbol: kind == .movie ? "film" : "tv", outcome: keeping ? "Kept for next seasons" : "Removed", goes: !keeping),
-            seerr ? Fate(place: "Seerr", symbol: "person.2", outcome: keeping ? "Kept" : "Removed, with every request", goes: !keeping) : nil,
+            Fate(place: "Files", symbol: "internaldrive", outcome: sizeBytes > 0 ? "\(Format.bytes(sizeBytes)) will be deleted" : "None", goes: sizeBytes > 0),
+            Fate(place: kind.serviceName, symbol: kind == .movie ? "film" : "tv", outcome: keeping ? "Stays for next seasons" : "Will be removed", goes: !keeping),
+            seerr ? Fate(place: "Seerr", symbol: "person.2", outcome: keeping ? "Stays" : "Will be removed, requests too", goes: !keeping) : nil,
         ].compactMap(\.self)
     }
 
@@ -110,7 +106,7 @@ struct DeleteTitleSheet: View {
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaBar(edge: .bottom) { foot }
         .posterBackdrop(item?.posterThumbnail)
-        .sheetBar(deletion?.heading ?? "Delete", subtitle: "")
+        .sheetBar(deletion?.kind.deleteLabel ?? "Delete", subtitle: "")
         .interactiveDismissDisabled(deleting)
         .presentationDetents([.medium, .large], selection: $detent)
         .presentationDragIndicator(.visible)
@@ -135,7 +131,7 @@ struct DeleteTitleSheet: View {
 
     @ViewBuilder private func details(_ deletion: TitleDeletion) -> some View {
         GroupedSection {
-            ForEach(deletion.fates(keeping: keeping, seerr: connection.reaches(.seerr))) { fate in
+            ForEach(deletion.fates(keeping: keeping)) { fate in
                 ListRow(title: fate.place, systemImage: fate.symbol, iconColor: fate.goes ? Palette.alert : Palette.ok, value: fate.outcome)
             }
         }
@@ -185,15 +181,9 @@ struct DeleteTitleSheet: View {
                     ) { delete(deletion.torrents.map(\.torrent.hash)) }
                         .accessibilityIdentifier("delete-with-torrents")
                 } else {
-                    Button(role: .destructive) { delete([]) } label: {
-                        Text(keeping ? "Delete its files" : deletion.heading)
-                            .font(.system(.subheadline, weight: .semibold))
-                            .frame(maxWidth: .infinity, minHeight: 50)
-                            .foregroundStyle(Palette.inkOnDeep)
-                            .background(Palette.alert, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("delete")
+                    Button(keeping ? "Delete its files" : deletion.kind.deleteLabel, role: .destructive) { delete([]) }
+                        .buttonStyle(PillButtonStyle(destructive: true))
+                        .accessibilityIdentifier("delete")
                 }
             }
         }
@@ -254,7 +244,7 @@ private struct DeletionTorrentRow: View {
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 2) {
-                Text("ratio \(torrent.ratio.formatted(.number.precision(.fractionLength(2))))")
+                Text("ratio \(Format.ratio(torrent.ratio))")
                     .font(QuaiFont.subheadline)
                     .foregroundStyle(Palette.primaryText)
                 if let seconds = torrent.seedingSeconds {
@@ -284,18 +274,17 @@ private struct DeletionChoice: View {
             HStack(spacing: 12) {
                 Image(systemName: symbol)
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Palette.inkOnDeep)
                     .frame(width: 34, height: 34)
-                    .background(Palette.alert, in: Circle())
+                    .background(Palette.inkOnDeep.opacity(0.2), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(label).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Palette.alert)
-                    Text(note).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
+                    Text(label).font(.system(.subheadline, weight: .semibold))
+                    Text(note).font(QuaiFont.caption)
                 }
                 Spacer(minLength: 0)
                 if let back {
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(back).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Palette.primaryText)
-                        Text("back").font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
+                        Text(back).font(.system(.subheadline, weight: .semibold))
+                        Text("back").font(QuaiFont.caption)
                     }
                     .monospacedDigit()
                     .fixedSize()
@@ -303,7 +292,8 @@ private struct DeletionChoice: View {
             }
             .padding(.horizontal, 14)
             .rowHeight(64)
-            .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+            .foregroundStyle(Palette.inkOnDeep)
+            .background(Palette.alert, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -321,8 +311,6 @@ extension View {
 }
 
 extension LibraryItem {
-    /// "Delete movie", "Delete series".
-    var deleteLabel: String { kind == .movie ? "Delete movie" : "Delete series" }
     /// Not while it downloads: its files would come after.
     var canBeDeleted: Bool { status != .downloading }
 }
@@ -341,7 +329,7 @@ struct LibraryItemMenu: View {
             }
         }
         if item.canBeDeleted {
-            Button(item.deleteLabel, systemImage: "trash", role: .destructive, action: delete)
+            Button(item.kind.deleteLabel, systemImage: "trash", role: .destructive, action: delete)
         }
     }
 }

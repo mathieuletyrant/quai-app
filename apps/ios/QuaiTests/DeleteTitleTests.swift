@@ -4,10 +4,16 @@ import Testing
 
 /// What Delete's confirmation says.
 struct DeleteTitleTests {
-    private func deletion(_ fields: String, torrents: Int = 0) throws -> TitleDeletion {
+    private func deletion(_ fields: String, torrents: Int = 0, seerr: Bool = true) throws -> TitleDeletion {
         let list = (0..<torrents).map { #"{"torrent":{"hash":"\#($0)","name":"t","ratio":1},"seasons":[]}"# }
-        let json = #"{"title":"Dune","torrents":[\#(list.joined(separator: ","))],\#(fields)}"#
+        let json = #"{"title":"Dune","torrents":[\#(list.joined(separator: ","))],"seerr":\#(seerr),\#(fields)}"#
         return try JSONDecoder().decode(TitleDeletion.self, from: Data(json.utf8))
+    }
+
+    @Test func seerrIsOnlyNamedWhenTheHomeHasIt() throws {
+        let fields = #""kind":"movie","sizeBytes":0,"torrentsCanGo":false,"othersMaySeed":false,"nextSeasons":false"#
+        #expect(try deletion(fields).fates(keeping: false).map(\.place) == ["Files", "Radarr", "Seerr"])
+        #expect(try deletion(fields, seerr: false).fates(keeping: false).map(\.place) == ["Files", "Radarr"])
     }
 
     @Test func aHardlinkedMovieGivesNothingBackWhileItsTorrentsSeed() throws {
@@ -20,10 +26,9 @@ struct DeleteTitleTests {
         #expect(movie.leaveSeedingBack == "0 GB")
         #expect(movie.withTorrentsBack == size)
         #expect(movie.torrentsNotes.isEmpty)
-        let fates = movie.fates(keeping: false, seerr: true)
+        let fates = movie.fates(keeping: false)
         #expect(fates.map(\.place) == ["Files", "Radarr", "Seerr"])
-        #expect(fates.map(\.outcome) == ["\(size) deleted", "Removed", "Removed, with every request"])
-        #expect(movie.fates(keeping: false, seerr: false).map(\.place) == ["Files", "Radarr"])
+        #expect(fates.map(\.outcome) == ["\(size) will be deleted", "Will be removed", "Will be removed, requests too"])
     }
 
     @Test func noSpaceIsPromisedWhenQuaiIsntSure() throws {
@@ -34,8 +39,8 @@ struct DeleteTitleTests {
         #expect(series.leaveSeedingBack == nil)
         #expect(series.withTorrentsBack == nil)
         #expect(series.torrentsNotes == ["Quai can't tell whether other torrents seed its files too: any that do stay."])
-        let kept = series.fates(keeping: true, seerr: true)
-        #expect(kept.map(\.outcome) == ["None", "Kept for next seasons", "Kept"])
+        let kept = series.fates(keeping: true)
+        #expect(kept.map(\.outcome) == ["None", "Stays for next seasons", "Stays"])
         #expect(kept.allSatisfy { !$0.goes })
     }
 

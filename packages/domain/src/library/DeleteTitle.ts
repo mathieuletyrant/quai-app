@@ -5,27 +5,28 @@ import {
   journalSourceNames,
   LibraryFailed,
   type TitleDeleted,
-  type TitleDeletion,
-  type TitleKind
+  type TitleDeletion
 } from "@quai/api"
-import { Clock, Context, Effect, Layer } from "effect"
-import { HttpApiError } from "effect/http-api"
+import { Clock, Context, Effect, Layer, Result } from "effect"
 import { copiesLeftWords } from "../gone/Gone.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import type { FreeingClient } from "../integrations/downloadClients.ts"
-import { radarrQueueRowsRead } from "../integrations/radarr.ts"
+import { deleteMovie, radarrQueueRowsRead } from "../integrations/radarr.ts"
 import { Seerr } from "../integrations/seerr.ts"
-import { sonarrQueueRowsRead } from "../integrations/sonarr.ts"
+import { deleteSeries, sonarrQueueRowsRead } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
 import { DiskReadings } from "../storage/DiskReadings.ts"
 import { ownersOf, removersOf, removeWithFiles } from "../storage/TorrentRemoval.ts"
-import * as LibraryId from "./LibraryId.ts"
-import { deleteMovie, deleteSeries, deletionSpace, hasNextSeasons, keepForNextSeasons } from "./TitleDeletion.ts"
-import { serviceName, type TitleError, TitleReads } from "./TitleReads.ts"
+import type * as LibraryId from "./LibraryId.ts"
+import { deletionSpace, hasNextSeasons, keepForNextSeasons } from "./TitleDeletion.ts"
+import { serviceName, type TitleError, TitleReads, wholeTitle } from "./TitleReads.ts"
 
-/** Deleting a whole series' files takes Sonarr a while on a slow disk. */
-const deleteTimeoutMs = 60_000
+/**
+ * Deleting a whole series' files takes Sonarr a while on a slow disk. Under what the Cloud waits for
+ * the whole request (`appRequestTimeoutSeconds`), so the torrents and Seerr have their time too.
+ */
+const filesTimeoutMs = 40_000
 
 const torrentsText = (count: number) => `${count} torrent${count === 1 ? "" : "s"}`
 
@@ -55,9 +56,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
       /** The movie or the series, as Delete needs it. */
       const titleOf = (libraryId: LibraryId.LibraryId) =>
         Effect.gen(function*() {
-          const parsed = LibraryId.parse(libraryId)
-          if (parsed === undefined || parsed.season !== undefined) return yield* new HttpApiError.NotFound()
-          const { id, kind } = parsed
+          const { id, kind } = yield* wholeTitle(libraryId)
           if (kind === "movie") {
             const { title, tmdbId } = yield* titles.movieOf(id)
             return { id, kind, service: "radarr" as const, title, tmdbId, nextSeasons: false }
@@ -67,7 +66,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
         })
 
       /** Refused while Radarr or Sonarr has a download of it: its import would come after. */
-      const notDownloading = (title: { readonly id: number; readonly kind: TitleKind }) =>
+      const notDownloading = (title: Effect.Success<ReturnType<typeof titleOf>>) =>
         Effect.gen(function*() {
           const queue = yield* titles.required(title.kind === "movie" ? radarrQueueRowsRead : sonarrQueueRowsRead)
           const queued = queue.records.some((row) =>
@@ -75,9 +74,10 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
             row.trackedDownloadState !== "imported"
           )
           if (queued) {
-            const service = title.kind === "movie" ? "Radarr" : "Sonarr"
             return yield* new CantDelete({
-              message: `${service} still has a download of it in its queue: wait for it, or remove it first`
+              message: `${
+                serviceName[title.service]
+              } still has a download of it in its queue: wait for it, or remove it first`
             })
           }
         })
@@ -99,7 +99,8 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
               seeded.torrents.every(({ torrent }) => removersOf(owners, torrent.hash) !== undefined),
             ...(spaceBack === undefined ? {} : { spaceBack }),
             othersMaySeed: spaceBack === undefined && seeded.files.length > 0 && seeded.finished.length > 0,
-            nextSeasons: title.nextSeasons
+            nextSeasons: title.nextSeasons,
+            seerr: (yield* reads.services).includes("seerr")
           }
           return { title, deletion, files: seeded.files, owners }
         })
@@ -127,7 +128,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
       const fromLibrary = ({ files, title }: WorkedOut, keep: boolean, device: string) => {
         const calls: ReadonlyArray<CallRequest> = keep
           ? keepForNextSeasons(title.id, files)
-          : [title.kind === "movie" ? deleteMovie(title.id) : deleteSeries(title.id)]
+          : [(title.kind === "movie" ? deleteMovie : deleteSeries)(title.id, { files: true })]
         return journal.outcome(
           {
             level: "info",
@@ -140,7 +141,13 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
           },
           Effect.forEach(
             calls,
-            (call) => reads.write(call, (message) => new LibraryFailed({ message }), { timeoutMs: deleteTimeoutMs }),
+            (call, index) =>
+              reads.write(
+                call,
+                (message) => new LibraryFailed({ message }),
+                // The last call is the one that deletes the files.
+                index === calls.length - 1 ? { timeoutMs: filesTimeoutMs } : {}
+              ),
             { discard: true }
           )
         )
@@ -177,30 +184,29 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
           })
         })
 
-      const fromSeerr = ({ title }: WorkedOut) =>
+      const fromSeerr = ({ deletion, title }: WorkedOut) =>
         Effect.gen(function*() {
-          if (!(yield* reads.services).includes("seerr")) return
+          if (!deletion.seerr) return
           if (title.tmdbId === undefined || title.tmdbId <= 0) {
             return yield* new LibraryFailed({ message: `${serviceName[title.service]} doesn't know its TMDB id` })
           }
-          const note = {
-            source: "seerr" as const,
-            title: title.title,
-            text: `Removed with its requests: ${title.title}`
-          }
+          const held = yield* Effect.result(seerr.heldAs(title.kind, title.tmdbId))
           // Nothing to say of a title Seerr never had.
-          const dropped = yield* Effect.tapError(seerr.drop(title.kind, title.tmdbId), (error) =>
-            journal.log({
-              ...note,
-              level: "warn",
-              kind: "library.delete.failed",
-              text: `${note.text}: failed, ${error.message}`
-            }))
-          if (dropped) yield* journal.log({ ...note, level: "info", kind: "library.delete" })
+          if (Result.isSuccess(held) && held.success === undefined) return
+          yield* journal.outcome(
+            {
+              level: "info",
+              source: "seerr",
+              kind: "library.delete",
+              title: title.title,
+              text: `Removed with its requests: ${title.title}`
+            },
+            Effect.flatMap(Effect.fromResult(held), (id) => id === undefined ? Effect.void : seerr.drop(id))
+          )
         })
 
-      /** Its gone mark, on the disks that hold its kind. */
-      const mark = ({ deletion, title }: WorkedOut, left: number, spaceBack: number | undefined) =>
+      /** Its gone mark, on the disks that hold its kind; `left`: the torrents that still seed it, when Quai is sure. */
+      const mark = ({ deletion, title }: WorkedOut, left: number | undefined, spaceBack: number | undefined) =>
         Effect.gen(function*() {
           if (deletion.sizeBytes === 0) return
           const back = spaceBack !== undefined && spaceBack > 0
@@ -208,7 +214,9 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
             service: title.service,
             at: yield* Clock.currentTimeMillis,
             title: title.title,
-            detail: `Deleted${back || left === 0 ? "" : copiesLeftWords({ torrents: left })}`,
+            detail: `Deleted${
+              back || left === 0 ? "" : copiesLeftWords(left === undefined ? undefined : { torrents: left })
+            }`,
             ...(back ? { bytes: spaceBack } : {}),
             holds: title.kind === "movie" ? "movies" : "shows"
           })
@@ -237,7 +245,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
             // A client refused: which of its torrents went isn't sure.
             const gone = torrentsStill.length === 0 ? hashes.length : undefined
             const spaceBack = gone === undefined ? undefined : spaceBackOf(found, gone)
-            yield* mark(found, found.deletion.torrents.length - (gone ?? 0), spaceBack)
+            yield* mark(found, gone === undefined ? undefined : found.deletion.torrents.length - gone, spaceBack)
             return {
               ...(spaceBack === undefined ? {} : { spaceBack }),
               notFollowed: [...torrentsStill, ...seerrStill]

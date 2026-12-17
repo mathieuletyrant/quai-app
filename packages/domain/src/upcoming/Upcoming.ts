@@ -30,6 +30,7 @@ import type { PlannedCandidate } from "../integrations/reclaimerr.ts"
 import { sonarrGrabsRead, sonarrSeriesRead } from "../integrations/sonarr.ts"
 import { type DayReads, rangeReads, rangeReleases } from "../releases/ReleaseDays.ts"
 import { copies, onlyTorrents } from "../storage/Copies.ts"
+import { readFinished } from "../storage/FinishedTorrents.ts"
 import { SeededFiles } from "../storage/SeededFiles.ts"
 import { byDate, plannedDeletionItems, releaseItems, seedItems, stuckRemovalItems } from "./Rows.ts"
 import { ShownSpaceBack } from "./ShownSpaceBack.ts"
@@ -74,16 +75,11 @@ export interface FinishedOf {
   readonly torrents: Option.Option<ReadonlyArray<FinishedTorrent>>
 }
 
-/** Each download client reached, asked its finished torrents. */
-const readFinished = (reads: HomeReads["Service"], reach: Reach) =>
-  Effect.forEach(
-    reach.clients,
-    (client) =>
-      Effect.map(
-        reads.read(client.seeding.finishedRead),
-        (torrents): FinishedOf => ({ client: client.service, torrents })
-      ),
-    { concurrency: "unbounded" }
+/** Each download client reached, asked its finished torrents: by its service, as a working out keeps them. */
+const finishedOf = (reads: HomeReads["Service"], reach: Reach) =>
+  Effect.map(
+    readFinished(reads, reach.clients),
+    (finished) => finished.map(({ client, torrents }): FinishedOf => ({ client: client.service, torrents }))
   )
 
 /** Every client's finished torrents as one list; none while one of them didn't answer: Quai can't be sure. */
@@ -100,7 +96,7 @@ const readStack = (reads: HomeReads["Service"], reach: Reach, calendar: DayReads
     calendars: reads.all({ episodes: calendar.episodes, movies: calendar.movies }),
     cleaner: reach.cleaning ? reads.read(downloadCleanerRead) : none,
     job: reach.cleaning ? reads.read(downloadCleanerJobRead) : none,
-    finished: readFinished(reads, reach)
+    finished: finishedOf(reads, reach)
   }, { concurrency: "unbounded" })
 }
 
@@ -321,7 +317,7 @@ export const spaceBackOfCarriedOut = (
     const stack = yield* Effect.all({
       cleaner: reach.cleaning ? reads.read(downloadCleanerRead) : none,
       job: reach.cleaning ? reads.read(downloadCleanerJobRead) : none,
-      finished: readFinished(reads, reach)
+      finished: finishedOf(reads, reach)
     }, { concurrency: "unbounded" })
     const library = yield* readLibrary(reads, reach, grabsSince(addedOnOf(stack.finished), now))
     const plans = { planned: [planned], cleanups: cleanupsOf(stack, now) }

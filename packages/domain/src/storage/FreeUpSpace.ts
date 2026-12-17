@@ -18,6 +18,7 @@ import { radarrQueueRowsRead } from "../integrations/radarr.ts"
 import { sonarrQueueRowsRead } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
 import { DiskReadings } from "./DiskReadings.ts"
+import { readFinished } from "./FinishedTorrents.ts"
 import { SeededFiles } from "./SeededFiles.ts"
 import { posterLookup, seedingOnly } from "./SeedingOnly.ts"
 import { noOwner, type Owners, ownersOf, removersOf, removeWithFiles } from "./TorrentRemoval.ts"
@@ -202,11 +203,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
             radarrQueue: reached.includes("radarr") ? radarrQueueRowsRead : null,
             sonarrQueue: reached.includes("sonarr") ? sonarrQueueRowsRead : null
           }),
-          Effect.forEach(
-            clients,
-            (client) => Effect.map(reads.read(client.seeding.finishedRead), (torrents) => ({ client, torrents })),
-            { concurrency: "unbounded" }
-          )
+          readFinished(reads, clients)
         ], { concurrency: "unbounded" })
         // A client that didn't answer may seed the very files another's torrent does: nothing is sure.
         const silent = finished.flatMap(({ client, torrents }) => Option.isNone(torrents) ? [client.service] : [])

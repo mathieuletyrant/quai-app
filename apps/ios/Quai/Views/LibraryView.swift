@@ -22,7 +22,14 @@ extension Components.Schemas.LibraryItem {
     /// image the grid already loaded instead of loading another.
     var posterThumbnail: URL? { PosterSize.grid.url(posterUrl) }
 
-    var serviceName: String { kind == .movie ? "Radarr" : "Sonarr" }
+    var serviceName: String { kind.serviceName }
+}
+
+extension Components.Schemas.TitleKind {
+    /// Where a title of this kind is.
+    var serviceName: String { self == .movie ? "Radarr" : "Sonarr" }
+    /// Delete's name for it, on its button as on its confirmation.
+    var deleteLabel: String { self == .movie ? "Delete movie" : "Delete series" }
 }
 
 /// What the segmented control shows.

@@ -155,7 +155,7 @@ struct TitleDetailView: View {
             if item.canBeDeleted {
                 GroupedSection {
                     Button { toDelete = TitleToDelete(id: item.id, title: item.title) } label: {
-                        ListRow(title: item.deleteLabel, systemImage: "trash", iconColor: Palette.alert)
+                        ListRow(title: item.kind.deleteLabel, systemImage: "trash", iconColor: Palette.alert)
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("delete-title")
