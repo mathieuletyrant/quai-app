@@ -12,8 +12,8 @@ struct DeleteTitleTests {
 
     @Test func seerrIsOnlyNamedWhenTheHomeHasIt() throws {
         let fields = #""kind":"movie","sizeBytes":0,"torrentsCanGo":false,"othersMaySeed":false,"nextSeasons":false"#
-        #expect(try deletion(fields).fates(keeping: false).map(\.place) == ["Files", "Radarr", "Seerr"])
-        #expect(try deletion(fields, seerr: false).fates(keeping: false).map(\.place) == ["Files", "Radarr"])
+        #expect(try deletion(fields).fates(keeping: false).map(\.place) == ["Library files", "Radarr", "Seerr"])
+        #expect(try deletion(fields, seerr: false).fates(keeping: false).map(\.place) == ["Library files", "Radarr"])
     }
 
     @Test func aHardlinkedMovieGivesNothingBackWhileItsTorrentsSeed() throws {
@@ -27,7 +27,7 @@ struct DeleteTitleTests {
         #expect(movie.withTorrentsBack == size)
         #expect(movie.torrentsNotes.isEmpty)
         let fates = movie.fates(keeping: false)
-        #expect(fates.map(\.place) == ["Files", "Radarr", "Seerr"])
+        #expect(fates.map(\.place) == ["Library files", "Radarr", "Seerr"])
         #expect(fates.map(\.outcome) == ["\(size) will be deleted", "Will be removed", "Will be removed, requests too"])
     }
 

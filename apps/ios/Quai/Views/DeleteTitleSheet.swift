@@ -16,7 +16,7 @@ extension TitleDeletion {
     /// What will become of the title, place by place: nothing is done yet.
     func fates(keeping: Bool) -> [Fate] {
         [
-            Fate(place: "Files", symbol: "internaldrive", outcome: sizeBytes > 0 ? "\(Format.bytes(sizeBytes)) will be deleted" : "None", goes: sizeBytes > 0),
+            Fate(place: "Library files", symbol: "internaldrive", outcome: sizeBytes > 0 ? "\(Format.bytes(sizeBytes)) will be deleted" : "None", goes: sizeBytes > 0),
             Fate(place: kind.serviceName, symbol: kind == .movie ? "film" : "tv", outcome: keeping ? "Stays for next seasons" : "Will be removed", goes: !keeping),
             seerr ? Fate(place: "Seerr", symbol: "person.2", outcome: keeping ? "Stays" : "Will be removed, requests too", goes: !keeping) : nil,
         ].compactMap(\.self)
