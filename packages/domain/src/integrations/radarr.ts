@@ -9,6 +9,7 @@ import {
   ArrFiles,
   ArrImage,
   ArrImports,
+  ArrRating,
   epochSeconds,
   grabMetadata,
   GrabRelease,
@@ -20,6 +21,7 @@ import {
   qualityName,
   QueuePage,
   queuePageSize,
+  ratingOf,
   runtimeAndGenres
 } from "./arr.ts"
 import type { Integration } from "./Integration.ts"
@@ -167,7 +169,8 @@ const LibraryMovie = Schema.Struct({
   runtime: Schema.optional(Schema.Number),
   genres: Schema.optional(Schema.Array(Schema.String)),
   overview: Schema.optional(Schema.String),
-  images: Schema.optional(Schema.Array(ArrImage))
+  images: Schema.optional(Schema.Array(ArrImage)),
+  ratings: Schema.optional(Schema.NullOr(Schema.Struct({ tmdb: Schema.optional(Schema.NullOr(ArrRating)) })))
 })
 export const RadarrMovies = Schema.Array(LibraryMovie)
 export type RadarrMovie = typeof LibraryMovie.Type
@@ -225,6 +228,7 @@ export const libraryMovie = (movie: RadarrMovie, webBases: ReadonlyArray<string>
   const webUrls = movieWebUrls(movie, webBases)
   const year = knownYear(movie.year)
   const posterUrl = posterOf(movie.images)
+  const rating = ratingOf(movie.ratings?.tmdb?.value, movie.ratings?.tmdb?.votes)
   const addedAt = epochSeconds(movie.added)
   const releaseDay = movieReleaseDay(movie)
   const quality = movie.hasFile === true ? qualityName(movie.movieFile?.quality) : undefined
@@ -242,6 +246,7 @@ export const libraryMovie = (movie: RadarrMovie, webBases: ReadonlyArray<string>
     ...(movie.overview === undefined || movie.overview === "" ? {} : { overview: movie.overview }),
     ...(quality === undefined ? {} : { quality }),
     ...runtimeAndGenres(movie),
+    ...(rating === undefined ? {} : { rating }),
     ...(webUrls.length === 0 ? {} : { webUrls })
   }
 }

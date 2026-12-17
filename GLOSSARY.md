@@ -364,6 +364,17 @@ _Avoid_: media, item (in words people read)
 **Library** (`Library`). The titles Radarr and Sonarr hold, with their status (available,
 downloading, wanted…), read in the app.
 
+**Poster facts** (`PosterFacts`). What each iPhone chooses to read over the Library's posters, from its
+menu, none until it chooses: the title's *rating*, its size on disk, its file's quality (a movie's, its
+resolution alone: "1080p") and its episodes (a series', on disk out of those expected). A title without one
+shows nothing in its place. Where it stands (wanted, downloading) isn't one: it always shows.
+_Avoid_: badges, overlays, poster info
+
+**Rating**. What a title is worth, out of 10, none while nobody voted. Over the Library's posters, as
+Radarr and Sonarr list it: TMDB's average for a movie; for a series, Sonarr's only one, which can differ from
+its *Title info*'s. Everywhere else TMDB's average, from Seerr.
+_Avoid_: score, note
+
 **Title page**. What the app shows of one title of the *Library*, opened from its poster or its
 card: where it stands; a movie's file (its quality, its video, the audio and subtitle languages read
 off it); a series' next episode and its seasons, each with what it has on disk, its episodes (each on

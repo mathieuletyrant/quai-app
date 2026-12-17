@@ -72,6 +72,7 @@ struct LibraryView: View {
     var openSearch: () -> Void = {}
     @AppStorage(LibrarySort.storageKey) private var sort = LibrarySort.standard
     @AppStorage(LibraryLayout.storageKey) private var layout = LibraryLayout.posters
+    @AppStorage(PosterFacts.storageKey) private var posterFacts = PosterFacts()
     @State private var search = ""
     @State private var selected: LibraryItem?
     /// The title the A to Z index asked to scroll to.
@@ -181,6 +182,13 @@ struct LibraryView: View {
                     Picker("Layout", selection: $layout) {
                         ForEach(LibraryLayout.allCases) { Label($0.label, systemImage: $0.systemImage).tag($0) }
                     }
+                    if layout == .posters {
+                        Section("On posters") {
+                            ForEach(PosterFact.allCases) { Toggle($0.label, isOn: $posterFacts[$0]) }
+                        }
+                        // Several to choose: the menu stays open, over the posters they change.
+                        .menuActionDismissBehavior(.disabled)
+                    }
                 } label: {
                     MenuIcon(systemImage: "line.3.horizontal.decrease", label: "Show \(filter.label)")
                 }
@@ -229,7 +237,7 @@ struct LibraryView: View {
         } else {
             LazyVGrid(columns: TitleColumns.posters, alignment: .leading, spacing: 14) {
                 ForEach(shown) { item in
-                    Button { selected = item } label: { PosterCell(item: item) }
+                    Button { selected = item } label: { PosterCell(item: item, facts: posterFacts) }
                         .buttonStyle(.plain)
                         .id(item.id)
                         .accessibilityIdentifier("title-\(item.id)")
@@ -428,11 +436,12 @@ extension LibraryItem {
 /// One poster of the grid, 2:3, with its title and caption under it.
 struct PosterCell: View {
     let item: LibraryItem
+    var facts = PosterFacts()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Poster(url: item.posterThumbnail, title: item.title, cornerRadius: 12)
-                .overlay(alignment: .topTrailing) { StatusBadge(item: item).padding(6) }
+                .overlay(alignment: .top) { PosterMarks(item: item, facts: facts.of(item)).padding(6) }
             Text(item.title)
                 .font(.system(.caption, weight: .semibold))
                 .foregroundStyle(Palette.primaryText)
@@ -444,6 +453,37 @@ struct PosterCell: View {
         }
         .largestTextSizeInFixedRoom()
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Over a poster's top: its facts down the left, its status on the right, where the first fact
+/// leaves it the room; else the facts start under the status.
+struct PosterMarks: View {
+    let item: LibraryItem
+    let facts: [PosterFact]
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            marks(beside: facts.prefix(1), under: facts.dropFirst())
+            marks(beside: [], under: facts[...])
+        }
+    }
+
+    private func marks(beside: ArraySlice<PosterFact>, under: ArraySlice<PosterFact>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 0) {
+                ForEach(beside, content: badge)
+                Spacer(minLength: 4)
+                StatusBadge(item: item)
+            }
+            ForEach(under, content: badge)
+        }
+    }
+
+    private func badge(_ fact: PosterFact) -> some View {
+        Badge(text: fact.text(of: item) ?? "", fill: Palette.posterFactFill, color: Palette.inkOnDeep)
+            .lineLimit(1)
+            .accessibilityLabel(fact.spoken(of: item) ?? "")
     }
 }
 

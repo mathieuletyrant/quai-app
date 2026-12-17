@@ -94,6 +94,8 @@ enum Palette {
     static let wantedText = Color(light: "#A65200", dark: "#FFB36B")
     /// The "downloading" badge on a poster.
     static let downloadingFill = Color(light: "#FFF1D1", dark: "#3A3220")
+    /// A poster fact's badge: dark in both appearances, to read over any image.
+    static let posterFactFill = Color.black.opacity(0.75)
     /// The circle behind the home's initial (Settings).
     static var avatarFill: Color { theme.avatarFill }
 

@@ -9,6 +9,7 @@ import {
   ArrFiles,
   ArrImage,
   ArrImports,
+  ArrRating,
   epochSeconds,
   grabMetadata,
   GrabRelease,
@@ -19,6 +20,7 @@ import {
   posterOf,
   QueuePage,
   queuePageSize,
+  ratingOf,
   runtimeAndGenres
 } from "./arr.ts"
 import type { Integration } from "./Integration.ts"
@@ -162,6 +164,7 @@ const LibrarySeries = Schema.Struct({
   genres: Schema.optional(Schema.Array(Schema.String)),
   overview: Schema.optional(Schema.String),
   images: Schema.optional(Schema.Array(ArrImage)),
+  ratings: Schema.optional(Schema.NullOr(ArrRating)),
   statistics: Schema.optional(Schema.Struct({
     episodeFileCount: Schema.optional(Schema.Number),
     /** Monitored episodes that aired, plus every episode with a file. */
@@ -214,6 +217,7 @@ export const librarySeries = (series: SonarrSeries, webBases: ReadonlyArray<stri
   const webUrls = seriesWebUrls(series, webBases)
   const year = knownYear(series.year)
   const posterUrl = posterOf(series.images)
+  const rating = ratingOf(series.ratings?.value, series.ratings?.votes)
   const addedAt = epochSeconds(series.added)
   const have = Math.trunc(series.statistics?.episodeFileCount ?? 0)
   const total = Math.trunc(series.statistics?.episodeCount ?? 0)
@@ -231,6 +235,7 @@ export const librarySeries = (series: SonarrSeries, webBases: ReadonlyArray<stri
     ...(series.overview === undefined || series.overview === "" ? {} : { overview: series.overview }),
     ...runtimeAndGenres(series),
     episodes: { have, total },
+    ...(rating === undefined ? {} : { rating }),
     ...(webUrls.length === 0 ? {} : { webUrls })
   }
 }
