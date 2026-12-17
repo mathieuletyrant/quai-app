@@ -19,6 +19,15 @@ struct DiskReading: Equatable {
     var ofTotal: String { "free of \(Format.bytes(totalBytes))" }
 }
 
+extension Components.Schemas.Storage {
+    /// The fullest disk as just read, for the Home's tile; nil when a service didn't answer (its
+    /// disks show their last reading) or there is no disk.
+    var fullestNow: Components.Schemas.DiskSpace? {
+        guard unavailable.isEmpty, let fullest = disks.first else { return nil }
+        return .init(freeBytes: fullest.freeBytes, totalBytes: fullest.totalBytes)
+    }
+}
+
 /// The fullest media disk: large, on one line, the free space and a bar that fills up; small, the
 /// free space in large over its bar. Opens Storage.
 struct StorageTile: View {
