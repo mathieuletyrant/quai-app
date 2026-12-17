@@ -15,6 +15,7 @@ struct JournalTests {
         #expect(JournalLook.icon(kind: "media.grabbed") == "arrow.down.to.line")
         #expect(JournalLook.icon(kind: "media.available") == "play.fill")
         // A kind without its own icon takes its family's; one Quai doesn't know yet, a plain circle.
+        #expect(JournalLook.icon(kind: "library.delete") == "trash")
         #expect(JournalLook.icon(kind: "fix.keep") == "wrench.adjustable")
         #expect(JournalLook.icon(kind: "playback.started") == "play.tv")
         #expect(JournalLook.icon(kind: "something.new") == "circle")
