@@ -63,7 +63,75 @@ enum LibraryLayout: String, CaseIterable, Identifiable {
     var systemImage: String { self == .posters ? "square.grid.3x2" : "list.bullet.rectangle" }
 }
 
+/// What a poster of the Library can say of its title, over its image (GLOSSARY: Poster facts), in
+/// the order it says it.
+enum PosterFact: String, CaseIterable, Identifiable {
+    case rating, size, quality, episodes
+    var id: Self { self }
+
+    var label: String {
+        switch self {
+        case .rating: "Rating"
+        case .size: "Size on disk"
+        case .quality: "Quality"
+        case .episodes: "Episodes"
+        }
+    }
+
+    /// "★ 8.1", "18.7 GB", "1080p", "8 of 10"; nil when the title has none.
+    func text(of item: LibraryItem) -> String? {
+        switch self {
+        case .rating: Rating.label(item.rating)
+        case .size: item.sizeBytes > 0 ? Format.bytes(item.sizeBytes) : nil
+        case .quality: item.shortQuality
+        case .episodes: item.episodes.flatMap { $0.total > 0 ? "\($0.have) of \($0.total)" : nil }
+        }
+    }
+
+    /// The same, as VoiceOver says it.
+    func spoken(of item: LibraryItem) -> String? {
+        guard let text = text(of: item) else { return nil }
+        return switch self {
+        case .rating: "Rated \(text.dropFirst(2))"
+        case .size: "\(text) on disk"
+        case .quality: text
+        case .episodes: "\(text) episodes"
+        }
+    }
+}
+
+/// The poster facts this iPhone chose, kept as their names ("rating,size"): none until it chooses.
+struct PosterFacts: RawRepresentable, Equatable {
+    static let storageKey = "libraryPosterFacts"
+    private(set) var chosen: Set<PosterFact> = []
+
+    init(_ chosen: Set<PosterFact> = []) { self.chosen = chosen }
+
+    /// A name this version doesn't know is left out.
+    init(rawValue: String) { chosen = Set(rawValue.split(separator: ",").compactMap { PosterFact(rawValue: String($0)) }) }
+
+    var rawValue: String { inOrder.map(\.rawValue).joined(separator: ",") }
+
+    private var inOrder: [PosterFact] { PosterFact.allCases.filter(chosen.contains) }
+
+    subscript(fact: PosterFact) -> Bool {
+        get { chosen.contains(fact) }
+        set { if newValue { chosen.insert(fact) } else { chosen.remove(fact) } }
+    }
+
+    /// Those the title has, in order.
+    func of(_ item: LibraryItem) -> [PosterFact] { inOrder.filter { $0.text(of: item) != nil } }
+}
+
 extension LibraryItem {
+    /// The file's resolution, all a poster has room for: "1080p" for "Bluray-1080p"; a quality
+    /// named without one stays whole ("SDTV", "BR-DISK").
+    var shortQuality: String? {
+        quality.map { name in
+            name.firstMatch(of: /(\d+p)$/).map { String($0.1) } ?? name
+        }
+    }
+
     /// Leading articles a title sorts without, in English and French: "The Bear" sorts as "Bear".
     private static let articles = ["the ", "a ", "an ", "le ", "la ", "les ", "l'", "l’", "un ", "une "]
 

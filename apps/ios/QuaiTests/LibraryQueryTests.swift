@@ -123,6 +123,51 @@ struct LibraryQueryTests {
         ])
     }
 
+    @Test func aPosterSaysTheFactsChosenThatItsTitleHas() throws {
+        let titles = try items(#"""
+        [
+          {"id":"movie:1","kind":"movie","title":"A","status":"available","sizeBytes":18734029312,"quality":"Bluray-1080p","rating":8.1},
+          {"id":"series:2","kind":"series","title":"B","status":"wanted","sizeBytes":9663676416,"rating":8,"episodes":{"have":8,"total":10}},
+          {"id":"movie:3","kind":"movie","title":"C","status":"notAvailable","sizeBytes":0},
+          {"id":"series:4","kind":"series","title":"D","status":"notAvailable","sizeBytes":0,"episodes":{"have":0,"total":0}}
+        ]
+        """#)
+        let all = PosterFacts(Set(PosterFact.allCases))
+        func said(_ facts: PosterFacts) -> [[String]] {
+            titles.map { item in facts.of(item).compactMap { $0.text(of: item) } }
+        }
+        #expect(said(all) == [
+            ["★ 8.1", Format.bytes(18_734_029_312), "1080p"], ["★ 8.0", Format.bytes(9_663_676_416), "8 of 10"], [], [],
+        ])
+        #expect(said(PosterFacts([.size])) == [[Format.bytes(18_734_029_312)], [Format.bytes(9_663_676_416)], [], []])
+        #expect(said(PosterFacts()) == [[], [], [], []])
+        #expect(all.of(titles[1]).compactMap { $0.spoken(of: titles[1]) } == [
+            "Rated 8.0", "\(Format.bytes(9_663_676_416)) on disk", "8 of 10 episodes",
+        ])
+    }
+
+    @Test func thePosterFactsChosenAreKeptByName() {
+        #expect(PosterFacts(rawValue: "").chosen.isEmpty)
+        var facts = PosterFacts()
+        facts[.episodes] = true
+        facts[.rating] = true
+        #expect(facts.rawValue == "rating,episodes")
+        #expect(PosterFacts(rawValue: facts.rawValue) == facts)
+        facts[.rating] = false
+        #expect(facts.rawValue == "episodes")
+        // One a later version knew.
+        #expect(PosterFacts(rawValue: "size,watched").chosen == [.size])
+    }
+
+    @Test func aPosterShortensAQualityToItsResolution() throws {
+        func short(_ quality: String) throws -> String? {
+            try items(#"[{"id":"movie:1","kind":"movie","title":"A","status":"available","sizeBytes":1,"quality":"\#(quality)"}]"#)[0].shortQuality
+        }
+        #expect(try short("WEBRip-2160p") == "2160p")
+        #expect(try short("SDTV") == "SDTV")
+        #expect(try short("BR-DISK") == "BR-DISK")
+    }
+
     @Test func namesLanguagesAsPeopleReadThem() {
         let english = Locale(identifier: "en_GB")
         #expect(Languages.names(["fr", "en"], locale: english) == "French, English")

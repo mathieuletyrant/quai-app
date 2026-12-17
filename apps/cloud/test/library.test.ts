@@ -61,7 +61,8 @@ describe("library adapters", () => {
           sizeBytes: 18734029312,
           overview: expect.stringContaining("Paul Atreides"),
           runtimeMinutes: 167,
-          genres: ["Science Fiction", "Adventure"]
+          genres: ["Science Fiction", "Adventure"],
+          rating: 8.1
         },
         {
           id: "movie:48",
@@ -76,7 +77,8 @@ describe("library adapters", () => {
           sizeBytes: 0,
           overview: "A young runner chases one last race across the desert.",
           runtimeMinutes: 104,
-          genres: ["Drama"]
+          genres: ["Drama"],
+          rating: 7.2
         },
         {
           id: "movie:51",
@@ -181,6 +183,24 @@ describe("library adapters", () => {
       const unknown = libraryMovie({ ...dune!, runtime: 0, genres: ["", " "] })
       expect(unknown.runtimeMinutes).toBeUndefined()
       expect(unknown.genres).toBeUndefined()
+    }))
+
+  it.effect("a movie's rating is TMDB's, a series' is Sonarr's, and neither has one while nobody voted", () =>
+    Effect.gen(function*() {
+      const [dune] = yield* Schema.decodeUnknownEffect(RadarrMovies)(fixture("radarr/movies.json"))
+      // Never another site's in its place.
+      const imdbOnly = yield* Schema.decodeUnknownEffect(RadarrMovies)([
+        { ...dune!, ratings: { imdb: { votes: 612000, value: 8.5, type: "user" } } }
+      ])
+      expect(libraryMovie(imdbOnly[0]!)).not.toHaveProperty("rating")
+      expect(libraryMovie({ ...dune!, ratings: { tmdb: { votes: 3, value: 7.864 } } }).rating).toBe(7.9)
+      expect(libraryMovie({ ...dune!, ratings: { tmdb: { votes: 0, value: 0 } } })).not.toHaveProperty("rating")
+      expect(libraryMovie({ ...dune!, ratings: null })).not.toHaveProperty("rating")
+      const series = yield* Schema.decodeUnknownEffect(SonarrSeries)(fixture("sonarr/series.json"))
+      expect(series.map((one) => librarySeries(one).rating)).toEqual([8.7, 8.4])
+      const [announced] = yield* Schema.decodeUnknownEffect(SonarrSeries)(fixture("sonarr/series-announced.json"))
+      expect(librarySeries(announced!)).not.toHaveProperty("rating")
+      expect(librarySeries({ ...series[0]!, ratings: undefined })).not.toHaveProperty("rating")
     }))
 
   it.effect("a movie without its file and unmonitored isn't wanted", () =>

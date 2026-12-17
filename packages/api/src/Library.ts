@@ -57,6 +57,8 @@ export const LibraryItem = Schema.Struct({
   /** As Radarr or Sonarr list them: "Comedy", "Science Fiction". */
   genres: Schema.optionalKey(Schema.Array(Schema.String)),
   episodes: Schema.optionalKey(EpisodeCount),
+  /** Out of 10: a movie's, TMDB's average as Radarr lists it; a series', Sonarr's only one. Absent while nobody voted. */
+  rating: Schema.optionalKey(Schema.Finite),
   /**
    * The title's page in Radarr or Sonarr, at each address Quai Home gave: at home first, then from
    * outside. Absent when it gave none.

@@ -65,6 +65,18 @@ export const epochSeconds = (iso: string | undefined): number | undefined => {
 /** A year the *arr knows: they write 0 when they don't. */
 export const knownYear = (year: number | undefined) => year !== undefined && year > 0 ? Math.trunc(year) : undefined
 
+/** An average vote, rounded to a tenth; none while nobody voted (TMDB, Radarr and Sonarr say 0). */
+export const ratingOf = (average: number | null | undefined, votes?: number | null) =>
+  average === undefined || average === null || average <= 0 || votes === 0
+    ? undefined
+    : Math.round(average * 10) / 10
+
+/** A rating as an *arr lists it: Radarr one per site (TMDB, IMDb…), Sonarr a single one, unnamed. */
+export const ArrRating = Schema.Struct({
+  value: Schema.optional(Schema.NullOr(Schema.Number)),
+  votes: Schema.optional(Schema.NullOr(Schema.Number))
+})
+
 const StatusMessage = Schema.Struct({
   title: Schema.optional(Schema.NullOr(Schema.String)),
   messages: Schema.optional(Schema.NullOr(Schema.Array(Schema.String)))
