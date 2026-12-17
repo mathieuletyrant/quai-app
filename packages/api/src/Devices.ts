@@ -30,9 +30,12 @@ export const DeviceId = Schema.String.pipe(Schema.brand("DeviceId"))
 export type DeviceId = typeof DeviceId.Type
 
 /** The iPhone a request comes from, once its bearer token checked out. */
-export class CurrentDevice extends Context.Service<CurrentDevice, { readonly id: DeviceId; readonly name: string }>()(
-  "quai/CurrentDevice"
-) {}
+export class CurrentDevice extends Context.Service<CurrentDevice, {
+  readonly id: DeviceId
+  readonly name: string
+  /** It has a device key: it signed this request. False: known by its token alone. */
+  readonly signs: boolean
+}>()("quai/CurrentDevice") {}
 
 /**
  * Quai Cloud keeps nothing: the paired iPhones, the flows and the activities live at home, in Quai

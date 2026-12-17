@@ -52,7 +52,11 @@ export const DeviceAuthLive = Layer.effect(
           if (device.value.deviceKey !== null) yield* signed(device.value.deviceKey)
           const request = yield* HttpServerRequest.HttpServerRequest
           return yield* httpEffect.pipe(
-            Effect.provideService(CurrentDevice, { id: device.value.id, name: device.value.name }),
+            Effect.provideService(CurrentDevice, {
+              id: device.value.id,
+              name: device.value.name,
+              signs: device.value.deviceKey !== null
+            }),
             Effect.provideService(AppReads, appReadsOf(request.headers[appReadsHeader])),
             // A screen may show what was read within the minute; what acts reads again.
             Effect.provideService(AnswersKeptFor, request.method === "GET" ? screenAnswerKeptMs : answerKeptMs)

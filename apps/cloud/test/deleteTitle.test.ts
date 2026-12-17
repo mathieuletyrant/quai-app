@@ -1,14 +1,15 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi } from "@quai/api"
+import { QuaiApi } from "@quai/api"
+import { deviceKeyOf } from "@quai/domain/home/RequestSignature.ts"
 import type { ArrImports } from "@quai/domain/integrations/arr.ts"
 import { deletionSpace } from "@quai/domain/library/TitleDeletion.ts"
 import type { SeededFile } from "@quai/domain/storage/Copies.ts"
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
 import { Effect } from "effect"
-import { HttpClientRequest } from "effect/http"
-import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
+import { HttpApiTest } from "effect/http-api"
 import { type FakeHomeOptions, makeFakeHome, recordedHome, type Recording } from "./fakeHome.ts"
 import { fixture } from "./fixtures.ts"
+import { iPhoneAuth } from "./iphoneAuth.ts"
 import { TestApp } from "./testApp.ts"
 
 const grabbed = "98837c62eaa560c180fe34bd96c4af93cfc0c623"
@@ -116,9 +117,12 @@ const hardlinked: NonNullable<FakeHomeOptions["disk"]> = {
   "/downloads/other.mkv": { id: "other", links: 1 }
 }
 
+const key = deviceKeyOf(Uint8Array.from({ length: 32 }, (_, index) => index + 1))
+
+/** `signs` false: an iPhone paired by an app from before, known by its token alone. */
 const phoneOn = (
   overrides: Readonly<Record<string, Recording>> = {},
-  options: FakeHomeOptions = {}
+  { signs = true, ...options }: FakeHomeOptions & { readonly signs?: boolean } = {}
 ) =>
   Effect.gen(function*() {
     const home = yield* makeFakeHome({
@@ -132,7 +136,12 @@ const phoneOn = (
       payload: { serverUrls: [] }
     })
     const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
-      payload: { name: "iPhone de Julie", apnsEnvironment: "development", code: qr.code }
+      payload: {
+        name: "iPhone de Julie",
+        apnsEnvironment: "development",
+        code: qr.code,
+        ...(signs ? { deviceKey: key.publicKey } : {})
+      }
     })
     const { fixes, journal, library, storage } = yield* HttpApiTest.groups(QuaiApi, [
       "library",
@@ -140,16 +149,14 @@ const phoneOn = (
       "storage",
       "journal"
     ]).pipe(
-      Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
-        next(HttpClientRequest.bearerToken(request, token))))
+      Effect.provide(iPhoneAuth(token, signs ? { privateKey: key.privateKey } : undefined))
     )
     return {
       home,
       freeUpSpace: () =>
         Effect.map(
           storage.seedingOnly({ query: { read: "now" } }),
-          (list) =>
-            list.items.map((item) => item.torrents.map((one) => one.hash))
+          (list) => list.items.map((item) => item.torrents.map((one) => one.hash))
         ),
       /** The app's journal, its deletions, oldest first. */
       deletionLines: () =>
@@ -310,6 +317,18 @@ describe("POST /api/library/:id/delete", () => {
         deviceName: "iPhone de Julie",
         text: "Removed with its requests: Dune: Part Two: failed, Failed to delete media"
       }])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("refused to an iPhone that doesn't sign its requests, from its confirmation on: nothing goes", () =>
+    Effect.gen(function*() {
+      const { deletion, remove, writes } = yield* phoneOn({}, { signs: false })
+      const refused = {
+        _tag: "CantDelete",
+        message: "This iPhone was paired before its requests were signed. Pair it again to delete from it."
+      }
+      expect(yield* Effect.flip(deletion("movie:12"))).toMatchObject(refused)
+      expect(yield* Effect.flip(remove("movie:12", [grabbed]))).toMatchObject(refused)
+      expect(writes()).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("the app's Journal shows each step, and names the iPhone", () =>

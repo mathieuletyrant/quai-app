@@ -206,7 +206,7 @@ before Quai Cloud served several homes are the secret alone: the linked home tha
 **Device key** (`deviceKey`, `DeviceKey.swift`). The Ed25519 key pair an iPhone makes at pairing:
 the private key never leaves the iPhone (its Keychain, this device only), its home keeps the
 public one on the iPhone's document. An iPhone paired by an app from before has none, and is known
-by its device token alone until it is paired again.
+by its device token alone until it is paired again: Delete is refused to it.
 
 **Signed request** (`RequestSignature`, `InvalidSignature`). A request of an iPhone that has a
 device key: it carries the iPhone's clock, a nonce and the key's signature of the request (method,

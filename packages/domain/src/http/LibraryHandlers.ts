@@ -25,11 +25,13 @@ export const LibraryHandlers = HttpApiBuilder.group(QuaiApi, "library", (handler
           Effect.tap(() => Effect.forkDetach(suggestions.check))
         ))
       .handle("monitor", ({ params }) => library.monitor(params.id))
-      .handle("deletion", ({ params }) => deleteTitle.deletion(params.id))
+      .handle("deletion", ({ params }) =>
+        Effect.flatMap(CurrentDevice, (device) => deleteTitle.deletion(device, params.id)))
       .handle("delete", ({ params, payload }) =>
         // The app reads To fix right after: the title's fix must be gone from it.
-        fixes.changing(Effect.flatMap(CurrentDevice, (device) => deleteTitle.delete(device, params.id, payload))).pipe(
-          // Its torrents left seeding only seed, its ideas no longer count.
-          Effect.tap(() => Effect.forkDetach(Effect.all([freeUpSpace.check, suggestions.check], { discard: true })))
-        ))
+        fixes.changing(Effect.flatMap(CurrentDevice, (device) =>
+          deleteTitle.delete(device, params.id, payload))).pipe(
+            // Its torrents left seeding only seed, its ideas no longer count.
+            Effect.tap(() => Effect.forkDetach(Effect.all([freeUpSpace.check, suggestions.check], { discard: true })))
+          ))
   }))

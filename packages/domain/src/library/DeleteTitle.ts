@@ -1,5 +1,6 @@
 import {
   CantDelete,
+  type CurrentDevice,
   type DeleteTitle as Choice,
   type DownloadClientService,
   journalSourceNames,
@@ -28,6 +29,22 @@ import { serviceName, type TitleError, TitleReads, wholeTitle } from "./TitleRea
  */
 const filesTimeoutMs = 40_000
 
+/** The iPhone that asks. */
+type Asking = Pick<CurrentDevice["Service"], "name" | "signs">
+
+/**
+ * Only for an iPhone that signs its requests: Quai Cloud, which carries them, could make one for an
+ * iPhone known by its token alone.
+ */
+const signing = (device: Asking) =>
+  device.signs
+    ? Effect.void
+    : Effect.fail(
+      new CantDelete({
+        message: "This iPhone was paired before its requests were signed. Pair it again to delete from it."
+      })
+    )
+
 const torrentsText = (count: number) => `${count} torrent${count === 1 ? "" : "s"}`
 
 /**
@@ -36,10 +53,13 @@ const torrentsText = (count: number) => `${count} torrent${count === 1 ? "" : "s
  * the confirmation showed, when they were to go too, and Seerr's requests: what doesn't follow is said.
  */
 export class DeleteTitle extends Context.Service<DeleteTitle, {
-  /** What deleting it would take. `CantDelete` while it downloads. */
-  readonly deletion: (libraryId: LibraryId.LibraryId) => Effect.Effect<TitleDeletion, TitleError | CantDelete>
+  /** What deleting it would take. `CantDelete` while it downloads, or for an iPhone that doesn't sign. */
+  readonly deletion: (
+    device: Asking,
+    libraryId: LibraryId.LibraryId
+  ) => Effect.Effect<TitleDeletion, TitleError | CantDelete>
   readonly delete: (
-    device: { readonly name: string },
+    device: Asking,
     libraryId: LibraryId.LibraryId,
     choice: Choice
   ) => Effect.Effect<TitleDeleted, TitleError | CantDelete>
@@ -229,9 +249,11 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
       }
 
       return {
-        deletion: (libraryId) => Effect.map(workedOut(libraryId), (found) => found.deletion),
+        deletion: (device, libraryId) =>
+          Effect.andThen(signing(device), Effect.map(workedOut(libraryId), (found) => found.deletion)),
         delete: (device, libraryId, choice) =>
           Effect.gen(function*() {
+            yield* signing(device)
             const found = yield* workedOut(libraryId)
             const wrong = misfit(found, choice)
             if (wrong !== undefined) return yield* new CantDelete({ message: wrong })

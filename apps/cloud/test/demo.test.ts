@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
+import { deviceKeyOf } from "@quai/domain/home/RequestSignature.ts"
 import { demoTrackers } from "@quai/domain/trackers/demo.ts"
 import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
@@ -9,8 +10,11 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { makeFakeHome } from "./fakeHome.ts"
+import { iPhoneAuth } from "./iphoneAuth.ts"
 import { indexerFailing, previewDocuments, previewHomeOptions, recordedDay } from "./previewHome.ts"
 import { TestApp } from "./testApp.ts"
+
+const key = deviceKeyOf(Uint8Array.from({ length: 32 }, (_, index) => index + 1))
 
 const demoFixtures = fileURLToPath(new URL("./fixtures/demo", import.meta.url))
 
@@ -160,15 +164,10 @@ describe("the demo home", () => {
         payload: { serverUrls: [] }
       })
       const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
-        payload: { name: "App Review", apnsEnvironment: "production", code: qr.code }
+        payload: { name: "App Review", apnsEnvironment: "production", code: qr.code, deviceKey: key.publicKey }
       })
       const { library } = yield* HttpApiTest.groups(QuaiApi, ["library"]).pipe(
-        Effect.provide(
-          HttpApiMiddleware.layerClient(
-            DeviceAuth,
-            ({ request, next }) => next(HttpClientRequest.bearerToken(request, token))
-          )
-        )
+        Effect.provide(iPhoneAuth(token, { privateKey: key.privateKey }))
       )
       const items = (yield* library.library()).items
       const pages = yield* Effect.forEach(items, (item) => library.title({ params: { id: item.id } }))
