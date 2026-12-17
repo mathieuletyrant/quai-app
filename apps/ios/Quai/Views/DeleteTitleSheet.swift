@@ -177,7 +177,7 @@ struct DeleteTitleSheet: View {
                         .accessibilityIdentifier("delete-leave-seeding")
                     DeletionChoice(
                         label: "Delete with its torrents", note: "Their ratio and seed time stop",
-                        symbol: "trash.fill", back: deletion.withTorrentsBack
+                        symbol: "trash.fill", back: deletion.withTorrentsBack, deletesAll: true
                     ) { delete(deletion.torrents.map(\.torrent.hash)) }
                         .accessibilityIdentifier("delete-with-torrents")
                 } else {
@@ -267,6 +267,8 @@ private struct DeletionChoice: View {
     let note: String
     let symbol: String
     let back: String?
+    /// Red: nothing of the title is left. The other choice leaves its torrents their files.
+    var deletesAll = false
     let act: () -> Void
 
     var body: some View {
@@ -275,7 +277,7 @@ private struct DeletionChoice: View {
                 Image(systemName: symbol)
                     .font(.system(size: 15, weight: .semibold))
                     .frame(width: 34, height: 34)
-                    .background(Palette.inkOnDeep.opacity(0.2), in: Circle())
+                    .background(deletesAll ? Palette.inkOnDeep.opacity(0.2) : Palette.raised, in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text(label).font(.system(.subheadline, weight: .semibold))
                     Text(note).font(QuaiFont.caption)
@@ -292,8 +294,8 @@ private struct DeletionChoice: View {
             }
             .padding(.horizontal, 14)
             .rowHeight(64)
-            .foregroundStyle(Palette.inkOnDeep)
-            .background(Palette.alert, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+            .foregroundStyle(deletesAll ? Palette.inkOnDeep : Palette.primaryText)
+            .background(deletesAll ? Palette.alert : Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
