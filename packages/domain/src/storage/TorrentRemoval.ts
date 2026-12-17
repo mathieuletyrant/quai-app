@@ -5,7 +5,7 @@
 import { Effect, Option } from "effect"
 import type { HomeReads } from "../home/HomeReads.ts"
 import type { DownloadClient } from "../integrations/downloadClient.ts"
-import { canRemove, type FreeingClient } from "../integrations/downloadClients.ts"
+import { canRemove, downloadClients, type FreeingClient } from "../integrations/downloadClients.ts"
 import type { Finished } from "./FinishedTorrents.ts"
 
 /** The download clients that have each finished torrent, by lowercase hash: one, unless two were given the same torrent. */
@@ -17,7 +17,7 @@ export const ownersOf = (finished: Finished): Owners => {
   for (const { client, torrents } of finished) {
     for (const torrent of Option.getOrElse(torrents, () => [])) {
       const hash = torrent.hash.toLowerCase()
-      owners.set(hash, [...(owners.get(hash) ?? []), client])
+      owners.set(hash, [...(owners.get(hash) ?? []), downloadClients[client]])
     }
   }
   return owners

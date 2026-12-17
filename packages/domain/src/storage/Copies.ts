@@ -48,7 +48,7 @@ const seenTorrents = (input: CopiesInput) =>
 type Seen = ReturnType<typeof seenTorrents>[number]
 
 /** Each file's copies, told by the torrents' files: the paths they have for it, and the links that are none of those. */
-export const copiedFiles = (seeded: ReadonlyArray<DiskFile>) => {
+const copiedFiles = (seeded: ReadonlyArray<DiskFile>) => {
   const paths = new Map<string, Set<string>>()
   for (const file of seeded) {
     const known = paths.get(file.id)
@@ -82,7 +82,7 @@ const crossSeeded = (seen: ReadonlyArray<Seen>): ReadonlyArray<ReadonlyArray<See
 }
 
 /** The copies of every file the torrents seed, one entry per set of torrents sharing files. */
-export const copies = (input: CopiesInput): ReadonlyArray<Copies> => {
+const copies = (input: CopiesInput): ReadonlyArray<Copies> => {
   const seen = seenTorrents(input)
   const copied = copiedFiles(seen.flatMap((member) => member.files))
   return crossSeeded(seen).map((group) => {
@@ -91,6 +91,26 @@ export const copies = (input: CopiesInput): ReadonlyArray<Copies> => {
     return { torrents: group.map((member) => member.torrent), files: [...files.values()] }
   })
 }
+
+/** The finished torrents' files on the disk, and their copies. */
+export interface OnDisk {
+  /** Each torrent's files, by lowercase hash, undefined for one Quai Home can't see; a torrent missing: its files weren't read. */
+  readonly files: ReadonlyMap<string, ReadonlyArray<SeededFile>>
+  /** The copies of one file, told by every file seen. */
+  readonly copiesOf: (file: DiskFile) => CopiedFile
+  /** The copies of every file the torrents seed, one entry per set of torrents sharing files. */
+  readonly copies: () => ReadonlyArray<Copies>
+}
+
+/** What the torrents' files, as the disk shows them, say of their copies. */
+export const onDiskOf = (input: CopiesInput): OnDisk => ({
+  files: input.files,
+  copiesOf: copiedFiles([...input.files.values()].flat().filter((file) => file !== undefined)),
+  copies: () => copies(input)
+})
+
+/** No torrent's files: the disk wasn't asked. */
+export const nothingOnDisk: OnDisk = onDiskOf({ torrents: [], files: new Map() })
 
 /** Whether torrents hold the last copies of these files: none is in the library, nor anywhere else. */
 export const onlyTorrents = (set: Copies) => set.files.every((file) => file.elsewhere === 0)

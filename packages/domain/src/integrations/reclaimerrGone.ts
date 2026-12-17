@@ -3,6 +3,7 @@ import { Effect, Option } from "effect"
 import { type CopiesLeft, goneItem, outcomeText } from "../gone/Gone.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { Journal } from "../journal/Journal.ts"
+import { FinishedTorrents } from "../storage/FinishedTorrents.ts"
 import { ShownSpaceBack } from "../upcoming/ShownSpaceBack.ts"
 import { type CarriedOut, reachOf, spaceBackOfCarriedOut } from "../upcoming/Upcoming.ts"
 import { eventFeed, type FeedEvent } from "./EventFeed.ts"
@@ -101,6 +102,7 @@ export const reclaimerrGone = Effect.gen(function*() {
   const reads = yield* HomeReads
   const journal = yield* Journal
   const shown = yield* ShownSpaceBack
+  const finishedTorrents = yield* FinishedTorrents
   const feed = eventFeed(journal, { source: "reclaimerr", kinds: ["reclaimerr.deleted", "reclaimerr.moved"] })
   const known = new Map<number, Candidate>()
   const carriedOutIds = new Set<number>()
@@ -120,7 +122,7 @@ export const reclaimerrGone = Effect.gen(function*() {
       const candidateId = event.payload.candidate_id ?? undefined
       const planned = carriedOut(event, candidateId === undefined ? undefined : known.get(candidateId), context.now)
       const read = yield* spaceBackOfCarriedOut(
-        reads,
+        { reads, finishedTorrents },
         reachOf({ services: context.services }),
         planned,
         context.now

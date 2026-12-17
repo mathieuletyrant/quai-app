@@ -6,9 +6,8 @@ import type { ArrFile, ArrImports } from "../integrations/arr.ts"
 import { downloadClientsOf } from "../integrations/downloadClients.ts"
 import { movieFilesRead, movieImportsRead, type RadarrMovie, radarrMoviesRead } from "../integrations/radarr.ts"
 import { episodeFilesRead, seriesImportsRead, type SonarrSeries, sonarrSeriesRead } from "../integrations/sonarr.ts"
-import type { SeededFile } from "../storage/Copies.ts"
-import { type Finished, readFinished } from "../storage/FinishedTorrents.ts"
-import { SeededFiles } from "../storage/SeededFiles.ts"
+import { nothingOnDisk, type OnDisk } from "../storage/Copies.ts"
+import { answeredTorrents, type Finished, FinishedTorrents, silentClients } from "../storage/FinishedTorrents.ts"
 import * as LibraryId from "./LibraryId.ts"
 import { importsByTorrent, titleTorrents } from "./TitleTorrents.ts"
 
@@ -31,8 +30,8 @@ export interface Seeded extends TitleTorrents {
   readonly history: ArrImports
   /** Every download client's finished torrents. */
   readonly finished: Finished
-  /** Those torrents' files on the disk, by lowercase hash; none read when the title was imported from no torrent. */
-  readonly onDisk: ReadonlyMap<string, ReadonlyArray<SeededFile>>
+  /** Those torrents' files on the disk; none read when the title was imported from no torrent. */
+  readonly onDisk: OnDisk
 }
 
 /** One title of the library, read from Radarr or Sonarr: what its page shows and what Delete takes. */
@@ -50,7 +49,7 @@ export class TitleReads extends Context.Service<TitleReads, {
     TitleReads,
     Effect.gen(function*() {
       const reads = yield* HomeReads
-      const seededFiles = yield* SeededFiles
+      const finishedTorrents = yield* FinishedTorrents
 
       const required = <A>(read: Read<A> & { readonly service: "radarr" | "sonarr" }) =>
         Effect.flatMap(
@@ -88,20 +87,14 @@ export class TitleReads extends Context.Service<TitleReads, {
           const clients = downloadClientsOf(yield* reads.services)
           const [{ files, history }, finished] = yield* Effect.all([
             filesOf(libraryId),
-            readFinished(reads, clients)
+            finishedTorrents.read(clients)
           ], { concurrency: "unbounded" })
-          const unavailable = finished.flatMap(({ client, torrents }) =>
-            Option.isNone(torrents) ? [client.service] : []
-          )
-          const answered = finished.flatMap(({ client, torrents }) =>
-            Option.isNone(torrents) ? [] : [{ client, torrents: torrents.value }]
-          )
-          const told = { files, history, finished, unavailable }
+          const told = { files, history, finished, unavailable: [...silentClients(finished)] }
           const imports = importsByTorrent(files, history)
           // Nothing to find cross-seeds of: the disk isn't asked.
-          if (imports.size === 0) return { ...told, torrents: [], onDisk: new Map<string, ReadonlyArray<SeededFile>>() }
-          const onDisk = yield* seededFiles.onDisk(answered)
-          const torrents = titleTorrents({ imports, torrents: answered.flatMap((of) => of.torrents), files: onDisk })
+          if (imports.size === 0) return { ...told, torrents: [], onDisk: nothingOnDisk }
+          const onDisk = yield* finishedTorrents.onDisk(finished)
+          const torrents = titleTorrents({ imports, torrents: answeredTorrents(finished), files: onDisk.files })
           return { ...told, torrents: [...torrents], onDisk }
         })
 

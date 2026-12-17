@@ -7,9 +7,11 @@
  */
 import type { SeedingOnlyTitle, SeedingTorrent } from "@quai/api"
 import type { FinishedTorrent } from "../integrations/downloadClient.ts"
-import { copies, type CopiesInput, onlyTorrents } from "./Copies.ts"
+import { type Copies, onlyTorrents } from "./Copies.ts"
 
-export interface SeedingOnlyInput extends CopiesInput {
+export interface SeedingOnlyInput {
+  /** The finished torrents on the disk, one entry per set sharing files. */
+  readonly copies: ReadonlyArray<Copies>
   /** The downloads still in Radarr's or Sonarr's queue, by lowercase hash: an import may wait on them. */
   readonly queued: ReadonlySet<string>
   /** Epoch milliseconds. */
@@ -115,7 +117,7 @@ const itemOf = (torrents: Torrents): SeedingOnlyTitle => ({
  * theirs alone, none still in a queue, all finished a day ago or more.
  */
 export const seedingOnly = (input: SeedingOnlyInput): ReadonlyArray<SeedingOnlyTitle> =>
-  copies(input).flatMap((set) => {
+  input.copies.flatMap((set) => {
     if (set.torrents.some((torrent) => input.queued.has(hashOf(torrent)))) return []
     if (!settled(set.torrents, input.now)) return []
     if (!onlyTorrents(set)) return []

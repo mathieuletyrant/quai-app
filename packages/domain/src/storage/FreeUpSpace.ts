@@ -19,8 +19,7 @@ import { radarrQueueRowsRead } from "../integrations/radarr.ts"
 import { sonarrQueueRowsRead } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
 import { DiskReadings } from "./DiskReadings.ts"
-import { readFinished } from "./FinishedTorrents.ts"
-import { SeededFiles } from "./SeededFiles.ts"
+import { FinishedTorrents, silentClients } from "./FinishedTorrents.ts"
 import { posterLookup, seedingOnly } from "./SeedingOnly.ts"
 import { noOwner, type Owners, ownersOf, removersOf, removeWithFiles } from "./TorrentRemoval.ts"
 
@@ -152,7 +151,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
     const reads = yield* HomeReads
     const journal = yield* Journal
     const diskReadings = yield* DiskReadings
-    const seededFiles = yield* SeededFiles
+    const finishedTorrents = yield* FinishedTorrents
     const changes = yield* HomeChanges
 
     /**
@@ -205,22 +204,17 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
             radarrQueue: reached.includes("radarr") ? radarrQueueRowsRead : null,
             sonarrQueue: reached.includes("sonarr") ? sonarrQueueRowsRead : null
           }),
-          readFinished(reads, clients)
+          finishedTorrents.read(clients)
         ], { concurrency: "unbounded" })
         // A client that didn't answer may seed the very files another's torrent does: nothing is sure.
-        const silent = finished.flatMap(({ client, torrents }) => Option.isNone(torrents) ? [client.service] : [])
-        const unavailable = ofSeedingOnly([...read.unavailable, ...silent])
+        const unavailable = ofSeedingOnly([...read.unavailable, ...silentClients(finished)])
         if (unavailable.length > 0) return { ...none, ...nothing(unavailable) }
         const owners = ownersOf(finished)
-        const torrents = finished.flatMap((of) => Option.getOrElse(of.torrents, () => []))
         const queued = [read.values.radarrQueue, read.values.sonarrQueue].flatMap((queue) =>
           Option.isSome(queue) ? queuedHashes(queue.value.records) : []
         )
         const items = seedingOnly({
-          torrents,
-          files: yield* seededFiles.onDisk(
-            finished.map((of) => ({ client: of.client, torrents: Option.getOrElse(of.torrents, () => []) }))
-          ),
+          copies: (yield* finishedTorrents.onDisk(finished)).copies(),
           queued: new Set(queued),
           now
         }).filter((item) => item.torrents.every((torrent) => removersOf(owners, torrent.hash) !== undefined))

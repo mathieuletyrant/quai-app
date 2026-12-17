@@ -25,8 +25,8 @@ import { Notifier } from "./push/Notifier.ts"
 import { Requests } from "./requests/Requests.ts"
 import { Services } from "./services/Services.ts"
 import { DiskReadings } from "./storage/DiskReadings.ts"
+import { FinishedTorrents } from "./storage/FinishedTorrents.ts"
 import { FreeUpSpace } from "./storage/FreeUpSpace.ts"
-import { SeededFiles } from "./storage/SeededFiles.ts"
 import { Storage } from "./storage/Storage.ts"
 import { Suggestions } from "./suggestions/Suggestions.ts"
 import { RatioReadings } from "./trackers/RatioReadings.ts"
@@ -68,7 +68,7 @@ export const HomeServices = Layer.mergeAll(
     Layer.provideMerge(Layer.mergeAll(Notifier.layer, Alerts.layer, Gone.layer, FixNotices.layer)),
     Layer.provideMerge(Layer.mergeAll(Activities.layer, Channels.layer)),
     Layer.provideMerge(IntegrationsLive),
-    Layer.provideMerge(Layer.mergeAll(DiskReadings.layer, ShownSpaceBack.layer, SeededFiles.layer)),
+    Layer.provideMerge(Layer.mergeAll(DiskReadings.layer, ShownSpaceBack.layer, FinishedTorrents.layer)),
     Layer.provideMerge(HomeTime.layer),
     Layer.provideMerge(HomeData)
   )
