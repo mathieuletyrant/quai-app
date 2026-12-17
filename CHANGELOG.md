@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.37.2](https://github.com/mathieuletyrant/quai-app/compare/v3.37.1...v3.37.2) (2026-12-17)
+
+
+### 🐛 Fixes
+
+* a title's torrents are found by the library's own file ([#357](https://github.com/mathieuletyrant/quai-app/issues/357)) ([94eaf55](https://github.com/mathieuletyrant/quai-app/commit/94eaf553ef90566c38a95acac8cd9db85d10d44a))
+
 ## [3.37.1](https://github.com/mathieuletyrant/quai-app/compare/v3.37.0...v3.37.1) (2026-12-17)
 
 
