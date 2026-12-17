@@ -332,6 +332,23 @@ describe("requests routes", () => {
       expect(yield* ids).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("one approved or declined on its Live Activity leaves the list at once too", () =>
+    Effect.gen(function*() {
+      const state = {
+        request12: "pending" as "pending" | "approved" | "gone",
+        pending: [12, 13] as ReadonlyArray<number>
+      }
+      const { api, home } = yield* setUp({ services, answer: seerrAnswers(state) })
+      yield* home.webhook("seerr", fixture("seerr/webhook-pending.json"))
+      const ids = Effect.map(api.list({ query: {} }), (list) => list.items.map((request) => request.id))
+      expect(yield* ids).toEqual([12, 13])
+      const seerr = (yield* Integrations).find((integration) => integration.service === "seerr")!
+      const activity = (yield* running).find((one) => one.subjectKey === "request:12")!
+      state.pending = [13]
+      yield* seerr.actions["request.approve"]!(activity)
+      expect(yield* ids).toEqual([13])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("Seerr silent keeps the requests it listed, with since when; without Seerr, nothing waits", () =>
     Effect.gen(function*() {
       const answers = seerrAnswers({ request12: "pending", pending: [12, 13] })

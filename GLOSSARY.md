@@ -150,6 +150,12 @@ removals are the To fix list's. A service that didn't answer keeps its last item
 silent.
 _Avoid_: snapshot (a watch's), cache, kept list
 
+**Home change** (`HomeChange`). What something done in Quai has just changed at home: a title added, a
+title (or only its files) deleted, a tracker disabled or enabled, a request approved or declined. Each
+*worked-out list* says which ones it follows, and is worked out again after them, whichever screen,
+notification or Live Activity the action came from.
+_Avoid_: event (a service's), action (a Live Activity's button)
+
 **Offline** (`HomeOffline`, 503). Quai Home and Quai Cloud aren't linked (no `QUAI_CLOUD_URL`, the
 Cloud down, or the link dropped during the request). Nothing can be read: the whole answer fails,
 it is never a partial one. The console says "Quai Cloud isn't reachable".
@@ -402,7 +408,7 @@ recommendations (through Seerr) for the 15 titles the home watched last on its m
 series) and, after them, added last to Radarr and Sonarr, each idea once with the titles that recommend
 it (its *because*, and *watched* for those watched, which weigh double), most recommended first, then
 the best rated. Only titles free to request: none the library has, Seerr was asked for, or anyone
-played on a media server. Worked out by Quai Home every hour and right after a title is added, the 100 best
+played on a media server. Worked out by Quai Home every hour and right after a title is added or deleted, the 100 best
 kept; the iPhone lists them all, the best first: its tile shows the best four, the screen it opens
 every one. A pull works them out again. The screen's filters keep the ideas of a kind, of a genre
 (TMDB's, as Seerr names it for movies or for series; an idea's `genres`), rated 7 or 8 and more, or
