@@ -55,22 +55,10 @@ struct StorageTile: View {
         .accessibilityHint("Opens Storage: the disks over time")
     }
 
-    @ViewBuilder private var largeBody: some View {
-        if framed {
-            Tile { largeContent }
-                .contentShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
-                .accessibilityElement(children: .combine)
-                .accessibilityHint("Opens Storage: the disks over time")
-        } else {
-            VStack(alignment: .leading, spacing: 10) { largeContent }
-                .padding(.horizontal, Metrics.tilePadding)
-                .padding(.top, Metrics.tilePadding)
-                .padding(.bottom, 12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-                .accessibilityElement(children: .combine)
-                .accessibilityHint("Opens Storage: the disks over time")
-        }
+    private var largeBody: some View {
+        Tile(framed: framed) { largeContent }
+            .accessibilityElement(children: .combine)
+            .accessibilityHint("Opens Storage: the disks over time")
     }
 
     @ViewBuilder private var largeContent: some View {
@@ -121,11 +109,7 @@ struct FreeUpSpaceLine: View {
                         .foregroundStyle(color)
                 }
             }
-            .padding(.horizontal, Metrics.tilePadding)
-            .padding(.top, 12)
-            .padding(.bottom, 14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+            .tileLine()
         }
         .buttonStyle(TileButtonStyle(isPart: true))
         .accessibilityHint("Opens Free up space")

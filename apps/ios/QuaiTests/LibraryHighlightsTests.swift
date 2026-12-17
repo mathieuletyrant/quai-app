@@ -25,6 +25,9 @@ struct LibraryHighlightsTests {
         #expect(highlights.wanted == 2)
         // The large Wanted tile's titles, as the library lists them.
         #expect(highlights.wantedItems.map(\.id) == ["movie:2", "movie:5"])
+        // Nero isn't out: counted apart, never among what's missing.
+        #expect(highlights.notOutYet == 1)
+        #expect(highlights.notOutYetText == "1 not out yet")
     }
 
     @Test func saysWhatTheLatestIsWhenNothingCameThisWeek() throws {
@@ -35,6 +38,8 @@ struct LibraryHighlightsTests {
         #expect(highlights.addedThisWeek == 0)
         #expect(highlights.recentCaption == "Movie · 2020")
         #expect(highlights.wanted == 0)
+        // All out: the Wanted tile says nothing more.
+        #expect(highlights.notOutYetText == nil)
     }
 
     @Test func aTieKeepsTheLibrarysOrderAndALargeLibraryKeepsFour() throws {

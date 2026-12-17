@@ -205,11 +205,20 @@ struct HomeView: View {
         }
     }
 
-    /// Recently added or Wanted: each opens the Library on its filter.
+    /// Recently added or Wanted: each opens the Library on its filter. Large, while titles aren't out
+    /// yet, Wanted has a line opening those.
     @ViewBuilder private func libraryTile(_ tile: HomeTile, small: Bool) -> some View {
         if let highlights {
             if tile == .wanted {
-                openLibrary(.wanted) { WantedTile(highlights: highlights, small: small) }
+                if !small, let notOutYet = highlights.notOutYetText {
+                    SplitTile {
+                        openLibrary(.wanted, isPart: true) { WantedTile(highlights: highlights, small: false, framed: false) }
+                    } line: {
+                        NotOutYetLine(text: notOutYet) { showLibrary(.notOutYet) }
+                    }
+                } else {
+                    openLibrary(.wanted) { WantedTile(highlights: highlights, small: small) }
+                }
             } else {
                 openLibrary(.all, sortedBy: .recent) { RecentlyAddedTile(highlights: highlights, small: small) }
             }
@@ -222,12 +231,11 @@ struct HomeView: View {
             let reading = DiskReading(disk)
             Group {
                 if !small, let seedingOnly = connection.seedingOnly, !seedingOnly.items.isEmpty {
-                    VStack(spacing: 0) {
+                    SplitTile {
                         opening(.storage, isPart: true) { StorageView() } label: { StorageTile(reading: reading, isLow: diskIsLow, framed: false) }
-                        Rectangle().fill(Palette.separator).frame(height: 1)
+                    } line: {
                         FreeUpSpaceLine(list: seedingOnly, isLow: diskIsLow) { freesUpSpace = true }
                     }
-                    .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
                 } else {
                     opening(.storage) { StorageView() } label: { StorageTile(reading: reading, isLow: diskIsLow, small: small) }
                 }
@@ -318,15 +326,18 @@ struct HomeView: View {
     private func openLibrary(
         _ filter: LibraryFilter,
         sortedBy sort: LibrarySort? = nil,
+        isPart: Bool = false,
         @ViewBuilder _ content: () -> some View
     ) -> some View {
         let tile = content()
-        return Button {
-            libraryFilter = filter
-            if let sort { librarySort = sort }
-            tab = .library
-        } label: { tile }
-            .buttonStyle(TileButtonStyle())
+        return Button { showLibrary(filter, sortedBy: sort) } label: { tile }
+            .buttonStyle(TileButtonStyle(isPart: isPart))
+    }
+
+    private func showLibrary(_ filter: LibraryFilter, sortedBy sort: LibrarySort? = nil) {
+        libraryFilter = filter
+        if let sort { librarySort = sort }
+        tab = .library
     }
 }
 

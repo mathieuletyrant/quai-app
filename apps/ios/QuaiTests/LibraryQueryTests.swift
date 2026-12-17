@@ -66,6 +66,19 @@ struct LibraryQueryTests {
         #expect(titles.filter(LibraryFilter.all.includes).count == 4)
     }
 
+    @Test func notOutYetKeepsOnlyWhatRadarrAndSonarrWaitFor() throws {
+        let titles = try items(#"""
+        [
+          {"id":"movie:1","kind":"movie","title":"A","status":"wanted","sizeBytes":0},
+          {"id":"movie:2","kind":"movie","title":"B","status":"notAvailable","releaseDay":"2027-01-12","sizeBytes":0},
+          {"id":"series:3","kind":"series","title":"C","status":"notAvailable","sizeBytes":0,"episodes":{"have":0,"total":0}},
+          {"id":"movie:4","kind":"movie","title":"D","status":"notMonitored","sizeBytes":0}
+        ]
+        """#)
+        #expect(titles.filter(LibraryFilter.notOutYet.includes).map(\.id) == ["movie:2", "series:3"])
+        #expect(titles.filter(LibraryFilter.wanted.includes).map(\.id) == ["movie:1"])
+    }
+
     @Test func indexesTheLettersTitlesStartWith() throws {
         let titles = try library()
         #expect(titles.map(\.indexLetter) == ["E", "B", "#", "A"])

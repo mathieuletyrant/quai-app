@@ -67,13 +67,43 @@ enum TileInk {
 
 /// A Home tile: the header, then what it's about.
 struct Tile<Content: View>: View {
+    /// Unframed, the top of a `SplitTile`, which draws the frame.
+    var framed = true
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) { content }
-            .padding(Metrics.tilePadding)
+            .padding([.horizontal, .top], Metrics.tilePadding)
+            .padding(.bottom, framed ? Metrics.tilePadding : 12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
+            .background(framed ? Palette.tile : .clear, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
+            .contentShape(Rectangle())
+    }
+}
+
+/// A large tile of two buttons: an unframed tile, and under a rule a line opening something else.
+struct SplitTile<Top: View, Line: View>: View {
+    @ViewBuilder var top: Top
+    @ViewBuilder var line: Line
+
+    var body: some View {
+        VStack(spacing: 0) {
+            top
+            Rectangle().fill(Palette.separator).frame(height: 1)
+            line
+        }
+        .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
+    }
+}
+
+extension View {
+    /// The room of a `SplitTile`'s line, all of it to tap.
+    func tileLine() -> some View {
+        padding(.horizontal, Metrics.tilePadding)
+            .padding(.top, 12)
+            .padding(.bottom, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
     }
 }
 

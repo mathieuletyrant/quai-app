@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// What the Home's Library tiles say: the latest titles added, how many this week, how many wanted.
+/// What the Home's Library tiles say: the latest titles added, how many this week, how many wanted
+/// and how many not out yet.
 struct LibraryHighlights {
     /// The latest titles added to Radarr or Sonarr, newest first, at most 4.
     let latest: [LibraryItem]
@@ -10,6 +11,8 @@ struct LibraryHighlights {
     let wanted: Int
     /// The first of them, for the large Wanted tile: at most 3.
     let wantedItems: [LibraryItem]
+    /// Monitored, nothing to look for yet (the Library's Not out yet chip).
+    let notOutYet: Int
 
     var isEmpty: Bool { latest.isEmpty }
 
@@ -20,6 +23,7 @@ struct LibraryHighlights {
         var addedThisWeek = 0
         var wantedItems: [LibraryItem] = []
         var wanted = 0
+        var notOutYet = 0
         for item in items {
             if let addedAt = item.addedAt {
                 if addedAt >= weekAgo { addedThisWeek += 1 }
@@ -28,6 +32,7 @@ struct LibraryHighlights {
                 if place < 4 { latest.insert(item, at: place) }
                 if latest.count > 4 { latest.removeLast() }
             }
+            if LibraryFilter.notOutYet.includes(item) { notOutYet += 1 }
             if item.status == .wanted {
                 wanted += 1
                 if wantedItems.count < 3 { wantedItems.append(item) }
@@ -37,6 +42,7 @@ struct LibraryHighlights {
         self.addedThisWeek = addedThisWeek
         self.wanted = wanted
         self.wantedItems = wantedItems
+        self.notOutYet = notOutYet
     }
 
     /// "4 this week", or the latest title's caption when none came this week.
@@ -44,6 +50,9 @@ struct LibraryHighlights {
         if addedThisWeek > 0 { return "\(addedThisWeek) this week" }
         return latest.first?.caption ?? ""
     }
+
+    /// "12 not out yet"; nil when there is none, and the Wanted tile says nothing of them.
+    var notOutYetText: String? { notOutYet == 0 ? nil : "\(notOutYet) not out yet" }
 
     /// "titles missing", "title missing", "Nothing missing".
     static func wantedCaption(_ wanted: Int) -> String {
@@ -150,6 +159,8 @@ private struct PosterFan: View {
 struct WantedTile: View {
     let highlights: LibraryHighlights
     var small = true
+    /// Large, its own tile; unframed, the top of a `SplitTile` over the Not out yet line.
+    var framed = true
 
     private var count: Int { highlights.wanted }
     private var color: Color { count == 0 ? Palette.ok : Palette.wantedText }
@@ -159,7 +170,7 @@ struct WantedTile: View {
     }
 
     private var largeBody: some View {
-        Tile {
+        Tile(framed: framed) {
             TileHeader(title: "Wanted", systemImage: "magnifyingglass", color: color, detail: count == 0 ? "Nothing missing" : "\(count) missing", opens: true)
             if highlights.wantedItems.isEmpty {
                 Label("Everything wanted is in the library", systemImage: "checkmark.circle.fill")
@@ -226,8 +237,31 @@ struct WantedTile: View {
                     TileCaption(text: LibraryHighlights.wantedCaption(count))
                 }
             }
+            if let notOutYet = highlights.notOutYetText { TileCaption(text: notOutYet) }
         }
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens what's wanted in the Library")
+    }
+}
+
+/// The large Wanted tile's line while titles aren't out yet: how many, opening them in the Library.
+struct NotOutYetLine: View {
+    let text: String
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 8) {
+                Image(systemName: "clock")
+                    .font(TileFont.symbol)
+                    .foregroundStyle(TileInk.muted)
+                TileCaption(text: text)
+                Spacer(minLength: 8)
+                TileChevron()
+            }
+            .tileLine()
+        }
+        .buttonStyle(TileButtonStyle(isPart: true))
+        .accessibilityHint("Opens what's not out yet in the Library")
     }
 }
