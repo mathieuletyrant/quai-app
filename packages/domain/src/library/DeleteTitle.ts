@@ -11,9 +11,8 @@ import {
 import { Clock, Context, Effect, Layer, Result } from "effect"
 import { type CopiesLeft, copiesLeftWords } from "../gone/Gone.ts"
 import { HomeChanges } from "../home/HomeChanges.ts"
-import { type CallRequest, type DiskFile, HomeLink, toOffline } from "../home/HomeLink.ts"
+import type { CallRequest } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
-import type { ArrFile } from "../integrations/arr.ts"
 import type { FreeingClient } from "../integrations/downloadClients.ts"
 import { deleteMovie, radarrQueueRowsRead } from "../integrations/radarr.ts"
 import { Seerr } from "../integrations/seerr.ts"
@@ -75,7 +74,6 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
       const journal = yield* Journal
       const diskReadings = yield* DiskReadings
       const changes = yield* HomeChanges
-      const link = yield* HomeLink
 
       /** The movie or the series, as Delete needs it. */
       const titleOf = (libraryId: LibraryId.LibraryId) =>
@@ -106,18 +104,6 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
           }
         })
 
-      /** The title's files on the disk, by their id: those Quai Home sees, at the path Radarr or Sonarr has them. */
-      const onDisk = (files: ReadonlyArray<ArrFile>) =>
-        Effect.gen(function*() {
-          const placed = files.flatMap(({ id, path }) => path === undefined ? [] : [{ id, path }])
-          if (placed.length === 0) return new Map<number, DiskFile>()
-          const seen = yield* Effect.mapError(link.files(placed.map(({ path }) => path)), toOffline)
-          return new Map(placed.flatMap(({ id }, index): ReadonlyArray<[number, DiskFile]> => {
-            const file = seen[index]
-            return file === undefined ? [] : [[id, file]]
-          }))
-        })
-
       const workedOut = (libraryId: LibraryId.LibraryId) =>
         Effect.gen(function*() {
           const title = yield* titleOf(libraryId)
@@ -127,7 +113,6 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
           const owners = ownersOf(seeded.finished)
           const space = deletionSpace({
             ...seeded,
-            library: yield* onDisk(seeded.files),
             torrents: seeded.torrents.map(({ torrent }) => torrent.hash),
             allAnswered: seeded.unavailable.length === 0
           })

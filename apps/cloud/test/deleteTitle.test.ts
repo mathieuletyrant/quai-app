@@ -372,6 +372,39 @@ describe("POST /api/library/:id/delete", () => {
         expect(mark).not.toHaveProperty("bytes")
       }).pipe(Effect.provide(TestApp)))
 
+    it.effect("the torrent it was grabbed as gone, its cross-seeds found by the file they share", () =>
+      Effect.gen(function*() {
+        const { deletion, remove } = yield* phoneOn({
+          ...library,
+          "qbittorrent GET /api/v2/torrents/info": { json: [torrent(crossSeed, "cross"), torrent(unrelated, "other")] }
+        }, {
+          disk: {
+            "/downloads/cross-seed/film.mkv": { id: "film", links: 2 },
+            "/downloads/other.mkv": { id: "other", links: 1 },
+            [path]: { id: "film", links: 2 }
+          }
+        })
+        const found = yield* deletion("movie:12")
+        expect(found.torrents.map((one) => one.torrent.hash)).toEqual([crossSeed])
+        expect(found).toMatchObject({
+          torrentsCanGo: true,
+          spaceBack: { leaveSeeding: 0, withTorrents: 100 },
+          othersMaySeed: false
+        })
+        expect(yield* remove("movie:12")).toEqual({ spaceBack: 0, notFollowed: [] })
+        expect(yield* lastMark).toMatchObject({ detail: "Deleted · 1 torrent left" })
+      }).pipe(Effect.provide(TestApp)))
+
+    it.effect("imported by hand from a torrent: the torrent found, and the space back with it", () =>
+      Effect.gen(function*() {
+        const { deletion, remove } = yield* phoneOn(noImport, {
+          disk: { ...hardlinked, [path]: { id: "film", links: 3 } }
+        })
+        expect((yield* deletion("movie:12")).torrents.map((one) => one.torrent.hash)).toEqual([grabbed, crossSeed])
+        expect(yield* remove("movie:12", [grabbed, crossSeed])).toEqual({ spaceBack: 100, notFollowed: [] })
+        expect(yield* lastMark).toMatchObject({ detail: "Deleted", bytes: 100 })
+      }).pipe(Effect.provide(TestApp)))
+
     it.effect("hardlinked to its torrents: as they tell it", () =>
       Effect.gen(function*() {
         const { deletion, remove } = yield* phoneOn(library, {
