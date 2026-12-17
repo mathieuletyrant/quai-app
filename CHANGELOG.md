@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.37.1](https://github.com/mathieuletyrant/quai-app/compare/v3.37.0...v3.37.1) (2026-12-17)
+
+
+### 🐛 Fixes
+
+* deleting a title says the space back from its own files, torrent or not ([#354](https://github.com/mathieuletyrant/quai-app/issues/354)) ([5e3aeec](https://github.com/mathieuletyrant/quai-app/commit/5e3aeece9c632cdb8705c8f4b387608f6a98ad4a))
+* **ios:** a title's page says its size once ([#355](https://github.com/mathieuletyrant/quai-app/issues/355)) ([5af1168](https://github.com/mathieuletyrant/quai-app/commit/5af116871cc21a9215e6aa17c6fdfe0c21eaec21))
+
 ## [3.37.0](https://github.com/mathieuletyrant/quai-app/compare/v3.36.0...v3.37.0) (2026-12-17)
 
 
