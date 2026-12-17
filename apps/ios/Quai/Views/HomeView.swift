@@ -223,13 +223,13 @@ struct HomeView: View {
             Group {
                 if !small, let seedingOnly = connection.seedingOnly, !seedingOnly.items.isEmpty {
                     VStack(spacing: 0) {
-                        opening(.storage, isPart: true) { StorageView() } label: { StorageTile(reading: reading, isLow: diskIsLow, framed: false) }
+                        opening(.storage, isPart: true) { storageScreen } label: { StorageTile(reading: reading, isLow: diskIsLow, framed: false) }
                         Rectangle().fill(Palette.separator).frame(height: 1)
                         FreeUpSpaceLine(list: seedingOnly, isLow: diskIsLow) { freesUpSpace = true }
                     }
                     .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
                 } else {
-                    opening(.storage) { StorageView() } label: { StorageTile(reading: reading, isLow: diskIsLow, small: small) }
+                    opening(.storage) { storageScreen } label: { StorageTile(reading: reading, isLow: diskIsLow, small: small) }
                 }
             }
             // On the tile, not its line: once all is removed the line goes, the sheet saying what came back stays.
@@ -242,7 +242,10 @@ struct HomeView: View {
         }
     }
 
-    /// The disk's free space again, after Free up space.
+    /// Closed, the tile's free space is read again.
+    private var storageScreen: some View { StorageView().onDisappear(perform: reloadDisk) }
+
+    /// The disk's free space again, after Storage or Free up space.
     private func reloadDisk() {
         Task { await connection.loadLibrary() }
     }
