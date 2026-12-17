@@ -9085,6 +9085,9 @@
           "episodes": {
             "$ref": "#/components/schemas/EpisodeCount"
           },
+          "rating": {
+            "type": "number"
+          },
           "webUrls": {
             "type": "array",
             "items": {

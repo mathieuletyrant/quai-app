@@ -20,7 +20,7 @@ import { Context, Data, Effect, Layer, Option, Schema } from "effect"
 import type { Activity } from "../flows/Engine.ts"
 import { type FlowEvent, requestKey, type Subject } from "../flows/Events.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
-import { epochSeconds, knownYear } from "./arr.ts"
+import { epochSeconds, knownYear, ratingOf } from "./arr.ts"
 import {
   type ActionHandler,
   anyEnabledFlow,
@@ -67,12 +67,6 @@ export const posterUrl = (posterPath: string | null | undefined) =>
     : /^https:\/\/[^\s/]+\/\S+$/.test(posterPath)
     ? posterPath
     : undefined
-
-/** TMDB's average vote, rounded to a tenth; none while nobody voted (TMDB says 0). */
-export const ratingOf = (average: number | null | undefined, votes?: number | null) =>
-  average === undefined || average === null || average <= 0 || votes === 0
-    ? undefined
-    : Math.round(average * 10) / 10
 
 const User = Schema.Struct({
   displayName: Schema.optional(Schema.NullOr(Schema.String)),
