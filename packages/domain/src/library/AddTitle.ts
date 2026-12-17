@@ -2,6 +2,7 @@ import type { AddTitle } from "@quai/api"
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
 import type { ArrDefaults } from "../integrations/seerr.ts"
+import { monitorNewSeasons } from "../integrations/sonarr.ts"
 
 /**
  * Add (GLOSSARY): a title found in Seerr put straight into Radarr or Sonarr, with every option
@@ -145,12 +146,7 @@ const seriesHeld = (id: number, request: AddTitle): AddPlan => {
     return {
       _tag: "Change",
       id,
-      calls: [{
-        service: "sonarr",
-        method: "PUT",
-        path: "/api/v3/series/editor",
-        body: { seriesIds: [id], monitored: true, monitorNewItems: "all" }
-      }]
+      calls: [monitorNewSeasons(id)]
     }
   }
   const chosen = [...new Set(request.seasons ?? [])].sort((left, right) => left - right)

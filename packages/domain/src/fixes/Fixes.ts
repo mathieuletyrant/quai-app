@@ -28,6 +28,7 @@ import {
   readDeletionTask
 } from "../integrations/reclaimerr.ts"
 import { Journal } from "../journal/Journal.ts"
+import * as LibraryId from "../library/LibraryId.ts"
 import { followedAdapters, trackerStatus } from "../trackers/RatioReadings.ts"
 import { disabledByQuai, prowlarrIndexers, setIndexerEnabled } from "../trackers/TrackerIndexers.ts"
 import type { Detected, FixTarget, RemovalTarget } from "./Detected.ts"
@@ -96,6 +97,14 @@ const withMedia = <R>(
 ): R | undefined =>
   target.kind === "movie" ? apply(movies, target) : target.kind === "series" ? apply(series, target) : undefined
 
+/** A not monitored title's fix, with its library id. */
+const withLibraryId = (fix: Fix): Fix => {
+  const ref = FixId.parse(fix.id)
+  if (ref?._tag === "NotMonitoredMovie") return { ...fix, libraryId: LibraryId.movie(ref.movieId) }
+  if (ref?._tag === "NotMonitoredSeries") return { ...fix, libraryId: LibraryId.series(ref.seriesId) }
+  return fix
+}
+
 /**
  * The To fix list (packages/api `Fixes.ts`): fixed rules run on what Quai Home reads, a worked-out
  * list (GLOSSARY). Quai Home works it out every 2 minutes, after an action and on a pull; the app reads
@@ -113,7 +122,9 @@ export class Fixes extends Context.Service<Fixes, {
    * The fixes of the kinds the home watches, those hidden left out, as last worked out (`pull`:
    * worked out now). `since`: with since when each service that didn't answer hasn't.
    */
-  readonly list: (asked?: { readonly pull?: boolean; readonly since?: boolean }) => Effect.Effect<FixList, HomeOffline>
+  readonly list: (
+    asked?: { readonly pull?: boolean; readonly since?: boolean; readonly libraryId?: boolean }
+  ) => Effect.Effect<FixList, HomeOffline>
   /**
    * The last working out, whatever the home watches or the user hid: Upcoming's planned deletions
    * and stuck removals. Worked out now on a `pull`, or when the last is `workedOutEveryMs` old or more.
@@ -121,6 +132,8 @@ export class Fixes extends Context.Service<Fixes, {
   readonly workedOut: (asked?: { readonly pull?: boolean }) => Effect.Effect<WorkedOut, HomeOffline>
   /** Works the list out, as Quai Home does every 2 minutes. Never fails: offline, the next one. */
   readonly check: Effect.Effect<void>
+  /** An action made elsewhere that changes what the list holds: worked out again before it answers. */
+  readonly changing: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
   readonly remove: (id: string, blocklist: boolean) => Effect.Effect<void, FixError>
   readonly importPreview: (id: string) => Effect.Effect<ImportPreview, FixError>
   readonly importDownload: (id: string, assignments: ImportAssignments) => Effect.Effect<void, FixError>
@@ -352,11 +365,15 @@ export class Fixes extends Context.Service<Fixes, {
       const workOut = toFix.workOut
       const workedOut = (asked?: { readonly pull?: boolean }) => Effect.map(toFix.latest(asked), (last) => last.value)
 
-      const list = (asked?: { readonly pull?: boolean; readonly since?: boolean }) =>
+      const list = (asked?: Parameters<Fixes["Service"]["list"]>[0]) =>
         Effect.gen(function*() {
           const last = yield* workedOut(asked)
           const { list: shown } = yield* shownOf(last)
-          return asked?.since === true ? { ...shown, unavailableSince: unavailableSince(last) } : shown
+          return {
+            ...shown,
+            ...(asked?.libraryId === true ? { items: shown.items.map(withLibraryId) } : {}),
+            ...(asked?.since === true ? { unavailableSince: unavailableSince(last) } : {})
+          }
         })
 
       const changing = toFix.changing
@@ -470,6 +487,7 @@ export class Fixes extends Context.Service<Fixes, {
         list,
         workedOut,
         check,
+        changing,
 
         remove: (id, blocklist) =>
           changing(Effect.flatMap(

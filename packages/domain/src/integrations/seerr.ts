@@ -101,6 +101,11 @@ export const pendingRead: Read<typeof SeerrRequestPage.Type> = {
   schema: SeerrRequestPage
 }
 
+/** Seerr's own entry for a title, absent until it was requested or found on the media server. */
+const SeerrHeld = Schema.Struct({
+  mediaInfo: Schema.optional(Schema.NullOr(Schema.Struct({ id: Schema.optional(Schema.Number) })))
+})
+
 /** `GET /api/v1/movie/{id}` and `GET /api/v1/tv/{id}`: a movie has a title, a series a name. */
 export const SeerrTitle = Schema.Struct({
   title: Schema.optional(Schema.String),
@@ -802,6 +807,10 @@ export class Seerr extends Context.Service<Seerr, {
     request: CreateRequest,
     userId: number | undefined
   ) => Effect.Effect<"approved" | "pending", HomeOffline | RequestFailed>
+  /** The id Seerr holds a title under; undefined when it holds nothing of it. `RequestFailed` when it didn't answer. */
+  readonly heldAs: (kind: TitleKind, tmdbId: number) => Effect.Effect<number | undefined, HomeOffline | RequestFailed>
+  /** Drops what it holds under that id, everyone's requests too, so the title can be requested again. */
+  readonly drop: (heldId: number) => Effect.Effect<void, HomeOffline | RequestFailed>
 }>()("quai/Seerr") {
   static readonly layer = Layer.effect(
     Seerr,
@@ -937,7 +946,18 @@ export class Seerr extends Context.Service<Seerr, {
             return Option.isSome(created) && created.value.status === RequestStatus.approved
               ? "approved" as const
               : "pending" as const
-          })
+          }),
+        heldAs: (kind, tmdbId) =>
+          Effect.gen(function*() {
+            const page = yield* tmdbPage(titlePath(kind, tmdbId), SeerrHeld)
+            if (Option.isNone(page)) return yield* new RequestFailed({ message: "Seerr didn't answer" })
+            return page.value === "unknown" ? undefined : page.value.mediaInfo?.id
+          }),
+        drop: (heldId) =>
+          Effect.asVoid(reads.write(
+            { service: "seerr", method: "DELETE", path: `/api/v1/media/${heldId}` },
+            (message) => new RequestFailed({ message })
+          ))
       }
     })
   )

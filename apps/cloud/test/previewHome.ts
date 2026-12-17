@@ -110,7 +110,7 @@ const seededAlone: Readonly<Record<string, string>> = {
   "Cosmos Laundromat.mkv": "cosmos-laundromat"
 }
 /** A library torrent's file on the disk: a movie's, or an episode's, the same one for each cross-seed. */
-const libraryFileId = (file: string) => file.startsWith("Big") ? "big-buck-bunny" : file.split("/").at(-1)!
+const libraryFileId = (file: string) => file.startsWith("Sintel") ? "sintel" : file.split("/").at(-1)!
 const isLibraryTorrent = (torrent: PreviewTorrent) => libraryTorrents.includes(torrent)
 /**
  * Quai Home's disk: those files linked by their torrents alone; every other one by the library too
@@ -154,6 +154,14 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   // And its torrents: what its files were imported from.
   "radarr GET /api/v3/history/movie": ofParent("demo/radarr/history-movie.json", "movieId", days),
   "sonarr GET /api/v3/history/series": ofParent("demo/sonarr/history-series.json", "seriesId", days),
+  // Delete: said done, and every title stays (the demo is one home for everyone).
+  ...Object.fromEntries([12, 48, 51, 56, 57].map((id) => [`radarr DELETE /api/v3/movie/${id}`, { json: {} }])),
+  ...Object.fromEntries([3, 7, 11, 13].map((id) => [`sonarr DELETE /api/v3/series/${id}`, { json: {} }])),
+  "sonarr PUT /api/v3/series/editor": { json: {} },
+  "sonarr POST /api/v3/seasonpass": { json: {} },
+  "sonarr DELETE /api/v3/episodefile/bulk": { json: {} },
+  "qbittorrent POST /api/v2/torrents/delete": { json: {} },
+  ...Object.fromEntries([32, 42, 43].map((id) => [`seerr DELETE /api/v1/media/${id}`, { status: 204 }])),
   // Search now, and To fix's searches: taken, nothing comes of them.
   "radarr POST /api/v3/command": { json: { id: 1, status: "queued" } },
   "sonarr POST /api/v3/command": { json: { id: 1, status: "queued" } },
@@ -171,8 +179,20 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "seerr GET /api/v1/tv/95396": "demo/seerr/tv.json",
   "seerr GET /api/v1/tv/90228": "demo/seerr/tv-second.json",
   "seerr GET /api/v1/search": "demo/seerr/search.json",
-  // Title info and a person's page: Harbor Lights', Big Buck Bunny's, and their creator's.
+  // Title info and a person's page: Harbor Lights', Big Buck Bunny's, Sintel's, and their creator's.
   "seerr GET /api/v1/movie/693134": "demo/seerr/movie-library.json",
+  "seerr GET /api/v1/movie/438631": {
+    json: {
+      ...fixture("demo/seerr/movie-library.json") as object,
+      id: 438631,
+      title: "Sintel",
+      releaseDate: "2010-09-27",
+      tagline: "She raised a dragon, and lost it.",
+      voteAverage: 7.8,
+      mediaInfo: { id: 43, tmdbId: 438631, status: 5 }
+    }
+  },
+  "seerr GET /api/v1/movie/438631/recommendations": "demo/seerr/recommendations.json",
   "seerr GET /api/v1/movie/693134/recommendations": "demo/seerr/recommendations.json",
   "seerr GET /api/v1/tv/95396/recommendations": "demo/seerr/recommendations.json",
   // For you: the recommendations for what the home watched and added last.

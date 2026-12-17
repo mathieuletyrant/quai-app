@@ -23,16 +23,26 @@ interface Imported {
 /** The imports that made the title's files of now, by their torrent's lowercase hash. */
 export type ImportsByTorrent = ReadonlyMap<string, ReadonlyArray<Imported>>
 
-const baseName = (path: string) => path.split(/[\\/]/).at(-1)!
+/** A path's last part. */
+export const baseName = (path: string) => path.split(/[\\/]/).at(-1)!
+
+/** The files a history says were imported, each with the download it came from. */
+export const importedFiles = (history: ArrImports) =>
+  history.flatMap(({ data, downloadId, eventType }) =>
+    (eventType ?? importedEvent) !== importedEvent || !data?.fileId || !downloadId ? [] : [{
+      fileId: data.fileId,
+      /** Its torrent's, lowercase. */
+      hash: downloadId.toLowerCase(),
+      name: data.droppedPath ? baseName(data.droppedPath) : undefined
+    }]
+  )
 
 export const importsByTorrent = (files: ReadonlyArray<ArrFile>, history: ArrImports): ImportsByTorrent => {
   const holdings = new Map(files.map((file): [string, Holding] => [String(file.id), file.seasonNumber ?? "movie"]))
   const imports = new Map<string, Array<Imported>>()
-  for (const { data, downloadId, eventType } of history) {
-    const holding = holdings.get(data?.fileId ?? "")
-    if ((eventType ?? importedEvent) !== importedEvent || holding === undefined || !downloadId) continue
-    const name = data?.droppedPath ? baseName(data.droppedPath) : undefined
-    const hash = downloadId.toLowerCase()
+  for (const { fileId, hash, name } of importedFiles(history)) {
+    const holding = holdings.get(fileId)
+    if (holding === undefined) continue
     const known = imports.get(hash)
     if (known === undefined) imports.set(hash, [{ holding, name }])
     else known.push({ holding, name })

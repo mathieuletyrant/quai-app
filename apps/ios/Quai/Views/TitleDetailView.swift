@@ -26,6 +26,7 @@ struct TitleDetailView: View {
     /// Its torrents, read after the rest: nil until then, or when they couldn't be.
     @State private var torrents: TitleTorrents?
     @State private var torrentsError: String?
+    @State private var toDelete: TitleToDelete?
     /// The id (the title's, or a season's) whose Search now runs, and those that ran.
     @State private var searching: String?
     @State private var searched: Set<String> = []
@@ -111,11 +112,15 @@ struct TitleDetailView: View {
                 ListRow(title: "In", value: item.serviceName)
             }
             if let file = detail?.file {
-                MediaFileSection(file: file, torrents: torrents?.torrents ?? [])
+                MediaFileSection(
+                    file: file,
+                    torrents: torrents.flatMap { $0.shown($0.torrents, hasDownloadClient: connection.hasDownloadClient) }
+                )
             }
             if let seasons = detail?.seasons, !seasons.isEmpty {
                 SeasonsSection(
-                    seasons: seasons, next: detail?.next, torrents: torrents, searching: searching, searched: searched
+                    seasons: seasons, next: detail?.next, torrents: torrents,
+                    hasDownloadClient: connection.hasDownloadClient, searching: searching, searched: searched
                 ) { searchNow($0) }
             }
             ForEach([detailError, torrentsError ?? torrents?.unavailableLine].compactMap(\.self), id: \.self) { problem in
@@ -147,6 +152,15 @@ struct TitleDetailView: View {
                     .accessibilityIdentifier("open-in-service")
                 }
             }
+            if item.canBeDeleted {
+                GroupedSection {
+                    Button { toDelete = TitleToDelete(id: item.id, title: item.title) } label: {
+                        ListRow(title: item.kind.deleteLabel, systemImage: "trash", iconColor: Palette.alert)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("delete-title")
+                }
+            }
         }
         .posterBackdrop(item.posterThumbnail)
         .addFlow($adding, working: $working) { outcome in
@@ -154,6 +168,8 @@ struct TitleDetailView: View {
             notice = outcome.notice
         }
         .pushedInTitleSheet(closeSheet)
+        // Gone from the library, or without its files: its page closes.
+        .deleteTitleSheet($toDelete) { if let closeSheet { closeSheet() } else { dismiss() } }
         .task(id: item.id) { await loadDetail() }
         .task(id: item.id) { await loadTorrents() }
         .task(id: item.tmdbId) { await loadInfo() }

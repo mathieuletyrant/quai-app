@@ -1,0 +1,420 @@
+import { describe, expect, it } from "@effect/vitest"
+import { QuaiApi } from "@quai/api"
+import { deviceKeyOf } from "@quai/domain/home/RequestSignature.ts"
+import type { ArrImports } from "@quai/domain/integrations/arr.ts"
+import { deletionSpace } from "@quai/domain/library/TitleDeletion.ts"
+import type { SeededFile } from "@quai/domain/storage/Copies.ts"
+import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
+import { Effect } from "effect"
+import { HttpApiTest } from "effect/http-api"
+import { type FakeHomeOptions, makeFakeHome, recordedHome, type Recording } from "./fakeHome.ts"
+import { fixture } from "./fixtures.ts"
+import { iPhoneAuth } from "./iphoneAuth.ts"
+import { TestApp } from "./testApp.ts"
+
+const grabbed = "98837c62eaa560c180fe34bd96c4af93cfc0c623"
+const crossSeed = "c05a1d2e3f405162738495a6b7c8d9e0f1a2b3c4"
+const unrelated = "1a012c3d4e5f60718293a4b5c6d7e8f901234567"
+
+const imported = (hash: string | null, fileId: number, path?: string): ArrImports[number] => ({
+  eventType: "downloadFolderImported",
+  downloadId: hash,
+  data: { fileId: String(fileId), ...(path === undefined ? {} : { droppedPath: path }) }
+})
+
+describe("the space a deletion gives back", () => {
+  const file = (id: string, realPath: string, links: number): SeededFile => ({ id, links, realPath })
+  const space = (files: ReadonlyArray<SeededFile> | undefined, history = [imported("a", 1, "/data/film.mkv")]) =>
+    deletionSpace({
+      files: [{ id: 1, size: 100 }],
+      history,
+      onDisk: new Map(files === undefined ? [] : [["a", files]])
+    })
+
+  it("hardlinked: nothing while its torrent seeds, all of it with its torrent", () => {
+    expect(space([file("f", "/d/film.mkv", 2)])).toEqual({ leaveSeeding: 0, withTorrents: 100 })
+  })
+
+  it("copied: the library's copy at once, both with its torrent", () => {
+    expect(space([file("f", "/d/film.mkv", 1)])).toEqual({ leaveSeeding: 100, withTorrents: 200 })
+  })
+
+  it("hardlinked, and somewhere else too: nothing either way", () => {
+    expect(space([file("f", "/d/film.mkv", 3)])).toEqual({ leaveSeeding: 0, withTorrents: 0 })
+  })
+
+  it("a cross-seed's path is a torrent's, not another copy", () => {
+    expect(deletionSpace({
+      files: [{ id: 1, size: 100 }],
+      history: [imported("a", 1, "/data/film.mkv")],
+      onDisk: new Map([["a", [file("f", "/d/film.mkv", 3)]], ["b", [file("f", "/cross/film.mkv", 3)]]])
+    })).toEqual({ leaveSeeding: 0, withTorrents: 100 })
+  })
+
+  it("not sure: its torrent gone, out of sight, imported by hand, or of no known file", () => {
+    expect(space(undefined)).toBeUndefined()
+    expect(space([undefined])).toBeUndefined()
+    expect(space([file("f", "/d/film.mkv", 2)], [imported(null, 1)])).toBeUndefined()
+    expect(space([file("f", "/d/other.mkv", 2)])).toBeUndefined()
+  })
+
+  it("one file not told, and none of the title is", () => {
+    expect(deletionSpace({
+      files: [{ id: 1, size: 100 }, { id: 2, size: 50 }],
+      history: [imported("a", 1, "/data/film.mkv")],
+      onDisk: new Map([["a", [file("f", "/d/film.mkv", 2)]]])
+    })).toBeUndefined()
+  })
+
+  it("no file: nothing back", () => {
+    expect(deletionSpace({ files: [], history: [], onDisk: new Map() })).toEqual({ leaveSeeding: 0, withTorrents: 0 })
+  })
+})
+
+const torrent = (hash: string, name: string) => ({
+  hash,
+  name,
+  progress: 1,
+  ratio: 1.5,
+  seeding_time: 3600,
+  size: 100,
+  state: "uploading",
+  save_path: name === "cross" ? "/downloads/cross-seed" : "/downloads"
+})
+
+const routes: Readonly<Record<string, Recording>> = {
+  "radarr GET /api/v3/movie": "radarr/movies.json",
+  "radarr GET /api/v3/moviefile": { json: [{ id: 120, movieId: 12, size: 100 }] },
+  "radarr GET /api/v3/history/movie": { json: [imported(grabbed, 120, "/data/film.mkv")] },
+  "radarr GET /api/v3/queue": { json: { records: [] } },
+  "radarr DELETE /api/v3/movie/12": { json: {} },
+  "sonarr GET /api/v3/series": "sonarr/series.json",
+  "sonarr GET /api/v3/episodefile": {
+    json: [{ id: 31, seasonNumber: 1, size: 60 }, { id: 32, seasonNumber: 2, size: 40 }]
+  },
+  "sonarr GET /api/v3/history/series": { json: [] },
+  "sonarr GET /api/v3/queue": { json: { records: [] } },
+  "sonarr DELETE /api/v3/series/3": { json: {} },
+  "sonarr PUT /api/v3/series/editor": { json: {} },
+  "sonarr POST /api/v3/seasonpass": { json: {} },
+  "sonarr DELETE /api/v3/episodefile/bulk": { json: {} },
+  "qbittorrent GET /api/v2/torrents/info": {
+    json: [torrent(grabbed, "film"), torrent(crossSeed, "cross"), torrent(unrelated, "other")]
+  },
+  "qbittorrent GET /api/v2/torrents/files": (call) => ({
+    json: [{ name: call.path.includes(unrelated) ? "other.mkv" : "film.mkv", size: 100 }]
+  }),
+  "qbittorrent POST /api/v2/torrents/delete": { json: {} },
+  "seerr GET /api/v1/movie/693134": { json: { mediaInfo: { id: 77 } } },
+  "seerr GET /api/v1/tv/95396": { json: { mediaInfo: { id: 78 } } },
+  "seerr DELETE /api/v1/media/77": { status: 204 },
+  "seerr DELETE /api/v1/media/78": { status: 204 }
+}
+
+const hardlinked: NonNullable<FakeHomeOptions["disk"]> = {
+  "/downloads/film.mkv": { id: "film", links: 3 },
+  "/downloads/cross-seed/film.mkv": { id: "film", links: 3 },
+  "/downloads/other.mkv": { id: "other", links: 1 }
+}
+
+const key = deviceKeyOf(Uint8Array.from({ length: 32 }, (_, index) => index + 1))
+
+/** `signs` false: an iPhone paired by an app from before, known by its token alone. */
+const phoneOn = (
+  overrides: Readonly<Record<string, Recording>> = {},
+  { signs = true, ...options }: FakeHomeOptions & { readonly signs?: boolean } = {}
+) =>
+  Effect.gen(function*() {
+    const home = yield* makeFakeHome({
+      services: ["radarr", "sonarr", "seerr", "qbittorrent"],
+      disk: hardlinked,
+      answer: recordedHome(routes, overrides),
+      ...options
+    })
+    yield* home.connect
+    const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+      payload: { serverUrls: [] }
+    })
+    const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+      payload: {
+        name: "iPhone de Julie",
+        apnsEnvironment: "development",
+        code: qr.code,
+        ...(signs ? { deviceKey: key.publicKey } : {})
+      }
+    })
+    const { fixes, journal, library, storage } = yield* HttpApiTest.groups(QuaiApi, [
+      "library",
+      "fixes",
+      "storage",
+      "journal"
+    ]).pipe(
+      Effect.provide(iPhoneAuth(token, signs ? { privateKey: key.privateKey } : undefined))
+    )
+    return {
+      home,
+      freeUpSpace: () =>
+        Effect.map(
+          storage.seedingOnly({ query: { read: "now" } }),
+          (list) => list.items.map((item) => item.torrents.map((one) => one.hash))
+        ),
+      /** The app's journal, its deletions, oldest first. */
+      deletionLines: () =>
+        Effect.map(
+          journal.recent({ query: {} }),
+          (page) => page.entries.filter((entry) => entry.kind.startsWith("library.delete")).reverse()
+        ),
+      toFix: () => Effect.map(fixes.list({ query: {} }), (list) => list.items.map((fix) => fix.id)),
+      deletion: (id: string) => library.deletion({ params: { id } }),
+      remove: (id: string, torrents: ReadonlyArray<string> = [], keepForNextSeasons = false) =>
+        library.delete({ params: { id }, payload: { torrents: [...torrents], keepForNextSeasons } }),
+      /** The writes, in order. */
+      writes: () =>
+        home.calls.filter((call) => call.method !== "GET").map((call) => `${call.service} ${call.method} ${call.path}`)
+    }
+  })
+
+const deleteMovie = "radarr DELETE /api/v3/movie/12?deleteFiles=true&addImportExclusion=false"
+const deleteSeries = "sonarr DELETE /api/v3/series/3?deleteFiles=true&addImportListExclusion=false"
+const deleteTorrents = "qbittorrent POST /api/v2/torrents/delete"
+const series = (status: string): Recording => ({
+  json: (fixture("sonarr/series.json") as ReadonlyArray<object>).map((show) => ({ ...show, status }))
+})
+
+describe("GET /api/library/:id/deletion", () => {
+  it.effect("a movie's torrents, its cross-seed with them, and the space each choice gives back", () =>
+    Effect.gen(function*() {
+      const { deletion, writes } = yield* phoneOn()
+      const { torrents, ...rest } = yield* deletion("movie:12")
+      expect(torrents.map((one) => one.torrent.hash)).toEqual([grabbed, crossSeed])
+      expect(rest).toMatchObject({
+        kind: "movie",
+        sizeBytes: 100,
+        torrentsCanGo: true,
+        spaceBack: { leaveSeeding: 0, withTorrents: 100 },
+        othersMaySeed: false,
+        nextSeasons: false,
+        seerr: true
+      })
+      expect(writes()).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("no space said, and others may seed, when a client doesn't answer", () =>
+    Effect.gen(function*() {
+      const { deletion } = yield* phoneOn({}, { services: ["radarr", "qbittorrent", "deluge"] })
+      const found = yield* deletion("movie:12")
+      expect([found.spaceBack, found.othersMaySeed]).toEqual([undefined, true])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("no other torrent to speak of without a download client", () =>
+    Effect.gen(function*() {
+      const { deletion } = yield* phoneOn({}, { services: ["radarr"] })
+      expect(yield* deletion("movie:12")).toMatchObject({
+        torrents: [],
+        torrentsCanGo: false,
+        othersMaySeed: false,
+        seerr: false
+      })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a series can stay for its next seasons unless it's over", () =>
+    Effect.gen(function*() {
+      const going = yield* phoneOn({ "sonarr GET /api/v3/series": series("continuing") })
+      expect((yield* going.deletion("series:3")).nextSeasons).toBe(true)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a series that ended has none", () =>
+    Effect.gen(function*() {
+      const over = yield* phoneOn({ "sonarr GET /api/v3/series": series("ended") })
+      expect((yield* over.deletion("series:3")).nextSeasons).toBe(false)
+      expect(yield* Effect.flip(over.remove("series:3", [], true))).toMatchObject({ _tag: "CantDelete" })
+      expect(over.writes()).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("refused while it downloads; another title's download doesn't count", () =>
+    Effect.gen(function*() {
+      const { deletion, remove, writes } = yield* phoneOn({
+        "radarr GET /api/v3/queue": {
+          json: { records: [{ id: 1, movieId: 12, trackedDownloadState: "downloading" }] }
+        },
+        "sonarr GET /api/v3/queue": { json: { records: [{ id: 2, seriesId: 99 }] } }
+      })
+      expect(yield* Effect.flip(deletion("movie:12"))).toMatchObject({ _tag: "CantDelete" })
+      expect(yield* Effect.flip(remove("movie:12"))).toMatchObject({ _tag: "CantDelete" })
+      expect(writes()).toEqual([])
+      yield* deletion("series:3")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("not found: a title the library hasn't, or a season", () =>
+    Effect.gen(function*() {
+      const { deletion, remove } = yield* phoneOn()
+      for (const id of ["movie:999", "series:3:s1", "nonsense"]) {
+        expect(yield* Effect.flip(deletion(id))).toMatchObject({ _tag: "NotFound" })
+        expect(yield* Effect.flip(remove(id))).toMatchObject({ _tag: "NotFound" })
+      }
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("POST /api/library/:id/delete", () => {
+  it.effect("leaving its torrents: out of Radarr, then Seerr; no torrent is touched", () =>
+    Effect.gen(function*() {
+      const { remove, writes } = yield* phoneOn()
+      expect(yield* remove("movie:12")).toEqual({ spaceBack: 0, notFollowed: [] })
+      expect(writes()).toEqual([deleteMovie, "seerr DELETE /api/v1/media/77"])
+      const marks = yield* (yield* DiskReadings).marks
+      expect(marks[0]).toMatchObject({ kind: "gone", service: "radarr", detail: "Deleted · 2 torrents left" })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("with its torrents: Radarr first, then only the title's, then Seerr", () =>
+    Effect.gen(function*() {
+      const { home, remove, writes } = yield* phoneOn()
+      const chosen = [grabbed.toUpperCase(), crossSeed, unrelated]
+      expect(yield* remove("movie:12", chosen)).toEqual({ spaceBack: 100, notFollowed: [] })
+      expect(writes()).toEqual([deleteMovie, deleteTorrents, "seerr DELETE /api/v1/media/77"])
+      const sent = JSON.stringify(home.calls.find((call) => call.path === "/api/v2/torrents/delete")!.body)
+      expect([sent.includes(grabbed), sent.includes(crossSeed), sent.includes(unrelated)]).toEqual([true, true, false])
+      const marks = yield* (yield* DiskReadings).marks
+      expect(marks[0]).toMatchObject({ detail: "Deleted", bytes: 100 })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("only the torrents the confirmation showed: one seen since stays, and no space is promised", () =>
+    Effect.gen(function*() {
+      const { home, remove } = yield* phoneOn()
+      expect(yield* remove("movie:12", [grabbed])).toEqual({ notFollowed: [] })
+      const sent = JSON.stringify(home.calls.find((call) => call.path === "/api/v2/torrents/delete")!.body)
+      expect(sent.includes(crossSeed)).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("refused by Radarr: nothing else goes", () =>
+    Effect.gen(function*() {
+      const { remove, writes } = yield* phoneOn({
+        "radarr DELETE /api/v3/movie/12": { status: 500, json: { message: "Database is locked" } }
+      })
+      expect(yield* Effect.flip(remove("movie:12", [grabbed, crossSeed]))).toMatchObject({
+        _tag: "LibraryFailed",
+        message: "Database is locked"
+      })
+      expect(writes()).toEqual([deleteMovie])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("says what didn't follow, and goes on", () =>
+    Effect.gen(function*() {
+      const { deletionLines, remove, writes } = yield* phoneOn({
+        "qbittorrent POST /api/v2/torrents/delete": { status: 403, body: "Forbidden" },
+        "seerr DELETE /api/v1/media/77": { status: 500, json: { message: "Failed to delete media" } }
+      })
+      expect(yield* remove("movie:12", [grabbed, crossSeed])).toEqual({
+        notFollowed: [
+          "qBittorrent still has 2 torrents: Forbidden",
+          "Seerr still has its requests: Failed to delete media"
+        ]
+      })
+      expect(writes()).toHaveLength(3)
+      // Which of them went isn't sure: the mark doesn't count any.
+      expect((yield* (yield* DiskReadings).marks)[0]).toMatchObject({ detail: "Deleted" })
+      expect((yield* deletionLines()).filter((entry) => entry.source === "seerr")).toMatchObject([{
+        kind: "library.delete.failed",
+        deviceName: "iPhone de Julie",
+        text: "Removed with its requests: Dune: Part Two: failed, Failed to delete media"
+      }])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("refused to an iPhone that doesn't sign its requests, from its confirmation on: nothing goes", () =>
+    Effect.gen(function*() {
+      const { deletion, remove, writes } = yield* phoneOn({}, { signs: false })
+      const refused = {
+        _tag: "CantDelete",
+        message: "This iPhone was paired before its requests were signed. Pair it again to delete from it."
+      }
+      expect(yield* Effect.flip(deletion("movie:12"))).toMatchObject(refused)
+      expect(yield* Effect.flip(remove("movie:12", [grabbed]))).toMatchObject(refused)
+      expect(writes()).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the app's Journal shows each step, and names the iPhone", () =>
+    Effect.gen(function*() {
+      const { deletionLines, remove } = yield* phoneOn()
+      yield* remove("movie:12", [grabbed, crossSeed])
+      const lines = yield* deletionLines()
+      expect(lines.map((entry) => [entry.kind, entry.source, entry.deviceName])).toEqual([
+        ["library.delete", "radarr", "iPhone de Julie"],
+        ["library.delete", "qbittorrent", "iPhone de Julie"],
+        ["library.delete", "seerr", "iPhone de Julie"]
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("left seeding, its torrents are in Free up space", () =>
+    Effect.gen(function*() {
+      const disk = { ...hardlinked }
+      const { freeUpSpace, remove } = yield* phoneOn({
+        "radarr DELETE /api/v3/movie/12": () => {
+          // The library's link goes: the torrents' two are left.
+          for (const path of ["/downloads/film.mkv", "/downloads/cross-seed/film.mkv"]) {
+            disk[path] = { id: "film", links: 2 }
+          }
+          return { json: {} }
+        }
+      }, { disk })
+      expect(yield* freeUpSpace()).toEqual([[unrelated]])
+      yield* remove("movie:12")
+      expect(yield* freeUpSpace()).toContainEqual([grabbed, crossSeed])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("its fix is gone from To fix as soon as it is deleted", () =>
+    Effect.gen(function*() {
+      const [movie] = fixture("radarr/movies.json") as ReadonlyArray<object>
+      let held = true
+      const { remove, toFix } = yield* phoneOn({
+        "radarr GET /api/v3/movie": () => ({ json: held ? [{ ...movie, monitored: false, hasFile: false }] : [] }),
+        "radarr GET /api/v3/wanted/missing": { json: { records: [] } },
+        "radarr GET /api/v3/history/since": { json: [] },
+        "radarr DELETE /api/v3/movie/12": () => {
+          held = false
+          return { json: {} }
+        }
+      }, { services: ["radarr"] })
+      expect(yield* toFix()).toHaveLength(1)
+      yield* remove("movie:12")
+      expect(yield* toFix()).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("nothing to drop in Seerr, or no Seerr: nothing to say", () =>
+    Effect.gen(function*() {
+      const unknown = yield* phoneOn({ "seerr GET /api/v1/movie/693134": { json: { mediaInfo: null } } })
+      expect((yield* unknown.remove("movie:12")).notFollowed).toEqual([])
+      expect(unknown.writes()).toEqual([deleteMovie])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a series whole, with its files", () =>
+    Effect.gen(function*() {
+      const { remove, writes } = yield* phoneOn()
+      expect(yield* remove("series:3")).toEqual({ notFollowed: [] })
+      expect(writes()).toEqual([deleteSeries, "seerr DELETE /api/v1/media/78"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("kept for its next seasons: nothing aired monitored before its files go, and Seerr keeps it", () =>
+    Effect.gen(function*() {
+      const { home, remove, writes } = yield* phoneOn({ "sonarr GET /api/v3/series": series("continuing") })
+      expect(yield* remove("series:3", [], true)).toEqual({ notFollowed: [] })
+      expect(writes()).toEqual([
+        "sonarr PUT /api/v3/series/editor",
+        "sonarr POST /api/v3/seasonpass",
+        "sonarr DELETE /api/v3/episodefile/bulk"
+      ])
+      expect(home.calls.filter((call) => call.method !== "GET").map((call) => call.body)).toEqual([
+        { seriesIds: [3], monitored: true, monitorNewItems: "all" },
+        { series: [{ id: 3, monitored: true }], monitoringOptions: { monitor: "future" } },
+        { episodeFileIds: [31, 32] }
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("its files stay when Sonarr refuses to stop monitoring them", () =>
+    Effect.gen(function*() {
+      const { remove, writes } = yield* phoneOn({
+        "sonarr GET /api/v3/series": series("continuing"),
+        "sonarr POST /api/v3/seasonpass": { status: 500, json: { message: "No" } }
+      })
+      yield* Effect.flip(remove("series:3", [], true))
+      expect(writes().some((call) => call.includes("episodefile"))).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+})

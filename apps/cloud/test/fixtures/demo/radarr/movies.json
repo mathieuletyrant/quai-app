@@ -9,7 +9,7 @@
     "alternateTitles": [],
     "secondaryYearSourceId": 0,
     "sortTitle": "big buck bunny",
-    "sizeOnDisk": 18734029312,
+    "sizeOnDisk": 0,
     "status": "released",
     "overview": "A gentle giant of a rabbit has had enough of three small bullies. His plan takes a bow, a swing and a lot of patience.",
     "inCinemas": "2024-02-27T00:00:00Z",
@@ -27,8 +27,8 @@
     "studio": "Blender Studio",
     "path": "/downloads/movies/Big Buck Bunny (2024)",
     "qualityProfileId": 4,
-    "hasFile": true,
-    "movieFileId": 31,
+    "hasFile": false,
+    "movieFileId": 0,
     "monitored": true,
     "minimumAvailability": "released",
     "isAvailable": true,
@@ -60,11 +60,9 @@
     },
     "popularity": 210.4,
     "statistics": {
-      "movieFileCount": 1,
-      "sizeOnDisk": 18734029312,
-      "releaseGroups": [
-        "DEMO"
-      ]
+      "movieFileCount": 0,
+      "sizeOnDisk": 0,
+      "releaseGroups": []
     },
     "id": 12
   },

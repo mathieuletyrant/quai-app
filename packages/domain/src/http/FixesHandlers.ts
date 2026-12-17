@@ -12,7 +12,12 @@ export const FixesHandlers = HttpApiBuilder.group(QuaiApi, "fixes", (handlers) =
   Effect.gen(function*() {
     const fixes = yield* Fixes
     return handlers
-      .handle("list", ({ query }) => fixes.list({ pull: query.read === "now", since: query.unavailable === "since" }))
+      .handle("list", ({ query }) =>
+        fixes.list({
+          pull: query.read === "now",
+          since: query.unavailable === "since",
+          libraryId: query.library === "id"
+        }))
       .handle("settings", () => fixes.settings)
       .handle("saveSettings", ({ payload }) => fixes.saveSettings(payload))
       .handle("remove", ({ params, payload }) => fixes.remove(params.id, payload.blocklist))

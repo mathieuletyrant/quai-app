@@ -23,7 +23,7 @@ export type DiskReading = typeof DiskReading.Type
 
 /**
  * A disk mark's kind: a title's files imported (*arrived*), or something Upcoming showed as going,
- * done, or a title Free up space removed (*gone*).
+ * done, a title Free up space removed, or one someone deleted (*gone*).
  */
 export const DiskMarkKind = Schema.Literals(["arrived", "gone"]).annotate({ identifier: "DiskMarkKind" })
 export type DiskMarkKind = typeof DiskMarkKind.Type

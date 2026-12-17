@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
+import { deviceKeyOf } from "@quai/domain/home/RequestSignature.ts"
 import { demoTrackers } from "@quai/domain/trackers/demo.ts"
 import { Effect } from "effect"
 import { HttpClientRequest } from "effect/http"
@@ -9,8 +10,11 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { makeFakeHome } from "./fakeHome.ts"
+import { iPhoneAuth } from "./iphoneAuth.ts"
 import { indexerFailing, previewDocuments, previewHomeOptions, recordedDay } from "./previewHome.ts"
 import { TestApp } from "./testApp.ts"
+
+const key = deviceKeyOf(Uint8Array.from({ length: 32 }, (_, index) => index + 1))
 
 const demoFixtures = fileURLToPath(new URL("./fixtures/demo", import.meta.url))
 
@@ -160,20 +164,15 @@ describe("the demo home", () => {
         payload: { serverUrls: [] }
       })
       const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
-        payload: { name: "App Review", apnsEnvironment: "production", code: qr.code }
+        payload: { name: "App Review", apnsEnvironment: "production", code: qr.code, deviceKey: key.publicKey }
       })
       const { library } = yield* HttpApiTest.groups(QuaiApi, ["library"]).pipe(
-        Effect.provide(
-          HttpApiMiddleware.layerClient(
-            DeviceAuth,
-            ({ request, next }) => next(HttpClientRequest.bearerToken(request, token))
-          )
-        )
+        Effect.provide(iPhoneAuth(token, { privateKey: key.privateKey }))
       )
       const items = (yield* library.library()).items
       const pages = yield* Effect.forEach(items, (item) => library.title({ params: { id: item.id } }))
       const byId = new Map(pages.map((page) => [page.id, page]))
-      expect(byId.get("movie:12")?.file).toMatchObject({ quality: "Bluray-2160p", audioLanguages: ["fr", "en"] })
+      expect(byId.get("movie:57")?.file).toMatchObject({ quality: "Bluray-1080p", audioLanguages: ["fr", "en"] })
       // Harbor Lights misses its season 2's last two episodes; Northbound is whole.
       expect(
         byId.get("series:3")?.seasons?.map((
@@ -188,10 +187,10 @@ describe("the demo home", () => {
           torrents: torrents.map(({ torrent, seasons }) => [torrent.name, torrent.tracker, seasons]),
           unavailable
         }))
-      expect(yield* torrentsOf("movie:12")).toEqual({
+      expect(yield* torrentsOf("movie:57")).toEqual({
         torrents: [
-          ["Big.Buck.Bunny.2008.MULTi.2160p.BluRay.x265-DEMO.mkv", "aurora.demo.quai.stream", []],
-          ["Big Buck Bunny 2008 2160p", "lantern.demo.quai.stream", []]
+          ["Sintel.2010.MULTi.1080p.BluRay.x264-DEMO.mkv", "aurora.demo.quai.stream", []],
+          ["Sintel 2010 1080p", "lantern.demo.quai.stream", []]
         ],
         unavailable: []
       })
@@ -200,6 +199,31 @@ describe("the demo home", () => {
         ["Harbor.Lights.S02.MULTi.1080p.WEB.H264-DEMO", [2]],
         ["Harbor.Lights.S01-S02.MULTi.1080p.WEB.H264-PACK", [1, 2]]
       ])
+      // Delete, with its torrents or kept for its next seasons: said done, and the demo keeps it.
+      const deletion = yield* library.deletion({ params: { id: "series:3" } })
+      expect([deletion.torrents.length, deletion.torrentsCanGo, deletion.nextSeasons]).toEqual([3, true, true])
+      const hashes = deletion.torrents.map(({ torrent }) => torrent.hash)
+      const kept = yield* library.delete({
+        params: { id: "series:3" },
+        payload: { torrents: hashes, keepForNextSeasons: true }
+      })
+      expect(kept.notFollowed).toEqual([])
+      // A movie that seeds isn't the one downloading, so its Delete asks about its torrents.
+      const movie = yield* library.deletion({ params: { id: "movie:57" } })
+      expect([movie.torrents.length, movie.torrentsCanGo, movie.spaceBack]).toEqual([
+        2,
+        true,
+        { leaveSeeding: 0, withTorrents: 7945689497 }
+      ])
+      for (const { id } of items) {
+        const { torrents } = yield* library.deletion({ params: { id } })
+        const done = yield* library.delete({
+          params: { id },
+          payload: { torrents: torrents.map(({ torrent }) => torrent.hash), keepForNextSeasons: false }
+        })
+        expect([id, done.notFollowed]).toEqual([id, []])
+      }
+      expect((yield* library.library()).items).toHaveLength(items.length)
       yield* library.search({ params: { id: "series:3:s2" } })
       yield* library.search({ params: { id: "movie:48" } })
     }).pipe(Effect.provide(TestApp)))
@@ -298,7 +322,7 @@ describe("the demo home", () => {
       // Big Buck Bunny was watched: its ideas weigh more, and name it apart.
       expect(forYou.items[0]!.watched).toEqual(["Big Buck Bunny"])
       expect(forYou.items.map((idea) => [idea.title.title, idea.because.length])).toEqual([
-        ["The Quiet Station", 4],
+        ["The Quiet Station", 5],
         ["Saltwater Hours", 2],
         ["Paper Comets", 2],
         ["Glass Orchard", 2]

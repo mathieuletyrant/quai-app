@@ -172,7 +172,7 @@ describe("Cloud journal", () => {
         text: "Approved Julie's request for Dune"
       } as const
       yield* journal.outcome(note, Effect.void).pipe(
-        Effect.provideService(CurrentDevice, { id: "d1" as DeviceId, name: "Julie's iPhone" })
+        Effect.provideService(CurrentDevice, { id: "d1" as DeviceId, name: "Julie's iPhone", signs: true })
       )
       yield* Effect.flip(journal.outcome(note, Effect.fail(new InvalidAction({ message: "Seerr: HTTP 500" }))))
       const lines = (yield* journal.since(undefined)).entries

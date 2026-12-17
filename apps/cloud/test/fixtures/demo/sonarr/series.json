@@ -243,7 +243,8 @@
       "percentOfEpisodes": 100
     },
     "languageProfileId": 1,
-    "id": 11
+    "id": 11,
+    "tmdbId": 100011
   },
   {
     "title": "Late Show",
@@ -314,6 +315,7 @@
       "percentOfEpisodes": 100
     },
     "languageProfileId": 1,
-    "id": 13
+    "id": 13,
+    "tmdbId": 100013
   }
 ]

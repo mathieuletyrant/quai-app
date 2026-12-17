@@ -17,6 +17,7 @@ import {
 } from "../integrations/arr.ts"
 import { readJson } from "../integrations/Integration.ts"
 import {
+  deleteSeries,
   episodeCode,
   episodeLabel,
   episodesPath,
@@ -432,10 +433,6 @@ export const series: MediaFixes<SeriesTarget> = {
     return ids.length > 0 && ids.every((episodeId) => episodeId !== undefined && target.episodeIds.includes(episodeId))
   },
   monitor: monitorSeasons,
-  // Its files, if any, stay on disk; Sonarr may add it again later (no import list exclusion).
-  delete: (target) => [{
-    service: "sonarr",
-    method: "DELETE",
-    path: `/api/v3/series/${target.seriesId}?deleteFiles=false&addImportListExclusion=false`
-  }]
+  // Its files, if any, stay on disk.
+  delete: (target) => [deleteSeries(target.seriesId, { files: false })]
 }

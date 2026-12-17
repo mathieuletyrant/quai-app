@@ -206,7 +206,7 @@ before Quai Cloud served several homes are the secret alone: the linked home tha
 **Device key** (`deviceKey`, `DeviceKey.swift`). The Ed25519 key pair an iPhone makes at pairing:
 the private key never leaves the iPhone (its Keychain, this device only), its home keeps the
 public one on the iPhone's document. An iPhone paired by an app from before has none, and is known
-by its device token alone until it is paired again.
+by its device token alone until it is paired again: Delete is refused to it.
 
 **Signed request** (`RequestSignature`, `InvalidSignature`). A request of an iPhone that has a
 device key: it carries the iPhone's clock, a nonce and the key's signature of the request (method,
@@ -380,7 +380,7 @@ card: where it stands; a movie's file (its quality, its video, the audio and sub
 off it); a series' next episode and its seasons, each with what it has on disk, its episodes (each on
 disk, missing, not monitored or to air) and the languages every one of its episodes has; and the
 *title's torrents*. Subtitles
-beside a file (Bazarr's) aren't counted. Under it, the title's *Title info*.
+beside a file (Bazarr's) aren't counted. *Delete* is offered there. Under it, the title's *Title info*.
 _Avoid_: detail (in words people read)
 
 **Title info** (`TitleInfo`, `GET /api/titles/:kind/:tmdbId`). What Seerr (TMDB) says of a title, in
@@ -434,7 +434,8 @@ mount they see, the same disk several times: two mounts of the same size and fre
 disk. The disk low alert and the disk readings are per media disk.
 
 **Disk mark**. Something that happened, placed on the disk readings so a rise or a drop can be read:
-a *gone* (what Upcoming showed as going, done, or a title *Free up space* removed), or an *arrived*
+a *gone* (what Upcoming showed as going, done, a title *Free up space* removed, or one someone
+*deleted*), or an *arrived*
 (a title's files imported, one mark per title and day). Only what a service said it did; a change no mark explains stays unexplained.
 
 **Copy**. One path the disk has for a file of a title: the library's (Radarr's or Sonarr's import)
@@ -447,7 +448,8 @@ _Avoid_: holder, link (that's the home link), hardlink (outside explaining a cop
 
 **Title's torrents**. The finished torrents seeding the files a title has in the library now: the
 ones those files were imported from, as Radarr or Sonarr remembers it, and their cross-seeds. Shown
-with the movie's file or under the season, each with its ratio and *seed time*. One Quai can't surely
+with the movie's file or under the season, each with its ratio and *seed time*; 0 when Quai found
+none and every download client answered. One Quai can't surely
 tie to the title isn't shown. One whose file was replaced since isn't among them.
 _Avoid_: linked torrents, associated torrents
 
@@ -485,7 +487,8 @@ nor name a season TMDB doesn't list yet.
 _Avoid_: import, track, watchlist
 
 **Next seasons** (`nextSeasons`). The *Add* that follows a series from now on: what aired stays as
-it is (seen elsewhere, say), and each new season downloads as it airs.
+it is (seen elsewhere, say), and each new season downloads as it airs. Also what *Delete* can leave a
+series that isn't over for: its files go, the series stays in Sonarr.
 _Avoid_: future seasons, new seasons
 
 **Request** (`MediaRequest`). A Seerr request for a title. The Requests flow and screen follow the
@@ -625,8 +628,13 @@ time from the Trackers screen.
 searching for them. From the To fix list, or from a not monitored title's *Title page* (one added
 for *later*): there, every season with aired episodes missing.
 
-**Delete** (`delete`). Deleting a not monitored title from Radarr or Sonarr. Its files, if any,
-stay on disk.
+**Delete** (`delete`). Taking a movie, or a whole series, out of the library with its files, from its
+*Title page*, a long press in the *Library* or a not monitored title's fix: from Radarr or Sonarr
+first, then from Seerr with everyone's requests. Always confirmed, the confirmation showing the
+*title's torrents* and asking whether to leave them seeding or delete them too. It can be added
+again. A series that isn't over can stay in Sonarr for its *next seasons*. Not offered while the
+title downloads.
+_Avoid_: remove (that's a download, or Free up space's torrents), per-season delete
 
 **Ignore and wait** (`ignoreAndWait`). Hiding a fix until a release is grabbed for it, or for some days.
 _Avoid_: snooze

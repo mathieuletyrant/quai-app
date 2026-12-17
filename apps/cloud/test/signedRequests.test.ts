@@ -1,48 +1,19 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi, RequestSignature } from "@quai/api"
-import { deviceKeyOf, problemMessages, signatureHeadersOf } from "@quai/domain/home/RequestSignature.ts"
+import { QuaiApi, RequestSignature } from "@quai/api"
+import { deviceKeyOf, problemMessages } from "@quai/domain/home/RequestSignature.ts"
 import { Effect } from "effect"
-import { HttpClientRequest, UrlParams } from "effect/http"
-import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
+import { HttpClientRequest } from "effect/http"
+import { HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
-import type { KeyObject } from "node:crypto"
+import { iPhoneAuth, type Signing } from "./iphoneAuth.ts"
 import { connectedHome, TestApp } from "./testApp.ts"
 
 const now = Date.parse("2026-11-27T12:00:00Z")
 const key = deviceKeyOf(Uint8Array.from({ length: 32 }, (_, index) => index + 1))
 const iphone = { name: "iPhone", apnsEnvironment: "development" as const }
 
-/** The body a request carries, as text: what its signature covers. */
-const bodyOf = (request: HttpClientRequest.HttpClientRequest) =>
-  request.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : ""
-
-let nonces = 0
-/** How an iPhone signs: its clock, a nonce of its own, its key. `change` is what happens on the way. */
-interface Signing {
-  readonly privateKey: KeyObject
-  readonly clock?: number
-  readonly nonce?: string
-  readonly change?: (signed: HttpClientRequest.HttpClientRequest) => HttpClientRequest.HttpClientRequest
-}
-
-/** The iPhone's side: its token, and, with a key, the three headers that sign the request. */
 const iPhoneApi = (token: string, signing?: Signing) =>
-  HttpApiTest.groups(QuaiApi, ["devices", "fixes"]).pipe(
-    Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) => {
-      const authorized = HttpClientRequest.bearerToken(request, token)
-      if (signing === undefined) return next(authorized)
-      const query = UrlParams.toString(request.urlParams)
-      const headers = signatureHeadersOf(signing.privateKey, {
-        method: request.method,
-        path: query === "" ? request.url : `${request.url}?${query}`,
-        body: bodyOf(request),
-        time: signing.clock ?? now,
-        nonce: signing.nonce ?? `n${++nonces}`
-      })
-      const signed = HttpClientRequest.setHeaders(authorized, headers)
-      return next(signing.change?.(signed) ?? signed)
-    }))
-  )
+  HttpApiTest.groups(QuaiApi, ["devices", "fixes"]).pipe(Effect.provide(iPhoneAuth(token, signing)))
 
 /** A home with an iPhone paired with its device key, and one paired without. */
 const paired = Effect.gen(function*() {

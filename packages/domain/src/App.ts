@@ -17,6 +17,7 @@ import { HomeTime } from "./home/HomeTime.ts"
 import { IntegrationsLive } from "./integrations/All.ts"
 import { Hub } from "./integrations/Hub.ts"
 import { Journal } from "./journal/Journal.ts"
+import { DeleteTitle } from "./library/DeleteTitle.ts"
 import { Library } from "./library/Library.ts"
 import { Channels } from "./push/Channels.ts"
 import { Notifier } from "./push/Notifier.ts"
@@ -54,6 +55,7 @@ export const HomeServices = Layer.mergeAll(
         Hub.layer,
         TestRunner.layer,
         Library.layer,
+        DeleteTitle.layer,
         Storage.layer,
         FreeUpSpace.layer,
         Upcoming.layer,

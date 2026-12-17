@@ -22,7 +22,14 @@ extension Components.Schemas.LibraryItem {
     /// image the grid already loaded instead of loading another.
     var posterThumbnail: URL? { PosterSize.grid.url(posterUrl) }
 
-    var serviceName: String { kind == .movie ? "Radarr" : "Sonarr" }
+    var serviceName: String { kind.serviceName }
+}
+
+extension Components.Schemas.TitleKind {
+    /// Where a title of this kind is.
+    var serviceName: String { self == .movie ? "Radarr" : "Sonarr" }
+    /// Delete's name for it, on its button as on its confirmation.
+    var deleteLabel: String { self == .movie ? "Delete movie" : "Delete series" }
 }
 
 /// What the segmented control shows.
@@ -75,6 +82,8 @@ struct LibraryView: View {
     @AppStorage(PosterFacts.storageKey) private var posterFacts = PosterFacts()
     @State private var search = ""
     @State private var selected: LibraryItem?
+    /// The title a long press asked to delete.
+    @State private var toDelete: TitleToDelete?
     /// The title the A to Z index asked to scroll to.
     @State private var jump: LibraryItem.ID?
     /// The titles shown, worked out once for each change rather than at each drawing.
@@ -134,6 +143,11 @@ struct LibraryView: View {
             TitleSheet { TitleDetailView(item: item) }
                 .titleSheetSize()
         }
+        .deleteTitleSheet($toDelete)
+    }
+
+    private func menu(for item: LibraryItem) -> some View {
+        LibraryItemMenu(item: item) { toDelete = TitleToDelete(id: item.id, title: item.title) }
     }
 
     /// "137 titles · 759 GB free"; "Loading…" while it loads, "Not loaded" after a failure.
@@ -228,6 +242,7 @@ struct LibraryView: View {
                 ForEach(shown) { item in
                     Button { selected = item } label: { LibraryCard(item: item) }
                         .buttonStyle(.plain)
+                        .contextMenu { menu(for: item) }
                         .id(item.id)
                         .accessibilityIdentifier("title-\(item.id)")
                 }
@@ -239,6 +254,7 @@ struct LibraryView: View {
                 ForEach(shown) { item in
                     Button { selected = item } label: { PosterCell(item: item, facts: posterFacts) }
                         .buttonStyle(.plain)
+                        .contextMenu { menu(for: item) }
                         .id(item.id)
                         .accessibilityIdentifier("title-\(item.id)")
                 }

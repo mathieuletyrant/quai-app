@@ -47,15 +47,13 @@ const seenTorrents = (input: CopiesInput) =>
 
 type Seen = ReturnType<typeof seenTorrents>[number]
 
-/** Each file's copies: the paths torrents have for it, and the links that are none of those. */
-const copiedFiles = (seen: ReadonlyArray<Seen>) => {
+/** Each file's copies, told by the torrents' files: the paths they have for it, and the links that are none of those. */
+export const copiedFiles = (seeded: ReadonlyArray<DiskFile>) => {
   const paths = new Map<string, Set<string>>()
-  for (const { files } of seen) {
-    for (const file of files) {
-      const known = paths.get(file.id)
-      if (known === undefined) paths.set(file.id, new Set([file.realPath]))
-      else known.add(file.realPath)
-    }
+  for (const file of seeded) {
+    const known = paths.get(file.id)
+    if (known === undefined) paths.set(file.id, new Set([file.realPath]))
+    else known.add(file.realPath)
   }
   return (file: DiskFile): CopiedFile => {
     const seeded = paths.get(file.id)?.size ?? 0
@@ -86,7 +84,7 @@ const crossSeeded = (seen: ReadonlyArray<Seen>): ReadonlyArray<ReadonlyArray<See
 /** The copies of every file the torrents seed, one entry per set of torrents sharing files. */
 export const copies = (input: CopiesInput): ReadonlyArray<Copies> => {
   const seen = seenTorrents(input)
-  const copied = copiedFiles(seen)
+  const copied = copiedFiles(seen.flatMap((member) => member.files))
   return crossSeeded(seen).map((group) => {
     const files = new Map<string, CopiedFile>()
     for (const member of group) for (const file of member.files) files.set(file.id, copied(file))
