@@ -8,11 +8,13 @@ import { type Arrival, DiskReadings } from "../storage/DiskReadings.ts"
 import {
   ArrFiles,
   ArrImage,
+  ArrImports,
   epochSeconds,
   grabMetadata,
   GrabRelease,
   grabsSincePath,
   importBlockedDetail,
+  importedEvent,
   knownYear,
   posterOf,
   qualityName,
@@ -182,6 +184,13 @@ export const movieFilesRead = (movieId: number): Read<typeof ArrFiles.Type> & { 
   service: "radarr",
   path: `/api/v3/moviefile?movieId=${movieId}`,
   schema: ArrFiles
+})
+
+/** What a movie's files were imported from. */
+export const movieImportsRead = (movieId: number): Read<ArrImports> & { readonly service: "radarr" } => ({
+  service: "radarr",
+  path: `/api/v3/history/movie?movieId=${movieId}&eventType=${importedEvent}`,
+  schema: ArrImports
 })
 
 /**

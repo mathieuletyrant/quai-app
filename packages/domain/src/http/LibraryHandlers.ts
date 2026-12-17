@@ -11,6 +11,7 @@ export const LibraryHandlers = HttpApiBuilder.group(QuaiApi, "library", (handler
     return handlers
       .handle("library", () => Effect.flatMap(CurrentDevice, (device) => library.list(device.id)))
       .handle("title", ({ params }) => library.title(params.id))
+      .handle("torrents", ({ params }) => library.torrents(params.id))
       .handle("search", ({ params }) => library.search(params.id))
       .handle("add", ({ payload }) =>
         Effect.flatMap(CurrentDevice, (device) => library.add(device, payload)).pipe(

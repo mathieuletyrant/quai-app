@@ -1,0 +1,240 @@
+[
+  {
+    "seriesId": 3,
+    "episodeId": 3101,
+    "sourceTitle": "Harbor.Lights.S01.MULTi.1080p.WEB.H264-DEMO",
+    "date": "2026-11-01T10:00:00Z",
+    "downloadId": "1A012C3D4E5F60718293A4B5C6D7E8F901234567",
+    "eventType": "downloadFolderImported",
+    "data": {
+      "fileId": "3101",
+      "droppedPath": "/downloads/complete/sonarr/Harbor.Lights.S01.MULTi.1080p.WEB.H264-DEMO/Harbor.Lights.S01E01.mkv",
+      "downloadClient": "qBittorrent"
+    },
+    "id": 1101
+  },
+  {
+    "seriesId": 3,
+    "episodeId": 3102,
+    "sourceTitle": "Harbor.Lights.S01.MULTi.1080p.WEB.H264-DEMO",
+    "date": "2026-11-01T10:00:00Z",
+    "downloadId": "1A012C3D4E5F60718293A4B5C6D7E8F901234567",
+    "eventType": "downloadFolderImported",
+    "data": {
+      "fileId": "3102",
+      "droppedPath": "/downloads/complete/sonarr/Harbor.Lights.S01.MULTi.1080p.WEB.H264-DEMO/Harbor.Lights.S01E02.mkv",
+      "downloadClient": "qBittorrent"
+    },
+    "id": 1102
+  },
+  {
+    "seriesId": 3,
+    "episodeId": 3103,
+    "sourceTitle": "Harbor.Lights.S01.MULTi.1080p.WEB.H264-DEMO",
+    "date": "2026-11-01T10:00:00Z",
+    "downloadId": "1A012C3D4E5F60718293A4B5C6D7E8F901234567",
+    "eventType": "downloadFolderImported",
+    "data": {
+      "fileId": "3103",
+      "droppedPath": "/downloads/complete/sonarr/Harbor.Lights.S01.MULTi.1080p.WEB.H264-DEMO/Harbor.Lights.S01E03.mkv",
+      "downloadClient": "qBittorrent"
+    },
+    "id": 1103
+  },
+  {
+    "seriesId": 3,
+    "episodeId": 3104,
+    "sourceTitle": "Harbor.Lights.S01.MULTi.1080p.WEB.H264-DEMO",
+    "date": "2026-11-01T10:00:00Z",
+    "downloadId": "1A012C3D4E5F60718293A4B5C6D7E8F901234567",
+    "eventType": "downloadFolderImported",
+    "data": {
+      "fileId": "3104",
+      "droppedPath": "/downloads/complete/sonarr/Harbor.Lights.S01.MULTi.1080p.WEB.H264-DEMO/Harbor.Lights.S01E04.mkv",
+      "downloadClient": "qBittorrent"
+    },
+    "id": 1104
+  },
+  {
+    "seriesId": 3,
+    "episodeId": 3105,
+    "sourceTitle": "Harbor.Lights.S01.MULTi.1080p.WEB.H264-DEMO",
+    "date": "2026-11-01T10:00:00Z",
+    "downloadId": "1A012C3D4E5F60718293A4B5C6D7E8F901234567",
+    "eventType": "downloadFolderImported",
+    "data": {
+      "fileId": "3105",
+      "droppedPath": "/downloads/complete/sonarr/Harbor.Lights.S01.MULTi.1080p.WEB.H264-DEMO/Harbor.Lights.S01E05.mkv",
+      "downloadClient": "qBittorrent"
+    },
+    "id": 1105
+  },
+  {
+    "seriesId": 3,
+    "episodeId": 3106,
+    "sourceTitle": "Harbor.Lights.S01.MULTi.1080p.WEB.H264-DEMO",
+    "date": "2026-11-01T10:00:00Z",
+    "downloadId": "1A012C3D4E5F60718293A4B5C6D7E8F901234567",
+    "eventType": "downloadFolderImported",
+    "data": {
+      "fileId": "3106",
+      "droppedPath": "/downloads/complete/sonarr/Harbor.Lights.S01.MULTi.1080p.WEB.H264-DEMO/Harbor.Lights.S01E06.mkv",
+      "downloadClient": "qBittorrent"
+    },
+    "id": 1106
+  },
+  {
+    "seriesId": 3,
+    "episodeId": 3107,
+    "sourceTitle": "Harbor.Lights.S01.MULTi.1080p.WEB.H264-DEMO",
+    "date": "2026-11-01T10:00:00Z",
+    "downloadId": "1A012C3D4E5F60718293A4B5C6D7E8F901234567",
+    "eventType": "downloadFolderImported",
+    "data": {
+      "fileId": "3107",
+      "droppedPath": "/downloads/complete/sonarr/Harbor.Lights.S01.MULTi.1080p.WEB.H264-DEMO/Harbor.Lights.S01E07.mkv",
+      "downloadClient": "qBittorrent"
+    },
+    "id": 1107
+  },
+  {
+    "seriesId": 3,
+    "episodeId": 3108,
+    "sourceTitle": "Harbor.Lights.S01.MULTi.1080p.WEB.H264-DEMO",
+    "date": "2026-11-01T10:00:00Z",
+    "downloadId": "1A012C3D4E5F60718293A4B5C6D7E8F901234567",
+    "eventType": "downloadFolderImported",
+    "data": {
+      "fileId": "3108",
+      "droppedPath": "/downloads/complete/sonarr/Harbor.Lights.S01.MULTi.1080p.WEB.H264-DEMO/Harbor.Lights.S01E08.mkv",
+      "downloadClient": "qBittorrent"
+    },
+    "id": 1108
+  },
+  {
+    "seriesId": 3,
+    "episodeId": 3109,
+    "sourceTitle": "Harbor.Lights.S01.MULTi.1080p.WEB.H264-DEMO",
+    "date": "2026-11-01T10:00:00Z",
+    "downloadId": "1A012C3D4E5F60718293A4B5C6D7E8F901234567",
+    "eventType": "downloadFolderImported",
+    "data": {
+      "fileId": "3109",
+      "droppedPath": "/downloads/complete/sonarr/Harbor.Lights.S01.MULTi.1080p.WEB.H264-DEMO/Harbor.Lights.S01E09.mkv",
+      "downloadClient": "qBittorrent"
+    },
+    "id": 1109
+  },
+  {
+    "seriesId": 3,
+    "episodeId": 3201,
+    "sourceTitle": "Harbor.Lights.S02.MULTi.1080p.WEB.H264-DEMO",
+    "date": "2026-11-01T10:00:00Z",
+    "downloadId": "1A022C3D4E5F60718293A4B5C6D7E8F901234567",
+    "eventType": "downloadFolderImported",
+    "data": {
+      "fileId": "3201",
+      "droppedPath": "/downloads/complete/sonarr/Harbor.Lights.S02.MULTi.1080p.WEB.H264-DEMO/Harbor.Lights.S02E01.mkv",
+      "downloadClient": "qBittorrent"
+    },
+    "id": 1201
+  },
+  {
+    "seriesId": 3,
+    "episodeId": 3202,
+    "sourceTitle": "Harbor.Lights.S02.MULTi.1080p.WEB.H264-DEMO",
+    "date": "2026-11-01T10:00:00Z",
+    "downloadId": "1A022C3D4E5F60718293A4B5C6D7E8F901234567",
+    "eventType": "downloadFolderImported",
+    "data": {
+      "fileId": "3202",
+      "droppedPath": "/downloads/complete/sonarr/Harbor.Lights.S02.MULTi.1080p.WEB.H264-DEMO/Harbor.Lights.S02E02.mkv",
+      "downloadClient": "qBittorrent"
+    },
+    "id": 1202
+  },
+  {
+    "seriesId": 3,
+    "episodeId": 3203,
+    "sourceTitle": "Harbor.Lights.S02.MULTi.1080p.WEB.H264-DEMO",
+    "date": "2026-11-01T10:00:00Z",
+    "downloadId": "1A022C3D4E5F60718293A4B5C6D7E8F901234567",
+    "eventType": "downloadFolderImported",
+    "data": {
+      "fileId": "3203",
+      "droppedPath": "/downloads/complete/sonarr/Harbor.Lights.S02.MULTi.1080p.WEB.H264-DEMO/Harbor.Lights.S02E03.mkv",
+      "downloadClient": "qBittorrent"
+    },
+    "id": 1203
+  },
+  {
+    "seriesId": 3,
+    "episodeId": 3204,
+    "sourceTitle": "Harbor.Lights.S02.MULTi.1080p.WEB.H264-DEMO",
+    "date": "2026-11-01T10:00:00Z",
+    "downloadId": "1A022C3D4E5F60718293A4B5C6D7E8F901234567",
+    "eventType": "downloadFolderImported",
+    "data": {
+      "fileId": "3204",
+      "droppedPath": "/downloads/complete/sonarr/Harbor.Lights.S02.MULTi.1080p.WEB.H264-DEMO/Harbor.Lights.S02E04.mkv",
+      "downloadClient": "qBittorrent"
+    },
+    "id": 1204
+  },
+  {
+    "seriesId": 3,
+    "episodeId": 3205,
+    "sourceTitle": "Harbor.Lights.S02.MULTi.1080p.WEB.H264-DEMO",
+    "date": "2026-11-01T10:00:00Z",
+    "downloadId": "1A022C3D4E5F60718293A4B5C6D7E8F901234567",
+    "eventType": "downloadFolderImported",
+    "data": {
+      "fileId": "3205",
+      "droppedPath": "/downloads/complete/sonarr/Harbor.Lights.S02.MULTi.1080p.WEB.H264-DEMO/Harbor.Lights.S02E05.mkv",
+      "downloadClient": "qBittorrent"
+    },
+    "id": 1205
+  },
+  {
+    "seriesId": 3,
+    "episodeId": 3206,
+    "sourceTitle": "Harbor.Lights.S02.MULTi.1080p.WEB.H264-DEMO",
+    "date": "2026-11-01T10:00:00Z",
+    "downloadId": "1A022C3D4E5F60718293A4B5C6D7E8F901234567",
+    "eventType": "downloadFolderImported",
+    "data": {
+      "fileId": "3206",
+      "droppedPath": "/downloads/complete/sonarr/Harbor.Lights.S02.MULTi.1080p.WEB.H264-DEMO/Harbor.Lights.S02E06.mkv",
+      "downloadClient": "qBittorrent"
+    },
+    "id": 1206
+  },
+  {
+    "seriesId": 3,
+    "episodeId": 3207,
+    "sourceTitle": "Harbor.Lights.S02.MULTi.1080p.WEB.H264-DEMO",
+    "date": "2026-11-01T10:00:00Z",
+    "downloadId": "1A022C3D4E5F60718293A4B5C6D7E8F901234567",
+    "eventType": "downloadFolderImported",
+    "data": {
+      "fileId": "3207",
+      "droppedPath": "/downloads/complete/sonarr/Harbor.Lights.S02.MULTi.1080p.WEB.H264-DEMO/Harbor.Lights.S02E07.mkv",
+      "downloadClient": "qBittorrent"
+    },
+    "id": 1207
+  },
+  {
+    "seriesId": 3,
+    "episodeId": 3208,
+    "sourceTitle": "Harbor.Lights.S02.MULTi.1080p.WEB.H264-DEMO",
+    "date": "2026-11-01T10:00:00Z",
+    "downloadId": "1A022C3D4E5F60718293A4B5C6D7E8F901234567",
+    "eventType": "downloadFolderImported",
+    "data": {
+      "fileId": "3208",
+      "droppedPath": "/downloads/complete/sonarr/Harbor.Lights.S02.MULTi.1080p.WEB.H264-DEMO/Harbor.Lights.S02E08.mkv",
+      "downloadClient": "qBittorrent"
+    },
+    "id": 1208
+  }
+]
