@@ -81,8 +81,24 @@ extension SeasonDetail {
 
     /// "8 of 10 · 19 GB"; "None on disk" with nothing yet.
     var summary: String {
-        guard have > 0 else { return total == 0 ? "No episodes" : "None of \(total) on disk" }
+        EpisodesOnDisk.line(have: have, total: total, sizeBytes: sizeBytes) ?? "No episodes"
+    }
+}
+
+/// How much of a season, or of a whole series, is on disk.
+enum EpisodesOnDisk {
+    /// "8 of 10 · 19 GB", "None of 10 on disk"; nil with no episode to count.
+    static func line(have: Int, total: Int, sizeBytes: Double) -> String? {
+        guard have > 0 else { return total == 0 ? nil : "None of \(total) on disk" }
         return "\(have) of \(total) · \(Format.bytes(sizeBytes))"
+    }
+}
+
+extension LibraryItem {
+    /// A series' episodes, out of Sonarr's count (monitored aired episodes, plus every one with a
+    /// file), and what they weigh; nil for a movie, whose file says its size.
+    var episodesLine: String? {
+        episodes.flatMap { EpisodesOnDisk.line(have: $0.have, total: $0.total, sizeBytes: sizeBytes) }
     }
 }
 

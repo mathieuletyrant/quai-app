@@ -160,6 +160,18 @@ struct LibraryQueryTests {
         ])
     }
 
+    @Test func aSeriesSaysItsEpisodesAndTheirSizeOnOneLine() throws {
+        let titles = try items(#"""
+        [
+          {"id":"series:1","kind":"series","title":"A","status":"wanted","sizeBytes":9663676416,"episodes":{"have":8,"total":10}},
+          {"id":"series:2","kind":"series","title":"B","status":"wanted","sizeBytes":0,"episodes":{"have":0,"total":10}},
+          {"id":"series:3","kind":"series","title":"C","status":"notAvailable","sizeBytes":0,"episodes":{"have":0,"total":0}},
+          {"id":"movie:4","kind":"movie","title":"D","status":"available","sizeBytes":18734029312}
+        ]
+        """#)
+        #expect(titles.map(\.episodesLine) == ["8 of 10 · \(Format.bytes(9_663_676_416))", "None of 10 on disk", nil, nil])
+    }
+
     @Test func thePosterFactsChosenAreKeptByName() {
         #expect(PosterFacts(rawValue: "").chosen.isEmpty)
         var facts = PosterFacts()
