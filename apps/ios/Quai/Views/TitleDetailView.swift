@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A title of the library, opened from its poster: where it stands, its size, its story; a movie's
+/// A title of the library, opened from its poster: where it stands, its story; a movie's
 /// file, a series' seasons with what each misses; Search now for what Radarr or Sonarr wants,
 /// Monitor for a title it doesn't monitor, and for a series, its other seasons to add (or request
 /// through Seerr) or its next seasons to follow. Then its title info from Seerr: Cast &
@@ -56,13 +56,6 @@ struct TitleDetailView: View {
         }
     }
 
-    /// "8 of 10 on disk", out of Sonarr's count (monitored aired episodes, plus every one with a
-    /// file); nil when that count is 0.
-    private var episodesLine: String? {
-        guard let episodes = item.episodes, episodes.total > 0 else { return nil }
-        return "\(episodes.have) of \(episodes.total) on disk"
-    }
-
     var body: some View {
         TitlePage(
             poster: item.posterUrl,
@@ -99,10 +92,9 @@ struct TitleDetailView: View {
             }
         } details: {
             GroupedSection {
-                if let episodesLine {
+                if let episodesLine = item.episodesLine {
                     ListRow(title: "Episodes", value: episodesLine)
                 }
-                ListRow(title: "On disk", value: item.sizeBytes > 0 ? Format.bytes(item.sizeBytes) : (item.status == .notMonitored ? "Nothing" : "Nothing yet"))
                 if let releaseDay = item.releaseDay.flatMap({ Format.day($0) }) {
                     ListRow(title: "Release day", value: releaseDay)
                 }
