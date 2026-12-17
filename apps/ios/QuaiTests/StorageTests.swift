@@ -24,6 +24,18 @@ struct StorageTests {
         """#)
     }
 
+    @Test func theHomesTileFollowsTheFullestDiskReadNow() throws {
+        let fullest = try disk()
+        var other = fullest
+        other.id = "d2"
+        other.freeBytes = 1.5e12
+        let read = Components.Schemas.Storage(period: ._30d, disks: [fullest, other], unavailable: [])
+        #expect(read.fullestNow == .init(freeBytes: 7.9e11, totalBytes: 1.96e12))
+        // A service that didn't answer: its disk is at its last reading, the tile keeps its own.
+        #expect(Components.Schemas.Storage(period: ._30d, disks: [fullest], unavailable: [.radarr]).fullestNow == nil)
+        #expect(Components.Schemas.Storage(period: ._30d, disks: [], unavailable: []).fullestNow == nil)
+    }
+
     @Test func aTapPicksTheNearestMarkAndTheCurveIsReadAtItsDate() throws {
         let shown = try disk()
         #expect(shown.nearestMark(to: Date(timeIntervalSince1970: 1400))?.id == "a")
