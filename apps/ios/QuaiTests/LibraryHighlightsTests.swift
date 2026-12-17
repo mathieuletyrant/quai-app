@@ -58,7 +58,7 @@ struct LibraryHighlightsTests {
     }
 
     @Test @MainActor func onlyTheLargeWantedTileHasALineOpeningWhatIsNotOutYet() throws {
-        let waiting = LibraryHighlights(try items(#"""
+        let waiting = try LibraryHighlights(items(#"""
         [{"id":"movie:1","kind":"movie","title":"A","status":"wanted","sizeBytes":0},
          {"id":"movie:2","kind":"movie","title":"B","status":"notAvailable","sizeBytes":0},
          {"id":"series:3","kind":"series","title":"C","status":"notAvailable","sizeBytes":0}]
