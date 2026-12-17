@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.37.0](https://github.com/mathieuletyrant/quai-app/compare/v3.36.0...v3.37.0) (2026-12-17)
+
+
+### ✨ Features
+
+* a title's page shows the torrents seeding its files ([#347](https://github.com/mathieuletyrant/quai-app/issues/347)) ([1cf4e4e](https://github.com/mathieuletyrant/quai-app/commit/1cf4e4e0a83065c22693051a4e687aa0dd7a74c3))
+* delete a movie or a series, with its torrents or leaving them seeding ([#350](https://github.com/mathieuletyrant/quai-app/issues/350)) ([23a8506](https://github.com/mathieuletyrant/quai-app/commit/23a85069438035c0d85786adcae69f18c66aa6df))
+* the Library's posters show the facts each iPhone chooses, and it sorts by rating ([#348](https://github.com/mathieuletyrant/quai-app/issues/348)) ([25c7879](https://github.com/mathieuletyrant/quai-app/commit/25c787980c6a046541c4d73b14f8c0d0bd1dc4b1))
+
+
+### 🐛 Fixes
+
+* To fix, the requests and For you follow an action wherever it was done ([#352](https://github.com/mathieuletyrant/quai-app/issues/352)) ([3cfb515](https://github.com/mathieuletyrant/quai-app/commit/3cfb51507e9f3ba4d8c0bd9e5d47846f3f141794))
+* Upcoming ties torrents to titles by what Radarr and Sonarr imported, as a title's page does ([#351](https://github.com/mathieuletyrant/quai-app/issues/351)) ([269b86e](https://github.com/mathieuletyrant/quai-app/commit/269b86ea8a2751713f0cbd1701b2e91e0d79e846))
+
 ## [3.36.0](https://github.com/mathieuletyrant/quai-app/compare/v3.35.0...v3.36.0) (2026-12-16)
 
 
