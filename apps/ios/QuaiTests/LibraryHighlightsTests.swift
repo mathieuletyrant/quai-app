@@ -25,6 +25,9 @@ struct LibraryHighlightsTests {
         #expect(highlights.wanted == 2)
         // The large Wanted tile's titles, as the library lists them.
         #expect(highlights.wantedItems.map(\.id) == ["movie:2", "movie:5"])
+        // Nero isn't out: counted apart, never among what's missing.
+        #expect(highlights.notOutYet == 1)
+        #expect(highlights.notOutYetText == "1 not out yet")
     }
 
     @Test func saysWhatTheLatestIsWhenNothingCameThisWeek() throws {
@@ -35,6 +38,8 @@ struct LibraryHighlightsTests {
         #expect(highlights.addedThisWeek == 0)
         #expect(highlights.recentCaption == "Movie · 2020")
         #expect(highlights.wanted == 0)
+        // All out: the Wanted tile says nothing more.
+        #expect(highlights.notOutYetText == nil)
     }
 
     @Test func aTieKeepsTheLibrarysOrderAndALargeLibraryKeepsFour() throws {
@@ -50,6 +55,19 @@ struct LibraryHighlightsTests {
         let highlights = LibraryHighlights(library, now: now)
         #expect(highlights.latest.map(\.id) == ["movie:7", "movie:2", "movie:3", "movie:5"])
         #expect(highlights.addedThisWeek == 0)
+    }
+
+    @Test @MainActor func onlyTheLargeWantedTileHasALineOpeningWhatIsNotOutYet() throws {
+        let waiting = try LibraryHighlights(items(#"""
+        [{"id":"movie:1","kind":"movie","title":"A","status":"wanted","sizeBytes":0},
+         {"id":"movie:2","kind":"movie","title":"B","status":"notAvailable","sizeBytes":0},
+         {"id":"series:3","kind":"series","title":"C","status":"notAvailable","sizeBytes":0}]
+        """#), now: now)
+        let large = WantedTileButtons(highlights: waiting, small: false) { _ in }
+        #expect(large.line?.text == "2 not out yet")
+        #expect(large.line?.opens == .notOutYet)
+        #expect(WantedTileButtons(highlights: waiting, small: true) { _ in }.line == nil)
+        #expect(WantedTileButtons(highlights: LibraryHighlights([], now: now), small: false) { _ in }.line == nil)
     }
 
     @Test func writesTheWantedCaption() {

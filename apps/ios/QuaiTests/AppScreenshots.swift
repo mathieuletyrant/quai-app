@@ -384,6 +384,14 @@ struct AppScreenshots {
         )
         try await Self.settle()
         Self.screenshot(wanted, "02-library-wanted")
+
+        // Where the large tile's line leads.
+        let notOutYet = try Self.show(
+            LibraryView(filter: .constant(.notOutYet)).tint(.quaiAccent).preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.settle()
+        Self.screenshot(notOutYet, "02-library-not-out-yet")
     }
 
     @Test func activity() async throws {

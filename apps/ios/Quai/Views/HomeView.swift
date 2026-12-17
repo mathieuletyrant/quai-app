@@ -209,9 +209,10 @@ struct HomeView: View {
     @ViewBuilder private func libraryTile(_ tile: HomeTile, small: Bool) -> some View {
         if let highlights {
             if tile == .wanted {
-                openLibrary(.wanted) { WantedTile(highlights: highlights, small: small) }
+                WantedTileButtons(highlights: highlights, small: small) { showLibrary($0) }
             } else {
-                openLibrary(.all, sortedBy: .recent) { RecentlyAddedTile(highlights: highlights, small: small) }
+                Button { showLibrary(.all, sortedBy: .recent) } label: { RecentlyAddedTile(highlights: highlights, small: small) }
+                    .buttonStyle(TileButtonStyle())
             }
         }
     }
@@ -222,12 +223,11 @@ struct HomeView: View {
             let reading = DiskReading(disk)
             Group {
                 if !small, let seedingOnly = connection.seedingOnly, !seedingOnly.items.isEmpty {
-                    VStack(spacing: 0) {
+                    SplitTile {
                         opening(.storage, isPart: true) { storageScreen } label: { StorageTile(reading: reading, isLow: diskIsLow, framed: false) }
-                        Rectangle().fill(Palette.separator).frame(height: 1)
+                    } line: {
                         FreeUpSpaceLine(list: seedingOnly, isLow: diskIsLow) { freesUpSpace = true }
                     }
-                    .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
                 } else {
                     opening(.storage) { storageScreen } label: { StorageTile(reading: reading, isLow: diskIsLow, small: small) }
                 }
@@ -317,19 +317,11 @@ struct HomeView: View {
         .buttonStyle(TileButtonStyle(isPart: isPart))
     }
 
-    /// A tile that opens the Library tab on one of its filters, and in an order when it says one.
-    private func openLibrary(
-        _ filter: LibraryFilter,
-        sortedBy sort: LibrarySort? = nil,
-        @ViewBuilder _ content: () -> some View
-    ) -> some View {
-        let tile = content()
-        return Button {
-            libraryFilter = filter
-            if let sort { librarySort = sort }
-            tab = .library
-        } label: { tile }
-            .buttonStyle(TileButtonStyle())
+    /// The Library tab on one of its filters, and in an order when a tile says one.
+    private func showLibrary(_ filter: LibraryFilter, sortedBy sort: LibrarySort? = nil) {
+        libraryFilter = filter
+        if let sort { librarySort = sort }
+        tab = .library
     }
 }
 

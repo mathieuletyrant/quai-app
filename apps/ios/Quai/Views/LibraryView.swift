@@ -46,9 +46,9 @@ enum LibraryScope: String, CaseIterable, Identifiable {
     }
 }
 
-/// Which titles show, whatever their kind: all of them, or only those on disk, downloading or missing.
+/// Which titles show, whatever their kind: all of them, or only those on disk, downloading, missing or not out yet.
 enum LibraryFilter: Hashable, CaseIterable {
-    case all, onDisk, downloading, wanted
+    case all, onDisk, downloading, wanted, notOutYet
 
     var label: String {
         switch self {
@@ -56,6 +56,7 @@ enum LibraryFilter: Hashable, CaseIterable {
         case .onDisk: "On disk"
         case .downloading: "Downloading"
         case .wanted: "Wanted"
+        case .notOutYet: "Not out yet"
         }
     }
 
@@ -65,6 +66,7 @@ enum LibraryFilter: Hashable, CaseIterable {
         case .onDisk: item.status == .available
         case .downloading: item.status == .downloading
         case .wanted: item.status == .wanted
+        case .notOutYet: item.status == .notAvailable
         }
     }
 }
