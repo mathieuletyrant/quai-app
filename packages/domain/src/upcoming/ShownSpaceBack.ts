@@ -64,12 +64,14 @@ export class ShownSpaceBack extends Context.Service<ShownSpaceBack, {
    * seed cleanups (by lowercase hash) and the torrents sharing files as the disk shows them now
    * (never those of a look before: a copy may have gone since). One no longer listed is kept, as
    * gone from its client: the download cleaner's events don't say what a torrent weighed. Nothing
-   * back never replaces a space Upcoming was sure of before.
+   * back never replaces a space Upcoming was sure of before, unless it is `disproved` (by lowercase
+   * hash): worked out for a title the torrent turned out not to be of.
    */
   readonly rememberSeeds: (
     torrents: ReadonlyArray<{ readonly hash: string; readonly size: number }>,
     frees: ReadonlyMap<string, number>,
-    copies?: ReadonlyArray<SharedFiles>
+    copies?: ReadonlyArray<SharedFiles>,
+    disproved?: ReadonlySet<string>
   ) => Effect.Effect<void>
   /** Every finished torrent remembered, by lowercase hash. */
   readonly seeds: Effect.Effect<ReadonlyMap<string, SeenSeed>>
@@ -130,14 +132,14 @@ export class ShownSpaceBack extends Context.Service<ShownSpaceBack, {
       const reading = <A>(read: () => A) => Semaphore.withPermits(lock, 1)(Effect.andThen(load, Effect.sync(read)))
 
       return {
-        rememberSeeds: (torrents, frees, copies) =>
+        rememberSeeds: (torrents, frees, copies, disproved) =>
           changing(() => {
             const shared = sharesOf(copies)
             for (const [hash, seed] of seeds) if (seed.present) seeds.set(hash, { ...seed, present: false })
             for (const torrent of torrents) {
               const hash = torrent.hash.toLowerCase()
               const sure = frees.get(hash) ?? 0
-              const known = sure > 0 ? sure : seeds.get(hash)?.frees
+              const known = sure > 0 ? sure : disproved?.has(hash) ? undefined : seeds.get(hash)?.frees
               // Remembered again at the end, so the longest gone are the first let go.
               seeds.delete(hash)
               seeds.set(hash, { size: torrent.size, frees: known, present: true, ...shared.get(hash) })

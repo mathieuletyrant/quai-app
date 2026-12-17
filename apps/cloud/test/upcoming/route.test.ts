@@ -565,6 +565,27 @@ describe("upcoming: a watched movie, from the library to its last copy", () => {
       expect((yield* spaceWith(asWalker, imported)).space).toEqual([size, undefined])
     }).pipe(Effect.provide(TestApp)))
 
+  /** What is kept of the torrent's space, once sure of it, after a working out with these imports. */
+  const keptWith = (imports: typeof importedOnce) =>
+    Effect.gen(function*() {
+      const shown = yield* ShownSpaceBack
+      yield* shown.rememberSeeds([seeding], new Map([[runner, size]]))
+      yield* spaceWith(imports)
+      return (yield* shown.seeds).get(runner)?.frees
+    })
+
+  it.effect("the space kept for a torrent tied to another movie since is forgotten: Gone won't say it", () =>
+    Effect.gen(function*() {
+      const asWalker = [importOf({ date: "2026-10-25T21:00:00Z", fileId: 900, movieId: 56 })]
+      expect(yield* keptWith(asWalker)).toBeUndefined()
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the space kept for a torrent Quai is merely unsure of now (its file replaced) stays", () =>
+    Effect.gen(function*() {
+      const replaced = [...importedOnce, importOf({ date: "2026-11-02T21:00:00Z", fileId: 901, from: null })]
+      expect(yield* keptWith(replaced)).toBe(size)
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("grabbed, never imported (blocked): its space isn't said to be the title's", () =>
     Effect.gen(function*() {
       expect((yield* spaceWith([])).space).toEqual([undefined, undefined])

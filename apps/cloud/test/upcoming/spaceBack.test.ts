@@ -278,6 +278,23 @@ describe("a torrent Quai knows of but can't surely tie to a title", () => {
   })
 })
 
+describe("a torrent imported as another title than the one grabbed", () => {
+  const retied = (
+    overrides: Partial<SpaceBackInput> = {}
+  ) => [...spaceBack(base({ titles: new Map([["aaa", "movie:2"]]), retied: new Set(["aaa"]), ...overrides })).disproved]
+
+  it("disproves what was worked out for it and its cross-seeds, while it gives nothing back", () => {
+    expect(retied({ torrents: [movieTorrent({ hash: "AAA" }), movieTorrent({ hash: "bbb" })] })).toEqual(["aaa", "bbb"])
+    expect(retied({ retied: new Set() })).toEqual([])
+  })
+
+  it("not once its own space is sure, nor when the torrents weren't read", () => {
+    expect(retied({ inLibrary: () => false })).toEqual([])
+    expect(retied({ copies: [{ hashes: ["aaa"], elsewhere: false }] })).toEqual([])
+    expect(retied({ torrents: undefined })).toEqual([])
+  })
+})
+
 describe("space back, by the copies the disk shows", () => {
   const crossSeed = movieTorrent({ hash: "bbb", name: "Dune.mkv", size: 57_999_999_000 })
 

@@ -7,7 +7,14 @@ import type { SonarrGrabs, SonarrSeries } from "../integrations/sonarr.ts"
 import * as LibraryId from "../library/LibraryId.ts"
 import { type ImportedTitles, importedTitles } from "../library/TorrentImports.ts"
 import { dueAt } from "./Rows.ts"
-import type { ReleaseInput, SharedFiles, SpaceBackInput, TitleKey, TorrentInput } from "./SpaceBack.ts"
+import {
+  covers,
+  type ReleaseInput,
+  type SharedFiles,
+  type SpaceBackInput,
+  type TitleKey,
+  type TorrentInput
+} from "./SpaceBack.ts"
 
 /**
  * What space back is decided on, from what Upcoming read. Pure. A read is `null` when its service
@@ -89,24 +96,27 @@ const tiedTo = (imported: ImportedTitles, grabbed: TitleKey | undefined): TitleK
  * The title each torrent (lowercase hash) is surely tied to, by its imports as on a title's page
  * (`TorrentImports.ts`); and, for one that isn't (its file replaced since, never imported, imported
  * as several titles), the titles it was imported or grabbed as: it may hold their files.
+ * `retied`: those imported as another title than the one grabbed.
  */
 export const titlesByHash = (
   reads: Pick<SpaceReads, "grabs" | "imports">
-): Pick<SpaceBackInput, "titles" | "maybe"> => {
+): Pick<SpaceBackInput, "titles" | "maybe" | "retied"> => {
   const grabs = grabsByHash(reads.grabs)
   const imports = new Map(
     Object.values(reads.imports).flatMap((history) => [...importedTitles(history ?? [])])
   )
   const titles = new Map<string, TitleKey>()
   const maybe = new Map<string, ReadonlyArray<TitleKey>>()
+  const retied = new Set<string>()
   for (const hash of new Set([...grabs.keys(), ...imports.keys()])) {
     const grabbed = grabs.get(hash)
     const imported = imports.get(hash)
     const key = imported === undefined ? undefined : tiedTo(imported, grabbed)
+    if (key !== undefined && grabbed !== undefined && !covers(key, grabbed) && !covers(grabbed, key)) retied.add(hash)
     if (key !== undefined) titles.set(hash, key)
     else maybe.set(hash, [...new Set([...(imported?.ever ?? []), ...(grabbed === undefined ? [] : [grabbed])])])
   }
-  return { titles, maybe }
+  return { titles, maybe, retied }
 }
 
 /** Each release grabbed, with its title, name and listed size: what a cross-seed is matched to. */

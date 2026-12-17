@@ -51,7 +51,8 @@ const known = <A>(reached: boolean, value: Option.Option<A>): A | null | undefin
 const nothingBack: SpaceBack = {
   deletions: new Map<number, number>(),
   torrents: new Map<string, number>(),
-  held: new Map<number, ReadonlyArray<string>>()
+  held: new Map<number, ReadonlyArray<string>>(),
+  disproved: new Set<string>()
 }
 
 /** The services Upcoming reads. */
@@ -511,7 +512,7 @@ export class Upcoming extends Context.Service<Upcoming, {
           shown.remember(frees.deletions, frees.held),
           Option.match(allFinished(stack.finished), {
             onNone: () => Effect.void,
-            onSome: (torrents) => shown.rememberSeeds(torrents, frees.torrents, shared)
+            onSome: (torrents) => shown.rememberSeeds(torrents, frees.torrents, shared, frees.disproved)
           })
         )
 

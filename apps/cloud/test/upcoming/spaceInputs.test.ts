@@ -126,6 +126,18 @@ describe("the title a torrent is tied to", () => {
     expect(tied(undefined, [episodeImport("aaa", 1, [1, 1])])).toEqual({ title: "series:5:s1" })
   })
 
+  it("retied only when imported as another title than the one grabbed: a pack's season isn't", () => {
+    const retied = (sourceTitle: string) => [
+      ...titlesByHash({
+        grabs: { radarr: [], sonarr: [{ episodeId: 101, seriesId: 5, date: "x", downloadId: "AAA", sourceTitle }] },
+        imports: { radarr: [], sonarr: [episodeImport("AAA", 1, [2, 1])] }
+      }).retied ?? []
+    ]
+    expect(retied("Show.S01")).toEqual(["aaa"])
+    expect(retied("Show.S02")).toEqual([])
+    expect(retied("Show.INTEGRALE")).toEqual([])
+  })
+
   it("the season imported, not the one its name says", () => {
     expect(tied("Show.S01.1080p", [episodeImport("AAA", 1, [2, 1])])).toEqual({ title: "series:5:s2" })
   })

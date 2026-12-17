@@ -57,6 +57,8 @@ export interface SpaceBackInput {
   readonly titles: ReadonlyMap<string, TitleKey>
   /** The titles a torrent not surely tied to one may hold files of, by lowercase hash: it was grabbed or imported as them. */
   readonly maybe?: ReadonlyMap<string, ReadonlyArray<TitleKey>> | undefined
+  /** The torrents (lowercase hashes) tied to another title than the one they were grabbed for. */
+  readonly retied?: ReadonlySet<string> | undefined
   /** The releases grabbed, with their titles: what a cross-seed under another hash is matched to. */
   readonly releases: ReadonlyArray<ReleaseInput>
   /** Whether the title's files may still be in the library (true when Quai can't tell). */
@@ -86,6 +88,11 @@ export interface SpaceBack {
   readonly torrents: ReadonlyMap<string, number>
   /** The torrents (lowercase hashes) that hold a deletion's files when it isn't surely their last copy, by candidate. */
   readonly held: ReadonlyMap<number, ReadonlyArray<string>>
+  /**
+   * The torrents (lowercase hashes) imported as another title than the one grabbed, and their
+   * cross-seeds, that give nothing back: a space once worked out for them was the wrong title's.
+   */
+  readonly disproved: ReadonlySet<string>
 }
 
 const kindOf = (key: TitleKey): TitleKind => LibraryId.parse(key)?.kind ?? "series"
@@ -462,6 +469,15 @@ const lastCopies = (input: SpaceBackInput, sets: ReadonlyArray<FileSet>) => {
   return { deletions, torrents, held }
 }
 
+/** The torrents of the sets tied to another title than the one grabbed, without those that give space back. */
+const disprovedOf = (input: SpaceBackInput, sets: ReadonlyArray<FileSet>, torrents: ReadonlyMap<string, number>) =>
+  new Set(sets.flatMap((set) => {
+    const hashes = set.torrents.map((member) => member.hash.toLowerCase())
+    return typeof set.key === "string" && hashes.some((hash) => input.retied?.has(hash))
+      ? hashes.filter((hash) => !torrents.has(hash))
+      : []
+  }))
+
 /**
  * The space each planned deletion and seed cleanup gives back, only when sure: on the row of the
  * copy that surely goes last, the size of the files. Files imported without hardlinks are each
@@ -469,7 +485,9 @@ const lastCopies = (input: SpaceBackInput, sets: ReadonlyArray<FileSet>) => {
  * hardlinked deletion from freeing anything by itself.
  */
 export const spaceBack = (input: SpaceBackInput): SpaceBack => {
-  if (input.torrents === undefined) return { deletions: new Map(), torrents: new Map(), held: new Map() }
+  if (input.torrents === undefined) {
+    return { deletions: new Map(), torrents: new Map(), held: new Map(), disproved: new Set() }
+  }
   const sets = fileSets(input, input.torrents)
   const { deletions, held, torrents } = lastCopies(input, sets)
   const holds = holdsOf(sets, input.releases)
@@ -478,7 +496,7 @@ export const spaceBack = (input: SpaceBackInput): SpaceBack => {
     const bytes = deletionAlone(input, deletion, holds)
     if (bytes !== undefined) deletions.set(deletion.candidateId, bytes)
   }
-  return { deletions, torrents, held }
+  return { deletions, torrents, held, disproved: disprovedOf(input, sets, torrents) }
 }
 
 /** A finished torrent as its download client last listed it: what a seed cleanup carried out is decided on. */
