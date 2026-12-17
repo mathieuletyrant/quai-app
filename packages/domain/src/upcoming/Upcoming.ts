@@ -137,6 +137,7 @@ export const readCopies = (
 ): Effect.Effect<ReadonlyArray<SharedFiles> | undefined> =>
   Effect.gen(function*() {
     if (Option.isNone(allFinished(finished))) return undefined
+    // `finished` may be the last working out's: a client no longer reached since isn't asked for its files.
     const reached = finished.filter(({ client }) => reach.clients.some((candidate) => candidate.service === client))
     const onDisk = yield* Effect.option(finishedTorrents.onDisk(reached))
     if (Option.isNone(onDisk)) return undefined

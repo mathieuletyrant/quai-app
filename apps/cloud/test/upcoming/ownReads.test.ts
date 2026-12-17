@@ -2,17 +2,19 @@ import { describe, expect, it } from "@effect/vitest"
 import type { DownloadClientService } from "@quai/api"
 import { DownloadCleanerSettings } from "@quai/domain/integrations/cleanuparr.ts"
 import type { FinishedTorrent } from "@quai/domain/integrations/downloadClient.ts"
-import { allFinished } from "@quai/domain/storage/FinishedTorrents.ts"
+import { nothingOnDisk } from "@quai/domain/storage/Copies.ts"
+import { allFinished, type Finished } from "@quai/domain/storage/FinishedTorrents.ts"
 import {
   carryOverReads,
   type OwnReads,
   plansOf,
   reachOf,
+  readCopies,
   silentOf,
   type StackReads,
   upcomingSinceOf
 } from "@quai/domain/upcoming/Upcoming.ts"
-import { Option, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 import { fixture } from "../fixtures.ts"
 
 const everything = { services: ["radarr", "sonarr", "cleanuparr", "qbittorrent", "reclaimerr"] as const }
@@ -156,4 +158,23 @@ describe("Upcoming's own reads, worked out", () => {
     ])).toEqual(["aa", "bb"])
     expect(planned([])).toEqual([])
   })
+
+  it.effect("a client no longer reached since the last working out isn't asked for its torrents' files", () =>
+    Effect.gen(function*() {
+      const asked: Array<string> = []
+      const finishedTorrents = {
+        read: () => Effect.succeed([]),
+        onDisk: (finished: Finished) =>
+          Effect.sync(() => {
+            asked.push(...finished.map((of) => of.client))
+            return nothingOnDisk
+          })
+      }
+      const before: Finished = [
+        { client: "qbittorrent", torrents: Option.some([]) },
+        { client: "deluge", torrents: Option.some([]) }
+      ]
+      expect(yield* readCopies(finishedTorrents, reachOf({ services: ["qbittorrent"] }), before)).toEqual([])
+      expect(asked).toEqual(["qbittorrent"])
+    }))
 })
