@@ -89,7 +89,8 @@ extension SeasonDetail {
 /// A movie's file: its quality, its video, its audio and its subtitles.
 struct MediaFileSection: View {
     let file: Components.Schemas.MediaFile
-    let torrents: [TitleTorrent]
+    /// Nil when there is nothing to say of them.
+    let torrents: [TitleTorrent]?
 
     var body: some View {
         DetailHeading(title: "File")
@@ -99,7 +100,7 @@ struct MediaFileSection: View {
             ListRow(title: "Audio", value: Languages.names(file.audioLanguages) ?? "Unknown")
             ListRow(title: "Subtitles", value: Languages.names(file.subtitleLanguages) ?? "None inside")
             ListRow(title: "Size", value: Format.bytes(file.sizeBytes))
-            if !torrents.isEmpty { TitleTorrentsFold(torrents: torrents) }
+            if let torrents { TitleTorrentsFold(torrents: torrents) }
         }
     }
 }
@@ -109,6 +110,7 @@ struct SeasonsSection: View {
     let seasons: [SeasonDetail]
     let next: EpisodeRow?
     let torrents: TitleTorrents?
+    let hasDownloadClient: Bool
     /// The season whose Search now runs, and whose has run.
     let searching: String?
     let searched: Set<String>
@@ -167,7 +169,9 @@ struct SeasonsSection: View {
                     fileLine("Quality", season.qualities.joined(separator: ", "))
                     fileLine("Audio", Languages.names(season.audioLanguages) ?? "")
                     fileLine("Subtitles", Languages.names(season.subtitleLanguages) ?? "")
-                    if let torrents = torrents?.of(season: season.number), !torrents.isEmpty {
+                    if season.have > 0, let torrents = torrents.flatMap({
+                        $0.shown($0.of(season: season.number), hasDownloadClient: hasDownloadClient)
+                    }) {
                         TitleTorrentsFold(torrents: torrents, season: season.number)
                     }
                     if !season.missing.isEmpty, season.monitored {

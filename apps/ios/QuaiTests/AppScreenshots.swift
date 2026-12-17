@@ -336,7 +336,7 @@ struct AppScreenshots {
         try await Self.settle()
         Self.screenshot(window, "02-library-poster-facts")
 
-        let item = try #require(connection.library?.items.first { $0.id == "movie:12" }, "Sintel isn't in the preview's library")
+        let item = try #require(connection.library?.items.first { $0.id == "movie:57" }, "Sintel isn't in the preview's library")
         let detail = try Self.show(
             LibraryView(filter: .constant(.all)).sheet(isPresented: .constant(true)) {
                 TitleSheet { TitleDetailView(item: item) }

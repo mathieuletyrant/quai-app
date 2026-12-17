@@ -25,6 +25,15 @@ struct TitleTorrentsTests {
         #expect(title.unavailableLine == nil)
     }
 
+    @Test func noneFoundIsZeroOnlyWhenEveryDownloadClientAnswered() throws {
+        let none = try read(#"{"torrents":[],"unavailable":[]}"#)
+        #expect(none.shown([], hasDownloadClient: true)?.isEmpty == true)
+        #expect(none.shown([], hasDownloadClient: false) == nil)
+        #expect(try read(#"{"torrents":[],"unavailable":["deluge"]}"#).shown([], hasDownloadClient: true) == nil)
+        let one = try read(#"{"torrents":[{"torrent":{"hash":"a","name":"A","ratio":1},"seasons":[]}],"unavailable":["deluge"]}"#)
+        #expect(one.shown(one.torrents, hasDownloadClient: true)?.count == 1)
+    }
+
     @Test func aDownloadClientThatDidntAnswerIsSaid() throws {
         #expect(try read(#"{"torrents":[],"unavailable":["deluge"]}"#).unavailableLine
             == "Deluge didn't answer: the torrents it has aren't shown.")

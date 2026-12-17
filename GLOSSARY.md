@@ -448,7 +448,8 @@ _Avoid_: holder, link (that's the home link), hardlink (outside explaining a cop
 
 **Title's torrents**. The finished torrents seeding the files a title has in the library now: the
 ones those files were imported from, as Radarr or Sonarr remembers it, and their cross-seeds. Shown
-with the movie's file or under the season, each with its ratio and *seed time*. One Quai can't surely
+with the movie's file or under the season, each with its ratio and *seed time*; 0 when Quai found
+none and every download client answered. One Quai can't surely
 tie to the title isn't shown. One whose file was replaced since isn't among them.
 _Avoid_: linked torrents, associated torrents
 

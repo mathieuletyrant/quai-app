@@ -35,6 +35,11 @@ struct DeleteTitleTests {
         #expect(series.summary(keeping: true, seerr: true).hasPrefix("It has no file to delete. The series stays there"))
     }
 
+    @Test func noTorrentFoundIsSaid() throws {
+        let movie = try deletion(#""kind":"movie","sizeBytes":1,"torrentsCanGo":false,"othersMaySeed":true,"nextSeasons":false"#)
+        #expect(movie.torrentsNotes == ["0 torrents: Quai found none seeding its files. One it can't tie to this title would stay."])
+    }
+
     @Test func noChoiceWithoutTorrentsOrWhenTheirClientDeletesNoFile() throws {
         let none = #""kind":"movie","sizeBytes":1,"torrentsCanGo":false,"othersMaySeed":false,"nextSeasons":false"#
         #expect(try !deletion(none).asksAboutTorrents)

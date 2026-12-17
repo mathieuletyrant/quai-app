@@ -112,11 +112,15 @@ struct TitleDetailView: View {
                 ListRow(title: "In", value: item.serviceName)
             }
             if let file = detail?.file {
-                MediaFileSection(file: file, torrents: torrents?.torrents ?? [])
+                MediaFileSection(
+                    file: file,
+                    torrents: torrents.flatMap { $0.shown($0.torrents, hasDownloadClient: connection.hasDownloadClient) }
+                )
             }
             if let seasons = detail?.seasons, !seasons.isEmpty {
                 SeasonsSection(
-                    seasons: seasons, next: detail?.next, torrents: torrents, searching: searching, searched: searched
+                    seasons: seasons, next: detail?.next, torrents: torrents,
+                    hasDownloadClient: connection.hasDownloadClient, searching: searching, searched: searched
                 ) { searchNow($0) }
             }
             ForEach([detailError, torrentsError ?? torrents?.unavailableLine].compactMap(\.self), id: \.self) { problem in

@@ -64,19 +64,19 @@
       "id": 40
     },
     {
-      "movieId": 12,
+      "movieId": 62,
       "movie": {
-        "id": 12,
-        "title": "Big Buck Bunny",
-        "year": 2024,
-        "tmdbId": 100012,
+        "id": 62,
+        "title": "Sprite Fright",
+        "year": 2021,
+        "tmdbId": 100062,
         "hasFile": true,
         "monitored": true,
         "images": [
           {
             "coverType": "poster",
-            "url": "https://quai.stream/posters/big-buck-bunny.jpg",
-            "remoteUrl": "https://quai.stream/posters/big-buck-bunny.jpg"
+            "url": "https://quai.stream/posters/sprite-fright.jpg",
+            "remoteUrl": "https://quai.stream/posters/sprite-fright.jpg"
           }
         ],
         "minimumAvailability": "released",
@@ -104,7 +104,7 @@
       "customFormats": [],
       "customFormatScore": 0,
       "size": 8589934592,
-      "title": "Big.Buck.Bunny.2024.1080p.WEB-DL.DDP5.1.Atmos.H.264",
+      "title": "Sprite.Fright.2021.1080p.WEB-DL.DDP5.1.Atmos.H.264",
       "sizeleft": 0,
       "timeleft": "00:00:00",
       "added": "2026-11-18T20:15:00Z",
@@ -113,7 +113,7 @@
       "trackedDownloadState": "importBlocked",
       "statusMessages": [
         {
-          "title": "Big.Buck.Bunny.2024.1080p.WEB-DL.DDP5.1.Atmos.H.264.mkv",
+          "title": "Sprite.Fright.2021.1080p.WEB-DL.DDP5.1.Atmos.H.264.mkv",
           "messages": [
             "Not.an.upgrade.for.existing.movie.file..Existing.quality:.Bluray-2160p..New.Quality.WEBDL-1080p."
           ]
@@ -124,7 +124,7 @@
       "downloadClient": "qBittorrent",
       "downloadClientHasPostImportCategory": false,
       "indexer": "YggTorrent",
-      "outputPath": "/downloads/complete/Big.Buck.Bunny.2024.1080p.WEB-DL.DDP5.1.Atmos.H.264",
+      "outputPath": "/downloads/complete/Sprite.Fright.2021.1080p.WEB-DL.DDP5.1.Atmos.H.264",
       "id": 41
     },
     {

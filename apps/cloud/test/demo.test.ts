@@ -173,7 +173,7 @@ describe("the demo home", () => {
       const items = (yield* library.library()).items
       const pages = yield* Effect.forEach(items, (item) => library.title({ params: { id: item.id } }))
       const byId = new Map(pages.map((page) => [page.id, page]))
-      expect(byId.get("movie:12")?.file).toMatchObject({ quality: "Bluray-2160p", audioLanguages: ["fr", "en"] })
+      expect(byId.get("movie:57")?.file).toMatchObject({ quality: "Bluray-1080p", audioLanguages: ["fr", "en"] })
       // Harbor Lights misses its season 2's last two episodes; Northbound is whole.
       expect(
         byId.get("series:3")?.seasons?.map((
@@ -188,10 +188,10 @@ describe("the demo home", () => {
           torrents: torrents.map(({ torrent, seasons }) => [torrent.name, torrent.tracker, seasons]),
           unavailable
         }))
-      expect(yield* torrentsOf("movie:12")).toEqual({
+      expect(yield* torrentsOf("movie:57")).toEqual({
         torrents: [
-          ["Big.Buck.Bunny.2008.MULTi.2160p.BluRay.x265-DEMO.mkv", "aurora.demo.quai.stream", []],
-          ["Big Buck Bunny 2008 2160p", "lantern.demo.quai.stream", []]
+          ["Sintel.2010.MULTi.1080p.BluRay.x264-DEMO.mkv", "aurora.demo.quai.stream", []],
+          ["Sintel 2010 1080p", "lantern.demo.quai.stream", []]
         ],
         unavailable: []
       })
@@ -204,9 +204,25 @@ describe("the demo home", () => {
       const deletion = yield* library.deletion({ params: { id: "series:3" } })
       expect([deletion.torrents.length, deletion.torrentsCanGo, deletion.nextSeasons]).toEqual([3, true, true])
       const hashes = deletion.torrents.map(({ torrent }) => torrent.hash)
-      for (const [id, torrents, keepForNextSeasons] of [["series:3", hashes, true], ["movie:57", [], false]] as const) {
-        const done = yield* library.delete({ params: { id }, payload: { torrents: [...torrents], keepForNextSeasons } })
-        expect(done.notFollowed).toEqual([])
+      const kept = yield* library.delete({
+        params: { id: "series:3" },
+        payload: { torrents: hashes, keepForNextSeasons: true }
+      })
+      expect(kept.notFollowed).toEqual([])
+      // A movie that seeds isn't the one downloading, so its Delete asks about its torrents.
+      const movie = yield* library.deletion({ params: { id: "movie:57" } })
+      expect([movie.torrents.length, movie.torrentsCanGo, movie.spaceBack]).toEqual([
+        2,
+        true,
+        { leaveSeeding: 0, withTorrents: 7945689497 }
+      ])
+      for (const { id } of items) {
+        const { torrents } = yield* library.deletion({ params: { id } })
+        const done = yield* library.delete({
+          params: { id },
+          payload: { torrents: torrents.map(({ torrent }) => torrent.hash), keepForNextSeasons: false }
+        })
+        expect([id, done.notFollowed]).toEqual([id, []])
       }
       expect((yield* library.library()).items).toHaveLength(items.length)
       yield* library.search({ params: { id: "series:3:s2" } })
@@ -307,7 +323,7 @@ describe("the demo home", () => {
       // Big Buck Bunny was watched: its ideas weigh more, and name it apart.
       expect(forYou.items[0]!.watched).toEqual(["Big Buck Bunny"])
       expect(forYou.items.map((idea) => [idea.title.title, idea.because.length])).toEqual([
-        ["The Quiet Station", 4],
+        ["The Quiet Station", 5],
         ["Saltwater Hours", 2],
         ["Paper Comets", 2],
         ["Glass Orchard", 2]

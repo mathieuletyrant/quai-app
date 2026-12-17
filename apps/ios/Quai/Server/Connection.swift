@@ -665,13 +665,20 @@ final class Connection {
         alerts?.services?.contains(service) ?? true
     }
 
-    /// The home's download client, by its name; in general words with several of them (a torrent is in
-    /// one, Quai Home knows which) or when not known yet (the alerts not read).
-    var downloadClientName: String {
+    /// Whether the home has a download client; false until known.
+    var hasDownloadClient: Bool { !downloadClientsReached.isEmpty }
+
+    private var downloadClientsReached: [(Components.Schemas.Service, String)] {
         let names: [(Components.Schemas.Service, String)] = [
             (.qbittorrent, "qBittorrent"), (.transmission, "Transmission"), (.deluge, "Deluge"), (.rtorrent, "rTorrent"),
         ]
-        let reached = names.filter { alerts?.services?.contains($0.0) ?? false }
+        return names.filter { alerts?.services?.contains($0.0) ?? false }
+    }
+
+    /// The home's download client, by its name; in general words with several of them (a torrent is in
+    /// one, Quai Home knows which) or when not known yet (the alerts not read).
+    var downloadClientName: String {
+        let reached = downloadClientsReached
         switch reached.count {
         case 0: return "the download client"
         case 1: return reached[0].1
