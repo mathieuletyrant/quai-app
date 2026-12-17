@@ -42,7 +42,7 @@ extension TitleDeletion {
         }
         if othersMaySeed {
             notes.append(torrents.isEmpty
-                ? "0 torrents: Quai found none seeding its files. One it can't tie to this title would stay."
+                ? "0 torrents found. Any Quai missed keeps seeding."
                 : "Quai can't tell whether other torrents seed its files too: any that do stay.")
         }
         return notes

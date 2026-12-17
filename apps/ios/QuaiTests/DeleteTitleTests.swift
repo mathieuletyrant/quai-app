@@ -65,7 +65,7 @@ struct DeleteTitleTests {
 
     @Test func noTorrentFoundIsSaid() throws {
         let movie = try deletion(#""kind":"movie","sizeBytes":1,"torrentsCanGo":false,"othersMaySeed":true,"nextSeasons":false"#)
-        #expect(movie.torrentsNotes == ["0 torrents: Quai found none seeding its files. One it can't tie to this title would stay."])
+        #expect(movie.torrentsNotes == ["0 torrents found. Any Quai missed keeps seeding."])
     }
 
     @Test func noChoiceWithoutTorrentsOrWhenTheirClientDeletesNoFile() throws {
