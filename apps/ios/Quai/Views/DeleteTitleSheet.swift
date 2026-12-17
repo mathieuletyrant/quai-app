@@ -34,6 +34,9 @@ extension TitleDeletion {
     /// Whether there is a choice to make about its torrents.
     var asksAboutTorrents: Bool { !torrents.isEmpty && torrentsCanGo }
 
+    /// More than where it is: a choice or a note the button would hide at half the screen's height.
+    var hasMoreToRead: Bool { !torrents.isEmpty || nextSeasons || !torrentsNotes.isEmpty }
+
     /// Why there is no choice, or what Quai can't tell.
     var torrentsNotes: [String] {
         var notes: [String] = []
@@ -204,8 +207,7 @@ struct DeleteTitleSheet: View {
         do {
             let found = try await connection.titleDeletion(target.id)
             deletion = found
-            // Whole, so neither choice is out of sight.
-            if !found.torrents.isEmpty { detent = .large }
+            if found.hasMoreToRead { detent = .large }
         } catch where error.isCancellation {
             return
         } catch ConnectionError.server(404) {

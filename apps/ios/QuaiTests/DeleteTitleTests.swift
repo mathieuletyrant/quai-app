@@ -29,6 +29,17 @@ struct DeleteTitleTests {
         #expect(try note(#","spaceBack":{"leaveSeeding":0,"withTorrents":0}"#, size: 0) == kept)
     }
 
+    @Test func theConfirmationOpensWholeWhenTheButtonWouldHideSomething() throws {
+        func more(nextSeasons: Bool = false, othersMaySeed: Bool = false, torrents: Int = 0) throws -> Bool {
+            let fields = #""kind":"series","sizeBytes":1,"torrentsCanGo":true,"othersMaySeed":\#(othersMaySeed),"nextSeasons":\#(nextSeasons)"#
+            return try deletion(fields, torrents: torrents).hasMoreToRead
+        }
+        #expect(try !more())
+        #expect(try more(nextSeasons: true))
+        #expect(try more(othersMaySeed: true))
+        #expect(try more(torrents: 1))
+    }
+
     @Test func seerrIsOnlyNamedWhenTheHomeHasIt() throws {
         let fields = #""kind":"movie","sizeBytes":0,"torrentsCanGo":false,"othersMaySeed":false,"nextSeasons":false"#
         #expect(try deletion(fields).fates(keeping: false).map(\.place) == ["Library files", "Radarr", "Seerr"])
