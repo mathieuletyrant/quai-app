@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.38.0](https://github.com/mathieuletyrant/quai-app/compare/v3.37.2...v3.38.0) (2026-12-17)
+
+
+### ✨ Features
+
+* **ios:** the titles not out yet, in the Library's filter and on the Wanted tile ([#360](https://github.com/mathieuletyrant/quai-app/issues/360)) ([74655e2](https://github.com/mathieuletyrant/quai-app/commit/74655e23c482042159d6ea0fad311b8eb7bd0105))
+
+
+### 🐛 Fixes
+
+* **ios:** the Home's Storage tile follows the Storage screen ([#359](https://github.com/mathieuletyrant/quai-app/issues/359)) ([093a3fd](https://github.com/mathieuletyrant/quai-app/commit/093a3fd3edde6bd9e16ce08f5c176ebaa42a7f86))
+
 ## [3.37.2](https://github.com/mathieuletyrant/quai-app/compare/v3.37.1...v3.37.2) (2026-12-17)
 
 
