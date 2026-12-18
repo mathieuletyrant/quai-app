@@ -30,6 +30,8 @@ final class Connection {
     private(set) var flowSubjects: [String: Components.Schemas.FlowSubject] = [:]
     /// The last error of the activities' refresh (the Home and Activity tabs show it).
     private(set) var lastError: String?
+    /// Why the last pairing failed, for the diagnostics of an iPhone not paired yet.
+    private(set) var pairingError: String?
     /// The home's movies and series, once loaded.
     private(set) var library: Components.Schemas.Library?
     private(set) var libraryError: String?
@@ -149,7 +151,19 @@ final class Connection {
 
     // MARK: Pairing
 
+    /// Throws a `PairingError`, which names the Quai Cloud asked.
     func pair(_ link: PairingLink, name: String) async throws {
+        do {
+            try await spendCode(of: link, name: name)
+            pairingError = nil
+        } catch {
+            let failure = PairingError.naming(link.serverURLs, in: error)
+            pairingError = failure.message(replacing: pairingError)
+            throw failure
+        }
+    }
+
+    private func spendCode(of link: PairingLink, name: String) async throws {
         let url = try await ServerSession.firstReachable(link.serverURLs, accessHeaders: link.accessHeaders)
         let middlewares: [any ClientMiddleware] = [QuaiErrorsMiddleware(), AccessHeadersMiddleware(headers: link.accessHeaders)]
         let client = Client(serverURL: url, transport: URLSessionTransport(), middlewares: middlewares)
@@ -211,6 +225,7 @@ final class Connection {
         session = nil
         connecting = nil
         serverURL = nil
+        pairingError = nil
         hasAnswered = false
         activities = []
         flowSubjects = [:]
@@ -259,8 +274,8 @@ final class Connection {
             app: Diagnostics.appVersion(Bundle.main),
             system: Diagnostics.systemVersion,
             server: serverURL?.host() ?? serverURL?.absoluteString,
-            status: status.label,
-            lastError: lastError,
+            status: isPaired ? status.label : "Not paired",
+            lastError: lastError ?? pairingError,
             homeVersion: health?.version,
             cloudVersion: health?.cloudVersion,
             update: health?.update?.version,

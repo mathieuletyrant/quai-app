@@ -34,6 +34,20 @@ struct AppScreenshots {
         Self.screenshot(window, "00-pairing-light")
     }
 
+    /// A pairing that failed says which Quai Cloud was asked, with Get help under it.
+    @Test func pairingFailed() async throws {
+        let base = try #require(previewURL)
+        for (name, address) in try [("unknown-code", base), ("local-address", #require(URL(string: "http://quai.lan:3078")))] {
+            let connection = Connection()
+            connection.disconnect()
+            let link = PairingLink(code: "WRONG123", serverURLs: [address])
+            let window = try Self.show(PairingView(link: .constant(link)).preferredColorScheme(.dark), connection)
+            try await Self.until("the pairing's failure") { connection.pairingError != nil }
+            try await Self.settle()
+            Self.screenshot(window, "00-pairing-\(name)")
+        }
+    }
+
     @Test func homeLoading() async throws {
         let connection = try await Self.pairedConnection()
         // Long enough for the Home to show its skeleton before any read answers.
@@ -479,7 +493,7 @@ struct AppScreenshots {
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .settings), connection)
         try await Self.settle(5)
         Self.screenshot(window, "04-settings")
-        // Its end: About, with the versions Quai Home said and Copy diagnostics.
+        // Its end: Help, then About with the versions Quai Home said.
         try await Self.until("Quai Home's health") { connection.health != nil }
         if let scroll = Self.scrollView(in: window) {
             let bottom = scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom

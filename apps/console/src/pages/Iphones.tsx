@@ -22,7 +22,7 @@ import {
   Panel,
   Status
 } from "../ui"
-import { withConsoleAddresses } from "./pairing.ts"
+import { cloudAddressToType, withConsoleAddresses } from "./pairing.ts"
 import { CloudChanged, loadOverview } from "./setup.tsx"
 
 interface Device {
@@ -120,7 +120,7 @@ function usePairing(onPaired: () => void, cloudUrls: ReadonlyArray<string>, cons
 }
 
 const steps = [
-  { title: "Open Quai on the iPhone", text: "From TestFlight or an Xcode build." },
+  { title: "Open Quai on the iPhone", text: "It's free on the App Store." },
   {
     title: "Scan this code",
     text:
@@ -191,6 +191,7 @@ function PairingSteps() {
 /** The QR code, the code in letters, and the time it has left. */
 function PairingCode({ pairing, left }: { pairing: Pairing; left: number }) {
   const share = Math.min(1, (left * 1000) / Math.max(pairing.lifetime, 1))
+  const cloudAddress = cloudAddressToType(pairing.link, pairing.accessHeaderNames.length > 0)
   return (
     <div className="flex shrink-0 flex-col items-center gap-4 rounded-card border border-line bg-bg/60 p-6 md:w-75">
       <div
@@ -205,6 +206,12 @@ function PairingCode({ pairing, left }: { pairing: Pairing; left: number }) {
       >
         {pairing.code}
       </p>
+      {cloudAddress !== undefined && (
+        <p className="w-full text-center text-caption text-muted">
+          Typing the code? Quai Cloud address:
+          <Mono className="block break-all text-text-2">{cloudAddress}</Mono>
+        </p>
+      )}
       <Button
         className="w-full md:hidden"
         onClick={() => {
@@ -248,7 +255,10 @@ const columns: ReadonlyArray<Column<Device>> = [
   { header: "iPhone", primary: true, cell: (device) => <DeviceName device={device} /> },
   {
     header: "App",
-    cell: (device) => <Badge>{device.apnsEnvironment === "development" ? "Xcode build" : "TestFlight"}</Badge>
+    // All the iPhone says is which APNs server reaches it, the same for the App Store and TestFlight.
+    cell: (device) => (
+      <Badge>{device.apnsEnvironment === "development" ? "Xcode build" : "App Store or TestFlight"}</Badge>
+    )
   },
   {
     header: "Live Activities",
