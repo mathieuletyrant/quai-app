@@ -14,6 +14,7 @@ import {
   readForwardedPort,
   vpnDetails,
   vpnStateOf,
+  vpnStatusOf,
   vpnStatusRead
 } from "@quai/domain/integrations/gluetun.ts"
 import { readBody, type WatchContext } from "@quai/domain/integrations/Integration.ts"
@@ -29,6 +30,8 @@ const recorded = <A>(read: Read<A>, path: string) => readBody(read, JSON.stringi
 const running = recorded(vpnStatusRead, "gluetun/vpn-status-running.json")
 const stopped = recorded(vpnStatusRead, "gluetun/vpn-status-stopped.json")
 const amsterdam = recorded(publicIpRead, "gluetun/publicip.json")
+// What Gluetun answers while nothing went through its tunnel since it last started.
+const nowhere = recorded(publicIpRead, "gluetun/publicip-none.json")
 const forwarded = recorded(forwardedPortRead, "gluetun/portforward.json")
 const noneForwarded = recorded(forwardedPortRead, "gluetun/portforward-none.json")
 
@@ -73,14 +76,35 @@ describe("what the Services screen says under Gluetun", () => {
   })
 
   it("the VPN down: as Gluetun says it, without the address it last had", () => {
-    expect(vpnDetails(vpnStateOf(stopped, amsterdam, forwarded))).toEqual(["VPN stopped", "port 51413 forwarded"])
-    expect(vpnDetails(vpnStateOf(stopped, Option.some({ public_ip: "" }), noneForwarded))).toEqual(["VPN stopped"])
+    expect(vpnDetails(vpnStateOf(stopped, amsterdam, forwarded))).toEqual([
+      "VPN down · stopped",
+      "port 51413 forwarded"
+    ])
+    expect(vpnDetails(vpnStateOf(stopped, Option.some({ public_ip: "" }), noneForwarded))).toEqual([
+      "VPN down · stopped"
+    ])
+    expect(vpnDetails(vpnStateOf(running, nowhere, noneForwarded))).toEqual(["VPN down · no way out"])
   })
 
   it("what Gluetun didn't answer (a route its role doesn't allow) is left out; nothing read, no line", () => {
     expect(vpnDetails(vpnStateOf(running, Option.none(), Option.none()))).toEqual(["VPN up"])
     expect(vpnDetails(vpnStateOf(Option.none(), amsterdam, forwarded))).toEqual([])
     expect(vpnDetails(vpnStateOf(Option.none(), Option.none(), Option.none()))).toEqual([])
+  })
+})
+
+describe("the VPN's status as Quai says it", () => {
+  it("Gluetun's word, but no way out for one it says runs without an address", () => {
+    expect(vpnStatusOf("running", amsterdam)).toBe("running")
+    expect(vpnStatusOf("running", nowhere)).toBe("no way out")
+    expect(vpnStatusOf("running", Option.some({}))).toBe("no way out")
+    // Down, Gluetun's word says more than the missing address.
+    expect(vpnStatusOf("stopped", nowhere)).toBe("stopped")
+    expect(vpnStatusOf("starting", nowhere)).toBe("starting")
+  })
+
+  it("its address not read (a role that doesn't allow the route): Gluetun's word alone", () => {
+    expect(vpnStatusOf("running", Option.none())).toBe("running")
   })
 })
 
@@ -100,6 +124,12 @@ describe("the VPN as the Home's VPN tile shows it", () => {
       Option.some({ status: "stopped", up: false, downSince: 1_000 })
     )
     expect(vpnStateOf(stopped, Option.none(), Option.none())).toEqual(Option.some({ status: "stopped", up: false }))
+  })
+
+  it("running without an address: down, no way out, with since when and the port Gluetun still says", () => {
+    expect(vpnStateOf(running, nowhere, forwarded, 1_000)).toEqual(
+      Option.some({ status: "no way out", up: false, forwardedPort: 51413, downSince: 1_000 })
+    )
   })
 
   it("no status read: no VPN to show", () => {
@@ -138,11 +168,12 @@ describe("Gluetun's VPN (VPN down)", () => {
     expect(said(state.observe("stopped", 90_000))).toEqual([`90000:${downDetail("stopped")}`])
   })
 
-  it.effect("one watch of its VPN's status every minute, while the home watches VPN down and reaches Gluetun", () =>
+  it.effect("its VPN's status and address watched every minute, while the home watches VPN down and reaches Gluetun", () =>
     Effect.gen(function*() {
       const watcher = (yield* gluetun).alertWatcher!
       expect(watcher.watches(alertCtx())).toEqual([
-        { id: "gluetun:vpn", service: "gluetun", path: "/v1/vpn/status", everySeconds: 60 }
+        { id: "gluetun:vpn", service: "gluetun", path: "/v1/vpn/status", everySeconds: 60 },
+        { id: "gluetun:publicip", service: "gluetun", path: "/v1/publicip/ip", everySeconds: 60 }
       ])
       expect(watcher.watches(alertCtx({ ...defaultAlertSettings, vpnDown: { enabled: false, afterMinutes: 5 } })))
         .toEqual([])
@@ -169,6 +200,49 @@ describe("Gluetun's VPN (VPN down)", () => {
       yield* read(200, fixture("gluetun/vpn-status-stopped.json"))
       expect((yield* watcher.failed!(watch!, "unreachable", alertCtx()))[0]?.raised[0]?.silentOver).toBe(true)
       expect(said(yield* read(200, fixture("gluetun/vpn-status-running.json")))).toEqual(["up"])
+    }))
+
+  it.effect("running without an address is down, no way out, until Gluetun finds one", () =>
+    Effect.gen(function*() {
+      const watcher = (yield* gluetun).alertWatcher!
+      const [status, address] = watcher.watches(alertCtx())
+      const read = (watch: typeof status, code: number, path: string) =>
+        watcher.read({ watch: watch!, status: code, body: JSON.stringify(fixture(path)) }, alertCtx())
+      const noWayOut =
+        "Gluetun says its VPN runs, but nothing goes through it: it found no address to come out at. What goes out through it neither downloads nor seeds."
+      // Its address alone, before any status: nothing to say yet.
+      expect(yield* read(address, 200, "gluetun/publicip-none.json")).toEqual([])
+      yield* TestClock.setTime(5000)
+      expect(said(yield* read(status, 200, "gluetun/vpn-status-running.json"))).toEqual([`5000:${noWayOut}`])
+      expect(said(yield* watcher.tick!(alertCtx()))).toEqual([`5000:${noWayOut}`])
+      yield* TestClock.setTime(65_000)
+      expect(said(yield* read(address, 200, "gluetun/publicip.json"))).toEqual(["up"])
+      // Its tunnel restarting: stopped, then running before anything went through it, one streak.
+      expect(said(yield* read(address, 200, "gluetun/publicip-none.json"))).toEqual([`65000:${noWayOut}`])
+      yield* TestClock.setTime(70_000)
+      expect(said(yield* read(status, 200, "gluetun/vpn-status-stopped.json"))).toEqual([
+        `65000:${downDetail("stopped")}`
+      ])
+      expect(said(yield* read(status, 200, "gluetun/vpn-status-running.json"))).toEqual([`65000:${noWayOut}`])
+      // Its role no longer allows the address: the status alone, which runs.
+      expect(said(yield* read(address, 401, "gluetun/publicip-none.json"))).toEqual(["up"])
+    }))
+
+  it.effect("its address not answering is Gluetun not answering: the alert ends without a word", () =>
+    Effect.gen(function*() {
+      const watcher = (yield* gluetun).alertWatcher!
+      const [status, address] = watcher.watches(alertCtx())
+      yield* watcher.read({
+        watch: status!,
+        status: 200,
+        body: JSON.stringify(fixture("gluetun/vpn-status-running.json"))
+      }, alertCtx())
+      yield* watcher.read(
+        { watch: address!, status: 200, body: JSON.stringify(fixture("gluetun/publicip-none.json")) },
+        alertCtx()
+      )
+      const [silenced] = yield* watcher.read({ watch: address!, status: 502, body: "" }, alertCtx())
+      expect(silenced?.raised[0]?.silentOver).toBe(true)
     }))
 })
 

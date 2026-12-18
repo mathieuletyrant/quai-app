@@ -29,9 +29,12 @@ export type ServiceState = typeof ServiceState.Type
  * Absent parts: Gluetun didn't say them.
  */
 export const VpnState = Schema.Struct({
-  /** Its status in Gluetun's word: `running`, `stopped`, `starting`, `stopping`, `crashed`. */
+  /**
+   * Its status in Gluetun's word: `running`, `stopped`, `starting`, `stopping`, `crashed`; or Quai's
+   * `no way out`: Gluetun says it runs, but nothing went through it (it has no address).
+   */
   status: Schema.String,
-  /** It runs. */
+  /** It runs, and something goes through it. */
   up: Schema.Boolean,
   /** Where it comes out: "Amsterdam, Netherlands". */
   place: Schema.optionalKey(Schema.String),
