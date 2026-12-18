@@ -5,7 +5,8 @@ import UIKit
 /// The icon as Xcode draws it into the app, flat: the App Store shows that drawing, when the Home Screen draws its own.
 @MainActor
 struct AppIconTests {
-    /// That flat drawing fills a layer's path and drops its stroke: a ring drawn with a stroke comes out as a disc.
+    /// That flat drawing fills the inside of a stroked arc: a ring drawn with a stroke comes out as a disc. The
+    /// segment looks the same either way here, so `scripts/lint.sh` refuses a stroke in any layer.
     @Test func theRingIsOpenInItsMiddle() throws {
         let icon = try Pixels(#require(UIImage(named: "AppIcon60x60")))
         // On the ring itself (its left side), then in its middle, as parts of the icon's width.
