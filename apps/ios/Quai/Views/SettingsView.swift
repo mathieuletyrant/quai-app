@@ -1,15 +1,12 @@
 import SwiftUI
-import UIKit
 
 /// The Settings tab: this iPhone's Live Activities (its flows), its notifications (Alerts, To fix,
 /// Upcoming; Alerts also holds the home's), what else is set on this iPhone (appearance, theme, requester),
-/// the posters, the connection, disconnecting.
+/// the posters, the connection, help, disconnecting.
 struct SettingsView: View {
     @Environment(Connection.self) private var connection
     @Environment(\.openURL) private var openURL
     @State private var confirmDisconnect = false
-    /// The diagnostics were just copied: the button says so for a moment.
-    @State private var copiedDiagnostics = false
     /// The bytes of the posters kept on this iPhone; nil until read.
     @State private var postersBytes: Int?
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.automatic
@@ -18,12 +15,6 @@ struct SettingsView: View {
 
     /// The demo home is left, for a home of one's own.
     private var isDemo: Bool { PairingLink.isDemo(connection.serverURL) }
-
-    /// "umbrel.local:3078", "quai.example.com".
-    private static func address(_ url: URL) -> String {
-        guard let host = url.host() else { return url.absoluteString }
-        return url.port.map { "\(host):\($0)" } ?? host
-    }
 
     private var statusColor: Color {
         switch connection.status {
@@ -198,7 +189,7 @@ struct SettingsView: View {
 
                     GroupedSection(header: "Connection") {
                         ForEach(connection.serverURLs, id: \.self) { url in
-                            ListRow(title: Self.address(url)) {
+                            ListRow(title: url.hostAndPort) {
                                 if url == connection.serverURL { Text("In use") }
                             }
                         }
@@ -212,6 +203,8 @@ struct SettingsView: View {
                         .buttonStyle(.plain)
                         ListRow(title: "Push server", value: Connection.apnsEnvironment == .development ? "Development (Xcode)" : "Production")
                     }
+
+                    HelpSection()
 
                     GroupedSection(header: "About") {
                         ListRow(title: "Quai app", value: Diagnostics.appVersion(.main))
@@ -232,24 +225,6 @@ struct SettingsView: View {
                                 .padding(.bottom, 12)
                         }
                         ListRow(title: "Quai Cloud", value: connection.health?.cloudVersion ?? "—")
-                        Button {
-                            UIPasteboard.general.string = connection.diagnostics()
-                            copiedDiagnostics = true
-                            Task {
-                                try? await Task.sleep(for: .seconds(2))
-                                copiedDiagnostics = false
-                            }
-                        } label: {
-                            HStack {
-                                Text(copiedDiagnostics ? "Copied" : "Copy diagnostics").font(QuaiFont.body).foregroundStyle(Palette.accent)
-                                Spacer()
-                            }
-                            .padding(.horizontal, 14)
-                            .rowHeight(48)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("copy-diagnostics")
                     }
 
                     GroupedSection {

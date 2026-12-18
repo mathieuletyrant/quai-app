@@ -57,6 +57,7 @@ struct PairingView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity)
                         .padding(.horizontal, 12)
+                    if error != nil { HelpMenu() }
                 }
                 .disabled(pairing != nil)
 
@@ -72,6 +73,9 @@ struct PairingView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("type-code")
                 }
+
+                // Under the error once there is one, where the eyes are.
+                if error == nil { HelpMenu() }
             }
             .padding(.horizontal, 24)
             .padding(.top, 72)
@@ -178,7 +182,9 @@ private struct PairingCodeForm: View {
                             .font(QuaiFont.caption)
                             .foregroundStyle(Palette.alert)
                             .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity)
+                        HelpMenu()
                     }
                 }
                 .padding(24)
