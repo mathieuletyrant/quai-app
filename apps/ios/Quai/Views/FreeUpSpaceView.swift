@@ -446,30 +446,39 @@ struct FreeUpSpaceSummary: View {
 /// seeds, its ratio and its seed time.
 struct SeedingTorrents: View {
     let torrents: [SeedingTorrent]
-    /// A line more under a torrent, by its hash.
-    var notes: [String: String] = [:]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(torrents.enumerated()), id: \.element.id) { index, torrent in
                 if index > 0 { Rectangle().fill(Palette.separator).frame(height: 1) }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(torrent.name)
-                        .font(QuaiFont.caption)
-                        .foregroundStyle(Palette.primaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
-                    Text(torrent.detail())
-                        .font(QuaiFont.caption)
-                        .foregroundStyle(Palette.tertiaryText)
-                    if let note = notes[torrent.hash] {
-                        Text(note)
-                            .font(QuaiFont.caption)
-                            .foregroundStyle(Palette.wantedText)
-                    }
-                }
+                SeedingTorrentLines(torrent: torrent)
             }
         }
         .detailsBox()
+    }
+}
+
+/// One torrent: its name, then where it seeds, its ratio and its seed time.
+struct SeedingTorrentLines: View {
+    let torrent: SeedingTorrent
+    /// A line more under it.
+    var note: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(torrent.name)
+                .font(QuaiFont.caption)
+                .foregroundStyle(Palette.primaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+            Text(torrent.detail())
+                .font(QuaiFont.caption)
+                .foregroundStyle(Palette.tertiaryText)
+            if let note {
+                Text(note)
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.secondaryText)
+            }
+        }
     }
 }

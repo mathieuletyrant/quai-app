@@ -96,6 +96,8 @@ struct TitlePage<Actions: View, Details: View>: View {
     let facts: String
     var genres: String?
     let status: (text: String, color: Color)
+    /// Icons beside `close`.
+    var shortcuts: [TitleShortcut] = []
     /// Closes the page from its own button; nil where the navigation bar has one.
     let close: (() -> Void)?
     @ViewBuilder let actions: Actions
@@ -137,8 +139,12 @@ struct TitlePage<Actions: View, Details: View>: View {
 
     @ViewBuilder private var closeRow: some View {
         if let close {
-            HStack {
+            HStack(spacing: 10) {
                 Spacer()
+                ForEach(shortcuts) { shortcut in
+                    GlassIconButton(systemImage: shortcut.systemImage, label: shortcut.label, action: shortcut.open)
+                        .accessibilityIdentifier(shortcut.id)
+                }
                 GlassIconButton(systemImage: "xmark", label: "Close", action: close)
             }
         }

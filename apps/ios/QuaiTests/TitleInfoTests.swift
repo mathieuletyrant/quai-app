@@ -40,6 +40,17 @@ struct TitleInfoTests {
         #expect(SearchResult(kind: .movie, tmdbId: 5, title: "Free", state: .requestable).stateBadge == nil)
     }
 
+    @Test func aTitleHasATrailerOnlyWhenTmdbGivesOne() throws {
+        func info(_ trailer: String) throws -> TitleInfo {
+            try JSONDecoder().decode(
+                TitleInfo.self,
+                from: Data(#"{\#(trailer)"cast":[],"crew":[],"studios":[],"streaming":[],"recommendations":[]}"#.utf8)
+            )
+        }
+        #expect(try info(#""trailerUrl":"https://www.youtube.com/watch?v=a","#).trailer?.absoluteString == "https://www.youtube.com/watch?v=a")
+        #expect(try info("").trailer == nil)
+    }
+
     @Test func namesTheRegionWhereItStreamsOrDoesNot() {
         #expect(WhereToWatch.footnote(region: "FR", locale: english) == "On subscription in France · JustWatch, via TMDB")
         #expect(WhereToWatch.nowhere(region: "FR", locale: english) == "Not on a subscription in France.")

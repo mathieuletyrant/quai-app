@@ -65,7 +65,7 @@ const byCount = (names: ReadonlyArray<string>) => {
 }
 
 /** The languages every list has, in the first one's order: a season "in French" has French in every episode. */
-const inEvery = (lists: ReadonlyArray<ReadonlyArray<string>>) =>
+export const inEvery = (lists: ReadonlyArray<ReadonlyArray<string>>) =>
   lists.length === 0 ? [] : lists[0]!.filter((language) => lists.every((list) => list.includes(language)))
 
 /** One season's episodes and files, with what Sonarr says of it. */
@@ -82,6 +82,11 @@ const season = (
   nowSeconds: number
 ): SeasonDetail => {
   const media = files.map(mediaFile)
+  const mediaById = new Map(files.map((file) => [file.id, mediaFile(file)]))
+  const fileOf = (episode: SonarrEpisode) => {
+    const file = episode.hasFile === true ? mediaById.get(episode.episodeFileId ?? 0) : undefined
+    return file === undefined ? {} : { file }
+  }
   return {
     id: LibraryId.season(seriesId, number),
     number,
@@ -93,7 +98,8 @@ const season = (
     episodes: [...episodes].sort((left, right) => left.episodeNumber - right.episodeNumber).map((episode) => ({
       ...row(episode),
       onDisk: episode.hasFile === true,
-      monitored: episode.monitored !== false
+      monitored: episode.monitored !== false,
+      ...fileOf(episode)
     })),
     qualities: byCount(media.flatMap((file) => file.quality === undefined ? [] : [file.quality])),
     audioLanguages: inEvery(media.map((file) => file.audioLanguages)),

@@ -84,6 +84,8 @@ export class Calls extends Context.Service<Calls, {
           ? HttpClientRequest.get(call.path)
           : call.method === "DELETE"
           ? HttpClientRequest.delete(call.path)
+          : call.method === "PATCH"
+          ? HttpClientRequest.patch(call.path)
           : call.method === "PUT"
           ? HttpClientRequest.put(call.path)
           : HttpClientRequest.post(call.path)

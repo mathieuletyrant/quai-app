@@ -6,6 +6,7 @@ import {
   type HomeAlertSettings,
   isLaterDownloadClient,
   isLaterMediaServer,
+  isSubtitlesService,
   isVpnAlertKind,
   isVpnService
 } from "@quai/api"
@@ -19,10 +20,12 @@ export interface AppReads {
   readonly mediaServers: boolean
   /** The VPN: Gluetun, the VPN down alert and its button. */
   readonly vpn: boolean
+  /** The subtitles: Bazarr. */
+  readonly subtitles: boolean
 }
 
 export const AppReads = Context.Reference<AppReads>("quai/AppReads", {
-  defaultValue: () => ({ downloadClients: true, mediaServers: true, vpn: true })
+  defaultValue: () => ({ downloadClients: true, mediaServers: true, vpn: true, subtitles: true })
 })
 
 /** What a request's header says the app reads; an app from before sends none. */
@@ -31,7 +34,8 @@ export const appReadsOf = (header: string | undefined): AppReads => {
   return {
     downloadClients: named.includes(appReads.downloadClients),
     mediaServers: named.includes(appReads.mediaServers),
-    vpn: named.includes(appReads.vpn)
+    vpn: named.includes(appReads.vpn),
+    subtitles: named.includes(appReads.subtitles)
   }
 }
 
@@ -39,7 +43,8 @@ export const appReadsOf = (header: string | undefined): AppReads => {
 export const readable = (reads: AppReads) => (service: string): boolean =>
   (reads.downloadClients || !isLaterDownloadClient(service)) &&
   (reads.mediaServers || !isLaterMediaServer(service)) &&
-  (reads.vpn || !isVpnService(service))
+  (reads.vpn || !isVpnService(service)) &&
+  (reads.subtitles || !isSubtitlesService(service))
 
 /** Whether the app can read this kind of alert among a list's values. */
 export const readableKind = (reads: AppReads) => (kind: AlertKind): boolean => reads.vpn || !isVpnAlertKind(kind)

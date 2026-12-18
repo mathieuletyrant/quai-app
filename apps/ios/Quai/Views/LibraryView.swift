@@ -86,6 +86,7 @@ struct LibraryView: View {
     @State private var selected: LibraryItem?
     /// The title a long press asked to delete.
     @State private var toDelete: TitleToDelete?
+    @State private var trailerFailure: String?
     /// The title the A to Z index asked to scroll to.
     @State private var jump: LibraryItem.ID?
     /// The titles shown, worked out once for each change rather than at each drawing.
@@ -146,10 +147,15 @@ struct LibraryView: View {
                 .titleSheetSize()
         }
         .deleteTitleSheet($toDelete)
+        .alert("No trailer to watch", isPresented: Binding(get: { trailerFailure != nil }, set: { if !$0 { trailerFailure = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(trailerFailure ?? "")
+        }
     }
 
     private func menu(for item: LibraryItem) -> some View {
-        LibraryItemMenu(item: item) { toDelete = TitleToDelete(id: item.id, title: item.title) }
+        LibraryItemMenu(item: item, trailerFailed: { trailerFailure = $0 }) { toDelete = TitleToDelete(id: item.id, title: item.title) }
     }
 
     /// "137 titles · 759 GB free"; "Loading…" while it loads, "Not loaded" after a failure.

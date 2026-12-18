@@ -301,6 +301,8 @@ export const SonarrEpisodes = Schema.Array(Schema.Struct({
   episodeNumber: Schema.Number,
   title: Schema.optional(Schema.String),
   hasFile: Schema.optional(Schema.Boolean),
+  /** Its file's id; 0 without one. Episodes of one file share it. */
+  episodeFileId: Schema.optional(Schema.Number),
   monitored: Schema.optional(Schema.Boolean),
   airDateUtc: Schema.optional(Schema.String)
 }))

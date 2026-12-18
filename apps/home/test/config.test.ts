@@ -78,6 +78,14 @@ describe("HomeConfig", () => {
       expect((yield* configFrom({})).gluetun).toBeNull()
     }))
 
+  it.effect("Bazarr takes its address and its key; its address alone is only suggested", () =>
+    Effect.gen(function*() {
+      const config = yield* configFrom({ QUAI_BAZARR_URL: "http://bazarr:6767/", QUAI_BAZARR_API_KEY: "key" })
+      expect(config.bazarr?.url).toBe("http://bazarr:6767")
+      const alone = yield* configFrom({ QUAI_BAZARR_URL: "http://bazarr:6767" })
+      expect([alone.bazarr, alone.suggestedUrls]).toEqual([null, { bazarr: "http://bazarr:6767" }])
+    }))
+
   it.effect("Plex takes its address and its token, as the other services their key", () =>
     Effect.gen(function*() {
       const config = yield* configFrom({ QUAI_PLEX_URL: "http://plex:32400/", QUAI_PLEX_API_KEY: "token" })

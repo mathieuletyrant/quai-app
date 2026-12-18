@@ -259,6 +259,6 @@ struct LibraryQueryTests {
         #expect(season.listed.map(\.name) == ["S03E01 · Same Spa, Different Day", "S03E02 · Special Treatments", "S03E03", "S03E04", "S03E05"])
         #expect(season.listed.map { $0.status(now: now) } == [.onDisk, .notMonitored, .missing, .toAir, .toAir])
         let english = Locale(identifier: "en_GB")
-        #expect(season.listed.map { $0.label(now: now, locale: english) } == ["On disk", "Not monitored", "2 Mar 2025", "31 Jan 2027", "TBA"])
+        #expect(season.listed.map { $0.label(now: now, locale: english) } == ["On disk", "Not monitored", "Missing · 2 Mar 2025", "31 Jan 2027", "TBA"])
     }
 }

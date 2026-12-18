@@ -133,8 +133,39 @@ const previewFiles: FakeHomeOptions["disk"] = Object.fromEntries(previewTorrents
   ])
 }))
 
+/** A language as Bazarr says it. */
+const subtitlesIn = (code2: string) => ({ code2, forced: false, hi: false })
+/** Sintel: Spanish beside its file, German missing. */
+const previewBazarrMovies = (call: { readonly path: string }) => {
+  const radarrId = Number(new URL(call.path, "http://home").searchParams.get("radarrid[]"))
+  const sintel = { radarrId, subtitles: [subtitlesIn("es")], missing_subtitles: [subtitlesIn("de")] }
+  return { json: { data: radarrId === 57 ? [sintel] : [] } }
+}
+/** Every series: English beside each episode, but the seventh of a season and after, where it is missing. */
+const previewBazarrEpisodes = (call: { readonly path: string }) => {
+  const seriesId = Number(new URL(call.path, "http://home").searchParams.get("seriesid[]"))
+  const episodes = fixture("demo/sonarr/episodes-library.json") as ReadonlyArray<
+    { readonly id: number; readonly seriesId: number; readonly episodeNumber: number }
+  >
+  const english = [subtitlesIn("en")]
+  return {
+    json: {
+      data: episodes.filter((episode) => episode.seriesId === seriesId).map(({ episodeNumber, id }) =>
+        episodeNumber < 7
+          ? { sonarrEpisodeId: id, subtitles: english, missing_subtitles: [] }
+          : { sonarrEpisodeId: id, subtitles: [], missing_subtitles: english }
+      )
+    }
+  }
+}
+
 /** Every route the preview's Quai Home answers. */
 export const previewRoutes = (days: number): Readonly<Record<string, Recording>> => ({
+  "bazarr GET /api/system/status": "bazarr/status.json",
+  "bazarr GET /api/movies": previewBazarrMovies,
+  "bazarr GET /api/episodes": previewBazarrEpisodes,
+  "bazarr PATCH /api/movies/subtitles": { status: 204 },
+  "bazarr PATCH /api/episodes/subtitles": { status: 204 },
   "gluetun GET /v1/vpn/status": "gluetun/vpn-status-running.json",
   "gluetun GET /v1/publicip/ip": "gluetun/publicip.json",
   "gluetun GET /v1/portforward": "gluetun/portforward.json",
@@ -207,6 +238,7 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
       title: "Sintel",
       releaseDate: "2010-09-27",
       tagline: "She raised a dragon, and lost it.",
+      relatedVideos: [{ site: "YouTube", key: "eRsGyueVLvQ", name: "Sintel", type: "Trailer" }],
       voteAverage: 7.8,
       mediaInfo: { id: 43, tmdbId: 438631, status: 5 }
     }
@@ -466,7 +498,18 @@ export const previewTrackerSettings = (now: number) =>
  * its trackers and its recorded answers, dates moved by `days`.
  */
 export const previewHomeOptions = (days: number): FakeHomeOptions => ({
-  services: ["radarr", "sonarr", "prowlarr", "qbittorrent", "jellyfin", "seerr", "reclaimerr", "cleanuparr", "gluetun"],
+  services: [
+    "radarr",
+    "sonarr",
+    "prowlarr",
+    "qbittorrent",
+    "jellyfin",
+    "seerr",
+    "reclaimerr",
+    "cleanuparr",
+    "gluetun",
+    "bazarr"
+  ],
   webUrls: {
     radarr: ["http://umbrel.local:7878", "https://radarr.example.com"],
     sonarr: ["http://umbrel.local:8989"],

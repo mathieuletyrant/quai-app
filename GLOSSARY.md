@@ -29,7 +29,8 @@ _Avoid_: the backend, the server (when it could be Quai Home)
 alert settings, the To fix kinds watched, hidden fixes), stored by Quai Home and read by the domain through its home link.
 
 **Service**. One app of the media stack Quai talks to: Radarr, Sonarr, Prowlarr, qBittorrent,
-Transmission, Deluge, rTorrent, Jellyfin, Plex, Seerr, Reclaimerr, Cleanuparr, Gluetun.
+Transmission, Deluge, rTorrent, Jellyfin, Plex, Seerr, Reclaimerr, Cleanuparr, Gluetun,
+Bazarr.
 _Avoid_: app, integration (that is the domain's module for a service)
 
 **Download client** (`DownloadClient`, `packages/domain/src/integrations/downloadClient.ts`). The
@@ -400,18 +401,39 @@ _Avoid_: score, note
 
 **Title page**. What the app shows of one title of the *Library*, opened from its poster or its
 card: where it stands; a movie's file (its quality, its video, the audio and subtitle languages read
-off it); a series' next episode and its seasons, each with what it has on disk, its episodes (each on
-disk, missing, not monitored or to air) and the languages every one of its episodes has; and the
-*title's torrents*. Subtitles
-beside a file (Bazarr's) aren't counted. *Delete* is offered there. Under it, the title's *Title info*.
+off it); a series' next episode and its seasons, each with what it has on disk and its episodes (each
+on disk, with its file's quality, size and languages, or missing, not monitored or to air); and the
+*title's torrents*. In a home with Bazarr its subtitles are the *title's subtitles*; without it, only
+those inside its files. *Delete* is offered there. Under it, the title's *Title info*.
 _Avoid_: detail (in words people read)
 
+**Title's subtitles** (`TitleSubtitles`, `GET /api/library/:id/subtitles`). The languages a movie's
+file, or each episode a season has on disk, has subtitles in: inside the file, as Radarr or Sonarr
+read it, or beside it, as Bazarr keeps them. Forced subtitles alone (only for what is said in another
+language than the film's) don't make a language of them. Read in a home with Bazarr, after the rest of
+the *Title page*: Bazarr not answering is said there, and the page keeps those inside the files. An app
+from before reads the services' names strictly: Quai names Bazarr only to an app that says it reads it
+(`AppReads`).
+_Avoid_: captions, subs
+
+**Missing subtitles** (`MissingSubtitles`). The subtitles Bazarr looks for and hasn't found, for a file
+on disk: by its own languages profiles, Quai has no language to set. Each language (and kind: forced,
+hearing impaired) once, with the season's episodes that miss it. Not a *fix*: Bazarr keeps looking
+on its own.
+_Avoid_: wanted subtitles (Bazarr's word; *wanted* is a title's)
+
+**Search subtitles** (`searchSubtitles`). Bazarr looking at once, at its providers, for a movie's or one
+season's *missing subtitles*, and saving what it finds beside the files. It takes the search and looks
+on its own: what it found shows when the page is read again. Offered on the *Title page*; journaled.
+_Avoid_: download subtitles, Search now (Radarr's and Sonarr's)
+
 **Title info** (`TitleInfo`, `GET /api/titles/:kind/:tmdbId`). What Seerr (TMDB) says of a title, in
-the library or not: its rating (TMDB's average out of 10), tagline, trailer (on YouTube: TMDB's
+the library or not: its rating (TMDB's average out of 10), trailer (on YouTube: TMDB's
 trailer, else its teaser), cast and crew, studios, the
 services it streams on by subscription in the iPhone's region (JustWatch's data, through TMDB), and
 TMDB's recommendations with where each stands in Seerr. Read from Seerr when the page opens, never
-kept. Shown on the *Title page* and on Seerr's page of a title the library hasn't.
+kept. Shown on the *Title page* and on Seerr's page of a title the library hasn't; the trailer is
+also in a title's long press in the *Library*.
 _Avoid_: metadata, details
 
 **Person page** (`Person`, `GET /api/people/:id`). Someone of a title's cast or crew, opened from
@@ -473,8 +495,8 @@ _Avoid_: holder, link (that's the home link), hardlink (outside explaining a cop
 ones those files were imported from, as Radarr or Sonarr remembers it, and their cross-seeds; and,
 when Quai Home sees the library's own files, every torrent that shares them, the one imported from
 gone or not. Shown
-with the movie's file or under the season, each with its ratio and *seed time*; 0 when Quai found
-none and every download client answered. One Quai can't surely
+in a section of the *Title page*, each with its ratio, its *seed time* and the seasons it holds; none
+is said when Quai found none and every download client answered. One Quai can't surely
 tie to the title isn't shown. One whose file was replaced since isn't among them.
 _Avoid_: linked torrents, associated torrents
 

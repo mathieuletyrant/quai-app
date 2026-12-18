@@ -96,6 +96,28 @@ describe("calls", () => {
     )
   })
 
+  it.effect("Bazarr is called with its key, and told to search by PATCH, its query as it is", () => {
+    const seen: Array<Seen> = []
+    return Effect.gen(function*() {
+      const calls = yield* Calls
+      const path = "/api/movies/subtitles?radarrid=12&language=fr&forced=False&hi=False"
+      expect(yield* calls.run(request({ service: "bazarr", method: "PATCH", path }))).toMatchObject({
+        _tag: "Answered"
+      })
+      expect(seen[0]!.url.href).toBe(`http://bazarr:6767${path}`)
+      expect(seen[0]!.method).toBe("PATCH")
+      expect(seen[0]!.headers["x-api-key"]).toBe("masked")
+    }).pipe(
+      Effect.provide(
+        callsWith(
+          () => ({ status: 204 }),
+          seen,
+          configLayer({ bazarr: { url: "http://bazarr:6767", apiKey: Redacted.make("masked") } })
+        )
+      )
+    )
+  })
+
   it.effect("Gluetun not set: the call is refused, nothing leaves Quai Home", () => {
     const seen: Array<Seen> = []
     return Effect.gen(function*() {

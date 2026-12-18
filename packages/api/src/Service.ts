@@ -17,7 +17,8 @@ export const Service = Schema.Literals([
   "seerr",
   "cleanuparr",
   "prowlarr",
-  "gluetun"
+  "gluetun",
+  "bazarr"
 ])
 export type Service = typeof Service.Type
 
@@ -42,3 +43,7 @@ export type MediaServerService = typeof MediaServerService.Type
  */
 export const VpnService = Service.pick(["gluetun"])
 export type VpnService = typeof VpnService.Type
+
+/** The services that find the library's subtitles (GLOSSARY): Bazarr. It takes a key. */
+export const SubtitlesService = Service.pick(["bazarr"])
+export type SubtitlesService = typeof SubtitlesService.Type

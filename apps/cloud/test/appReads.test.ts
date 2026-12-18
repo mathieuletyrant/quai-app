@@ -24,15 +24,26 @@ const current = appReadsOf(appReads.downloadClients)
 describe("what the app says it reads", () => {
   it("named in a header the Cloud passes on to the home; an app from before sends none", () => {
     expect(HomeProtocol.relayedHeaders).toContain(appReadsHeader)
-    expect(before).toEqual({ downloadClients: false, mediaServers: false, vpn: false })
-    expect(current).toEqual({ downloadClients: true, mediaServers: false, vpn: false })
-    expect(appReadsOf(" other , downloadClients ")).toEqual({ downloadClients: true, mediaServers: false, vpn: false })
-    expect(appReadsOf("")).toEqual({ downloadClients: false, mediaServers: false, vpn: false })
-    expect(appReadsOf("downloadclients")).toEqual({ downloadClients: false, mediaServers: false, vpn: false })
+    expect(before).toEqual({ downloadClients: false, mediaServers: false, vpn: false, subtitles: false })
+    expect(current).toEqual({ downloadClients: true, mediaServers: false, vpn: false, subtitles: false })
+    expect(appReadsOf(" other , downloadClients ")).toEqual({
+      downloadClients: true,
+      mediaServers: false,
+      vpn: false,
+      subtitles: false
+    })
+    expect(appReadsOf("")).toEqual({ downloadClients: false, mediaServers: false, vpn: false, subtitles: false })
+    expect(appReadsOf("downloadclients")).toEqual({
+      downloadClients: false,
+      mediaServers: false,
+      vpn: false,
+      subtitles: false
+    })
     expect(appReadsOf("downloadClients,mediaServers")).toEqual({
       downloadClients: true,
       mediaServers: true,
-      vpn: false
+      vpn: false,
+      subtitles: false
     })
   })
 
@@ -105,8 +116,8 @@ describe("what the app says it reads", () => {
   const readsVpn = appReadsOf("downloadClients,mediaServers,vpn")
 
   it("the VPN: Gluetun, which an app reads only once it says so", () => {
-    expect(readsVpn).toEqual({ downloadClients: true, mediaServers: true, vpn: true })
-    expect(appReadsOf("vpn")).toEqual({ downloadClients: false, mediaServers: false, vpn: true })
+    expect(readsVpn).toEqual({ downloadClients: true, mediaServers: true, vpn: true, subtitles: false })
+    expect(appReadsOf("vpn")).toEqual({ downloadClients: false, mediaServers: false, vpn: true, subtitles: false })
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(before))).toEqual(["qbittorrent", "radarr"])
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(appReadsOf("downloadClients,mediaServers")))).toEqual([
       "qbittorrent",
@@ -171,5 +182,30 @@ describe("what the app says it reads", () => {
     // An app that reads it says it all itself.
     expect(notifiedWithUnread(readsVpn, ["diskLow"], ["vpnDown"])).toEqual(["diskLow"])
     expect(notifiedWithUnread(readsVpn, ["diskLow", "vpnDown"], [])).toEqual(["diskLow", "vpnDown"])
+  })
+
+  it("the subtitles: Bazarr, which an app reads only once it says so", () => {
+    expect(appReadsOf("subtitles")).toEqual({
+      downloadClients: false,
+      mediaServers: false,
+      vpn: false,
+      subtitles: true
+    })
+    expect(["bazarr", "gluetun", "radarr"].filter(readable(readsVpn))).toEqual(["gluetun", "radarr"])
+    expect(["bazarr", "gluetun", "radarr"].filter(readable(appReadsOf("vpn,subtitles")))).toHaveLength(3)
+    // Bazarr down stays for an app that can't read it, without its source; it isn't among the services.
+    const down = {
+      id: "serviceDown:bazarr:down",
+      kind: "serviceDown",
+      title: "Bazarr isn't answering",
+      since: 2
+    } as const
+    expect(
+      readableAlerts(readsVpn, {
+        items: [{ ...down, source: "bazarr" }],
+        enabled: ["serviceDown"],
+        services: ["radarr", "bazarr"]
+      })
+    ).toEqual({ items: [down], enabled: ["serviceDown"], services: ["radarr"] })
   })
 })

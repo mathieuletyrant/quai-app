@@ -57,13 +57,19 @@ extension SeasonEpisode {
         return monitored ? .missing : .notMonitored
     }
 
-    /// What the row says on its right: "On disk", "Not monitored", or its air date ("TBA" without one).
+    /// What the row says under its name: "On disk", "Not monitored", "Missing · 2 Mar 2025", or the day
+    /// it airs ("TBA" without one).
     func label(now: Date = .now, locale: Locale = .current) -> String {
         switch status(now: now) {
         case .onDisk: "On disk"
         case .notMonitored: "Not monitored"
-        case .missing, .toAir: EpisodeRow(season: season, episode: episode, title: title, airsAt: airsAt).day(locale: locale) ?? "TBA"
+        case .missing: ["Missing", day(locale: locale)].compactMap(\.self).joined(separator: " · ")
+        case .toAir: day(locale: locale) ?? "TBA"
         }
+    }
+
+    private func day(locale: Locale) -> String? {
+        EpisodeRow(season: season, episode: episode, title: title, airsAt: airsAt).day(locale: locale)
     }
 }
 
@@ -85,6 +91,11 @@ extension SeasonDetail {
     }
 }
 
+extension Components.Schemas.TitleDetail {
+    /// Whether anything of it is on disk, for a torrent to seed.
+    var hasFiles: Bool { file != nil || seasons?.contains { $0.have > 0 } == true }
+}
+
 /// How much of a season, or of a whole series, is on disk.
 enum EpisodesOnDisk {
     /// "8 of 10 · 19 GB", "None of 10 on disk"; nil with no episode to count.
@@ -102,21 +113,27 @@ extension LibraryItem {
     }
 }
 
-/// A movie's file: its quality, its video, its audio and its subtitles.
+/// A movie's file: its quality, its video and its size, then its audio and its subtitles.
 struct MediaFileSection: View {
     let file: Components.Schemas.MediaFile
-    /// Nil when there is nothing to say of them.
-    let torrents: [TitleTorrent]?
+    /// Its subtitles with Bazarr's; nil when they weren't read (no Bazarr, or it didn't answer).
+    let subtitles: SubtitlesOnDisk?
+    let subtitlesSearch: SubtitlesSearch
+    let searchSubtitles: (String) -> Void
 
     var body: some View {
         DetailHeading(title: "File")
-        GroupedSection(footer: "Read off the file by Radarr. Subtitles beside it (Bazarr's) aren't counted.") {
+        GroupedSection {
             if let quality = file.quality { ListRow(title: "Quality", value: quality) }
             if let codec = file.videoCodec { ListRow(title: "Video", value: codec) }
-            ListRow(title: "Audio", value: Languages.names(file.audioLanguages) ?? "Unknown")
-            ListRow(title: "Subtitles", value: Languages.names(file.subtitleLanguages) ?? "None inside")
             ListRow(title: "Size", value: Format.bytes(file.sizeBytes))
-            if let torrents { TitleTorrentsFold(torrents: torrents) }
+        }
+        DetailHeading(title: "Audio & subtitles")
+        Card {
+            AudioAndSubtitles(
+                audio: file.audioLanguages, inside: file.subtitleLanguages, onDisk: subtitles,
+                state: subtitlesSearch, search: searchSubtitles
+            )
         }
     }
 }
@@ -125,12 +142,14 @@ struct MediaFileSection: View {
 struct SeasonsSection: View {
     let seasons: [SeasonDetail]
     let next: EpisodeRow?
-    let torrents: TitleTorrents?
-    let hasDownloadClient: Bool
     /// The season whose Search now runs, and whose has run.
     let searching: String?
     let searched: Set<String>
     let search: (String) -> Void
+    /// Its subtitles with Bazarr's; nil when they weren't read (no Bazarr, or it didn't answer).
+    let subtitles: TitleSubtitles?
+    let subtitlesSearch: SubtitlesSearch
+    let searchSubtitles: (String) -> Void
     @State private var open: Set<String> = []
 
     var body: some View {
@@ -173,58 +192,26 @@ struct SeasonsSection: View {
             .accessibilityIdentifier("season-\(season.number)")
             if isOpen {
                 Rectangle().fill(Palette.separator).frame(height: 1)
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 0) {
                     if !season.monitored {
                         Text("Sonarr doesn't monitor this season.")
                             .font(QuaiFont.caption)
                             .foregroundStyle(Palette.secondaryText)
+                            .padding(14)
                     }
                     ForEach(season.listed, id: \.episode) { episode in
-                        episodeRow(episode)
+                        if episode.episode != season.listed.first?.episode { rowSeparator }
+                        SeasonEpisodeRow(episode: episode, subtitles: subtitles?.of(season.id))
                     }
-                    fileLine("Quality", season.qualities.joined(separator: ", "))
-                    fileLine("Audio", Languages.names(season.audioLanguages) ?? "")
-                    fileLine("Subtitles", Languages.names(season.subtitleLanguages) ?? "")
-                    if season.have > 0, let torrents = torrents.flatMap({
-                        $0.shown($0.of(season: season.number), hasDownloadClient: hasDownloadClient)
-                    }) {
-                        TitleTorrentsFold(torrents: torrents, season: season.number)
-                    }
-                    if !season.missing.isEmpty, season.monitored {
-                        searchButton(season)
-                    }
+                    filesSummary(season)
+                    searches(season)
                 }
-                .padding(14)
             }
         }
         .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
     }
 
-    /// "S02E03 · Who Is Alive?" and where it stands: on disk, missing (its date, in Wanted's colour),
-    /// not monitored, or the day it airs.
-    private func episodeRow(_ episode: SeasonEpisode) -> some View {
-        let status = episode.status()
-        return HStack(alignment: .firstTextBaseline) {
-            Text(episode.name)
-                .font(QuaiFont.subheadline)
-                .foregroundStyle(status == .onDisk ? Palette.primaryText : Palette.secondaryText)
-                .lineLimit(2)
-            Spacer(minLength: 8)
-            Text(episode.label())
-                .font(QuaiFont.caption)
-                .foregroundStyle(statusColor(status))
-        }
-    }
-
-    private func statusColor(_ status: EpisodeStatus) -> Color {
-        switch status {
-        case .onDisk: Palette.ok
-        case .missing: Palette.wantedText
-        case .notMonitored, .toAir: Palette.tertiaryText
-        }
-    }
-
-    /// "Audio  French, English", only when the season's files say it.
+    /// "Quality  WEBDL-1080p", only when the season's files say it.
     @ViewBuilder private func fileLine(_ title: String, _ value: String) -> some View {
         if !value.isEmpty {
             HStack(alignment: .firstTextBaseline) {
@@ -235,17 +222,124 @@ struct SeasonsSection: View {
         }
     }
 
-    @ViewBuilder private func searchButton(_ season: SeasonDetail) -> some View {
-        if searched.contains(season.id) {
-            Label("Sonarr is searching", systemImage: "checkmark.circle.fill")
-                .font(QuaiFont.eyebrow)
-                .foregroundStyle(Palette.ok)
-        } else if searching == season.id {
-            ProgressView().frame(maxWidth: .infinity)
-        } else {
-            Button("Search for \(season.missing.count == 1 ? "it" : "them") now") { search(season.id) }
-                .buttonStyle(PillButtonStyle(prominent: false))
-                .accessibilityIdentifier("search-season-\(season.number)")
+    private var rowSeparator: some View {
+        Rectangle().fill(Palette.separator).frame(height: 1).padding(.leading, 14)
+    }
+
+    /// Its files' quality and languages, from a Quai Home that doesn't send each episode's.
+    @ViewBuilder private func filesSummary(_ season: SeasonDetail) -> some View {
+        if season.have > 0, !season.listed.contains(where: { $0.file != nil }) {
+            rowSeparator
+            VStack(alignment: .leading, spacing: 10) {
+                fileLine("Quality", season.qualities.joined(separator: ", "))
+                fileLine("Audio", Languages.names(season.audioLanguages) ?? "")
+                fileLine("Subtitles", Languages.names(season.subtitleLanguages) ?? "")
+            }
+            .padding(14)
+        }
+    }
+
+    /// The searches for what the season misses: its episodes, its subtitles.
+    @ViewBuilder private func searches(_ season: SeasonDetail) -> some View {
+        let missesEpisodes = !season.missing.isEmpty && season.monitored
+        let missesSubtitles = subtitles?.of(season.id)?.missing.isEmpty == false
+        if missesEpisodes || missesSubtitles {
+            rowSeparator
+            FlowLayout(spacing: 20) {
+                if missesEpisodes {
+                    SearchAction(
+                        title: "Search now", asked: "Sonarr is searching", state: state(of: season),
+                        identifier: "search-season-\(season.number)"
+                    ) { search(season.id) }
+                }
+                if missesSubtitles {
+                    SearchSubtitles(id: season.id, state: subtitlesSearch, search: searchSubtitles)
+                }
+            }
+            .padding(14)
+        }
+    }
+
+    private func state(of season: SeasonDetail) -> SearchAction.State {
+        searched.contains(season.id) ? .asked : searching == season.id ? .running : .idle
+    }
+}
+
+/// One episode of an unfolded season: its number, its name, then its file (quality, size, the languages
+/// it is heard and read in, the subtitles it misses), or why it has none.
+private struct SeasonEpisodeRow: View {
+    let episode: SeasonEpisode
+    /// Its season's, with Bazarr's; nil when they weren't read.
+    let subtitles: SubtitlesOnDisk?
+
+    var body: some View {
+        let status = episode.status()
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text("\(episode.episode)")
+                .font(.system(.body, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(Palette.tertiaryText)
+                .frame(minWidth: 24, alignment: .leading)
+                .accessibilityLabel("Episode \(episode.episode)")
+            VStack(alignment: .leading, spacing: 5) {
+                Text(episode.title ?? "Episode \(episode.episode)")
+                    .font(.system(.body, weight: .medium))
+                    .foregroundStyle(status == .onDisk ? Palette.primaryText : Palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let file = episode.file {
+                    Text([file.quality, Format.bytes(file.sizeBytes)].compactMap(\.self).joined(separator: " · "))
+                        .foregroundStyle(Palette.secondaryText)
+                    languages(file)
+                } else {
+                    Text(episode.label()).foregroundStyle(color(status))
+                }
+            }
+            .font(QuaiFont.caption)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if status == .onDisk {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(Palette.ok)
+                    .accessibilityLabel("On disk")
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private func languages(_ file: Components.Schemas.MediaFile) -> some View {
+        let missing = subtitles?.missing(in: episode.episode) ?? []
+        if let audio = Languages.names(file.audioLanguages) {
+            line("speaker.wave.2", label: "Audio") { Text(audio).foregroundStyle(Palette.secondaryText) }
+        }
+        line("captions.bubble", label: "Subtitles") {
+            if let read = Languages.names(subtitles?.languages(of: episode.episode) ?? file.subtitleLanguages) {
+                Text(read).foregroundStyle(Palette.secondaryText)
+            } else if missing.isEmpty {
+                Text("None").foregroundStyle(Palette.tertiaryText)
+            }
+            ForEach(missing, id: \.self) { one in
+                Text("\(one.name()) missing").foregroundStyle(Palette.wantedText)
+            }
+        }
+    }
+
+    private func line(_ systemImage: String, label: String, @ViewBuilder words: () -> some View) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: systemImage)
+                .font(.system(.caption2))
+                .foregroundStyle(Palette.tertiaryText)
+                .frame(width: 18, alignment: .leading)
+                .accessibilityLabel(label)
+            FlowLayout(spacing: 8) { words() }
+        }
+    }
+
+    private func color(_ status: EpisodeStatus) -> Color {
+        switch status {
+        case .onDisk: Palette.ok
+        case .missing: Palette.wantedText
+        case .notMonitored, .toAir: Palette.tertiaryText
         }
     }
 }

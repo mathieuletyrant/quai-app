@@ -1,4 +1,5 @@
 import { type HomeProtocol, journalSourceNames, type ServiceCheck } from "@quai/api"
+import { BazarrStatus, bazarrStatusRead } from "@quai/domain/integrations/bazarr.ts"
 import { probes } from "@quai/domain/integrations/health.ts"
 import { xmlRpcAnswer } from "@quai/domain/integrations/xmlRpc.ts"
 import { Effect, Option, Schema } from "effect"
@@ -27,7 +28,8 @@ export const checkPaths: Record<HomeProtocol.HomeService, string | { readonly pa
     seerr: "/api/v1/auth/me",
     cleanuparr: "/api/jobs/QueueCleaner",
     // Its VPN's status: refused (401) unless its role allows the route with this key.
-    gluetun: "/v1/vpn/status"
+    gluetun: "/v1/vpn/status",
+    bazarr: bazarrStatusRead.path
   }
 
 const decodeVersion = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ version: Schema.String })))
@@ -46,6 +48,8 @@ const decodeResultVersion = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ result: Schema.String }))
 )
 
+const decodeBazarrVersion = Schema.decodeUnknownOption(Schema.fromJsonString(BazarrStatus))
+
 /** The version a 2xx answer says, each service its own way; none when it says none Quai reads. */
 const versionOf = (service: HomeProtocol.HomeService, body: string): Option.Option<string> => {
   switch (service) {
@@ -61,6 +65,8 @@ const versionOf = (service: HomeProtocol.HomeService, body: string): Option.Opti
       return Option.filter(xmlRpcAnswer(body), (version) => typeof version === "string") as Option.Option<string>
     case "plex":
       return Option.map(decodePlexVersion(body), (decoded) => decoded.MediaContainer.version.split("-")[0]!)
+    case "bazarr":
+      return Option.map(decodeBazarrVersion(body), (decoded) => decoded.data.bazarr_version)
     default:
       return Option.map(decodeVersion(body), (decoded) => decoded.version)
   }

@@ -242,7 +242,12 @@ struct SearchResultDetail: View {
     /// Set on a page pushed in a title's sheet: closes the sheet.
     var closeSheet: (() -> Void)?
     let request: () -> Void
+    @Environment(\.openURL) private var openURL
     @State private var info: TitleInfo?
+
+    private var shortcuts: [TitleShortcut] {
+        info?.trailer.map { trailer in [.trailer { openURL(trailer) }] } ?? []
+    }
 
     private var stateLine: (text: String, color: Color) {
         switch state {
@@ -259,11 +264,9 @@ struct SearchResultDetail: View {
             title: result.title,
             facts: [result.facts, Rating.label(info?.rating ?? result.rating)].compactMap(\.self).joined(separator: " · "),
             status: stateLine,
+            shortcuts: shortcuts,
             close: closeSheet == nil ? { dismiss() } : nil
         ) {
-            if let tagline = info?.tagline {
-                Tagline(text: tagline)
-            }
             if let notice {
                 MessageTile(title: noticeTitle, message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
             }
@@ -272,21 +275,13 @@ struct SearchResultDetail: View {
                     .buttonStyle(PillButtonStyle())
             }
         } details: {
-            if let overview = result.overview {
-                Card(spacing: 8) {
-                    Text("STORY").font(QuaiFont.eyebrow).foregroundStyle(Palette.secondaryText)
-                    Text(overview)
-                        .font(QuaiFont.subheadline)
-                        .foregroundStyle(Palette.primaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
+            StoryCard(overview: result.overview)
             if let info {
                 TitleInfoSections(info: info)
             }
         }
         .posterBackdrop(PosterSize.grid.url(result.posterUrl))
-        .pushedInTitleSheet(closeSheet)
+        .pushedInTitleSheet(closeSheet, shortcuts: shortcuts)
         .task(id: result.id) {
             info = try? await connection.titleInfo(result.kind, tmdbId: result.tmdbId)
         }

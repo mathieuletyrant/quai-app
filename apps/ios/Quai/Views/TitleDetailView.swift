@@ -26,6 +26,10 @@ struct TitleDetailView: View {
     /// Its torrents, read after the rest: nil until then, or when they couldn't be.
     @State private var torrents: TitleTorrents?
     @State private var torrentsError: String?
+    /// Its subtitles with Bazarr's, read after the rest: nil until then, without Bazarr, or when they couldn't be.
+    @State private var subtitles: TitleSubtitles?
+    @State private var subtitlesError: String?
+    @State private var subtitlesSearch = SubtitlesSearch()
     @State private var toDelete: TitleToDelete?
     /// The id (the title's, or a season's) whose Search now runs, and those that ran.
     @State private var searching: String?
@@ -36,6 +40,17 @@ struct TitleDetailView: View {
     /// The series to request more seasons of, when Quai Home reaches Seerr.
     private var requestable: SearchResult? {
         connection.reaches(.seerr) ? item.seerrSeries : nil
+    }
+
+    private var shortcuts: [TitleShortcut] {
+        var shown: [TitleShortcut] = []
+        if let trailer = info?.trailer { shown.append(.trailer { openURL(trailer) }) }
+        if let webUrls = item.webUrls, !webUrls.isEmpty {
+            shown.append(.service(item.serviceName) {
+                Task { if let page = await connection.siteToOpen(webUrls) { openURL(page) } }
+            })
+        }
+        return shown
     }
 
     private var statusLine: (text: String, color: Color) {
@@ -63,13 +78,11 @@ struct TitleDetailView: View {
             facts: [item.caption, item.runtimeLabel, Rating.label(info?.rating)].compactMap(\.self).joined(separator: " · "),
             genres: item.genres.flatMap { $0.isEmpty ? nil : $0.prefix(3).joined(separator: ", ") },
             status: statusLine,
+            shortcuts: shortcuts,
             close: closeSheet == nil ? { dismiss() } : nil
         ) {
             if item.status == .downloading, let progress = item.progress {
                 ProgressBar(value: progress, color: Palette.downloads)
-            }
-            if let tagline = info?.tagline {
-                Tagline(text: tagline)
             }
             if let notice {
                 MessageTile(title: noticeTitle, message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
@@ -91,6 +104,7 @@ struct TitleDetailView: View {
                 }
             }
         } details: {
+            StoryCard(overview: item.overview)
             GroupedSection {
                 if let episodesLine = item.episodesLine {
                     ListRow(title: "Episodes", value: episodesLine)
@@ -105,44 +119,26 @@ struct TitleDetailView: View {
             }
             if let file = detail?.file {
                 MediaFileSection(
-                    file: file,
-                    torrents: torrents.flatMap { $0.shown($0.torrents, hasDownloadClient: connection.hasDownloadClient) }
+                    file: file, subtitles: subtitles?.of(item.id), subtitlesSearch: subtitlesSearch, searchSubtitles: searchSubtitles
                 )
             }
             if let seasons = detail?.seasons, !seasons.isEmpty {
                 SeasonsSection(
-                    seasons: seasons, next: detail?.next, torrents: torrents,
-                    hasDownloadClient: connection.hasDownloadClient, searching: searching, searched: searched
-                ) { searchNow($0) }
+                    seasons: seasons, next: detail?.next, searching: searching, searched: searched,
+                    search: searchNow, subtitles: subtitles, subtitlesSearch: subtitlesSearch, searchSubtitles: searchSubtitles
+                )
             }
-            ForEach([detailError, torrentsError ?? torrents?.unavailableLine].compactMap(\.self), id: \.self) { problem in
+            if detail?.hasFiles == true, let torrents = torrents?.shown(hasDownloadClient: connection.hasDownloadClient) {
+                TitleTorrentsSection(torrents: torrents)
+            }
+            ForEach([detailError, torrentsError ?? torrents?.unavailableLine, subtitlesError].compactMap(\.self), id: \.self) { problem in
                 Text(problem)
                     .font(QuaiFont.caption)
                     .foregroundStyle(Palette.secondaryText)
                     .padding(.horizontal, 4)
             }
-            if let overview = item.overview {
-                Card(spacing: 8) {
-                    Text("STORY").font(QuaiFont.eyebrow).foregroundStyle(Palette.secondaryText)
-                    Text(overview)
-                        .font(QuaiFont.subheadline)
-                        .foregroundStyle(Palette.primaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
             if let info {
                 TitleInfoSections(info: info)
-            }
-            if let webUrls = item.webUrls, !webUrls.isEmpty {
-                GroupedSection {
-                    Button {
-                        Task { if let page = await connection.siteToOpen(webUrls) { openURL(page) } }
-                    } label: {
-                        ListRow(title: "Open in \(item.serviceName)", systemImage: "arrow.up.right.square", iconColor: Palette.accent, chevron: true)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("open-in-service")
-                }
             }
             if item.canBeDeleted {
                 GroupedSection {
@@ -159,11 +155,12 @@ struct TitleDetailView: View {
             noticeTitle = outcome.title
             notice = outcome.notice
         }
-        .pushedInTitleSheet(closeSheet)
+        .pushedInTitleSheet(closeSheet, shortcuts: shortcuts)
         // Gone from the library, or without its files: its page closes.
         .deleteTitleSheet($toDelete) { if let closeSheet { closeSheet() } else { dismiss() } }
         .task(id: item.id) { await loadDetail() }
         .task(id: item.id) { await loadTorrents() }
+        .task(id: item.id) { await loadSubtitles() }
         .task(id: item.tmdbId) { await loadInfo() }
         .alert(failureTitle, isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
@@ -200,10 +197,9 @@ struct TitleDetailView: View {
         }
     }
 
-    /// Its title info, when Quai Home reaches Seerr and Radarr or Sonarr knows its TMDB id. Nothing
-    /// shows when it can't be read: the rest of the page doesn't need it.
+    /// Nothing shows when it can't be read: the rest of the page doesn't need it.
     private func loadInfo() async {
-        guard connection.reaches(.seerr), let tmdbId = item.tmdbId, tmdbId > 0 else { return }
+        guard let tmdbId = connection.titleInfoId(of: item) else { return }
         info = try? await connection.titleInfo(item.kind, tmdbId: tmdbId)
     }
 
@@ -226,6 +222,32 @@ struct TitleDetailView: View {
             return
         } catch {
             torrentsError = "Couldn't read its torrents: \(error.quaiMessage)"
+        }
+    }
+
+    private func loadSubtitles() async {
+        guard connection.reaches(.bazarr) else { return }
+        do {
+            subtitles = try await connection.titleSubtitles(item)
+            subtitlesError = nil
+        } catch where error.isCancellation {
+            return
+        } catch {
+            subtitlesError = "Couldn't read its subtitles: \(error.quaiMessage)"
+        }
+    }
+
+    private func searchSubtitles(_ id: String) {
+        subtitlesSearch.running = id
+        Task {
+            do {
+                try await Felt.result(await connection.searchSubtitles(id))
+                subtitlesSearch.asked.insert(id)
+            } catch {
+                failureTitle = "Couldn't search"
+                failure = error.message(replacing: failure)
+            }
+            subtitlesSearch.running = nil
         }
     }
 

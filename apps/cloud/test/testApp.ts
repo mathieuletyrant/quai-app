@@ -25,6 +25,7 @@ import { IntegrationsLive } from "@quai/domain/integrations/All.ts"
 import { Seerr } from "@quai/domain/integrations/seerr.ts"
 import { DeleteTitle } from "@quai/domain/library/DeleteTitle.ts"
 import { Library } from "@quai/domain/library/Library.ts"
+import { TitleSubtitles } from "@quai/domain/library/TitleSubtitles.ts"
 import { PublicAccess } from "@quai/domain/PublicAccess.ts"
 import { Apns, type ApnsError, type ApnsRequest } from "@quai/domain/push/Apns.ts"
 import { Requests } from "@quai/domain/requests/Requests.ts"
@@ -74,6 +75,7 @@ export const testAppWith = <E>(
         TestRunner.layer,
         Library.layer.pipe(Layer.provide(Seerr.layer)),
         DeleteTitle.layer.pipe(Layer.provide(Seerr.layer)),
+        TitleSubtitles.layer,
         Storage.layer,
         FreeUpSpace.layerWithoutLoop,
         Requests.layerWithoutLoop.pipe(Layer.provide(Seerr.layer)),

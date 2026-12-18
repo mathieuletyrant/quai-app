@@ -103,6 +103,11 @@ const about: Record<
     key: "Prowlarr, Settings → General → API Key.",
     example: "http://prowlarr:9696"
   },
+  bazarr: {
+    use: "The subtitles beside your files on a title's page, those missing, and searching for them.",
+    key: "Bazarr, Settings → General → Security → API Key.",
+    example: "http://bazarr:6767"
+  },
   gluetun: {
     use: "Whether the VPN is up, where it comes out, and restarting it from the app.",
     key: "The apikey of a role in Gluetun's config.toml.",

@@ -112,14 +112,15 @@ private struct DiscoverDestination: View {
 
 extension View {
     /// On a page pushed in a title's sheet (`close` set): the system's bar, see-through, with the
-    /// sheet's close beside the back button. On the root, nothing: it has its own close.
-    func pushedInTitleSheet(_ close: (() -> Void)?) -> some View {
-        modifier(PushedInTitleSheet(close: close))
+    /// title's shortcuts and the sheet's close. On the root, nothing: it has its own.
+    func pushedInTitleSheet(_ close: (() -> Void)?, shortcuts: [TitleShortcut] = []) -> some View {
+        modifier(PushedInTitleSheet(close: close, shortcuts: shortcuts))
     }
 }
 
 private struct PushedInTitleSheet: ViewModifier {
     let close: (() -> Void)?
+    let shortcuts: [TitleShortcut]
 
     func body(content: Content) -> some View {
         if let close {
@@ -128,6 +129,13 @@ private struct PushedInTitleSheet: ViewModifier {
                 // No hidden bar background here: it would take the scroll edge blur with it, and
                 // the page would scroll sharp under the back and close buttons.
                 .toolbar {
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        ForEach(shortcuts) { shortcut in
+                            Button(shortcut.label, systemImage: shortcut.systemImage, action: shortcut.open)
+                                .accessibilityIdentifier(shortcut.id)
+                        }
+                    }
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
                     ToolbarItem(placement: .topBarTrailing) {
                         Button(role: .close) { close() }
                     }
@@ -166,7 +174,29 @@ private struct SeerrTitlePage: View {
 
 // MARK: Sections
 
-/// Title info's sections on a title's page: its trailer, Cast & Crew, Where to watch, Recommendations, Studios.
+extension Components.Schemas.TitleInfo {
+    /// On YouTube (the app, else Safari): TMDB's trailer, else its teaser.
+    var trailer: URL? { trailerUrl.flatMap(URL.init(string:)) }
+}
+
+/// What opens a title elsewhere: an icon at the top of its page, a line of its long press in the Library.
+struct TitleShortcut: Identifiable {
+    let id: String
+    let label: String
+    let systemImage: String
+    let open: () -> Void
+
+    static func trailer(open: @escaping () -> Void) -> TitleShortcut {
+        TitleShortcut(id: "watch-trailer", label: "Watch the trailer", systemImage: "play.rectangle", open: open)
+    }
+
+    /// Its page in Radarr or Sonarr.
+    static func service(_ name: String, open: @escaping () -> Void) -> TitleShortcut {
+        TitleShortcut(id: "open-in-service", label: "Open in \(name)", systemImage: "arrow.up.right.square", open: open)
+    }
+}
+
+/// Title info's sections on a title's page: Cast & Crew, Where to watch, Recommendations, Studios.
 /// Each shows only when it has something, but Where to watch, which says so.
 struct TitleInfoSections: View {
     let info: TitleInfo
@@ -178,14 +208,6 @@ struct TitleInfoSections: View {
     }
 
     var body: some View {
-        // Opens YouTube (the app, else Safari): TMDB's trailer, else its teaser.
-        if let trailer = info.trailerUrl.flatMap(URL.init(string:)) {
-            Link(destination: trailer) {
-                Label("Watch the trailer", systemImage: "play.fill")
-            }
-            .buttonStyle(PillButtonStyle(prominent: false))
-            .accessibilityHint("Opens YouTube")
-        }
         if !people.isEmpty {
             DetailHeading(title: "Cast & Crew")
             ScrollView(.horizontal) {
@@ -226,15 +248,20 @@ struct TitleInfoSections: View {
     }
 }
 
-/// A title's tagline, under its poster: "“Beyond fear, destiny awaits.”"
-struct Tagline: View {
-    let text: String
+/// What a title is about; nothing without an overview.
+struct StoryCard: View {
+    let overview: String?
 
     var body: some View {
-        Text("“\(text)”")
-            .font(.system(.subheadline).italic())
-            .foregroundStyle(Palette.secondaryText)
-            .fixedSize(horizontal: false, vertical: true)
+        if let overview {
+            Card(spacing: 8) {
+                Text("STORY").font(QuaiFont.eyebrow).foregroundStyle(Palette.secondaryText)
+                Text(overview)
+                    .font(QuaiFont.subheadline)
+                    .foregroundStyle(Palette.primaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }
 

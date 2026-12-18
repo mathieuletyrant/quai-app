@@ -1,0 +1,177 @@
+{
+  "data": [
+    {
+      "audio_language": [
+        {
+          "name": "English",
+          "code2": "en",
+          "code3": "eng"
+        }
+      ],
+      "episode": 2,
+      "missing_subtitles": [
+        {
+          "name": "French",
+          "code2": "fr",
+          "code3": "fra",
+          "forced": false,
+          "hi": false
+        }
+      ],
+      "monitored": true,
+      "path": "/downloads/shows/Severance/Season 02/Severance.S02E02.mkv",
+      "season": 2,
+      "sonarrEpisodeId": 3004,
+      "sonarrSeriesId": 3,
+      "subtitles": [],
+      "title": "Goodbye, Mrs. Selvig",
+      "sceneName": null
+    },
+    {
+      "audio_language": [
+        {
+          "name": "English",
+          "code2": "en",
+          "code3": "eng"
+        }
+      ],
+      "episode": 1,
+      "missing_subtitles": [
+        {
+          "name": "English",
+          "code2": "en",
+          "code3": "eng",
+          "forced": false,
+          "hi": false
+        },
+        {
+          "name": "Spanish",
+          "code2": "es",
+          "code3": "spa",
+          "forced": false,
+          "hi": true
+        }
+      ],
+      "monitored": true,
+      "path": "/downloads/shows/Severance/Season 02/Severance.S02E01.mkv",
+      "season": 2,
+      "sonarrEpisodeId": 3003,
+      "sonarrSeriesId": 3,
+      "subtitles": [
+        {
+          "name": "English",
+          "code2": "en",
+          "code3": "eng",
+          "forced": true,
+          "hi": false,
+          "path": "/downloads/shows/Severance/Season 02/Severance.S02E01.en.forced.srt",
+          "file_size": 41210,
+          "embedded_track_id": null,
+          "id": 13
+        }
+      ],
+      "title": "Hello, Ms. Cobel",
+      "sceneName": null
+    },
+    {
+      "audio_language": [
+        {
+          "name": "English",
+          "code2": "en",
+          "code3": "eng"
+        }
+      ],
+      "episode": 2,
+      "missing_subtitles": [
+        {
+          "name": "Spanish",
+          "code2": "es",
+          "code3": "spa",
+          "forced": false,
+          "hi": false
+        }
+      ],
+      "monitored": true,
+      "path": "/downloads/shows/Severance/Season 01/Severance.S01E02.mkv",
+      "season": 1,
+      "sonarrEpisodeId": 3002,
+      "sonarrSeriesId": 3,
+      "subtitles": [
+        {
+          "name": "English",
+          "code2": "en",
+          "code3": "eng",
+          "forced": false,
+          "hi": false,
+          "path": null,
+          "file_size": null,
+          "embedded_track_id": 2,
+          "id": 11
+        },
+        {
+          "name": "French",
+          "code2": "fr",
+          "code3": "fra",
+          "forced": false,
+          "hi": false,
+          "path": "/downloads/shows/Severance/Season 01/Severance.S01E02.fr.srt",
+          "file_size": 41210,
+          "embedded_track_id": null,
+          "id": 12
+        }
+      ],
+      "title": "Half Loop",
+      "sceneName": null
+    },
+    {
+      "audio_language": [
+        {
+          "name": "English",
+          "code2": "en",
+          "code3": "eng"
+        }
+      ],
+      "episode": 1,
+      "missing_subtitles": [
+        {
+          "name": "Spanish",
+          "code2": "es",
+          "code3": "spa",
+          "forced": false,
+          "hi": false
+        }
+      ],
+      "monitored": true,
+      "path": "/downloads/shows/Severance/Season 01/Severance.S01E01.mkv",
+      "season": 1,
+      "sonarrEpisodeId": 3001,
+      "sonarrSeriesId": 3,
+      "subtitles": [
+        {
+          "name": "English",
+          "code2": "en",
+          "code3": "eng",
+          "forced": false,
+          "hi": false,
+          "path": null,
+          "file_size": null,
+          "embedded_track_id": 2,
+          "id": 9
+        },
+        {
+          "name": "French",
+          "code2": "fr",
+          "code3": "fra",
+          "forced": false,
+          "hi": false,
+          "path": null,
+          "file_size": null,
+          "embedded_track_id": 3,
+          "id": 10
+        }
+      ],
+      "title": "Good News About Hell",
+      "sceneName": null
+    }
+  ]
+}

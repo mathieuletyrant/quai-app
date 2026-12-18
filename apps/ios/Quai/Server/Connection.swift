@@ -460,6 +460,21 @@ final class Connection {
         }
     }
 
+    /// A title's subtitles, with those Bazarr keeps beside its files; nil from a home without Bazarr, or
+    /// a Quai Home before them.
+    func titleSubtitles(_ item: LibraryItem) async throws -> Components.Schemas.TitleSubtitles? {
+        do {
+            return try await reading { try await $0.getTitleSubtitles(path: .init(id: item.id)).ok.body.json }
+        } catch ConnectionError.server(404) {
+            return nil
+        }
+    }
+
+    /// Search subtitles: Bazarr looks for those a movie, or one season (its id), misses.
+    func searchSubtitles(_ id: String) async throws {
+        _ = try await requiredClient().searchTitleSubtitles(path: .init(id: id)).noContent
+    }
+
     /// Search now: Radarr or Sonarr looks for what the title, or one season (its id), misses.
     func searchNow(_ id: String) async throws {
         _ = try await requiredClient().searchTitle(path: .init(id: id)).noContent
@@ -819,6 +834,13 @@ final class Connection {
     /// A series' seasons, and where each stands, for the season picker.
     func seasons(of result: Components.Schemas.SearchResult) async throws -> [Components.Schemas.SeasonChoice] {
         try await reading { try await $0.listSeasons(path: .init(tmdbId: String(result.tmdbId))).ok.body.json }.seasons
+    }
+
+    /// The TMDB id to read a library title's title info with: nil when Quai Home doesn't reach Seerr, or
+    /// Radarr or Sonarr doesn't know it.
+    func titleInfoId(of item: Components.Schemas.LibraryItem) -> Int? {
+        guard reaches(.seerr), let tmdbId = item.tmdbId, tmdbId > 0 else { return nil }
+        return tmdbId
     }
 
     /// What Seerr says of a title (GLOSSARY: title info), with where it streams in the iPhone's region.
