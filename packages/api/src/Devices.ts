@@ -172,6 +172,11 @@ export const DevicePreferences = Schema.Struct({
    * as they were then: those no longer an alert's (`plannedDeletion`) are ignored.
    */
   mutedAlerts: Schema.optionalKey(Schema.Array(Schema.String)),
+  /**
+   * Whether this iPhone is notified when Quai Home is offline, and when it's back (Quai Cloud tells
+   * it). Absent: it is. Always answered: absent from an answer, this Quai Home is from before.
+   */
+  notifiedOffline: Schema.optionalKey(Schema.Boolean),
   /** What this iPhone wants notified once gone. Absent: nothing, Gone is off until turned on. */
   gone: Schema.optionalKey(Schema.Array(GoneKind)),
   /**

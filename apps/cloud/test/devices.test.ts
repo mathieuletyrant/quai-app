@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { appReads, appReadsHeader, defaultAlertSettings, DeviceAuth, type Flow, QuaiApi } from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
-import { Devices, quietTurned } from "@quai/domain/home/Devices.ts"
+import { Devices, offlineRecipients, quietTurned } from "@quai/domain/home/Devices.ts"
 import * as DeviceToken from "@quai/domain/home/DeviceToken.ts"
 import { HomeLink } from "@quai/domain/home/HomeLink.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
@@ -223,6 +223,7 @@ describe("preferences", () => {
       // Its notifications as they stand, every kind until it chooses; and for the app of 3.8, its alert settings.
       expect(yield* phone.devices.preferences()).toEqual({
         notifiedAlerts: ["serviceDown", "diskLow", "arrHealth", "notConnectable"],
+        notifiedOffline: true,
         alerts: settingsBeforeVpn
       })
       expect((yield* phone.flows.list()).map((flow) => flow.id)).toEqual(["download", "playback", "request", "today"])
@@ -246,6 +247,54 @@ describe("preferences", () => {
       const sized = { ...homeTiles, small: ["storage", "aNewTile"] }
       yield* phone.devices.savePreferences({ payload: { homeTiles: sized } })
       expect((yield* phone.devices.preferences()).homeTiles).toEqual(sized)
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("Quai Home offline: which iPhones Quai Cloud notifies", () => {
+  const document = (id: string, more: object = {}) => ({
+    id,
+    name: id,
+    tokenHash: id,
+    apnsEnvironment: "production",
+    pushToStartToken: null,
+    pairedAt: 0,
+    lastSeenAt: null,
+    preferences: {},
+    dismissed: {},
+    ...more
+  })
+
+  it("every iPhone that allowed notifications, but one that turned it off", () => {
+    const documents = new Map<string, unknown>([
+      ["devices/a", document("a", { notificationToken: "n-a" })],
+      ["devices/b", document("b")],
+      ["devices/c", document("c", { notificationToken: "n-c", preferences: { notifiedOffline: false } })],
+      ["devices/d", document("d", { notificationToken: "n-d", preferences: { notifiedOffline: true } })],
+      ["devices/odd", "not an iPhone"],
+      ["pairing/x", document("x", { notificationToken: "n-x" })]
+    ])
+    expect(offlineRecipients(documents).map((iphone) => iphone.token)).toEqual(["n-a", "n-d"])
+    expect(offlineRecipients(new Map())).toEqual([])
+  })
+
+  it.effect("on until the iPhone turns it off; an app from before leaves it as it was", () =>
+    Effect.gen(function*() {
+      yield* connectedHome
+      const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+        payload: { serverUrls: [] }
+      })
+      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { ...iphone, code: qr.code }
+      })
+      const phone = yield* signedIn(token)
+      expect((yield* phone.devices.preferences()).notifiedOffline).toBe(true)
+      expect((yield* phone.devices.savePreferences({ payload: { notifiedOffline: false } })).notifiedOffline).toBe(
+        false
+      )
+      yield* phone.devices.savePreferences({ payload: { gone: ["seedCleanup"] } })
+      expect((yield* phone.devices.preferences()).notifiedOffline).toBe(false)
+      yield* phone.devices.savePreferences({ payload: { notifiedOffline: true } })
+      expect((yield* phone.devices.preferences()).notifiedOffline).toBe(true)
     }).pipe(Effect.provide(TestApp)))
 })
 

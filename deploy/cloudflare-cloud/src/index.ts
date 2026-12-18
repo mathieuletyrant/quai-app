@@ -2,9 +2,9 @@
 // Worker on cloud.quai.stream. Quai Cloud keeps its homes' links in memory, so every request goes
 // to the same instance. A Quai Home's WebSocket keeps the container awake; with none open, it
 // sleeps after an hour and starts again on the next request. The container and the Durable Object
-// in front of it both stay in the EU. It stores nothing, so a restart only
-// makes each Quai Home reconnect: the container starts again when the Worker's settings changed
-// (a secret added), which a rollout alone doesn't pass on.
+// in front of it both stay in the EU. It stores nothing, so a restart only makes each Quai Home
+// reconnect, and forgets those offline then, whose iPhones aren't told: the container starts again
+// when the Worker's settings changed (a secret added), which a rollout alone doesn't pass on.
 import { Container } from "@cloudflare/containers"
 import { type CloudSettings, containerEnvironment, needsRestart, settingsFingerprint } from "./environment.ts"
 

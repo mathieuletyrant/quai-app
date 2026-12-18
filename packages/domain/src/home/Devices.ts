@@ -165,6 +165,9 @@ export const notifiedAlertKinds = (preferences: DevicePreferences): ReadonlyArra
   return alertKinds.filter((kind) => !muted.has(kind))
 }
 
+/** Whether one iPhone is notified that Quai Home is offline: unless it turned it off. */
+export const isNotifiedOffline = (preferences: DevicePreferences): boolean => preferences.notifiedOffline ?? true
+
 export const notifiedFixKinds = (preferences: DevicePreferences): ReadonlyArray<FixKind> =>
   preferences.fixes ?? defaultNotifiedFixKinds
 
@@ -174,10 +177,22 @@ const notified = (
 ): ReadonlyArray<AlertRecipient> =>
   devices.flatMap((device) => wants(device) ? Option.toArray(recipientOf(device)) : [])
 
+const devicesPrefix = "devices/"
+
+/** Whether this document is an iPhone's. */
+export const isDeviceKey = (key: string): boolean => key.startsWith(devicesPrefix)
+
+/** The iPhones to notify that Quai Home is offline, among a home's documents: notifications allowed, not turned off. */
+export const offlineRecipients = (documents: ReadonlyMap<string, unknown>): ReadonlyArray<AlertRecipient> =>
+  notified(
+    [...documents].flatMap(([key, value]) => isDeviceKey(key) ? Option.toArray(decodeDevice(value)) : []),
+    (device) => isNotifiedOffline(device.preferences)
+  )
+
 /** `pairing/<SHA-256 of the code>`: a code not used yet. Spending it deletes it. */
 export const PairingDocument = Schema.Struct({ expiresAt: Schema.Number })
 
-export const deviceKey = (id: string) => `devices/${id}`
+export const deviceKey = (id: string) => `${devicesPrefix}${id}`
 /** A code as typed: spaces around it and lowercase letters are forgiven. */
 const normalizedCode = (code: string) => code.trim().toUpperCase()
 export const pairingKey = (code: string) => `pairing/${sha256(code)}`
@@ -315,7 +330,7 @@ export class Devices extends Context.Service<Devices, {
       const lock = yield* Semaphore.make(1)
       const exclusive = <A, E>(effect: Effect.Effect<A, E>) => Semaphore.withPermits(lock, 1)(effect)
 
-      const all = store.list("devices/").pipe(
+      const all = store.list(devicesPrefix).pipe(
         Effect.map((docs) => docs.flatMap((document) => Option.toArray(decodeDevice(document.value)))),
         Effect.mapError(toOffline)
       )

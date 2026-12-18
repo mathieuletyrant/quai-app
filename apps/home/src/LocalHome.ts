@@ -1,6 +1,7 @@
 import { NodeFileSystem } from "@effect/platform-node"
 import type { Service } from "@quai/api"
 import type { RelayedAnswer } from "@quai/domain/home/ConsoleRelay.ts"
+import { type AlertRecipient, isDeviceKey, offlineRecipients } from "@quai/domain/home/Devices.ts"
 import {
   type ConsoleHandler,
   type ConsoleRequest,
@@ -54,6 +55,10 @@ export class LocalHome extends Context.Service<LocalHome, {
   readonly pairingHashes: Effect.Effect<ReadonlyArray<string>>
   /** Waits for a pairing code to open or be spent. One reader: the link to Quai Cloud. */
   readonly pairingChanged: Effect.Effect<void>
+  /** The iPhones Quai Cloud notifies should this Quai Home go offline. */
+  readonly offlineRecipients: Effect.Effect<ReadonlyArray<AlertRecipient>>
+  /** Waits for an iPhone's document to change. One reader: the link to Quai Cloud. */
+  readonly devicesChanged: Effect.Effect<void>
 }>()("quai-home/LocalHome") {
   static readonly layer = Layer.effect(
     LocalHome,
@@ -70,6 +75,7 @@ export class LocalHome extends Context.Service<LocalHome, {
 
       const events = yield* Queue.unbounded<HomeEvent>()
       const pairingChanges = yield* Queue.sliding<void>(1)
+      const deviceChanges = yield* Queue.sliding<void>(1)
       const consoleHandler = yield* Ref.make<ConsoleHandler | null>(null)
 
       const failed = (error: { readonly message: string }) =>
@@ -87,6 +93,7 @@ export class LocalHome extends Context.Service<LocalHome, {
           if (value === undefined) cached.delete(documentKey)
           else cached.set(documentKey, value)
           if (documentKey.startsWith(pairingPrefix)) yield* Queue.offer(pairingChanges, undefined)
+          if (isDeviceKey(documentKey)) yield* Queue.offer(deviceChanges, undefined)
         }))
 
       const home = Effect.map(
@@ -145,7 +152,9 @@ export class LocalHome extends Context.Service<LocalHome, {
               })
               : handler(request)),
         pairingHashes: Effect.map(Clock.currentTimeMillis, (now) => openPairingHashes(cached, now)),
-        pairingChanged: Queue.take(pairingChanges)
+        pairingChanged: Queue.take(pairingChanges),
+        offlineRecipients: Effect.sync(() => offlineRecipients(cached)),
+        devicesChanged: Queue.take(deviceChanges)
       }
     })
   ).pipe(Layer.provide(NodeFileSystem.layer))

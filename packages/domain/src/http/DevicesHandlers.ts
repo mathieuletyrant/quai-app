@@ -15,7 +15,7 @@ import { Activities } from "../flows/Activities.ts"
 import { FlowStore } from "../flows/FlowStore.ts"
 import { ownerOf } from "../flows/Owned.ts"
 import { attributesFor, contentFor } from "../flows/Targeting.ts"
-import { Devices, notifiedAlertKinds } from "../home/Devices.ts"
+import { Devices, isNotifiedOffline, notifiedAlertKinds } from "../home/Devices.ts"
 import { Journal } from "../journal/Journal.ts"
 import { Apns } from "../push/Apns.ts"
 import { Notifier } from "../push/Notifier.ts"
@@ -103,7 +103,12 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
           // per iPhone (3.8), its settings as that app reads them.
           const preferences = yield* devices.preferences(device.id)
           const notifiedAlerts = notifiedAlertKinds(preferences).filter(readableKind(yield* AppReads))
-          return { ...preferences, notifiedAlerts, alerts: olderAppSettings(yield* alerts.settings, notifiedAlerts) }
+          return {
+            ...preferences,
+            notifiedAlerts,
+            notifiedOffline: isNotifiedOffline(preferences),
+            alerts: olderAppSettings(yield* alerts.settings, notifiedAlerts)
+          }
         }))
       .handle("savePreferences", ({ payload }) =>
         Effect.gen(function*() {
@@ -112,12 +117,15 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
           // iPhone chose stays, else that app's switches become its notifications.
           const { alerts: older, mutedAlerts: _, ...chosen } = payload
           const reads = yield* AppReads
-          const were = notifiedAlertKinds(yield* devices.preferences(device.id))
+          const before = yield* devices.preferences(device.id)
+          const were = notifiedAlertKinds(before)
+          // An app from before doesn't send it: it stays as it was.
+          const notifiedOffline = chosen.notifiedOffline ?? isNotifiedOffline(before)
           const notifiedAlerts = chosen.notifiedAlerts === undefined
             ? (older === undefined ? were : notifiedByPerIphoneSettings(older))
             // A kind its app doesn't read (VPN down) stays as it was.
             : notifiedWithUnread(reads, chosen.notifiedAlerts, were)
-          const saved = yield* devices.setPreferences(device.id, { ...chosen, notifiedAlerts })
+          const saved = yield* devices.setPreferences(device.id, { ...chosen, notifiedAlerts, notifiedOffline })
           return { ...saved, notifiedAlerts: notifiedAlerts.filter(readableKind(reads)) }
         }))
       .handle("action", ({ payload }) =>

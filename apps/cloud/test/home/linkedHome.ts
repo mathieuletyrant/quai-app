@@ -207,7 +207,12 @@ export const makeLinkedHome = (options: LinkedHomeOptions = {}) =>
           return Option.fromNullishOr(pushAnswers.get(message.id))
         }),
       /** Tells the Cloud this home's open pairing codes, by their hashes. */
-      pairingCodes: (hashes: ReadonlyArray<string>) => sendRaw(HomeProtocol.PairingCodes.make({ hashes }))
+      pairingCodes: (hashes: ReadonlyArray<string>) => sendRaw(HomeProtocol.PairingCodes.make({ hashes })),
+      /** Tells the Cloud which iPhones to notify should this home go offline, by their tokens. */
+      offlineRecipients: (tokens: ReadonlyArray<string>) =>
+        sendRaw(HomeProtocol.OfflineRecipients.make({
+          recipients: tokens.map((deviceToken) => ({ environment: "production" as const, deviceToken }))
+        }))
     }
   })
 

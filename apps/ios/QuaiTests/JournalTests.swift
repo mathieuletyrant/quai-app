@@ -141,6 +141,10 @@ struct NotificationRowsTests {
         #expect(count(.toFix, chosen, nil) == [0, 5])
         // Nothing chosen for alerts: every kind.
         #expect(count(.alerts, .init(), nil) == [3, 3])
+        // Quai Home offline counts once Quai Home says it knows it, on or off.
+        #expect(count(.alerts, .init(notifiedOffline: true), nil) == [4, 4])
+        #expect(count(.alerts, .init(notifiedOffline: false), nil) == [3, 4])
+        #expect(count(.upcoming, .init(notifiedOffline: true), nil) == [0, 3])
         // A fix the home doesn't watch can't notify either.
         let fixes = Components.Schemas.FixSettings.standard.watching(.importBlocked, false)
         let fixCount = NotificationRows.count(.toFix, preferences: preferences, services: services, fixes: fixes)

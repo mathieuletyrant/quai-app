@@ -1,5 +1,6 @@
 import { Schema } from "effect"
 import { appReadsHeader } from "./AppReads.ts"
+import { ApnsEnvironment } from "./Devices.ts"
 import { signatureHeaders } from "./RequestSignature.ts"
 import { Service } from "./Service.ts"
 
@@ -9,7 +10,7 @@ import { Service } from "./Service.ts"
  * Over it the Cloud only relays the app's requests to the home (`AppRequest`, answered
  * `AppResponse`) and does what it asks of APNs with the key (`PushRequest`, `BroadcastRequest`,
  * `OpenChannel`, `CloseChannel`, each answered `PushResponse`); the home tells it its open pairing codes' hashes (`PairingCodes`), so a pairing
- * finds its home. The Cloud asks a home for nothing else. Messages are JSON text frames. Bump
+ * finds its home, and which iPhones to notify should it go offline (`OfflineRecipients`). The Cloud asks a home for nothing else. Messages are JSON text frames. Bump
  * `protocolVersion` on any change the other side couldn't follow; the Cloud accepts Homes down to
  * `minProtocolVersion`.
  *
@@ -69,7 +70,7 @@ export const PushRequest = Schema.TaggedStruct("PushRequest", {
   id: Schema.String,
   /** Absent: a Live Activity. */
   pushType: Schema.optionalKey(Schema.Literals(["liveactivity", "alert"])),
-  environment: Schema.Literals(["development", "production"]),
+  environment: ApnsEnvironment,
   deviceToken: Schema.String,
   priority: Schema.Literals([5, 10]),
   /** The APNs payload, as JSON. */
@@ -83,7 +84,7 @@ export type PushRequest = typeof PushRequest.Type
  */
 export const BroadcastRequest = Schema.TaggedStruct("BroadcastRequest", {
   id: Schema.String,
-  environment: Schema.Literals(["development", "production"]),
+  environment: ApnsEnvironment,
   channelId: Schema.String,
   priority: Schema.Literals([5, 10]),
   /** The APNs payload, as JSON. */
@@ -97,14 +98,14 @@ export type BroadcastRequest = typeof BroadcastRequest.Type
  */
 export const OpenChannel = Schema.TaggedStruct("OpenChannel", {
   id: Schema.String,
-  environment: Schema.Literals(["development", "production"])
+  environment: ApnsEnvironment
 })
 export type OpenChannel = typeof OpenChannel.Type
 
 /** Has the Cloud close a channel with APNs: its Live Activity is over. Answered with `PushResponse`. Protocol 15. */
 export const CloseChannel = Schema.TaggedStruct("CloseChannel", {
   id: Schema.String,
-  environment: Schema.Literals(["development", "production"]),
+  environment: ApnsEnvironment,
   channelId: Schema.String
 })
 export type CloseChannel = typeof CloseChannel.Type
@@ -121,6 +122,23 @@ export const PairingCodes = Schema.TaggedStruct("PairingCodes", {
   hashes: Schema.Array(Schema.String)
 })
 
+/** At most this many iPhones of a home are notified that it is offline. */
+export const maxOfflineRecipients = 50
+
+/**
+ * The iPhones the Cloud notifies should this Quai Home stay offline (GLOSSARY: Quai Home offline):
+ * every one of them, after each Welcome and each time one changes. Their notification tokens alone:
+ * the Cloud keeps them in memory while the home is linked, and a day at most after it said the home
+ * is offline. A Cloud from before leaves this message, and notifies no one.
+ */
+export const OfflineRecipients = Schema.TaggedStruct("OfflineRecipients", {
+  recipients: Schema.Array(Schema.Struct({
+    environment: ApnsEnvironment,
+    deviceToken: Schema.String
+  }))
+})
+export type OfflineRecipients = typeof OfflineRecipients.Type
+
 export const HomeMessage = Schema.Union([
   Hello,
   Proof,
@@ -130,7 +148,8 @@ export const HomeMessage = Schema.Union([
   BroadcastRequest,
   OpenChannel,
   CloseChannel,
-  PairingCodes
+  PairingCodes,
+  OfflineRecipients
 ])
 export type HomeMessage = typeof HomeMessage.Type
 
