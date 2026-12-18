@@ -562,6 +562,17 @@ torrents grabbed from it announce to it, and it keeps the account's ratio. Not e
 tracker: a public one has no account.
 _Avoid_: indexer (the entry in Prowlarr, Radarr or Sonarr that searches it), tracker account
 
+**Indexer state** (`IndexerState`). Whether Prowlarr uses an indexer, as it says itself: *works*
+(enabled, and not left out: not a live test of the site), *failing* (left out after failures, since
+when and until when) or *disabled* (in Prowlarr). Every indexer has one, a **Tracker**'s included; none
+is shown while Prowlarr doesn't answer.
+_Avoid_: status, online, down
+
+**Other indexers** (`otherIndexers`). Prowlarr's indexers whose ratio Quai doesn't show: the public
+ones, which have no account, Usenet's, and the private ones without a key in the console or that Quai
+can't read yet. Listed with their state after the ratios, on the Trackers screen and its tile.
+_Avoid_: public trackers
+
 **Freeleech**. A **Tracker** not counting, for now, what the account downloads, whether the whole
 site is freeleech or the account alone. Said by the trackers that tell it.
 _Avoid_: free leech, FL
@@ -654,7 +665,8 @@ providers failing (indexers, indexer proxies, download clients): the *arr tests 
 that kind (`testall`); on an indexer alert, each *arr reached, Prowlarr first. One that passes
 is no longer failing, and the alert ends at the next read. Prowlarr's proxies keep no failure: its
 health check tests them live, on its own timer, so once they pass Prowlarr runs it now
-(`CheckHealth`), and Quai reads its health once that's done, or after a minute at most.
+(`CheckHealth`), and Quai reads its health once that's done, or after a minute at most. Also on a
+*failing* indexer of the Trackers screen: every indexer is tested, and the answer is about that one.
 
 **To fix** (`Fixes`). The app's list of what needs a decision from someone, from fixed rules: a
 worked-out list, worked out every 2 minutes. Nothing is kept for good but what the user hid, and which
@@ -690,8 +702,8 @@ its threshold by 0.10, so it doesn't come and go. One disabled by hand in Prowla
 **Disable** (`disable`). Turning a low ratio tracker's indexer off in Prowlarr: Radarr and Sonarr
 stop downloading from it. Quai remembers it disabled it.
 
-**Enable** (`enable`). Turning a tracker's indexer back on in Prowlarr: from a ratio back, or at any
-time from the Trackers screen.
+**Enable** (`enable`). Turning an indexer back on in Prowlarr: a tracker's from a ratio back, any
+disabled one at any time from the Trackers screen.
 
 **Monitor** (`monitor`). Monitoring a not monitored movie, or the seasons chosen of a series, and
 searching for them. From the To fix list, or from a not monitored title's *Title page* (one added

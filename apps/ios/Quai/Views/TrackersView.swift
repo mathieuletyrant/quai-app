@@ -48,8 +48,12 @@ extension Components.Schemas.TrackerRatio {
     /// Its indexer is disabled in Prowlarr (GLOSSARY: Tracker): Radarr and Sonarr don't download from it.
     var isDisabled: Bool { disabled == true }
 
-    /// Under the tile's ratio: "Not read" (in the to-fix color), "Disabled", or the change over the tile's period; nothing without one.
+    /// Its indexer's state (GLOSSARY); from a Quai Home that doesn't say it, disabled at most.
+    var indexerState: IndexerState? { indexer ?? (isDisabled ? IndexerState(state: .disabled) : nil) }
+
+    /// Under the tile's ratio: "Failing", "Not read" (in the to-fix color), "Disabled", or the change over the tile's period; nothing without one.
     func tileNote(locale: Locale = .current) -> (text: String, color: Color)? {
+        if let state = indexerState, state.isFailing { return (state.word, TileInk.alert) }
         if notRead != nil { return ("Not read", Palette.toFix) }
         if isDisabled { return ("Disabled", TileInk.muted) }
         guard let change = change(over: TrackersTile.period, locale: locale), !change.amount.isEmpty else { return nil }
@@ -162,36 +166,35 @@ extension Date {
 }
 
 /// Trackers: each tracker's ratio over time, with its upload and download (GLOSSARY: Ratio
-/// readings). One card per tracker followed, in the console's order.
+/// readings), a card per tracker followed; then Prowlarr's other indexers. Each with its indexer's
+/// state, the failing ones first, else in Prowlarr's order.
 struct TrackersView: View {
     @Environment(Connection.self) private var connection
     @State private var period: StoragePeriod = .month
 
-    private var trackers: [TrackerRatio] { connection.trackers?.trackers ?? [] }
+    private var trackers: [TrackerRatio] { connection.trackers?.ratios ?? [] }
+    private var hasOthers: Bool { connection.trackers?.others.isEmpty == false }
     /// The period of the ratios shown: the last answer's, until the next one replaces it.
     private var shownPeriod: StoragePeriod {
         connection.trackers.flatMap { StoragePeriod(rawValue: $0.period.rawValue) } ?? period
     }
 
-    private var subtitle: String {
-        guard let read = trackers.lastRead else { return "A reading every hour" }
-        return "A reading every hour, last \(read.readingTime())"
-    }
-
     var body: some View {
         Screen {
-            ScreenHeader(title: "Trackers", subtitle: subtitle)
+            ScreenHeader(title: "Trackers", subtitle: connection.trackers?.subtitle()) { ProwlarrButton() }
         } content: {
-            Picker("Period", selection: $period) {
-                ForEach(StoragePeriod.allCases) { Text($0.title).tag($0) }
+            if !trackers.isEmpty {
+                Picker("Period", selection: $period) {
+                    ForEach(StoragePeriod.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
             }
-            .pickerStyle(.segmented)
             if let error = connection.trackersError {
-                MessageTile(title: "Can't read the ratios", message: error, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
+                MessageTile(title: "Can't read the trackers", message: error, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
             }
             if connection.awaits(connection.trackers, failure: connection.trackersError) {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
-            } else if connection.trackers != nil, trackers.isEmpty {
+            } else if connection.trackers != nil, trackers.isEmpty, !hasOthers {
                 MessageTile(
                     title: "No tracker followed",
                     message: "Set a tracker's key in Quai Home's console, Trackers.",
@@ -202,8 +205,13 @@ struct TrackersView: View {
             ForEach(trackers) { tracker in
                 TrackerCard(tracker: tracker, period: shownPeriod)
             }
+            if let shown = connection.trackers, hasOthers {
+                OtherIndexersSection(trackers: shown, period: shownPeriod)
+            }
         }
         .task(id: period) { await connection.loadTrackers(period) }
+        // Prowlarr's site, when the Home hasn't read the services yet.
+        .task { if connection.services == nil { await connection.loadServices() } }
         .refreshable { await connection.loadTrackers(period) }
     }
 }
@@ -216,19 +224,18 @@ enum TrackerCurve {
 
 /// One tracker: its ratio now and its change over the period (beside its bonus points, each in a tab
 /// that picks the chart, when the tracker gives them), why it wasn't read, its chart (the ratio's with
-/// its Low ratio threshold, or the bonus points' with their spends), whether it is disabled (Enable),
-/// its upload and download, what it spent, earns an hour and seeds.
+/// its Low ratio threshold, or the bonus points' with their spends), its upload and download, what it
+/// spent, earns an hour and seeds; at its foot, what its indexer's state calls for (Test again, Enable).
 struct TrackerCard: View {
     let tracker: TrackerRatio
     let period: StoragePeriod
     @Environment(Connection.self) private var connection
-    @State private var enabling = false
-    @State private var failure: String?
     @State private var curve = TrackerCurve.ratio
 
     /// The bonus points' chart, while its tab is picked and the tracker gives them.
     private var showsBonusPoints: Bool { curve == .bonusPoints && tracker.hasBonusPoints }
 
+    private var state: IndexerState? { tracker.indexerState }
     private var tint: Color { tracker.notRead == nil ? Palette.trackers : Palette.toFix }
     /// The ratio's curve and its tab's ring: grey while it is disabled, as the bonus points' are.
     private var curveTint: Color { tracker.isDisabled ? Palette.secondaryText : Palette.accent }
@@ -236,20 +243,23 @@ struct TrackerCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
-                Image(systemName: "arrow.up.arrow.down")
-                    .font(.system(.footnote, weight: .bold))
-                    .foregroundStyle(tint)
+                if let state {
+                    IndexerDot(state: state)
+                } else {
+                    Image(systemName: "arrow.up.arrow.down")
+                        .font(.system(.footnote, weight: .bold))
+                        .foregroundStyle(tint)
+                }
                 Text(tracker.name.uppercased())
                     .font(QuaiFont.eyebrow)
                     .foregroundStyle(Palette.secondaryText)
-                Spacer(minLength: 8)
                 if tracker.notRead != nil {
                     Badge(text: "NOT READ", fill: Palette.toFix.opacity(0.16), color: Palette.toFix)
-                } else if tracker.isDisabled {
-                    Badge(text: "DISABLED", fill: Palette.raised, color: Palette.secondaryText)
                 } else if tracker.freeleech == true {
                     Badge(text: "FREELEECH", fill: Palette.ok.opacity(0.16), color: Palette.ok)
                 }
+                Spacer(minLength: 8)
+                if let state { IndexerStateWord(state: state) }
             }
             figures
             if let notRead = tracker.notRead {
@@ -263,17 +273,6 @@ struct TrackerCard: View {
                 }
             }
             chart
-            if let note = tracker.disabledNote() {
-                Text(note)
-                    .font(QuaiFont.caption)
-                    .foregroundStyle(Palette.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button(action: enable) {
-                    if enabling { ProgressView() } else { Text("Enable") }
-                }
-                .buttonStyle(FixButtonStyle(prominent: false))
-                .disabled(enabling)
-            }
             if !showsBonusPoints, let transfer = tracker.transfer {
                 Text(transfer)
                     .font(QuaiFont.caption.monospacedDigit())
@@ -286,15 +285,42 @@ struct TrackerCard: View {
                     .foregroundStyle(Palette.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            foot
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
         .accessibilityElement(children: .contain)
-        .alert("Couldn't enable it", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
+    }
+
+    /// Under a line: until when Prowlarr leaves it out, with Test again; or that it is disabled, with Enable.
+    @ViewBuilder private var foot: some View {
+        if let state, state.state != .works {
+            Rectangle().fill(Palette.separator).frame(height: 1)
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    if state.isFailing {
+                        Text(state.leftOutLine())
+                            .font(QuaiFont.subheadline)
+                            .foregroundStyle(Palette.primaryText)
+                        if let failing = state.failingLine() {
+                            Text(failing).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
+                        }
+                    } else if let note = tracker.disabledNote() {
+                        Text(note).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 8)
+                IndexerButton(state: state, name: tracker.name) {
+                    if state.isFailing, let id = tracker.indexerId {
+                        try await connection.testIndexerAgain(id, period: period)
+                    } else if state.isDisabled {
+                        try await connection.enableIndexer(of: tracker, period: period)
+                    }
+                }
+            }
         }
     }
 
@@ -373,15 +399,6 @@ struct TrackerCard: View {
             Text("A reading every hour.")
                 .font(QuaiFont.caption)
                 .foregroundStyle(Palette.tertiaryText)
-        }
-    }
-
-    /// Enables its indexer in Prowlarr again, then reads the trackers again.
-    private func enable() {
-        enabling = true
-        Task {
-            do { try await connection.enableIndexer(of: tracker, period: period) } catch { failure = error.message(replacing: failure) }
-            enabling = false
         }
     }
 }

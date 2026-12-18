@@ -399,11 +399,8 @@ export const indexerFailing = (home: FakeHome, now: number) =>
     yield* home.snapshot(arrHealthWatchId("radarr"), [])
     yield* home.snapshot(arrHealthWatchId("sonarr"), [])
     yield* home.snapshot(arrHealthWatchId("prowlarr"), fixture("demo/prowlarr/health.json"))
-    yield* home.snapshot(prowlarrIndexersWatchId, fixture("demo/prowlarr/indexer.json"))
-    yield* home.snapshot(prowlarrIndexerStatusWatchId, [{
-      indexerId: 1,
-      disabledTill: new Date(now + 6 * 3600_000).toISOString()
-    }])
+    yield* home.snapshot(prowlarrIndexersWatchId, previewIndexers)
+    yield* home.snapshot(prowlarrIndexerStatusWatchId, previewIndexerStatuses(now))
   })
 
 /**
@@ -477,6 +474,13 @@ export const trackersHistory = (now: number) => {
   })
 }
 
+/** Harbour failing for 7 hours, left out for the next 6. */
+const previewIndexerStatuses = (now: number) => [{
+  indexerId: 1,
+  initialFailure: new Date(now - 7 * 3600_000).toISOString(),
+  disabledTill: new Date(now + 6 * 3600_000).toISOString()
+}]
+
 /**
  * Prowlarr's indexers of the trackers followed: Aurora disabled by Quai two days ago, its ratio back
  * since (a Ratio back fix); Lantern under the home's threshold of 1.20 (a Low ratio fix).
@@ -485,6 +489,14 @@ export const previewTrackerIndexers = [
   { id: 7, name: "Aurora", definitionName: "quai-demo-aurora", priority: 2, enable: false },
   { id: 8, name: "Lantern", definitionName: "quai-demo-lantern", priority: 3, enable: true },
   { id: 2, name: "Old Reel", definitionName: "quai-demo-oldreel", priority: 4, enable: true }
+].map((indexer) => ({ ...indexer, privacy: "private", protocol: "torrent" }))
+
+/** All of Prowlarr's: the trackers', then made-up ones without a ratio, Harbour failing. */
+const previewIndexers = [
+  ...previewTrackerIndexers,
+  { id: 1, name: "Harbour", definitionName: "quai-demo-harbour", priority: 10, enable: true, privacy: "public" },
+  { id: 3, name: "Nitrate", definitionName: "quai-demo-nitrate", priority: 11, enable: true, privacy: "public" },
+  { id: 4, name: "Projector", definitionName: "quai-demo-projector", priority: 12, enable: true, privacy: "private" }
 ]
 
 export const previewTrackerSettings = (now: number) =>
@@ -513,13 +525,17 @@ export const previewHomeOptions = (days: number): FakeHomeOptions => ({
   webUrls: {
     radarr: ["http://umbrel.local:7878", "https://radarr.example.com"],
     sonarr: ["http://umbrel.local:8989"],
+    prowlarr: ["http://umbrel.local:9696"],
     jellyfin: ["http://umbrel.local:8096", "https://jellyfin.example.com"],
     seerr: ["https://seerr.example.com"]
   },
   trackers: previewTrackers,
   answerTracker: previewTrackerAnswer,
   disk: previewFiles,
-  answer: recordedHome(previewRoutes(days), { "prowlarr GET /api/v1/indexer": { json: previewTrackerIndexers } })
+  answer: recordedHome(previewRoutes(days), {
+    "prowlarr GET /api/v1/indexer": { json: previewIndexers },
+    "prowlarr GET /api/v1/indexerstatus": () => ({ json: previewIndexerStatuses(Date.now()) })
+  })
 })
 
 /** What the preview's home has kept up to `now`: its disk's and its trackers' readings, its fix settings. */

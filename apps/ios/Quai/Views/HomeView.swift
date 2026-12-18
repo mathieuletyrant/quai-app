@@ -176,7 +176,7 @@ struct HomeView: View {
         case .storage: connection.library?.disk != nil
         // Always there once read: the one tile that says all is well.
         case .services: !(connection.services?.items.isEmpty ?? true)
-        case .trackers: !(connection.trackersTile?.isEmpty ?? true)
+        case .trackers: !(connection.trackersTile?.rows.isEmpty ?? true)
         case .forYou: !(connection.suggestions?.items.isEmpty ?? true)
         }
     }

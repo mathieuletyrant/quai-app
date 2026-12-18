@@ -138,7 +138,7 @@ describe("the demo home", () => {
       // Prowlarr's failing indexer, and its Test again, which passes.
       const prowlarr = (yield* api.alerts.active()).items.filter((alert) => alert.source === "prowlarr")
       expect(prowlarr.map((alert) => [alert.title, alert.detail, alert.actions])).toEqual([[
-        "TorrentLeech is failing",
+        "Harbour is failing",
         "Unavailable in Prowlarr",
         ["testAgain"]
       ]])
@@ -147,7 +147,12 @@ describe("the demo home", () => {
       expect(services.items.filter((item) => !item.answers).map((item) => item.service)).toEqual([])
       expect(services.items).toHaveLength(8)
       // The Trackers tile, on made-up trackers: no real site is named.
-      const trackers = (yield* api.trackers.trackers({ query: {} })).trackers
+      const { otherIndexers, trackers } = yield* api.trackers.trackers({ query: {} })
+      expect(otherIndexers?.map((indexer) => [indexer.name, indexer.kind, indexer.indexer?.state])).toEqual([
+        ["Harbour", "public", "failing"],
+        ["Nitrate", "public", "works"],
+        ["Projector", "private", "works"]
+      ])
       expect(trackers.map((tracker) => [tracker.name, tracker.ratio, tracker.notRead?.reason])).toEqual([
         ["Aurora", 2.41, undefined],
         ["Lantern", 1.12, undefined],

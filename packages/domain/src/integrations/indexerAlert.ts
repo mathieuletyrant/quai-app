@@ -1,3 +1,4 @@
+import type { IndexerState } from "@quai/api"
 import { Schema } from "effect"
 import type { Raised } from "../alerts/Alerts.ts"
 import type { Read } from "../home/HomeReads.ts"
@@ -9,14 +10,16 @@ import type { Read } from "../home/HomeReads.ts"
 /** One line of Prowlarr's `/indexerstatus`: an indexer it has had failures with. */
 const IndexerStatus = Schema.Struct({
   indexerId: Schema.Number,
-  disabledTill: Schema.optional(Schema.NullOr(Schema.String))
+  disabledTill: Schema.optional(Schema.NullOr(Schema.String)),
+  /** The first failure of the streak; a success clears it. */
+  initialFailure: Schema.optional(Schema.NullOr(Schema.String))
 })
 export const IndexerStatuses = Schema.Array(IndexerStatus)
 export type IndexerStatus = typeof IndexerStatus.Type
 
 /**
  * One indexer of Prowlarr, with only what Quai reads of it: its name, its definition (which tracker
- * it is), its `priority` (1 first) and whether it is enabled.
+ * it is), its `priority` (1 first), whether it is enabled, and what kind of site it searches.
  */
 const ProwlarrIndexer = Schema.Struct({
   id: Schema.Number,
@@ -24,7 +27,11 @@ const ProwlarrIndexer = Schema.Struct({
   definitionName: Schema.optional(Schema.NullOr(Schema.String)),
   priority: Schema.optional(Schema.NullOr(Schema.Number)),
   /** False: disabled, Prowlarr doesn't search it nor sync it. */
-  enable: Schema.optional(Schema.Boolean)
+  enable: Schema.optional(Schema.Boolean),
+  /** "public", "semiPrivate", "private". */
+  privacy: Schema.optional(Schema.NullOr(Schema.String)),
+  /** "torrent", "usenet". */
+  protocol: Schema.optional(Schema.NullOr(Schema.String))
 })
 export const ProwlarrIndexers = Schema.Array(ProwlarrIndexer)
 export type ProwlarrIndexer = typeof ProwlarrIndexer.Type
@@ -67,6 +74,30 @@ export type IndexerFailures =
 /** Left out now: Prowlarr retries an indexer once its `disabledTill` is past, and a success clears it. */
 const isFailing = (status: IndexerStatus, now: number) =>
   typeof status.disabledTill === "string" && Date.parse(status.disabledTill) > now
+
+const epochOf = (date: string | null | undefined): number | undefined => {
+  const at = typeof date === "string" ? Date.parse(date) : Number.NaN
+  return Number.isNaN(at) ? undefined : at
+}
+
+/** GLOSSARY: Indexer state. Undefined for an enabled one while Prowlarr's statuses aren't known. */
+export const indexerState = (
+  indexer: ProwlarrIndexer,
+  statuses: ReadonlyArray<IndexerStatus> | undefined,
+  now: number
+): IndexerState | undefined => {
+  if (indexer.enable === false) return { state: "disabled" }
+  if (statuses === undefined) return undefined
+  const status = statuses.find((each) => each.indexerId === indexer.id && isFailing(each, now))
+  if (status === undefined) return { state: "works" }
+  const failingSince = epochOf(status.initialFailure)
+  const leftOutUntil = epochOf(status.disabledTill)
+  return {
+    state: "failing",
+    ...(failingSince === undefined ? {} : { failingSince }),
+    ...(leftOutUntil === undefined ? {} : { leftOutUntil })
+  }
+}
 
 /** An indexer alert's `what`: the Prowlarr indexer's id. */
 export const indexerWhat = (id: number) => `prowlarr-${id}`

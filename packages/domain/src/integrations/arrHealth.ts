@@ -236,9 +236,13 @@ export const isArr = (service: string): service is ArrService =>
   (arrServices as ReadonlyArray<string>).includes(service)
 
 /** Prowlarr first: Radarr's and Sonarr's tests of its indexers go through it. */
-const testedFirst: ReadonlyArray<ArrService> = ["prowlarr", "radarr", "sonarr"]
+export const testedFirst: ReadonlyArray<ArrService> = ["prowlarr", "radarr", "sonarr"]
 
-const indexerTests = (arrs: ReadonlyArray<ArrService>, services: ReadonlyArray<string>): ReadonlyArray<CallRequest> =>
+/** Each *arr reached tests its indexers, in this order. */
+export const indexerTests = (
+  arrs: ReadonlyArray<ArrService>,
+  services: ReadonlyArray<string>
+): ReadonlyArray<CallRequest> =>
   arrs.filter((arr) => services.includes(arr)).map((arr) => ({
     service: arr,
     method: "POST",

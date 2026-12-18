@@ -444,3 +444,196 @@ describe("GET /api/trackers", () => {
       expect(home.received.filter((use) => use._tag === "TrackerRead")).toHaveLength(0)
     }).pipe(Effect.provide(TestApp)))
 })
+
+describe("Prowlarr's indexers on the Trackers screen", () => {
+  const until = now + 4 * hour
+  const at = (epoch: number) => new Date(epoch).toISOString()
+  const indexers = [
+    { id: 1, name: "YTS", definitionName: "yts", enable: true, privacy: "public", protocol: "torrent", priority: 25 },
+    {
+      id: 2,
+      name: "1337x",
+      definitionName: "1337x",
+      enable: true,
+      privacy: "public",
+      protocol: "torrent",
+      priority: 5
+    },
+    { id: 3, name: "EZTV", definitionName: "eztv", enable: false, privacy: "public", protocol: "torrent" },
+    {
+      id: 4,
+      name: "Reel",
+      definitionName: "reel",
+      enable: true,
+      privacy: "private",
+      protocol: "torrent",
+      priority: 30
+    },
+    { id: 5, name: "V3X", definitionName: "v3x", enable: true, privacy: "private", protocol: "torrent", priority: 31 },
+    { id: 6, name: "Geek", definitionName: null, enable: true, privacy: "private", protocol: "usenet", priority: 32 },
+    { id: 7, name: "C411", definitionName: "c411", enable: true, privacy: "private", protocol: "torrent", priority: 2 }
+  ]
+  const statuses = [
+    { indexerId: 2, initialFailure: at(now - hour), disabledTill: at(until) },
+    // Its time is past: Prowlarr uses it again.
+    { indexerId: 1, initialFailure: at(now - 5 * hour), disabledTill: at(now - 1) },
+    { indexerId: 4, initialFailure: null, disabledTill: null },
+    { indexerId: 7, initialFailure: at(now - hour), disabledTill: at(until) }
+  ]
+  const failing = { state: "failing", failingSince: now - hour, leftOutUntil: until }
+  const passed = { json: [{ id: 2, isValid: true, validationFailures: [] }] }
+  const routes = {
+    "prowlarr GET /api/v1/indexer": { json: indexers },
+    "prowlarr GET /api/v1/indexerstatus": { json: statuses },
+    "radarr POST /api/v3/indexer/testall": passed,
+    "sonarr POST /api/v3/indexer/testall": passed
+  }
+  const withProwlarr = (
+    overrides: Parameters<typeof recordedHome>[1] = {},
+    trackers: ReadonlyArray<string> = ["c411"]
+  ) =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(now)
+      return yield* phoneOn({
+        services: ["radarr", "sonarr", "prowlarr"],
+        trackers,
+        answer: recordedHome(routes, overrides)
+      })
+    })
+
+  it.effect("each has its state: a tracker's on its ratio, the others after, in Prowlarr's order", () =>
+    Effect.gen(function*() {
+      const { api } = yield* withProwlarr()
+      const answer = yield* api.trackers.trackers({ query: {} })
+      expect(answer.trackers.map(({ indexer, indexerId, tracker }) => ({ indexer, indexerId, tracker }))).toEqual([
+        { tracker: "c411", indexerId: 7, indexer: failing }
+      ])
+      const works = { state: "works" }
+      expect(answer.otherIndexers).toEqual([
+        { id: 2, name: "1337x", kind: "public", indexer: failing },
+        { id: 1, name: "YTS", kind: "public", indexer: works },
+        { id: 4, name: "Reel", kind: "private", ratio: "notSupported", indexer: works },
+        // Quai reads V3X: only its key is missing.
+        { id: 5, name: "V3X", kind: "private", ratio: "noKey", indexer: works },
+        { id: 6, name: "Geek", kind: "usenet", indexer: works },
+        { id: 3, name: "EZTV", kind: "public", indexer: { state: "disabled" } }
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("public indexers alone, no tracker followed: they show", () =>
+    Effect.gen(function*() {
+      const { api } = yield* withProwlarr({ "prowlarr GET /api/v1/indexer": { json: indexers.slice(0, 2) } }, [])
+      const answer = yield* api.trackers.trackers({ query: {} })
+      expect(answer.trackers).toEqual([])
+      expect(answer.otherIndexers?.map((indexer) => indexer.name)).toEqual(["1337x", "YTS"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a tracker's second indexer is listed, without saying its key is missing", () =>
+    Effect.gen(function*() {
+      const second = { ...indexers[6], id: 8, name: "C411 bis" }
+      const { api } = yield* withProwlarr({ "prowlarr GET /api/v1/indexer": { json: [indexers[6], second] } })
+      const answer = yield* api.trackers.trackers({ query: {} })
+      expect(answer.otherIndexers).toEqual([
+        { id: 8, name: "C411 bis", kind: "private", indexer: { state: "works" } }
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the statuses not answered: no state but disabled, never a wrong one", () =>
+    Effect.gen(function*() {
+      const { api } = yield* withProwlarr({ "prowlarr GET /api/v1/indexerstatus": { status: 500 } })
+      const answer = yield* api.trackers.trackers({ query: {} })
+      expect(answer.trackers[0]?.indexer).toBeUndefined()
+      expect(answer.otherIndexers?.flatMap(({ indexer, name }) => indexer === undefined ? [] : [[name, indexer.state]]))
+        .toEqual([["EZTV", "disabled"]])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Prowlarr not answering: no list, and no state on a ratio", () =>
+    Effect.gen(function*() {
+      const { api } = yield* withProwlarr({ "prowlarr GET /api/v1/indexer": { status: 500 } })
+      const silent = yield* api.trackers.trackers({ query: {} })
+      expect(silent.otherIndexers).toBeUndefined()
+      expect(silent.trackers[0]?.indexer).toBeUndefined()
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Prowlarr without an indexer: an empty list", () =>
+    Effect.gen(function*() {
+      const { api } = yield* withProwlarr({ "prowlarr GET /api/v1/indexer": { json: [] } })
+      expect((yield* api.trackers.trackers({ query: {} })).otherIndexers).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  const testall = "prowlarr POST /api/v1/indexer/testall"
+  const result = (id: number, reason?: string) => ({
+    id,
+    isValid: reason === undefined,
+    validationFailures: reason === undefined ? [] : [{ errorMessage: reason }]
+  })
+  const tested = (calls: ReadonlyArray<{ readonly service: string; readonly method: string }>) =>
+    calls.filter((call) => call.method === "POST").map((call) => call.service)
+
+  it.effect("Test again: it passed though another indexer fails; Radarr and Sonarr test theirs after", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* withProwlarr({
+        [testall]: { status: 400, json: [result(7, "Key refused"), result(2)] },
+        "radarr POST /api/v3/indexer/testall": { status: 400, json: [result(9, "Other")] }
+      })
+      yield* api.trackers.testIndexerAgain({ params: { id: 2 } })
+      expect(tested(home.calls)).toEqual(["prowlarr", "radarr", "sonarr"])
+      yield* (yield* Journal).flush
+      expect(home.journal.filter((entry) => entry.kind.startsWith("indexer.")).map((entry) => entry.text)).toEqual([
+        "Tested again: 1337x"
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Test again: still failing, with its own reason, not the first one's", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* withProwlarr({
+        [testall]: { status: 400, json: [result(7, "Key refused"), result(2, "Cloudflare blocks it")] }
+      })
+      const failure = yield* Effect.flip(api.trackers.testIndexerAgain({ params: { id: 2 } }))
+      expect(failure).toMatchObject({ _tag: "TrackerActionFailed", message: "Cloudflare blocks it" })
+      expect(tested(home.calls)).toEqual(["prowlarr"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Test again: a Prowlarr in trouble says so; an indexer it doesn't have is not found", () =>
+    Effect.gen(function*() {
+      const { api } = yield* withProwlarr({ [testall]: { status: 500, json: { message: "Database locked" } } })
+      const failure = yield* Effect.flip(api.trackers.testIndexerAgain({ params: { id: 2 } }))
+      expect(failure).toMatchObject({ _tag: "TrackerActionFailed", message: "Database locked" })
+      expect((yield* Effect.flip(api.trackers.testIndexerAgain({ params: { id: 99 } })))._tag).toBe("NotFound")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Enable on a tracker's second indexer doesn't forget that Quai disabled its first", () =>
+    Effect.gen(function*() {
+      const second = { ...indexers[6], id: 8, name: "C411 bis", enable: false }
+      const { api, home } = yield* withProwlarr({
+        "prowlarr GET /api/v1/indexer": { json: [{ ...indexers[6], enable: false }, second] },
+        "prowlarr GET /api/v1/indexer/7": { json: { ...indexers[6], enable: false } },
+        "prowlarr PUT /api/v1/indexer/7": { json: {} },
+        "prowlarr GET /api/v1/indexer/8": { json: second },
+        "prowlarr PUT /api/v1/indexer/8": { json: {} },
+        "prowlarr POST /api/v1/command": { status: 201, json: { id: 1 } }
+      })
+      home.documents.set("trackers/disabled/c411", { at: now - hour })
+      yield* api.trackers.enableIndexer({ params: { id: 8 } })
+      expect(home.documents.has("trackers/disabled/c411")).toBe(true)
+      yield* api.trackers.enableIndexer({ params: { id: 7 } })
+      expect(home.documents.has("trackers/disabled/c411")).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Enable works for an indexer that is no tracker, and nothing is remembered of it", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* withProwlarr({
+        "prowlarr GET /api/v1/indexer/3": { json: { ...indexers[2], fields: [{ name: "x" }] } },
+        "prowlarr PUT /api/v1/indexer/3": { json: {} },
+        "prowlarr POST /api/v1/command": { status: 201, json: { id: 1 } }
+      })
+      yield* api.trackers.enableIndexer({ params: { id: 3 } })
+      expect(home.calls.find((call) => call.method === "PUT")?.body).toEqual({
+        ...indexers[2],
+        enable: true,
+        fields: [{ name: "x" }]
+      })
+      expect([...home.documents.keys()].filter((key) => key.startsWith("trackers/disabled/"))).toEqual([])
+      expect((yield* Effect.flip(api.trackers.enableIndexer({ params: { id: 99 } })))._tag).toBe("NotFound")
+    }).pipe(Effect.provide(TestApp)))
+})

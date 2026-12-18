@@ -32,6 +32,35 @@ export const RatioNotRead = Schema.Struct({
 }).annotate({ identifier: "RatioNotRead" })
 export type RatioNotRead = typeof RatioNotRead.Type
 
+/**
+ * GLOSSARY: Indexer state, as Prowlarr says it. `failing`: left out after failures, since
+ * `failingSince` and until `leftOutUntil` (epoch milliseconds).
+ */
+export const IndexerState = Schema.Struct({
+  state: Schema.Literals(["works", "failing", "disabled"]),
+  failingSince: Schema.optionalKey(Schema.Finite),
+  leftOutUntil: Schema.optionalKey(Schema.Finite)
+}).annotate({ identifier: "IndexerState" })
+export type IndexerState = typeof IndexerState.Type
+
+/** An indexer of Prowlarr without a ratio in Quai (GLOSSARY: Other indexers). */
+export const OtherIndexer = Schema.Struct({
+  /** Its id in Prowlarr. */
+  id: Schema.Finite,
+  /** As Prowlarr names it: "1337x". */
+  name: Schema.String,
+  /** What Prowlarr says it is; `usenet` whatever its privacy, as it has no ratio. Absent: it doesn't say. */
+  kind: Schema.optionalKey(Schema.Literals(["public", "semiPrivate", "private", "usenet"])),
+  /**
+   * Why a private one has no ratio: `noKey`, only its key is missing in Quai Home's console;
+   * `notSupported`, Quai can't read this tracker yet.
+   */
+  ratio: Schema.optionalKey(Schema.Literals(["noKey", "notSupported"])),
+  /** Absent: Prowlarr didn't say which indexers it leaves out. */
+  indexer: Schema.optionalKey(IndexerState)
+}).annotate({ identifier: "OtherIndexer" })
+export type OtherIndexer = typeof OtherIndexer.Type
+
 /** One tracker on the Trackers screen, over the period asked. */
 export const TrackerRatio = Schema.Struct({
   tracker: TrackerId,
@@ -60,6 +89,10 @@ export const TrackerRatio = Schema.Struct({
   disabled: Schema.optionalKey(Schema.Boolean),
   /** Epoch milliseconds Quai disabled it (a `lowRatio` fix); absent when disabled by hand. */
   disabledAt: Schema.optionalKey(Schema.Finite),
+  /** Its indexer's id in Prowlarr, for Test again; absent when Prowlarr has none or didn't answer. */
+  indexerId: Schema.optionalKey(Schema.Finite),
+  /** Its indexer's state; absent when Prowlarr has none or didn't say. */
+  indexer: Schema.optionalKey(IndexerState),
   /** Oldest first: hourly on 7 and 30 days, one a day (its last) beyond. */
   readings: Schema.Array(RatioReading)
 }).annotate({ identifier: "TrackerRatio" })
@@ -68,11 +101,13 @@ export type TrackerRatio = typeof TrackerRatio.Type
 export const Trackers = Schema.Struct({
   period: StoragePeriod,
   /** The trackers followed (a key set in Quai Home's console), in Prowlarr's priority order (1 first), then those Prowlarr doesn't rank. */
-  trackers: Schema.Array(TrackerRatio)
+  trackers: Schema.Array(TrackerRatio),
+  /** Prowlarr's other indexers, in its priority order; absent when there is no Prowlarr, or it didn't answer. */
+  otherIndexers: Schema.optionalKey(Schema.Array(OtherIndexer))
 }).annotate({ identifier: "Trackers" })
 export type Trackers = typeof Trackers.Type
 
-/** Prowlarr refused or failed to enable the tracker's indexer: its answer, in its words. */
+/** Prowlarr refused or failed to enable an indexer, or its test failed: its answer, in its words. */
 export class TrackerActionFailed extends Schema.TaggedError<TrackerActionFailed>()("TrackerActionFailed", {
   message: Schema.String
 }, { httpApiStatus: 502 }) {}
@@ -94,6 +129,23 @@ export class TrackersGroup extends HttpApiGroup.make("trackers")
       error: [TrackerActionFailed, HttpApiError.NotFound]
     })
       .annotate(OpenApi.Identifier, "enableTrackerIndexer")
+      .middleware(DeviceAuth)
+  )
+  .add(
+    HttpApiEndpoint.post("enableIndexer", "/indexers/:id/enable", {
+      params: { id: Schema.FiniteFromString },
+      error: [TrackerActionFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "enableIndexer")
+      .middleware(DeviceAuth)
+  )
+  .add(
+    // Every indexer is tested, as on the alerts; the answer is about this one.
+    HttpApiEndpoint.post("testIndexerAgain", "/indexers/:id/test-again", {
+      params: { id: Schema.FiniteFromString },
+      error: [TrackerActionFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "testIndexerAgain")
       .middleware(DeviceAuth)
   )
   .middleware(HomeRequired)

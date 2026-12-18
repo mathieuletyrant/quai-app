@@ -1,10 +1,12 @@
 import Charts
 import SwiftUI
 
-/// The Home's Trackers tile: a row per tracker followed, its curve over `period` and its ratio, up to
-/// `rows`; the header says the period once, for every row. When they were read is the Trackers screen's to say. Opens Trackers (GLOSSARY: Ratio readings).
+/// The Home's Trackers tile: a row per indexer, up to `rows`, the failing ones first: its state, then
+/// its curve over `period` and its ratio, or what it is when it has none ("Public"). The header says
+/// the period once, for every row. When they were read is the Trackers screen's to say. Opens
+/// Trackers (GLOSSARY: Ratio readings, Indexer state).
 struct TrackersTile: View {
-    let trackers: [TrackerRatio]
+    let trackers: Components.Schemas.Trackers
     /// Small: the ratios alone, without curves, up to `smallRows`.
     var small = false
 
@@ -15,6 +17,10 @@ struct TrackersTile: View {
     nonisolated static let period = StoragePeriod.week
     nonisolated static let periodLabel = "7 days"
 
+    private var indexers: [TrackersRow] { trackers.rows }
+    private var hasRatios: Bool { !trackers.trackers.isEmpty }
+    private var hint: String { hasRatios ? "Opens Trackers: the ratios over time" : "Opens Trackers: the indexers' states" }
+
     var body: some View {
         if small { smallBody } else { largeBody }
     }
@@ -22,38 +28,42 @@ struct TrackersTile: View {
     /// Each tracker's ratio, with how it moved this week: what the large tile's curves say, in a word.
     private var smallBody: some View {
         SquareTile {
-            TileHeader(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers, detail: "ratio")
+            TileHeader(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers)
             Spacer(minLength: 8)
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(trackers.prefix(Self.smallRows)) { tracker in
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(tracker.name)
-                            .font(TileFont.name)
-                            .foregroundStyle(tracker.nameInk)
-                            .lineLimit(1)
+                ForEach(indexers.prefix(Self.smallRows)) { row in
+                    HStack(spacing: 6) {
+                        TileIndexerName(row: row)
                         Spacer(minLength: 4)
-                        if let trend = Self.trend(tracker) {
-                            Image(systemName: trend.systemImage)
-                                .font(TileFont.trend)
-                                .foregroundStyle(trend.color)
-                                .accessibilityLabel(trend.label)
+                        switch row {
+                        case let .ratio(tracker): smallRatio(tracker)
+                        case let .other(indexer): TileIndexerNote(note: indexer.smallTileNote)
                         }
-                        Text(tracker.tileRatio)
-                            .rolls(with: tracker.tileRatio)
-                            .font(TileFont.value)
-                            .monospacedDigit()
-                            .foregroundStyle(tracker.notRead != nil ? Palette.toFix : tracker.ratioInk)
-                            .lineLimit(1)
                     }
                 }
             }
-            if trackers.count > Self.smallRows {
-                TileFootnote(text: "+ \(trackers.count - Self.smallRows) more")
+            if indexers.count > Self.smallRows {
+                TileFootnote(text: "+ \(indexers.count - Self.smallRows) more")
                     .padding(.top, 4)
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens Trackers: the ratios over time")
+        .accessibilityHint(hint)
+    }
+
+    @ViewBuilder private func smallRatio(_ tracker: TrackerRatio) -> some View {
+        if let trend = Self.trend(tracker) {
+            Image(systemName: trend.systemImage)
+                .font(TileFont.trend)
+                .foregroundStyle(trend.color)
+                .accessibilityLabel(trend.label)
+        }
+        Text(tracker.tileRatio)
+            .rolls(with: tracker.tileRatio)
+            .font(TileFont.value)
+            .monospacedDigit()
+            .foregroundStyle(tracker.notRead != nil ? Palette.toFix : tracker.ratioInk)
+            .lineLimit(1)
     }
 
     /// How a ratio moved over the tile's week: up in the good green, down in grey; none when it didn't
@@ -67,25 +77,84 @@ struct TrackersTile: View {
 
     private var largeBody: some View {
         Tile {
-            TileHeader(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers, detail: Self.periodLabel, opens: true)
+            TileHeader(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers, detail: hasRatios ? Self.periodLabel : nil, opens: true)
             VStack(spacing: 4) {
-                ForEach(trackers.prefix(Self.rows)) { tracker in
-                    TrackerTileRow(tracker: tracker)
+                ForEach(indexers.prefix(Self.rows)) { row in
+                    switch row {
+                    case let .ratio(tracker): TrackerTileRow(tracker: tracker)
+                    case let .other(indexer):
+                        HStack(spacing: 10) {
+                            TileIndexerName(row: row)
+                            Spacer(minLength: 8)
+                            TileIndexerNote(note: indexer.tileNote())
+                        }
+                        .frame(minHeight: 40)
+                    }
                 }
             }
-            if trackers.count > Self.rows {
-                TileFootnote(text: "+ \(trackers.count - Self.rows) more")
+            if indexers.count > Self.rows {
+                TileFootnote(text: "+ \(indexers.count - Self.rows) more")
             }
         }
         .contentShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens Trackers: the ratios over time")
+        .accessibilityHint(hint)
+    }
+}
+
+extension OtherIndexer {
+    /// At the end of its row on the large tile: until when it is left out, "Disabled", or what it is.
+    func tileNote(now: Date = .now, locale: Locale = .current, calendar: Calendar = .current) -> TileNote {
+        guard let indexer, indexer.isFailing else { return smallTileNote }
+        return TileNote(text: indexer.leftOutLine(now: now, locale: locale, calendar: calendar), isAlert: true)
+    }
+
+    /// On the small tile, in a word: "Failing", "Disabled", "Public".
+    var smallTileNote: TileNote {
+        if let indexer, indexer.state != .works { return TileNote(text: indexer.word, isAlert: indexer.isFailing) }
+        return TileNote(text: kindName ?? "", isAlert: false)
+    }
+}
+
+/// What a row without a ratio says at its end.
+struct TileNote: Equatable {
+    let text: String
+    /// Something is wrong: in the alert red.
+    let isAlert: Bool
+}
+
+private struct TileIndexerNote: View {
+    let note: TileNote
+
+    var body: some View {
+        Text(note.text)
+            .font(note.isAlert ? TileFont.captionEmphasized : TileFont.caption)
+            .foregroundStyle(note.isAlert ? TileInk.alert : TileInk.muted)
+            .lineLimit(1)
+    }
+}
+
+/// An indexer's dot and name on a tile: muted while it is disabled.
+private struct TileIndexerName: View {
+    let row: TrackersRow
+
+    /// A row with a ratio doesn't write its state: the dot says it.
+    private var isRatio: Bool {
+        if case .ratio = row { true } else { false }
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let state = row.state { IndexerDot(state: state, spoken: isRatio) }
+            Text(row.name)
+                .font(TileFont.name)
+                .foregroundStyle(row.state?.isDisabled == true ? TileInk.muted : TileInk.text)
+                .lineLimit(1)
+        }
     }
 }
 
 extension TrackerRatio {
-    /// A tracker's name on a tile: muted while it is disabled.
-    var nameInk: Color { isDisabled ? TileInk.muted : TileInk.text }
     /// Its ratio on a tile: muted while there is none, or it is disabled.
     var ratioInk: Color { ratio == nil || isDisabled ? TileInk.muted : TileInk.text }
 }
@@ -109,10 +178,7 @@ private struct TrackerTileRow: View {
     var body: some View {
         HStack(spacing: 10) {
             HStack(spacing: 6) {
-                Text(tracker.name)
-                    .font(TileFont.name)
-                    .foregroundStyle(tracker.nameInk)
-                    .lineLimit(1)
+                TileIndexerName(row: .ratio(tracker))
                 if tracker.isFreeleech {
                     Badge(text: "FREELEECH", fill: Palette.ok.opacity(0.16), color: Palette.ok)
                 }

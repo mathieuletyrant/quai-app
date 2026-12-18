@@ -301,6 +301,13 @@ struct AppScreenshots {
         try await Self.until("the ratios over 30 days") { connection.trackers != nil }
         try await Self.settle()
         Self.screenshot(window, "01-home-trackers")
+        // Under the ratios, Prowlarr's other indexers.
+        if let scroll = Self.scrollView(in: window) {
+            let bottom = scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom
+            scroll.setContentOffset(CGPoint(x: 0, y: max(0, bottom)), animated: false)
+        }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-trackers-bottom")
     }
 
     /// The Services screen behind the tile: each service's state, and its site a tap away.
