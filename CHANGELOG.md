@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.41.1](https://github.com/mathieuletyrant/quai-app/compare/v3.41.0...v3.41.1) (2026-12-18)
+
+
+### 🐛 Fixes
+
+* a VPN Gluetun says runs while nothing goes through it is down ([#380](https://github.com/mathieuletyrant/quai-app/issues/380)) ([d2a8b32](https://github.com/mathieuletyrant/quai-app/commit/d2a8b321c4dd81bfc386770cb5a7232945dba2b3))
+
 ## [3.41.0](https://github.com/mathieuletyrant/quai-app/compare/v3.40.1...v3.41.0) (2026-12-18)
 
 
