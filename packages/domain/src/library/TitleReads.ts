@@ -14,7 +14,7 @@ import { importsByTorrent, libraryHoldings, titleTorrents } from "./TitleTorrent
 
 export type TitleError = HomeOffline | LibraryFailed | HttpApiError.NotFound
 
-export const serviceName = { radarr: "Radarr", sonarr: "Sonarr" } as const
+export const serviceName = { radarr: "Radarr", sonarr: "Sonarr", bazarr: "Bazarr" } as const
 
 /** The movie or the series an id names: a season, or no title's id, isn't found. */
 export const wholeTitle = (libraryId: LibraryId.LibraryId) => {
@@ -39,9 +39,9 @@ export interface Seeded extends TitleTorrents {
 
 /** One title of the library, read from Radarr or Sonarr: what its page shows and what Delete takes. */
 export class TitleReads extends Context.Service<TitleReads, {
-  /** A read that must answer: Radarr or Sonarr silent is said in words. */
+  /** A read that must answer: a service silent is said in words. */
   readonly required: <A>(
-    read: Read<A> & { readonly service: "radarr" | "sonarr" }
+    read: Read<A> & { readonly service: keyof typeof serviceName }
   ) => Effect.Effect<A, HomeOffline | LibraryFailed>
   readonly movieOf: (id: number) => Effect.Effect<RadarrMovie, TitleError>
   readonly seriesOf: (id: number) => Effect.Effect<SonarrSeries, TitleError>
@@ -55,7 +55,7 @@ export class TitleReads extends Context.Service<TitleReads, {
       const finishedTorrents = yield* FinishedTorrents
       const link = yield* HomeLink
 
-      const required = <A>(read: Read<A> & { readonly service: "radarr" | "sonarr" }) =>
+      const required = <A>(read: Read<A> & { readonly service: keyof typeof serviceName }) =>
         Effect.flatMap(
           reads.read(read),
           Option.match({

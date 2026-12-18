@@ -173,6 +173,7 @@ app's own developer account: a Cloud of your own means building the app with you
 | `QUAI_SEERR_URL`, `QUAI_SEERR_API_KEY` | Seerr, Jellyseerr or Overseerr (Settings → General) |
 | `QUAI_PROWLARR_URL`, `QUAI_PROWLARR_API_KEY` | Prowlarr (Settings → General), for the alerts only |
 | `QUAI_GLUETUN_URL`, `QUAI_GLUETUN_API_KEY` | Gluetun's control server (`http://gluetun:8000`) and the `apikey` of a role of its `config.toml` allowing `GET /v1/vpn/status`, `GET /v1/publicip/ip`, `GET /v1/portforward` (`GET /v1/openvpn/portforwarded` on Gluetun 3.40 and before, which refuse to start with a route they don't know) and `PUT /v1/vpn/status`: the VPN on the Home's Services tile and on the Services screen, the Home's VPN tile while it is down, the VPN down alert and Restart the VPN |
+| `QUAI_BAZARR_URL`, `QUAI_BAZARR_API_KEY` | Bazarr (`http://bazarr:6767`) and its API key (Settings → General → Security): the subtitles beside the files on a title's page, those missing, and Search subtitles |
 | `QUAI_RECLAIMERR_URL`, `QUAI_RECLAIMERR_API_KEY` | Reclaimerr (Settings → Integrations; scopes `candidates:manage`, `system:read`, `events:read` for Gone, and `tasks:read` for when it deletes) |
 | `QUAI_CLEANUPARR_URL`, `QUAI_CLEANUPARR_API_KEY` | Cleanuparr (Settings → Account); on Umbrel `http://mathieu-cleanuparr_server_1:11011` |
 

@@ -10,28 +10,25 @@ struct TitleTorrentsTests {
         try JSONDecoder().decode(TitleTorrents.self, from: Data(json.utf8))
     }
 
-    @Test func aSeasonShowsItsTorrentsAndThePacksThatHoldIt() throws {
+    @Test func eachTorrentOfASeriesSaysItsSeasons() throws {
         let title = try read(#"""
         {"torrents":[
           {"torrent":{"hash":"a","name":"Harbor.S02","ratio":0.91,"tracker":"aurora.example","seedingSeconds":1036800},"seasons":[2]},
-          {"torrent":{"hash":"p","name":"Harbor.Pack","ratio":1.2},"seasons":[0,1,2]}
+          {"torrent":{"hash":"p","name":"Harbor.Pack","ratio":1.2},"seasons":[0,1,2]},
+          {"torrent":{"hash":"m","name":"A.Movie","ratio":1},"seasons":[]}
         ],"unavailable":[]}
         """#)
-        #expect(title.of(season: 2).map(\.torrent.hash) == ["a", "p"])
-        #expect(title.of(season: 1).map(\.torrent.hash) == ["p"])
-        #expect(title.of(season: 3).isEmpty)
-        #expect(title.torrents[0].alsoHolds(besides: 2, locale: english) == nil)
-        #expect(title.torrents[1].alsoHolds(besides: 2, locale: english) == "Also holds Season 1 and Specials")
+        #expect(title.torrents.map { $0.seasonsLabel(locale: english) } == ["Season 2", "Season 1, Season 2, and Specials", nil])
         #expect(title.unavailableLine == nil)
     }
 
-    @Test func noneFoundIsZeroOnlyWhenEveryDownloadClientAnswered() throws {
+    @Test func noneIsSaidOnlyWhenEveryDownloadClientAnswered() throws {
         let none = try read(#"{"torrents":[],"unavailable":[]}"#)
-        #expect(none.shown([], hasDownloadClient: true)?.isEmpty == true)
-        #expect(none.shown([], hasDownloadClient: false) == nil)
-        #expect(try read(#"{"torrents":[],"unavailable":["deluge"]}"#).shown([], hasDownloadClient: true) == nil)
+        #expect(none.shown(hasDownloadClient: true)?.isEmpty == true)
+        #expect(none.shown(hasDownloadClient: false) == nil)
+        #expect(try read(#"{"torrents":[],"unavailable":["deluge"]}"#).shown(hasDownloadClient: true) == nil)
         let one = try read(#"{"torrents":[{"torrent":{"hash":"a","name":"A","ratio":1},"seasons":[]}],"unavailable":["deluge"]}"#)
-        #expect(one.shown(one.torrents, hasDownloadClient: true)?.count == 1)
+        #expect(one.shown(hasDownloadClient: true)?.count == 1)
     }
 
     @Test func aDownloadClientThatDidntAnswerIsSaid() throws {

@@ -36,7 +36,9 @@ export const probes: Record<
   // Public: answers without the key.
   cleanuparr: { title: "Cleanuparr", path: "/health" },
   // Its VPN's status: a 401 (a key its role refuses) still says it's up.
-  gluetun: { title: "Gluetun", path: "/v1/vpn/status" }
+  gluetun: { title: "Gluetun", path: "/v1/vpn/status" },
+  // Needs the key; a 401 still says it's up.
+  bazarr: { title: "Bazarr", path: "/api/system/status" }
 }
 
 export const healthWatchId = (service: HomeProtocol.HomeService) => `health:${service}`

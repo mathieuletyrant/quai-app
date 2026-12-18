@@ -34,6 +34,7 @@ export const testConfig = {
   cleanuparr: { url: "http://cleanuparr:11011", apiKey: key },
   prowlarr: { url: "http://prowlarr:9696", apiKey: key },
   gluetun: null,
+  bazarr: null,
   suggestedUrls: {},
   webAddresses: { radarr: { webUrl: "http://umbrel.local:7878", publicUrl: "https://radarr.example.com" } }
 } satisfies HomeConfig["Service"]

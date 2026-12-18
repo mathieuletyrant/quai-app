@@ -83,7 +83,8 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
               case "seerr":
               case "cleanuparr":
               case "prowlarr":
-              case "gluetun": {
+              case "gluetun":
+              case "bazarr": {
                 const endpoint = endpoints[service]
                 if (endpoint === null) return Effect.fail(new ServiceError({ service, message: "not configured" }))
                 const key = Redacted.value(endpoint.apiKey)

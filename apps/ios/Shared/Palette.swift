@@ -60,6 +60,7 @@ enum Palette {
         "reclaimerr": Color(light: "#4F46E5", dark: "#6366F1"), "cleanuparr": Color(light: "#8A3FCB", dark: "#9B4DDB"),
         "transmission": Color(light: "#B50D0D", dark: "#E0392F"), "deluge": Color(light: "#2E5C8A", dark: "#5B9BD5"),
         "rtorrent": Color(light: "#2E7D32", dark: "#5CB860"), "gluetun": Color(light: "#0E7C86", dark: "#3FC1C9"),
+        "bazarr": Color(light: "#A21CAF", dark: "#D65BE0"),
     ]
 
     // Text

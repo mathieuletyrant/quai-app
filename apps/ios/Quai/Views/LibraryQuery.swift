@@ -243,7 +243,9 @@ enum Languages {
     static func names(_ codes: [String], locale: Locale = .current) -> String? {
         guard !codes.isEmpty else { return nil }
         return codes.map { code in
-            guard let name = locale.localizedString(forLanguageCode: code), name.lowercased() != code else {
+            // "pt-BR" is named with its region, which a language code's name leaves out.
+            let known = code.contains("-") ? locale.localizedString(forIdentifier: code) : locale.localizedString(forLanguageCode: code)
+            guard let name = known, name.lowercased() != code else {
                 return code.uppercased()
             }
             return name.prefix(1).uppercased() + name.dropFirst()

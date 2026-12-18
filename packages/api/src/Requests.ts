@@ -173,6 +173,7 @@ export type StreamingService = typeof StreamingService.Type
 export const TitleInfo = Schema.Struct({
   /** TMDB's average vote, out of 10; none while nobody voted. */
   rating: Schema.optionalKey(Schema.Finite),
+  /** Kept for the apps up to 3.40, which show it. */
   tagline: Schema.optionalKey(Schema.String),
   /** Its trailer on YouTube (a teaser when it has no trailer); none when TMDB lists neither. */
   trailerUrl: Schema.optionalKey(Schema.String),

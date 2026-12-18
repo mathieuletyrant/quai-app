@@ -1,0 +1,17 @@
+{
+  "data": {
+    "bazarr_version": "1.6.3",
+    "package_version": "",
+    "sonarr_version": "4.0.16.2944",
+    "radarr_version": "5.28.0.10274",
+    "operating_system": "Linux-6.1.0-x86_64-with",
+    "python_version": "3.12.11",
+    "database_engine": "Sqlite 3.49.2",
+    "database_migration": "",
+    "bazarr_directory": "/app/bazarr",
+    "bazarr_config_directory": "/config",
+    "start_time": 1766000000.0,
+    "timezone": "Europe/Paris",
+    "cpu_cores": 4
+  }
+}

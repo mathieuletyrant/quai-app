@@ -56,7 +56,7 @@ export interface HomeDocument {
   readonly value: unknown
 }
 
-export type CallMethod = "GET" | "POST" | "PUT" | "DELETE"
+export type CallMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
 
 /** One HTTP call to a service: a button press, or a one-off read. */
 export interface CallRequest {

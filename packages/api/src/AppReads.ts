@@ -1,4 +1,4 @@
-import { DownloadClientService, MediaServerService, VpnService } from "./Service.ts"
+import { DownloadClientService, MediaServerService, SubtitlesService, VpnService } from "./Service.ts"
 
 /**
  * What the app says it can read, with each request: the app's client is generated from the
@@ -11,9 +11,14 @@ export const appReadsHeader = "x-quai-reads"
 /**
  * The download clients added after qBittorrent (`downloadClients`): Transmission and the ones after
  * it. The media servers added after Jellyfin (`mediaServers`): Plex. The VPN (`vpn`): Gluetun, the
- * VPN down alert and its button.
+ * VPN down alert and its button. The subtitles (`subtitles`): Bazarr.
  */
-export const appReads = { downloadClients: "downloadClients", mediaServers: "mediaServers", vpn: "vpn" } as const
+export const appReads = {
+  downloadClients: "downloadClients",
+  mediaServers: "mediaServers",
+  vpn: "vpn",
+  subtitles: "subtitles"
+} as const
 
 /** A download client an app from before `appReads.downloadClients` can't read: every one but qBittorrent. */
 export const isLaterDownloadClient = (service: string): boolean =>
@@ -25,6 +30,10 @@ export const isLaterMediaServer = (service: string): boolean =>
 
 /** A service that keeps the VPN, which an app from before `appReads.vpn` can't read: Gluetun. */
 export const isVpnService = (service: string): boolean => VpnService.literals.some((vpn) => vpn === service)
+
+/** A service that finds subtitles, which an app from before `appReads.subtitles` can't read: Bazarr. */
+export const isSubtitlesService = (service: string): boolean =>
+  SubtitlesService.literals.some((subtitles) => subtitles === service)
 
 /** The alert kinds an app from before `appReads.vpn` can't read. */
 export const isVpnAlertKind = (kind: string): boolean => kind === "vpnDown"

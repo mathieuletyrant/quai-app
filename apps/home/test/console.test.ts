@@ -534,6 +534,12 @@ describe("services page", () => {
       outcome: "refused",
       message: "Gluetun refused the key (HTTP 401)"
     })
+    expect(verdict("bazarr", 200, JSON.stringify({ data: { bazarr_version: "1.6.3" } }))).toEqual({
+      outcome: "ok",
+      message: "Bazarr 1.6.3",
+      version: "1.6.3"
+    })
+    expect(verdict("bazarr", 401, "")).toEqual({ outcome: "refused", message: "Bazarr refused the key (HTTP 401)" })
     expect(verdict("sonarr", 401, "")).toMatchObject({ outcome: "refused" })
     expect(verdict("sonarr", 500, "")).toMatchObject({ outcome: "failed" })
   })

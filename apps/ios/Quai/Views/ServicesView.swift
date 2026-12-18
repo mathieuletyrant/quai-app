@@ -204,13 +204,13 @@ private struct NotAnsweringRow: View {
     }
 }
 
-/// The home's VPN, as Gluetun says it: up, where it comes out, its address and the port forwarded,
-/// a line each; down, its status and since when, opening the Alerts, where Restart the VPN is.
+/// The home's VPN, under Gluetun's name as the services around it: up, where it comes out, its address
+/// and the port forwarded; down, its status and since when, opening the Alerts, where Restart the VPN is.
 private struct VpnSection: View {
     let vpn: Components.Schemas.VpnState
 
     var body: some View {
-        GroupedSection(header: "VPN · Gluetun") {
+        GroupedSection {
             if vpn.up {
                 state
                 if let address = vpn.address { ListRow(title: "Address", value: address).textSelection(.enabled) }
@@ -231,12 +231,12 @@ private struct VpnSection: View {
                 .foregroundStyle(vpn.up ? Palette.ok : Palette.alert)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(vpn.headline)
-                    .font(QuaiFont.bodyEmphasized)
-                    .foregroundStyle(vpn.up ? Palette.primaryText : Palette.alert)
-                if let since = vpn.since {
-                    Text(since).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
-                }
+                Text(ServiceLook.name("gluetun"))
+                    .font(QuaiFont.body)
+                    .foregroundStyle(Palette.primaryText)
+                Text(vpn.stateLine)
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(vpn.up ? Palette.secondaryText : Palette.alert)
             }
             Spacer(minLength: 8)
             if !vpn.up {
@@ -246,7 +246,7 @@ private struct VpnSection: View {
             }
         }
         .padding(.horizontal, 14)
-        .rowHeight(56)
+        .rowHeight(60)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }

@@ -127,7 +127,8 @@ describe("GET /api/library/:id", () => {
           title: "Hello, Ms. Cobel",
           airsAt: Date.parse("2025-01-17T08:00:00Z") / 1000,
           onDisk: true,
-          monitored: true
+          monitored: true,
+          file: expect.objectContaining({ quality: "WEBRip-1080p", audioLanguages: ["en"], subtitleLanguages: ["fr"] })
         },
         {
           season: 2,
@@ -146,6 +147,8 @@ describe("GET /api/library/:id", () => {
           monitored: true
         }
       ])
+      // Each episode has its own file, whatever the season has in common.
+      expect(first!.episodes?.map((episode) => episode.file?.sizeBytes)).toEqual([2100000000, 2200000000])
       // An episode Sonarr doesn't monitor is never missing, but listed; a season without files says no language.
       expect(specials).toMatchObject({
         missing: [],

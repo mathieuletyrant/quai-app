@@ -98,7 +98,7 @@ const routes: Readonly<Record<string, Recording>> = {
 /** Connects a fake home with every service, pairs an iPhone, and returns its signed-in client. */
 const phoneOn = (
   options: FakeHomeOptions,
-  app: "current" | "before" | "beforePlex" | "beforeVpn" = "current"
+  app: "current" | "before" | "beforePlex" | "beforeVpn" | "beforeSubtitles" = "current"
 ) =>
   Effect.gen(function*() {
     const home = yield* makeFakeHome({ services: allServices, ...options })
@@ -122,7 +122,9 @@ const phoneOn = (
                 ? appReads.downloadClients
                 : app === "beforeVpn"
                 ? `${appReads.downloadClients},${appReads.mediaServers}`
-                : `${appReads.downloadClients},${appReads.mediaServers},${appReads.vpn}`
+                : app === "beforeSubtitles"
+                ? `${appReads.downloadClients},${appReads.mediaServers},${appReads.vpn}`
+                : Object.values(appReads).join(",")
             )
         )))
     )
@@ -246,6 +248,32 @@ describe("GET /api/services", () => {
       const overview = yield* api.overview()
       expect(overview.items).toEqual([{ service: "radarr", answers: true }])
       expect(overview.vpn).toBeUndefined()
+    }).pipe(Effect.provide(TestApp)))
+
+  const bazarrRoutes = { "bazarr GET /api/system/status": "bazarr/status.json" }
+
+  it.effect("a home with Bazarr: whether it answers", () =>
+    Effect.gen(function*() {
+      const up = yield* phoneOn({ services: ["radarr", "bazarr"], answer: recordedHome(routes, bazarrRoutes) })
+      expect((yield* up.api.overview()).items).toEqual([
+        { service: "radarr", answers: true },
+        { service: "bazarr", answers: true }
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Bazarr not answering: its row says so", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ services: ["bazarr"], answer: recordedHome({}) })
+      expect((yield* api.overview()).items).toEqual([{ service: "bazarr", answers: false }])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an app from before the subtitles can't read Bazarr: its row is left out", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn(
+        { services: ["radarr", "bazarr"], answer: recordedHome(routes, bazarrRoutes) },
+        "beforeSubtitles"
+      )
+      expect((yield* api.overview()).items).toEqual([{ service: "radarr", answers: true }])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a home on Transmission: its speeds on the line, and whether it answers", () =>

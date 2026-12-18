@@ -20,6 +20,7 @@ import { Hub } from "./integrations/Hub.ts"
 import { Journal } from "./journal/Journal.ts"
 import { DeleteTitle } from "./library/DeleteTitle.ts"
 import { Library } from "./library/Library.ts"
+import { TitleSubtitles } from "./library/TitleSubtitles.ts"
 import { Channels } from "./push/Channels.ts"
 import { Notifier } from "./push/Notifier.ts"
 import { Requests } from "./requests/Requests.ts"
@@ -57,6 +58,7 @@ export const HomeServices = Layer.mergeAll(
         TestRunner.layer,
         Library.layer,
         DeleteTitle.layer,
+        TitleSubtitles.layer,
         Storage.layer,
         FreeUpSpace.layer,
         Upcoming.layer,

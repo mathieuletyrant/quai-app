@@ -4,6 +4,7 @@ import { Alerts } from "../alerts/Alerts.ts"
 import { HomeLink, offlineMessage, type WebUrls } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
 import { healthReads } from "../integrations/arrHealth.ts"
+import { bazarrStatusRead } from "../integrations/bazarr.ts"
 import { strikesRead } from "../integrations/cleanuparr.ts"
 import { type DownloadClient, speeds, type Transfer } from "../integrations/downloadClient.ts"
 import { downloadClients, downloadClientsOf } from "../integrations/downloadClients.ts"
@@ -29,6 +30,7 @@ export const answerReads: ReadonlyArray<Read<unknown>> = [
   pendingRead,
   candidatesRead,
   strikesRead,
+  bazarrStatusRead,
   vpnStatusRead
 ]
 

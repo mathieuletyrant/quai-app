@@ -1,0 +1,77 @@
+{
+  "data": [
+    {
+      "alternativeTitles": [],
+      "audio_language": [
+        {
+          "name": "French",
+          "code2": "fr",
+          "code3": "fra"
+        },
+        {
+          "name": "English",
+          "code2": "en",
+          "code3": "eng"
+        }
+      ],
+      "created_at_timestamp": "2026-11-20 10:00:00",
+      "fanart": null,
+      "imdbId": "tt0000012",
+      "missing_subtitles": [
+        {
+          "name": "Portuguese (Brazil)",
+          "code2": "pb",
+          "code3": "pob",
+          "forced": false,
+          "hi": false
+        }
+      ],
+      "monitored": true,
+      "overview": "",
+      "path": "/movies/Dune Part Two (2024)/Dune.Part.Two.2024.mkv",
+      "poster": null,
+      "profileId": 1,
+      "radarrId": 12,
+      "sceneName": null,
+      "subtitles": [
+        {
+          "name": "English",
+          "code2": "en",
+          "code3": "eng",
+          "forced": false,
+          "hi": false,
+          "path": null,
+          "file_size": null,
+          "embedded_track_id": 2,
+          "id": 1
+        },
+        {
+          "name": "French",
+          "code2": "fr",
+          "code3": "fra",
+          "forced": false,
+          "hi": false,
+          "path": null,
+          "file_size": null,
+          "embedded_track_id": 3,
+          "id": 2
+        },
+        {
+          "name": "Spanish",
+          "code2": "es",
+          "code3": "spa",
+          "forced": false,
+          "hi": false,
+          "path": "/movies/Dune Part Two (2024)/Dune.Part.Two.2024.es.srt",
+          "file_size": 41210,
+          "embedded_track_id": null,
+          "id": 3
+        }
+      ],
+      "tags": [],
+      "title": "Dune: Part Two",
+      "year": "2024"
+    }
+  ],
+  "total": 1
+}

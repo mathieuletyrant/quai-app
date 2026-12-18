@@ -98,7 +98,7 @@ export const MediaFile = Schema.Struct({
   videoCodec: Schema.optionalKey(Schema.String),
   /** The audio tracks' languages, in the file's order. */
   audioLanguages: Schema.Array(Schema.String),
-  /** The subtitles inside the file; Bazarr's, beside it, aren't counted. */
+  /** The subtitles inside the file; those beside it are in the title's subtitles (`TitleSubtitles`). */
   subtitleLanguages: Schema.Array(Schema.String),
   sizeBytes: Schema.Finite
 }).annotate({ identifier: "MediaFile" })
@@ -120,7 +120,9 @@ export const SeasonEpisode = Schema.Struct({
   ...EpisodeRow.fields,
   onDisk: Schema.Boolean,
   /** Sonarr won't download an episode it doesn't monitor (a series added for its next seasons leaves those aired so). */
-  monitored: Schema.Boolean
+  monitored: Schema.Boolean,
+  /** Its file, once on disk: a file of two episodes is each one's. Absent from a Quai Home older than it. */
+  file: Schema.optionalKey(MediaFile)
 }).annotate({ identifier: "SeasonEpisode" })
 export type SeasonEpisode = typeof SeasonEpisode.Type
 
@@ -182,6 +184,44 @@ export const TitleTorrents = Schema.Struct({
   unavailable: Schema.Array(DownloadClientService)
 }).annotate({ identifier: "TitleTorrents" })
 export type TitleTorrents = typeof TitleTorrents.Type
+
+/** Subtitles Bazarr looks for and hasn't found: a language of its profile that a file on disk has none in. */
+export const MissingSubtitles = Schema.Struct({
+  /** An ISO 639-1 code ("fr"), or a BCP 47 one where that says too little ("pt-BR"). */
+  language: Schema.String,
+  /** Only for what is said in another language than the film's. */
+  forced: Schema.Boolean,
+  hearingImpaired: Schema.Boolean,
+  /** The season's episodes without them, by number; empty for a movie. */
+  episodes: Schema.Array(Schema.Int)
+}).annotate({ identifier: "MissingSubtitles" })
+export type MissingSubtitles = typeof MissingSubtitles.Type
+
+/** The languages an episode on disk has subtitles in, inside its file or beside it. */
+export const EpisodeSubtitles = Schema.Struct({
+  episode: Schema.Int,
+  languages: Schema.Array(Schema.String)
+}).annotate({ identifier: "EpisodeSubtitles" })
+export type EpisodeSubtitles = typeof EpisodeSubtitles.Type
+
+/** The subtitles of a movie, or of one season: of what is on disk. */
+export const SubtitlesOnDisk = Schema.Struct({
+  /** `movie:<id>` or `series:<id>:s<n>`: what Search subtitles takes. */
+  id: Schema.String,
+  /** The languages every file has subtitles in, inside it or beside it. */
+  languages: Schema.Array(Schema.String),
+  /** Each of the season's episodes on disk, by number; empty for a movie. */
+  episodes: Schema.Array(EpisodeSubtitles),
+  missing: Schema.Array(MissingSubtitles)
+}).annotate({ identifier: "SubtitlesOnDisk" })
+export type SubtitlesOnDisk = typeof SubtitlesOnDisk.Type
+
+/** A title's subtitles (GLOSSARY), with those Bazarr keeps beside its files. */
+export const TitleSubtitles = Schema.Struct({
+  /** The movie, or each season with an episode on disk; empty with nothing on disk. */
+  items: Schema.Array(SubtitlesOnDisk)
+}).annotate({ identifier: "TitleSubtitles" })
+export type TitleSubtitles = typeof TitleSubtitles.Type
 
 /**
  * What deleting a title (GLOSSARY: delete) would take, for its confirmation: nothing goes until
@@ -300,6 +340,23 @@ export class LibraryGroup extends HttpApiGroup.make("library")
       error: [LibraryFailed, HttpApiError.NotFound]
     })
       .annotate(OpenApi.Identifier, "getTitleTorrents")
+      .middleware(DeviceAuth),
+    // Read apart from the title: Bazarr silent leaves the rest of the page as it is. Not found: no
+    // such title, or a home without Bazarr.
+    HttpApiEndpoint.get("subtitles", "/library/:id/subtitles", {
+      params: id,
+      success: TitleSubtitles,
+      error: [LibraryFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "getTitleSubtitles")
+      .middleware(DeviceAuth),
+    // Bazarr looks now for the subtitles a movie, or a season (`series:<id>:s<n>`), misses. It answers
+    // once it is asked, not once they are found.
+    HttpApiEndpoint.post("searchSubtitles", "/library/:id/search-subtitles", {
+      params: id,
+      error: [NothingToSearch, LibraryFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "searchTitleSubtitles")
       .middleware(DeviceAuth),
     // Radarr or Sonarr searches the indexers now for what the title (or the season,
     // `series:<id>:s<n>`) misses, and grabs what it finds as it would on its own.
