@@ -1,5 +1,22 @@
 # Changelog
 
+## [3.41.0](https://github.com/mathieuletyrant/quai-app/compare/v3.40.1...v3.41.0) (2026-12-18)
+
+
+### ✨ Features
+
+* a pairing that fails names the Quai Cloud asked, and help is one tap away ([#372](https://github.com/mathieuletyrant/quai-app/issues/372)) ([2068936](https://github.com/mathieuletyrant/quai-app/commit/2068936d4b92ee8779f2a1d84d5375f10b173652))
+* Bazarr's subtitles on a title's page, with each episode's file and the torrents apart ([#369](https://github.com/mathieuletyrant/quai-app/issues/369)) ([88747a8](https://github.com/mathieuletyrant/quai-app/commit/88747a8d57cb162726b2c35157fd97240a438eb9))
+* every indexer of Prowlarr shows its state on the Trackers screen and its tile ([#379](https://github.com/mathieuletyrant/quai-app/issues/379)) ([b83d5d8](https://github.com/mathieuletyrant/quai-app/commit/b83d5d8f1fbb9ec8ab6b650d2e396c1453ec6452))
+* Interactive search from a title's page ([#378](https://github.com/mathieuletyrant/quai-app/issues/378)) ([74245c6](https://github.com/mathieuletyrant/quai-app/commit/74245c6648c473569909fcf708809860b55ccf96))
+* **ios:** small posters in the Library, four in a row with nothing written under them ([#371](https://github.com/mathieuletyrant/quai-app/issues/371)) ([422a154](https://github.com/mathieuletyrant/quai-app/commit/422a15435945117f1fe234275aeff13b8ea990bd))
+* **ios:** What's new, shown once after an update that brings something ([#375](https://github.com/mathieuletyrant/quai-app/issues/375)) ([0eb7410](https://github.com/mathieuletyrant/quai-app/commit/0eb74106c5a68bf3289558177408d1fbf17dd2e1))
+
+
+### 🐛 Fixes
+
+* space back no longer depends on the order the torrents are listed in ([#377](https://github.com/mathieuletyrant/quai-app/issues/377)) ([576da32](https://github.com/mathieuletyrant/quai-app/commit/576da32cd251731093fabf098632cd5d4c8225ea))
+
 ## [3.40.1](https://github.com/mathieuletyrant/quai-app/compare/v3.40.0...v3.40.1) (2026-12-18)
 
 
