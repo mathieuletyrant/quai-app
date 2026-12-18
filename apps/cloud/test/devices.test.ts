@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { defaultAlertSettings, DeviceAuth, type Flow, QuaiApi } from "@quai/api"
+import { appReads, appReadsHeader, defaultAlertSettings, DeviceAuth, type Flow, QuaiApi } from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
 import { Devices, quietTurned } from "@quai/domain/home/Devices.ts"
 import * as DeviceToken from "@quai/domain/home/DeviceToken.ts"
@@ -16,17 +16,25 @@ import { connectedHome, TestApp, testAppPushingTo } from "./testApp.ts"
 /** The iPhone's side of DeviceAuth: send the token the pairing returned. */
 const signedInTo = <const Groups extends ReadonlyArray<"devices" | "flows" | "alerts">>(
   groups: Groups,
-  token: string
+  token: string,
+  /** What its app says it reads; an app from before says nothing. */
+  reads?: string
 ) =>
   HttpApiTest.groups(QuaiApi, groups).pipe(
     Effect.provide(
       HttpApiMiddleware.layerClient(
         DeviceAuth,
-        ({ request, next }) => next(HttpClientRequest.bearerToken(request, token))
+        ({ request, next }) => {
+          const signed = HttpClientRequest.bearerToken(request, token)
+          return next(reads === undefined ? signed : HttpClientRequest.setHeader(signed, appReadsHeader, reads))
+        }
       )
     )
   )
 const signedIn = (token: string) => signedInTo(["devices"], token)
+
+/** The home's alert settings as an app from before the VPN reads them: without VPN down. */
+const { vpnDown: _vpnDown, ...settingsBeforeVpn } = defaultAlertSettings
 
 const iphone = { name: "iPhone de Mathieu", apnsEnvironment: "development" as const, pushToStartToken: "pts-1" }
 
@@ -215,7 +223,7 @@ describe("preferences", () => {
       // Its notifications as they stand, every kind until it chooses; and for the app of 3.8, its alert settings.
       expect(yield* phone.devices.preferences()).toEqual({
         notifiedAlerts: ["serviceDown", "diskLow", "arrHealth", "notConnectable"],
-        alerts: defaultAlertSettings
+        alerts: settingsBeforeVpn
       })
       expect((yield* phone.flows.list()).map((flow) => flow.id)).toEqual(["download", "playback", "request", "today"])
     }).pipe(Effect.provide(TestApp)))
@@ -242,7 +250,7 @@ describe("preferences", () => {
 })
 
 describe("alerts: the home's settings, each iPhone's notifications", () => {
-  const pairedPhone = (name: string) =>
+  const pairedPhone = (name: string, reads?: string) =>
     Effect.gen(function*() {
       const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
         payload: { serverUrls: [] }
@@ -250,7 +258,7 @@ describe("alerts: the home's settings, each iPhone's notifications", () => {
       const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
         payload: { ...iphone, name, code: qr.code }
       })
-      return yield* signedInTo(["devices", "alerts"], token)
+      return yield* signedInTo(["devices", "alerts"], token, reads)
     })
 
   it.effect("one iPhone sets the home's alerts, every iPhone reads them", () =>
@@ -258,7 +266,7 @@ describe("alerts: the home's settings, each iPhone's notifications", () => {
       yield* connectedHome
       const mathieu = yield* pairedPhone("Mathieu")
       const julie = yield* pairedPhone("Julie")
-      expect(yield* julie.alerts.settings()).toEqual(defaultAlertSettings)
+      expect(yield* julie.alerts.settings()).toEqual(settingsBeforeVpn)
       const home = {
         serviceDown: { enabled: true, afterMinutes: 15 },
         diskLow: { enabled: false, belowPercent: 10 },
@@ -268,6 +276,48 @@ describe("alerts: the home's settings, each iPhone's notifications", () => {
       expect(yield* mathieu.alerts.saveSettings({ payload: home })).toEqual(home)
       expect(yield* julie.alerts.settings()).toEqual(home)
       expect((yield* julie.alerts.active()).enabled).toEqual(["serviceDown", "arrHealth"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an app that reads the VPN reads and sets VPN down; one from before leaves it as the home has it", () =>
+    Effect.gen(function*() {
+      yield* connectedHome
+      const current = yield* pairedPhone("Mathieu", appReads.vpn)
+      const before = yield* pairedPhone("Julie")
+      expect(yield* current.alerts.settings()).toEqual(defaultAlertSettings)
+      const ten = { ...defaultAlertSettings, vpnDown: { enabled: true, afterMinutes: 10 } }
+      expect(yield* current.alerts.saveSettings({ payload: ten })).toEqual(ten)
+      // The app from before saves the four kinds it knows: VPN down stays at the home's 10 minutes.
+      const saved = yield* before.alerts.saveSettings({
+        payload: { ...settingsBeforeVpn, diskLow: { enabled: true, belowPercent: 20 } }
+      })
+      expect(saved).toEqual({ ...settingsBeforeVpn, diskLow: { enabled: true, belowPercent: 20 } })
+      expect(yield* current.alerts.settings()).toEqual({ ...ten, diskLow: { enabled: true, belowPercent: 20 } })
+      expect((yield* current.alerts.active()).enabled).toContain("vpnDown")
+      expect((yield* before.alerts.active()).enabled).not.toContain("vpnDown")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an iPhone's VPN down notification: kept by an app that can't read it, chosen once its app reads it", () =>
+    Effect.gen(function*() {
+      yield* connectedHome
+      const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+        payload: { serverUrls: [] }
+      })
+      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { ...iphone, code: qr.code }
+      })
+      // One iPhone, before and after its app's update.
+      const before = yield* signedInTo(["devices"], token)
+      const updated = yield* signedInTo(["devices"], token, appReads.vpn)
+      expect((yield* before.devices.preferences()).notifiedAlerts).not.toContain("vpnDown")
+      expect((yield* updated.devices.preferences()).notifiedAlerts).toContain("vpnDown")
+      // The app from before lists the kinds it knows: this iPhone still hears of VPN down.
+      const saved = yield* before.devices.savePreferences({ payload: { notifiedAlerts: ["diskLow"] } })
+      expect(saved.notifiedAlerts).toEqual(["diskLow"])
+      expect((yield* updated.devices.preferences()).notifiedAlerts).toEqual(["diskLow", "vpnDown"])
+      // Updated, it turns it off itself.
+      const chosen = yield* updated.devices.savePreferences({ payload: { notifiedAlerts: ["serviceDown"] } })
+      expect(chosen.notifiedAlerts).toEqual(["serviceDown"])
+      expect((yield* updated.devices.preferences()).notifiedAlerts).toEqual(["serviceDown"])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("each iPhone chooses its own notifications; the home's thresholds stay the home's", () =>
@@ -311,7 +361,7 @@ describe("alerts: the home's settings, each iPhone's notifications", () => {
         arrHealth: { enabled: true, level: "error" },
         notConnectable: { enabled: true, afterMinutes: 15 }
       })
-      expect(yield* older.alerts.settings()).toEqual(defaultAlertSettings)
+      expect(yield* older.alerts.settings()).toEqual(settingsBeforeVpn)
     }).pipe(Effect.provide(TestApp)))
 })
 

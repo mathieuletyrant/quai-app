@@ -11,6 +11,7 @@ import { delugeClient } from "./deluge.ts"
 import type { DownloadClient, TorrentProgress } from "./downloadClient.ts"
 import { progressEvent } from "./downloadClient.ts"
 import { type Integration, readSnapshot, runningWhere, type WatchContext, watchOf } from "./Integration.ts"
+import { makeLastingState } from "./lasting.ts"
 import { qbittorrentClient } from "./qbittorrent.ts"
 import { rtorrentClient } from "./rtorrent.ts"
 import { transmissionClient } from "./transmission.ts"
@@ -153,54 +154,42 @@ export const downloadProgress = (client: DownloadClient, presence: Presence = ma
 
 export const connectionWatchId = (service: DownloadClientService) => `${service}:connection`
 
+/** What a client's connection said: its status and, when Quai could tell, why peers can't reach it. */
+export interface ConnectionSaid {
+  readonly status: string
+  /** Added to the alert's text: what the VPN's forwarded port says (`forwardedPortNote`). */
+  readonly why?: string | undefined
+}
+
 /**
- * Turns a client's connection status into the condition: not connectable since the first answer of
- * the streak that wasn't `connected` (said at each answer and each tick, so the home's minutes are
- * reached as time passes), connectable again on the first `connected`, and on the first answer at
- * all, which ends one left from before a restart. An answer without a status says nothing. The
- * client no longer answering ends the streak without a notification, in two steps (marked silent,
- * then over at the next tick): Service down tells it, not both.
+ * Turns a client's connection status into the condition (`makeLastingState`): not connectable since
+ * the first answer of the streak that wasn't `connected`, connectable again on the first `connected`.
+ * An answer without a status says nothing; the client no longer answering ends the streak without a
+ * notification: Service down tells it, not both.
  */
 export const makeConnectionState = (client: Pick<DownloadClient, "service" | "notConnectable">) => {
   const title = journalSourceNames[client.service]
   /** `silenced`: ending next without a notification, the client no longer answering (Service down's). */
-  const notConnectable = (since: number, status: string, silenced = false): AlertState =>
-    alertState("notConnectable", client.service, [{
+  const notConnectable = (since: number, { status, why }: ConnectionSaid, silenced: boolean): AlertState => {
+    const detail = client.notConnectable[status]?.detail ?? `${title} says it is ${status}.`
+    return alertState("notConnectable", client.service, [{
       what: "notConnectable",
       title: `${title} isn't connectable`,
-      detail: client.notConnectable[status]?.detail ?? `${title} says it is ${status}.`,
+      detail: why === undefined ? detail : `${detail} ${why}`,
       over: silenced ? `${title} no longer answers: its connection isn't read` : `${title} is connectable again`,
       measure: { _tag: "NotConnectableSince", since },
       ...(silenced ? { silentOver: true } : {})
     }])
-  const connectable = alertState("notConnectable", client.service, [])
-  let streak: { readonly since: number; readonly status: string } | undefined
-  let ending = false
+  }
+  const state = makeLastingState<ConnectionSaid>({
+    fine: (said) => said.status === "connected",
+    going: notConnectable,
+    over: alertState("notConnectable", client.service, [])
+  })
   return {
-    observe: (status: string | undefined, now: number): ReadonlyArray<AlertState> => {
-      if (status === undefined) return []
-      ending = false
-      if (status === "connected") {
-        streak = undefined
-        return [connectable]
-      }
-      streak = { since: streak?.since ?? now, status }
-      return [notConnectable(streak.since, status)]
-    },
-    notAnswering: (): ReadonlyArray<AlertState> => {
-      if (streak === undefined) return []
-      const silenced = notConnectable(streak.since, streak.status, true)
-      streak = undefined
-      ending = true
-      return [silenced]
-    },
-    going: (): ReadonlyArray<AlertState> => {
-      if (ending) {
-        ending = false
-        return [connectable]
-      }
-      return streak === undefined ? [] : [notConnectable(streak.since, streak.status)]
-    }
+    ...state,
+    observe: (status: string | undefined, now: number, why?: string): ReadonlyArray<AlertState> =>
+      state.observe(status === undefined ? undefined : { status, why }, now)
   }
 }
 
@@ -211,7 +200,18 @@ export const makeConnectionState = (client: Pick<DownloadClient, "service" | "no
  * is the client not answering, Service down's: the alert ends without a word. Another refusal (a 403
  * while Quai Home logs in again) says nothing, nor an answer Quai can't read.
  */
-export const downloadClientConnection = (client: DownloadClient & Required<Pick<DownloadClient, "connection">>) =>
+/** Why peers can't reach a client, asked while they don't: what the VPN's forwarded port says. */
+export type NotConnectableWhy = (
+  client: DownloadClient,
+  reached: WatchContext["services"]
+) => Effect.Effect<string | undefined>
+
+const noWhy: NotConnectableWhy = () => Effect.succeed(undefined)
+
+export const downloadClientConnection = (
+  client: DownloadClient & Required<Pick<DownloadClient, "connection">>,
+  why: NotConnectableWhy = noWhy
+) =>
   Effect.sync((): Integration => {
     const state = makeConnectionState(client)
     const { everySeconds, read: connectionRead } = client.connection
@@ -222,13 +222,16 @@ export const downloadClientConnection = (client: DownloadClient & Required<Pick<
           context.alerts.notConnectable.enabled && context.services.includes(client.service)
             ? [watchOf(connectionWatchId(client.service), connectionRead, everySeconds)]
             : [],
-        read: (snapshot) =>
+        read: (snapshot, context) =>
           Effect.gen(function*() {
             if (snapshot.status >= 500) return state.notAnswering()
             if (snapshot.status !== 200) return []
             const connection = yield* readSnapshot(connectionRead, snapshot)
-            if (Option.isNone(connection)) return []
-            return state.observe(connection.value.status, yield* Clock.currentTimeMillis)
+            const status = Option.getOrUndefined(connection)?.status
+            const said = status === undefined || status === "connected"
+              ? undefined
+              : yield* why(client, context.services)
+            return state.observe(status, yield* Clock.currentTimeMillis, said)
           }),
         failed: () => Effect.sync(state.notAnswering),
         tick: () => Effect.sync(state.going)
@@ -237,13 +240,21 @@ export const downloadClientConnection = (client: DownloadClient & Required<Pick<
     }
   })
 
-/** Each download client's integrations: its torrents' progress, and its connection when it says it. */
-export const downloadClientIntegrations: Effect.Effect<ReadonlyArray<Integration>> = Effect.gen(function*() {
-  const presence = makePresence()
-  const connections = yield* Effect.all(
-    Object.values(downloadClients).flatMap((client) =>
-      client.connection === undefined ? [] : [downloadClientConnection({ ...client, connection: client.connection })]
+/**
+ * Each download client's integrations: its torrents' progress, and its connection when it says it,
+ * with `why` peers can't reach it when something can tell (the VPN).
+ */
+export const downloadClientIntegrations = (
+  why: NotConnectableWhy = noWhy
+): Effect.Effect<ReadonlyArray<Integration>> =>
+  Effect.gen(function*() {
+    const presence = makePresence()
+    const connections = yield* Effect.all(
+      Object.values(downloadClients).flatMap((client) =>
+        client.connection === undefined
+          ? []
+          : [downloadClientConnection({ ...client, connection: client.connection }, why)]
+      )
     )
-  )
-  return [...Object.values(downloadClients).map((client) => downloadProgress(client, presence)), ...connections]
-})
+    return [...Object.values(downloadClients).map((client) => downloadProgress(client, presence)), ...connections]
+  })

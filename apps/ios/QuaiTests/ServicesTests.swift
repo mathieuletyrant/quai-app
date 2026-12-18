@@ -21,4 +21,16 @@ struct ServicesTests {
         #expect(services.items[2].stateLine.hasPrefix("No answer since "))
         #expect(services.headline == "1 of 3 answer")
     }
+
+    @Test func gluetunSaysItsVpnUnderItsName() throws {
+        let services = try overview(#"{"items":[{"service":"gluetun","answers":true,"details":["VPN up · Amsterdam, Netherlands","185.107.56.20 · port 51413 forwarded"],"webUrls":["http://umbrel.local:8000"]},{"service":"gluetun","answers":true,"details":["VPN stopped"]},{"service":"gluetun","answers":false,"details":["VPN up"]},{"service":"radarr","answers":true}]}"#)
+        #expect(services.items[0].name == "Gluetun")
+        #expect(services.items[0].lines == ["VPN up · Amsterdam, Netherlands", "185.107.56.20 · port 51413 forwarded"])
+        // No site set: said once, on the last line.
+        #expect(services.items[1].lines == ["VPN stopped · no site set"])
+        // Not answering: that, not what it last said.
+        #expect(services.items[2].lines == ["Didn't answer · no site set"])
+        // A service that says nothing of itself: whether it answers.
+        #expect(services.items[3].lines == ["Answers · no site set"])
+    }
 }

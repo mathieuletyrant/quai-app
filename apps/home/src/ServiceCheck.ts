@@ -25,7 +25,9 @@ export const checkPaths: Record<HomeProtocol.HomeService, string | { readonly pa
     plex: "/",
     reclaimerr: "/api/v1/system",
     seerr: "/api/v1/auth/me",
-    cleanuparr: "/api/jobs/QueueCleaner"
+    cleanuparr: "/api/jobs/QueueCleaner",
+    // Its VPN's status: refused (401) unless its role allows the route with this key.
+    gluetun: "/v1/vpn/status"
   }
 
 const decodeVersion = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ version: Schema.String })))

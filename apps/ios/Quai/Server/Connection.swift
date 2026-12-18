@@ -664,6 +664,12 @@ final class Connection {
         await loadAlerts()
     }
 
+    /// Gluetun stops its VPN and starts it again; running, the alert goes at the next read.
+    func restartVpn(_ alert: Components.Schemas.ActiveAlert) async throws {
+        _ = try await requiredClient().restartVpn(path: .init(id: alert.id)).noContent
+        await loadAlerts()
+    }
+
     /// Whether Quai Home reaches this service, as the alerts say; unknown (not read yet, an older
     /// Cloud): yes, so nothing hides by mistake.
     func reaches(_ service: Components.Schemas.Service) -> Bool {

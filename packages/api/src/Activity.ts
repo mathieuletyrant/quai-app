@@ -6,9 +6,11 @@ import { Service } from "./Service.ts"
  * What an alert is about (Alerts.ts): a service down, the media disk low, a problem an *arr reports,
  * the download client not connectable.
  */
-export const AlertKind = Schema.Literals(["serviceDown", "diskLow", "arrHealth", "notConnectable"]).annotate({
-  identifier: "AlertKind"
-})
+export const AlertKind = Schema.Literals(["serviceDown", "diskLow", "arrHealth", "notConnectable", "vpnDown"]).annotate(
+  {
+    identifier: "AlertKind"
+  }
+)
 export type AlertKind = typeof AlertKind.Type
 
 /**
@@ -287,9 +289,20 @@ export const AlertSettings = Schema.Struct({
     enabled: Schema.Boolean,
     /** The download client out of reach of the other peers for this long: peers can't reach it, it hardly seeds. */
     afterMinutes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 240 }))
-  })
+  }),
+  /**
+   * Absent to and from an app that doesn't read the VPN (`appReads.vpn`): the home's stays as it is.
+   */
+  vpnDown: Schema.optionalKey(Schema.Struct({
+    enabled: Schema.Boolean,
+    /** The VPN not running for this long, while Gluetun answers: what goes out through it neither downloads nor seeds. */
+    afterMinutes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 240 }))
+  }))
 }).annotate({ identifier: "AlertSettings" })
 export type AlertSettings = typeof AlertSettings.Type
+
+/** The home's alert settings as Quai uses them: every kind's, the defaults for one never saved. */
+export type HomeAlertSettings = Required<AlertSettings>
 
 /**
  * Alert settings as the app of 3.8 kept them, per iPhone: the kinds added since (`notConnectable`)
@@ -301,11 +314,12 @@ export const PerIphoneAlertSettings = AlertSettings.mapFields((fields) => ({
 })).annotate({ identifier: "PerIphoneAlertSettings" })
 export type PerIphoneAlertSettings = typeof PerIphoneAlertSettings.Type
 
-export const defaultAlertSettings: AlertSettings = {
+export const defaultAlertSettings: HomeAlertSettings = {
   serviceDown: { enabled: true, afterMinutes: 5 },
   diskLow: { enabled: true, belowPercent: 10 },
   arrHealth: { enabled: true, level: "error" },
-  notConnectable: { enabled: true, afterMinutes: 15 }
+  notConnectable: { enabled: true, afterMinutes: 15 },
+  vpnDown: { enabled: true, afterMinutes: 5 }
 }
 
 /** The free space, in points above the threshold, at which a low disk is over: it doesn't flap around it. */

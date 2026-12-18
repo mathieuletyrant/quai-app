@@ -176,7 +176,10 @@ describe("alerts", () => {
         yield* alerts.saveSettings(off)
         yield* hub.sync
         expect(health()).toEqual([])
-        expect(yield* alerts.active).toMatchObject({ items: [], enabled: ["diskLow", "arrHealth", "notConnectable"] })
+        expect(yield* alerts.active).toMatchObject({
+          items: [],
+          enabled: ["diskLow", "arrHealth", "notConnectable", "vpnDown"]
+        })
         expect(home.documents.get("alerts/active")).toEqual([])
         // Not over, only no longer looked at: no notification, no journal line.
         expect(apple.hits).toHaveLength(1)

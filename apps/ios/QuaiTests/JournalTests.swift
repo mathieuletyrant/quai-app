@@ -110,6 +110,9 @@ struct NotificationRowsTests {
         // Transmission is a download client too.
         #expect(NotificationRows.alerts(home: ["transmission"]).map(\.services) == [[], ["transmission"]])
         #expect(NotificationRows.alerts(home: ["deluge"]).map(\.kind) == [.serviceDown, .notConnectable])
+        // Gluetun reached: VPN down is on offer; without it, it can't happen.
+        #expect(NotificationRows.alerts(home: ["qbittorrent", "gluetun"]).map(\.kind) == [.serviceDown, .notConnectable, .vpnDown])
+        #expect(NotificationRows.alerts(home: ["gluetun"]).map(\.services) == [[], ["gluetun"]])
         // rTorrent doesn't say whether peers reach it: Not connectable isn't on offer.
         #expect(NotificationRows.alerts(home: ["rtorrent"]).map(\.kind) == [.serviceDown])
         #expect(NotificationRows.gone(home: home).map(\.kind) == [.stuckRemoval, .seedCleanup])

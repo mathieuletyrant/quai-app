@@ -80,6 +80,10 @@ export type Transfer = typeof Transfer.Type
 export const Connection = Schema.Struct({ status: Schema.optional(Schema.String) })
 export type Connection = typeof Connection.Type
 
+/** The port a client listens on for the other peers. */
+export const ListenPort = Schema.Struct({ port: Schema.Number })
+export type ListenPort = typeof ListenPort.Type
+
 /** A way a client isn't connectable, in the app's words. */
 export interface NotConnectableWords {
   /** Before the speeds on the Services tile: "Firewalled". */
@@ -116,6 +120,11 @@ export interface DownloadClient {
     /** How often to ask: a client that tests its port from outside is asked less. */
     readonly everySeconds: number
   }
+  /**
+   * The port it listens on, for a client that says it: compared with the one the VPN forwards, it
+   * says why peers can't reach it (`forwardedPortNote`).
+   */
+  readonly listenPortRead?: Read<ListenPort>
   /** The statuses that aren't `connected`, in words; another one is said as the client says it. */
   readonly notConnectable: Readonly<Record<string, NotConnectableWords>>
   /** Taking torrents out with their files, for a client that can; without it, no Free up space. */

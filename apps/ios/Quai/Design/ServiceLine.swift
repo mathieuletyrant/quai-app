@@ -8,6 +8,7 @@ enum ServiceLook {
         "radarr": "Radarr", "sonarr": "Sonarr", "prowlarr": "Prowlarr", "qbittorrent": "qBittorrent", "transmission": "Transmission",
         "deluge": "Deluge", "rtorrent": "rTorrent",
         "jellyfin": "Jellyfin", "plex": "Plex", "seerr": "Seerr", "reclaimerr": "Reclaimerr", "cleanuparr": "Cleanuparr",
+        "gluetun": "Gluetun",
         "apple": "Apple", "home": "Quai Home", "cloud": "Quai Cloud",
     ]
 

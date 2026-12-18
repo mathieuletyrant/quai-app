@@ -525,6 +525,15 @@ describe("services page", () => {
     })
     expect(verdict("plex", 200, "<MediaContainer/>")).toEqual({ outcome: "ok", message: "Plex reached" })
     expect(verdict("plex", 401, "")).toEqual({ outcome: "refused", message: "Plex refused the key (HTTP 401)" })
+    // Gluetun says no version: reached; a key its role doesn't allow the route with is refused.
+    expect(verdict("gluetun", 200, JSON.stringify({ status: "running" }))).toEqual({
+      outcome: "ok",
+      message: "Gluetun reached"
+    })
+    expect(verdict("gluetun", 401, "Unauthorized")).toEqual({
+      outcome: "refused",
+      message: "Gluetun refused the key (HTTP 401)"
+    })
     expect(verdict("sonarr", 401, "")).toMatchObject({ outcome: "refused" })
     expect(verdict("sonarr", 500, "")).toMatchObject({ outcome: "failed" })
   })

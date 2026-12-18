@@ -1,0 +1,8 @@
+{
+  "listen_port": 6881,
+  "random_port": false,
+  "upnp": false,
+  "max_connec": 500,
+  "dht": true,
+  "save_path": "/downloads/"
+}

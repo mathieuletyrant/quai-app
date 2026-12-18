@@ -32,7 +32,16 @@ import { checkLabel, takesLogin } from "./services.ts"
 type Service = HomeProtocol.HomeService
 
 /** What Quai does with each service, and where its key is. */
-const about: Record<Service, { readonly use: string; readonly key: string; readonly example: string }> = {
+const about: Record<
+  Service,
+  {
+    readonly use: string
+    readonly key: string
+    readonly example: string
+    /** What to write in the service's own configuration before it takes the key. */
+    readonly setup?: { readonly about: string; readonly text: string }
+  }
+> = {
   radarr: {
     use: "Films: downloads, releases, the To fix list.",
     key: "Radarr, Settings → General → API Key.",
@@ -93,6 +102,20 @@ const about: Record<Service, { readonly use: string; readonly key: string; reado
     use: "Alerts when it's down or reports a problem.",
     key: "Prowlarr, Settings → General → API Key.",
     example: "http://prowlarr:9696"
+  },
+  gluetun: {
+    use: "Whether the VPN is up, where it comes out, and restarting it from the app.",
+    key: "The apikey of a role in Gluetun's config.toml.",
+    example: "http://gluetun:8000",
+    setup: {
+      about: "Gluetun refuses every route until a role allows it. In its /gluetun/auth/config.toml, then restart it:",
+      text: `[[roles]]
+name = "quai"
+routes = ["GET /v1/vpn/status", "GET /v1/publicip/ip",
+          "GET /v1/portforward", "PUT /v1/vpn/status"]
+auth = "apikey"
+apikey = "the key pasted above"`
+    }
   }
 }
 
@@ -215,6 +238,18 @@ const webAllFromEnvironment = (setup: ServiceSetup) => setup.webFromEnvironment.
 /** The service's own port on a home address: "http://192.168.1.10:7878". */
 const webExample = (service: Service) => about[service].example.replace(/\/\/[^:/]+/, "//192.168.1.10")
 
+/** What the service's own configuration needs before it takes the key (Gluetun's role), when it needs any. */
+function ServiceSetupNote({ service }: { service: Service }) {
+  const note = about[service].setup
+  if (note === undefined) return null
+  return (
+    <div className="flex flex-col gap-2 rounded-control bg-field p-3 text-small text-muted">
+      <p>{note.about}</p>
+      <pre className="overflow-x-auto font-mono text-small text-text-2">{note.text}</pre>
+    </div>
+  )
+}
+
 function ServiceForm(
   { setup, onSaved, onRemove }: { setup: ServiceSetup; onSaved: (check: ServiceCheck) => void; onRemove: () => void }
 ) {
@@ -276,6 +311,7 @@ function ServiceForm(
           />
         </Field>
       </div>
+      <ServiceSetupNote service={setup.service} />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={saving}>{saving ? "Checking…" : "Save and check"}</Button>
         {setup.source === "saved" && (

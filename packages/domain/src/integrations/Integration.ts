@@ -1,8 +1,8 @@
 import {
   type ActionType,
-  type AlertSettings,
   type Flow,
   type GoneKind,
+  type HomeAlertSettings,
   type HomeProtocol,
   type IntegrationSource,
   InvalidAction
@@ -27,7 +27,7 @@ export interface WatchContext {
   /** The home's time zone (IANA): see `HomeTime`. */
   readonly timeZone: string
   /** Which alerts are on, and their thresholds. */
-  readonly alerts: AlertSettings
+  readonly alerts: HomeAlertSettings
   /** The kinds of gone an iPhone turned on: only those are notified. */
   readonly gone: ReadonlyArray<GoneKind>
 }

@@ -14,7 +14,13 @@ export const ServiceState = Schema.Struct({
    * Its site, at each web address Quai Home gave: at home first, then from outside. The app opens
    * the first that answers, else the last. Absent when it gave none.
    */
-  webUrls: Schema.optionalKey(Schema.Array(Schema.String))
+  webUrls: Schema.optionalKey(Schema.Array(Schema.String)),
+  /**
+   * What it says of itself, a line each, under its name on the Services screen: Gluetun's VPN
+   * ("VPN up · Amsterdam, Netherlands", "185.107.56.20 · port 51413 forwarded"). Absent when it
+   * says nothing more than whether it answers.
+   */
+  details: Schema.optionalKey(Schema.Array(Schema.String))
 }).annotate({ identifier: "ServiceState" })
 export type ServiceState = typeof ServiceState.Type
 
