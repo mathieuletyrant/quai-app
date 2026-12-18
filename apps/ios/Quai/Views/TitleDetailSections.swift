@@ -47,6 +47,9 @@ enum EpisodeStatus: Equatable {
 }
 
 extension SeasonEpisode {
+    /// "S02E03"
+    var code: String { EpisodeRow(season: season, episode: episode).code }
+
     /// "S02E03 · Who Is Alive?"
     var name: String { EpisodeRow(season: season, episode: episode, title: title, airsAt: airsAt).name }
 
@@ -76,6 +79,12 @@ extension SeasonEpisode {
 extension SeasonDetail {
     /// "Season 2", or "Specials" for season 0.
     var name: String { number == 0 ? "Specials" : "Season \(number)" }
+
+    /// "S02"
+    var code: String { String(format: "S%02d", number) }
+
+    /// Whether the searches have something to look for in it: aired episodes missing, in a season Sonarr monitors.
+    var isSearched: Bool { monitored && !missing.isEmpty }
 
     /// The episodes an unfolded season lists: every one, from a Quai Home that sends them; else only
     /// those missing, as an older one did.
@@ -146,6 +155,10 @@ struct SeasonsSection: View {
     let searching: String?
     let searched: Set<String>
     let search: (String) -> Void
+    /// What was grabbed since the page was opened.
+    let grabbed: Grabbed
+    /// Opens an interactive search for a season or an episode, by its id and its code; nil from a Quai Home without them.
+    let interactiveSearch: ((_ id: String, _ code: String) -> Void)?
     /// Its subtitles with Bazarr's; nil when they weren't read (no Bazarr, or it didn't answer).
     let subtitles: TitleSubtitles?
     let subtitlesSearch: SubtitlesSearch
@@ -201,7 +214,10 @@ struct SeasonsSection: View {
                     }
                     ForEach(season.listed, id: \.episode) { episode in
                         if episode.episode != season.listed.first?.episode { rowSeparator }
-                        SeasonEpisodeRow(episode: episode, subtitles: subtitles?.of(season.id))
+                        SeasonEpisodeRow(
+                            episode: episode, subtitles: subtitles?.of(season.id),
+                            grabbed: episode.id.map(grabbed.has) == true, interactiveSearch: interactiveSearch(for: episode, of: season)
+                        )
                     }
                     filesSummary(season)
                     searches(season)
@@ -239,25 +255,55 @@ struct SeasonsSection: View {
         }
     }
 
-    /// The searches for what the season misses: its episodes, its subtitles.
+    /// The searches for all the season misses, its episodes and its subtitles, each saying who picks:
+    /// side by side with one icon, nothing told them apart, nor from an episode's.
     @ViewBuilder private func searches(_ season: SeasonDetail) -> some View {
-        let missesEpisodes = !season.missing.isEmpty && season.monitored
+        let missesEpisodes = season.isSearched
         let missesSubtitles = subtitles?.of(season.id)?.missing.isEmpty == false
         if missesEpisodes || missesSubtitles {
             rowSeparator
-            FlowLayout(spacing: 20) {
-                if missesEpisodes {
-                    SearchAction(
-                        title: "Search now", asked: "Sonarr is searching", state: state(of: season),
-                        identifier: "search-season-\(season.number)"
-                    ) { search(season.id) }
-                }
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Whole season")
+                    .font(QuaiFont.eyebrow)
+                    .foregroundStyle(Palette.secondaryText)
+                    .accessibilityAddTraits(.isHeader)
+                if missesEpisodes { episodeSearches(season) }
                 if missesSubtitles {
-                    SearchSubtitles(id: season.id, state: subtitlesSearch, search: searchSubtitles)
+                    SearchSubtitles(
+                        id: season.id, caption: "Bazarr looks for the missing ones", state: subtitlesSearch, search: searchSubtitles
+                    )
                 }
             }
             .padding(14)
         }
+    }
+
+    /// Search now and the interactive search for the season's missing episodes, until they were grabbed.
+    @ViewBuilder private func episodeSearches(_ season: SeasonDetail) -> some View {
+        if grabbed.has(allOf: season) {
+            SearchLabel(text: "Grabbed", caption: "Sonarr is downloading it", systemImage: "checkmark", color: Palette.ok)
+        } else {
+            SearchAction(
+                title: "Search now", caption: "Sonarr picks what to grab", systemImage: "magnifyingglass",
+                asked: "Sonarr is searching", state: state(of: season),
+                identifier: "search-season-\(season.number)"
+            ) { search(season.id) }
+            if let interactiveSearch {
+                SearchAction(
+                    title: "Interactive search", caption: "You pick what to grab", systemImage: "list.bullet",
+                    identifier: "interactive-search-season-\(season.number)"
+                ) {
+                    interactiveSearch(season.id, season.code)
+                }
+            }
+        }
+    }
+
+    /// An episode's own interactive search: one its season lists as missing, when its Quai Home names episodes.
+    private func interactiveSearch(for episode: SeasonEpisode, of season: SeasonDetail) -> (() -> Void)? {
+        guard let interactiveSearch, let id = episode.id, season.isSearched,
+              season.missing.contains(where: { $0.episode == episode.episode }) else { return nil }
+        return { interactiveSearch(id, episode.code) }
     }
 
     private func state(of season: SeasonDetail) -> SearchAction.State {
@@ -266,15 +312,36 @@ struct SeasonsSection: View {
 }
 
 /// One episode of an unfolded season: its number, its name, then its file (quality, size, the languages
-/// it is heard and read in, the subtitles it misses), or why it has none.
+/// it is heard and read in, the subtitles it misses), or why it has none, with an interactive search for one missing.
 private struct SeasonEpisodeRow: View {
     let episode: SeasonEpisode
     /// Its season's, with Bazarr's; nil when they weren't read.
     let subtitles: SubtitlesOnDisk?
+    /// Grabbed since the page was opened.
+    let grabbed: Bool
+    /// Opens its interactive search; nil when there is none to run.
+    let interactiveSearch: (() -> Void)?
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            facts
+            if let interactiveSearch, !grabbed {
+                SearchAction(
+                    title: "Interactive search", systemImage: "list.bullet",
+                    identifier: "interactive-search-\(episode.code)", search: interactiveSearch
+                )
+                .accessibilityLabel("Interactive search, episode \(episode.episode)")
+                // Under the episode's name, past its number.
+                .padding(.leading, 36)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+    }
+
+    private var facts: some View {
         let status = episode.status()
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        return HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text("\(episode.episode)")
                 .font(.system(.body, weight: .semibold))
                 .monospacedDigit()
@@ -290,6 +357,8 @@ private struct SeasonEpisodeRow: View {
                     Text([file.quality, Format.bytes(file.sizeBytes)].compactMap(\.self).joined(separator: " · "))
                         .foregroundStyle(Palette.secondaryText)
                     languages(file)
+                } else if grabbed, status == .missing {
+                    Text("Grabbed").foregroundStyle(Palette.ok)
                 } else {
                     Text(episode.label()).foregroundStyle(color(status))
                 }
@@ -302,8 +371,6 @@ private struct SeasonEpisodeRow: View {
                     .accessibilityLabel("On disk")
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
         .accessibilityElement(children: .combine)
     }
 

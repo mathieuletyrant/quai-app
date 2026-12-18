@@ -203,6 +203,11 @@ export const ReleaseRecord = Schema.Struct({
   ageHours: Schema.optional(Schema.Number),
   age: Schema.optional(Schema.Number),
   customFormatScore: Schema.optional(Schema.Number),
+  customFormats: Schema.optional(Schema.NullOr(Schema.Array(Schema.Struct({ name: Schema.optional(Schema.String) })))),
+  /** The rank of its quality: the higher, the better. */
+  qualityWeight: Schema.optional(Schema.Number),
+  /** Its place in the order the *arr would pick from: 0 is the one it prefers. */
+  releaseWeight: Schema.optional(Schema.Number),
   rejected: Schema.optional(Schema.Boolean),
   rejections: Schema.optional(
     Schema.NullOr(
@@ -220,7 +225,10 @@ const reasonsOf = (rejections: ReadonlyArray<string | { readonly reason?: string
     reason
   ) => reason !== "")
 
-export const toRelease = (record: ReleaseRecord): Release => {
+const namesOf = (named: ReadonlyArray<{ readonly name?: string | undefined }> | null | undefined) =>
+  (named ?? []).flatMap(({ name }) => name === undefined ? [] : [name])
+
+const toRelease = (record: ReleaseRecord): Release => {
   const rejections = reasonsOf(record.rejections)
   return {
     guid: record.guid,
@@ -232,18 +240,22 @@ export const toRelease = (record: ReleaseRecord): Release => {
     ...(record.seeders === undefined || record.seeders === null ? {} : { seeders: Math.trunc(record.seeders) }),
     ...(record.leechers === undefined || record.leechers === null ? {} : { leechers: Math.trunc(record.leechers) }),
     quality: record.quality?.quality?.name ?? "Unknown",
-    languages: (record.languages ?? []).flatMap((language) => language.name === undefined ? [] : [language.name]),
+    ...(record.qualityWeight === undefined ? {} : { qualityWeight: Math.trunc(record.qualityWeight) }),
+    languages: namesOf(record.languages),
     ageHours: record.ageHours ?? (record.age ?? 0) * 24,
     ...(record.customFormatScore === undefined ? {} : { customFormatScore: Math.trunc(record.customFormatScore) }),
+    ...(record.customFormats === undefined ? {} : { customFormats: namesOf(record.customFormats) }),
     rejected: record.rejected ?? rejections.length > 0,
     rejections
   }
 }
 
-/** Accepted ones first, then the best seeded. */
-export const byPreference = (left: Release, right: Release) =>
-  Number(left.rejected) - Number(right.rejected) || (right.seeders ?? -1) - (left.seeders ?? -1) ||
-  left.ageHours - right.ageHours
+/** Accepted ones first, then as the *arr ranks them; the best seeded, then the newest, where it doesn't say. */
+export const toReleases = (records: ReadonlyArray<ReleaseRecord>): ReadonlyArray<Release> =>
+  records.map((record) => ({ release: toRelease(record), rank: record.releaseWeight ?? 0 })).sort((left, right) =>
+    Number(left.release.rejected) - Number(right.release.rejected) || left.rank - right.rank ||
+    (right.release.seeders ?? -1) - (left.release.seeders ?? -1) || left.release.ageHours - right.release.ageHours
+  ).map(({ release }) => release)
 
 /** One file of `GET /api/v3/manualimport?downloadId=`, as the *arr matched it. */
 export const ManualImportRow = Schema.Struct({

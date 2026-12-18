@@ -168,7 +168,7 @@ silent.
 _Avoid_: snapshot (a watch's), cache, kept list
 
 **Home change** (`HomeChange`). What something done in Quai has just changed at home: a title added, a
-title (or only its files) deleted, a tracker disabled or enabled, a request approved or declined. Each
+title (or only its files) deleted, a release grabbed from a title's page, a tracker disabled or enabled, a request approved or declined. Each
 *worked-out list* says which ones it follows, and is worked out again after them, whichever screen,
 notification or Live Activity the action came from.
 _Avoid_: event (a service's), action (a Live Activity's button)
@@ -411,7 +411,8 @@ card: where it stands; a movie's file (its quality, its video, the audio and sub
 off it); a series' next episode and its seasons, each with what it has on disk and its episodes (each
 on disk, with its file's quality, size and languages, or missing, not monitored or to air); and the
 *title's torrents*. In a home with Bazarr its subtitles are the *title's subtitles*; without it, only
-those inside its files. *Delete* is offered there. Under it, the title's *Title info*.
+those inside its files. What it misses is looked for there, by *Search now* or an *interactive
+search*. *Delete* is offered there. Under it, the title's *Title info*.
 _Avoid_: detail (in words people read)
 
 **Title's subtitles** (`TitleSubtitles`, `GET /api/library/:id/subtitles`). The languages a movie's
@@ -475,7 +476,20 @@ _Avoid_: muted, blocked, excluded (for a source), seed
 misses, and grabbing what it finds as it would on its own: a movie monitored, out and without its
 file; a series' monitored aired episodes without theirs, by episode (a season or series search would
 look for upgrades too). Never for a file already on disk. Offered on the *Title page*; journaled.
-_Avoid_: re-download, refresh
+To pick the release oneself: an *interactive search*.
+_Avoid_: re-download, refresh, automatic search
+
+**Interactive search** (`searchReleases`). Listing the *releases* the indexers have now for what a movie,
+a season or one episode misses, to pick the one to grab; Radarr's and Sonarr's word. Offered on the
+*Title page* wherever *Search now* is (and on each missing episode, never for a whole series), and by a
+*no source* fix. A release Radarr or Sonarr rejects is listed too, and asks before it is
+grabbed; so does any release while what it is for already downloads. *Best first*, as Radarr or Sonarr
+ranks them with the rejected last, or sorted by score, quality, seeders, size or age. A *pack left out*
+isn't listed, only counted.
+_Avoid_: search releases, manual search
+
+**Pack left out** (`packsLeftOut`). A release an *interactive search* found that brings an episode
+searched for along with episodes already on disk: grabbing it could replace their files.
 
 **Disk readings**. Each media disk's free space, read every hour and kept for good, so a cleanup
 can be told from a grab. Shown in the app's **Storage** screen, opened from the Home's storage tile.
@@ -554,8 +568,12 @@ queue until it is imported. Its download id is the torrent's hash (or the SABnzb
 _Avoid_: torrent (when it isn't the download client's side), queue item
 
 **Release**. What an indexer offers for a title, to grab: one torrent or NZB with its quality,
-size and seeders. "Search releases" lists them.
+size, seeders and *score*. An *interactive search* lists them.
 _Avoid_: result, torrent. Not a release day.
+
+**Score** (`customFormatScore`). What the custom formats a *release* matches add up to in Radarr's or
+Sonarr's quality profile: the higher, the sooner they pick it; it can be negative.
+_Avoid_: rating (a title's), rank
 
 **Tracker** (`TrackerAdapter`, `packages/domain/src/trackers`). A private site the home has an account on: a Prowlarr indexer searches it, the
 torrents grabbed from it announce to it, and it keeps the account's ratio. Not every indexer is a

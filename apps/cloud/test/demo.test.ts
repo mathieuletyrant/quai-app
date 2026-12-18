@@ -226,6 +226,15 @@ describe("the demo home", () => {
       expect((yield* library.library()).items).toHaveLength(items.length)
       yield* library.search({ params: { id: "series:3:s2" } })
       yield* library.search({ params: { id: "movie:48" } })
+      // An interactive search, and the grab: the movie, the season, the episode.
+      for (
+        const [id, found, packs] of [["movie:48", 6, 0], ["series:3:s2", 2, 1], ["series:3:s2:e10", 1, 1]] as const
+      ) {
+        const { items, packsLeftOut } = yield* library.releases({ params: { id } })
+        expect([id, items.length, packsLeftOut]).toEqual([id, found, packs])
+        const [{ guid, indexerId }] = items as [typeof items[number]]
+        yield* library.grab({ params: { id }, payload: { guid, indexerId } })
+      }
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("shows title info and a person's page, with made-up people only", () =>

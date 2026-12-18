@@ -212,7 +212,9 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "sonarr DELETE /api/v3/episodefile/bulk": { json: {} },
   "qbittorrent POST /api/v2/torrents/delete": { json: {} },
   ...Object.fromEntries([32, 42, 43].map((id) => [`seerr DELETE /api/v1/media/${id}`, { status: 204 }])),
-  // Search now, and To fix's searches: taken, nothing comes of them.
+  // Search now, To fix's searches and a release grabbed: taken, nothing comes of them.
+  "radarr POST /api/v3/release": { json: {} },
+  "sonarr POST /api/v3/release": { json: {} },
   "radarr POST /api/v3/command": { json: { id: 1, status: "queued" } },
   "sonarr POST /api/v3/command": { json: { id: 1, status: "queued" } },
   "sonarr GET /api/v3/calendar": shifted("demo/sonarr/calendar.json", days),

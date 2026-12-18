@@ -231,8 +231,6 @@ export const movies: MediaFixes<MovieTarget> = {
   importFile: (row) => importFileOf(row, [], false),
   choices: () => Effect.succeed([]),
   importFiles: movieImportFiles,
-  releaseSearch: (target) => `/api/v3/release?movieId=${target.movieId}`,
-  usable: () => true,
   // It has no file to delete.
   delete: (target) => [deleteMovie(target.movieId, { files: false })],
   // Monitored, Radarr only grabs what its RSS brings next: the search finds what is already out.

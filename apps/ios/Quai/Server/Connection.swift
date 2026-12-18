@@ -495,6 +495,17 @@ final class Connection {
         _ = try await requiredClient().searchTitle(path: .init(id: id)).noContent
     }
 
+    /// An interactive search for what a title's page offers it for: the movie, a season or an episode, by its library id.
+    func interactiveSearch(_ id: String, title: String, in item: LibraryItem) -> InteractiveSearch {
+        InteractiveSearch(id: id, title: title, serviceName: item.serviceName, search: {
+            try await self.requiredClient().searchTitleReleases(path: .init(id: id)).ok.body.json
+        }, grab: { release in
+            _ = try await self.requiredClient().grabTitleRelease(path: .init(id: id), body: .json(release.grab)).noContent
+            // Its No source is gone from the list.
+            await self.loadFixes()
+        })
+    }
+
     // MARK: To fix
 
     /// The To fix list, as Quai Home last worked it out (every 2 minutes, and after each action);
@@ -583,14 +594,14 @@ final class Connection {
         await didFix(fix)
     }
 
-    /// The releases the indexers have for a title without a file. Can take up to a minute.
-    func releases(_ fix: Components.Schemas.Fix) async throws -> [Components.Schemas.Release] {
-        try await requiredClient().searchReleases(path: .init(id: fix.id)).ok.body.json.items
-    }
-
-    func grab(_ release: Components.Schemas.Release, for fix: Components.Schemas.Fix) async throws {
-        _ = try await requiredClient().grabRelease(path: .init(id: fix.id), body: .json(.init(guid: release.guid, indexerId: release.indexerId))).noContent
-        await didFix(fix)
+    /// An interactive search for what a No source fix misses.
+    func interactiveSearch(for fix: Components.Schemas.Fix) -> InteractiveSearch {
+        InteractiveSearch(id: fix.id, title: fix.title, serviceName: fix.serviceName, search: {
+            try await self.requiredClient().searchReleases(path: .init(id: fix.id)).ok.body.json
+        }, grab: { release in
+            _ = try await self.requiredClient().grabRelease(path: .init(id: fix.id), body: .json(release.grab)).noContent
+            await self.didFix(fix)
+        })
     }
 
     // MARK: Upcoming

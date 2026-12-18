@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A title of the library, opened from its poster: where it stands, its story; a movie's
-/// file, a series' seasons with what each misses; Search now for what Radarr or Sonarr wants,
+/// file, a series' seasons with what each misses; Search now and an interactive search for what Radarr or Sonarr wants,
 /// Monitor for a title it doesn't monitor, and for a series, its other seasons to add (or request
 /// through Seerr) or its next seasons to follow. Then its title info from Seerr: Cast &
 /// Crew, Where to watch, Recommendations, Studios; a face or a poster opens its page in place.
@@ -34,6 +34,8 @@ struct TitleDetailView: View {
     /// The id (the title's, or a season's) whose Search now runs, and those that ran.
     @State private var searching: String?
     @State private var searched: Set<String> = []
+    @State private var interactive: InteractiveSearch?
+    @State private var grabbed = Grabbed()
     /// What Seerr says of it (GLOSSARY: title info): nil until read, or when it can't be.
     @State private var info: TitleInfo?
 
@@ -87,9 +89,7 @@ struct TitleDetailView: View {
             if let notice {
                 MessageTile(title: noticeTitle, message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
             }
-            if detail?.searchable == true {
-                searchNowButton
-            }
+            if let detail, detail.searchable { searches(detail) }
             if item.status == .notMonitored {
                 monitorButton
             }
@@ -125,7 +125,9 @@ struct TitleDetailView: View {
             if let seasons = detail?.seasons, !seasons.isEmpty {
                 SeasonsSection(
                     seasons: seasons, next: detail?.next, searching: searching, searched: searched,
-                    search: searchNow, subtitles: subtitles, subtitlesSearch: subtitlesSearch, searchSubtitles: searchSubtitles
+                    search: searchNow, grabbed: grabbed,
+                    interactiveSearch: detail?.interactiveSearch == true ? { id, code in openInteractiveSearch(id, code: code) } : nil,
+                    subtitles: subtitles, subtitlesSearch: subtitlesSearch, searchSubtitles: searchSubtitles
                 )
             }
             if detail?.hasFiles == true, let torrents = torrents?.shown(hasDownloadClient: connection.hasDownloadClient) {
@@ -155,6 +157,7 @@ struct TitleDetailView: View {
             noticeTitle = outcome.title
             notice = outcome.notice
         }
+        .interactiveSearchPage($interactive) { grabbed.insert($0) }
         .pushedInTitleSheet(closeSheet, shortcuts: shortcuts)
         // Gone from the library, or without its files: its page closes.
         .deleteTitleSheet($toDelete) { if let closeSheet { closeSheet() } else { dismiss() } }
@@ -249,6 +252,52 @@ struct TitleDetailView: View {
             }
             subtitlesSearch.running = nil
         }
+    }
+
+    /// The title's searches, until what it misses was grabbed. A series' interactive searches are its
+    /// seasons' and its episodes'.
+    @ViewBuilder private func searches(_ detail: TitleDetail) -> some View {
+        if grabbed.has(allOf: detail) {
+            MessageTile(
+                title: "Grabbed",
+                message: "\(item.serviceName) is downloading it.",
+                systemImage: "checkmark.circle.fill",
+                color: Palette.ok
+            )
+        } else {
+            if item.kind == .movie, detail.interactiveSearch == true {
+                if searched.contains(item.id) || searching == item.id {
+                    searchNowButton
+                    interactiveSearchButton
+                } else {
+                    // One under the other where the page is too narrow (its left column on a wide screen) or the text too large.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) { movieSearches.frame(minWidth: 150) }
+                        VStack(spacing: 10) { movieSearches }
+                    }
+                }
+            } else {
+                searchNowButton
+            }
+        }
+    }
+
+    @ViewBuilder private var movieSearches: some View {
+        searchNowButton
+        interactiveSearchButton
+    }
+
+    private var interactiveSearchButton: some View {
+        Button("Interactive search") { openInteractiveSearch(item.id) }
+            .buttonStyle(PillButtonStyle(prominent: false))
+            .accessibilityIdentifier("interactive-search")
+    }
+
+    /// `code`: the season's or the episode's ("S02", "S02E09").
+    private func openInteractiveSearch(_ id: String, code: String? = nil) {
+        interactive = connection.interactiveSearch(
+            id, title: [item.title, code].compactMap(\.self).joined(separator: " · "), in: item
+        )
     }
 
     /// The title's own Search now: the movie, or every season that misses episodes.

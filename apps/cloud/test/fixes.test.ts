@@ -1002,7 +1002,7 @@ describe("fixes", () => {
       })
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("search releases: Radarr's, accepted first, then by seeders", () =>
+  it.effect("interactive search: Radarr's, accepted first, then by seeders", () =>
     Effect.gen(function*() {
       const { home, api } = yield* setUp()
       const releases = yield* api.releases({ params: { id: "missing-movie-48" } })
@@ -1029,7 +1029,7 @@ describe("fixes", () => {
       )
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("search releases: a season's, only those covering nothing but missing episodes", () =>
+  it.effect("interactive search: a season's, only those covering nothing but missing episodes", () =>
     Effect.gen(function*() {
       const { home, api } = yield* setUp()
       const releases = yield* api.releases({ params: { id: "missing-season-3-2" } })
@@ -1041,6 +1041,23 @@ describe("fixes", () => {
       expect(home.calls.find((call) => call.path.startsWith("/api/v3/release"))?.path).toBe(
         "/api/v3/release?seriesId=3&seasonNumber=2"
       )
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("interactive search: says how many packs it left out, when Sonarr says what is on disk", () =>
+    Effect.gen(function*() {
+      const onDisk = Array.from({ length: 8 }, (_, index) => ({
+        id: 301 + index,
+        seriesId: 3,
+        seasonNumber: 2,
+        episodeNumber: 1 + index,
+        hasFile: true
+      }))
+      const { api } = yield* setUp({ answer: recorded({ "sonarr GET /api/v3/episode": { json: onDisk } }) })
+      expect((yield* api.releases({ params: { id: "missing-season-3-2" } })).packsLeftOut).toBe(1)
+      const silent = yield* setUp({ answer: recorded({ "sonarr GET /api/v3/episode": { status: 500 } }) })
+      const releases = yield* silent.api.releases({ params: { id: "missing-season-3-2" } })
+      expect(releases.items).toHaveLength(2)
+      expect(releases).not.toHaveProperty("packsLeftOut")
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("grab: sends the release's guid and indexer, only while the title still has no file", () =>

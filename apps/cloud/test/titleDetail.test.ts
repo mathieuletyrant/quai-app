@@ -75,7 +75,8 @@ describe("GET /api/library/:id", () => {
           subtitleLanguages: ["fr", "en"],
           sizeBytes: 18734029312
         },
-        searchable: false
+        searchable: false,
+        interactiveSearch: false
       })
       expect(home.calls.map((call) => call.path)).toContain("/api/v3/moviefile?movieId=12")
     }).pipe(Effect.provide(TestApp)))
@@ -83,7 +84,11 @@ describe("GET /api/library/:id", () => {
   it.effect("a movie Radarr waits for: no file to read, Search now offered", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: answering() })
-      expect(yield* api.title({ params: { id: "movie:48" } })).toEqual({ id: "movie:48", searchable: true })
+      expect(yield* api.title({ params: { id: "movie:48" } })).toEqual({
+        id: "movie:48",
+        searchable: true,
+        interactiveSearch: true
+      })
       expect(home.calls.some((call) => call.path.startsWith("/api/v3/moviefile"))).toBe(false)
       // Not out yet: nothing to search for.
       expect((yield* api.title({ params: { id: "movie:51" } })).searchable).toBe(false)
@@ -128,7 +133,8 @@ describe("GET /api/library/:id", () => {
           airsAt: Date.parse("2025-01-17T08:00:00Z") / 1000,
           onDisk: true,
           monitored: true,
-          file: expect.objectContaining({ quality: "WEBRip-1080p", audioLanguages: ["en"], subtitleLanguages: ["fr"] })
+          file: expect.objectContaining({ quality: "WEBRip-1080p", audioLanguages: ["en"], subtitleLanguages: ["fr"] }),
+          id: "series:3:s2:e1"
         },
         {
           season: 2,
@@ -136,7 +142,8 @@ describe("GET /api/library/:id", () => {
           title: "Goodbye, Mrs. Selvig",
           airsAt: Date.parse("2025-01-24T08:00:00Z") / 1000,
           onDisk: false,
-          monitored: true
+          monitored: true,
+          id: "series:3:s2:e2"
         },
         {
           season: 2,
@@ -144,7 +151,8 @@ describe("GET /api/library/:id", () => {
           title: "Who Is Alive?",
           airsAt: Date.parse("2027-01-31T08:00:00Z") / 1000,
           onDisk: false,
-          monitored: true
+          monitored: true,
+          id: "series:3:s2:e3"
         }
       ])
       // Each episode has its own file, whatever the season has in common.
@@ -163,7 +171,7 @@ describe("GET /api/library/:id", () => {
         title: "Who Is Alive?",
         airsAt: Date.parse("2027-01-31T08:00:00Z") / 1000
       })
-      expect(detail.searchable).toBe(true)
+      expect([detail.searchable, detail.interactiveSearch]).toEqual([true, true])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a season followed for its episodes to come only: those aired are listed, not monitored", () =>
@@ -191,13 +199,16 @@ describe("GET /api/library/:id", () => {
       const series = fixture("sonarr/series.json") as ReadonlyArray<Record<string, unknown>>
       const unmonitored = { json: series.map((one) => ({ ...one, monitored: false })) }
       const { api } = yield* phoneOn({ answer: answering({ "sonarr GET /api/v3/series": unmonitored }) })
-      expect((yield* api.title({ params: { id: "series:3" } })).searchable).toBe(false)
+      expect(yield* api.title({ params: { id: "series:3" } })).toMatchObject({
+        searchable: false,
+        interactiveSearch: false
+      })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a title Radarr or Sonarr doesn't hold, a season, or no library id at all: not found", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ answer: answering() })
-      for (const id of ["movie:999", "series:999", "series:3:s1", "dune", "movie:12:s1"]) {
+      for (const id of ["movie:999", "series:999", "series:3:s1", "series:3:s1:e1", "dune", "movie:12:s1"]) {
         expect((yield* Effect.flip(api.title({ params: { id } })))._tag).toBe("NotFound")
       }
     }).pipe(Effect.provide(TestApp)))
