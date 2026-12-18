@@ -251,12 +251,12 @@ export class HomeReads extends Context.Service<HomeReads, {
   ) => Effect.Effect<{ readonly values: Values<R>; readonly unavailable: ReadonlyArray<ServiceOf<R>> }, HomeOffline>
   /**
    * A call that must succeed: the body of its 2xx answer. Otherwise `refused`, with why in words:
-   * Quai Home's (`Quai Home: timed out`), or the service's own when it gives some. A GET is never
-   * answered from what is kept, and leaves it as it is: it changes nothing.
+   * Quai Home's (`Quai Home: timed out`), or the service's own when it gives some, with the body it
+   * answered. A GET is never answered from what is kept, and leaves it as it is: it changes nothing.
    */
   readonly write: <E>(
     call: CallRequest,
-    refused: (message: string) => E,
+    refused: (message: string, body?: string) => E,
     options?: { readonly timeoutMs?: number }
   ) => Effect.Effect<string, HomeOffline | E>
   /**
@@ -412,7 +412,7 @@ export class HomeReads extends Context.Service<HomeReads, {
 
       const write = <E>(
         request: CallRequest,
-        refused: (message: string) => E,
+        refused: (message: string, body?: string) => E,
         options?: { readonly timeoutMs?: number }
       ) =>
         Effect.flatMap(
@@ -422,7 +422,7 @@ export class HomeReads extends Context.Service<HomeReads, {
               ? Effect.fail(refused(`Quai Home: ${answer.message}`))
               : answer.status >= 200 && answer.status < 300
               ? Effect.succeed(answer.body)
-              : Effect.fail(refused(serviceError(answer.status, answer.body)))
+              : Effect.fail(refused(serviceError(answer.status, answer.body), answer.body))
         )
 
       const forget = (service: HomeProtocol.HomeService, options?: { readonly readBefore?: ReadMark }) =>

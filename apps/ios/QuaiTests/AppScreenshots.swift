@@ -301,6 +301,13 @@ struct AppScreenshots {
         try await Self.until("the ratios over 30 days") { connection.trackers != nil }
         try await Self.settle()
         Self.screenshot(window, "01-home-trackers")
+        // Under the ratios, Prowlarr's other indexers.
+        if let scroll = Self.scrollView(in: window) {
+            let bottom = scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom
+            scroll.setContentOffset(CGPoint(x: 0, y: max(0, bottom)), animated: false)
+        }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-trackers-bottom")
     }
 
     /// The Services screen behind the tile: each service's state, and its site a tap away.
@@ -462,6 +469,22 @@ struct AppScreenshots {
         )
         try await Self.settle()
         Self.screenshot(unfolded, "03-activity-unfolded")
+    }
+
+    /// What's new over the Home after an update: in a home that has everything it tells.
+    @Test(arguments: [UIUserInterfaceStyle.dark, .light])
+    func whatsNew(style: UIUserInterfaceStyle) async throws {
+        let connection = try await Self.pairedConnection()
+        let suite = "AppScreenshots.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let opening = WhatsNewOpening(seen: SeenNovelties(defaults: defaults))
+        let window = try Self.show(RootView(pendingLink: .constant(nil), whatsNew: opening), connection, style: style)
+        try await Self.until("the Home's tiles") { connection.upcoming != nil && connection.library != nil }
+        await opening.launched(isPaired: true) { "preview" }
+        #expect(opening.isShown)
+        try await Self.settle()
+        Self.screenshot(window, style == .dark ? "01-home-whats-new" : "01-home-whats-new-light")
     }
 
     @Test func settings() async throws {

@@ -140,7 +140,7 @@ private struct ServiceButton<Label: View>: View {
 }
 
 /// The arrow of a service whose site opens in a tap, a spinner while Quai finds which address answers.
-private struct SiteArrow: View {
+struct SiteArrow: View {
     let item: ServiceState
     let opening: Bool
 

@@ -55,8 +55,10 @@ final class Connection {
     /// The trackers' ratios over the Trackers screen's period, once loaded.
     private(set) var trackers: Components.Schemas.Trackers?
     private(set) var trackersError: String?
-    /// The trackers followed, as the Home's Trackers tile reads them: their last ratio, not the screen's period.
-    private(set) var trackersTile: [Components.Schemas.TrackerRatio]?
+    /// The period the Trackers screen asked last: what an action reads again.
+    @ObservationIgnored private var trackersPeriod = StoragePeriod.month
+    /// The trackers and the other indexers, as the Home's Trackers tile reads them: over its week, not the screen's period.
+    private(set) var trackersTile: Components.Schemas.Trackers?
     private(set) var trackersTileError: String?
     /// The Home's tiles as this iPhone ordered and hid them; the app's order until its preferences are read.
     private(set) var homeLayout = HomeLayout.standard
@@ -651,22 +653,63 @@ final class Connection {
     // MARK: Trackers
 
     /// The Trackers screen's ratios over a period: shown until the next period's answer replaces them.
+    /// An answer for a period no longer asked is dropped, as a cancelled read is.
     func loadTrackers(_ period: StoragePeriod) async {
-        await read(\.trackers, failure: \.trackersError) { try await $0.getTrackers(query: .init(period: period.api)).ok.body.json }
+        trackersPeriod = period
+        await read(\.trackers, failure: \.trackersError) {
+            let trackers = try await $0.getTrackers(query: .init(period: period.api)).ok.body.json
+            if period != trackersPeriod { throw CancellationError() }
+            return trackers
+        }
+    }
+
+    /// After an action on an indexer: the screen over its period, and the tile.
+    private func reloadTrackers() async {
+        async let screen: Void = loadTrackers(trackersPeriod)
+        async let tile: Void = loadTrackersTile()
+        _ = await (screen, tile)
     }
 
     /// Enables a disabled tracker's indexer in Prowlarr, whatever its ratio, then reads the
-    /// trackers again (the screen's period, the tile) and the To fix list (its Ratio back goes).
-    func enableIndexer(of tracker: Components.Schemas.TrackerRatio, period: StoragePeriod) async throws {
+    /// trackers again and the To fix list (its Ratio back goes).
+    func enableIndexer(of tracker: Components.Schemas.TrackerRatio) async throws {
         _ = try await requiredClient().enableTrackerIndexer(path: .init(tracker: tracker.tracker)).noContent
-        await loadTrackers(period)
-        await loadTrackersTile()
-        await loadFixes()
+        async let trackers: Void = reloadTrackers()
+        async let fixes: Void = loadFixes()
+        _ = await (trackers, fixes)
     }
 
-    /// The Home's tile: the last ratios, over the shortest period (the tile draws no readings).
+    /// Prowlarr's ids are whole numbers: "7", not "7.0".
+    private static func pathId(_ id: Double) -> String { String(Int(id)) }
+
+    /// Enables one of the other indexers in Prowlarr, then reads the trackers again.
+    func enable(_ indexer: Components.Schemas.OtherIndexer) async throws {
+        _ = try await requiredClient().enableIndexer(path: .init(id: Self.pathId(indexer.id))).noContent
+        await reloadTrackers()
+    }
+
+    /// Prowlarr tests its indexers again, as on the alerts; throws why when this one still fails. One
+    /// that passes is no longer left out, and its alert goes.
+    func testIndexerAgain(_ id: Double) async throws {
+        do {
+            _ = try await requiredClient().testIndexerAgain(path: .init(id: Self.pathId(id))).noContent
+        } catch {
+            // Another indexer may have passed: read again, without holding back why this one didn't.
+            Task { await reloadTested() }
+            throw error
+        }
+        await reloadTested()
+    }
+
+    private func reloadTested() async {
+        async let trackers: Void = reloadTrackers()
+        async let alerts: Void = loadAlerts()
+        _ = await (trackers, alerts)
+    }
+
+    /// The Home's tile: the ratios over its week, and every indexer's state.
     func loadTrackersTile() async {
-        await read(\.trackersTile, failure: \.trackersTileError) { try await $0.getTrackers(query: .init(period: TrackersTile.period.api)).ok.body.json.trackers }
+        await read(\.trackersTile, failure: \.trackersTileError) { try await $0.getTrackers(query: .init(period: TrackersTile.period.api)).ok.body.json }
     }
 
     // MARK: Services

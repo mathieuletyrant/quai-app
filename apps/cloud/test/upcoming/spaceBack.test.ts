@@ -283,6 +283,33 @@ describe("a torrent Quai knows of but can't surely tie to a title", () => {
   })
 })
 
+describe("torrents of one size grabbed for a movie and for a series", () => {
+  const movies = movieTorrent({ cleanup: { at: T1, timing: "at", freesFiles: true } })
+  const series = movieTorrent({ hash: "bbb", cleanup: { at: T1, timing: "by", freesFiles: true } })
+  const claimsWith = (hardlinks: SpaceBackInput["hardlinks"]) =>
+    [[movies, series], [series, movies]].map((torrents) =>
+      claims(base({
+        deletions: [],
+        torrents,
+        titles: new Map([["aaa", "movie:1"], ["bbb", "series:1:s1"]]),
+        releases: [],
+        inLibrary: () => false,
+        hardlinks
+      }))
+    )
+
+  it("give nothing unless both kinds are imported as copies, whatever order they are listed in", () => {
+    expect(claimsWith({ movie: undefined, series: false })).toEqual([nothing, nothing])
+    expect(claimsWith({ movie: false, series: undefined })).toEqual([nothing, nothing])
+    expect(claimsWith({ movie: true, series: false })).toEqual([nothing, nothing])
+  })
+
+  it("come back with the last of them when both kinds are imported as copies", () => {
+    const back = { deletions: [], torrents: [["aaa", 58e9]] }
+    expect(claimsWith({ movie: false, series: false })).toEqual([back, back])
+  })
+})
+
 describe("a torrent imported as another title than the one grabbed", () => {
   const retied = (
     overrides: Partial<SpaceBackInput> = {}
