@@ -155,7 +155,11 @@ struct LibraryView: View {
     }
 
     private func menu(for item: LibraryItem) -> some View {
-        LibraryItemMenu(item: item, trailerFailed: { trailerFailure = $0 }) { toDelete = TitleToDelete(id: item.id, title: item.title) }
+        LibraryItemMenu(
+            item: item,
+            trailerFailed: { trailerFailure = $0 },
+            delete: { toDelete = TitleToDelete(id: item.id, title: item.title) }
+        )
     }
 
     /// "137 titles · 759 GB free"; "Loading…" while it loads, "Not loaded" after a failure.

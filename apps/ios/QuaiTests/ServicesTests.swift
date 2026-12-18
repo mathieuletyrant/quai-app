@@ -67,6 +67,7 @@ struct ServicesTests {
         #expect(vpn.since == nil)
         #expect(vpn.shortLine == "VPN · Amsterdam")
         #expect(vpn.longLine == "VPN up · Amsterdam, Netherlands")
+        #expect(vpn.stateLine == vpn.longLine)
     }
 
     @Test func theVpnDownSaysItsStatusAndSinceWhen() throws {
@@ -75,6 +76,7 @@ struct ServicesTests {
         #expect(vpn.since?.hasPrefix("since ") == true)
         #expect(vpn.shortLine == "VPN down")
         #expect(vpn.longLine == "VPN down · stopped")
+        #expect(vpn.stateLine.hasPrefix("VPN down · stopped · since "))
     }
 
     @Test func theVpnLeavesOutWhatGluetunDidntSay() throws {
@@ -86,6 +88,7 @@ struct ServicesTests {
         // A home that doesn't watch VPN down: no "since".
         let down = try #require(overview(#"{"items":[],"vpn":{"status":"crashed","up":false}}"#).vpn)
         #expect(down.since == nil)
+        #expect(down.stateLine == "VPN down · crashed")
         // A home without Gluetun: no VPN.
         #expect(try overview(#"{"items":[]}"#).vpn == nil)
     }

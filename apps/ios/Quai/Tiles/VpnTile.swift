@@ -22,6 +22,9 @@ extension Components.Schemas.VpnState {
 
     /// The Services tile's line, large: "VPN up · Amsterdam, Netherlands", "VPN down · stopped".
     var longLine: String { up ? ["VPN up", place].compactMap(\.self).joined(separator: " · ") : "VPN down · \(status)" }
+
+    /// Under Gluetun's name on the Services screen: `longLine`, and since when it is down.
+    var stateLine: String { [longLine, since].compactMap(\.self).joined(separator: " · ") }
 }
 
 /// The Home's VPN tile, over the others and only while Gluetun's VPN is down: its status and since
