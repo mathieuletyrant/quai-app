@@ -9,8 +9,8 @@ struct AppIconTests {
     @Test func theRingIsOpenInItsMiddle() throws {
         let icon = try Pixels(#require(UIImage(named: "AppIcon60x60")))
         // On the ring itself (its left side), then in its middle, as parts of the icon's width.
-        #expect(icon.isColored(x: 0.244, y: 0.5))
-        #expect(!icon.isColored(x: 0.5, y: 0.5))
+        #expect(icon.isColored(across: 0.244, down: 0.5))
+        #expect(!icon.isColored(across: 0.5, down: 0.5))
     }
 }
 
@@ -33,9 +33,9 @@ private struct Pixels {
     }
 
     /// Whether the pixel has a color, when the icon's background is a gray.
-    func isColored(x: Double, y: Double) -> Bool {
-        let start = (Int(y * Double(side)) * side + Int(x * Double(side))) * 4
-        let rgb = bytes[start ..< start + 3]
+    func isColored(across: Double, down: Double) -> Bool {
+        let start = (Int(down * Double(side)) * side + Int(across * Double(side))) * 4
+        let rgb = bytes[start..<start + 3]
         return Int(rgb.max() ?? 0) - Int(rgb.min() ?? 0) > 60
     }
 }
