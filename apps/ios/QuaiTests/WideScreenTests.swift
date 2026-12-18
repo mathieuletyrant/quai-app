@@ -31,6 +31,32 @@ struct WideScreenTests {
         #expect(TileColumns.columnWidth(in: 0) == 0)
     }
 
+    /// How many titles SwiftUI puts in a row: 120 of them, each 10 pt high, read off the grid's height.
+    @MainActor private func perRow(_ columns: [GridItem], in width: CGFloat) -> Int {
+        let grid = LazyVGrid(columns: columns, spacing: 0) {
+            ForEach(0 ..< 120, id: \.self) { _ in Color.clear.frame(height: 10) }
+        }
+        let size = UIHostingController(rootView: grid).sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
+        return Int((1200 / size.height).rounded())
+    }
+
+    /// The Library's width on iPhones held upright, iPhone Duo closed among them: inside its gutters,
+    /// then with the A to Z index beside the titles (14 pt less).
+    @MainActor @Test(arguments: [339, 343, 361, 370, 398, 408] as [CGFloat], [0, 14] as [CGFloat])
+    func fourSmallPostersOrThreePostersInARowOnAnIPhoneHeldUpright(width: CGFloat, index: CGFloat) {
+        #expect(perRow(TitleColumns.smallPosters, in: width - index) == 4)
+        #expect(perRow(TitleColumns.posters, in: width - index) == 3)
+        #expect(perRow(TitleColumns.cards, in: width - index) == 1)
+    }
+
+    /// An iPhone on its side, then iPhone Duo open.
+    @MainActor @Test(arguments: [750, 830] as [CGFloat])
+    func aWiderPageHoldsMoreSmallPostersInARow(width: CGFloat) {
+        let small = perRow(TitleColumns.smallPosters, in: width)
+        #expect(small > 4)
+        #expect(small > perRow(TitleColumns.posters, in: width))
+    }
+
     @Test func theHeaderStaysClearOfTheEdgeWhereIOSKeepsNoRoomAtTheTop() {
         // An iPhone held upright, the clock over the page; then iPhone Duo, the clock on the side.
         #expect(Metrics.headerClearance(safeArea: 59, inSheet: false) == 8)
