@@ -21,12 +21,12 @@ extension Components.Schemas.ServiceState: Identifiable {
     }
 
     /// What the row says under its name: what the service says of itself when it does and answers
-    /// (Gluetun's VPN), else its state line; then "no site set" on the last line when it has none.
+    /// (Gluetun's VPN), else its state line and "no site set" when it has none. What a service says
+    /// of itself is all its row says: Gluetun has no site to set.
     var lines: [String] {
-        var said = answers ? (details ?? []) : []
-        if said.isEmpty { said = [stateLine] }
-        if !hasSite { said[said.count - 1] += " · no site set" }
-        return said
+        let said = answers ? (details ?? []) : []
+        if !said.isEmpty { return said }
+        return [hasSite ? stateLine : "\(stateLine) · no site set"]
     }
 }
 
@@ -67,13 +67,18 @@ struct ServicesView: View {
             } else if !items.isEmpty {
                 GroupedSection(footer: footer) {
                     ForEach(items) { item in
-                        ServiceRow(item: item, opening: opening == item.id) { open(item) }
+                        ServiceRow(item: item, isDown: isDown(item), opening: opening == item.id) { open(item) }
                     }
                 }
             }
         }
         .refreshable { await connection.loadServices() }
         .task { await connection.loadServices() }
+    }
+
+    /// Gluetun answering while its VPN doesn't run: its line in red, as a service that doesn't answer.
+    private func isDown(_ item: ServiceState) -> Bool {
+        !item.answers || (item.service == .gluetun && connection.services?.vpn?.up == false)
     }
 
     private var footer: String {
@@ -94,6 +99,8 @@ struct ServicesView: View {
 /// One service on the Services screen: its dot, its name, whether it answers, and a tap to its site.
 private struct ServiceRow: View {
     let item: ServiceState
+    /// It doesn't answer, or its VPN is down: the dot and the first line in red.
+    let isDown: Bool
     let opening: Bool
     let open: () -> Void
 
@@ -111,15 +118,20 @@ private struct ServiceRow: View {
 
     private var row: some View {
         HStack(spacing: 12) {
-            Circle().fill(item.answers ? Palette.ok : Palette.alert).frame(width: 10, height: 10)
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.name)
-                    .font(QuaiFont.body)
-                    .foregroundStyle(Palette.primaryText)
-                ForEach(item.lines, id: \.self) { line in
+                // The dot on the name's line, however many lines follow.
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Circle().fill(isDown ? Palette.alert : Palette.ok).frame(width: 10, height: 10)
+                        .alignmentGuide(.firstTextBaseline) { $0[.bottom] }
+                    Text(item.name)
+                        .font(QuaiFont.body)
+                        .foregroundStyle(Palette.primaryText)
+                }
+                ForEach(Array(item.lines.enumerated()), id: \.offset) { index, line in
                     Text(line)
                         .font(QuaiFont.caption)
-                        .foregroundStyle(item.answers ? Palette.secondaryText : Palette.alert)
+                        .foregroundStyle(index == 0 ? (isDown ? Palette.alert : Palette.secondaryText) : Palette.tertiaryText)
+                        .padding(.leading, 22)
                 }
             }
             Spacer(minLength: 8)
@@ -132,6 +144,7 @@ private struct ServiceRow: View {
             }
         }
         .padding(.horizontal, 14)
+        .padding(.vertical, 8)
         .rowHeight(56)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
