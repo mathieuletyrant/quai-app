@@ -228,20 +228,35 @@ describe("Gluetun's VPN (VPN down)", () => {
       expect(said(yield* read(address, 401, "gluetun/publicip-none.json"))).toEqual(["up"])
     }))
 
-  it.effect("its address not answering is Gluetun not answering: the alert ends without a word", () =>
+  it.effect("its address not answering, its status answering: the status alone, the streak goes on", () =>
     Effect.gen(function*() {
       const watcher = (yield* gluetun).alertWatcher!
       const [status, address] = watcher.watches(alertCtx())
+      yield* TestClock.setTime(5000)
       yield* watcher.read({
         watch: status!,
         status: 200,
-        body: JSON.stringify(fixture("gluetun/vpn-status-running.json"))
+        body: JSON.stringify(fixture("gluetun/vpn-status-stopped.json"))
       }, alertCtx())
+      expect(said(yield* watcher.failed!(address!, "unreachable", alertCtx()))).toEqual([
+        `5000:${downDetail("stopped")}`
+      ])
+      expect(said(yield* watcher.read({ watch: address!, status: 502, body: "" }, alertCtx()))).toEqual([
+        `5000:${downDetail("stopped")}`
+      ])
+      // Running, with no address read: Gluetun's word alone, up.
+      expect(said(
+        yield* watcher.read(
+          { watch: status!, status: 200, body: JSON.stringify(fixture("gluetun/vpn-status-running.json")) },
+          alertCtx()
+        )
+      )).toEqual(["up"])
+      // Its status not answering is Gluetun not answering.
       yield* watcher.read(
         { watch: address!, status: 200, body: JSON.stringify(fixture("gluetun/publicip-none.json")) },
         alertCtx()
       )
-      const [silenced] = yield* watcher.read({ watch: address!, status: 502, body: "" }, alertCtx())
+      const [silenced] = yield* watcher.failed!(status!, "unreachable", alertCtx())
       expect(silenced?.raised[0]?.silentOver).toBe(true)
     }))
 })

@@ -162,9 +162,10 @@ export const makeVpnState = () =>
 
 /**
  * Gluetun's VPN, its status and address read every minute while the home watches VPN down, said as
- * `vpnStatusOf` says them. A 5xx or a failed read is Gluetun not answering, Service down's: the
- * alert ends without a word. Its status refused otherwise (a 401: its role doesn't allow the route)
- * says nothing, nor an answer Quai can't read; its address refused is left out, as unread.
+ * `vpnStatusOf` says them. Its status in a 5xx or a failed read is Gluetun not answering, Service
+ * down's: the alert ends without a word. Its status refused otherwise (a 401: its role doesn't allow
+ * the route) says nothing, nor an answer Quai can't read. Its address not answered or refused, the
+ * status answering all the same, is left out, as unread: Quai Home polls each route on its own.
  */
 export const gluetun = Effect.sync((): Integration => {
   const state = makeVpnState()
@@ -187,18 +188,22 @@ export const gluetun = Effect.sync((): Integration => {
           : [],
       read: (snapshot) =>
         Effect.gen(function*() {
-          if (snapshot.status >= 500) return state.notAnswering()
           if (snapshot.watch.id === publicIpWatchId) {
             ip = snapshot.status === 200 ? yield* readSnapshot(publicIpRead, snapshot) : Option.none()
             return yield* observe()
           }
+          if (snapshot.status >= 500) return state.notAnswering()
           if (snapshot.status !== 200) return []
           const vpn = yield* readSnapshot(vpnStatusRead, snapshot)
           if (Option.isNone(vpn)) return []
           status = vpn.value.status
           return yield* observe()
         }),
-      failed: () => Effect.sync(state.notAnswering),
+      failed: (watch) => {
+        if (watch.id !== publicIpWatchId) return Effect.sync(state.notAnswering)
+        ip = Option.none()
+        return observe()
+      },
       tick: () => Effect.sync(state.going)
     },
     actions: {}
