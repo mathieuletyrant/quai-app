@@ -33,11 +33,15 @@ struct TrackersTile: View {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(indexers.prefix(Self.smallRows)) { row in
                     HStack(spacing: 6) {
-                        TileIndexerName(row: row)
-                        Spacer(minLength: 4)
                         switch row {
-                        case let .ratio(tracker): smallRatio(tracker)
-                        case let .other(indexer): TileIndexerNote(note: indexer.smallTileNote)
+                        case let .ratio(tracker):
+                            TileIndexerName(row: row, spoken: true)
+                            Spacer(minLength: 4)
+                            smallRatio(tracker)
+                        case let .other(indexer):
+                            TileIndexerName(row: row)
+                            Spacer(minLength: 4)
+                            TileIndexerNote(note: indexer.smallTileNote)
                         }
                     }
                 }
@@ -137,15 +141,12 @@ private struct TileIndexerNote: View {
 /// An indexer's dot and name on a tile: muted while it is disabled.
 private struct TileIndexerName: View {
     let row: TrackersRow
-
-    /// A row with a ratio doesn't write its state: the dot says it.
-    private var isRatio: Bool {
-        if case .ratio = row { true } else { false }
-    }
+    /// The row writes its state nowhere: the dot says it to VoiceOver.
+    var spoken = false
 
     var body: some View {
         HStack(spacing: 6) {
-            if let state = row.state { IndexerDot(state: state, spoken: isRatio) }
+            if let state = row.state { IndexerDot(state: state, spoken: spoken) }
             Text(row.name)
                 .font(TileFont.name)
                 .foregroundStyle(row.state?.isDisabled == true ? TileInk.muted : TileInk.text)
