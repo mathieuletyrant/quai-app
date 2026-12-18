@@ -193,13 +193,6 @@ export const makeConnectionState = (client: Pick<DownloadClient, "service" | "no
   }
 }
 
-/**
- * A client's connection, read at its own pace while the home watches Not connectable (each client
- * reached its own alert): out of reach
- * of the other peers, it hardly seeds and the trackers' ratios stop growing. A 5xx or a failed read
- * is the client not answering, Service down's: the alert ends without a word. Another refusal (a 403
- * while Quai Home logs in again) says nothing, nor an answer Quai can't read.
- */
 /** Why peers can't reach a client, asked while they don't: what the VPN's forwarded port says. */
 export type NotConnectableWhy = (
   client: DownloadClient,
@@ -208,6 +201,13 @@ export type NotConnectableWhy = (
 
 const noWhy: NotConnectableWhy = () => Effect.succeed(undefined)
 
+/**
+ * A client's connection, read at its own pace while the home watches Not connectable (each client
+ * reached its own alert): out of reach
+ * of the other peers, it hardly seeds and the trackers' ratios stop growing. A 5xx or a failed read
+ * is the client not answering, Service down's: the alert ends without a word. Another refusal (a 403
+ * while Quai Home logs in again) says nothing, nor an answer Quai can't read.
+ */
 export const downloadClientConnection = (
   client: DownloadClient & Required<Pick<DownloadClient, "connection">>,
   why: NotConnectableWhy = noWhy
