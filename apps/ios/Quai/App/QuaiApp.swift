@@ -146,9 +146,9 @@ struct RootView: View {
             }
         }
         .tint(.quaiAccent)
-        .sheet(isPresented: $whatsNew.isShown, onDismiss: { whatsNew.closed() }) {
+        .sheet(isPresented: $whatsNew.isShown, onDismiss: { whatsNew.closed() }, content: {
             WhatsNewView(novelties: whatsNew.shown)
-        }
+        })
         // One tapped to launch the app may come before this view.
         .onChange(of: taps.count, initial: true) { _, count in
             if count > 0 { whatsNew.giveWay() }

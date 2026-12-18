@@ -75,9 +75,9 @@ struct WhatsNewRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("whats-new")
-            .sheet(isPresented: $opened, onDismiss: { seen.add(WhatsNew.current.available(homeVersion: homeVersion)) }) {
+            .sheet(isPresented: $opened, onDismiss: { seen.add(WhatsNew.current.available(homeVersion: homeVersion)) }, content: {
                 WhatsNewView(novelties: novelties)
-            }
+            })
         }
     }
 }
