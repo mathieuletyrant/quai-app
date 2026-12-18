@@ -1,9 +1,11 @@
-import type { HomeOffline, OtherIndexer, TrackerId } from "@quai/api"
+import { type HomeOffline, type OtherIndexer, TrackerActionFailed, type TrackerId } from "@quai/api"
 import { Clock, Data, Effect, Option, Schema } from "effect"
+import { HttpApiError } from "effect/http-api"
 import { type CallRequest, type HomeDocuments, toOffline } from "../home/HomeLink.ts"
 import type { HomeReads } from "../home/HomeReads.ts"
-import { indexerTests, testedFirst } from "../integrations/arrHealth.ts"
+import { indexerTests } from "../integrations/arrHealth.ts"
 import {
+  indexerName,
   indexerState,
   type IndexerStatus,
   type ProwlarrIndexer,
@@ -65,7 +67,7 @@ const kindOf = (indexer: ProwlarrIndexer): OtherIndexer["kind"] =>
   indexer.protocol === "usenet" ? "usenet" : kinds.find((kind) => kind === indexer.privacy)
 
 /** Why an indexer has no ratio: nothing to say of a public one, nor of a second indexer of a tracker followed. */
-const noRatio = (indexer: ProwlarrIndexer, followed: ReadonlyArray<TrackerId>): OtherIndexer["ratio"] => {
+const noRatio = (indexer: ProwlarrIndexer, followed: ReadonlyArray<TrackerId>): OtherIndexer["noRatio"] => {
   const tracker = trackerOf(indexer)
   if (tracker !== undefined) return followed.includes(tracker) ? undefined : "noKey"
   return kindOf(indexer) === "private" ? "notSupported" : undefined
@@ -89,14 +91,14 @@ export const otherIndexers = (
     .sort((left, right) => rank(left) - rank(right))
     .map((indexer): OtherIndexer => {
       const kind = kindOf(indexer)
-      const ratio = noRatio(indexer, context.followed)
+      const why = noRatio(indexer, context.followed)
       const state = indexerState(indexer, statuses, context.now)
       return {
         id: indexer.id,
-        name: indexer.name || "An indexer",
+        name: indexerName(indexer),
         ...(kind === undefined ? {} : { kind }),
-        ...(ratio === undefined ? {} : { ratio }),
-        ...(state === undefined ? {} : { indexer: state })
+        ...(why === undefined ? {} : { noRatio: why }),
+        ...(state === undefined ? {} : { indexerState: state })
       }
     })
 }
@@ -188,17 +190,20 @@ export const setIndexerEnabled = <E>(
     (found) => switchIndexer(services, found, enable, refused)
   )
 
-/** Enables any indexer of Prowlarr, by its id; `missing` when Prowlarr has none. */
-export const enableIndexer = <E>(
-  services: Services,
-  id: number,
-  refused: (message: string) => E,
-  missing: () => E
-): Effect.Effect<void, E | HomeOffline> =>
-  Effect.flatMap(
-    findIndexer(services.reads, (indexers) => indexers.find((each) => each.id === id), refused, missing),
-    (found) => switchIndexer(services, found, true, refused)
+const actionFailed = (message: string) => new TrackerActionFailed({ message })
+
+/** Any indexer of Prowlarr, by its id; not found when Prowlarr has none. */
+const indexerById = (reads: HomeReads["Service"], id: number) =>
+  findIndexer<TrackerActionFailed | HttpApiError.NotFound>(
+    reads,
+    (indexers) => indexers.find((each) => each.id === id),
+    actionFailed,
+    () => new HttpApiError.NotFound()
   )
+
+/** Enables any indexer of Prowlarr, by its id. */
+export const enableIndexer = (services: Services, id: number) =>
+  Effect.flatMap(indexerById(services.reads, id), (found) => switchIndexer(services, found, true, actionFailed))
 
 const decodeTests = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Schema.Struct({
   id: Schema.Number,
@@ -208,12 +213,15 @@ const decodeTests = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Arra
 
 /**
  * Why this indexer failed Prowlarr's `testall`, undefined when it passed: its answer is a 400 as
- * soon as any indexer fails, with the result of each. `refusal` is what to say when it doesn't say.
+ * soon as any indexer fails, with the result of each. `refusal`, the answer in words, names the
+ * first one failing: said only when the answer isn't tests' results (Prowlarr in trouble).
  */
 export const testFailure = (body: string | undefined, id: number, refusal: string): string | undefined => {
-  const result = Option.getOrUndefined(decodeTests(body ?? ""))?.find((each) => each.id === id)
-  if (result === undefined) return refusal
-  return result.isValid ? undefined : result.validationFailures?.[0]?.errorMessage ?? refusal
+  const results = Option.getOrUndefined(decodeTests(body ?? ""))
+  if (results === undefined) return refusal
+  const result = results.find((each) => each.id === id)
+  if (result === undefined) return "Prowlarr gave no result for it"
+  return result.isValid ? undefined : result.validationFailures?.[0]?.errorMessage ?? "Prowlarr didn't say why"
 }
 
 class TestRefused extends Data.TaggedError("TestRefused")<{
@@ -222,47 +230,48 @@ class TestRefused extends Data.TaggedError("TestRefused")<{
 }> {}
 
 /**
+ * How long the tests may take: each asks every indexer, and a failing one is often a slow one.
+ * Together under the minute the app waits: Radarr and Sonarr test at the same time, after Prowlarr.
+ */
+const prowlarrTestTimeoutMs = 35_000
+const otherTestTimeoutMs = 15_000
+
+/**
  * *Test again* on an indexer: Prowlarr tests every indexer, then Radarr and Sonarr theirs once this
  * one passed, as they left it out on their own. What they say of the others isn't its failure.
  */
-export const testIndexerAgain = <E>(
+export const testIndexerAgain = (
   { journal, reads }: { readonly reads: HomeReads["Service"]; readonly journal: Journal["Service"] },
-  id: number,
-  refused: (message: string) => E,
-  missing: () => E
-): Effect.Effect<void, E | HomeOffline> =>
+  id: number
+) =>
   Effect.gen(function*() {
-    const { indexer } = yield* findIndexer(
-      reads,
-      (indexers) => indexers.find((each) => each.id === id),
-      refused,
-      missing
-    )
-    const test = (call: CallRequest) => reads.write(call, (message, body) => new TestRefused({ message, body }))
-    const [prowlarr, ...others] = indexerTests(testedFirst, yield* reads.services)
-    if (prowlarr === undefined) return yield* Effect.fail(missing())
+    const { indexer } = yield* indexerById(reads, id)
+    const test = (call: CallRequest, timeoutMs: number) =>
+      reads.write(call, (message, body) => new TestRefused({ message, body }), { timeoutMs })
+    const [prowlarr, ...others] = indexerTests(yield* reads.services)
+    if (prowlarr === undefined) return yield* Effect.fail(new HttpApiError.NotFound())
     yield* journal.outcome(
       {
         level: "info",
         source: "prowlarr",
         kind: "indexer.testAgain",
-        text: `Tested again: ${indexer.name || "an indexer"}`
+        text: `Tested again: ${indexerName(indexer)}`
       },
       Effect.gen(function*() {
-        const failure = yield* test(prowlarr).pipe(
+        const failure = yield* test(prowlarr, prowlarrTestTimeoutMs).pipe(
           Effect.as(undefined),
           Effect.catchTag("TestRefused", ({ body, message }) => Effect.succeed(testFailure(body, id, message)))
         )
-        if (failure !== undefined) return yield* Effect.fail(refused(failure))
+        if (failure !== undefined) return yield* Effect.fail(actionFailed(failure))
         yield* Effect.forEach(
           others,
           (call) =>
             Effect.catchTag(
-              test(call),
+              test(call, otherTestTimeoutMs),
               "TestRefused",
               ({ message }) => Effect.logDebug(`${call.service} tested its indexers: ${message}`)
             ),
-          { discard: true }
+          { concurrency: "unbounded", discard: true }
         )
       })
     )

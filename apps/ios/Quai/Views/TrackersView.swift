@@ -49,11 +49,11 @@ extension Components.Schemas.TrackerRatio {
     var isDisabled: Bool { disabled == true }
 
     /// Its indexer's state (GLOSSARY); from a Quai Home that doesn't say it, disabled at most.
-    var indexerState: IndexerState? { indexer ?? (isDisabled ? IndexerState(state: .disabled) : nil) }
+    var shownState: IndexerState? { indexerState ?? (isDisabled ? IndexerState(state: .disabled) : nil) }
 
     /// Under the tile's ratio: "Failing", "Not read" (in the to-fix color), "Disabled", or the change over the tile's period; nothing without one.
     func tileNote(locale: Locale = .current) -> (text: String, color: Color)? {
-        if let state = indexerState, state.isFailing { return (state.word, TileInk.alert) }
+        if let state = shownState, state.isFailing { return (state.word, TileInk.alert) }
         if notRead != nil { return ("Not read", Palette.toFix) }
         if isDisabled { return ("Disabled", TileInk.muted) }
         guard let change = change(over: TrackersTile.period, locale: locale), !change.amount.isEmpty else { return nil }
@@ -218,7 +218,7 @@ struct TrackersView: View {
                 TrackerCard(tracker: tracker, period: shownPeriod)
             }
             if let shown = connection.trackers, hasOthers {
-                OtherIndexersSection(trackers: shown, period: shownPeriod)
+                OtherIndexersSection(trackers: shown)
             }
         }
         .task(id: period) { await connection.loadTrackers(period) }
@@ -247,7 +247,7 @@ struct TrackerCard: View {
     /// The bonus points' chart, while its tab is picked and the tracker gives them.
     private var showsBonusPoints: Bool { curve == .bonusPoints && tracker.hasBonusPoints }
 
-    private var state: IndexerState? { tracker.indexerState }
+    private var state: IndexerState? { tracker.shownState }
     private var tint: Color { tracker.notRead == nil ? Palette.trackers : Palette.toFix }
     /// The ratio's curve and its tab's ring: grey while it is disabled, as the bonus points' are.
     private var curveTint: Color { tracker.isDisabled ? Palette.secondaryText : Palette.accent }
@@ -309,9 +309,9 @@ struct TrackerCard: View {
             ) {
                 IndexerButton(state: state, name: tracker.name) {
                     if state.isFailing, let id = tracker.indexerId {
-                        try await connection.testIndexerAgain(id, period: period)
+                        try await connection.testIndexerAgain(id)
                     } else if state.isDisabled {
-                        try await connection.enableIndexer(of: tracker, period: period)
+                        try await connection.enableIndexer(of: tracker)
                     }
                 }
             }

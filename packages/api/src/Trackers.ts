@@ -55,9 +55,9 @@ export const OtherIndexer = Schema.Struct({
    * Why a private one has no ratio: `noKey`, only its key is missing in Quai Home's console;
    * `notSupported`, Quai can't read this tracker yet.
    */
-  ratio: Schema.optionalKey(Schema.Literals(["noKey", "notSupported"])),
+  noRatio: Schema.optionalKey(Schema.Literals(["noKey", "notSupported"])),
   /** Absent: Prowlarr didn't say which indexers it leaves out. */
-  indexer: Schema.optionalKey(IndexerState)
+  indexerState: Schema.optionalKey(IndexerState)
 }).annotate({ identifier: "OtherIndexer" })
 export type OtherIndexer = typeof OtherIndexer.Type
 
@@ -92,7 +92,7 @@ export const TrackerRatio = Schema.Struct({
   /** Its indexer's id in Prowlarr, for Test again; absent when Prowlarr has none or didn't answer. */
   indexerId: Schema.optionalKey(Schema.Finite),
   /** Its indexer's state; absent when Prowlarr has none or didn't say. */
-  indexer: Schema.optionalKey(IndexerState),
+  indexerState: Schema.optionalKey(IndexerState),
   /** Oldest first: hourly on 7 and 30 days, one a day (its last) beyond. */
   readings: Schema.Array(RatioReading)
 }).annotate({ identifier: "TrackerRatio" })

@@ -128,16 +128,15 @@ export const readNote = (
     : { level: "info", source: "home", kind: "tracker.read", text: `${adapter.name}'s ratio is read again` }
 }
 
-/** A followed tracker as the app shows it over the period. */
 /** What Prowlarr and the home say of a tracker: its threshold, its indexer's state, disabled by Quai since when. */
 export interface TrackerControl {
   readonly threshold?: number
-  readonly disabled?: boolean
   readonly disabledAt?: number
   readonly indexerId?: number
-  readonly indexer?: IndexerState
+  readonly indexerState?: IndexerState
 }
 
+/** A followed tracker as the app shows it over the period. */
 export const trackerRatio = (
   adapter: TrackerAdapter,
   status: TrackerStatus | undefined,
@@ -156,10 +155,11 @@ export const trackerRatio = (
   ...(status?.seeding === undefined ? {} : { seeding: status.seeding }),
   ...(status?.notRead === undefined ? {} : { notRead: status.notRead }),
   ...(control.threshold === undefined ? {} : { threshold: control.threshold }),
-  ...(control.disabled === true ? { disabled: true } : {}),
-  ...(control.disabled === true && control.disabledAt !== undefined ? { disabledAt: control.disabledAt } : {}),
+  ...(control.indexerState?.state === "disabled"
+    ? { disabled: true, ...(control.disabledAt === undefined ? {} : { disabledAt: control.disabledAt }) }
+    : {}),
   ...(control.indexerId === undefined ? {} : { indexerId: control.indexerId }),
-  ...(control.indexer === undefined ? {} : { indexer: control.indexer }),
+  ...(control.indexerState === undefined ? {} : { indexerState: control.indexerState }),
   readings
 })
 
@@ -263,10 +263,9 @@ export class RatioReadings extends Context.Service<RatioReadings, {
             const state = indexer === undefined ? undefined : indexerState(indexer, statuses, now)
             return trackerRatio(adapter, status, resolution(readings, period, timeZone), {
               threshold: thresholdOf(adapter.id, status, ratioThresholds),
-              disabled: indexer?.enable === false,
               ...(disabledAt === undefined ? {} : { disabledAt }),
               ...(indexer === undefined ? {} : { indexerId: indexer.id }),
-              ...(state === undefined ? {} : { indexer: state })
+              ...(state === undefined ? {} : { indexerState: state })
             })
           }))
         if (listed === undefined) return { period, trackers: shown }

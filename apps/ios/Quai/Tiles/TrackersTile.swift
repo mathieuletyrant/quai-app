@@ -35,13 +35,13 @@ struct TrackersTile: View {
                     HStack(spacing: 6) {
                         switch row {
                         case let .ratio(tracker):
-                            TileIndexerName(row: row, spoken: true)
+                            TileIndexerName(name: tracker.name, state: tracker.shownState, spoken: true)
                             Spacer(minLength: 4)
                             smallRatio(tracker)
                         case let .other(indexer):
-                            TileIndexerName(row: row)
+                            TileIndexerName(name: indexer.name, state: indexer.indexerState)
                             Spacer(minLength: 4)
-                            TileIndexerNote(note: indexer.smallTileNote)
+                            TileCaption(note: indexer.smallTileNote)
                         }
                     }
                 }
@@ -88,9 +88,9 @@ struct TrackersTile: View {
                     case let .ratio(tracker): TrackerTileRow(tracker: tracker)
                     case let .other(indexer):
                         HStack(spacing: 10) {
-                            TileIndexerName(row: row)
+                            TileIndexerName(name: indexer.name, state: indexer.indexerState)
                             Spacer(minLength: 8)
-                            TileIndexerNote(note: indexer.tileNote())
+                            TileCaption(note: indexer.tileNote())
                         }
                         .frame(minHeight: 40)
                     }
@@ -109,13 +109,13 @@ struct TrackersTile: View {
 extension OtherIndexer {
     /// At the end of its row on the large tile: until when it is left out, "Disabled", or what it is.
     func tileNote(now: Date = .now, locale: Locale = .current, calendar: Calendar = .current) -> TileNote {
-        guard let indexer, indexer.isFailing else { return smallTileNote }
-        return TileNote(text: indexer.leftOutLine(now: now, locale: locale, calendar: calendar), isAlert: true)
+        guard let indexerState, indexerState.isFailing else { return smallTileNote }
+        return TileNote(text: indexerState.leftOutLine(now: now, locale: locale, calendar: calendar), isAlert: true)
     }
 
     /// On the small tile, in a word: "Failing", "Disabled", "Public".
     var smallTileNote: TileNote {
-        if let indexer, indexer.state != .works { return TileNote(text: indexer.word, isAlert: indexer.isFailing) }
+        if let indexerState, indexerState.state != .works { return TileNote(text: indexerState.word, isAlert: indexerState.isFailing) }
         return TileNote(text: kindName ?? "", isAlert: false)
     }
 }
@@ -127,26 +127,23 @@ struct TileNote: Equatable {
     let isAlert: Bool
 }
 
-private struct TileIndexerNote: View {
-    let note: TileNote
-
-    var body: some View {
-        TileCaption(text: note.text, alert: note.isAlert)
-    }
+private extension TileCaption {
+    init(note: TileNote) { self.init(text: note.text, alert: note.isAlert) }
 }
 
 /// An indexer's dot and name on a tile: muted while it is disabled.
 private struct TileIndexerName: View {
-    let row: TrackersRow
+    let name: String
+    let state: IndexerState?
     /// The row writes its state nowhere: the dot says it to VoiceOver.
     var spoken = false
 
     var body: some View {
         HStack(spacing: 6) {
-            if let state = row.state { IndexerDot(state: state, spoken: spoken) }
-            Text(row.name)
+            if let state { IndexerDot(state: state, spoken: spoken) }
+            Text(name)
                 .font(TileFont.name)
-                .foregroundStyle(row.state?.isDisabled == true ? TileInk.muted : TileInk.text)
+                .foregroundStyle(state?.isDisabled == true ? TileInk.muted : TileInk.text)
                 .lineLimit(1)
         }
     }
@@ -176,7 +173,7 @@ private struct TrackerTileRow: View {
     var body: some View {
         HStack(spacing: 10) {
             HStack(spacing: 6) {
-                TileIndexerName(row: .ratio(tracker))
+                TileIndexerName(name: tracker.name, state: tracker.shownState)
                 if tracker.isFreeleech {
                     Badge(text: "FREELEECH", fill: Palette.ok.opacity(0.16), color: Palette.ok)
                 }

@@ -148,7 +148,7 @@ describe("the demo home", () => {
       expect(services.items).toHaveLength(8)
       // The Trackers tile, on made-up trackers: no real site is named.
       const { otherIndexers, trackers } = yield* api.trackers.trackers({ query: {} })
-      expect(otherIndexers?.map((indexer) => [indexer.name, indexer.kind, indexer.indexer?.state])).toEqual([
+      expect(otherIndexers?.map((indexer) => [indexer.name, indexer.kind, indexer.indexerState?.state])).toEqual([
         ["Harbour", "public", "failing"],
         ["Nitrate", "public", "works"],
         ["Projector", "private", "works"]

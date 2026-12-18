@@ -18,8 +18,6 @@ export const TrackersHandlers = HttpApiBuilder.group(QuaiApi, "trackers", (handl
     const changes = yield* HomeChanges
     const journal = yield* Journal
     const hub = yield* Hub
-    const refused = (message: string) => new TrackerActionFailed({ message })
-    const missing = () => new HttpApiError.NotFound()
     return handlers
       .handle("trackers", ({ query }) => readings.read(query.period ?? "30d"))
       .handle("enable", ({ params }) =>
@@ -31,23 +29,12 @@ export const TrackersHandlers = HttpApiBuilder.group(QuaiApi, "trackers", (handl
               { reads, documents },
               params.tracker,
               true,
-              refused
+              (message) => new TrackerActionFailed({ message })
             )
           ))
-      .handle("enableIndexer", ({ params }) =>
-        changes.changing(
-          "trackerSwitched",
-          enableIndexer<TrackerActionFailed | HttpApiError.NotFound>({ reads, documents }, params.id, refused, missing)
-        ))
+      // Not a `trackerSwitched`: the app's other indexers have no ratio, so no fix in To fix.
+      .handle("enableIndexer", ({ params }) => enableIndexer({ reads, documents }, params.id))
       .handle("testIndexerAgain", ({ params }) =>
-        Effect.gen(function*() {
-          yield* testIndexerAgain<TrackerActionFailed | HttpApiError.NotFound>(
-            { reads, journal },
-            params.id,
-            refused,
-            missing
-          )
-          // Its indexer alert ends now, not at the next watch.
-          yield* hub.refresh("prowlarr")
-        }))
+        // Passed or not, every indexer was tested: the alerts of those that passed end now, not at the next watch.
+        Effect.ensuring(testIndexerAgain({ reads, journal }, params.id), hub.refresh("prowlarr")))
   }))

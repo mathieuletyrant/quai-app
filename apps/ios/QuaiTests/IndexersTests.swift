@@ -26,12 +26,12 @@ struct IndexersTests {
     }
 
     private func other(_ id: Int, _ name: String, kind: String = "public", state: String? = "works", extra: String = "") -> String {
-        let indexer = state.map { #","indexer":{"state":"\#($0)"}"# } ?? ""
+        let indexer = state.map { #","indexerState":{"state":"\#($0)"}"# } ?? ""
         return #"{"id":\#(id),"name":"\#(name)","kind":"\#(kind)"\#(extra)\#(indexer)}"#
     }
 
-    private let works = #""indexer":{"state":"works"},"#
-    private let failing = #""indexer":{"state":"failing"},"#
+    private let works = #""indexerState":{"state":"works"},"#
+    private let failing = #""indexerState":{"state":"failing"},"#
 
     private func spaces(_ text: String?) -> String? { text?.replacingOccurrences(of: "\u{202F}", with: " ") }
 
@@ -62,7 +62,7 @@ struct IndexersTests {
         let older = try trackers(ratio("Aurora", #""disabled":true,"#))
         #expect(older.rows.count == 1)
         #expect(older.others.isEmpty)
-        #expect(older.trackers[0].indexerState?.isDisabled == true)
+        #expect(older.trackers[0].shownState?.isDisabled == true)
         #expect(older.subtitle() == "A reading every hour")
         #expect(try trackers().rows.isEmpty)
     }
@@ -92,10 +92,10 @@ struct IndexersTests {
         #expect(try subtitle(other(1, "A")) == "Public")
         #expect(try subtitle(other(1, "A", state: "disabled")) == "Public · disabled")
         #expect(try subtitle(other(1, "A", kind: "semiPrivate")) == "Semi-private")
-        #expect(try subtitle(other(1, "A", kind: "private", extra: #","ratio":"notSupported""#)) == "Private · Quai can't read its ratio yet")
-        #expect(try subtitle(other(1, "A", kind: "private", extra: #","ratio":"noKey""#)) == "Private · its key isn't set")
+        #expect(try subtitle(other(1, "A", kind: "private", extra: #","noRatio":"notSupported""#)) == "Private · Quai can't read its ratio yet")
+        #expect(try subtitle(other(1, "A", kind: "private", extra: #","noRatio":"noKey""#)) == "Private · its key isn't set")
         #expect(try subtitle(#"{"id":1,"name":"A"}"#) == nil)
-        #expect(try subtitle(#"{"id":1,"name":"A","indexer":{"state":"disabled"}}"#) == "Disabled")
+        #expect(try subtitle(#"{"id":1,"name":"A","indexerState":{"state":"disabled"}}"#) == "Disabled")
     }
 
     @Test func onlyAHomeWithoutARatioIsToldWhereOneComesFrom() throws {

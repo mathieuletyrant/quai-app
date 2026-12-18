@@ -53,10 +53,10 @@ extension Components.Schemas.OtherIndexer {
 
     /// Under its name: "Public", "Private · Quai can't read its ratio yet", "Public · disabled".
     var subtitle: String? {
-        let detail: String? = if indexer?.isDisabled == true {
+        let detail: String? = if indexerState?.isDisabled == true {
             "disabled"
         } else {
-            switch ratio {
+            switch noRatio {
             case .noKey: "its key isn't set"
             case .notSupported: "Quai can't read its ratio yet"
             case nil: nil
@@ -89,17 +89,17 @@ enum TrackersRow: Identifiable {
 
     var state: IndexerState? {
         switch self {
-        case let .ratio(tracker): tracker.indexerState
-        case let .other(indexer): indexer.indexer
+        case let .ratio(tracker): tracker.shownState
+        case let .other(indexer): indexer.indexerState
         }
     }
 }
 
 extension Components.Schemas.Trackers {
     /// The trackers whose ratio shows, the failing ones first, else in Prowlarr's order.
-    var ratios: [TrackerRatio] { trackers.failingFirst(\.indexerState) }
+    var ratios: [TrackerRatio] { trackers.failingFirst(\.shownState) }
     /// The indexers without a ratio, the failing ones first, else in Prowlarr's order.
-    var others: [OtherIndexer] { (otherIndexers ?? []).failingFirst(\.indexer) }
+    var others: [OtherIndexer] { (otherIndexers ?? []).failingFirst(\.indexerState) }
 
     /// The tile's rows: the failing ones first, then the ratios, then the other indexers.
     var rows: [TrackersRow] {
@@ -213,12 +213,11 @@ struct IndexerButton: View {
 /// Prowlarr's indexers without a ratio (GLOSSARY: Other indexers), each with its state.
 struct OtherIndexersSection: View {
     let trackers: Components.Schemas.Trackers
-    let period: StoragePeriod
 
     var body: some View {
         // Alone on the screen, they need no title.
         GroupedSection(header: trackers.trackers.isEmpty ? nil : "Other indexers", footer: trackers.othersNote) {
-            ForEach(trackers.others) { OtherIndexerRow(indexer: $0, period: period) }
+            ForEach(trackers.others) { OtherIndexerRow(indexer: $0) }
         }
         .accessibilityIdentifier("other-indexers")
     }
@@ -226,10 +225,9 @@ struct OtherIndexersSection: View {
 
 private struct OtherIndexerRow: View {
     let indexer: OtherIndexer
-    let period: StoragePeriod
     @Environment(Connection.self) private var connection
 
-    private var state: IndexerState? { indexer.indexer }
+    private var state: IndexerState? { indexer.indexerState }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -256,9 +254,9 @@ private struct OtherIndexerRow: View {
                 } else {
                     IndexerButton(state: state, name: indexer.name) {
                         if state.isFailing {
-                            try await connection.testIndexerAgain(indexer.id, period: period)
+                            try await connection.testIndexerAgain(indexer.id)
                         } else {
-                            try await connection.enable(indexer, period: period)
+                            try await connection.enable(indexer)
                         }
                     }
                 }

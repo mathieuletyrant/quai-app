@@ -6358,14 +6358,14 @@
               "usenet"
             ]
           },
-          "ratio": {
+          "noRatio": {
             "type": "string",
             "enum": [
               "noKey",
               "notSupported"
             ]
           },
-          "indexer": {
+          "indexerState": {
             "$ref": "#/components/schemas/IndexerState"
           }
         },
@@ -6446,7 +6446,7 @@
           "indexerId": {
             "type": "number"
           },
-          "indexer": {
+          "indexerState": {
             "$ref": "#/components/schemas/IndexerState"
           },
           "readings": {
