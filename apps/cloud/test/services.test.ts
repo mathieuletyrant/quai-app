@@ -196,7 +196,8 @@ describe("GET /api/services", () => {
         services: ["radarr", "gluetun"],
         answer: recordedHome(routes, gluetunRoutes)
       })
-      expect((yield* api.overview()).items).toEqual([
+      const overview = yield* api.overview()
+      expect(overview.items).toEqual([
         { service: "radarr", answers: true },
         {
           service: "gluetun",
@@ -204,6 +205,13 @@ describe("GET /api/services", () => {
           details: ["VPN up · Amsterdam, Netherlands", "185.107.56.20 · port 51413 forwarded"]
         }
       ])
+      expect(overview.vpn).toEqual({
+        status: "running",
+        up: true,
+        place: "Amsterdam, Netherlands",
+        address: "185.107.56.20",
+        forwardedPort: 51413
+      })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Gluetun answering its VPN's status alone (a role that allows nothing else), or not at all", () =>
@@ -212,17 +220,21 @@ describe("GET /api/services", () => {
         services: ["gluetun"],
         answer: recordedHome({ "gluetun GET /v1/vpn/status": "gluetun/vpn-status-stopped.json" })
       })
-      expect((yield* only.api.overview()).items).toEqual([{
+      const overview = yield* only.api.overview()
+      expect(overview.items).toEqual([{
         service: "gluetun",
         answers: true,
         details: ["VPN stopped"]
       }])
+      expect(overview.vpn).toEqual({ status: "stopped", up: false })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Gluetun not answering: its row says so, with nothing under it", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ services: ["gluetun"], answer: recordedHome({}) })
-      expect((yield* api.overview()).items).toEqual([{ service: "gluetun", answers: false }])
+      const overview = yield* api.overview()
+      expect(overview.items).toEqual([{ service: "gluetun", answers: false }])
+      expect(overview.vpn).toBeUndefined()
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("an app from before the VPN can't read Gluetun: its row is left out", () =>
@@ -231,7 +243,9 @@ describe("GET /api/services", () => {
         { services: ["radarr", "gluetun"], answer: recordedHome(routes, gluetunRoutes) },
         "beforeVpn"
       )
-      expect((yield* api.overview()).items).toEqual([{ service: "radarr", answers: true }])
+      const overview = yield* api.overview()
+      expect(overview.items).toEqual([{ service: "radarr", answers: true }])
+      expect(overview.vpn).toBeUndefined()
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a home on Transmission: its speeds on the line, and whether it answers", () =>

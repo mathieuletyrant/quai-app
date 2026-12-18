@@ -10,6 +10,7 @@ import {
   notConnectableWhy,
   publicIpRead,
   vpnDetails,
+  vpnStateOf,
   vpnStatusRead
 } from "@quai/domain/integrations/gluetun.ts"
 import { readBody, type WatchContext } from "@quai/domain/integrations/Integration.ts"
@@ -47,31 +48,59 @@ const downDetail = (status: string) =>
 
 describe("what the Services screen says under Gluetun", () => {
   it("its VPN and where it comes out, then its address and the port forwarded", () => {
-    expect(vpnDetails(running, amsterdam, forwarded)).toEqual([
+    expect(vpnDetails(vpnStateOf(running, amsterdam, forwarded))).toEqual([
       "VPN up · Amsterdam, Netherlands",
       "185.107.56.20 · port 51413 forwarded"
     ])
   })
 
   it("no port forwarded, or a place Gluetun didn't find: left out", () => {
-    expect(vpnDetails(running, amsterdam, noneForwarded)).toEqual(["VPN up · Amsterdam, Netherlands", "185.107.56.20"])
-    expect(vpnDetails(running, Option.some({ public_ip: "185.107.56.20", country: "Netherlands" }), forwarded))
+    expect(vpnDetails(vpnStateOf(running, amsterdam, noneForwarded))).toEqual([
+      "VPN up · Amsterdam, Netherlands",
+      "185.107.56.20"
+    ])
+    expect(
+      vpnDetails(vpnStateOf(running, Option.some({ public_ip: "185.107.56.20", country: "Netherlands" }), forwarded))
+    )
       .toEqual(["VPN up · Netherlands", "185.107.56.20 · port 51413 forwarded"])
-    expect(vpnDetails(running, Option.some({ public_ip: "185.107.56.20" }), Option.none())).toEqual([
+    expect(vpnDetails(vpnStateOf(running, Option.some({ public_ip: "185.107.56.20" }), Option.none()))).toEqual([
       "VPN up",
       "185.107.56.20"
     ])
   })
 
   it("the VPN down: as Gluetun says it, without the address it last had", () => {
-    expect(vpnDetails(stopped, amsterdam, forwarded)).toEqual(["VPN stopped", "port 51413 forwarded"])
-    expect(vpnDetails(stopped, Option.some({ public_ip: "" }), noneForwarded)).toEqual(["VPN stopped"])
+    expect(vpnDetails(vpnStateOf(stopped, amsterdam, forwarded))).toEqual(["VPN stopped", "port 51413 forwarded"])
+    expect(vpnDetails(vpnStateOf(stopped, Option.some({ public_ip: "" }), noneForwarded))).toEqual(["VPN stopped"])
   })
 
   it("what Gluetun didn't answer (a route its role doesn't allow) is left out; nothing read, no line", () => {
-    expect(vpnDetails(running, Option.none(), Option.none())).toEqual(["VPN up"])
-    expect(vpnDetails(Option.none(), amsterdam, forwarded)).toEqual(["185.107.56.20 · port 51413 forwarded"])
-    expect(vpnDetails(Option.none(), Option.none(), Option.none())).toEqual([])
+    expect(vpnDetails(vpnStateOf(running, Option.none(), Option.none()))).toEqual(["VPN up"])
+    expect(vpnDetails(vpnStateOf(Option.none(), amsterdam, forwarded))).toEqual([])
+    expect(vpnDetails(vpnStateOf(Option.none(), Option.none(), Option.none()))).toEqual([])
+  })
+})
+
+describe("the VPN as the Home's VPN tile shows it", () => {
+  it("up: Gluetun's status, where it comes out, its address and the port forwarded", () => {
+    expect(vpnStateOf(running, amsterdam, forwarded, 1_000)).toEqual(Option.some({
+      status: "running",
+      up: true,
+      place: "Amsterdam, Netherlands",
+      address: "185.107.56.20",
+      forwardedPort: 51413
+    }))
+  })
+
+  it("down: its status and since when, without the place and address it last had", () => {
+    expect(vpnStateOf(stopped, amsterdam, noneForwarded, 1_000)).toEqual(
+      Option.some({ status: "stopped", up: false, downSince: 1_000 })
+    )
+    expect(vpnStateOf(stopped, Option.none(), Option.none())).toEqual(Option.some({ status: "stopped", up: false }))
+  })
+
+  it("no status read: no VPN to show", () => {
+    expect(vpnStateOf(Option.none(), amsterdam, forwarded)).toEqual(Option.none())
   })
 })
 

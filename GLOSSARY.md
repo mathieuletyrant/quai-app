@@ -79,6 +79,9 @@ reads from it is left out). Quai reads whether it runs (*up*, else *down*, in Gl
 stopped, starting, crashed), where it comes out (its address, and its city and country when Gluetun
 found them) and its *forwarded port* (the port the VPN's provider sends to Gluetun, none for a
 provider that forwards none), said under Gluetun on the Services screen (`ServiceState.details`).
+The Home's *VPN tile* (`VpnState`, only in a home with Gluetun) says it at a glance: up, where it
+comes out and the forwarded port; down, in Gluetun's word and since when. Up it opens the Services
+screen, down the Alerts, where **Restart the VPN** is.
 An app from before the VPN reads none of it: Quai names Gluetun, VPN down and its button only to an
 app that says it reads them (`AppReads`), and such an app's settings and notifications leave VPN
 down as the home and the iPhone have it.
@@ -249,7 +252,7 @@ health*, *Not connectable*, *VPN down*; *Planned deletion*, *Import blocked*, *S
 *Planned deletion*, *Stuck removal*, *Seed cleanup* (gone).
 
 **Home tiles** (`homeTiles`, `HomeLayout`). The tiles of the app's Home tab (Upcoming, Recently
-added, Wanted, *For you*, Storage, Services, Trackers), in the order an iPhone chose, without the ones it hid,
+added, Wanted, *For you*, Storage, Services, VPN, Trackers), in the order an iPhone chose, without the ones it hid,
 each *large* (the whole width) or *small* (half of it: two small tiles in a row share it, a small one
 before a large one stays alone on its half; Recently added and Wanted small until chosen otherwise).
 On a wide screen (iPhone Duo open, an iPhone on its side) the Home has two columns, and the whole width is a

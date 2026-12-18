@@ -7,7 +7,7 @@ import { healthReads } from "../integrations/arrHealth.ts"
 import { strikesRead } from "../integrations/cleanuparr.ts"
 import { type DownloadClient, speeds, type Transfer } from "../integrations/downloadClient.ts"
 import { downloadClients, downloadClientsOf } from "../integrations/downloadClients.ts"
-import { forwardedPortRead, publicIpRead, vpnDetails, vpnStatusRead } from "../integrations/gluetun.ts"
+import { forwardedPortRead, publicIpRead, vpnDetails, vpnStateOf, vpnStatusRead } from "../integrations/gluetun.ts"
 import type { Playing } from "../integrations/mediaServer.ts"
 import { mediaServers, mediaServersOf } from "../integrations/mediaServers.ts"
 import { radarrMoviesRead } from "../integrations/radarr.ts"
@@ -121,24 +121,30 @@ export class Services extends Context.Service<Services, {
               return said.length === 0 ? Option.none<ReadonlyArray<Playing>>() : Option.some(said.flat())
             }
           ),
-          // What Gluetun says of its VPN, when the home has it; what it didn't answer is left out.
+          // What Gluetun says of its VPN, when the home has it.
           reached.includes("gluetun")
             ? Effect.map(
               Effect.all([reads.read(vpnStatusRead), reads.read(publicIpRead), reads.read(forwardedPortRead)], {
                 concurrency: "unbounded"
               }),
-              ([status, ip, port]) => vpnDetails(status, ip, port)
+              Option.some
             )
-            : Effect.succeed([])
+            : Effect.succeed(Option.none())
         ], { concurrency: "unbounded" })
         const going = yield* alerts.conditions
+        const vpnState = Option.flatMap(
+          vpn,
+          ([status, ip, port]) => vpnStateOf(status, ip, port, going.find((alert) => alert.kind === "vpnDown")?.since)
+        )
+        const details = vpnDetails(vpnState)
         const webUrls = home.value.webUrls ?? {}
         return {
           items: answered.map(([service, answers]) => ({
             ...serviceState(service, answers, going),
             ...siteOf(service, webUrls),
-            ...(service === "gluetun" && vpn.length > 0 ? { details: vpn } : {})
+            ...(service === "gluetun" && details.length > 0 ? { details } : {})
           })),
+          ...(Option.isSome(vpnState) ? { vpn: vpnState.value } : {}),
           ...glanceOf(transfer, playingNow)
         }
       })

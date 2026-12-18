@@ -1,4 +1,4 @@
-import { type HomeProtocol, journalSourceNames } from "@quai/api"
+import { type HomeProtocol, journalSourceNames, type VpnState } from "@quai/api"
 import { Clock, Effect, Option, Schema } from "effect"
 import { type AlertState, alertState } from "../alerts/Alerts.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
@@ -53,31 +53,45 @@ export const vpnRestartTimeoutMs = 30_000
 const placeOf = (ip: PublicIp) => [ip.city, ip.country].filter((part) => part !== undefined && part !== "").join(", ")
 
 /**
- * What the Services screen says under Gluetun: its VPN and where it comes out, then its address and
- * the port forwarded. What Gluetun didn't answer (or its role doesn't allow) is left out; nothing
- * read: no line.
+ * The VPN as the Home's VPN tile shows it: Gluetun's status, where it comes out, the port forwarded,
+ * and since when it is down (`downSince`, while the home watches VPN down). What Gluetun didn't
+ * answer (or its role doesn't allow) is left out; no status read: no VPN to show.
  */
-export const vpnDetails = (
+export const vpnStateOf = (
   status: Option.Option<VpnStatus>,
   ip: Option.Option<PublicIp>,
-  port: Option.Option<ForwardedPort>
-): ReadonlyArray<string> => {
-  const up = Option.map(status, (said) => said.status === vpnRunning)
-  const place = Option.getOrElse(Option.map(ip, placeOf), () => "")
-  const first = Option.match(status, {
+  port: Option.Option<ForwardedPort>,
+  downSince?: number
+): Option.Option<VpnState> =>
+  Option.map(status, (said) => {
+    const up = said.status === vpnRunning
+    const place = Option.getOrElse(Option.map(ip, placeOf), () => "")
+    // Down, the address Gluetun last had is no longer the VPN's.
+    const address = up ? Option.getOrUndefined(ip)?.public_ip ?? "" : ""
+    const forwarded = Option.getOrUndefined(port)?.port ?? 0
+    return {
+      status: said.status,
+      up,
+      ...(up && place !== "" ? { place } : {}),
+      ...(address === "" ? {} : { address }),
+      ...(forwarded > 0 ? { forwardedPort: forwarded } : {}),
+      ...(up || downSince === undefined ? {} : { downSince })
+    }
+  })
+
+/**
+ * What the Services screen says under Gluetun: its VPN and where it comes out, then its address and
+ * the port forwarded. No VPN to show: no line.
+ */
+export const vpnDetails = (vpn: Option.Option<VpnState>): ReadonlyArray<string> =>
+  Option.match(vpn, {
     onNone: () => [],
-    onSome: (said) => said.status === vpnRunning ? ["VPN up", place] : [`VPN ${said.status}`]
+    onSome: (said) =>
+      [
+        [said.up ? "VPN up" : `VPN ${said.status}`, said.place ?? ""],
+        [said.address ?? "", said.forwardedPort === undefined ? "" : `port ${said.forwardedPort} forwarded`]
+      ].map((parts) => parts.filter((part) => part !== "").join(" · ")).filter((line) => line !== "")
   })
-  // Down, the address Gluetun last had is no longer the VPN's.
-  const address = Option.getOrElse(up, () => true) ? Option.getOrUndefined(ip)?.public_ip ?? "" : ""
-  const forwarded = Option.match(port, {
-    onNone: () => "",
-    onSome: (said) => said.port > 0 ? `port ${said.port} forwarded` : ""
-  })
-  return [first, [address, forwarded]].map((parts) => parts.filter((part) => part !== "").join(" · ")).filter((line) =>
-    line !== ""
-  )
-}
 
 // The VPN down alert: Gluetun answers, its VPN doesn't run.
 

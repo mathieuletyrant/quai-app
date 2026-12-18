@@ -6089,12 +6089,43 @@
               "$ref": "#/components/schemas/ServiceState"
             }
           },
+          "vpn": {
+            "$ref": "#/components/schemas/VpnState"
+          },
           "glance": {
             "type": "string"
           }
         },
         "required": [
           "items"
+        ],
+        "additionalProperties": false
+      },
+      "VpnState": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "up": {
+            "type": "boolean"
+          },
+          "place": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "forwardedPort": {
+            "type": "number"
+          },
+          "downSince": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "status",
+          "up"
         ],
         "additionalProperties": false
       },

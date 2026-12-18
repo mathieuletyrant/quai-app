@@ -24,9 +24,28 @@ export const ServiceState = Schema.Struct({
 }).annotate({ identifier: "ServiceState" })
 export type ServiceState = typeof ServiceState.Type
 
+/** The home's VPN as Gluetun says it, for the Home's VPN tile. Absent parts: Gluetun didn't say them. */
+export const VpnState = Schema.Struct({
+  /** Its status in Gluetun's word: `running`, `stopped`, `starting`, `stopping`, `crashed`. */
+  status: Schema.String,
+  /** It runs. */
+  up: Schema.Boolean,
+  /** Where it comes out: "Amsterdam, Netherlands". */
+  place: Schema.optionalKey(Schema.String),
+  /** The address it comes out at, while it is up. */
+  address: Schema.optionalKey(Schema.String),
+  /** The port its provider forwards, when it forwards one. */
+  forwardedPort: Schema.optionalKey(Schema.Finite),
+  /** Epoch milliseconds it stopped running, while the home watches VPN down. */
+  downSince: Schema.optionalKey(Schema.Finite)
+}).annotate({ identifier: "VpnState" })
+export type VpnState = typeof VpnState.Type
+
 export const ServicesOverview = Schema.Struct({
   /** The services Quai Home reaches, in the tile's order. */
   items: Schema.Array(ServiceState),
+  /** The home's VPN, when it has Gluetun and Gluetun said its status. */
+  vpn: Schema.optionalKey(VpnState),
   /** The tile's line of figures: "↓ 12.4 MB/s · ↑ 1.1 MB/s · 2 playing". */
   glance: Schema.optionalKey(Schema.String)
 }).annotate({ identifier: "ServicesOverview" })

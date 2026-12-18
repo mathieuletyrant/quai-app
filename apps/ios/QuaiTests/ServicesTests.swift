@@ -33,4 +33,32 @@ struct ServicesTests {
         // A service that says nothing of itself: whether it answers.
         #expect(services.items[3].lines == ["Answers · no site set"])
     }
+
+    @Test func theVpnTileSaysUpWhereItComesOutAndThePortForwarded() throws {
+        let vpn = try #require(overview(#"{"items":[],"vpn":{"status":"running","up":true,"place":"Amsterdam, Netherlands","address":"185.107.56.20","forwardedPort":51413}}"#).vpn)
+        #expect(vpn.word == "Up")
+        #expect(vpn.caption == "Amsterdam, Netherlands")
+        #expect(vpn.headline == "Up · Amsterdam, Netherlands")
+        #expect(vpn.smallFootnote == "port 51413 forwarded")
+        #expect(vpn.largeFootnote == "185.107.56.20 · port 51413 forwarded")
+    }
+
+    @Test func theVpnTileDownSaysItsStatusAndSinceWhen() throws {
+        let vpn = try #require(overview(#"{"items":[],"vpn":{"status":"stopped","up":false,"downSince":0}}"#).vpn)
+        #expect(vpn.headline == "Down · stopped")
+        #expect(vpn.smallFootnote?.hasPrefix("since ") == true)
+        #expect(vpn.largeFootnote == vpn.smallFootnote)
+    }
+
+    @Test func theVpnTileLeavesOutWhatGluetunDidntSay() throws {
+        let up = try #require(overview(#"{"items":[],"vpn":{"status":"running","up":true}}"#).vpn)
+        #expect(up.caption == "running")
+        #expect(up.smallFootnote == nil)
+        #expect(up.largeFootnote == nil)
+        // A home that doesn't watch VPN down: no "since".
+        let down = try #require(overview(#"{"items":[],"vpn":{"status":"crashed","up":false}}"#).vpn)
+        #expect(down.smallFootnote == nil)
+        // A home without Gluetun: no tile.
+        #expect(try overview(#"{"items":[]}"#).vpn == nil)
+    }
 }
