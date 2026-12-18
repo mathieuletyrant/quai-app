@@ -3,6 +3,7 @@ import {
   alertKinds,
   type AlertSettings,
   diskBackAbovePoints,
+  type HomeAlertSettings,
   type PerIphoneAlertSettings
 } from "@quai/api"
 import { Schema } from "effect"
@@ -10,14 +11,15 @@ import { Schema } from "effect"
 /**
  * What the home's threshold is compared with, as a reading found it: since when a service fails,
  * how much of a media disk is free, at which level an *arr reports a problem, since when the download client
- * isn't connectable. Absent: the condition
+ * isn't connectable, since when the VPN is down. Absent: the condition
  * is an alert as soon as it is raised.
  */
 export const Measure = Schema.Union([
   Schema.TaggedStruct("FailingSince", { since: Schema.Number }),
   Schema.TaggedStruct("FreePercent", { percent: Schema.Number }),
   Schema.TaggedStruct("Level", { level: Schema.Literals(["warning", "error"]) }),
-  Schema.TaggedStruct("NotConnectableSince", { since: Schema.Number })
+  Schema.TaggedStruct("NotConnectableSince", { since: Schema.Number }),
+  Schema.TaggedStruct("VpnDownSince", { since: Schema.Number })
 ])
 export type Measure = typeof Measure.Type
 
@@ -31,7 +33,7 @@ export interface Condition {
 const levelRank = { warning: 0, error: 1 } as const
 
 /** Whether a measured condition reaches the home's threshold; `wasOn`: it was already an alert. */
-const reaches = (measure: Measure, settings: AlertSettings, wasOn: boolean, now: number) => {
+const reaches = (measure: Measure, settings: HomeAlertSettings, wasOn: boolean, now: number) => {
   switch (measure._tag) {
     case "FailingSince":
       return now - measure.since >= settings.serviceDown.afterMinutes * 60_000
@@ -42,18 +44,20 @@ const reaches = (measure: Measure, settings: AlertSettings, wasOn: boolean, now:
       return levelRank[measure.level] >= levelRank[settings.arrHealth.level]
     case "NotConnectableSince":
       return now - measure.since >= settings.notConnectable.afterMinutes * 60_000
+    case "VpnDownSince":
+      return now - measure.since >= settings.vpnDown.afterMinutes * 60_000
   }
 }
 
 /** Whether a condition Quai Home watches is an alert: its kind watched, its threshold reached. */
-export const isAlert = (condition: Condition, settings: AlertSettings, wasOn: boolean, now: number): boolean =>
+export const isAlert = (condition: Condition, settings: HomeAlertSettings, wasOn: boolean, now: number): boolean =>
   settings[condition.kind].enabled &&
   (condition.measure === undefined || reaches(condition.measure, settings, wasOn, now))
 
 const minutes = (count: number) => count === 1 ? "1 minute" : `${count} minutes`
 
 /** An alert's text: a service down says the home's minutes. */
-export const detailFor = (condition: Condition, settings: AlertSettings): string | undefined =>
+export const detailFor = (condition: Condition, settings: HomeAlertSettings): string | undefined =>
   condition.measure?._tag === "FailingSince"
     ? `No answer for ${minutes(settings.serviceDown.afterMinutes)}`
     : condition.detail
@@ -65,7 +69,7 @@ export const detailFor = (condition: Condition, settings: AlertSettings): string
  */
 export const decideAlerts = (
   conditions: ReadonlyArray<Condition & { readonly id: string }>,
-  settings: AlertSettings,
+  settings: HomeAlertSettings,
   wasOn: ReadonlyArray<string> | undefined,
   context: { readonly going: ReadonlySet<string>; readonly now: number }
 ) => {

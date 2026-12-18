@@ -1,4 +1,4 @@
-import { AlertActionFailed, type HomeOffline, journalSourceNames } from "@quai/api"
+import { type AlertAction, AlertActionFailed, type HomeOffline, journalSourceNames } from "@quai/api"
 import { Context, Effect, Layer, Option } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { HomeReads } from "../home/HomeReads.ts"
@@ -12,6 +12,7 @@ import {
   isArr,
   testAgainCalls
 } from "../integrations/arrHealth.ts"
+import { vpnRestartTimeoutMs, vpnStatusCall } from "../integrations/gluetun.ts"
 import { Hub } from "../integrations/Hub.ts"
 import { Journal } from "../journal/Journal.ts"
 import { Alerts, whatOf } from "./Alerts.ts"
@@ -56,6 +57,12 @@ export class AlertActions extends Context.Service<AlertActions, {
    * only that clears the alert (Prowlarr's proxies); not found when it's over or doesn't offer it.
    */
   readonly testAgain: (id: string) => Effect.Effect<void, AlertActionError>
+  /**
+   * *Restart the VPN*: Gluetun stops its VPN, then starts it again, each once the one before is
+   * done; not found when the alert is over or doesn't offer it. Refused: Gluetun's reason (a role
+   * that doesn't allow the route answers 401).
+   */
+  readonly restartVpn: (id: string) => Effect.Effect<void, AlertActionError>
 }>()("quai/AlertActions") {
   static readonly layer = Layer.effect(
     AlertActions,
@@ -64,14 +71,32 @@ export class AlertActions extends Context.Service<AlertActions, {
       const reads = yield* HomeReads
       const journal = yield* Journal
       const hub = yield* Hub
+      /** The alert going on that offers this button; not found when it's over or doesn't. */
+      const offering = (id: string, action: AlertAction) =>
+        Effect.flatMap(
+          alerts.going(id),
+          (going) =>
+            Option.isSome(going) && going.value.actions?.includes(action) === true
+              ? Effect.succeed(going.value)
+              : Effect.fail(new HttpApiError.NotFound())
+        )
       return {
+        restartVpn: (id) =>
+          Effect.gen(function*() {
+            yield* offering(id, "restartVpn")
+            const refused = (message: string) => new AlertActionFailed({ message: `Gluetun: ${message}` })
+            const put = (status: "stopped" | "running") =>
+              reads.write(vpnStatusCall(status), refused, { timeoutMs: vpnRestartTimeoutMs })
+            yield* journal.outcome(
+              { level: "info", source: "gluetun", kind: "alert.restartVpn", text: "Restarted the VPN" },
+              Effect.andThen(put("stopped"), put("running"))
+            )
+            // Its status is read again now: running, the alert is over.
+            yield* hub.refresh("gluetun")
+          }),
         testAgain: (id) =>
           Effect.gen(function*() {
-            const going = yield* alerts.going(id)
-            if (Option.isNone(going) || going.value.actions?.includes("testAgain") !== true) {
-              return yield* Effect.fail(new HttpApiError.NotFound())
-            }
-            const alert = going.value
+            const alert = yield* offering(id, "testAgain")
             const calls = testAgainCalls(alert.scope, whatOf(alert), yield* reads.services)
             const service = calls[0]?.service
             if (service === undefined || !isArr(service)) return yield* Effect.fail(new HttpApiError.NotFound())

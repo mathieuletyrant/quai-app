@@ -25,9 +25,10 @@ export const AlertService = Service.annotate({ identifier: "Service" })
 /**
  * A button an alert offers on the app's Home. `testAgain`: the *arr tests its indexers (or proxies,
  * download clients) again. A test that passes clears an indexer's or a download client's failure;
- * Prowlarr's proxies are cleared by its health check, which it then runs.
+ * Prowlarr's proxies are cleared by its health check, which it then runs. `restartVpn`: Gluetun stops
+ * its VPN and starts it again (GLOSSARY: restart the VPN).
  */
-export const AlertAction = Schema.Literal("testAgain").annotate({ identifier: "AlertAction" })
+export const AlertAction = Schema.Literals(["testAgain", "restartVpn"]).annotate({ identifier: "AlertAction" })
 export type AlertAction = typeof AlertAction.Type
 
 /** The service refused or failed an alert's action: its answer, in its words. */
@@ -79,7 +80,12 @@ export class AlertsGroup extends HttpApiGroup.make("alerts")
     HttpApiEndpoint.post("testAgain", "/alerts/:id/test-again", {
       params: { id: Schema.String },
       error: [AlertActionFailed, HttpApiError.NotFound]
-    }).annotate(OpenApi.Identifier, "testAlertAgain")
+    }).annotate(OpenApi.Identifier, "testAlertAgain"),
+    // Not found: the alert is over, or doesn't offer it.
+    HttpApiEndpoint.post("restartVpn", "/alerts/:id/restart-vpn", {
+      params: { id: Schema.String },
+      error: [AlertActionFailed, HttpApiError.NotFound]
+    }).annotate(OpenApi.Identifier, "restartVpn")
   )
   .middleware(DeviceAuth)
   .middleware(HomeRequired)

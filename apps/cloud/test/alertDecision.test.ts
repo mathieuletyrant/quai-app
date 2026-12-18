@@ -1,10 +1,10 @@
 import { describe, expect, it } from "@effect/vitest"
-import { type AlertSettings, defaultAlertSettings } from "@quai/api"
+import { defaultAlertSettings, type HomeAlertSettings } from "@quai/api"
 import { decideAlerts, detailFor, isAlert, olderAppSettings } from "@quai/domain/alerts/Decision.ts"
 import { notifiedAlertKinds } from "@quai/domain/home/Devices.ts"
 
 const minute = 60_000
-const with_ = (changes: Partial<AlertSettings>): AlertSettings => ({ ...defaultAlertSettings, ...changes })
+const with_ = (changes: Partial<HomeAlertSettings>): HomeAlertSettings => ({ ...defaultAlertSettings, ...changes })
 
 describe("an alert, the home's thresholds deciding", () => {
   it("a service down: failing for the home's minutes or more", () => {
@@ -31,6 +31,19 @@ describe("an alert, the home's thresholds deciding", () => {
       false
     )
     expect(detailFor(firewalled, defaultAlertSettings)).toBe("Firewalled")
+  })
+
+  it("the VPN down: for the home's minutes or more, Gluetun's words kept", () => {
+    const stopped = {
+      kind: "vpnDown" as const,
+      measure: { _tag: "VpnDownSince" as const, since: 0 },
+      detail: "Gluetun says its VPN is stopped"
+    }
+    expect(isAlert(stopped, defaultAlertSettings, false, 5 * minute - 1)).toBe(false)
+    expect(isAlert(stopped, defaultAlertSettings, false, 5 * minute)).toBe(true)
+    expect(isAlert(stopped, with_({ vpnDown: { enabled: true, afterMinutes: 1 } }), false, minute)).toBe(true)
+    expect(isAlert(stopped, with_({ vpnDown: { enabled: false, afterMinutes: 1 } }), false, minute)).toBe(false)
+    expect(detailFor(stopped, defaultAlertSettings)).toBe("Gluetun says its VPN is stopped")
   })
 
   it("a disk: low under its percent, over only 2 points above it", () => {
@@ -125,19 +138,22 @@ describe("an iPhone's notifications", () => {
     expect(notifiedAlertKinds({ alerts: own, mutedAlerts: ["diskLow"] })).toEqual([
       "diskLow",
       "arrHealth",
-      "notConnectable"
+      "notConnectable",
+      "vpnDown"
     ])
     // Kept by the app of 3.8, before Not connectable: notified of it, which it had no switch for.
     const { notConnectable: _, ...before } = own
-    expect(notifiedAlertKinds({ alerts: before })).toEqual(["diskLow", "arrHealth", "notConnectable"])
+    // And of VPN down, which came later still.
+    expect(notifiedAlertKinds({ alerts: before })).toEqual(["diskLow", "arrHealth", "notConnectable", "vpnDown"])
   })
 
   it("before that: every kind but those it muted; a kind no longer an alert's is ignored", () => {
-    expect(notifiedAlertKinds({})).toEqual(["serviceDown", "diskLow", "arrHealth", "notConnectable"])
+    expect(notifiedAlertKinds({})).toEqual(["serviceDown", "diskLow", "arrHealth", "notConnectable", "vpnDown"])
     expect(notifiedAlertKinds({ mutedAlerts: ["diskLow", "plannedDeletion", "deletionPlanned"] })).toEqual([
       "serviceDown",
       "arrHealth",
-      "notConnectable"
+      "notConnectable",
+      "vpnDown"
     ])
   })
 

@@ -29,6 +29,7 @@ extension AlertKind: NotificationTopic {
         case .arrHealth: ["radarr", "sonarr", "prowlarr"]
         // The download clients that say whether peers reach them: rTorrent doesn't.
         case .notConnectable: ["qbittorrent", "transmission", "deluge"]
+        case .vpnDown: ["gluetun"]
         }
     }
 
@@ -38,6 +39,7 @@ extension AlertKind: NotificationTopic {
         case .diskLow: "Disk low"
         case .arrHealth: "*arr health"
         case .notConnectable: "Not connectable"
+        case .vpnDown: "VPN down"
         }
     }
 }

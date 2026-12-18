@@ -5533,6 +5533,91 @@
         }
       }
     },
+    "/api/alerts/{id}/restart-vpn": {
+      "post": {
+        "tags": [
+          "alerts"
+        ],
+        "operationId": "restartVpn",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "AlertActionFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertActionFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/services": {
       "get": {
         "tags": [
@@ -6004,12 +6089,43 @@
               "$ref": "#/components/schemas/ServiceState"
             }
           },
+          "vpn": {
+            "$ref": "#/components/schemas/VpnState"
+          },
           "glance": {
             "type": "string"
           }
         },
         "required": [
           "items"
+        ],
+        "additionalProperties": false
+      },
+      "VpnState": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "up": {
+            "type": "boolean"
+          },
+          "place": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "forwardedPort": {
+            "type": "number"
+          },
+          "downSince": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "status",
+          "up"
         ],
         "additionalProperties": false
       },
@@ -6026,6 +6142,12 @@
             "type": "number"
           },
           "webUrls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "details": {
             "type": "array",
             "items": {
               "type": "string"
@@ -6052,7 +6174,8 @@
           "reclaimerr",
           "seerr",
           "cleanuparr",
-          "prowlarr"
+          "prowlarr",
+          "gluetun"
         ]
       },
       "AlertActionFailedEncoded": {
@@ -6150,6 +6273,24 @@
               "afterMinutes"
             ],
             "additionalProperties": false
+          },
+          "vpnDown": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "afterMinutes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 240
+              }
+            },
+            "required": [
+              "enabled",
+              "afterMinutes"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -6194,7 +6335,8 @@
           "serviceDown",
           "diskLow",
           "arrHealth",
-          "notConnectable"
+          "notConnectable",
+          "vpnDown"
         ]
       },
       "ActiveAlert": {
@@ -6236,7 +6378,8 @@
       "AlertAction": {
         "type": "string",
         "enum": [
-          "testAgain"
+          "testAgain",
+          "restartVpn"
         ]
       },
       "JournalPage": {
@@ -6341,6 +6484,7 @@
           "radarr",
           "sonarr",
           "prowlarr",
+          "gluetun",
           "qbittorrent",
           "transmission",
           "deluge",
@@ -9480,6 +9624,24 @@
             "additionalProperties": false
           },
           "notConnectable": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "afterMinutes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 240
+              }
+            },
+            "required": [
+              "enabled",
+              "afterMinutes"
+            ],
+            "additionalProperties": false
+          },
+          "vpnDown": {
             "type": "object",
             "properties": {
               "enabled": {

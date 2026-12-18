@@ -94,6 +94,7 @@ export const sourceIcon: Record<JournalSource, IconName> = {
   radarr: "film",
   sonarr: "tv",
   prowlarr: "search",
+  gluetun: "shield",
   qbittorrent: "download",
   transmission: "download",
   deluge: "download",

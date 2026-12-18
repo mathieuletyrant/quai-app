@@ -74,6 +74,38 @@ describe("calls", () => {
     )
   })
 
+  it.effect("Gluetun is called with its role's key, and told to restart its VPN by PUT, as JSON", () => {
+    const seen: Array<Seen> = []
+    return Effect.gen(function*() {
+      const calls = yield* Calls
+      yield* calls.run(request({ service: "gluetun", method: "GET", path: "/v1/vpn/status" }))
+      expect(seen[0]!.url.href).toBe("http://gluetun:8000/v1/vpn/status")
+      expect(seen[0]!.headers["x-api-key"]).toBe("masked")
+      yield* calls.run(
+        request({ service: "gluetun", method: "PUT", path: "/v1/vpn/status", body: { status: "stopped" } })
+      )
+      expect([seen[1]!.method, seen[1]!.body]).toEqual(["PUT", JSON.stringify({ status: "stopped" })])
+    }).pipe(
+      Effect.provide(
+        callsWith(
+          () => ({ json: { status: "running" } }),
+          seen,
+          configLayer({ gluetun: { url: "http://gluetun:8000", apiKey: Redacted.make("masked") } })
+        )
+      )
+    )
+  })
+
+  it.effect("Gluetun not set: the call is refused, nothing leaves Quai Home", () => {
+    const seen: Array<Seen> = []
+    return Effect.gen(function*() {
+      const calls = yield* Calls
+      const answer = yield* calls.run(request({ service: "gluetun", method: "GET", path: "/v1/vpn/status" }))
+      expect(answer._tag).not.toBe("Answered")
+      expect(seen).toEqual([])
+    }).pipe(Effect.provide(callsWith(() => ({ json: {} }), seen)))
+  })
+
   it.effect("runs the library reads with the service's key", () => {
     const seen: Array<Seen> = []
     return Effect.gen(function*() {

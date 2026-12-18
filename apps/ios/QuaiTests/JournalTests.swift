@@ -81,7 +81,7 @@ struct AlertTests {
         let alerts = try JSONDecoder().decode(Components.Schemas.ActiveAlerts.self, from: Data(json.utf8))
         #expect(alerts.items.map(\.kind) == [.diskLow])
         #expect(alerts.enabled == [.serviceDown, .diskLow])
-        #expect(AlertKind.allCases.count == 4)
+        #expect(AlertKind.allCases.count == 5)
     }
 
     @Test func namesWhatEachNotificationIsAbout() {
@@ -110,6 +110,9 @@ struct NotificationRowsTests {
         // Transmission is a download client too.
         #expect(NotificationRows.alerts(home: ["transmission"]).map(\.services) == [[], ["transmission"]])
         #expect(NotificationRows.alerts(home: ["deluge"]).map(\.kind) == [.serviceDown, .notConnectable])
+        // Gluetun reached: VPN down is on offer; without it, it can't happen.
+        #expect(NotificationRows.alerts(home: ["qbittorrent", "gluetun"]).map(\.kind) == [.serviceDown, .notConnectable, .vpnDown])
+        #expect(NotificationRows.alerts(home: ["gluetun"]).map(\.services) == [[], ["gluetun"]])
         // rTorrent doesn't say whether peers reach it: Not connectable isn't on offer.
         #expect(NotificationRows.alerts(home: ["rtorrent"]).map(\.kind) == [.serviceDown])
         #expect(NotificationRows.gone(home: home).map(\.kind) == [.stuckRemoval, .seedCleanup])
@@ -179,7 +182,7 @@ struct NotificationRowsTests {
     }
 
     @Test func eachKindHasOneName() {
-        #expect(AlertKind.allCases.map(\.label) == ["Service down", "Disk low", "*arr health", "Not connectable"])
+        #expect(AlertKind.allCases.map(\.label) == ["Service down", "Disk low", "*arr health", "Not connectable", "VPN down"])
         #expect(FixKind.plannedDeletion.label == GoneKind.plannedDeletion.label)
         #expect(GoneKind.seedCleanup.label == "Seed cleanup")
     }

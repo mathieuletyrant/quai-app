@@ -20,6 +20,7 @@ import { Journal } from "../journal/Journal.ts"
 import { Apns } from "../push/Apns.ts"
 import { Notifier } from "../push/Notifier.ts"
 import { refusalText, sendTest } from "../push/PlainNotification.ts"
+import { AppReads, notifiedWithUnread, readableKind } from "./AppReads.ts"
 import { makeForgetIphone } from "./forgetIphone.ts"
 
 /**
@@ -101,7 +102,7 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
           // Its notifications as they stand, even before it chose; and for the app of when alerts were
           // per iPhone (3.8), its settings as that app reads them.
           const preferences = yield* devices.preferences(device.id)
-          const notifiedAlerts = notifiedAlertKinds(preferences)
+          const notifiedAlerts = notifiedAlertKinds(preferences).filter(readableKind(yield* AppReads))
           return { ...preferences, notifiedAlerts, alerts: olderAppSettings(yield* alerts.settings, notifiedAlerts) }
         }))
       .handle("savePreferences", ({ payload }) =>
@@ -110,11 +111,14 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
           // An older app sends its alert settings (3.8: each kind's switch) or nothing: what this
           // iPhone chose stays, else that app's switches become its notifications.
           const { alerts: older, mutedAlerts: _, ...chosen } = payload
-          const notifiedAlerts = chosen.notifiedAlerts ??
-            (older === undefined
-              ? notifiedAlertKinds(yield* devices.preferences(device.id))
-              : notifiedByPerIphoneSettings(older))
-          return yield* devices.setPreferences(device.id, { ...chosen, notifiedAlerts })
+          const reads = yield* AppReads
+          const were = notifiedAlertKinds(yield* devices.preferences(device.id))
+          const notifiedAlerts = chosen.notifiedAlerts === undefined
+            ? (older === undefined ? were : notifiedByPerIphoneSettings(older))
+            // A kind its app doesn't read (VPN down) stays as it was.
+            : notifiedWithUnread(reads, chosen.notifiedAlerts, were)
+          const saved = yield* devices.setPreferences(device.id, { ...chosen, notifiedAlerts })
+          return { ...saved, notifiedAlerts: notifiedAlerts.filter(readableKind(reads)) }
         }))
       .handle("action", ({ payload }) =>
         Effect.flatMap(CurrentDevice, (device) => actions.run(device.id, payload.key, payload.action)))

@@ -37,7 +37,7 @@ Each iPhone has its own flows: it chooses which ones run, and what each step sho
 You choose which ones run, and what each step shows, in a small flow editor in the app.
 
 **Alerts**
-- 🚨 **Notifications** for what may last: a service that stops answering, the media disk running low, a problem Radarr, Sonarr or Prowlarr report. One when it starts, one when it's over; what counts is set once for the home in the app (which kinds, after how long, under how much space), and each iPhone chooses which notify it.
+- 🚨 **Notifications** for what may last: a service that stops answering, the media disk running low, a problem Radarr, Sonarr or Prowlarr report, the VPN down (Gluetun, restarted from the alert). One when it starts, one when it's over; what counts is set once for the home in the app (which kinds, after how long, under how much space), and each iPhone chooses which notify it.
 - 🧹 **Gone**: a notification once Reclaimerr deleted a title (with the space that came back, when it surely did), or Cleanuparr removed a stuck download or cleaned a torrent after seeding. Off until turned on, per iPhone.
 
 The app is for living with Quai and shaping it (the home's alerts, each iPhone's own flows and notifications), the console for setting it up: services and iPhones, plus the journal of what Quai did.
@@ -172,6 +172,7 @@ app's own developer account: a Cloud of your own means building the app with you
 | `QUAI_RTORRENT_URL`, `QUAI_RTORRENT_USERNAME`, `QUAI_RTORRENT_PASSWORD` | rTorrent, for a home that downloads with it: the address of the web server in front of its XML-RPC (`http://rtorrent:8080`; Quai Home calls its `/RPC2`, as ruTorrent and Flood setups serve it), and that server's login when it asks for one. No Free up space nor Not connectable alert with it |
 | `QUAI_SEERR_URL`, `QUAI_SEERR_API_KEY` | Seerr, Jellyseerr or Overseerr (Settings → General) |
 | `QUAI_PROWLARR_URL`, `QUAI_PROWLARR_API_KEY` | Prowlarr (Settings → General), for the alerts only |
+| `QUAI_GLUETUN_URL`, `QUAI_GLUETUN_API_KEY` | Gluetun's control server (`http://gluetun:8000`) and the `apikey` of a role of its `config.toml` allowing `GET /v1/vpn/status`, `GET /v1/publicip/ip`, `GET /v1/portforward` (`GET /v1/openvpn/portforwarded` on Gluetun 3.40 and before, which refuse to start with a route they don't know) and `PUT /v1/vpn/status`: the Home's VPN tile, the VPN on the Services screen, the VPN down alert and Restart the VPN |
 | `QUAI_RECLAIMERR_URL`, `QUAI_RECLAIMERR_API_KEY` | Reclaimerr (Settings → Integrations; scopes `candidates:manage`, `system:read`, `events:read` for Gone, and `tasks:read` for when it deletes) |
 | `QUAI_CLEANUPARR_URL`, `QUAI_CLEANUPARR_API_KEY` | Cleanuparr (Settings → Account); on Umbrel `http://mathieu-cleanuparr_server_1:11011` |
 

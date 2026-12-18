@@ -37,12 +37,16 @@ struct AlertsView: View {
     }
 }
 
-/// One alert: what, since when, its detail and service, and Test again when it has it.
+/// One alert: what, since when, its detail and service, and its button when it has one (Test again,
+/// Restart the VPN).
 struct AlertRow: View {
     let alert: Components.Schemas.ActiveAlert
     @Environment(Connection.self) private var connection
     @State private var testing = false
+    @State private var restarting = false
     @State private var failure: String?
+    /// What the failure is of: a test that still fails, or a VPN that wasn't restarted.
+    @State private var failureTitle = "Still failing"
     @State private var freesUpSpace = false
 
     private var since: Text {
@@ -67,11 +71,12 @@ struct AlertRow: View {
                     .foregroundStyle(Palette.secondaryText)
             }
             if alert.actions?.contains(.testAgain) == true { testAgainButton }
+            if alert.actions?.contains(.restartVpn) == true { restartVpnButton }
             // The app's own button, not the alert's: an older app wouldn't read a new action.
             if alert.kind == .diskLow { freeUpSpaceButton }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .alert("Still failing", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+        .alert(failureTitle, isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(failure ?? "")
@@ -94,7 +99,10 @@ struct AlertRow: View {
         Button {
             testing = true
             Task {
-                do { try await Felt.result(await connection.testAgain(alert)) } catch { failure = error.message(replacing: failure) }
+                do { try await Felt.result(await connection.testAgain(alert)) } catch {
+                    failureTitle = "Still failing"
+                    failure = error.message(replacing: failure)
+                }
                 testing = false
             }
         } label: {
@@ -106,5 +114,28 @@ struct AlertRow: View {
         .buttonStyle(FixButtonStyle(prominent: false))
         .disabled(testing)
         .padding(.top, 6)
+    }
+
+    /// Gluetun stops its VPN and starts it again: it takes a few seconds, the button waits.
+    private var restartVpnButton: some View {
+        Button {
+            restarting = true
+            Task {
+                do { try await Felt.result(await connection.restartVpn(alert)) } catch {
+                    failureTitle = "The VPN wasn't restarted"
+                    failure = error.message(replacing: failure)
+                }
+                restarting = false
+            }
+        } label: {
+            HStack(spacing: 6) {
+                if restarting { ProgressView().controlSize(.small) }
+                Text("Restart the VPN")
+            }
+        }
+        .buttonStyle(FixButtonStyle(prominent: false))
+        .disabled(restarting)
+        .padding(.top, 6)
+        .accessibilityIdentifier("restart-vpn")
     }
 }

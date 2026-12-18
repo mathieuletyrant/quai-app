@@ -7,6 +7,7 @@ import { healthReads } from "../integrations/arrHealth.ts"
 import { strikesRead } from "../integrations/cleanuparr.ts"
 import { type DownloadClient, speeds, type Transfer } from "../integrations/downloadClient.ts"
 import { downloadClients, downloadClientsOf } from "../integrations/downloadClients.ts"
+import { publicIpRead, readForwardedPort, vpnDetails, vpnStateOf, vpnStatusRead } from "../integrations/gluetun.ts"
 import type { Playing } from "../integrations/mediaServer.ts"
 import { mediaServers, mediaServersOf } from "../integrations/mediaServers.ts"
 import { radarrMoviesRead } from "../integrations/radarr.ts"
@@ -27,7 +28,8 @@ export const answerReads: ReadonlyArray<Read<unknown>> = [
   ...Object.values(mediaServers).map((server) => server.playingRead),
   pendingRead,
   candidatesRead,
-  strikesRead
+  strikesRead,
+  vpnStatusRead
 ]
 
 /** One service: whether it answered, and since when it doesn't while its service down alert is on. */
@@ -95,7 +97,7 @@ export class Services extends Context.Service<Services, {
         const home = yield* link.home
         if (Option.isNone(home)) return yield* Effect.fail(new HomeOffline({ message: offlineMessage }))
         const reached = home.value.services
-        const [answered, transfer, playingNow] = yield* Effect.all([
+        const [answered, transfer, playingNow, vpn] = yield* Effect.all([
           Effect.forEach(
             answerReads.filter((read) => reached.includes(read.service)),
             (read) => Effect.map(reads.read(read), (value) => [read.service, Option.isSome(value)] as const),
@@ -118,15 +120,31 @@ export class Services extends Context.Service<Services, {
               const said = answers.flatMap((answer) => Option.toArray(answer))
               return said.length === 0 ? Option.none<ReadonlyArray<Playing>>() : Option.some(said.flat())
             }
-          )
+          ),
+          // What Gluetun says of its VPN, when the home has it.
+          reached.includes("gluetun")
+            ? Effect.map(
+              Effect.all([reads.read(vpnStatusRead), reads.read(publicIpRead), readForwardedPort(reads)], {
+                concurrency: "unbounded"
+              }),
+              Option.some
+            )
+            : Effect.succeed(Option.none())
         ], { concurrency: "unbounded" })
         const going = yield* alerts.conditions
+        const vpnState = Option.flatMap(
+          vpn,
+          ([status, ip, port]) => vpnStateOf(status, ip, port, going.find((alert) => alert.kind === "vpnDown")?.since)
+        )
+        const details = vpnDetails(vpnState)
         const webUrls = home.value.webUrls ?? {}
         return {
           items: answered.map(([service, answers]) => ({
             ...serviceState(service, answers, going),
-            ...siteOf(service, webUrls)
+            ...siteOf(service, webUrls),
+            ...(service === "gluetun" && details.length > 0 ? { details } : {})
           })),
+          ...(Option.isSome(vpnState) ? { vpn: vpnState.value } : {}),
           ...glanceOf(transfer, playingNow)
         }
       })

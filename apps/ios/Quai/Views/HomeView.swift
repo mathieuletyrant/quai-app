@@ -170,6 +170,8 @@ struct HomeView: View {
         case .storage: connection.library?.disk != nil
         // Always there once read: the one tile that says all is well.
         case .services: !(connection.services?.items.isEmpty ?? true)
+        // Only a home with Gluetun.
+        case .vpn: connection.services?.vpn != nil
         case .trackers: !(connection.trackersTile?.isEmpty ?? true)
         case .forYou: !(connection.suggestions?.items.isEmpty ?? true)
         }
@@ -194,6 +196,7 @@ struct HomeView: View {
         case .wanted: libraryTile(.wanted, small: small)
         case .storage: storageTile(small: small)
         case .services: servicesTile(small: small)
+        case .vpn: vpnTile(small: small)
         case .trackers: trackersTile(small: small)
         case .forYou: forYouTile(small: small)
         }
@@ -255,6 +258,18 @@ struct HomeView: View {
         if let services = connection.services {
             opening(.services) { ServicesView() } label: { ServicesTile(overview: services, small: small) }
                 .accessibilityIdentifier("services-tile")
+        }
+    }
+
+    /// Up, it opens the Services screen; down, the Alerts, where Restart the VPN is.
+    @ViewBuilder private func vpnTile(small: Bool) -> some View {
+        if let vpn = connection.services?.vpn {
+            opening(.vpn) {
+                if vpn.up { ServicesView() } else { AlertsView() }
+            } label: {
+                VpnTile(vpn: vpn, small: small)
+            }
+            .accessibilityIdentifier("vpn-tile")
         }
     }
 

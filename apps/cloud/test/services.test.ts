@@ -96,7 +96,10 @@ const routes: Readonly<Record<string, Recording>> = {
 }
 
 /** Connects a fake home with every service, pairs an iPhone, and returns its signed-in client. */
-const phoneOn = (options: FakeHomeOptions, app: "current" | "before" | "beforePlex" = "current") =>
+const phoneOn = (
+  options: FakeHomeOptions,
+  app: "current" | "before" | "beforePlex" | "beforeVpn" = "current"
+) =>
   Effect.gen(function*() {
     const home = yield* makeFakeHome({ services: allServices, ...options })
     yield* home.connect
@@ -117,7 +120,9 @@ const phoneOn = (options: FakeHomeOptions, app: "current" | "before" | "beforePl
               appReadsHeader,
               app === "beforePlex"
                 ? appReads.downloadClients
-                : `${appReads.downloadClients},${appReads.mediaServers}`
+                : app === "beforeVpn"
+                ? `${appReads.downloadClients},${appReads.mediaServers}`
+                : `${appReads.downloadClients},${appReads.mediaServers},${appReads.vpn}`
             )
         )))
     )
@@ -177,6 +182,70 @@ describe("GET /api/services", () => {
       const overview = yield* api.overview()
       expect(overview.items.map((item) => item.service)).toEqual(["radarr"])
       expect(overview.glance).toBe("2 playing")
+    }).pipe(Effect.provide(TestApp)))
+
+  const gluetunRoutes: Readonly<Record<string, Recording>> = {
+    "gluetun GET /v1/vpn/status": "gluetun/vpn-status-running.json",
+    "gluetun GET /v1/publicip/ip": "gluetun/publicip.json",
+    "gluetun GET /v1/portforward": "gluetun/portforward.json"
+  }
+
+  it.effect("a home with Gluetun: its row last, with what it says of its VPN", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({
+        services: ["radarr", "gluetun"],
+        answer: recordedHome(routes, gluetunRoutes)
+      })
+      const overview = yield* api.overview()
+      expect(overview.items).toEqual([
+        { service: "radarr", answers: true },
+        {
+          service: "gluetun",
+          answers: true,
+          details: ["VPN up · Amsterdam, Netherlands", "185.107.56.20 · port 51413 forwarded"]
+        }
+      ])
+      expect(overview.vpn).toEqual({
+        status: "running",
+        up: true,
+        place: "Amsterdam, Netherlands",
+        address: "185.107.56.20",
+        forwardedPort: 51413
+      })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Gluetun answering its VPN's status alone (a role that allows nothing else), or not at all", () =>
+    Effect.gen(function*() {
+      const only = yield* phoneOn({
+        services: ["gluetun"],
+        answer: recordedHome({ "gluetun GET /v1/vpn/status": "gluetun/vpn-status-stopped.json" })
+      })
+      const overview = yield* only.api.overview()
+      expect(overview.items).toEqual([{
+        service: "gluetun",
+        answers: true,
+        details: ["VPN stopped"]
+      }])
+      expect(overview.vpn).toEqual({ status: "stopped", up: false })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Gluetun not answering: its row says so, with nothing under it", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ services: ["gluetun"], answer: recordedHome({}) })
+      const overview = yield* api.overview()
+      expect(overview.items).toEqual([{ service: "gluetun", answers: false }])
+      expect(overview.vpn).toBeUndefined()
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an app from before the VPN can't read Gluetun: its row is left out", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn(
+        { services: ["radarr", "gluetun"], answer: recordedHome(routes, gluetunRoutes) },
+        "beforeVpn"
+      )
+      const overview = yield* api.overview()
+      expect(overview.items).toEqual([{ service: "radarr", answers: true }])
+      expect(overview.vpn).toBeUndefined()
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a home on Transmission: its speeds on the line, and whether it answers", () =>

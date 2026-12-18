@@ -60,8 +60,12 @@ extension Components.Schemas.AlertSettings: HomeWatching {
         serviceDown: .init(enabled: true, afterMinutes: 5),
         diskLow: .init(enabled: true, belowPercent: 10),
         arrHealth: .init(enabled: true, level: .error),
-        notConnectable: .init(enabled: true, afterMinutes: 15)
+        notConnectable: .init(enabled: true, afterMinutes: 15),
+        vpnDown: .init(enabled: true, afterMinutes: vpnDownStandardMinutes)
     )
+
+    /// The minutes a VPN stays down before it is an alert, for a home that saved none.
+    static let vpnDownStandardMinutes = 5
 
     /// Whether the home watches this kind: off, it is no alert anywhere.
     func isWatched(_ kind: AlertKind) -> Bool {
@@ -70,6 +74,8 @@ extension Components.Schemas.AlertSettings: HomeWatching {
         case .diskLow: diskLow.enabled
         case .arrHealth: arrHealth.enabled
         case .notConnectable: notConnectable.enabled
+        // Absent from a Cloud from before the VPN, where it can't happen: as the defaults have it.
+        case .vpnDown: vpnDown?.enabled ?? true
         }
     }
 
@@ -81,8 +87,15 @@ extension Components.Schemas.AlertSettings: HomeWatching {
         case .diskLow: next.diskLow.enabled = watched
         case .arrHealth: next.arrHealth.enabled = watched
         case .notConnectable: next.notConnectable.enabled = watched
+        case .vpnDown: next.vpnDown = .init(enabled: watched, afterMinutes: vpnDownAfterMinutes)
         }
         return next
+    }
+
+    /// The minutes the VPN stays down before it is an alert; set, the kind stays watched or not as it was.
+    var vpnDownAfterMinutes: Int {
+        get { vpnDown?.afterMinutes ?? Self.vpnDownStandardMinutes }
+        set { vpnDown = .init(enabled: isWatched(.vpnDown), afterMinutes: newValue) }
     }
 
     /// The *arr problems that are alerts: warnings too, or errors only.
@@ -192,6 +205,10 @@ struct HomeAlertRows: View {
         case .notConnectable:
             Stepper(value: $settings.notConnectable.afterMinutes, in: 1...240) {
                 thresholdText("After \(settings.notConnectable.afterMinutes) min not connectable")
+            }
+        case .vpnDown:
+            Stepper(value: $settings.vpnDownAfterMinutes, in: 1...240) {
+                thresholdText("After \(settings.vpnDownAfterMinutes) min down")
             }
         }
     }

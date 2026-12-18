@@ -63,6 +63,8 @@ export class HomeConfig extends Context.Service<HomeConfig, {
   readonly cleanuparr: ServiceEndpoint | null
   /** Prowlarr: read for the alerts only (is it up, what its System > Status reports). */
   readonly prowlarr: ServiceEndpoint | null
+  /** Gluetun's control server: the key of the role its `config.toml` gives Quai (`X-API-Key`). */
+  readonly gluetun: ServiceEndpoint | null
   /**
    * The web addresses the environment gives (`QUAI_RADARR_WEB_URL`, `QUAI_RADARR_PUBLIC_URL`…):
    * where an iPhone opens each service's site. Each one set here wins over the Services page, which
@@ -88,7 +90,17 @@ export class HomeConfig extends Context.Service<HomeConfig, {
             ? { url: trimSlash(url.value), apiKey: apiKey.value }
             : null
         })
-      const keyed = ["radarr", "sonarr", "jellyfin", "plex", "reclaimerr", "seerr", "cleanuparr", "prowlarr"] as const
+      const keyed = [
+        "radarr",
+        "sonarr",
+        "jellyfin",
+        "plex",
+        "reclaimerr",
+        "seerr",
+        "cleanuparr",
+        "prowlarr",
+        "gluetun"
+      ] as const
       const suggestedUrls: Partial<Record<HomeProtocol.HomeService, string>> = {}
       for (const service of keyed) {
         const prefix = service.toUpperCase()
@@ -147,6 +159,7 @@ export class HomeConfig extends Context.Service<HomeConfig, {
         seerr: yield* endpoint("SEERR"),
         cleanuparr: yield* endpoint("CLEANUPARR"),
         prowlarr: yield* endpoint("PROWLARR"),
+        gluetun: yield* endpoint("GLUETUN"),
         qbittorrent: yield* login("QBITTORRENT"),
         transmission: yield* login("TRANSMISSION"),
         deluge: yield* login("DELUGE"),

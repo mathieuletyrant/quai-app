@@ -4,6 +4,7 @@ import {
   Connection,
   type DownloadClient,
   FinishedTorrent,
+  ListenPort,
   TorrentFile,
   TorrentProgress,
   Transfer
@@ -40,6 +41,20 @@ const ConnectionOfTransfer = Schema.Struct({ connection_status: Schema.optional(
   })
 )
 
+/** Its preferences, read for the port it listens on alone. */
+const ListenPortOfPreferences = Schema.Struct({ listen_port: Schema.Number }).pipe(
+  Schema.decodeTo(ListenPort, {
+    decode: SchemaGetter.transform((preferences) => ({ port: preferences.listen_port })),
+    encode: SchemaGetter.transform((listens) => ({ listen_port: listens.port }))
+  })
+)
+
+export const listenPortRead: Read<ListenPort> = {
+  service,
+  path: "/api/v2/app/preferences",
+  schema: ListenPortOfPreferences
+}
+
 /**
  * qBittorrent, through its Web API (v2). It doesn't push: Quai Home reads it, and logs in to it
  * itself. A POST's parameters go as a form, which Quai Home makes of the body.
@@ -55,6 +70,7 @@ export const qbittorrentClient = {
   seeding: { finishedRead: finishedTorrentsRead, filesRead: torrentFilesRead },
   // Its transfer info says it, from what it sees itself: every minute costs nothing.
   connection: { read: { service, path: transferRead.path, schema: ConnectionOfTransfer }, everySeconds: 60 },
+  listenPortRead,
   notConnectable: {
     firewalled: {
       word: "Firewalled",

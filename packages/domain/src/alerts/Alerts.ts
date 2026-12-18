@@ -9,6 +9,7 @@ import {
   type AlertSettings,
   AlertSettings as AlertSettingsSchema,
   defaultAlertSettings,
+  type HomeAlertSettings,
   type HomeOffline,
   isAlertKind,
   type JournalSource,
@@ -87,8 +88,11 @@ const ofAlertKind = (alert: unknown) =>
 
 const decodeAlertSettings = Schema.decodeUnknownOption(AlertSettingsSchema)
 /** Saved before a kind existed, the settings get its defaults; the others are kept. */
-const decodeSettings = (doc: unknown) =>
-  decodeAlertSettings(typeof doc === "object" && doc !== null ? { ...defaultAlertSettings, ...doc } : doc)
+const decodeSettings = (doc: unknown): Option.Option<HomeAlertSettings> =>
+  Option.map(
+    decodeAlertSettings(typeof doc === "object" && doc !== null ? { ...defaultAlertSettings, ...doc } : doc),
+    (saved) => ({ ...defaultAlertSettings, ...saved })
+  )
 const decodeStoredAlerts = Schema.decodeUnknownOption(Schema.Array(StoredAlert))
 const decodeActive = (doc: unknown) => decodeStoredAlerts(Array.isArray(doc) ? doc.filter(ofAlertKind) : doc)
 
@@ -175,9 +179,12 @@ const decodeIphones = Schema.decodeUnknownOption(Schema.Record(Schema.String, Sc
  */
 export class Alerts extends Context.Service<Alerts, {
   /** The home's settings: the kinds watched and their thresholds. */
-  readonly settings: Effect.Effect<AlertSettings, HomeOffline>
-  /** Saves the home's settings: a kind turned off ends its alerts without a notification, a threshold moved decides again. */
-  readonly saveSettings: (settings: AlertSettings) => Effect.Effect<AlertSettings, HomeOffline>
+  readonly settings: Effect.Effect<HomeAlertSettings, HomeOffline>
+  /**
+   * Saves the home's settings: a kind turned off ends its alerts without a notification, a threshold
+   * moved decides again. A kind the app left out (one it doesn't read) stays as the home has it.
+   */
+  readonly saveSettings: (settings: AlertSettings) => Effect.Effect<HomeAlertSettings, HomeOffline>
   /** The alerts going on, the same for every iPhone, whether it is notified of them or not. */
   readonly active: Effect.Effect<ActiveAlerts, HomeOffline>
   /** One condition going on now, an alert or not yet. */
@@ -285,8 +292,9 @@ export class Alerts extends Context.Service<Alerts, {
           Effect.catchTag("HomeOffline", (error) => Effect.logWarning(`alert not applied: ${error.message}`))
         )
 
-      const saveSettings = (next: AlertSettings) =>
+      const saveSettings = (sent: AlertSettings) =>
         Semaphore.withPermits(lock, 1)(Effect.gen(function*() {
+          const next: HomeAlertSettings = { ...(yield* settings), ...sent }
           yield* Effect.mapError(store.put(settingsKey, next), toOffline)
           const before = yield* stored
           // A kind turned off: its conditions go, read again from scratch once it's back on.

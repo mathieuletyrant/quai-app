@@ -23,6 +23,30 @@ struct AlertSettingsTests {
         #expect(off.isWatched(.serviceDown))
     }
 
+    @Test func vpnDownAfterItsMinutes() {
+        var settings = Components.Schemas.AlertSettings.standard
+        #expect(settings.isWatched(.vpnDown) && settings.vpnDownAfterMinutes == 5)
+        settings.vpnDownAfterMinutes = 10
+        let off = settings.watching(.vpnDown, false)
+        #expect(!off.isWatched(.vpnDown))
+        #expect(off.vpnDownAfterMinutes == 10)
+        #expect(off.isWatched(.serviceDown) && off.isWatched(.notConnectable))
+        // Its minutes moved while off: still off.
+        var moved = off
+        moved.vpnDownAfterMinutes = 20
+        #expect(!moved.isWatched(.vpnDown) && moved.vpnDown?.afterMinutes == 20)
+    }
+
+    @Test func aCloudFromBeforeTheVpnSaysNothingOfIt() throws {
+        let json = #"{"serviceDown":{"enabled":true,"afterMinutes":5},"diskLow":{"enabled":true,"belowPercent":10},"arrHealth":{"enabled":true,"level":"error"},"notConnectable":{"enabled":true,"afterMinutes":15}}"#
+        var settings = try JSONDecoder().decode(Components.Schemas.AlertSettings.self, from: Data(json.utf8))
+        #expect(settings.vpnDown == nil)
+        // As the defaults have it, and nothing is made up until it is set.
+        #expect(settings.isWatched(.vpnDown) && settings.vpnDownAfterMinutes == 5)
+        settings = settings.watching(.diskLow, false)
+        #expect(settings.vpnDown == nil)
+    }
+
     @Test func warningsTooOrErrorsOnly() {
         var settings = Components.Schemas.AlertSettings.standard
         #expect(!settings.countsWarnings)

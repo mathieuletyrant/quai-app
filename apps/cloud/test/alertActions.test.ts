@@ -5,13 +5,15 @@ import {
   prowlarrIndexerStatusWatchId,
   prowlarrIndexersWatchId
 } from "@quai/domain/integrations/arrHealth.ts"
+import { vpnWatchId } from "@quai/domain/integrations/gluetun.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Effect, Fiber } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
-import { type FakeHome, makeFakeHome, recordedHome, type Recording } from "./fakeHome.ts"
+import { type FakeHome, makeFakeHome, recordedHome, type Recording, routeOf } from "./fakeHome.ts"
+import { fixture } from "./fixtures.ts"
 import { TestApp } from "./testApp.ts"
 
 const iphone = { name: "iPhone", apnsEnvironment: "development" as const }
@@ -271,5 +273,76 @@ describe("alert actions", () => {
       const over = yield* Effect.flip(api.testAgain({ params: { id: "arrHealth:prowlarr:IndexerProxyStatusCheck" } }))
       expect(over._tag).toBe("NotFound")
       expect(writes(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("Restart the VPN", () => {
+  const vpnDown = "vpnDown:gluetun:vpnDown"
+  const done = (outcome: string) => ({ json: { outcome } })
+
+  /** A home with Gluetun, its VPN stopped, and an iPhone signed in to the alerts. */
+  const setUpVpn = (overrides: Readonly<Record<string, Recording>> = {}) =>
+    Effect.gen(function*() {
+      const home = yield* makeFakeHome({
+        services: ["gluetun", "radarr"],
+        answer: recordedHome({
+          "gluetun PUT /v1/vpn/status": (call) => done((call.body as { readonly status: string }).status)
+        }, overrides)
+      })
+      yield* home.connect
+      const console = yield* HttpApiTest.groups(QuaiApi, ["console"])
+      const qr = yield* console.console.createPairingCode({ payload: { serverUrls: [] } })
+      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { ...iphone, code: qr.code }
+      })
+      yield* (yield* Hub).sync
+      yield* home.snapshot(vpnWatchId, fixture("gluetun/vpn-status-stopped.json"))
+      yield* home.snapshot(arrHealthWatchId("radarr"), radarrHealth)
+      const api = yield* HttpApiTest.groups(QuaiApi, ["alerts"]).pipe(
+        Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
+          next(HttpClientRequest.bearerToken(request, token))))
+      )
+      return { home, api: api.alerts }
+    })
+
+  const vpnCalls = (home: FakeHome) =>
+    home.calls.filter((call) => call.method === "PUT").map((call) => [routeOf(call), call.body])
+
+  it.effect("Gluetun stops its VPN, then starts it, and its status is read again", () =>
+    Effect.gen(function*() {
+      const { home, api } = yield* setUpVpn()
+      const before = watchesSent(home)
+      yield* api.restartVpn({ params: { id: vpnDown } })
+      expect(vpnCalls(home)).toEqual([
+        ["gluetun PUT /v1/vpn/status", { status: "stopped" }],
+        ["gluetun PUT /v1/vpn/status", { status: "running" }]
+      ])
+      expect(watchesSent(home)).toBe(before + 1)
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.filter((entry) => entry.kind === "alert.restartVpn").map((entry) => [entry.source, entry.text]))
+        .toEqual([["gluetun", "Restarted the VPN"]])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Gluetun refusing (a role that doesn't allow the route): its reason, and nothing started", () =>
+    Effect.gen(function*() {
+      const { home, api } = yield* setUpVpn({ "gluetun PUT /v1/vpn/status": { status: 401, body: "Unauthorized" } })
+      const error = yield* Effect.flip(api.restartVpn({ params: { id: vpnDown } }))
+      expect(error).toMatchObject({ _tag: "AlertActionFailed", message: "Gluetun: Unauthorized" })
+      // Stopping was refused: starting isn't asked.
+      expect(vpnCalls(home)).toHaveLength(1)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an alert that is over, or that doesn't offer it: not found, Gluetun isn't asked", () =>
+    Effect.gen(function*() {
+      const { home, api } = yield* setUpVpn()
+      // Radarr's alert offers Test again, not this.
+      const other = yield* Effect.flip(
+        api.restartVpn({ params: { id: "arrHealth:radarr:IndexerLongTermStatusCheck" } })
+      )
+      expect(other).toMatchObject({ _tag: "NotFound" })
+      yield* home.snapshot(vpnWatchId, fixture("gluetun/vpn-status-running.json"))
+      const over = yield* Effect.flip(api.restartVpn({ params: { id: vpnDown } }))
+      expect(over).toMatchObject({ _tag: "NotFound" })
+      expect(vpnCalls(home)).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 })

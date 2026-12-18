@@ -115,7 +115,7 @@ describe("a download, looked for in every client", () => {
 
   it.effect("the clients of one home share what they said; a home with one client is as before", () =>
     Effect.gen(function*() {
-      const integrations = yield* downloadClientIntegrations
+      const integrations = yield* downloadClientIntegrations()
       const context = ctx([activity(gone)], both)
       const read = (service: string, body: string) => {
         const watcher = integrations.find((integration) =>

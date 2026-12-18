@@ -68,6 +68,16 @@ describe("HomeConfig", () => {
       expect(config.suggestedUrls).toEqual({ radarr: "http://radarr_server_1:7878" })
     }))
 
+  it.effect("Gluetun takes its control server's address and its role's key", () =>
+    Effect.gen(function*() {
+      const config = yield* configFrom({ QUAI_GLUETUN_URL: "http://gluetun:8000/", QUAI_GLUETUN_API_KEY: "key" })
+      expect(config.gluetun?.url).toBe("http://gluetun:8000")
+      // Its address alone: not set, but what the Services page fills in.
+      const alone = yield* configFrom({ QUAI_GLUETUN_URL: "http://gluetun:8000" })
+      expect([alone.gluetun, alone.suggestedUrls]).toEqual([null, { gluetun: "http://gluetun:8000" }])
+      expect((yield* configFrom({})).gluetun).toBeNull()
+    }))
+
   it.effect("Plex takes its address and its token, as the other services their key", () =>
     Effect.gen(function*() {
       const config = yield* configFrom({ QUAI_PLEX_URL: "http://plex:32400/", QUAI_PLEX_API_KEY: "token" })

@@ -19,6 +19,15 @@ extension Components.Schemas.ServiceState: Identifiable {
     var stateLine: String {
         answers ? "Answers" : notAnswering.prefix(1).uppercased() + notAnswering.dropFirst()
     }
+
+    /// What the row says under its name: what the service says of itself when it does and answers
+    /// (Gluetun's VPN), else its state line; then "no site set" on the last line when it has none.
+    var lines: [String] {
+        var said = answers ? (details ?? []) : []
+        if said.isEmpty { said = [stateLine] }
+        if !hasSite { said[said.count - 1] += " · no site set" }
+        return said
+    }
 }
 
 extension Components.Schemas.ServicesOverview {
@@ -107,9 +116,11 @@ private struct ServiceRow: View {
                 Text(item.name)
                     .font(QuaiFont.body)
                     .foregroundStyle(Palette.primaryText)
-                Text(item.hasSite ? item.stateLine : "\(item.stateLine) · no site set")
-                    .font(QuaiFont.caption)
-                    .foregroundStyle(item.answers ? Palette.secondaryText : Palette.alert)
+                ForEach(item.lines, id: \.self) { line in
+                    Text(line)
+                        .font(QuaiFont.caption)
+                        .foregroundStyle(item.answers ? Palette.secondaryText : Palette.alert)
+                }
             }
             Spacer(minLength: 8)
             if opening {

@@ -29,7 +29,7 @@ _Avoid_: the backend, the server (when it could be Quai Home)
 alert settings, the To fix kinds watched, hidden fixes), stored by Quai Home and read by the domain through its home link.
 
 **Service**. One app of the media stack Quai talks to: Radarr, Sonarr, Prowlarr, qBittorrent,
-Transmission, Deluge, rTorrent, Jellyfin, Plex, Seerr, Reclaimerr, Cleanuparr.
+Transmission, Deluge, rTorrent, Jellyfin, Plex, Seerr, Reclaimerr, Cleanuparr, Gluetun.
 _Avoid_: app, integration (that is the domain's module for a service)
 
 **Download client** (`DownloadClient`, `packages/domain/src/integrations/downloadClient.ts`). The
@@ -71,6 +71,21 @@ the player through the server (a player that takes no remote control refuses it)
 session from the server, which Plex does with a Plex Pass only. An app from before Plex reads the
 services' names strictly: Quai names Plex only to an app that says it reads it (`AppReads`).
 _Avoid_: player (that is what a server plays on), streaming server, Jellyfin (for whichever the home has)
+
+**VPN** (`VpnService`, `packages/domain/src/integrations/gluetun.ts`). The tunnel a home's download
+client goes out through, kept by Gluetun: a service like the others, read through its control server
+with the key of a role of its `config.toml` (a route the role leaves out answers 401, and what Quai
+reads from it is left out). Quai reads whether it runs (*up*, else *down*, in Gluetun's word:
+stopped, starting, crashed), where it comes out (its address, and its city and country when Gluetun
+found them) and its *forwarded port* (the port the VPN's provider sends to Gluetun, none for a
+provider that forwards none; read from `/v1/portforward`, else from `/v1/openvpn/portforwarded` on Gluetun 3.40 and before), said under Gluetun on the Services screen (`ServiceState.details`).
+The Home's *VPN tile* (`VpnState`, only in a home with Gluetun) says it at a glance: up, where it
+comes out and the forwarded port; down, in Gluetun's word and since when. Up it opens the Services
+screen, down the Alerts, where **Restart the VPN** is.
+An app from before the VPN reads none of it: Quai names Gluetun, VPN down and its button only to an
+app that says it reads them (`AppReads`), and such an app's settings and notifications leave VPN
+down as the home and the iPhone have it.
+_Avoid_: tunnel alone, proxy, Gluetun (for the VPN itself: Gluetun may answer while its VPN is down)
 
 **Service settings** (`ServiceSettings`). Each service's address and key, as Quai Home uses them:
 from an environment variable (`QUAI_RADARR_URL`…), which wins, or from the console's **Services
@@ -232,12 +247,12 @@ own (its notifications, its flows, its Home tiles, its requester).
 **Notify me when**. The section of Settings → Alerts, To fix and Upcoming where this iPhone chooses,
 kind by kind, what notifies it. Off: no notification on this iPhone; what it is about still shows
 in the app. Each kind has one name, the same on every screen: *Service down*, *Disk low*, *\*arr
-health*, *Not connectable*; *Planned deletion*, *Import blocked*, *Stuck removal*, *No source*, *Not monitored*, *Low ratio*,
+health*, *Not connectable*, *VPN down*; *Planned deletion*, *Import blocked*, *Stuck removal*, *No source*, *Not monitored*, *Low ratio*,
 *Ratio back*;
 *Planned deletion*, *Stuck removal*, *Seed cleanup* (gone).
 
 **Home tiles** (`homeTiles`, `HomeLayout`). The tiles of the app's Home tab (Upcoming, Recently
-added, Wanted, *For you*, Storage, Services, Trackers), in the order an iPhone chose, without the ones it hid,
+added, Wanted, *For you*, Storage, Services, VPN, Trackers), in the order an iPhone chose, without the ones it hid,
 each *large* (the whole width) or *small* (half of it: two small tiles in a row share it, a small one
 before a large one stays alone on its half; Recently added and Wanted small until chosen otherwise).
 On a wide screen (iPhone Duo open, an iPhone on its side) the Home has two columns, and the whole width is a
@@ -565,7 +580,8 @@ _Avoid_: details, facts
 **Alert** (`Alerts`, `packages/api/src/Alerts.ts`, `packages/domain/src/alerts/`). Something wrong that
 may last: a service that stopped answering (*service down*), the media disk under a share of free
 space (*disk low*), a problem Radarr, Sonarr or Prowlarr report on their System > Status page (*arr
-health*), the download client that peers can't reach (*not connectable*). Not a Live Activity: one notification when it starts, one when it's
+health*), the download client that peers can't reach (*not connectable*), the VPN not running (*VPN
+down*). Not a Live Activity: one notification when it starts, one when it's
 over. What is an alert is the home's (Settings → Alerts → This home): which kinds Quai watches and
 their thresholds, the same on every iPhone. Each iPhone only chooses which kinds notify it (This
 iPhone · Notify me when); an alert not notified still shows on its Home.
@@ -580,7 +596,21 @@ forwarded to it is closed) or *disconnected*, which the Services tile also shows
 Deluge's session, every minute, *no incoming connection* (no peer came in since it started).
 rTorrent doesn't say: no alert for it.
 A client that doesn't answer is *service down*, not this: the alert then ends without a word.
+In a home with a **VPN**, the alert of a client that says the port it listens on (qBittorrent) adds
+what the forwarded port tells (`forwardedPortNote`): Gluetun forwards none, or another than the one
+the client listens on; the same port says nothing.
 _Avoid_: firewalled or port closed alone (that is what a client says), unreachable
+
+**VPN down** (`vpnDown`). Gluetun answering Quai while its **VPN** doesn't run, for the home's
+minutes (5 by default): what goes out through it neither downloads nor seeds. Read every minute
+from Gluetun's VPN status; anything but *running* is down, said in Gluetun's word. Gluetun not
+answering is *service down*, not this: the alert then ends without a word.
+_Avoid_: VPN disconnected, tunnel down, Gluetun down (that is its service down)
+
+**Restart the VPN** (`restartVpn`, `AlertAction`). A VPN down alert's button: Gluetun stops its VPN,
+then starts it again, each once the one before is done. Running again, the alert ends at the next
+read. Refused when the role of Quai's key doesn't allow `PUT /v1/vpn/status`: Gluetun's reason.
+_Avoid_: reconnect, reset
 
 **Indexer alert** (`indexerAlerts`, `packages/domain/src/integrations/indexerAlert.ts`). An *arr health
 alert about one indexer Prowlarr leaves out after failures (`arrHealth:indexers:prowlarr-<id>`),

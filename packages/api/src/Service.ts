@@ -16,7 +16,8 @@ export const Service = Schema.Literals([
   "reclaimerr",
   "seerr",
   "cleanuparr",
-  "prowlarr"
+  "prowlarr",
+  "gluetun"
 ])
 export type Service = typeof Service.Type
 
@@ -34,3 +35,10 @@ export type DownloadClientService = typeof DownloadClientService.Type
  */
 export const MediaServerService = Service.pick(["jellyfin", "plex"])
 export type MediaServerService = typeof MediaServerService.Type
+
+/**
+ * The services that keep the VPN (GLOSSARY) the download client goes out through: Gluetun. It takes
+ * a key, the one a role of its control server gives.
+ */
+export const VpnService = Service.pick(["gluetun"])
+export type VpnService = typeof VpnService.Type

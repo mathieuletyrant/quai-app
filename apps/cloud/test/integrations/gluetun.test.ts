@@ -1,0 +1,261 @@
+import { describe, expect, it } from "@effect/vitest"
+import { defaultAlertSettings, HomeOffline } from "@quai/api"
+import type { HomeReads, Read } from "@quai/domain/home/HomeReads.ts"
+import { downloadClientConnection } from "@quai/domain/integrations/downloadClients.ts"
+import {
+  forwardedPortBeforeRead,
+  forwardedPortNote,
+  forwardedPortOf,
+  forwardedPortRead,
+  gluetun,
+  makeVpnState,
+  notConnectableWhy,
+  publicIpRead,
+  readForwardedPort,
+  vpnDetails,
+  vpnStateOf,
+  vpnStatusRead
+} from "@quai/domain/integrations/gluetun.ts"
+import { readBody, type WatchContext } from "@quai/domain/integrations/Integration.ts"
+import { listenPortRead, qbittorrentClient } from "@quai/domain/integrations/qbittorrent.ts"
+import { rtorrentClient } from "@quai/domain/integrations/rtorrent.ts"
+import { Effect, Option } from "effect"
+import { TestClock } from "effect/testing"
+import { fixture } from "../fixtures.ts"
+import { ctx } from "./clients.ts"
+
+const recorded = <A>(read: Read<A>, path: string) => readBody(read, JSON.stringify(fixture(path)))
+
+const running = recorded(vpnStatusRead, "gluetun/vpn-status-running.json")
+const stopped = recorded(vpnStatusRead, "gluetun/vpn-status-stopped.json")
+const amsterdam = recorded(publicIpRead, "gluetun/publicip.json")
+const forwarded = recorded(forwardedPortRead, "gluetun/portforward.json")
+const noneForwarded = recorded(forwardedPortRead, "gluetun/portforward-none.json")
+
+const alertCtx = (alerts = defaultAlertSettings, services: WatchContext["services"] = ["gluetun"]) => ({
+  ...ctx([], services),
+  alerts
+})
+
+/** What a reading raised, as `since:status words`, or `up`. */
+const said = (
+  states: ReadonlyArray<{ readonly raised: ReadonlyArray<{ readonly detail?: string; readonly measure?: unknown }> }>
+) =>
+  states.map((state) => {
+    const [raised] = state.raised
+    return raised === undefined ? "up" : `${(raised.measure as { readonly since: number }).since}:${raised.detail}`
+  })
+
+const downDetail = (status: string) =>
+  `Gluetun says its VPN is ${status}: what goes out through it neither downloads nor seeds.`
+
+describe("what the Services screen says under Gluetun", () => {
+  it("its VPN and where it comes out, then its address and the port forwarded", () => {
+    expect(vpnDetails(vpnStateOf(running, amsterdam, forwarded))).toEqual([
+      "VPN up · Amsterdam, Netherlands",
+      "185.107.56.20 · port 51413 forwarded"
+    ])
+  })
+
+  it("no port forwarded, or a place Gluetun didn't find: left out", () => {
+    expect(vpnDetails(vpnStateOf(running, amsterdam, noneForwarded))).toEqual([
+      "VPN up · Amsterdam, Netherlands",
+      "185.107.56.20"
+    ])
+    expect(
+      vpnDetails(vpnStateOf(running, Option.some({ public_ip: "185.107.56.20", country: "Netherlands" }), forwarded))
+    )
+      .toEqual(["VPN up · Netherlands", "185.107.56.20 · port 51413 forwarded"])
+    expect(vpnDetails(vpnStateOf(running, Option.some({ public_ip: "185.107.56.20" }), Option.none()))).toEqual([
+      "VPN up",
+      "185.107.56.20"
+    ])
+  })
+
+  it("the VPN down: as Gluetun says it, without the address it last had", () => {
+    expect(vpnDetails(vpnStateOf(stopped, amsterdam, forwarded))).toEqual(["VPN stopped", "port 51413 forwarded"])
+    expect(vpnDetails(vpnStateOf(stopped, Option.some({ public_ip: "" }), noneForwarded))).toEqual(["VPN stopped"])
+  })
+
+  it("what Gluetun didn't answer (a route its role doesn't allow) is left out; nothing read, no line", () => {
+    expect(vpnDetails(vpnStateOf(running, Option.none(), Option.none()))).toEqual(["VPN up"])
+    expect(vpnDetails(vpnStateOf(Option.none(), amsterdam, forwarded))).toEqual([])
+    expect(vpnDetails(vpnStateOf(Option.none(), Option.none(), Option.none()))).toEqual([])
+  })
+})
+
+describe("the VPN as the Home's VPN tile shows it", () => {
+  it("up: Gluetun's status, where it comes out, its address and the port forwarded", () => {
+    expect(vpnStateOf(running, amsterdam, forwarded, 1_000)).toEqual(Option.some({
+      status: "running",
+      up: true,
+      place: "Amsterdam, Netherlands",
+      address: "185.107.56.20",
+      forwardedPort: 51413
+    }))
+  })
+
+  it("down: its status and since when, without the place and address it last had", () => {
+    expect(vpnStateOf(stopped, amsterdam, noneForwarded, 1_000)).toEqual(
+      Option.some({ status: "stopped", up: false, downSince: 1_000 })
+    )
+    expect(vpnStateOf(stopped, Option.none(), Option.none())).toEqual(Option.some({ status: "stopped", up: false }))
+  })
+
+  it("no status read: no VPN to show", () => {
+    expect(vpnStateOf(Option.none(), amsterdam, forwarded)).toEqual(Option.none())
+  })
+})
+
+describe("Gluetun's VPN (VPN down)", () => {
+  it("up on the first answer (one left from before a restart ends); down since the first answer that isn't running", () => {
+    const state = makeVpnState()
+    expect(said(state.observe("running", 0))).toEqual(["up"])
+    expect(said(state.observe("stopped", 1000))).toEqual([`1000:${downDetail("stopped")}`])
+    // The streak keeps its start; what it says follows Gluetun.
+    expect(said(state.observe("crashed", 61_000))).toEqual([`1000:${downDetail("crashed")}`])
+    expect(said(state.going())).toEqual([`1000:${downDetail("crashed")}`])
+    expect(state.observe("starting", 62_000)[0]?.raised.map((alert) => [alert.title, alert.over, alert.actions]))
+      .toEqual([["The VPN is down", "The VPN is up again", ["restartVpn"]]])
+    expect(said(state.observe("running", 120_000))).toEqual(["up"])
+    expect(state.going()).toEqual([])
+    // An answer Quai couldn't read says nothing.
+    expect(state.observe(undefined, 130_000)).toEqual([])
+  })
+
+  it("Gluetun no longer answering ends the streak silently: marked, then over at the next tick", () => {
+    const state = makeVpnState()
+    expect(state.notAnswering()).toEqual([])
+    state.observe("stopped", 1000)
+    const [silenced] = state.notAnswering()
+    expect(silenced?.raised.map((alert) => [alert.silentOver, alert.over])).toEqual([[
+      true,
+      "Gluetun no longer answers: its VPN isn't read"
+    ]])
+    expect(said(state.going())).toEqual(["up"])
+    expect(state.going()).toEqual([])
+    // Back, still stopped: a new streak from then.
+    expect(said(state.observe("stopped", 90_000))).toEqual([`90000:${downDetail("stopped")}`])
+  })
+
+  it.effect("one watch of its VPN's status every minute, while the home watches VPN down and reaches Gluetun", () =>
+    Effect.gen(function*() {
+      const watcher = (yield* gluetun).alertWatcher!
+      expect(watcher.watches(alertCtx())).toEqual([
+        { id: "gluetun:vpn", service: "gluetun", path: "/v1/vpn/status", everySeconds: 60 }
+      ])
+      expect(watcher.watches(alertCtx({ ...defaultAlertSettings, vpnDown: { enabled: false, afterMinutes: 5 } })))
+        .toEqual([])
+      // A home without Gluetun: nothing to watch.
+      expect(watcher.watches(alertCtx(defaultAlertSettings, ["qbittorrent"]))).toEqual([])
+    }))
+
+  it.effect("a 5xx or a failed read is Gluetun not answering; a 401 or an answer Quai can't read says nothing", () =>
+    Effect.gen(function*() {
+      const watcher = (yield* gluetun).alertWatcher!
+      const [watch] = watcher.watches(alertCtx())
+      const read = (status: number, body: unknown) =>
+        watcher.read({ watch: watch!, status, body: JSON.stringify(body) }, alertCtx())
+      yield* TestClock.setTime(5000)
+      expect(said(yield* read(200, fixture("gluetun/vpn-status-stopped.json")))).toEqual([
+        `5000:${downDetail("stopped")}`
+      ])
+      // Its role doesn't allow the route, or it answers something else: the streak goes on.
+      expect(yield* read(401, "Unauthorized")).toEqual([])
+      expect(yield* read(200, { outcome: "stopped" })).toEqual([])
+      expect(said(yield* watcher.tick!(alertCtx()))).toEqual([`5000:${downDetail("stopped")}`])
+      expect((yield* read(500, ""))[0]?.raised[0]?.silentOver).toBe(true)
+      expect(said(yield* watcher.tick!(alertCtx()))).toEqual(["up"])
+      yield* read(200, fixture("gluetun/vpn-status-stopped.json"))
+      expect((yield* watcher.failed!(watch!, "unreachable", alertCtx()))[0]?.raised[0]?.silentOver).toBe(true)
+      expect(said(yield* read(200, fixture("gluetun/vpn-status-running.json")))).toEqual(["up"])
+    }))
+})
+
+describe("why a download client behind the VPN isn't connectable", () => {
+  it("the port Gluetun forwards isn't the one it listens on, or Gluetun forwards none; the same port says nothing", () => {
+    expect(forwardedPortNote(51_413, 6881, "qBittorrent")).toBe(
+      "Gluetun forwards port 51413, qBittorrent listens on 6881."
+    )
+    expect(forwardedPortNote(0, 6881, "qBittorrent")).toBe("Gluetun forwards no port.")
+    expect(forwardedPortNote(51_413, 51_413, "qBittorrent")).toBeUndefined()
+  })
+
+  /** Home reads answering these paths with these recordings; `asked` keeps what was read. */
+  const readsOf = (answers: Readonly<Record<string, string>>, asked: Array<string> = []) =>
+    ({
+      read: <A>(read: Read<A>) => {
+        asked.push(`${read.service} ${read.path}`)
+        const path = answers[read.path]
+        return Effect.succeed(path === undefined ? Option.none<A>() : recorded(read, path))
+      }
+    }) as unknown as HomeReads["Service"]
+
+  const both = {
+    [forwardedPortRead.path]: "gluetun/portforward.json",
+    [listenPortRead.path]: "qbittorrent/preferences.json"
+  }
+
+  it.effect("asked of Gluetun and of the client, when the home has both", () =>
+    Effect.gen(function*() {
+      const asked: Array<string> = []
+      const why = notConnectableWhy(readsOf(both, asked))
+      expect(yield* why(qbittorrentClient, ["qbittorrent", "gluetun"])).toBe(
+        "Gluetun forwards port 51413, qBittorrent listens on 6881."
+      )
+      expect(asked.sort()).toEqual(["gluetun /v1/portforward", "qbittorrent /api/v2/app/preferences"])
+    }))
+
+  it.effect("a Gluetun from before /v1/portforward: its old route, and the first of several ports", () =>
+    Effect.gen(function*() {
+      const before = (path: string) =>
+        readsOf({ [forwardedPortBeforeRead.path]: path, [listenPortRead.path]: "qbittorrent/preferences.json" })
+      const reached = ["qbittorrent", "gluetun"] as const
+      expect(yield* notConnectableWhy(before("gluetun/portforwarded-before.json"))(qbittorrentClient, reached)).toBe(
+        "Gluetun forwards port 51413, qBittorrent listens on 6881."
+      )
+      expect(
+        yield* notConnectableWhy(before("gluetun/portforwarded-before-several.json"))(qbittorrentClient, reached)
+      ).toBe("Gluetun forwards port 51413, qBittorrent listens on 6881.")
+      expect(Option.map(yield* readForwardedPort(readsOf({})), forwardedPortOf)).toEqual(Option.none())
+    }))
+
+  it.effect("a home without Gluetun, or a client that doesn't say its port: nothing asked, nothing said", () =>
+    Effect.gen(function*() {
+      const asked: Array<string> = []
+      const why = notConnectableWhy(readsOf(both, asked))
+      expect(yield* why(qbittorrentClient, ["qbittorrent"])).toBeUndefined()
+      expect(yield* why(rtorrentClient, ["rtorrent", "gluetun"])).toBeUndefined()
+      expect(asked).toEqual([])
+    }))
+
+  it.effect("either not answering, or Quai Home away: nothing said", () =>
+    Effect.gen(function*() {
+      const reached = ["qbittorrent", "gluetun"] as const
+      const onlyGluetun = readsOf({ [forwardedPortRead.path]: "gluetun/portforward.json" })
+      expect(yield* notConnectableWhy(onlyGluetun)(qbittorrentClient, reached)).toBeUndefined()
+      const onlyClient = readsOf({ [listenPortRead.path]: "qbittorrent/preferences.json" })
+      expect(yield* notConnectableWhy(onlyClient)(qbittorrentClient, reached)).toBeUndefined()
+      const away = { read: () => Effect.fail(new HomeOffline({ message: "away" })) } as unknown as HomeReads["Service"]
+      expect(yield* notConnectableWhy(away)(qbittorrentClient, reached)).toBeUndefined()
+    }))
+
+  it.effect("the Not connectable alert says it after the client's own words, only while peers don't reach it", () =>
+    Effect.gen(function*() {
+      const asked: Array<string> = []
+      const connection = yield* downloadClientConnection(qbittorrentClient, notConnectableWhy(readsOf(both, asked)))
+      const context = alertCtx(defaultAlertSettings, ["qbittorrent", "gluetun"])
+      const watcher = connection.alertWatcher!
+      const [watch] = watcher.watches(context)
+      const read = (path: string) =>
+        watcher.read({ watch: watch!, status: 200, body: JSON.stringify(fixture(path)) }, context)
+      // Connected: nothing to explain, nothing asked.
+      expect(said(yield* read("qbittorrent/transfer-info.json"))).toEqual(["up"])
+      expect(asked).toEqual([])
+      expect(said(yield* read("qbittorrent/transfer-info-firewalled.json"))).toEqual([
+        "0:Firewalled: peers can't reach it, so it hardly seeds. Check the port forwarded to it. Gluetun forwards port 51413, qBittorrent listens on 6881."
+      ])
+      // The tick keeps what was last said.
+      expect(said(yield* watcher.tick!(context))[0]).toContain("Gluetun forwards port 51413")
+    }))
+})

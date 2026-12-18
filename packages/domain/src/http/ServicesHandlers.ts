@@ -12,6 +12,12 @@ export const ServicesHandlers = HttpApiBuilder.group(QuaiApi, "servicesTile", (h
       Effect.gen(function*() {
         const reads = yield* AppReads
         const overview = yield* services.overview
-        return { ...overview, items: readableOnly(reads, overview.items) }
+        // The VPN, like Gluetun's row, only for an app that reads it: another would fail its whole answer.
+        const { vpn, ...read } = overview
+        return {
+          ...read,
+          items: readableOnly(reads, overview.items),
+          ...(reads.vpn && vpn !== undefined ? { vpn } : {})
+        }
       }))
   }))
