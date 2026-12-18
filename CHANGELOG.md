@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.39.0](https://github.com/mathieuletyrant/quai-app/compare/v3.38.0...v3.39.0) (2026-12-18)
+
+
+### ✨ Features
+
+* Gluetun as the home's VPN, with a VPN down alert and Restart the VPN ([#362](https://github.com/mathieuletyrant/quai-app/issues/362)) ([7ca0311](https://github.com/mathieuletyrant/quai-app/commit/7ca03112e4e2e8c6b8ecf923324bfe08ccf73ada))
+
 ## [3.38.0](https://github.com/mathieuletyrant/quai-app/compare/v3.37.2...v3.38.0) (2026-12-17)
 
 
