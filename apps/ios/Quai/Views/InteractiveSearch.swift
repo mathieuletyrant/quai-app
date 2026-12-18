@@ -62,7 +62,7 @@ extension Release {
         return [
             seeders.map { Figure(systemImage: "arrow.up", value: "\($0)", spoken: $0 == 1 ? "1 seeder" : "\($0) seeders") },
             Figure(systemImage: "internaldrive", value: size, spoken: size),
-            age
+            age,
         ].compactMap(\.self)
     }
 

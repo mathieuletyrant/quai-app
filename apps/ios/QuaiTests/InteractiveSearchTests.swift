@@ -111,7 +111,7 @@ struct InteractiveSearchTests {
             release("one", #""customFormatScore":-10,"qualityWeight":5,"seeders":3,"sizeBytes":300,"ageHours":50"#),
             release("two", #""sizeBytes":100,"ageHours":2"#),
             release("three", #""customFormatScore":1500,"qualityWeight":9,"seeders":40,"sizeBytes":200,"ageHours":9"#),
-            release("four", #""customFormatScore":1500,"qualityWeight":9,"seeders":3,"sizeBytes":200,"ageHours":9"#)
+            release("four", #""customFormatScore":1500,"qualityWeight":9,"seeders":3,"sizeBytes":200,"ageHours":9"#),
         ]
         func order(_ sort: ReleaseSort) -> [String] { sort.sorted(listed).map(\.guid) }
         #expect(order(.best) == ["one", "two", "three", "four"])
