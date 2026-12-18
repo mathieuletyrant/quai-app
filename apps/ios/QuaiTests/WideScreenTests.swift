@@ -34,7 +34,7 @@ struct WideScreenTests {
     /// How many titles SwiftUI puts in a row: 120 of them, each 10 pt high, read off the grid's height.
     @MainActor private func perRow(_ columns: [GridItem], in width: CGFloat) -> Int {
         let grid = LazyVGrid(columns: columns, spacing: 0) {
-            ForEach(0 ..< 120, id: \.self) { _ in Color.clear.frame(height: 10) }
+            ForEach(0..<120, id: \.self) { _ in Color.clear.frame(height: 10) }
         }
         let size = UIHostingController(rootView: grid).sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
         return Int((1200 / size.height).rounded())
