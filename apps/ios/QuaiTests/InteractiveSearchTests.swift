@@ -135,6 +135,9 @@ struct InteractiveSearchTests {
         #expect(many.figures.map(\.value) == ["1", size, "2 d"])
         #expect(many.figures.map(\.spoken) == ["1 seeder", size, "2 days old"])
         #expect(many.origin == "Aurora · English, French")
+        // Found within the hour, or dated ahead by an indexer's clock.
+        #expect(try release("one", #""ageHours":0.4"#).figures.last?.value == "< 1 h")
+        #expect(try release("one", #""ageHours":-1"#).figures.last?.spoken == "less than an hour old")
         // No seeders on Usenet, and an indexer that doesn't say the language.
         #expect(try release("one").figures.map(\.value) == [size, "12 h"])
         #expect(try release("one").origin == "Aurora")
@@ -171,8 +174,8 @@ struct InteractiveSearchTests {
         #expect(done())
     }
 
-    /// iOS makes the sheet's views anew as the page under it grows: the indexers are asked once all the same.
-    @MainActor @Test func theIndexersAreAskedOnceHoweverOftenTheSheetAppears() async throws {
+    /// iOS may make the page's views anew while it is open: the indexers are asked once all the same.
+    @MainActor @Test func theIndexersAreAskedOnceHoweverOftenThePageAppears() async throws {
         let asked = Asked()
         let search = try interactive(releases(), asked)
         search.start()

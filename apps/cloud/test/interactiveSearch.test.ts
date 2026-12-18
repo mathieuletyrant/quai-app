@@ -170,6 +170,14 @@ describe("GET /api/library/:id/releases", () => {
       expect((yield* library.releases({ params: { id: "series:3:s2:e9" } })).downloading).toBe(false)
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("imported, its row still in the queue: not downloading any more", () =>
+    Effect.gen(function*() {
+      const row = { id: 1, movieId: 48, trackedDownloadState: "imported" }
+      const queue = { page: 1, pageSize: 1000, totalRecords: 1, records: [row] }
+      const { library } = yield* phone({ "radarr GET /api/v3/queue": { json: queue } })
+      expect((yield* library.releases({ params: { id: "movie:48" } })).downloading).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("the queue silent: the releases are listed all the same, without saying what downloads", () =>
     Effect.gen(function*() {
       const { library } = yield* phone({ "radarr GET /api/v3/queue": { status: 500 } })

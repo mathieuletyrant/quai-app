@@ -219,9 +219,8 @@ export class Library extends Context.Service<Library, {
             service: "sonarr" as const,
             series,
             season: parsed.season,
-            missing,
-            /** The whole season's, when one episode alone is asked for. */
-            missingInSeason: episodesToSearch(series, episodes, { season: missing[0]!.seasonNumber }, now)
+            episodes,
+            missing
           }
         })
 
@@ -269,8 +268,10 @@ export class Library extends Context.Service<Library, {
             const { movie, service } = missed
             return { service, title: movie.title, wanted: { kind: "movie" as const, movieId: movie.id } }
           }
-          const { missing, missingInSeason, season, series, service } = missed
+          const { episodes, missing, season, series, service } = missed
           if (season === undefined) return yield* new HttpApiError.NotFound()
+          // The whole season's, when one episode alone is asked for: a release may bring several.
+          const missingInSeason = episodesToSearch(series, episodes, { season }, yield* nowSeconds)
           return {
             service,
             title: episodeLabel(series.title, missing),

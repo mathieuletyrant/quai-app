@@ -1,7 +1,13 @@
 import type { GrabRelease, HomeOffline, Releases } from "@quai/api"
 import { Effect, Option } from "effect"
 import { answerKeptMs, AnswersKeptFor, type HomeReads } from "../home/HomeReads.ts"
-import { type QueueRecord, type ReleaseRecord, ReleaseRecords, toReleases } from "../integrations/arr.ts"
+import {
+  isStillDownloading,
+  type QueueRecord,
+  type ReleaseRecord,
+  ReleaseRecords,
+  toReleases
+} from "../integrations/arr.ts"
 import { readJson } from "../integrations/Integration.ts"
 import { radarrQueueRowsRead } from "../integrations/radarr.ts"
 import { episodesRead, sonarrQueueRowsRead } from "../integrations/sonarr.ts"
@@ -43,7 +49,7 @@ const searchPath = (wanted: Wanted) =>
     ? `/api/v3/release?episodeId=${wanted.episodeIds[0]}`
     : `/api/v3/release?seriesId=${wanted.seriesId}&seasonNumber=${wanted.seasonNumber}`
 
-const isQueued = (wanted: Wanted, { episodeId, movieId }: QueueRecord) =>
+const isFor = (wanted: Wanted, { episodeId, movieId }: QueueRecord) =>
   wanted.kind === "movie"
     ? movieId === wanted.movieId
     : typeof episodeId === "number" && wanted.episodeIds.includes(episodeId)
@@ -108,7 +114,7 @@ export const searchReleases = <E>(
       items: toReleases(items),
       ...(Option.isSome(onDisk) ? { packsLeftOut } : {}),
       ...(Option.isSome(queue)
-        ? { downloading: queue.value.records.some((record) => isQueued(wanted, record)) }
+        ? { downloading: queue.value.records.some((record) => isFor(wanted, record) && isStillDownloading(record)) }
         : {})
     }
   })

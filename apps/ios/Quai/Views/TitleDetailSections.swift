@@ -86,6 +86,9 @@ extension SeasonDetail {
     /// Whether the searches have something to look for in it: aired episodes missing, in a season Sonarr monitors.
     var isSearched: Bool { monitored && !missing.isEmpty }
 
+    /// Whether an episode of it is one of those missing, as its Quai Home says.
+    func misses(_ episode: SeasonEpisode) -> Bool { missing.contains { $0.episode == episode.episode } }
+
     /// The episodes an unfolded season lists: every one, from a Quai Home that sends them; else only
     /// those missing, as an older one did.
     var listed: [SeasonEpisode] {
@@ -301,8 +304,7 @@ struct SeasonsSection: View {
 
     /// An episode's own interactive search: one its season lists as missing, when its Quai Home names episodes.
     private func interactiveSearch(for episode: SeasonEpisode, of season: SeasonDetail) -> (() -> Void)? {
-        guard let interactiveSearch, let id = episode.id, season.isSearched,
-              season.missing.contains(where: { $0.episode == episode.episode }) else { return nil }
+        guard let interactiveSearch, let id = episode.id, season.isSearched, season.misses(episode) else { return nil }
         return { interactiveSearch(id, episode.code) }
     }
 

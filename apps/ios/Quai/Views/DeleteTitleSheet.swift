@@ -259,7 +259,7 @@ private struct DeletionTorrentRow: View {
                     .font(QuaiFont.subheadline)
                     .foregroundStyle(Palette.primaryText)
                 if let seconds = torrent.seedingSeconds {
-                    Text(Format.seedTime(seconds)).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
+                    Text(Format.duration(seconds)).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
                 }
             }
             .monospacedDigit()

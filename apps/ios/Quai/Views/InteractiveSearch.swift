@@ -56,13 +56,11 @@ extension Release {
     /// Its seeders (none on Usenet), its size and its age.
     var figures: [Figure] {
         let size = Format.bytes(sizeBytes)
-        let hours = Int(ageHours)
-        let age = hours < 24 ? Figure(systemImage: "clock", value: "\(hours) h", spoken: hours == 1 ? "1 hour old" : "\(hours) hours old")
-            : Figure(systemImage: "clock", value: "\(hours / 24) d", spoken: hours < 48 ? "1 day old" : "\(hours / 24) days old")
+        let age = ageHours * 3600
         return [
             seeders.map { Figure(systemImage: "arrow.up", value: "\($0)", spoken: $0 == 1 ? "1 seeder" : "\($0) seeders") },
             Figure(systemImage: "internaldrive", value: size, spoken: size),
-            age,
+            Figure(systemImage: "clock", value: Format.duration(age, short: true), spoken: "\(Format.duration(age)) old"),
         ].compactMap(\.self)
     }
 
@@ -218,7 +216,7 @@ struct Grabbed {
     /// A season grabbed as one, or each of its missing episodes.
     func has(allOf season: SeasonDetail) -> Bool {
         if has(season.id) { return true }
-        let missing = season.listed.filter { episode in season.missing.contains { $0.episode == episode.episode } }
+        let missing = season.listed.filter(season.misses)
         return !missing.isEmpty && missing.allSatisfy { $0.id.map(has) == true }
     }
 

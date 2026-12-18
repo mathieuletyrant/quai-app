@@ -168,7 +168,7 @@ silent.
 _Avoid_: snapshot (a watch's), cache, kept list
 
 **Home change** (`HomeChange`). What something done in Quai has just changed at home: a title added, a
-title (or only its files) deleted, a release grabbed from a title's page, a tracker disabled or enabled, a request approved or declined. Each
+title (or only its files) deleted, a release grabbed from an interactive search, a tracker disabled or enabled, a request approved or declined. Each
 *worked-out list* says which ones it follows, and is worked out again after them, whichever screen,
 notification or Live Activity the action came from.
 _Avoid_: event (a service's), action (a Live Activity's button)

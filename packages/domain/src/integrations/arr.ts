@@ -173,6 +173,9 @@ export const isImportBlocked = (record: QueueRecord) => {
     (state === "importPending" && record.trackedDownloadStatus === "warning")
 }
 
+/** Whether its files are still to come: the *arr keeps a row a while once it is imported. */
+export const isStillDownloading = (record: QueueRecord) => record.trackedDownloadState !== "imported"
+
 /** The *arr's messages, flattened: each entry is titled with a file name, or is the message itself. */
 export const queueMessages = (record: QueueRecord): ReadonlyArray<string> => {
   const lines = (record.statusMessages ?? []).flatMap((message) => {

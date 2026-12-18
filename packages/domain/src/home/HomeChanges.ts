@@ -6,7 +6,7 @@ export type HomeChange =
   | "titleAdded"
   /** Out of Radarr or Sonarr, or only its files. */
   | "titleDeleted"
-  /** A release grabbed from a title's page, for what it misses. */
+  /** A release grabbed from an interactive search. */
   | "releaseGrabbed"
   /** A tracker's indexer disabled or enabled in Prowlarr. */
   | "trackerSwitched"

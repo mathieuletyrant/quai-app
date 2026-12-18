@@ -264,21 +264,18 @@ struct TitleDetailView: View {
                 systemImage: "checkmark.circle.fill",
                 color: Palette.ok
             )
-        } else {
-            if item.kind == .movie, detail.interactiveSearch == true {
-                if searched.contains(item.id) || searching == item.id {
-                    searchNowButton
-                    interactiveSearchButton
-                } else {
-                    // One under the other where the page is too narrow (its left column on a wide screen) or the text too large.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 10) { movieSearches.frame(minWidth: 150) }
-                        VStack(spacing: 10) { movieSearches }
-                    }
-                }
+        } else if item.kind == .movie, detail.interactiveSearch == true {
+            if searched.contains(item.id) || searching == item.id {
+                movieSearches
             } else {
-                searchNowButton
+                // One under the other where the page is too narrow (its left column on a wide screen) or the text too large.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { movieSearches.frame(minWidth: 150) }
+                    VStack(spacing: 10) { movieSearches }
+                }
             }
+        } else {
+            searchNowButton
         }
     }
 

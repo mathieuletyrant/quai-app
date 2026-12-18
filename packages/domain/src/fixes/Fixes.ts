@@ -626,7 +626,9 @@ export class Fixes extends Context.Service<Fixes, {
         enable: (id) => changes.changing("trackerSwitched", onTracker(id, "enable", "Enabled again in Prowlarr")),
 
         grab: (id, release) =>
-          changing( // Still without a file now: a title that got one in the meantime is no longer a problem (404).
+          changes.changing(
+            "releaseGrabbed",
+            // Still without a file now: a title that got one in the meantime is no longer a problem (404).
             Effect.flatMap(offering(id, "searchReleases"), (found) =>
               acted(
                 "grab",
