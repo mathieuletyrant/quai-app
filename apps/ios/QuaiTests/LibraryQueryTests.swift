@@ -198,6 +198,38 @@ struct LibraryQueryTests {
         #expect(PosterFacts(rawValue: "size,watched").chosen == [.size])
     }
 
+    @Test func theLayoutChosenIsKeptByName() {
+        // What an iPhone kept before the small posters still reads.
+        #expect(LibraryLayout(rawValue: "posters") == .posters)
+        #expect(LibraryLayout(rawValue: "list") == .list)
+        #expect(LibraryLayout.smallPosters.rawValue == "smallPosters")
+        #expect(LibraryLayout(rawValue: "unknown") == nil)
+        #expect(LibraryLayout.allCases.map(\.label) == ["Posters", "Small posters", "List"])
+        #expect(LibraryLayout.allCases.filter(\.showsPosterFacts) == [.posters, .smallPosters])
+    }
+
+    @Test func aSmallPosterSaysToVoiceOverWhatIsNotWrittenUnderIt() throws {
+        let titles = try items(#"""
+        [
+          {"id":"movie:1","kind":"movie","title":"A","year":2024,"status":"available","sizeBytes":1,"rating":8.1},
+          {"id":"movie:2","kind":"movie","title":"B","year":2024,"status":"downloading","sizeBytes":0,"progress":0.42},
+          {"id":"movie:3","kind":"movie","title":"C","year":2024,"status":"downloading","sizeBytes":0},
+          {"id":"series:4","kind":"series","title":"D","status":"wanted","sizeBytes":1,"episodes":{"have":8,"total":10}},
+          {"id":"series:5","kind":"series","title":"E","year":2026,"status":"notAvailable","sizeBytes":0},
+          {"id":"movie:6","kind":"movie","title":"F","year":2024,"status":"notMonitored","sizeBytes":0}
+        ]
+        """#)
+        #expect(titles.map { $0.spokenPoster(facts: PosterFacts([.rating, .episodes])) } == [
+            "A, Movie · 2024, On disk, Rated 8.1",
+            "B, Movie · 2024, Downloading, \(Format.percent(0.42))",
+            "C, Movie · 2024, Downloading",
+            "D, Series, Wanted, 8 of 10 episodes",
+            "E, Series · 2026, Not out yet",
+            "F, Movie · 2024, Not monitored",
+        ])
+        #expect(titles[0].spokenPoster(facts: PosterFacts()) == "A, Movie · 2024, On disk")
+    }
+
     @Test func aPosterShortensAQualityToItsResolution() throws {
         func short(_ quality: String) throws -> String? {
             try items(#"[{"id":"movie:1","kind":"movie","title":"A","status":"available","sizeBytes":1,"quality":"\#(quality)"}]"#)[0].shortQuality
