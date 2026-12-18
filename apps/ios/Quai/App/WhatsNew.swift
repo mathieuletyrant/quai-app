@@ -1,0 +1,138 @@
+import Foundation
+import Observation
+
+/// One thing new in Quai, as What's new tells it (GLOSSARY: What's new).
+struct Novelty: Identifiable, Equatable {
+    /// Kept on the iPhone once seen: never changed, or it is told again.
+    let id: String
+    let systemImage: String
+    let title: String
+    /// One short sentence: what it does, and where.
+    let line: String
+    /// The first Quai Home that has it ("3.41.0"); nil when the app alone is enough. Before that one, it isn't told.
+    var needsHome: String?
+}
+
+/// What's new: what the app tells after an update, and again from Settings.
+struct WhatsNew {
+    /// Add an item on top, in the same PR, with each feature worth opening the app for; never for a fix. One that
+    /// changed `packages/domain` or `apps/home` too has `needsHome`, the release it ships in: the next minor.
+    static let current = WhatsNew(novelties: [
+        Novelty(
+            id: "subtitles",
+            systemImage: "captions.bubble.fill",
+            title: "Subtitles at a glance",
+            line: "With Bazarr, a title's page shows its subtitles and the ones missing.",
+            needsHome: "3.41.0"
+        ),
+        Novelty(
+            id: "themes",
+            systemImage: "paintpalette.fill",
+            title: "Make it yours",
+            line: "Six themes, or any color you pick, in Settings → Theme."
+        ),
+    ])
+
+    /// More would be a page to read, not a glance.
+    static let most = 4
+
+    /// The latest first.
+    let novelties: [Novelty]
+
+    /// The ones that work in this home, the latest first. `homeVersion` nil: Quai Home didn't say, so only the app's own.
+    func available(homeVersion: String?) -> [Novelty] {
+        novelties.filter { Self.home(homeVersion, has: $0.needsHome) }
+    }
+
+    /// What Settings opens: the latest, seen or not.
+    func latest(homeVersion: String?) -> [Novelty] {
+        Array(available(homeVersion: homeVersion).prefix(Self.most))
+    }
+
+    /// What opens by itself: the latest not seen yet, one alone with the one before it. Empty when there is none.
+    func unseen(homeVersion: String?, seen: Set<String>) -> [Novelty] {
+        let available = available(homeVersion: homeVersion)
+        let unseen = available.filter { !seen.contains($0.id) }
+        if unseen.count == 1, let alone = available.firstIndex(where: { $0 == unseen.first }) {
+            return Array(available[alone...].prefix(2))
+        }
+        return Array(unseen.prefix(Self.most))
+    }
+
+    /// Whether a Quai Home on `version` has what came with `needed`. A build that isn't a release ("dev") has it all.
+    private static func home(_ version: String?, has needed: String?) -> Bool {
+        guard let needed = needed.flatMap(releaseNumbers) else { return true }
+        guard let version else { return false }
+        guard let running = releaseNumbers(version) else { return true }
+        return !running.lexicographicallyPrecedes(needed)
+    }
+
+    /// "3.41.0" or "v3.41.0" as its three numbers, as `packages/domain/src/Version.ts` reads them; nil for anything else.
+    private static func releaseNumbers(_ version: String) -> [Int]? {
+        let parts = version.trimmingPrefix("v").split(separator: ".", omittingEmptySubsequences: false).map { Int($0) }
+        let numbers = parts.compactMap(\.self)
+        return parts.count == 3 && numbers.count == 3 ? numbers : nil
+    }
+}
+
+/// The novelties this iPhone has seen, kept on it.
+struct SeenNovelties {
+    static let storageKey = "seenNovelties"
+    let defaults: UserDefaults
+
+    /// Nil on an iPhone where What's new never had its say: a first install, or an app from before it.
+    var ids: Set<String>? { defaults.stringArray(forKey: Self.storageKey).map(Set.init) }
+
+    func add(_ novelties: [Novelty]) {
+        defaults.set((ids ?? []).union(novelties.map(\.id)).sorted(), forKey: Self.storageKey)
+    }
+}
+
+/// When What's new opens by itself: once, at a launch, when there is something this iPhone hasn't seen and nothing
+/// else is being opened. A launch that isn't the moment leaves it for the next one.
+@MainActor @Observable
+final class WhatsNewOpening {
+    var isShown = false
+    /// What it shows, still there while it closes.
+    private(set) var shown: [Novelty] = []
+    private var givesWay = false
+    @ObservationIgnored private var told: [Novelty] = []
+    private let whatsNew: WhatsNew
+    private let seen: SeenNovelties
+    /// How long Quai Home has to say its version: later, the app is already being used.
+    private let patience: Duration
+
+    init(_ whatsNew: WhatsNew = .current, seen: SeenNovelties = SeenNovelties(defaults: .standard), patience: Duration = .seconds(5)) {
+        self.whatsNew = whatsNew
+        self.seen = seen
+        self.patience = patience
+    }
+
+    /// At the app's launch. Not paired yet, nothing is new: an iPhone that never had Quai has seen it all, and one
+    /// that pairs again is told at its next launch.
+    func launched(isPaired: Bool, homeVersion: () async -> String?) async {
+        guard isPaired else {
+            if seen.ids == nil { seen.add(whatsNew.novelties) }
+            return
+        }
+        let asked = ContinuousClock.now
+        guard let version = await homeVersion(), ContinuousClock.now - asked <= patience, !givesWay else { return }
+        let unseen = whatsNew.unseen(homeVersion: version, seen: seen.ids ?? [])
+        guard !unseen.isEmpty else { return }
+        // The older ones a long absence skipped are over too: they don't come back one launch at a time.
+        told = whatsNew.available(homeVersion: version)
+        shown = unseen
+        isShown = true
+    }
+
+    /// A notification, a link, a Live Activity or a tab is being opened: it comes first.
+    func giveWay() {
+        givesWay = true
+        isShown = false
+    }
+
+    /// Closed: seen, unless something else closed it.
+    func closed() {
+        if !givesWay { seen.add(told) }
+    }
+}

@@ -208,6 +208,7 @@ struct SettingsView: View {
 
                     GroupedSection(header: "About") {
                         ListRow(title: "Quai app", value: Diagnostics.appVersion(.main))
+                        WhatsNewRow()
                         ListRow(title: "Quai Home") {
                             if let update = Self.updateLabel(connection.health?.update) {
                                 Text(update).foregroundStyle(Palette.toFix)
