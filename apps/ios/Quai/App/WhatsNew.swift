@@ -53,9 +53,10 @@ struct WhatsNew {
     func unseen(homeVersion: String?, seen: Set<String>) -> [Novelty] {
         let available = available(homeVersion: homeVersion)
         let unseen = available.filter { !seen.contains($0.id) }
-        guard !unseen.isEmpty else { return [] }
-        let before = available.filter { seen.contains($0.id) }
-        return Array((unseen + before).prefix(min(max(unseen.count, 2), Self.most)))
+        if unseen.count == 1, let alone = available.firstIndex(where: { $0 == unseen.first }) {
+            return Array(available[alone...].prefix(2))
+        }
+        return Array(unseen.prefix(Self.most))
     }
 
     /// Whether a Quai Home on `version` has what came with `needed`. A build that isn't a release ("dev") has it all.

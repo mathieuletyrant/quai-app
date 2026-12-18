@@ -31,7 +31,6 @@ struct QuaiApp: App {
                     if let link = PairingLink(url) { pendingLink = link }
                     if let link = SearchLink(url) { searchLink = link }
                 }
-                // A Live Activity tapped.
                 .onContinueUserActivity(NSUserActivityTypeLiveActivity) { _ in whatsNew.giveWay() }
                 .task {
                     await whatsNew.launched(isPaired: connection.isPaired) {

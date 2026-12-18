@@ -23,6 +23,12 @@ struct WhatsNewTests {
         #expect(ids(WhatsNew(novelties: [novelty("a")]).unseen(homeVersion: "3.41.0", seen: [])) == ["a"])
     }
 
+    /// Quai Home updated after the app: what it unlocks may be older than what was seen already.
+    @Test func aNoveltyUnlockedLateComesWithTheOneBeforeIt() {
+        #expect(ids(six.unseen(homeVersion: "3.41.0", seen: ["a", "b", "c", "d", "f"])) == ["e", "d"])
+        #expect(ids(six.unseen(homeVersion: "3.41.0", seen: ["b", "c", "d", "e", "f"])) == ["a"])
+    }
+
     @Test func anUpdateWithOnlyFixesTellsNothing() {
         #expect(six.unseen(homeVersion: "3.41.0", seen: ["a", "b", "c", "d", "e", "f"]).isEmpty)
         #expect(WhatsNew(novelties: []).unseen(homeVersion: "3.41.0", seen: []).isEmpty)
