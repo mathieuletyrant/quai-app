@@ -118,13 +118,17 @@ if (phone && !reduceMotion) {
   lockStory.stop = () => { cancelAnimationFrame(frame); frame = 0; };
 }
 
-// "App": the app's Home, Upcoming and Library, one after the other, or the one a dot picks.
+// "App": the app's screens, one after the other, or the one a dot picks.
 const appLayer = phone?.querySelector("[data-app-layer]");
-const appScreens = ["home", "upcoming", "library"];
+const appDots = document.querySelector(".q-app-dots");
+const appScreens = ["home", "library", "title", "delete", "upcoming", "services"];
 const appLabels = {
-  home: "The Quai app's Home: what to fix, the requests and alerts, what's coming and going this week, the disk, every service answering, each tracker's ratio, how many titles are wanted",
-  upcoming: "Upcoming in the Quai app: the releases on their way, what Reclaimerr and Cleanuparr will delete, and the space that comes back",
-  library: "The Quai app's Library: posters of movies and series, one downloading, two wanted",
+  home: "The Quai app's Home: what to fix, the requests and alerts, every service answering and the VPN up, each tracker's ratio, the disk, what's coming and going this week",
+  library: "The Quai app's Library: posters of movies and series with their rating, size and episodes, one downloading, one wanted",
+  title: "A series' page in the Quai app: its episodes and seasons on disk, its story, Open in Sonarr and Delete series",
+  delete: "Delete movie in the Quai app: what goes from the disk, Radarr and Seerr, the torrents that seed it, and the choice to leave them seeding or delete them too, with the space back",
+  upcoming: "Upcoming in the Quai app: the releases on their way, and what Reclaimerr and Cleanuparr will delete",
+  services: "Services in the Quai app: the VPN, where it comes out and its forwarded port, then every service answering",
 };
 const lockLabel = phone?.getAttribute("aria-label") ?? "";
 let appShown = "home";
@@ -140,7 +144,7 @@ const showApp = (name) => {
     }
     screen.hidden = !show;
   }
-  for (const dot of appLayer.querySelectorAll("[data-app-pick]")) dot.setAttribute("aria-pressed", String(dot.dataset.appPick === name));
+  for (const dot of appDots.querySelectorAll("[data-app-pick]")) dot.setAttribute("aria-pressed", String(dot.dataset.appPick === name));
   phone.setAttribute("aria-label", appLabels[name]);
 };
 const appTour = {
@@ -169,12 +173,15 @@ for (const button of viewPicks) {
     view = button.dataset.view;
     for (const b of viewPicks) b.setAttribute("aria-pressed", String(b === button));
     appLayer.hidden = view !== "app";
+    appDots.classList.toggle("is-away", view !== "app");
+    // The captures are fetched once the app is asked for, all of them, so the tour never shows an empty screen.
+    for (const shot of appLayer.querySelectorAll("img")) shot.loading = "eager";
     if (view === "app") showApp("home");
     else phone.setAttribute("aria-label", lockLabel);
     sync();
   });
 }
-for (const dot of appLayer?.querySelectorAll("[data-app-pick]") ?? []) {
+for (const dot of appDots?.querySelectorAll("[data-app-pick]") ?? []) {
   // A pick restarts the tour from there, so it doesn't move on right away.
   dot.addEventListener("click", () => { appTour.stop(); showApp(dot.dataset.appPick); sync(); });
 }

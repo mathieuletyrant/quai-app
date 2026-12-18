@@ -61,6 +61,19 @@ describe("site", () => {
     })
   })
 
+  it("shows each of the app's screens the tour goes through: its capture, its dot and what it says aloud", () => {
+    const html = read("index.html")
+    const script = read("main.js")
+    const tour = [...(/const appScreens = \[([^\]]+)\]/.exec(script)?.[1] ?? "").matchAll(/"([a-z]+)"/g)].map((match) =>
+      match[1]
+    )
+    expect(tour.length).toBeGreaterThan(0)
+    expect([...html.matchAll(/data-app="([a-z]+)" src="screens\/\1\.webp"/g)].map((match) => match[1])).toEqual(tour)
+    expect([...html.matchAll(/data-app-pick="([a-z]+)"/g)].map((match) => match[1])).toEqual(tour)
+    const labels = /const appLabels = \{([^}]+)\}/.exec(script)?.[1] ?? ""
+    expect([...labels.matchAll(/^ {2}([a-z]+): "/gm)].map((match) => match[1])).toEqual(tour)
+  })
+
   it("describes Quai for LLMs in llms.txt, with no placeholder left", () => {
     const text = read("llms.txt")
     expect(text.startsWith("# Quai\n")).toBe(true)

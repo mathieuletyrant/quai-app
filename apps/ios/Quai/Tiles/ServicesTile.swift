@@ -1,16 +1,17 @@
 import SwiftUI
 
 /// The Home's Services tile: large, a dot per service Quai Home reaches, how many answer,
-/// and a line of figures; small, how many answer out of how many, the first that doesn't by name,
-/// and the dots. Always on the Home, unless this iPhone hid it. It opens the Services screen,
-/// where each service's site is one tap away.
+/// the home's VPN and a line of figures; small, how many answer out of how many, the dots or the
+/// first that doesn't by name, and under them the VPN. Always on the Home, unless this iPhone hid
+/// it. It opens the Services screen, where each service's site is one tap away.
 struct ServicesTile: View {
     let overview: Components.Schemas.ServicesOverview
     var small = false
 
     private var color: Color { overview.notAnswering.isEmpty ? Palette.ok : Palette.alert }
-    /// One more that doesn't answer, or one that answers again: the header's symbol bounces.
-    private var bouncesOn: [String] { overview.notAnswering.map(\.id) }
+    /// One more that doesn't answer, or one that answers again, the VPN down or up again: the
+    /// header's symbol bounces.
+    private var bouncesOn: [String] { overview.notAnswering.map(\.id) + (overview.vpn?.up == false ? ["vpn"] : []) }
     @Environment(\.dynamicTypeSize) private var textSize
     /// Four names on a line, two at the accessibility text sizes: they are read, not guessed.
     private var columns: [GridItem] {
@@ -24,23 +25,28 @@ struct ServicesTile: View {
     private var smallBody: some View {
         SquareTile {
             TileHeader(title: "Services", systemImage: "server.rack", color: color, bouncesOn: bouncesOn)
-            Spacer(minLength: 8)
-            TileFigure(
-                count: overview.items.count - overview.notAnswering.count,
-                total: overview.items.count,
-                color: color,
-                caption: overview.notAnswering.first.map { "\($0.name) down" } ?? "answer",
-                alert: !overview.notAnswering.isEmpty
-            )
-            HStack(spacing: 5) {
-                ForEach(overview.items) { item in
-                    Circle().fill(item.answers ? Palette.ok : Palette.alert).frame(width: 8, height: 8).animation(.smooth, value: item.answers)
-                }
+            Spacer(minLength: 6)
+            TileCount(count: overview.items.count - overview.notAnswering.count, total: overview.items.count, color: color)
+            if let first = overview.notAnswering.first {
+                TileCaption(text: "\(first.name) down", alert: true)
+            } else {
+                dots.padding(.top, 4)
             }
-            .padding(.top, 8)
-            .accessibilityHidden(true)
+            if let vpn = overview.vpn {
+                VpnLine(vpn: vpn, small: true).padding(.top, 10)
+            }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(overview.spoken)
+    }
+
+    private var dots: some View {
+        HStack(spacing: 5) {
+            ForEach(overview.items) { item in
+                Circle().fill(item.answers ? Palette.ok : Palette.alert).frame(width: 8, height: 8).animation(.smooth, value: item.answers)
+            }
+        }
+        .accessibilityHidden(true)
     }
 
     private var largeBody: some View {
@@ -62,6 +68,7 @@ struct ServicesTile: View {
                     }
                 }
             }
+            if let vpn = overview.vpn { VpnLine(vpn: vpn) }
             if let footnote = overview.footnote {
                 TileFootnote(text: footnote.text, color: footnote.color)
             }

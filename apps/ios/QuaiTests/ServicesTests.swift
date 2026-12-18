@@ -14,51 +14,79 @@ struct ServicesTests {
         #expect(!services.items[1].hasSite)
     }
 
-    @Test func theRowSaysWhetherItAnswersAndSinceWhenNot() throws {
+    @Test func aServiceThatDoesntAnswerSaysSoAndSinceWhen() throws {
         let services = try overview(#"{"items":[{"service":"radarr","answers":true},{"service":"sonarr","answers":false},{"service":"seerr","answers":false,"notAnsweringSince":0}]}"#)
-        #expect(services.items[0].stateLine == "Answers")
         #expect(services.items[1].stateLine == "Didn't answer")
         #expect(services.items[2].stateLine.hasPrefix("No answer since "))
         #expect(services.headline == "1 of 3 answer")
     }
 
-    @Test func gluetunSaysItsVpnUnderItsName() throws {
-        let services = try overview(#"{"items":[{"service":"gluetun","answers":true,"details":["VPN up · Amsterdam, Netherlands","185.107.56.20 · port 51413 forwarded"],"webUrls":["http://umbrel.local:8000"]},{"service":"gluetun","answers":true,"details":["VPN stopped"]},{"service":"gluetun","answers":false,"details":["VPN up"]},{"service":"radarr","answers":true}]}"#)
-        #expect(services.items[0].name == "Gluetun")
-        #expect(services.items[0].lines == ["VPN up · Amsterdam, Netherlands", "185.107.56.20 · port 51413 forwarded"])
-        // No site set: said once, on the last line.
-        #expect(services.items[1].lines == ["VPN stopped · no site set"])
-        // Not answering: that, not what it last said.
-        #expect(services.items[2].lines == ["Didn't answer · no site set"])
-        // A service that says nothing of itself: whether it answers.
-        #expect(services.items[3].lines == ["Answers · no site set"])
+    @Test func theServicesThatDontAnswerComeFirstTheOthersInTheGrid() throws {
+        let services = try overview(#"{"items":[{"service":"radarr","answers":true},{"service":"sonarr","answers":false},{"service":"seerr","answers":true}]}"#)
+        #expect(services.notAnswering.map(\.id) == ["sonarr"])
+        #expect(services.answering.map(\.id) == ["radarr", "seerr"])
+        #expect(try overview(#"{"items":[]}"#).answering.isEmpty)
     }
 
-    @Test func theVpnTileSaysUpWhereItComesOutAndThePortForwarded() throws {
+    @Test func theSmallTileSaysItAllToVoiceOver() throws {
+        let well = try overview(#"{"items":[{"service":"radarr","answers":true},{"service":"gluetun","answers":true}],"vpn":{"status":"running","up":true,"place":"Amsterdam, Netherlands"}}"#)
+        #expect(well.spoken == "Services, All 2 answer, VPN up · Amsterdam, Netherlands")
+        let down = try overview(#"{"items":[{"service":"radarr","answers":false},{"service":"sonarr","answers":true}]}"#)
+        #expect(down.spoken == "Services, 1 of 2 answer, Radarr down")
+    }
+
+    @Test func gluetunIsTheVpnsCardNotInTheGridUnlessItHasASiteOrSaysNoVpn() throws {
+        let vpn = #""vpn":{"status":"running","up":true}"#
+        #expect(try overview(#"{"items":[{"service":"gluetun","answers":true}],\#(vpn)}"#).answering.isEmpty)
+        // A site to open: it keeps its place in the grid.
+        #expect(try overview(#"{"items":[{"service":"gluetun","answers":true,"webUrls":["http://umbrel.local:8000"]}],\#(vpn)}"#).answering.map(\.id) == ["gluetun"])
+        // Its role doesn't allow the VPN's status: no card, so it stays among the others.
+        #expect(try overview(#"{"items":[{"service":"gluetun","answers":true}]}"#).answering.map(\.id) == ["gluetun"])
+        // Not answering: first, as any other.
+        let silent = try overview(#"{"items":[{"service":"gluetun","answers":false}]}"#)
+        #expect(silent.notAnswering.map(\.id) == ["gluetun"])
+        #expect(silent.answering.isEmpty)
+    }
+
+    @Test func theNoteOnArrowsIsThereWhenAServiceOfTheGridHasNoSite() throws {
+        let vpn = #""vpn":{"status":"running","up":true}"#
+        let site = #""webUrls":["http://umbrel.local:7878"]"#
+        #expect(try overview(#"{"items":[{"service":"radarr","answers":true}]}"#).missesASite)
+        #expect(try !overview(#"{"items":[{"service":"radarr","answers":true,\#(site)}]}"#).missesASite)
+        // Gluetun in the grid, its VPN not read: as any other. The VPN's card has no arrow to explain.
+        #expect(try overview(#"{"items":[{"service":"gluetun","answers":true}]}"#).missesASite)
+        #expect(try !overview(#"{"items":[{"service":"radarr","answers":true,\#(site)},{"service":"gluetun","answers":true}],\#(vpn)}"#).missesASite)
+        // Not answering: it isn't in the grid.
+        #expect(try !overview(#"{"items":[{"service":"radarr","answers":true,\#(site)},{"service":"sonarr","answers":false}]}"#).missesASite)
+    }
+
+    @Test func theVpnUpSaysWhereItComesOutAndThePortForwarded() throws {
         let vpn = try #require(overview(#"{"items":[],"vpn":{"status":"running","up":true,"place":"Amsterdam, Netherlands","address":"185.107.56.20","forwardedPort":51413}}"#).vpn)
-        #expect(vpn.word == "Up")
-        #expect(vpn.caption == "Amsterdam, Netherlands")
         #expect(vpn.headline == "Up · Amsterdam, Netherlands")
-        #expect(vpn.smallFootnote == "port 51413 forwarded")
-        #expect(vpn.largeFootnote == "185.107.56.20 · port 51413 forwarded")
+        #expect(vpn.port == "51413")
+        #expect(vpn.since == nil)
+        #expect(vpn.shortLine == "VPN · Amsterdam")
+        #expect(vpn.longLine == "VPN up · Amsterdam, Netherlands")
     }
 
-    @Test func theVpnTileDownSaysItsStatusAndSinceWhen() throws {
+    @Test func theVpnDownSaysItsStatusAndSinceWhen() throws {
         let vpn = try #require(overview(#"{"items":[],"vpn":{"status":"stopped","up":false,"downSince":0}}"#).vpn)
         #expect(vpn.headline == "Down · stopped")
-        #expect(vpn.smallFootnote?.hasPrefix("since ") == true)
-        #expect(vpn.largeFootnote == vpn.smallFootnote)
+        #expect(vpn.since?.hasPrefix("since ") == true)
+        #expect(vpn.shortLine == "VPN down")
+        #expect(vpn.longLine == "VPN down · stopped")
     }
 
-    @Test func theVpnTileLeavesOutWhatGluetunDidntSay() throws {
+    @Test func theVpnLeavesOutWhatGluetunDidntSay() throws {
         let up = try #require(overview(#"{"items":[],"vpn":{"status":"running","up":true}}"#).vpn)
-        #expect(up.caption == "running")
-        #expect(up.smallFootnote == nil)
-        #expect(up.largeFootnote == nil)
+        #expect(up.headline == "Up · running")
+        #expect(up.port == nil)
+        #expect(up.shortLine == "VPN up")
+        #expect(up.longLine == "VPN up")
         // A home that doesn't watch VPN down: no "since".
         let down = try #require(overview(#"{"items":[],"vpn":{"status":"crashed","up":false}}"#).vpn)
-        #expect(down.smallFootnote == nil)
-        // A home without Gluetun: no tile.
+        #expect(down.since == nil)
+        // A home without Gluetun: no VPN.
         #expect(try overview(#"{"items":[]}"#).vpn == nil)
     }
 }

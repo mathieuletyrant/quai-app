@@ -9,17 +9,17 @@ struct HomeTilesTests {
     @Test func withoutPreferencesTheAppsOrderEveryTileShownRecentlyAddedAndWantedSmallSideBySide() {
         #expect(HomeLayout.standard.order == HomeTile.allCases)
         #expect(HomeLayout.standard.hidden.isEmpty)
-        #expect(HomeLayout.standard.rows() == [[.upcoming], [.recentlyAdded, .wanted], [.forYou], [.storage], [.services], [.vpn], [.trackers]])
+        #expect(HomeLayout.standard.rows() == [[.upcoming], [.recentlyAdded, .wanted], [.forYou], [.storage], [.services], [.trackers]])
     }
 
     @Test func theIPhonesOrderThenTheTilesItDoesntListAndNamesItDoesntKnowSkipped() {
         let mine = layout(["storage", "aNewTile", "services", "storage"])
-        #expect(mine.order == [.storage, .services, .upcoming, .recentlyAdded, .wanted, .forYou, .vpn, .trackers])
+        #expect(mine.order == [.storage, .services, .upcoming, .recentlyAdded, .wanted, .forYou, .trackers])
     }
 
     @Test func twoSmallTilesInARowShareItASmallOneBeforeALargeOneStaysAloneOnItsHalf() {
         let mine = layout(["storage", "upcoming", "services", "trackers", "wanted"], small: ["storage", "services", "trackers"])
-        #expect(mine.rows() == [[.storage], [.upcoming], [.services, .trackers], [.wanted], [.recentlyAdded], [.forYou], [.vpn]])
+        #expect(mine.rows() == [[.storage], [.upcoming], [.services, .trackers], [.wanted], [.recentlyAdded], [.forYou]])
         #expect(mine.isSmall(.storage))
         #expect(!mine.isSmall(.wanted))
     }
@@ -63,8 +63,8 @@ struct HomeTilesTests {
         #expect(layout([], small: []).small.isEmpty)
     }
 
-    @Test func toFixRequestsAndAlertsAreNoLongerTilesAndTheirOldNamesAreSkipped() {
-        let mine = layout(["alerts", "toFix", "storage", "requests"], hidden: ["toFix", "alerts", "wanted"], small: ["alerts"])
+    @Test func toFixRequestsAlertsAndTheVpnAreNoLongerTilesToArrangeAndTheirOldNamesAreSkipped() {
+        let mine = layout(["vpn", "alerts", "toFix", "storage", "requests"], hidden: ["toFix", "alerts", "wanted"], small: ["alerts", "vpn"])
         #expect(mine.order.first == .storage)
         #expect(mine.hidden == [.wanted])
         #expect(mine.small.isEmpty)

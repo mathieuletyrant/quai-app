@@ -15,28 +15,31 @@ extension Components.Schemas.ServiceState: Identifiable {
     /// Whether Quai Home gave a web address to open its site at.
     var hasSite: Bool { !(webUrls ?? []).isEmpty }
 
-    /// The row's line on the Services screen: "Answers", "No answer since 4:31 PM".
-    var stateLine: String {
-        answers ? "Answers" : notAnswering.prefix(1).uppercased() + notAnswering.dropFirst()
-    }
-
-    /// What the row says under its name: what the service says of itself when it does and answers
-    /// (Gluetun's VPN), else its state line; then "no site set" on the last line when it has none.
-    var lines: [String] {
-        var said = answers ? (details ?? []) : []
-        if said.isEmpty { said = [stateLine] }
-        if !hasSite { said[said.count - 1] += " · no site set" }
-        return said
-    }
+    /// Under its name on the Services screen when it doesn't answer: "No answer since 4:31 PM".
+    var stateLine: String { notAnswering.prefix(1).uppercased() + notAnswering.dropFirst() }
 }
 
 extension Components.Schemas.ServicesOverview {
     var notAnswering: [ServiceState] { items.filter { !$0.answers } }
 
+    /// The Services screen's grid: the services that answer, each a tap from its site. Gluetun is
+    /// the VPN's card when it says its VPN, unless it has a site to open.
+    var answering: [ServiceState] {
+        items.filter { $0.answers && !($0.service == .gluetun && vpn != nil && !$0.hasSite) }
+    }
+
+    /// Whether a service of the grid has no arrow: the note under it says why.
+    var missesASite: Bool { answering.contains { !$0.hasSite } }
+
     /// "All 7 answer", "6 of 7 answer".
     var headline: String {
         if notAnswering.isEmpty { return items.count == 1 ? "It answers" : "All \(items.count) answer" }
         return "\(items.count - notAnswering.count) of \(items.count) answer"
+    }
+
+    /// The small tile, said by VoiceOver: "Services, All 9 answer, VPN up · Amsterdam, Netherlands".
+    var spoken: String {
+        (["Services", headline] + notAnswering.map { "\($0.name) down" } + [vpn?.longLine].compactMap(\.self)).joined(separator: ", ")
     }
 
     /// The tile's last line: the first service that doesn't answer, else the figures.
@@ -46,14 +49,19 @@ extension Components.Schemas.ServicesOverview {
     }
 }
 
-/// The Services screen, behind the tile: each service Quai Home reaches, whether it
-/// answers, and its site in one tap, at its address at home when it answers there, else from outside.
+/// The Services screen, behind the tile: the services that don't answer first, then the home's VPN,
+/// then the others in a grid, each one's site in one tap, at its address at home when it answers
+/// there, else from outside.
 struct ServicesView: View {
     @Environment(Connection.self) private var connection
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var opening: String?
 
-    private var items: [ServiceState] { connection.services?.items ?? [] }
+    /// Two services on a line, one at the accessibility text sizes: a name is read whole.
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: Metrics.tileSpacing), count: textSize.isAccessibilitySize ? 1 : 2)
+    }
 
     var body: some View {
         Screen {
@@ -62,24 +70,41 @@ struct ServicesView: View {
             if let error = connection.servicesError {
                 MessageTile(title: "Can't load the services", message: error, systemImage: "exclamationmark.triangle.fill", color: Palette.alert)
             }
-            if connection.awaits(connection.services, failure: connection.servicesError) {
+            if let services = connection.services {
+                sections(services)
+            } else if connection.awaits(connection.services, failure: connection.servicesError) {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
-            } else if !items.isEmpty {
-                GroupedSection(footer: footer) {
-                    ForEach(items) { item in
-                        ServiceRow(item: item, opening: opening == item.id) { open(item) }
-                    }
-                }
             }
         }
         .refreshable { await connection.loadServices() }
         .task { await connection.loadServices() }
     }
 
-    private var footer: String {
-        items.contains(where: { !$0.hasSite })
-            ? "A site opens at its address at home when it answers there, else from outside. Set a service's sites in the console's Services page."
-            : "A site opens at its address at home when it answers there, else from outside."
+    @ViewBuilder private func sections(_ services: Components.Schemas.ServicesOverview) -> some View {
+        if !services.notAnswering.isEmpty {
+            GroupedSection {
+                ForEach(services.notAnswering) { item in
+                    ServiceButton(item: item, opening: opening == item.id, open: open) { NotAnsweringRow(item: item, opening: $0) }
+                }
+            }
+        }
+        if let vpn = services.vpn { VpnSection(vpn: vpn) }
+        if !services.answering.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                LazyVGrid(columns: columns, spacing: Metrics.tileSpacing) {
+                    ForEach(services.answering) { item in
+                        ServiceButton(item: item, opening: opening == item.id, open: open) { ServiceCell(item: item, opening: $0) }
+                    }
+                }
+                if services.missesASite {
+                    Text("A service without an arrow has no site set. Set it in the console's Services page.")
+                        .font(QuaiFont.caption)
+                        .foregroundStyle(Palette.secondaryText)
+                        .padding(.horizontal, 16)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
     }
 
     private func open(_ item: ServiceState) {
@@ -91,44 +116,133 @@ struct ServicesView: View {
     }
 }
 
-/// One service on the Services screen: its dot, its name, whether it answers, and a tap to its site.
-private struct ServiceRow: View {
+/// A service on the Services screen: a tap opens its site, when it has one.
+private struct ServiceButton<Label: View>: View {
     let item: ServiceState
     let opening: Bool
-    let open: () -> Void
+    let open: (ServiceState) -> Void
+    /// Drawn with whether its site is being opened.
+    @ViewBuilder let label: (_ opening: Bool) -> Label
 
     var body: some View {
         if item.hasSite {
-            Button(action: open) { row }
-                .buttonStyle(.plain)
+            Button { open(item) } label: { label(opening) }
+                .buttonStyle(TileButtonStyle(isPart: !item.answers))
                 .disabled(opening)
                 .accessibilityHint("Opens \(item.name)'s site")
                 .accessibilityIdentifier("open-site-\(item.id)")
         } else {
-            row
+            label(false)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint("No site set")
         }
     }
+}
 
-    private var row: some View {
+/// The arrow of a service whose site opens in a tap, a spinner while Quai finds which address answers.
+private struct SiteArrow: View {
+    let item: ServiceState
+    let opening: Bool
+
+    var body: some View {
+        if opening {
+            ProgressView().controlSize(.small)
+        } else if item.hasSite {
+            Image(systemName: "arrow.up.right")
+                .font(.system(.footnote, weight: .semibold))
+                .foregroundStyle(Palette.tertiaryText)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// A service that answers: its dot, its name.
+private struct ServiceCell: View {
+    let item: ServiceState
+    let opening: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Circle().fill(Palette.ok).frame(width: 8, height: 8).accessibilityHidden(true)
+            Text(item.name)
+                .font(QuaiFont.body)
+                .foregroundStyle(Palette.primaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 4)
+            SiteArrow(item: item, opening: opening)
+        }
+        .padding(.horizontal, 14)
+        .rowHeight(56)
+        .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+        .contentShape(Rectangle())
+    }
+}
+
+/// A service that doesn't answer: since when, in the alert red.
+private struct NotAnsweringRow: View {
+    let item: ServiceState
+    let opening: Bool
+
+    var body: some View {
         HStack(spacing: 12) {
-            Circle().fill(item.answers ? Palette.ok : Palette.alert).frame(width: 10, height: 10)
+            Circle().fill(Palette.alert).frame(width: 10, height: 10).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
                     .font(QuaiFont.body)
                     .foregroundStyle(Palette.primaryText)
-                ForEach(item.lines, id: \.self) { line in
-                    Text(line)
-                        .font(QuaiFont.caption)
-                        .foregroundStyle(item.answers ? Palette.secondaryText : Palette.alert)
+                Text(item.stateLine)
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.alert)
+            }
+            Spacer(minLength: 8)
+            SiteArrow(item: item, opening: opening)
+        }
+        .padding(.horizontal, 14)
+        .rowHeight(60)
+        .contentShape(Rectangle())
+    }
+}
+
+/// The home's VPN, as Gluetun says it: up, where it comes out, its address and the port forwarded,
+/// a line each; down, its status and since when, opening the Alerts, where Restart the VPN is.
+private struct VpnSection: View {
+    let vpn: Components.Schemas.VpnState
+
+    var body: some View {
+        GroupedSection(header: "VPN · Gluetun") {
+            if vpn.up {
+                state
+                if let address = vpn.address { ListRow(title: "Address", value: address).textSelection(.enabled) }
+                if let port = vpn.port { ListRow(title: "Forwarded port", value: port).textSelection(.enabled) }
+            } else {
+                NavigationLink { AlertsView() } label: { state }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Opens the alerts, where the VPN restarts")
+            }
+        }
+        .accessibilityIdentifier("vpn-section")
+    }
+
+    private var state: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "lock.shield.fill")
+                .font(.system(.body, weight: .semibold))
+                .foregroundStyle(vpn.up ? Palette.ok : Palette.alert)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(vpn.headline)
+                    .font(QuaiFont.bodyEmphasized)
+                    .foregroundStyle(vpn.up ? Palette.primaryText : Palette.alert)
+                if let since = vpn.since {
+                    Text(since).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
                 }
             }
             Spacer(minLength: 8)
-            if opening {
-                ProgressView()
-            } else if item.hasSite {
-                Image(systemName: "arrow.up.right.square")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Palette.accent)
+            if !vpn.up {
+                Image(systemName: "chevron.right")
+                    .font(.system(.footnote, weight: .semibold))
+                    .foregroundStyle(Palette.tertiaryText)
             }
         }
         .padding(.horizontal, 14)

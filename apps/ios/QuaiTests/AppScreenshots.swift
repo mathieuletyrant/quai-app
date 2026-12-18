@@ -127,7 +127,9 @@ struct AppScreenshots {
     }
 
     /// The Home as a home arranges it, Services and Trackers side by side first: the App Store's
-    /// and the README's Home (apps/ios/AppStore/screens/home.png).
+    /// and the README's Home (apps/ios/AppStore/screens/home.png), and the site's
+    /// (apps/site/public/screens, 858 wide, with the Library, a series' page, Delete, Upcoming and Services).
+    /// The store's others: 01-home-upcoming, 02-library-poster-facts, 02-library-delete and 07-search.
     @Test func homeArranged() async throws {
         let connection = try await Self.pairedConnection()
         var preferences = try await connection.preferences()
@@ -392,6 +394,28 @@ struct AppScreenshots {
         )
         try await Self.settle()
         Self.screenshot(notOutYet, "02-library-not-out-yet")
+    }
+
+    /// Delete's confirmation over the Library, for the first title whose torrents are the person's to keep seeding or not.
+    @Test func libraryDelete() async throws {
+        let connection = try await Self.pairedConnection()
+        await connection.loadLibrary()
+        var asked: TitleToDelete?
+        for item in connection.library?.items ?? [] where item.canBeDeleted {
+            let deletion = try await connection.titleDeletion(item.id)
+            guard deletion.asksAboutTorrents, deletion.spaceBack != nil else { continue }
+            asked = TitleToDelete(id: item.id, title: item.title)
+            break
+        }
+        let target = try #require(asked, "No title of the preview's library seeds")
+        let window = try Self.show(
+            LibraryView(filter: .constant(.all)).deleteTitleSheet(.constant(target))
+                .tint(.quaiAccent)
+                .preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.settle(4)
+        Self.screenshot(window, "02-library-delete")
     }
 
     @Test func activity() async throws {
