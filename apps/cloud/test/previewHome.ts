@@ -135,6 +135,9 @@ const previewFiles: FakeHomeOptions["disk"] = Object.fromEntries(previewTorrents
 
 /** Every route the preview's Quai Home answers. */
 export const previewRoutes = (days: number): Readonly<Record<string, Recording>> => ({
+  "gluetun GET /v1/vpn/status": "gluetun/vpn-status-running.json",
+  "gluetun GET /v1/publicip/ip": "gluetun/publicip.json",
+  "gluetun GET /v1/portforward": "gluetun/portforward.json",
   "radarr GET /api/v3/movie": "demo/radarr/movies.json",
   "radarr GET /api/v3/diskspace": "demo/radarr/diskspace.json",
   "radarr GET /api/v3/rootfolder": "demo/radarr/rootfolder.json",
@@ -463,7 +466,7 @@ export const previewTrackerSettings = (now: number) =>
  * its trackers and its recorded answers, dates moved by `days`.
  */
 export const previewHomeOptions = (days: number): FakeHomeOptions => ({
-  services: ["radarr", "sonarr", "prowlarr", "qbittorrent", "jellyfin", "seerr", "reclaimerr", "cleanuparr"],
+  services: ["radarr", "sonarr", "prowlarr", "qbittorrent", "jellyfin", "seerr", "reclaimerr", "cleanuparr", "gluetun"],
   webUrls: {
     radarr: ["http://umbrel.local:7878", "https://radarr.example.com"],
     sonarr: ["http://umbrel.local:8989"],

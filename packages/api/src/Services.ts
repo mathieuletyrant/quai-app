@@ -16,15 +16,18 @@ export const ServiceState = Schema.Struct({
    */
   webUrls: Schema.optionalKey(Schema.Array(Schema.String)),
   /**
-   * What it says of itself, a line each, under its name on the Services screen: Gluetun's VPN
-   * ("VPN up · Amsterdam, Netherlands", "185.107.56.20 · port 51413 forwarded"). Absent when it
-   * says nothing more than whether it answers.
+   * What it says of itself, a line each: Gluetun's VPN ("VPN up · Amsterdam, Netherlands",
+   * "185.107.56.20 · port 51413 forwarded"). Absent when it says nothing more than whether it
+   * answers. For the apps from before the Services screen's VPN card, which reads `vpn`.
    */
   details: Schema.optionalKey(Schema.Array(Schema.String))
 }).annotate({ identifier: "ServiceState" })
 export type ServiceState = typeof ServiceState.Type
 
-/** The home's VPN as Gluetun says it, for the Home's VPN tile. Absent parts: Gluetun didn't say them. */
+/**
+ * The home's VPN as Gluetun says it, for the Home's Services and VPN tiles and the Services screen.
+ * Absent parts: Gluetun didn't say them.
+ */
 export const VpnState = Schema.Struct({
   /** Its status in Gluetun's word: `running`, `stopped`, `starting`, `stopping`, `crashed`. */
   status: Schema.String,

@@ -78,7 +78,7 @@ export const vpnRestartTimeoutMs = 30_000
 const placeOf = (ip: PublicIp) => [ip.city, ip.country].filter((part) => part !== undefined && part !== "").join(", ")
 
 /**
- * The VPN as the Home's VPN tile shows it: Gluetun's status, where it comes out, the port forwarded,
+ * The VPN as the app shows it: Gluetun's status, where it comes out, the port forwarded,
  * and since when it is down (`downSince`, while the home watches VPN down). What Gluetun didn't
  * answer (or its role doesn't allow) is left out; no status read: no VPN to show.
  */
@@ -105,8 +105,8 @@ export const vpnStateOf = (
   })
 
 /**
- * What the Services screen says under Gluetun: its VPN and where it comes out, then its address and
- * the port forwarded. No VPN to show: no line.
+ * What the Services screen of an app from before its VPN card says under Gluetun: its VPN and where
+ * it comes out, then its address and the port forwarded. No VPN to show: no line.
  */
 export const vpnDetails = (vpn: Option.Option<VpnState>): ReadonlyArray<string> =>
   Option.match(vpn, {

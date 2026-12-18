@@ -48,8 +48,9 @@ extension RunningActivity {
     var tint: Color { Palette.tint(tone: content.tone.rawValue, color: attributes.color) }
 }
 
-/// The Home tab: what needs you (to fix, requests, alerts) as counts under the title, then the
-/// tiles that are always there (Upcoming, the library's highlights, the disk, the services, the trackers).
+/// The Home tab: what needs you (to fix, requests, alerts) as counts under the title, the VPN while
+/// it is down, then the tiles that are always there (Upcoming, the library's highlights, the disk,
+/// the services, the trackers).
 /// What plays and what's on its way (searched, downloading, importing) is in the live bar, over the tabs.
 struct HomeView: View {
     @Environment(Connection.self) private var connection
@@ -109,6 +110,10 @@ struct HomeView: View {
                             HomeCountsRow(counts: counts)
                                 .transition(.opacity)
                         }
+                        if !editing, let vpn = connection.services?.vpn, !vpn.up {
+                            vpnTile(vpn)
+                                .transition(.opacity)
+                        }
                         tiles
                             .transition(.opacity)
                         if editing, !layout.hiddenTiles.isEmpty {
@@ -121,6 +126,7 @@ struct HomeView: View {
                 .animation(.smooth(duration: 0.3), value: layout)
                 .animation(.smooth(duration: 0.25), value: editing)
                 .animation(.smooth(duration: 0.35), value: connection.library == nil)
+                .animation(.smooth(duration: 0.35), value: connection.services?.vpn?.up)
             }
             // A fix notified, tapped: its list.
             .navigationDestination(isPresented: $taps.opensFixes) { FixesView() }
@@ -170,8 +176,6 @@ struct HomeView: View {
         case .storage: connection.library?.disk != nil
         // Always there once read: the one tile that says all is well.
         case .services: !(connection.services?.items.isEmpty ?? true)
-        // Only a home with Gluetun.
-        case .vpn: connection.services?.vpn != nil
         case .trackers: !(connection.trackersTile?.isEmpty ?? true)
         case .forYou: !(connection.suggestions?.items.isEmpty ?? true)
         }
@@ -196,7 +200,6 @@ struct HomeView: View {
         case .wanted: libraryTile(.wanted, small: small)
         case .storage: storageTile(small: small)
         case .services: servicesTile(small: small)
-        case .vpn: vpnTile(small: small)
         case .trackers: trackersTile(small: small)
         case .forYou: forYouTile(small: small)
         }
@@ -261,16 +264,12 @@ struct HomeView: View {
         }
     }
 
-    /// Up, it opens the Services screen; down, the Alerts, where Restart the VPN is.
-    @ViewBuilder private func vpnTile(small: Bool) -> some View {
-        if let vpn = connection.services?.vpn {
-            opening(.vpn) {
-                if vpn.up { ServicesView() } else { AlertsView() }
-            } label: {
-                VpnTile(vpn: vpn, small: small)
-            }
+    /// Down, the VPN comes before the tiles, wherever this iPhone put them: it opens the Alerts,
+    /// where Restart the VPN is. Up, it is a line of the Services tile.
+    private func vpnTile(_ vpn: Components.Schemas.VpnState) -> some View {
+        NavigationLink { AlertsView() } label: { VpnTile(vpn: vpn) }
+            .buttonStyle(TileButtonStyle())
             .accessibilityIdentifier("vpn-tile")
-        }
     }
 
     /// Only while Quai Home has ideas: the best of them. It opens For you.
