@@ -78,7 +78,7 @@ with the key of a role of its `config.toml` (a route the role leaves out answers
 reads from it is left out). Quai reads whether it runs (*up*, else *down*, in Gluetun's word:
 stopped, starting, crashed), where it comes out (its address, and its city and country when Gluetun
 found them) and its *forwarded port* (the port the VPN's provider sends to Gluetun, none for a
-provider that forwards none), said under Gluetun on the Services screen (`ServiceState.details`).
+provider that forwards none; read from `/v1/portforward`, else from `/v1/openvpn/portforwarded` on Gluetun 3.40 and before), said under Gluetun on the Services screen (`ServiceState.details`).
 The Home's *VPN tile* (`VpnState`, only in a home with Gluetun) says it at a glance: up, where it
 comes out and the forwarded port; down, in Gluetun's word and since when. Up it opens the Services
 screen, down the Alerts, where **Restart the VPN** is.

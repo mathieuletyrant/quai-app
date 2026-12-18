@@ -3,12 +3,15 @@ import { defaultAlertSettings, HomeOffline } from "@quai/api"
 import type { HomeReads, Read } from "@quai/domain/home/HomeReads.ts"
 import { downloadClientConnection } from "@quai/domain/integrations/downloadClients.ts"
 import {
+  forwardedPortBeforeRead,
   forwardedPortNote,
+  forwardedPortOf,
   forwardedPortRead,
   gluetun,
   makeVpnState,
   notConnectableWhy,
   publicIpRead,
+  readForwardedPort,
   vpnDetails,
   vpnStateOf,
   vpnStatusRead
@@ -201,6 +204,20 @@ describe("why a download client behind the VPN isn't connectable", () => {
         "Gluetun forwards port 51413, qBittorrent listens on 6881."
       )
       expect(asked.sort()).toEqual(["gluetun /v1/portforward", "qbittorrent /api/v2/app/preferences"])
+    }))
+
+  it.effect("a Gluetun from before /v1/portforward: its old route, and the first of several ports", () =>
+    Effect.gen(function*() {
+      const before = (path: string) =>
+        readsOf({ [forwardedPortBeforeRead.path]: path, [listenPortRead.path]: "qbittorrent/preferences.json" })
+      const reached = ["qbittorrent", "gluetun"] as const
+      expect(yield* notConnectableWhy(before("gluetun/portforwarded-before.json"))(qbittorrentClient, reached)).toBe(
+        "Gluetun forwards port 51413, qBittorrent listens on 6881."
+      )
+      expect(
+        yield* notConnectableWhy(before("gluetun/portforwarded-before-several.json"))(qbittorrentClient, reached)
+      ).toBe("Gluetun forwards port 51413, qBittorrent listens on 6881.")
+      expect(Option.map(yield* readForwardedPort(readsOf({})), forwardedPortOf)).toEqual(Option.none())
     }))
 
   it.effect("a home without Gluetun, or a client that doesn't say its port: nothing asked, nothing said", () =>

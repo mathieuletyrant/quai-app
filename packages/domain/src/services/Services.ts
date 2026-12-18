@@ -7,7 +7,7 @@ import { healthReads } from "../integrations/arrHealth.ts"
 import { strikesRead } from "../integrations/cleanuparr.ts"
 import { type DownloadClient, speeds, type Transfer } from "../integrations/downloadClient.ts"
 import { downloadClients, downloadClientsOf } from "../integrations/downloadClients.ts"
-import { forwardedPortRead, publicIpRead, vpnDetails, vpnStateOf, vpnStatusRead } from "../integrations/gluetun.ts"
+import { publicIpRead, readForwardedPort, vpnDetails, vpnStateOf, vpnStatusRead } from "../integrations/gluetun.ts"
 import type { Playing } from "../integrations/mediaServer.ts"
 import { mediaServers, mediaServersOf } from "../integrations/mediaServers.ts"
 import { radarrMoviesRead } from "../integrations/radarr.ts"
@@ -124,7 +124,7 @@ export class Services extends Context.Service<Services, {
           // What Gluetun says of its VPN, when the home has it.
           reached.includes("gluetun")
             ? Effect.map(
-              Effect.all([reads.read(vpnStatusRead), reads.read(publicIpRead), reads.read(forwardedPortRead)], {
+              Effect.all([reads.read(vpnStatusRead), reads.read(publicIpRead), readForwardedPort(reads)], {
                 concurrency: "unbounded"
               }),
               Option.some

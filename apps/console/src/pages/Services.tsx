@@ -108,7 +108,8 @@ const about: Record<
     key: "The apikey of a role in Gluetun's config.toml.",
     example: "http://gluetun:8000",
     setup: {
-      about: "Gluetun refuses every route until a role allows it. In its /gluetun/auth/config.toml, then restart it:",
+      about:
+        "Gluetun refuses every route until a role allows it. In its /gluetun/auth/config.toml, then restart it (Gluetun 3.40 and before: GET /v1/openvpn/portforwarded instead of GET /v1/portforward, which they refuse to start with):",
       text: `[[roles]]
 name = "quai"
 routes = ["GET /v1/vpn/status", "GET /v1/publicip/ip",

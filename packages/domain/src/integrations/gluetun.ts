@@ -30,11 +30,36 @@ export type PublicIp = typeof PublicIp.Type
 
 export const publicIpRead: Read<PublicIp> = { service, path: "/v1/publicip/ip", schema: PublicIp }
 
-/** The port the VPN's provider forwards to Gluetun; 0 when it forwards none. */
-export const ForwardedPort = Schema.Struct({ port: Schema.Number })
+/**
+ * The port the VPN's provider forwards to Gluetun: `port`, 0 when it forwards none. Gluetun 3.40
+ * says `ports` alone when it forwards several: the first is the one a download client listens on.
+ */
+export const ForwardedPort = Schema.Struct({
+  port: Schema.optional(Schema.Number),
+  ports: Schema.optional(Schema.NullOr(Schema.Array(Schema.Number)))
+})
 export type ForwardedPort = typeof ForwardedPort.Type
 
+export const forwardedPortOf = (said: ForwardedPort): number => said.port ?? said.ports?.[0] ?? 0
+
 export const forwardedPortRead: Read<ForwardedPort> = { service, path: "/v1/portforward", schema: ForwardedPort }
+
+/**
+ * Where Gluetun 3.40 and before say it. They don't know `/v1/portforward`, and refuse to start with
+ * a role that lists it; the ones after redirect this route to it.
+ */
+export const forwardedPortBeforeRead: Read<ForwardedPort> = {
+  service,
+  path: "/v1/openvpn/portforwarded",
+  schema: ForwardedPort
+}
+
+/** The forwarded port from whichever route this Gluetun has and its role allows; None when neither answers. */
+export const readForwardedPort = (reads: HomeReads["Service"]) =>
+  Effect.flatMap(
+    reads.read(forwardedPortRead),
+    (said) => Option.isSome(said) ? Effect.succeed(said) : reads.read(forwardedPortBeforeRead)
+  )
 
 export const vpnRunning = "running"
 
@@ -68,7 +93,7 @@ export const vpnStateOf = (
     const place = Option.getOrElse(Option.map(ip, placeOf), () => "")
     // Down, the address Gluetun last had is no longer the VPN's.
     const address = up ? Option.getOrUndefined(ip)?.public_ip ?? "" : ""
-    const forwarded = Option.getOrUndefined(port)?.port ?? 0
+    const forwarded = Option.getOrElse(Option.map(port, forwardedPortOf), () => 0)
     return {
       status: said.status,
       up,
@@ -167,10 +192,10 @@ export const notConnectableWhy = (reads: HomeReads["Service"]) =>
 ): Effect.Effect<string | undefined> => {
   const listenPortRead = client.listenPortRead
   if (listenPortRead === undefined || !reached.includes(service)) return Effect.succeed(undefined)
-  return Effect.all([reads.read(forwardedPortRead), reads.read(listenPortRead)], { concurrency: "unbounded" }).pipe(
+  return Effect.all([readForwardedPort(reads), reads.read(listenPortRead)], { concurrency: "unbounded" }).pipe(
     Effect.map(([forwarded, listens]) =>
       Option.isSome(forwarded) && Option.isSome(listens)
-        ? forwardedPortNote(forwarded.value.port, listens.value.port, journalSourceNames[client.service])
+        ? forwardedPortNote(forwardedPortOf(forwarded.value), listens.value.port, journalSourceNames[client.service])
         : undefined
     ),
     Effect.catchTag("HomeOffline", () => Effect.succeed(undefined))

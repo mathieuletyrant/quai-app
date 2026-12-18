@@ -24,7 +24,7 @@ extension Components.Schemas.VpnState {
     /// The large tile's last line: "185.107.56.20 · port 51413 forwarded"; down, since when.
     var largeFootnote: String? {
         guard up else { return since }
-        let parts = [address, forwarded].compactMap { $0 }
+        let parts = [address, forwarded].compactMap(\.self)
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
