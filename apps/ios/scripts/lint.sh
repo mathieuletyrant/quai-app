@@ -38,4 +38,13 @@ if [ -n "$tiles" ]; then
   report "$tiles" "A tile uses TileSystem.swift's TileFont, TileInk and TileChevron, not a font, text grey or chevron of its own."
   failed=1
 fi
+
+# The app icon's layers are filled outlines, never strokes: the Home Screen draws a stroke right, but the flat icon
+# Xcode draws, and the App Store's, fill the inside of the arc (the ring was a solid block on the store).
+strokes=$(find apps/ios/Quai/AppIcon.icon/Assets -name '*.svg' -print0 |
+  xargs -0 perl -ne "print \"\$ARGV:\$.\\n\" if m{\\bstroke\\b}; close ARGV if eof")
+if [ -n "$strokes" ]; then
+  report "$strokes" "Draw the icon's layer as a filled outline: the App Store fills the inside of a stroke."
+  failed=1
+fi
 exit $failed
