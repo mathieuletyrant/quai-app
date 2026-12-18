@@ -131,10 +131,7 @@ private struct TileIndexerNote: View {
     let note: TileNote
 
     var body: some View {
-        Text(note.text)
-            .font(note.isAlert ? TileFont.captionEmphasized : TileFont.caption)
-            .foregroundStyle(note.isAlert ? TileInk.alert : TileInk.muted)
-            .lineLimit(1)
+        TileCaption(text: note.text, alert: note.isAlert)
     }
 }
 
