@@ -100,7 +100,8 @@ export type CloudLink = typeof CloudLink.Type
 export const hostedCloudUrl = "https://cloud.quai.stream"
 
 /** Whether this home links to Quai's hosted Quai Cloud rather than one of its own. */
-export const isHostedCloud = (cloud: CloudLink): boolean => cloud.url?.replace(/\/+$/, "") === hostedCloudUrl
+export const isHostedCloud = (cloud: Pick<CloudLink, "url">): boolean =>
+  cloud.url?.replace(/\/+$/, "") === hostedCloudUrl
 
 export const HomeOverview = Schema.Struct({
   homeId: Schema.String,

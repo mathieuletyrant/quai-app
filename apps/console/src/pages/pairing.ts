@@ -1,3 +1,16 @@
+import { isHostedCloud } from "@quai/api"
+
+/**
+ * The Quai Cloud address to type in the app with the code, when it isn't the hosted one, which the app fills in.
+ * The last of the link's, the one from outside, works at home and away; behind a proxy that wants access headers,
+ * which only the QR code carries, the first, the one at home.
+ */
+export const cloudAddressToType = (link: string, needsHeaders: boolean): string | undefined => {
+  const addresses = new URL(link).searchParams.getAll("url")
+  const address = needsHeaders ? addresses[0] : addresses.at(-1)
+  return address === undefined || isHostedCloud({ url: address }) ? undefined : address
+}
+
 /**
  * The pairing link with the console's addresses (`console=…`), for the app's "Open the console":
  * the link comes from Quai Cloud, which serves no console. First the address the console was

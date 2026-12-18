@@ -192,7 +192,8 @@ _Avoid_: new version, upgrade
 **Link diagnostics** (`LinkDiagnostics`, `CloudLink`). How Quai Home's link to Quai Cloud has gone
 lately: since when it is up, why it last dropped, why the Cloud refused it and when it tries again,
 the tries since the last Welcome. Shown in the console's Settings → This home, with **Copy
-diagnostics**, the report to paste in a bug report (the app has its own, in Settings → About).
+diagnostics**, the report to paste in a bug report (the app has its own, in Settings → Help
+and, before pairing, under Get help).
 
 **Cloud status** (`GET /status`, `QUAI_STATUS_TOKEN`). What a Quai Cloud tells whoever runs it, with
 its token: the Quai Homes linked (id, version, protocol, since when) and those refused lately.
