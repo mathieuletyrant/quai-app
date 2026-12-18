@@ -398,7 +398,13 @@ _Avoid_: media, item (in words people read)
 **Library** (`Library`). The titles Radarr and Sonarr hold, with their status (available,
 downloading, wanted…), read in the app.
 
-**Poster facts** (`PosterFacts`). What each iPhone chooses to read over the Library's posters, from its
+**Small posters** (`LibraryLayout.smallPosters`). One of the Library's three layouts, chosen on each iPhone
+from its menu, beside the posters (the one it starts with) and the list of cards: four posters in a row on an
+iPhone held upright, more on a wider page, with nothing written under them. What a poster says over its image
+stays: where the title stands and the *poster facts*.
+_Avoid_: compact, thumbnails, poster wall
+
+**Poster facts** (`PosterFacts`). What each iPhone chooses to read over the Library's posters, small or not, from its
 menu, none until it chooses: the title's *rating*, its size on disk, its file's quality (a movie's, its
 resolution alone: "1080p") and its episodes (a series', on disk out of those expected). A title without one
 shows nothing in its place. Where it stands (wanted, downloading) isn't one: it always shows.

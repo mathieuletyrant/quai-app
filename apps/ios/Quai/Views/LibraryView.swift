@@ -71,7 +71,7 @@ enum LibraryFilter: Hashable, CaseIterable {
     }
 }
 
-/// The Library tab: the home's movies and series, as posters or as cards, searched, sorted and
+/// The Library tab: the home's movies and series, as posters, small posters or cards, searched, sorted and
 /// filtered on the iPhone.
 struct LibraryView: View {
     @Environment(Connection.self) private var connection
@@ -208,7 +208,7 @@ struct LibraryView: View {
                     Picker("Layout", selection: $layout) {
                         ForEach(LibraryLayout.allCases) { Label($0.label, systemImage: $0.systemImage).tag($0) }
                     }
-                    if layout == .posters {
+                    if layout.showsPosterFacts {
                         Section("On posters") {
                             ForEach(PosterFact.allCases) { Toggle($0.label, isOn: $posterFacts[$0]) }
                         }
@@ -249,31 +249,31 @@ struct LibraryView: View {
             )
         } else if connection.awaits(connection.library, failure: connection.libraryError) {
             ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
-        } else if layout == .list {
-            LazyVGrid(columns: TitleColumns.cards, alignment: .leading, spacing: Metrics.tileSpacing) {
-                ForEach(shown) { item in
-                    Button { selected = item } label: { LibraryCard(item: item) }
-                        .buttonStyle(.plain)
-                        .contextMenu { menu(for: item) }
-                        .id(item.id)
-                        .accessibilityIdentifier("title-\(item.id)")
-                }
-            }
-            .padding(.top, 4)
-            .padding(.trailing, indexed ? 14 : 0)
         } else {
-            LazyVGrid(columns: TitleColumns.posters, alignment: .leading, spacing: 14) {
-                ForEach(shown) { item in
-                    Button { selected = item } label: { PosterCell(item: item, facts: posterFacts) }
-                        .buttonStyle(.plain)
-                        .contextMenu { menu(for: item) }
-                        .id(item.id)
-                        .accessibilityIdentifier("title-\(item.id)")
-                }
+            switch layout {
+            case .posters:
+                grid(TitleColumns.posters, spacing: 14) { PosterCell(item: $0, facts: posterFacts) }
+            case .smallPosters:
+                grid(TitleColumns.smallPosters, spacing: TitleColumns.smallPosterSpacing) { SmallPosterCell(item: $0, facts: posterFacts) }
+            case .list:
+                grid(TitleColumns.cards, spacing: Metrics.tileSpacing) { LibraryCard(item: $0) }
             }
-            .padding(.top, 4)
-            .padding(.trailing, indexed ? 14 : 0)
         }
+    }
+
+    /// The titles shown, each opening its page, with its long press.
+    private func grid(_ columns: [GridItem], spacing: CGFloat, cell: @escaping (LibraryItem) -> some View) -> some View {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: spacing) {
+            ForEach(shown) { item in
+                Button { selected = item } label: { cell(item) }
+                    .buttonStyle(.plain)
+                    .contextMenu { menu(for: item) }
+                    .id(item.id)
+                    .accessibilityIdentifier("title-\(item.id)")
+            }
+        }
+        .padding(.top, 4)
+        .padding(.trailing, indexed ? 14 : 0)
     }
 }
 
@@ -484,16 +484,39 @@ struct PosterCell: View {
     }
 }
 
+/// One poster of the small posters, 2:3, with nothing under it: VoiceOver says what isn't written.
+struct SmallPosterCell: View {
+    let item: LibraryItem
+    var facts = PosterFacts()
+
+    var body: some View {
+        Poster(url: item.posterThumbnail, title: item.title, cornerRadius: 10)
+            .overlay(alignment: .top) { PosterMarks(item: item, facts: facts.of(item), oneColumn: true).padding(4) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(item.spokenPoster(facts: facts))
+    }
+}
+
 /// Over a poster's top: its facts down the left, its status on the right, where the first fact
 /// leaves it the room; else the facts start under the status.
 struct PosterMarks: View {
     let item: LibraryItem
     let facts: [PosterFact]
+    /// On a small poster, where hardly a fact fits beside the status: all down the left, the status first.
+    var oneColumn = false
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            marks(beside: facts.prefix(1), under: facts.dropFirst())
-            marks(beside: [], under: facts[...])
+        if oneColumn {
+            VStack(alignment: .leading, spacing: 4) {
+                StatusBadge(item: item).lineLimit(1)
+                ForEach(facts, content: badge)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            ViewThatFits(in: .horizontal) {
+                marks(beside: facts.prefix(1), under: facts.dropFirst())
+                marks(beside: [], under: facts[...])
+            }
         }
     }
 

@@ -58,13 +58,31 @@ enum LibrarySort: String, CaseIterable, Identifiable {
     }
 }
 
-/// How the Library shows its titles, kept on the iPhone: a grid of posters, or a card per title.
+/// How the Library shows its titles, kept on the iPhone: a grid of posters, the same with small
+/// posters (GLOSSARY: Small posters), or a card per title.
 enum LibraryLayout: String, CaseIterable, Identifiable {
-    case posters, list
+    case posters, smallPosters, list
     static let storageKey = "libraryLayout"
     var id: Self { self }
-    var label: String { self == .posters ? "Posters" : "List" }
-    var systemImage: String { self == .posters ? "square.grid.3x2" : "list.bullet.rectangle" }
+
+    var label: String {
+        switch self {
+        case .posters: "Posters"
+        case .smallPosters: "Small posters"
+        case .list: "List"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .posters: "square.grid.3x2"
+        case .smallPosters: "square.grid.3x3"
+        case .list: "list.bullet.rectangle"
+        }
+    }
+
+    /// Whether the poster facts chosen show: a card already says them.
+    var showsPosterFacts: Bool { self != .list }
 }
 
 /// What a poster of the Library can say of its title, over its image (GLOSSARY: Poster facts), in
@@ -128,6 +146,21 @@ struct PosterFacts: RawRepresentable, Equatable {
 }
 
 extension LibraryItem {
+    /// A small poster as VoiceOver says it, nothing being written under it: the title, what the
+    /// posters' caption says, where it stands, then the facts chosen.
+    func spokenPoster(facts: PosterFacts, locale: Locale = .current) -> String {
+        ([title, gridCaption(locale: locale), spokenStatus] + facts.of(self).compactMap { $0.spoken(of: self) })
+            .joined(separator: ", ")
+    }
+
+    private var spokenStatus: String {
+        switch status {
+        case .available: "On disk"
+        case .downloading: progress.map { "Downloading, \(Format.percent($0))" } ?? "Downloading"
+        case .wanted, .notAvailable, .notMonitored: statusPill.text
+        }
+    }
+
     /// The file's resolution, all a poster has room for: "1080p" for "Bluray-1080p"; a quality
     /// named without one stays whole ("SDTV", "BR-DISK").
     var shortQuality: String? {
