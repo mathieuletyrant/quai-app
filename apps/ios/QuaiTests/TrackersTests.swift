@@ -90,13 +90,11 @@ struct TrackersTests {
     @Test func aDisabledTrackerSaysWhenQuaiDisabledItOrNot() throws {
         // 2026-12-01 10:00 UTC.
         let byQuai = try tracker(ratios: [], extra: #""disabled":true,"disabledAt":1796119200000,"#)
-        #expect(
-            byQuai.disabledNote(locale: english, timeZone: .gmt)
-                == "Disabled in Prowlarr by Quai on Dec 1: Radarr and Sonarr don't download from it."
-        )
+        #expect(byQuai.disabledLine == "Disabled by Quai")
+        #expect(byQuai.disabledSinceLine(locale: english, timeZone: .gmt) == "Since Dec 1")
         let byHand = try tracker(ratios: [], extra: #""disabled":true,"#)
-        #expect(byHand.disabledNote(locale: english, timeZone: .gmt) == "Disabled in Prowlarr: Radarr and Sonarr don't download from it.")
-        #expect(try tracker(ratios: []).disabledNote() == nil)
+        #expect(byHand.disabledLine == "Disabled in Prowlarr")
+        #expect(byHand.disabledSinceLine() == nil)
     }
 
     /// The threshold is among the chart's values: its dashed line stays inside the chart.
@@ -114,12 +112,24 @@ struct TrackersTests {
         #expect(try tracker(ratios: []).tileRatio == "Not yet")
     }
 
-    @Test func notReadSaysTheLastRatioWhenThereIsOneThenWhatToDo() throws {
-        let before = try tracker(ratios: [], extra: #""ratio":1.87,"readAt":0,"notRead":{"reason":"Key refused","since":1},"#)
-        #expect(before.notReadAdvice.hasPrefix("Last read "))
-        #expect(before.notReadAdvice.hasSuffix("(\(Format.ratio(1.87))). Set a new key in Quai Home's console, Trackers."))
-        let never = try tracker(ratios: [], extra: #""notRead":{"reason":"Key refused","since":1},"#)
-        #expect(never.notReadAdvice == "Set a new key in Quai Home's console, Trackers.")
+    @Test func aNewKeyIsSetOnTheConsolesTrackersPage() throws {
+        let console = try #require(URL(string: "http://umbrel.local:3078"))
+        #expect(console.consolePage("trackers").absoluteString == "http://umbrel.local:3078#trackers")
+        let outside = try #require(URL(string: "https://quai.example.com/console/"))
+        #expect(outside.consolePage("trackers").absoluteString == "https://quai.example.com/console/#trackers")
+    }
+
+    /// Only a key refused is settled by a new one; another failure is said as it is.
+    @Test func notReadSaysWhyInAFewWordsAndWhenItWasLastRead() throws {
+        let refused = try tracker(ratios: [], extra: #""ratio":1.87,"readAt":0,"notRead":{"reason":"Key refused (HTTP 403)","since":1},"#)
+        #expect(refused.isKeyRefused)
+        #expect(refused.notReadLine == "Key refused")
+        #expect(refused.lastReadLine?.hasPrefix("Last read ") == true)
+        let unreachable = try tracker(ratios: [], extra: #""notRead":{"reason":"Unreachable: timed out","since":1},"#)
+        #expect(!unreachable.isKeyRefused)
+        #expect(unreachable.notReadLine == "Unreachable: timed out")
+        #expect(unreachable.lastReadLine == nil)
+        #expect(try tracker(ratios: [2]).notReadLine == nil)
     }
 
     @Test func theUploadAndDownloadWhatTheTrackerGives() throws {

@@ -51,10 +51,10 @@ extension Components.Schemas.OtherIndexer {
         }
     }
 
-    /// Under its name: "Public", "Private · Quai can't read its ratio yet", "Public · disabled in Prowlarr".
+    /// Under its name: "Public", "Private · Quai can't read its ratio yet", "Public · disabled".
     var subtitle: String? {
         let detail: String? = if indexer?.isDisabled == true {
-            "disabled in Prowlarr"
+            "disabled"
         } else {
             switch ratio {
             case .noKey: "its key isn't set"
@@ -126,11 +126,9 @@ extension Components.Schemas.Trackers {
         }
     }
 
-    /// Under the other indexers: whose state it is, or how to get a ratio when the home follows no tracker.
-    var othersNote: String {
-        if !trackers.isEmpty { return "Without a ratio: their state is Prowlarr's." }
-        let advice = "For a private tracker's ratio, set its key in Quai Home's console, Trackers."
-        return others.contains { $0.kind == ._public } ? "A public indexer has no account, so no ratio. \(advice)" : advice
+    /// Under the other indexers of a home that follows no tracker: where a ratio comes from. Beside ratios, nothing to say.
+    var othersNote: String? {
+        trackers.isEmpty ? "A private tracker shows its ratio once its key is set in the console." : nil
     }
 }
 

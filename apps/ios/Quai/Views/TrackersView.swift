@@ -60,22 +60,25 @@ extension Components.Schemas.TrackerRatio {
         return (change.amount, change.isUp ? Palette.ok : TileInk.muted)
     }
 
-    /// Under "Ratio not read": the last ratio read, when there is one, then what to do.
-    var notReadAdvice: String {
-        let advice = "Set a new key in Quai Home's console, Trackers."
-        guard let ratio, let readAt else { return advice }
-        let when = Date(timeIntervalSince1970: readAt / 1000).formatted(.relative(presentation: .named))
-        return "Last read \(when) (\(Format.ratio(ratio))). \(advice)"
+    /// The tracker refused its key, the one failure a new key settles. Told by Quai Home's own words, as every version says them.
+    var isKeyRefused: Bool { notRead?.reason.hasPrefix("Key refused") == true }
+
+    /// At the card's foot while its ratio isn't read: "Key refused", the HTTP status left out.
+    var notReadLine: String? {
+        isKeyRefused ? "Key refused" : notRead?.reason
     }
 
-    /// Under a disabled tracker's chart: "Disabled in Prowlarr by Quai on Dec 1: Radarr and Sonarr
-    /// don't download from it."; without Quai's date, disabled by hand. Nil while enabled.
-    func disabledNote(locale: Locale = .current, timeZone: TimeZone = .current) -> String? {
-        guard isDisabled else { return nil }
-        let consequence = "Radarr and Sonarr don't download from it."
-        guard let disabledAt else { return "Disabled in Prowlarr: \(consequence)" }
-        let day = Date(timeIntervalSince1970: disabledAt / 1000).day(locale: locale, timeZone: timeZone)
-        return "Disabled in Prowlarr by Quai on \(day): \(consequence)"
+    /// Under it: "Last read 3 days ago"; nil when it never was.
+    var lastReadLine: String? {
+        readAt.map { "Last read \(Date(timeIntervalSince1970: $0 / 1000).formatted(.relative(presentation: .named)))" }
+    }
+
+    /// At a disabled tracker's foot: "Disabled by Quai", with since when under it; by hand, "Disabled in Prowlarr".
+    var disabledLine: String { disabledAt == nil ? "Disabled in Prowlarr" : "Disabled by Quai" }
+
+    /// "Since Dec 1"; nil when it was disabled by hand.
+    func disabledSinceLine(locale: Locale = .current, timeZone: TimeZone = .current) -> String? {
+        disabledAt.map { "Since \(Date(timeIntervalSince1970: $0 / 1000).day(locale: locale, timeZone: timeZone))" }
     }
 
     /// "↑ 4.82 TB uploaded  ↓ 2 TB downloaded", what the tracker gives of them; nil when neither.
@@ -148,6 +151,15 @@ extension Collection<Components.Schemas.TrackerRatio> {
     /// When the latest reading of any tracker was.
     var lastRead: Date? {
         compactMap(\.readAt).max().map { Date(timeIntervalSince1970: $0 / 1000) }
+    }
+}
+
+extension URL {
+    /// The console's address on one of its pages: "http://umbrel.local:3078/#trackers".
+    func consolePage(_ page: String) -> URL {
+        guard var parts = URLComponents(url: self, resolvingAgainstBaseURL: true) else { return self }
+        parts.fragment = page
+        return parts.url ?? self
     }
 }
 
@@ -262,16 +274,6 @@ struct TrackerCard: View {
                 if let state { IndexerStateWord(state: state) }
             }
             figures
-            if let notRead = tracker.notRead {
-                VStack(alignment: .leading, spacing: 2) {
-                    Label("Ratio not read: \(notRead.reason)", systemImage: "exclamationmark.triangle.fill")
-                        .font(QuaiFont.caption.weight(.semibold))
-                        .foregroundStyle(Palette.toFix)
-                    Text(tracker.notReadAdvice)
-                        .font(QuaiFont.caption)
-                        .foregroundStyle(Palette.secondaryText)
-                }
-            }
             chart
             if !showsBonusPoints, let transfer = tracker.transfer {
                 Text(transfer)
@@ -285,7 +287,7 @@ struct TrackerCard: View {
                     .foregroundStyle(Palette.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            foot
+            feet
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -293,26 +295,18 @@ struct TrackerCard: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// Under a line: until when Prowlarr leaves it out, with Test again; or that it is disabled, with Enable.
-    @ViewBuilder private var foot: some View {
+    /// What needs someone, each under a line with the button that settles it: its key refused, its indexer left out or disabled.
+    @ViewBuilder private var feet: some View {
+        if let line = tracker.notReadLine {
+            TrackerFoot(title: line, caption: tracker.lastReadLine, color: Palette.toFix) {
+                if tracker.isKeyRefused { NewKeyButton() }
+            }
+        }
         if let state, state.state != .works {
-            Rectangle().fill(Palette.separator).frame(height: 1)
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    if state.isFailing {
-                        Text(state.leftOutLine())
-                            .font(QuaiFont.subheadline)
-                            .foregroundStyle(Palette.primaryText)
-                        if let failing = state.failingLine() {
-                            Text(failing).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
-                        }
-                    } else if let note = tracker.disabledNote() {
-                        Text(note).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
-                    }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityElement(children: .combine)
-                Spacer(minLength: 8)
+            TrackerFoot(
+                title: state.isFailing ? state.leftOutLine() : tracker.disabledLine,
+                caption: state.isFailing ? state.failingLine() : tracker.disabledSinceLine()
+            ) {
                 IndexerButton(state: state, name: tracker.name) {
                     if state.isFailing, let id = tracker.indexerId {
                         try await connection.testIndexerAgain(id, period: period)
@@ -399,6 +393,49 @@ struct TrackerCard: View {
             Text("A reading every hour.")
                 .font(QuaiFont.caption)
                 .foregroundStyle(Palette.tertiaryText)
+        }
+    }
+}
+
+/// At a tracker card's foot, under a line: what needs someone in a few words, and the button that settles it.
+private struct TrackerFoot<Action: View>: View {
+    let title: String
+    let caption: String?
+    var color = Palette.primaryText
+    @ViewBuilder let action: Action
+
+    var body: some View {
+        Rectangle().fill(Palette.separator).frame(height: 1)
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(QuaiFont.subheadline)
+                    .foregroundStyle(color)
+                if let caption {
+                    Text(caption).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 8)
+            action
+        }
+    }
+}
+
+/// Opens Quai Home's console on its Trackers page, where a key is set; nothing when this iPhone has no address of it.
+private struct NewKeyButton: View {
+    @Environment(Connection.self) private var connection
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        if !connection.consoleURLs.isEmpty {
+            Button("Set new key") {
+                Task { if let console = await connection.consoleToOpen() { openURL(console.consolePage("trackers")) } }
+            }
+            .buttonStyle(FixButtonStyle(prominent: false))
+            .fixedSize()
+            .accessibilityHint("Opens Quai Home's console")
         }
     }
 }

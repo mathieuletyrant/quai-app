@@ -90,18 +90,17 @@ struct IndexersTests {
     @Test func anIndexerWithoutARatioSaysWhatItIsAndWhy() throws {
         func subtitle(_ json: String) throws -> String? { try trackers(others: json).others.first?.subtitle }
         #expect(try subtitle(other(1, "A")) == "Public")
-        #expect(try subtitle(other(1, "A", state: "disabled")) == "Public · disabled in Prowlarr")
+        #expect(try subtitle(other(1, "A", state: "disabled")) == "Public · disabled")
         #expect(try subtitle(other(1, "A", kind: "semiPrivate")) == "Semi-private")
         #expect(try subtitle(other(1, "A", kind: "private", extra: #","ratio":"notSupported""#)) == "Private · Quai can't read its ratio yet")
         #expect(try subtitle(other(1, "A", kind: "private", extra: #","ratio":"noKey""#)) == "Private · its key isn't set")
         #expect(try subtitle(#"{"id":1,"name":"A"}"#) == nil)
-        #expect(try subtitle(#"{"id":1,"name":"A","indexer":{"state":"disabled"}}"#) == "Disabled in Prowlarr")
+        #expect(try subtitle(#"{"id":1,"name":"A","indexer":{"state":"disabled"}}"#) == "Disabled")
     }
 
-    @Test func theNoteUnderTheOthersSaysHowToGetARatioToAHomeWithoutOne() throws {
-        #expect(try trackers(ratio("Aurora"), others: other(1, "A")).othersNote == "Without a ratio: their state is Prowlarr's.")
-        #expect(try trackers(others: other(1, "A")).othersNote.hasPrefix("A public indexer has no account, so no ratio. For a private"))
-        #expect(try trackers(others: other(1, "A", kind: "private")).othersNote.hasPrefix("For a private tracker's ratio"))
+    @Test func onlyAHomeWithoutARatioIsToldWhereOneComesFrom() throws {
+        #expect(try trackers(ratio("Aurora"), others: other(1, "A")).othersNote == nil)
+        #expect(try trackers(others: other(1, "A")).othersNote != nil)
     }
 
     @Test func theTileSaysFailingFirstThenWhatItIs() throws {
