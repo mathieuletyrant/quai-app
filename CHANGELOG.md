@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.40.1](https://github.com/mathieuletyrant/quai-app/compare/v3.40.0...v3.40.1) (2026-12-18)
+
+
+### 🐛 Fixes
+
+* **ios:** the App Store's icon is the ring again, not a solid block ([#367](https://github.com/mathieuletyrant/quai-app/issues/367)) ([42fcff0](https://github.com/mathieuletyrant/quai-app/commit/42fcff075d99830a402bed98dd8f2f93bf3c53b7))
+
 ## [3.40.0](https://github.com/mathieuletyrant/quai-app/compare/v3.39.0...v3.40.0) (2026-12-18)
 
 
