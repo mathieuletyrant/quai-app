@@ -28,6 +28,9 @@ extension Components.Schemas.ServicesOverview {
         items.filter { $0.answers && !($0.service == .gluetun && vpn != nil && !$0.hasSite) }
     }
 
+    /// Whether a service of the grid has no arrow: the note under it says why.
+    var missesASite: Bool { answering.contains { !$0.hasSite } }
+
     /// "All 7 answer", "6 of 7 answer".
     var headline: String {
         if notAnswering.isEmpty { return items.count == 1 ? "It answers" : "All \(items.count) answer" }
@@ -93,7 +96,7 @@ struct ServicesView: View {
                         ServiceButton(item: item, opening: opening == item.id, open: open) { ServiceCell(item: item, opening: $0) }
                     }
                 }
-                if services.items.contains(where: { !$0.hasSite && $0.service != .gluetun }) {
+                if services.missesASite {
                     Text("A service without an arrow has no site set. Set it in the console's Services page.")
                         .font(QuaiFont.caption)
                         .foregroundStyle(Palette.secondaryText)

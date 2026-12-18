@@ -13,11 +13,11 @@ extension Components.Schemas.VpnState {
     /// The port its provider forwards, in digits alone ("51413"); nil when it forwards none.
     var port: String? { forwardedPort.map { String(Int($0)) } }
 
-    /// The Services tile's line, small, beside the shield: the city it comes out at ("Amsterdam"), "VPN down".
+    /// The Services tile's line, small, beside the shield: the city it comes out at ("VPN · Amsterdam"), "VPN down".
     var shortLine: String {
         guard up else { return "VPN down" }
         let city = place?.prefix { $0 != "," } ?? ""
-        return city.isEmpty ? "VPN up" : String(city)
+        return city.isEmpty ? "VPN up" : "VPN · \(city)"
     }
 
     /// The Services tile's line, large: "VPN up · Amsterdam, Netherlands", "VPN down · stopped".

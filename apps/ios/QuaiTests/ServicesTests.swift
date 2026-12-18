@@ -48,12 +48,24 @@ struct ServicesTests {
         #expect(silent.answering.isEmpty)
     }
 
+    @Test func theNoteOnArrowsIsThereWhenAServiceOfTheGridHasNoSite() throws {
+        let vpn = #""vpn":{"status":"running","up":true}"#
+        let site = #""webUrls":["http://umbrel.local:7878"]"#
+        #expect(try overview(#"{"items":[{"service":"radarr","answers":true}]}"#).missesASite)
+        #expect(try !overview(#"{"items":[{"service":"radarr","answers":true,\#(site)}]}"#).missesASite)
+        // Gluetun in the grid, its VPN not read: as any other. The VPN's card has no arrow to explain.
+        #expect(try overview(#"{"items":[{"service":"gluetun","answers":true}]}"#).missesASite)
+        #expect(try !overview(#"{"items":[{"service":"radarr","answers":true,\#(site)},{"service":"gluetun","answers":true}],\#(vpn)}"#).missesASite)
+        // Not answering: it isn't in the grid.
+        #expect(try !overview(#"{"items":[{"service":"radarr","answers":true,\#(site)},{"service":"sonarr","answers":false}]}"#).missesASite)
+    }
+
     @Test func theVpnUpSaysWhereItComesOutAndThePortForwarded() throws {
         let vpn = try #require(overview(#"{"items":[],"vpn":{"status":"running","up":true,"place":"Amsterdam, Netherlands","address":"185.107.56.20","forwardedPort":51413}}"#).vpn)
         #expect(vpn.headline == "Up · Amsterdam, Netherlands")
         #expect(vpn.port == "51413")
         #expect(vpn.since == nil)
-        #expect(vpn.shortLine == "Amsterdam")
+        #expect(vpn.shortLine == "VPN · Amsterdam")
         #expect(vpn.longLine == "VPN up · Amsterdam, Netherlands")
     }
 
