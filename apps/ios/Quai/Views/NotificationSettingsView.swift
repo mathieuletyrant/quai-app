@@ -264,7 +264,7 @@ struct NotificationSettingsView: View {
                     GroupedSection(header: "This home", footer: "For every iPhone: what shows on the To fix list.") {
                         HomeFixRows(
                             rows: fixRows,
-                            trackers: connection.trackersTile ?? [],
+                            trackers: connection.trackersTile?.trackers ?? [],
                             settings: Binding(get: { homeFixes }, set: { saveHomeFixes($0) })
                         )
                     }
