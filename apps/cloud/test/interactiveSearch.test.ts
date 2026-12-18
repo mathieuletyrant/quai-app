@@ -141,6 +141,16 @@ describe("GET /api/library/:id/releases", () => {
       expect(found.packsLeftOut).toBe(0)
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("a pack with an episode Sonarr doesn't monitor is left out and counted, even with nothing on disk", () =>
+    Effect.gen(function*() {
+      const { library } = yield* phone({
+        "sonarr GET /api/v3/episode": season((number) => ({ hasFile: false, monitored: number !== 4 }))
+      })
+      const found = yield* library.releases({ params: { id: "series:3:s2" } })
+      expect(found.items.map((release) => release.title)).toEqual([e09, e09e10])
+      expect(found.packsLeftOut).toBe(1)
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("only packs left out, or nothing at all: an empty list that says which", () =>
     Effect.gen(function*() {
       const { library } = yield* phone({ "radarr GET /api/v3/release": { json: [] } })
@@ -305,16 +315,13 @@ describe("the releases offered", () => {
     mappedEpisodeInfo: ids.map((id) => id === undefined ? {} : { id })
   })
 
-  it("never one with an episode that isn't known to miss its file", () => {
-    const onDisk = new Set([308])
-    const records = [bringing(309, 310), bringing(309, undefined), bringing(308), bringing(), {
-      guid: "y",
-      indexerId: 1
-    }]
-    expect(offered(wanted, records, onDisk)).toEqual({ items: [], packsLeftOut: 0 })
-    expect(offered(wanted, [bringing(309), bringing(308, 309)], onDisk)).toEqual({
+  it("never one with an episode not known to be missing: counted, when it brings one searched for", () => {
+    const other = [bringing(308), bringing(), { guid: "y", indexerId: 1 }]
+    expect(offered(wanted, other)).toEqual({ items: [], packsLeftOut: 0 })
+    expect(offered(wanted, [bringing(309), bringing(308, 309), bringing(309, undefined), ...other])).toEqual({
       items: [bringing(309)],
-      packsLeftOut: 1
+      packsLeftOut: 2
     })
+    expect(offered({ ...wanted, missingIds: [309, 310] }, [bringing(309, 310)]).packsLeftOut).toBe(0)
   })
 })

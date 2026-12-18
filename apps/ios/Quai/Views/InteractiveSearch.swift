@@ -15,8 +15,8 @@ extension Releases {
     var packsNotice: (title: String, reason: String)? {
         guard let packsLeftOut, packsLeftOut > 0 else { return nil }
         return packsLeftOut == 1
-            ? ("1 pack left out", "It holds episodes you already have.")
-            : ("\(packsLeftOut) packs left out", "They hold episodes you already have.")
+            ? ("1 pack left out", "It also holds episodes that aren't missing.")
+            : ("\(packsLeftOut) packs left out", "They also hold episodes that aren't missing.")
     }
 
     /// "42 releases · Best first", "12 of 42 releases · Score" while the rejected are hidden.

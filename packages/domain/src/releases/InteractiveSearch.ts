@@ -10,7 +10,7 @@ import {
 } from "../integrations/arr.ts"
 import { readJson } from "../integrations/Integration.ts"
 import { radarrQueueRowsRead } from "../integrations/radarr.ts"
-import { episodesRead, sonarrQueueRowsRead } from "../integrations/sonarr.ts"
+import { sonarrQueueRowsRead } from "../integrations/sonarr.ts"
 import { serviceName } from "../library/TitleReads.ts"
 
 /**
@@ -56,37 +56,21 @@ const isFor = (wanted: Wanted, { episodeId, movieId }: QueueRecord) =>
 
 /**
  * Which releases to offer, so that grabbing never replaces a file: for episodes, only those bringing
- * one searched for and nothing but missing ones. `packsLeftOut` counts those that bring one with
- * episodes `onDisk`; a release of other episodes, or that Sonarr matched to none, is neither.
+ * one searched for and nothing but missing ones. `packsLeftOut` counts the others that bring one; a
+ * release of other episodes, or that Sonarr matched to none, is neither.
  */
 export const offered = (
   wanted: Wanted,
-  records: ReadonlyArray<ReleaseRecord>,
-  onDisk: ReadonlySet<number>
+  records: ReadonlyArray<ReleaseRecord>
 ): { readonly items: ReadonlyArray<ReleaseRecord>; readonly packsLeftOut: number } => {
   if (wanted.kind === "movie") return { items: records, packsLeftOut: 0 }
   const searched = new Set(wanted.episodeIds)
   const missing = new Set([...wanted.episodeIds, ...wanted.missingIds ?? []])
-  const bringing = records.flatMap((record) => {
-    const ids = (record.mappedEpisodeInfo ?? []).map((info) => info.id)
-    return ids.some((id) => id !== undefined && searched.has(id)) ? [{ ids, record }] : []
-  })
-  return {
-    items: bringing.filter(({ ids }) => ids.every((id) => id !== undefined && missing.has(id))).map(({ record }) =>
-      record
-    ),
-    packsLeftOut: bringing.filter(({ ids }) => ids.some((id) => id !== undefined && onDisk.has(id))).length
-  }
+  const brings = (record: ReleaseRecord) => (record.mappedEpisodeInfo ?? []).map((info) => info.id)
+  const bringing = records.filter((record) => brings(record).some((id) => id !== undefined && searched.has(id)))
+  const items = bringing.filter((record) => brings(record).every((id) => id !== undefined && missing.has(id)))
+  return { items, packsLeftOut: bringing.length - items.length }
 }
-
-/** The episodes of the season's series with their file; None when Sonarr didn't say. */
-const episodesOnDisk = (reads: HomeReads["Service"], wanted: Wanted) =>
-  wanted.kind === "movie"
-    ? Effect.succeed(Option.some(new Set<number>()))
-    : Effect.map(
-      reads.read(episodesRead(wanted.seriesId)),
-      Option.map((episodes) => new Set(episodes.filter(({ hasFile }) => hasFile === true).map(({ id }) => id)))
-    )
 
 /** The releases the indexers have now, accepted ones first, then as Radarr or Sonarr ranks them. */
 export const searchReleases = <E>(
@@ -95,24 +79,23 @@ export const searchReleases = <E>(
 ): Effect.Effect<Releases, HomeOffline | E> =>
   Effect.gen(function*() {
     const service = serviceOf(wanted)
-    const [body, queue, onDisk] = yield* Effect.all([
+    const [body, queue] = yield* Effect.all([
       reads.write({ service, method: "GET", path: searchPath(wanted) }, failed, { timeoutMs: searchTimeoutMs }),
       // What a grab would double: not the queue of a minute ago, which a screen may be shown.
       Effect.provideService(
         reads.read(wanted.kind === "movie" ? radarrQueueRowsRead : sonarrQueueRowsRead),
         AnswersKeptFor,
         answerKeptMs
-      ),
-      episodesOnDisk(reads, wanted)
+      )
     ], { concurrency: "unbounded" })
     const records = readJson(ReleaseRecords, body)
     if (Option.isNone(records)) {
       return yield* Effect.fail(failed(`${serviceName[service]} answered something Quai can't read`))
     }
-    const { items, packsLeftOut } = offered(wanted, records.value, Option.getOrElse(onDisk, () => new Set<number>()))
+    const { items, packsLeftOut } = offered(wanted, records.value)
     return {
       items: toReleases(items),
-      ...(Option.isSome(onDisk) ? { packsLeftOut } : {}),
+      packsLeftOut,
       ...(Option.isSome(queue)
         ? { downloading: queue.value.records.some((record) => isFor(wanted, record) && isStillDownloading(record)) }
         : {})

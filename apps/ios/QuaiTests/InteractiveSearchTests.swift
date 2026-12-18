@@ -23,7 +23,7 @@ struct InteractiveSearchTests {
 
     @Test func thePacksLeftOutAreCounted() throws {
         #expect(try releases(#","packsLeftOut":3"#).packsNotice?.title == "3 packs left out")
-        #expect(try releases(#","packsLeftOut":1"#).packsNotice?.reason == "It holds episodes you already have.")
+        #expect(try releases(#","packsLeftOut":1"#).packsNotice?.reason == "It also holds episodes that aren't missing.")
         #expect(try releases(#","packsLeftOut":0"#).packsNotice == nil)
         // A Quai Home that doesn't count them.
         #expect(try releases().packsNotice == nil)

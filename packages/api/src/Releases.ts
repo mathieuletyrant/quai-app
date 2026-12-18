@@ -31,9 +31,8 @@ export const Releases = Schema.Struct({
   /** Accepted ones first, then as Radarr or Sonarr ranks them. */
   items: Schema.Array(Release),
   /**
-   * How many packs were left out of `items`: they hold what is searched for and episodes already on
-   * disk, which grabbing them could replace. Absent when Sonarr didn't say what is on disk, or from a
-   * Quai Home older than it.
+   * How many packs were left out of `items`: they bring what is searched for along with episodes that
+   * aren't missing (on disk, not monitored). Absent from a Quai Home older than it.
    */
   packsLeftOut: Schema.optionalKey(Schema.Int),
   /**

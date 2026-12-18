@@ -1043,25 +1043,12 @@ describe("fixes", () => {
       )
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("interactive search: says how many packs it left out", () =>
-    Effect.gen(function*() {
-      const onDisk = Array.from({ length: 8 }, (_, index) => ({
-        id: 301 + index,
-        seriesId: 3,
-        seasonNumber: 2,
-        episodeNumber: 1 + index,
-        hasFile: true
-      }))
-      const { api } = yield* setUp({ answer: recorded({ "sonarr GET /api/v3/episode": { json: onDisk } }) })
-      expect((yield* api.releases({ params: { id: "missing-season-3-2" } })).packsLeftOut).toBe(1)
-    }).pipe(Effect.provide(TestApp)))
-
-  it.effect("interactive search: doesn't count the packs when Sonarr doesn't say what is on disk", () =>
+  it.effect("interactive search: says how many packs it left out, whether or not Sonarr lists its episodes", () =>
     Effect.gen(function*() {
       const { api } = yield* setUp({ answer: recorded({ "sonarr GET /api/v3/episode": { status: 500 } }) })
       const releases = yield* api.releases({ params: { id: "missing-season-3-2" } })
       expect(releases.items).toHaveLength(2)
-      expect(releases).not.toHaveProperty("packsLeftOut")
+      expect(releases.packsLeftOut).toBe(1)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("grab: sends the release's guid and indexer, only while the title still has no file", () =>

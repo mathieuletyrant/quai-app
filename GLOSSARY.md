@@ -489,7 +489,8 @@ isn't listed, only counted.
 _Avoid_: search releases, manual search
 
 **Pack left out** (`packsLeftOut`). A release an *interactive search* found that brings an episode
-searched for along with episodes already on disk: grabbing it could replace their files.
+searched for along with one that isn't missing: already on disk, whose file grabbing it could replace,
+or one Sonarr won't download on its own (not monitored).
 
 **Disk readings**. Each media disk's free space, read every hour and kept for good, so a cleanup
 can be told from a grab. Shown in the app's **Storage** screen, opened from the Home's storage tile.
