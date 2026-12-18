@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.40.0](https://github.com/mathieuletyrant/quai-app/compare/v3.39.0...v3.40.0) (2026-12-18)
+
+
+### ✨ Features
+
+* **ios:** the Services screen as a grid with the VPN's card, and the VPN on the Services tile ([#365](https://github.com/mathieuletyrant/quai-app/issues/365)) ([bf42ee2](https://github.com/mathieuletyrant/quai-app/commit/bf42ee23a0219c3b0f7b14eb928d6e934ba30d3e))
+
 ## [3.39.0](https://github.com/mathieuletyrant/quai-app/compare/v3.38.0...v3.39.0) (2026-12-18)
 
 
