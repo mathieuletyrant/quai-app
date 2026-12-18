@@ -32,7 +32,9 @@ const fakeLink = Layer.mergeAll(
     webhook: (service, receivedAt, body) => Effect.sync(() => void sent.push({ service, receivedAt, body })),
     console: () => Effect.die(new Error("not in this test")),
     pairingHashes: Effect.succeed([]),
-    pairingChanged: Effect.never
+    pairingChanged: Effect.never,
+    offlineRecipients: Effect.succeed([]),
+    devicesChanged: Effect.never
   })
 )
 

@@ -10,6 +10,7 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Socket } from "effect/socket"
 import { createPublicKey, randomBytes, verify } from "node:crypto"
 import { makeChannelLedger, maxChannelsPerHome } from "./HomeChannels.ts"
+import { makeOfflineNotices, Timing as OfflineTiming } from "./OfflineNotices.ts"
 import { makeRefusalLedger, type Outdated, outdatedSide, type Refusal } from "./Refusals.ts"
 
 type HomeMessage = HomeProtocol.HomeMessage
@@ -122,8 +123,8 @@ export const verifyProof = (publicKey: string, nonce: string, signature: string)
 
 /**
  * Every Quai Home's WebSocket to `/home`: the handshake, which proves the home's key and names the
- * home, then the relay of the app's requests to it and the pushes it asks for. The same home
- * connecting again replaces its old connection.
+ * home, then the relay of the app's requests to it, the pushes it asks for, and its iPhones told
+ * when it stays offline. The same home connecting again replaces its old connection.
  */
 export class HomeLinks extends Context.Service<HomeLinks, {
   /** Serves one connection from a Quai Home, until it closes. */
@@ -177,6 +178,7 @@ export class HomeLinks extends Context.Service<HomeLinks, {
         }
       })
 
+    const scope = yield* Effect.scope
     /** The connection of each home connected now. */
     const connections = new Map<string, Connection>()
     const requestCount = yield* Ref.make(0)
@@ -213,6 +215,7 @@ export class HomeLinks extends Context.Service<HomeLinks, {
 
     const channels = makeChannelLedger()
     const refusals = makeRefusalLedger()
+    const offlineNotices = makeOfflineNotices(apns)
     const refusal = (reason: string, tokenGone = false) => new ApnsError({ status: null, reason, tokenGone })
     /** A channel APNs no longer holds is no home's any more. */
     const releasedIfGone = (channelId: string) => (error: ApnsError) =>
@@ -268,6 +271,10 @@ export class HomeLinks extends Context.Service<HomeLinks, {
       )
     })
     yield* Effect.forkScoped(Effect.forever(Effect.andThen(Effect.sleep(Timing.abandonedSweepMs), closeAbandoned)))
+
+    yield* Effect.forkScoped(
+      Effect.forever(Effect.andThen(Effect.sleep(OfflineTiming.sweepMs), offlineNotices.sweep))
+    )
 
     /**
      * Does what a home asked of APNs (a push, a broadcast, a channel opened or closed) with the
@@ -407,11 +414,15 @@ export class HomeLinks extends Context.Service<HomeLinks, {
         if (previous !== undefined) yield* Deferred.succeed(previous.replaced, undefined)
         connections.set(homeId, connection)
         channels.connected(homeId)
+        // Not this connection's: it may drop before Apple answered.
+        yield* Effect.forkIn(offlineNotices.connected(homeId), scope)
         yield* Effect.addFinalizer(() =>
           Effect.gen(function*() {
             if (connections.get(homeId) === connection) {
               connections.delete(homeId)
-              channels.disconnected(homeId, yield* Clock.currentTimeMillis)
+              const at = yield* Clock.currentTimeMillis
+              channels.disconnected(homeId, at)
+              offlineNotices.disconnected(homeId, at)
             }
             const offline = new HomeError({ reason: "offline", message: offlineMessage })
             for (const answer of connection.relayed.values()) yield* Deferred.fail(answer, offline)
@@ -447,6 +458,13 @@ export class HomeLinks extends Context.Service<HomeLinks, {
             case "PairingCodes":
               connection.pairingHashes = new Set(message.hashes.slice(0, HomeProtocol.maxPairingCodes))
               return
+            case "OfflineRecipients":
+              // Replaced by a newer connection of its home, this one says nothing any more.
+              if (connections.get(homeId) !== connection) return
+              return offlineNotices.recipients(
+                homeId,
+                message.recipients.slice(0, HomeProtocol.maxOfflineRecipients)
+              )
             case "Pong":
             case "Hello":
             case "Proof":

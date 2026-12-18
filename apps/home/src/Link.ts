@@ -90,7 +90,8 @@ export interface LinkDiagnostics {
 /**
  * The one WebSocket to Quai Cloud. Quai Home runs Quai for its home: over the link it only
  * proves the home key, answers the app's requests the Cloud relays, asks the Cloud to send its
- * pushes, and says which pairing codes are open. It reconnects on its own.
+ * pushes, and says which pairing codes are open and which iPhones to notify should it go offline.
+ * It reconnects on its own.
  */
 export class Link extends Context.Service<Link, {
   /** Whether the cloud welcomed this connection. */
@@ -171,16 +172,35 @@ export class Link extends Context.Service<Link, {
             pushes.clear()
           })
         )
-        /** What this connection last told the Cloud of the pairing codes: said again only when it changed. */
-        let told: string | null = null
-        const pairingCodes = Effect.flatMap(local.pairingHashes, (open) => {
-          const hashes = open.slice(0, HomeProtocol.maxPairingCodes)
-          if (told === hashes.join()) return Effect.void
-          told = hashes.join()
-          return write(HomeProtocol.PairingCodes.make({ hashes }))
-        })
+        /** Tells the Cloud this message now, and again each time `changed` made it another one, while connected. */
+        const keepTold = (current: Effect.Effect<HomeMessage>, changed: Effect.Effect<void>) =>
+          Effect.gen(function*() {
+            let told: string | null = null
+            const tell = Effect.flatMap(current, (message) => {
+              const text = JSON.stringify(message)
+              if (told === text) return Effect.void
+              told = text
+              return write(message)
+            })
+            yield* tell
+            yield* Effect.forkScoped(Effect.forever(Effect.andThen(changed, tell)))
+          })
+        const pairingCodes = Effect.map(
+          local.pairingHashes,
+          (open) => HomeProtocol.PairingCodes.make({ hashes: open.slice(0, HomeProtocol.maxPairingCodes) })
+        )
+        const offlineRecipients = Effect.map(
+          local.offlineRecipients,
+          (iphones) =>
+            HomeProtocol.OfflineRecipients.make({
+              recipients: iphones.slice(0, HomeProtocol.maxOfflineRecipients).map((iphone) => ({
+                environment: iphone.apnsEnvironment,
+                deviceToken: iphone.token
+              }))
+            })
+        )
 
-        /** The Cloud welcomed this home: it hears the open pairing codes, now and as they change. */
+        /** The Cloud welcomed this home: it hears the pairing codes and the offline recipients, now and as they change. */
         const welcomed = (message: CloudMessageOf<"Welcome">) =>
           Effect.gen(function*() {
             if (message.homeId !== key.homeId) {
@@ -200,8 +220,8 @@ export class Link extends Context.Service<Link, {
             yield* Ref.set(linked, true)
             // On disk, without holding up the link.
             yield* Effect.forkDetach(cloudSeen.linked)
-            yield* pairingCodes
-            yield* Effect.forkScoped(Effect.forever(Effect.andThen(local.pairingChanged, pairingCodes)))
+            yield* keepTold(pairingCodes, local.pairingChanged)
+            yield* keepTold(offlineRecipients, local.devicesChanged)
           })
 
         /** One of the app's requests: answered by the home's routes, a few at a time. */

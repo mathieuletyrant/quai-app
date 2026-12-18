@@ -20,8 +20,9 @@ _Avoid_: "home" alone for the server, the agent, the bridge
 **Quai Cloud** (`apps/cloud`). The server the app talks to. It is each home's public address and
 its push sender, nothing more: it relays the app's requests (the app relay) and sends the pushes
 Quai Home asks for (push requests) with the APNs key. It serves no interface, calls no service and
-keeps nothing: no database, nothing on disk (in memory, the homes linked and those it refused
-lately). One Quai Cloud serves many homes. It refuses a Quai Home older than protocol 13
+keeps nothing: no database, nothing on disk (in memory, the homes linked, those it refused
+lately, and which iPhones to tell that a home is offline). One Quai Cloud serves many homes. It
+refuses a Quai Home older than protocol 13
 (`HomeProtocol.minProtocolVersion`), which doesn't run Quai itself, once it proved its key: its app is told to update it.
 _Avoid_: the backend, the server (when it could be Quai Home)
 
@@ -177,6 +178,15 @@ _Avoid_: event (a service's), action (a Live Activity's button)
 Cloud down, or the link dropped during the request). Nothing can be read: the whole answer fails,
 it is never a partial one. The console says "Quai Cloud isn't reachable".
 
+**Quai Home offline** (`OfflineNotices`, `OfflineRecipients`, `notifiedOffline`). What tells an
+iPhone that its home has been *offline* for 30 minutes, then that it's back: one notification each
+per outage. Quai Cloud sends it, as nothing at home could: while linked, Quai Home tells it its
+*offline recipients*, the notification tokens of the iPhones that want it, kept in memory and
+forgotten a day after they were told. A Cloud that restarts forgets an outage going on: neither it
+nor its end is said then. Each iPhone turns it off for itself (Settings → Alerts → This iPhone ·
+Notify me when). Not an *alert*: those are the home's, worked out by Quai Home.
+_Avoid_: home down, disconnected, outage alert
+
 **Update required** (`UpdateRequired`, 503). Quai Cloud refused the home's Quai Home at its
 handshake for its protocol: one of the two is too old for the other (`outdated`: `quaiHome` or
 `quaiCloud`). The app is told which to update, in words, instead of *offline*, while the Cloud
@@ -239,8 +249,8 @@ that fails is `InvalidSignature`, with what to do, never `Unauthorized`: the iPh
 paired.
 
 **iPhone preferences** (`DevicePreferences`). What one iPhone chooses for itself, in the app: what
-it is notified of (alerts, fixes, gone), its Home tiles, its requester. Its flows are its own, not
-preferences.
+it is notified of (alerts, *Quai Home offline*, fixes, gone), its Home tiles, its requester. Its
+flows are its own, not preferences.
 
 **This home / This iPhone**. The app's words for whose a setting is. *This home*: the same for every
 iPhone, set from any of them (which alerts Quai watches and their thresholds). *This iPhone*: its

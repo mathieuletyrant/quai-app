@@ -117,7 +117,12 @@ enum NotificationRows {
         case .alerts:
             let offered = alerts(home: services).map(\.kind).filter { homeAlerts?.isWatched($0) ?? true }
             let wanted = Set(preferences.notifiedAlertKinds)
-            return (offered.filter(wanted.contains).count, offered.count)
+            // Quai Home offline: on offer when this home's Quai Home knows it.
+            let offline = preferences.notifiedOffline
+            return (
+                offered.filter(wanted.contains).count + (offline == true ? 1 : 0),
+                offered.count + (offline == nil ? 0 : 1)
+            )
         case .toFix:
             let offered = fixes(home: services).map(\.kind).filter { homeFixes?.isWatched($0) ?? true }
             let wanted = Set(preferences.notifiedFixes)
@@ -316,6 +321,16 @@ struct NotificationSettingsView: View {
                             save(\.notifiedAlerts, NotificationRows.choosing(row.kind, on, in: preferences.notifiedAlertKinds))
                         }),
                         unavailable: notifies.enabled ? nil : "Not watched for this home"
+                    )
+                }
+                // Not an alert of the home's: Quai Cloud tells it, nothing at home could. A Quai Home
+                // from before doesn't know it, and has no switch.
+                if let notifiedOffline = preferences.notifiedOffline {
+                    NotificationToggle(
+                        label: "Quai Home offline",
+                        services: ["home"],
+                        isOn: Binding(get: { notifiedOffline }, set: { save(\.notifiedOffline, $0) }),
+                        detail: "No answer for 30 minutes"
                     )
                 }
             }

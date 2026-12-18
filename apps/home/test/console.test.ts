@@ -94,6 +94,8 @@ const consoleServer = (options: {
       webhook: () => Effect.void,
       pairingHashes: Effect.succeed([]),
       pairingChanged: Effect.never,
+      offlineRecipients: Effect.succeed([]),
+      devicesChanged: Effect.never,
       console: (request) =>
         Effect.sync(() => {
           relayed.push(request)

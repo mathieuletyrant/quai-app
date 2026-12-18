@@ -18,7 +18,10 @@ export interface Plain {
 }
 
 /** The APNs request of a plain notification to one recipient. */
-const plainRequest = (recipient: AlertRecipient, notification: Plain): ApnsRequest => ({
+export const plainRequest = (
+  recipient: Pick<AlertRecipient, "apnsEnvironment" | "token">,
+  notification: Plain
+): ApnsRequest => ({
   pushType: "alert",
   environment: recipient.apnsEnvironment,
   deviceToken: recipient.token,

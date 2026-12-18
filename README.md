@@ -65,8 +65,9 @@ Quai has two parts.
   It sets up the Radarr and Sonarr webhooks and polls only what's needed. It connects out: no port
   to open.
 - ☁️ **Quai Cloud** is how the app reaches your Quai Home from anywhere, and what sends its pushes
-  through Apple, signed with the push key. It relays, computes nothing and stores nothing. Each iPhone signs its requests with a key made at
-  pairing that never leaves it, so the Cloud can carry a request but not make one.
+  through Apple, signed with the push key. It relays, computes nothing and stores nothing. It also
+  tells your iPhones when Quai Home has been offline for 30 minutes. Each iPhone signs its requests
+  with a key made at pairing that never leaves it, so the Cloud can carry a request but not make one.
 
 ```
  your server                                   anywhere

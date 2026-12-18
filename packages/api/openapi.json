@@ -9795,6 +9795,9 @@
               "type": "string"
             }
           },
+          "notifiedOffline": {
+            "type": "boolean"
+          },
           "gone": {
             "type": "array",
             "items": {

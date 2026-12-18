@@ -9,7 +9,7 @@ import { Service } from "./Service.ts"
  * Over it the Cloud only relays the app's requests to the home (`AppRequest`, answered
  * `AppResponse`) and does what it asks of APNs with the key (`PushRequest`, `BroadcastRequest`,
  * `OpenChannel`, `CloseChannel`, each answered `PushResponse`); the home tells it its open pairing codes' hashes (`PairingCodes`), so a pairing
- * finds its home. The Cloud asks a home for nothing else. Messages are JSON text frames. Bump
+ * finds its home, and which iPhones to notify should it go offline (`OfflineRecipients`). The Cloud asks a home for nothing else. Messages are JSON text frames. Bump
  * `protocolVersion` on any change the other side couldn't follow; the Cloud accepts Homes down to
  * `minProtocolVersion`.
  *
@@ -121,6 +121,23 @@ export const PairingCodes = Schema.TaggedStruct("PairingCodes", {
   hashes: Schema.Array(Schema.String)
 })
 
+/** At most this many iPhones of a home are notified that it is offline. */
+export const maxOfflineRecipients = 50
+
+/**
+ * The iPhones the Cloud notifies should this Quai Home stay offline (GLOSSARY: Quai Home offline):
+ * every one of them, after each Welcome and each time one changes. Their notification tokens alone:
+ * the Cloud keeps them in memory while the home is linked, and a day at most after it said the home
+ * is offline. A Cloud from before leaves this message, and notifies no one.
+ */
+export const OfflineRecipients = Schema.TaggedStruct("OfflineRecipients", {
+  recipients: Schema.Array(Schema.Struct({
+    environment: Schema.Literals(["development", "production"]),
+    deviceToken: Schema.String
+  }))
+})
+export type OfflineRecipients = typeof OfflineRecipients.Type
+
 export const HomeMessage = Schema.Union([
   Hello,
   Proof,
@@ -130,7 +147,8 @@ export const HomeMessage = Schema.Union([
   BroadcastRequest,
   OpenChannel,
   CloseChannel,
-  PairingCodes
+  PairingCodes,
+  OfflineRecipients
 ])
 export type HomeMessage = typeof HomeMessage.Type
 

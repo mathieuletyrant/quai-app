@@ -71,7 +71,7 @@ const withLink = <A, E>(
     )
   })
 
-/** Opens a connection and gets through the handshake: the home then says its open pairing codes (none). */
+/** Opens a connection and gets through the handshake: the home then says its open pairing codes and offline recipients (none). */
 const linked = (connections: Queue.Queue<Connection>, welcome: object = {}) =>
   Effect.gen(function*() {
     const connection = yield* Queue.take(connections)
@@ -79,6 +79,7 @@ const linked = (connections: Queue.Queue<Connection>, welcome: object = {}) =>
     yield* cloud(connection, welcomeOf((yield* HomeKey).homeId, welcome))
     yield* settle
     expect(yield* Queue.take(connection.sent)).toEqual({ _tag: "PairingCodes", hashes: [] })
+    expect(yield* Queue.take(connection.sent)).toEqual({ _tag: "OfflineRecipients", recipients: [] })
     return connection
   })
 
@@ -89,6 +90,20 @@ const routes = (asked: Array<unknown>, request: { readonly path: string }) => {
     ? { status: 200, body: "openapi", contentType: "text/plain" }
     : { status: 204, body: "" }
 }
+
+/** An iPhone's document, paired and nothing more. */
+const deviceDocument = (id: string, more: object = {}) => ({
+  id,
+  name: `iPhone ${id}`,
+  tokenHash: id,
+  apnsEnvironment: "production",
+  pushToStartToken: null,
+  pairedAt: 0,
+  lastSeenAt: null,
+  preferences: {},
+  dismissed: {},
+  ...more
+})
 
 const push = {
   environment: "production",
@@ -321,6 +336,7 @@ describe("link", () => {
         yield* Queue.take(first.sent)
         yield* cloud(first, welcomeOf(home.homeId))
         expect(yield* Queue.take(first.sent)).toEqual({ _tag: "PairingCodes", hashes: ["aaa"] })
+        expect(yield* Queue.take(first.sent)).toEqual({ _tag: "OfflineRecipients", recipients: [] })
         yield* home.documents.put("pairing/bbb", { expiresAt: 9_000 })
         expect(yield* Queue.take(first.sent)).toEqual({ _tag: "PairingCodes", hashes: ["aaa", "bbb"] })
         yield* home.documents.delete("pairing/aaa")
@@ -502,6 +518,40 @@ describe("link", () => {
           lastDrop: link.diagnostics().lastDrop
         })
         expect(link.diagnostics().refused).toBeUndefined()
+      })
+    ))
+
+  it.effect("tells the Cloud which iPhones to notify should it go offline, again only when they change", () =>
+    withLink(({ connections }) =>
+      Effect.gen(function*() {
+        const { documents } = (yield* LocalHome).link
+        const first = yield* linked(connections)
+        const told = { _tag: "OfflineRecipients", recipients: [{ environment: "production", deviceToken: "n-1" }] }
+        yield* documents.put("devices/a", deviceDocument("a", { notificationToken: "n-1" }))
+        yield* settle
+        // The token alone: not the iPhone's name.
+        expect(yield* Queue.take(first.sent)).toEqual(told)
+
+        yield* documents.put("devices/a", deviceDocument("a", { notificationToken: "n-1", lastSeenAt: 5 }))
+        expect(yield* nothingSent(first)).toBe(true)
+        // The iPhone turned it off.
+        yield* documents.put(
+          "devices/a",
+          deviceDocument("a", { notificationToken: "n-1", preferences: { notifiedOffline: false } })
+        )
+        yield* settle
+        expect(yield* Queue.take(first.sent)).toEqual({ ...told, recipients: [] })
+
+        // Every new connection hears them from the start.
+        yield* documents.put("devices/a", deviceDocument("a", { notificationToken: "n-1" }))
+        yield* settle
+        yield* Queue.offer(first.incoming, close)
+        yield* settle
+        yield* TestClock.adjust("1 second")
+        const second = yield* Queue.take(connections)
+        yield* cloud(second, welcomeOf((yield* HomeKey).homeId))
+        yield* settle
+        expect((yield* Queue.takeAll(second.sent)).slice(-1)).toEqual([told])
       })
     ))
 
