@@ -471,6 +471,22 @@ struct AppScreenshots {
         Self.screenshot(unfolded, "03-activity-unfolded")
     }
 
+    /// What's new over the Home after an update: in a home that has everything it tells.
+    @Test(arguments: [UIUserInterfaceStyle.dark, .light])
+    func whatsNew(style: UIUserInterfaceStyle) async throws {
+        let connection = try await Self.pairedConnection()
+        let suite = "AppScreenshots.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let opening = WhatsNewOpening(seen: SeenNovelties(defaults: defaults))
+        let window = try Self.show(RootView(pendingLink: .constant(nil), whatsNew: opening), connection, style: style)
+        try await Self.until("the Home's tiles") { connection.upcoming != nil && connection.library != nil }
+        await opening.launched(isPaired: true) { "preview" }
+        #expect(opening.isShown)
+        try await Self.settle()
+        Self.screenshot(window, style == .dark ? "01-home-whats-new" : "01-home-whats-new-light")
+    }
+
     @Test func settings() async throws {
         let connection = try await Self.pairedConnection()
         // The Home reads the flows and the preferences: Settings then lists its Flows as it opens,

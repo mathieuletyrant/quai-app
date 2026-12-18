@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 /// The tabs of the floating tab bar.
 enum AppTab: Hashable {
@@ -12,21 +13,30 @@ struct QuaiApp: App {
     @State private var pendingLink: PairingLink?
     /// The search, opened from the Lock Screen widget or the control.
     @State private var searchLink: SearchLink?
+    @State private var whatsNew = WhatsNewOpening()
     @Environment(\.scenePhase) private var scenePhase
     /// Chosen in Settings; a value this app no longer knows reads as Automatic.
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.automatic
 
     var body: some Scene {
         WindowGroup {
-            RootView(pendingLink: $pendingLink, searchLink: $searchLink)
+            RootView(pendingLink: $pendingLink, searchLink: $searchLink, whatsNew: whatsNew)
                 .environment(connection)
                 .preferredColorScheme(appearance.colorScheme)
                 .largestTextSize()
                 // The Camera app opens the console's QR code as a quai://pair link; the Lock
                 // Screen's widget and control, quai://search.
                 .onOpenURL { url in
+                    whatsNew.giveWay()
                     if let link = PairingLink(url) { pendingLink = link }
                     if let link = SearchLink(url) { searchLink = link }
+                }
+                .onContinueUserActivity(NSUserActivityTypeLiveActivity) { _ in whatsNew.giveWay() }
+                .task {
+                    await whatsNew.launched(isPaired: connection.isPaired) {
+                        await connection.loadHealth()
+                        return connection.health?.version
+                    }
                 }
                 .task { await connection.watchPushToStartTokens() }
                 .task { await connection.watchActivities() }
@@ -78,10 +88,13 @@ struct RootView: View {
     @State private var taps = NotificationTaps.shared
     /// The Home opens being arranged (the screenshots).
     private let editsHome: Bool
+    /// What's new, opened by itself after an update.
+    @Bindable private var whatsNew: WhatsNewOpening
 
     init(
         pendingLink: Binding<PairingLink?>,
         searchLink: Binding<SearchLink?> = .constant(nil),
+        whatsNew: WhatsNewOpening = WhatsNewOpening(),
         tab: AppTab = .home,
         showsLive: Bool = false,
         editsHome: Bool = false
@@ -91,6 +104,7 @@ struct RootView: View {
         _tab = State(initialValue: tab)
         _showsLive = State(initialValue: showsLive)
         self.editsHome = editsHome
+        self.whatsNew = whatsNew
     }
 
     var body: some View {
@@ -131,6 +145,15 @@ struct RootView: View {
             }
         }
         .tint(.quaiAccent)
+        .sheet(isPresented: $whatsNew.isShown, onDismiss: { whatsNew.closed() }, content: {
+            WhatsNewView(novelties: whatsNew.shown)
+        })
+        // One tapped to launch the app may come before this view.
+        .onChange(of: taps.count, initial: true) { _, count in
+            if count > 0 { whatsNew.giveWay() }
+        }
+        .onChange(of: tab) { whatsNew.giveWay() }
+        .onChange(of: showsLive) { whatsNew.giveWay() }
     }
 }
 
