@@ -1,0 +1,327 @@
+import { describe, expect, it } from "@effect/vitest"
+import { DeviceAuth, QuaiApi } from "@quai/api"
+import { Journal } from "@quai/domain/journal/Journal.ts"
+import { offered } from "@quai/domain/releases/InteractiveSearch.ts"
+import { Effect } from "effect"
+import { HttpClientRequest } from "effect/http"
+import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
+import { TestClock } from "effect/testing"
+import { type FakeHome, makeFakeHome, recordedHome, type Recording } from "./fakeHome.ts"
+import { TestApp } from "./testApp.ts"
+
+const today = Date.parse("2026-12-09T12:00:00Z")
+
+/** Severance's second season, as `sonarr/release.json` names its episodes: the first eight on disk, the last two missing. */
+const episode = (number: number, changes: Readonly<Record<string, unknown>> = {}) => ({
+  id: 300 + number,
+  seriesId: 3,
+  seasonNumber: 2,
+  episodeNumber: number,
+  title: `Episode ${number}`,
+  airDateUtc: "2026-11-20T02:00:00Z",
+  hasFile: number <= 8,
+  monitored: true,
+  ...changes
+})
+const numbers = Array.from({ length: 10 }, (_, index) => index + 1)
+const season = (changes: (number: number) => Readonly<Record<string, unknown>> = () => ({})) => ({
+  json: numbers.map((number) => episode(number, changes(number)))
+})
+
+const routes: Readonly<Record<string, Recording>> = {
+  "radarr GET /api/v3/movie": "radarr/movies.json",
+  "radarr GET /api/v3/queue": "radarr/queue.json",
+  "radarr GET /api/v3/release": "radarr/release.json",
+  "radarr GET /api/v3/wanted/missing": "radarr/wanted-missing.json",
+  "radarr GET /api/v3/history/since": "radarr/history-since.json",
+  "radarr POST /api/v3/release": { json: {} },
+  "sonarr GET /api/v3/series": "sonarr/series.json",
+  "sonarr GET /api/v3/episode": season(),
+  "sonarr GET /api/v3/episodefile": { json: [] },
+  "sonarr GET /api/v3/queue": "sonarr/queue.json",
+  "sonarr GET /api/v3/release": "sonarr/release.json",
+  "sonarr GET /api/v3/wanted/missing": "sonarr/wanted-missing.json",
+  "sonarr GET /api/v3/history/since": "sonarr/history-since.json",
+  "sonarr POST /api/v3/release": { json: {} },
+  "sonarr POST /api/v3/command": { json: {} }
+}
+
+/** An iPhone paired with a fake home, and its clients. */
+const phone = (overrides: Readonly<Record<string, Recording>> = {}) =>
+  Effect.gen(function*() {
+    yield* TestClock.setTime(today)
+    const home = yield* makeFakeHome({ answer: recordedHome(routes, overrides) })
+    yield* home.connect
+    const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+      payload: { serverUrls: [] }
+    })
+    const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+      payload: { name: "iPhone", apnsEnvironment: "development", code: qr.code }
+    })
+    const { fixes, library } = yield* HttpApiTest.groups(QuaiApi, ["library", "fixes"]).pipe(
+      Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
+        next(HttpClientRequest.bearerToken(request, token))))
+    )
+    return { home, library, fixes }
+  })
+
+const searched = (home: FakeHome) =>
+  home.calls.filter((call) => call.method === "GET" && call.path.startsWith("/api/v3/release")).map((call) => call.path)
+const writes = (home: FakeHome) =>
+  home.calls.filter((call) => call.method !== "GET").map(({ body, path, service }) => ({ service, path, body }))
+
+const picked = { guid: "https://eztv.example/2", indexerId: 2 }
+const e09 = "Severance.S02E09.1080p.ATVP.WEB-DL.DDP5.1.H.264-NTb"
+const e09e10 = "Severance.S02E09E10.720p.ATVP.WEB-DL.DDP5.1.H.264-NTb"
+
+describe("GET /api/library/:id/releases", () => {
+  it.effect("a movie's: every release, accepted first, and nothing downloading", () =>
+    Effect.gen(function*() {
+      const { home, library } = yield* phone()
+      const found = yield* library.releases({ params: { id: "movie:48" } })
+      expect(found.items.map((release) => release.rejected)).toEqual([false, false, true])
+      expect(found).toMatchObject({ packsLeftOut: 0, downloading: false })
+      expect(searched(home)).toEqual(["/api/v3/release?movieId=48"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("in the order Radarr ranks them, the rejected last, with what it scores them on", () =>
+    Effect.gen(function*() {
+      const one = { indexerId: 1, qualityWeight: 1401 }
+      const { library } = yield* phone({
+        "radarr GET /api/v3/release": {
+          json: [
+            { ...one, guid: "seeded", releaseWeight: 2, seeders: 900, customFormatScore: -10, customFormats: null },
+            { ...one, guid: "rejected", releaseWeight: 0, rejected: true, rejections: ["Too small"] },
+            {
+              ...one,
+              guid: "preferred",
+              releaseWeight: 1,
+              seeders: 3,
+              customFormatScore: 1500,
+              customFormats: [{ id: 1, name: "MULTi" }, { id: 2 }]
+            }
+          ]
+        }
+      })
+      const { items } = yield* library.releases({ params: { id: "movie:48" } })
+      expect(items.map((release) => release.guid)).toEqual(["preferred", "seeded", "rejected"])
+      expect(items[0]).toMatchObject({ customFormatScore: 1500, customFormats: ["MULTi"], qualityWeight: 1401 })
+      expect(items[1]).toMatchObject({ customFormatScore: -10, customFormats: [] })
+      // Not said: not made up.
+      expect(items[2]).not.toHaveProperty("customFormatScore")
+      expect(items[2]).not.toHaveProperty("customFormats")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a season's: a pack holding episodes on disk is left out, and counted", () =>
+    Effect.gen(function*() {
+      const { home, library } = yield* phone()
+      const found = yield* library.releases({ params: { id: "series:3:s2" } })
+      // The extras, which Sonarr matched to no episode, are neither offered nor counted.
+      expect(found.items.map((release) => release.title)).toEqual([e09, e09e10])
+      expect(found).toMatchObject({ packsLeftOut: 1, downloading: false })
+      expect(searched(home)).toEqual(["/api/v3/release?seriesId=3&seasonNumber=2"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an episode's: those that bring it, with another missing one too", () =>
+    Effect.gen(function*() {
+      const { home, library } = yield* phone()
+      const ninth = yield* library.releases({ params: { id: "series:3:s2:e9" } })
+      expect(ninth.items.map((release) => release.title)).toEqual([e09, e09e10])
+      const tenth = yield* library.releases({ params: { id: "series:3:s2:e10" } })
+      expect(tenth.items.map((release) => release.title)).toEqual([e09e10])
+      expect(tenth.packsLeftOut).toBe(1)
+      expect(searched(home)).toEqual(["/api/v3/release?episodeId=309", "/api/v3/release?episodeId=310"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("nothing of the season on disk: the whole pack is offered", () =>
+    Effect.gen(function*() {
+      const { library } = yield* phone({ "sonarr GET /api/v3/episode": season(() => ({ hasFile: false })) })
+      const found = yield* library.releases({ params: { id: "series:3:s2" } })
+      expect(found.items).toHaveLength(3)
+      expect(found.packsLeftOut).toBe(0)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a pack with an episode Sonarr doesn't monitor is left out and counted, even with nothing on disk", () =>
+    Effect.gen(function*() {
+      const { library } = yield* phone({
+        "sonarr GET /api/v3/episode": season((number) => ({ hasFile: false, monitored: number !== 4 }))
+      })
+      const found = yield* library.releases({ params: { id: "series:3:s2" } })
+      expect(found.items.map((release) => release.title)).toEqual([e09, e09e10])
+      expect(found.packsLeftOut).toBe(1)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("only packs left out, or nothing at all: an empty list that says which", () =>
+    Effect.gen(function*() {
+      const { library } = yield* phone({ "radarr GET /api/v3/release": { json: [] } })
+      expect(yield* library.releases({ params: { id: "movie:48" } })).toEqual({
+        items: [],
+        packsLeftOut: 0,
+        downloading: false
+      })
+      const pack = { guid: "pack", indexerId: 2, mappedEpisodeInfo: numbers.map((number) => ({ id: 300 + number })) }
+      const packs = yield* phone({ "sonarr GET /api/v3/release": { json: [pack, { ...pack, guid: "other" }] } })
+      expect(yield* packs.library.releases({ params: { id: "series:3:s2" } })).toMatchObject({
+        items: [],
+        packsLeftOut: 2
+      })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("already in the queue: said for that movie or those episodes only", () =>
+    Effect.gen(function*() {
+      const { library } = yield* phone({
+        "radarr GET /api/v3/queue": { json: { records: [{ id: 1, movieId: 48 }] } },
+        "sonarr GET /api/v3/queue": { json: { records: [{ id: 2, seriesId: 3, episodeId: 310 }] } }
+      })
+      expect((yield* library.releases({ params: { id: "movie:48" } })).downloading).toBe(true)
+      expect((yield* library.releases({ params: { id: "series:3:s2" } })).downloading).toBe(true)
+      expect((yield* library.releases({ params: { id: "series:3:s2:e10" } })).downloading).toBe(true)
+      // Another episode of its series downloads: not this one.
+      expect((yield* library.releases({ params: { id: "series:3:s2:e9" } })).downloading).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("imported, its row still in the queue: not downloading any more", () =>
+    Effect.gen(function*() {
+      const row = { id: 1, movieId: 48, trackedDownloadState: "imported" }
+      const queue = { page: 1, pageSize: 1000, totalRecords: 1, records: [row] }
+      const { library } = yield* phone({ "radarr GET /api/v3/queue": { json: queue } })
+      expect((yield* library.releases({ params: { id: "movie:48" } })).downloading).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the queue silent: the releases are listed all the same, without saying what downloads", () =>
+    Effect.gen(function*() {
+      const { library } = yield* phone({ "radarr GET /api/v3/queue": { status: 500 } })
+      const found = yield* library.releases({ params: { id: "movie:48" } })
+      expect(found.items).toHaveLength(3)
+      expect(found).not.toHaveProperty("downloading")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("nothing to look for, or no such title: the indexers aren't asked", () =>
+    Effect.gen(function*() {
+      const { home, library } = yield* phone({
+        "sonarr GET /api/v3/episode": season((number) =>
+          number === 9 ? { airDateUtc: "2027-01-31T02:00:00Z" } : number === 10 ? { monitored: false } : {}
+        )
+      })
+      // On disk; not out; an episode on disk, to air, not monitored; a season missing nothing.
+      for (const id of ["movie:12", "movie:51", "series:3:s2:e1", "series:3:s2:e9", "series:3:s2:e10", "series:3:s2"]) {
+        expect([id, (yield* Effect.flip(library.releases({ params: { id } })))._tag]).toEqual([id, "NothingToSearch"])
+      }
+      for (const id of ["movie:999", "series:999:s1", "nothing"]) {
+        expect([id, (yield* Effect.flip(library.releases({ params: { id } })))._tag]).toEqual([id, "NotFound"])
+      }
+      expect(searched(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a whole series isn't found: the app asks season by season", () =>
+    Effect.gen(function*() {
+      const { home, library } = yield* phone()
+      expect((yield* Effect.flip(library.releases({ params: { id: "series:3" } })))._tag).toBe("NotFound")
+      expect(searched(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the search failing is said, in the service's words when it has some", () =>
+    Effect.gen(function*() {
+      const { library } = yield* phone({
+        "radarr GET /api/v3/release": { status: 400, json: { message: "All indexers are unavailable" } },
+        "sonarr GET /api/v3/release": { json: { not: "a list" } }
+      })
+      expect(yield* Effect.flip(library.releases({ params: { id: "movie:48" } }))).toMatchObject({
+        _tag: "LibraryFailed",
+        message: "All indexers are unavailable"
+      })
+      expect(yield* Effect.flip(library.releases({ params: { id: "series:3:s2" } }))).toMatchObject({
+        _tag: "LibraryFailed",
+        message: "Sonarr answered something Quai can't read"
+      })
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("POST /api/library/:id/grab", () => {
+  it.effect("a movie's, an episode's: sent to Radarr or Sonarr, in the journal", () =>
+    Effect.gen(function*() {
+      const { home, library } = yield* phone()
+      yield* library.grab({ params: { id: "movie:48" }, payload: picked })
+      yield* library.grab({ params: { id: "series:3:s2:e9" }, payload: picked })
+      expect(writes(home)).toEqual([
+        { service: "radarr", path: "/api/v3/release", body: picked },
+        { service: "sonarr", path: "/api/v3/release", body: picked }
+      ])
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.filter(({ kind }) => kind === "library.grab")).toMatchObject([
+        { source: "radarr", text: "Grabbed a release: Runner" },
+        { source: "sonarr", text: "Grabbed a release: Severance · S02E09" }
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("its file arrived since the search: refused, nothing grabbed over it", () =>
+    Effect.gen(function*() {
+      let arrived = false
+      const { home, library } = yield* phone({
+        "sonarr GET /api/v3/episode": () => season((number) => ({ hasFile: arrived || number <= 8 }))
+      })
+      yield* library.releases({ params: { id: "series:3:s2:e9" } })
+      arrived = true
+      yield* TestClock.adjust("30 seconds")
+      const error = yield* Effect.flip(library.grab({ params: { id: "series:3:s2:e9" }, payload: picked }))
+      expect(error._tag).toBe("NothingToSearch")
+      expect(writes(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("refused by Radarr: why, in its words", () =>
+    Effect.gen(function*() {
+      const { library } = yield* phone({
+        "radarr POST /api/v3/release": { status: 404, json: { message: "Couldn't find requested release in cache" } }
+      })
+      expect(yield* Effect.flip(library.grab({ params: { id: "movie:48" }, payload: picked }))).toMatchObject({
+        _tag: "LibraryFailed",
+        message: "Couldn't find requested release in cache"
+      })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("its No source leaves the To fix list at once", () =>
+    Effect.gen(function*() {
+      let grabbed = false
+      const { fixes, library } = yield* phone({
+        "radarr GET /api/v3/queue": () => ({ json: { records: grabbed ? [{ id: 1, movieId: 48 }] : [] } }),
+        "radarr POST /api/v3/release": () => {
+          grabbed = true
+          return { json: {} }
+        }
+      })
+      const ids = Effect.map(fixes.list({ query: {} }), ({ items }) => items.map((fix) => fix.id))
+      expect(yield* ids).toContain("missing-movie-48")
+      yield* library.grab({ params: { id: "movie:48" }, payload: picked })
+      expect(yield* ids).not.toContain("missing-movie-48")
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("POST /api/library/:id/search, for one episode", () => {
+  it.effect("looks for that episode, not its whole season", () =>
+    Effect.gen(function*() {
+      const { home, library } = yield* phone()
+      yield* library.search({ params: { id: "series:3:s2:e10" } })
+      expect(writes(home)).toEqual([
+        { service: "sonarr", path: "/api/v3/command", body: { name: "EpisodeSearch", episodeIds: [310] } }
+      ])
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("the releases offered", () => {
+  const wanted = { kind: "series", seriesId: 3, seasonNumber: 2, episodeIds: [309] } as const
+  const bringing = (...ids: ReadonlyArray<number | undefined>) => ({
+    guid: "x",
+    indexerId: 1,
+    mappedEpisodeInfo: ids.map((id) => id === undefined ? {} : { id })
+  })
+
+  it("never one with an episode not known to be missing: counted, when it brings one searched for", () => {
+    const other = [bringing(308), bringing(), { guid: "y", indexerId: 1 }]
+    expect(offered(wanted, other)).toEqual({ items: [], packsLeftOut: 0 })
+    expect(offered(wanted, [bringing(309), bringing(308, 309), bringing(309, undefined), ...other])).toEqual({
+      items: [bringing(309)],
+      packsLeftOut: 2
+    })
+    expect(offered({ ...wanted, missingIds: [309, 310] }, [bringing(309, 310)]).packsLeftOut).toBe(0)
+  })
+})

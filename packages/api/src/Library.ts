@@ -1,6 +1,7 @@
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
+import { GrabRelease, Releases } from "./Releases.ts"
 import { SeedingTorrent } from "./SeedingTorrent.ts"
 import { DownloadClientService, Service } from "./Service.ts"
 import { TitleKind } from "./Title.ts"
@@ -122,7 +123,9 @@ export const SeasonEpisode = Schema.Struct({
   /** Sonarr won't download an episode it doesn't monitor (a series added for its next seasons leaves those aired so). */
   monitored: Schema.Boolean,
   /** Its file, once on disk: a file of two episodes is each one's. Absent from a Quai Home older than it. */
-  file: Schema.optionalKey(MediaFile)
+  file: Schema.optionalKey(MediaFile),
+  /** `series:<id>:s<n>:e<n>`: what an interactive search takes for it. Absent from a Quai Home older than it. */
+  id: Schema.optionalKey(Schema.String)
 }).annotate({ identifier: "SeasonEpisode" })
 export type SeasonEpisode = typeof SeasonEpisode.Type
 
@@ -164,7 +167,12 @@ export const TitleDetail = Schema.Struct({
    * Whether Search now has something to look for: a movie monitored, out and without its file; a
    * series with a monitored aired episode missing. Never a title already on disk: no upgrade.
    */
-  searchable: Schema.Boolean
+  searchable: Schema.Boolean,
+  /**
+   * Whether an interactive search can be run for it, or for a season or an episode it misses: as
+   * `searchable`. Absent from a Quai Home older than it.
+   */
+  interactiveSearch: Schema.optionalKey(Schema.Boolean)
 }).annotate({ identifier: "TitleDetail" })
 export type TitleDetail = typeof TitleDetail.Type
 
@@ -280,7 +288,7 @@ export class CantDelete extends Schema.TaggedError<CantDelete>()("CantDelete", {
   message: Schema.String
 }, { httpApiStatus: 400 }) {}
 
-/** Search now has nothing to look for: the title, or the season, misses nothing Radarr or Sonarr wants. */
+/** A search has nothing to look for: the title, the season or the episode misses nothing Radarr or Sonarr wants. */
 export class NothingToSearch extends Schema.TaggedError<NothingToSearch>()("NothingToSearch", {
   message: Schema.String
 }, { httpApiStatus: 400 }) {}
@@ -365,6 +373,23 @@ export class LibraryGroup extends HttpApiGroup.make("library")
       error: [NothingToSearch, LibraryFailed, HttpApiError.NotFound]
     })
       .annotate(OpenApi.Identifier, "searchTitle")
+      .middleware(DeviceAuth),
+    // An interactive search for what a movie, a season or an episode (`series:<id>:s<n>:e<n>`) misses:
+    // the releases the indexers have, to pick one. It can take close to a minute. A whole series isn't found.
+    HttpApiEndpoint.get("releases", "/library/:id/releases", {
+      params: id,
+      success: Releases,
+      error: [NothingToSearch, LibraryFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "searchTitleReleases")
+      .middleware(DeviceAuth),
+    // Grabs the release picked, while what it is for still misses its file.
+    HttpApiEndpoint.post("grab", "/library/:id/grab", {
+      params: id,
+      payload: GrabRelease,
+      error: [NothingToSearch, LibraryFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "grabTitleRelease")
       .middleware(DeviceAuth),
     // Adds a title to Radarr or Sonarr: now, for later, or a series for its next seasons. Not found:
     // no Seerr, or no Radarr or Sonarr for its kind.

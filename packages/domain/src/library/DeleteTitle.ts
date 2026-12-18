@@ -13,6 +13,7 @@ import { type CopiesLeft, copiesLeftWords } from "../gone/Gone.ts"
 import { HomeChanges } from "../home/HomeChanges.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
+import { isStillDownloading } from "../integrations/arr.ts"
 import type { FreeingClient } from "../integrations/downloadClients.ts"
 import { deleteMovie, radarrQueueRowsRead } from "../integrations/radarr.ts"
 import { Seerr } from "../integrations/seerr.ts"
@@ -92,8 +93,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
         Effect.gen(function*() {
           const queue = yield* titles.required(title.kind === "movie" ? radarrQueueRowsRead : sonarrQueueRowsRead)
           const queued = queue.records.some((row) =>
-            (title.kind === "movie" ? row.movieId : row.seriesId) === title.id &&
-            row.trackedDownloadState !== "imported"
+            (title.kind === "movie" ? row.movieId : row.seriesId) === title.id && isStillDownloading(row)
           )
           if (queued) {
             return yield* new CantDelete({

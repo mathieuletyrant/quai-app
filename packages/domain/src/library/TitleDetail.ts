@@ -6,8 +6,8 @@ import * as LibraryId from "./LibraryId.ts"
 
 /**
  * What a title's page shows beyond its library row, worked out from Radarr's or Sonarr's answers:
- * a movie's file, a series' seasons with what each misses, and whether Search now has something to
- * look for. Search now never looks for a file already on disk: upgrades are Radarr's and Sonarr's
+ * a movie's file, a series' seasons with what each misses, and whether Search now and an interactive
+ * search have something to look for. They never look for a file already on disk: upgrades are Radarr's and Sonarr's
  * own decision, with their profiles.
  */
 
@@ -20,7 +20,8 @@ export const movieDetail = (movie: RadarrMovie, files: ReadonlyArray<ArrFile>): 
   return {
     id: LibraryId.movie(movie.id),
     ...(file === undefined ? {} : { file: mediaFile(file) }),
-    searchable: movieSearchable(movie)
+    searchable: movieSearchable(movie),
+    interactiveSearch: movieSearchable(movie)
   }
 }
 
@@ -38,7 +39,7 @@ const row = (episode: SonarrEpisode): EpisodeRow => {
 
 /**
  * Monitored, aired by `nowSeconds` and without its file: what Sonarr's Wanted → Missing lists, and
- * the only episodes Search now looks for. An episode with no air date hasn't aired.
+ * the only episodes the searches look for. An episode with no air date hasn't aired.
  */
 export const missingEpisodes = (
   episodes: ReadonlyArray<SonarrEpisode>,
@@ -99,7 +100,8 @@ const season = (
       ...row(episode),
       onDisk: episode.hasFile === true,
       monitored: episode.monitored !== false,
-      ...fileOf(episode)
+      ...fileOf(episode),
+      id: LibraryId.episode(seriesId, number, episode.episodeNumber)
     })),
     qualities: byCount(media.flatMap((file) => file.quality === undefined ? [] : [file.quality])),
     audioLanguages: inEvery(media.map((file) => file.audioLanguages)),
@@ -135,26 +137,29 @@ export const seriesDetail = (
     }, nowSeconds)
   )
   const next = nextEpisode(episodes, nowSeconds)
+  const searchable = series.monitored !== false && seasons.some((known) => known.missing.length > 0)
   return {
     id: LibraryId.series(series.id),
     seasons,
     ...(next === undefined ? {} : { next: row(next) }),
-    searchable: series.monitored !== false && seasons.some((known) => known.missing.length > 0)
+    searchable,
+    interactiveSearch: searchable
   }
 }
 
 /**
- * The episodes Search now looks for: the series' missing ones, or one season's. None when Sonarr
- * doesn't monitor the series.
+ * The episodes the searches look for: the series' missing ones, one season's, or one alone. None
+ * when Sonarr doesn't monitor the series.
  */
 export const episodesToSearch = (
   series: SonarrSeries,
   episodes: ReadonlyArray<SonarrEpisode>,
-  seasonNumber: number | undefined,
+  of: { readonly season?: number; readonly episode?: number },
   nowSeconds: number
 ): ReadonlyArray<SonarrEpisode> =>
   series.monitored === false ?
     [] :
     missingEpisodes(episodes, nowSeconds).filter((episode) =>
-      seasonNumber === undefined || episode.seasonNumber === seasonNumber
+      (of.season === undefined || episode.seasonNumber === of.season) &&
+      (of.episode === undefined || episode.episodeNumber === of.episode)
     )

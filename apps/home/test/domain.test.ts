@@ -79,26 +79,28 @@ const nextOf = (connection: Connection, tag: string) =>
     }
   })
 
-/** Runs a test on a Quai Home linked to a fake Cloud that welcomed it. */
 /**
  * The next message of this kind the home sends as its clock moves on, a second at a time: the home's
- * store writes to disk in real time meanwhile.
+ * store writes to disk in real time meanwhile. The Cloud pings as it does, or a slow write would
+ * outlast the minute of silence after which the home drops the link.
  */
 const sentAsTimePasses = (connection: Connection, tag: string) =>
   Effect.gen(function*() {
     const waiting = unread.get(connection) ?? []
     unread.set(connection, waiting)
-    for (let second = 0; second < 60; second++) {
+    for (let second = 0; second < 600; second++) {
       waiting.push(...(yield* Queue.clear(connection.sent)))
       const index = waiting.findIndex((message) => message._tag === tag)
       if (index !== -1) return waiting.splice(index, 1)[0]
       // eslint-disable-next-line no-restricted-globals -- the store writes to disk in real time, not on TestClock
       yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 5)))
+      yield* cloud(connection, { _tag: "Ping", at: yield* Clock.currentTimeMillis })
       yield* TestClock.adjust("1 second")
     }
     return yield* Effect.die(`no ${tag} sent`)
   })
 
+/** Runs a test on a Quai Home linked to a fake Cloud that welcomed it. */
 const linkedHome = <A, E>(
   test: (connection: Connection) => Effect.Effect<A, E, LocalHome | HomeKey | Link>
 ) =>

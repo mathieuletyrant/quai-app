@@ -778,9 +778,9 @@ enum Format {
         return "≈ " + rounded.formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
     }
 
-    /// A seed time (GLOSSARY), to the unit that matters: "5 hours", "41 days" (under two months), "7 months",
+    /// How long something has lasted (a seed time, a release's age), to the unit that matters: "5 hours", "41 days" (under two months), "7 months",
     /// "1 year 3 months"; `short` under a size: "5 h", "41 d", "7 mo", "1 y 3 mo".
-    static func seedTime(_ seconds: Double, short: Bool = false) -> String {
+    static func duration(_ seconds: Double, short: Bool = false) -> String {
         let hours = Int(min(max(seconds, 0), Double(Int.max / 2)) / 3600)
         let days = hours / 24
         func part(_ count: Int, _ unit: String, _ abbreviated: String) -> String {

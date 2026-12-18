@@ -1,13 +1,8 @@
 import SwiftUI
 
 typealias Fix = Components.Schemas.Fix
-typealias FixRelease = Components.Schemas.Release
 
 extension Components.Schemas.Fix: Identifiable {}
-
-extension Components.Schemas.Release: Identifiable {
-    var id: String { guid }
-}
 
 extension Components.Schemas.Fix {
     /// The kind's symbol and color, as in the mockups.
@@ -134,13 +129,11 @@ extension Components.Schemas.FixService {
 
 /// What a card opens over the list.
 private enum FixSheet: Identifiable {
-    case releases(Fix)
     case importing(Fix)
     case monitoring(Fix)
 
     var id: String {
         switch self {
-        case let .releases(fix): "releases-\(fix.id)"
         case let .importing(fix): "import-\(fix.id)"
         case let .monitoring(fix): "monitor-\(fix.id)"
         }
@@ -151,6 +144,7 @@ private enum FixSheet: Identifiable {
 struct FixesView: View {
     @Environment(Connection.self) private var connection
     @State private var sheet: FixSheet?
+    @State private var interactive: InteractiveSearch?
     @State private var toDelete: TitleToDelete?
     @State private var working: String?
     @State private var failure: String?
@@ -194,10 +188,6 @@ struct FixesView: View {
         .task { await connection.loadFixes() }
         .sheet(item: $sheet) { sheet in
             switch sheet {
-            case let .releases(fix):
-                ReleasesSheet(fix: fix)
-                    .presentationDetents([.large])
-                    .presentationDragIndicator(.visible)
             case let .importing(fix):
                 ImportSheet(fix: fix)
                     .presentationDetents([.medium, .large])
@@ -208,6 +198,7 @@ struct FixesView: View {
                     .presentationDragIndicator(.visible)
             }
         }
+        .interactiveSearchPage($interactive)
         .deleteTitleSheet($toDelete)
         .alert("Couldn't fix it", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
@@ -229,7 +220,7 @@ struct FixesView: View {
         case .delete: delete(fix)
         case .letGo: run(fix) { try await connection.letGo(fix) }
         case let .ignoreAndWait(days): run(fix) { try await connection.ignoreAndWait(fix, days: days) }
-        case .searchReleases: sheet = .releases(fix)
+        case .searchReleases: interactive = connection.interactiveSearch(for: fix)
         case .importAnyway: sheet = .importing(fix)
         case let .remove(blocklist): run(fix) { try await connection.removeDownload(fix, blocklist: blocklist) }
         case .disable, .enable: switchIndexer(action, of: fix)
@@ -353,7 +344,7 @@ private struct FixCard: View {
             if fix.offers(.keep) { Button("Keep") { act(.keep) }.buttonStyle(FixButtonStyle()) }
             if fix.offers(.letGo) { Button("Let it go") { act(.letGo) }.buttonStyle(FixButtonStyle(prominent: false)) }
         case .noSource:
-            if fix.offers(.searchReleases) { Button("Search releases") { act(.searchReleases) }.buttonStyle(FixButtonStyle()) }
+            if fix.offers(.searchReleases) { Button("Interactive search") { act(.searchReleases) }.buttonStyle(FixButtonStyle()) }
             if fix.offers(.ignoreAndWait) {
                 Menu {
                     Button("Until a release is grabbed") { act(.ignoreAndWait(days: nil)) }
@@ -432,128 +423,6 @@ struct FixButtonLabel: ViewModifier {
             .foregroundStyle(prominent ? Palette.onAccent : Palette.primaryText)
             .background(prominent ? Palette.accent : Palette.raised, in: Capsule())
             .contentShape(Capsule())
-    }
-}
-
-/// The releases the indexers have for a title without a file; Grab one.
-private struct ReleasesSheet: View {
-    let fix: Fix
-    @Environment(Connection.self) private var connection
-    @Environment(\.dismiss) private var dismiss
-    @State private var releases: [FixRelease]?
-    @State private var failure: String?
-    @State private var grabbing: String?
-    @State private var confirming: FixRelease?
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                if let failure {
-                    MessageTile(title: "Couldn't search", message: failure, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
-                }
-                if let releases {
-                    if releases.isEmpty {
-                        MessageTile(
-                            title: "No release found",
-                            message: "No indexer has it right now.",
-                            systemImage: "magnifyingglass",
-                            color: Palette.downloads
-                        )
-                    }
-                    ForEach(releases) { release in
-                        ReleaseRow(release: release, grabbing: grabbing == release.guid) {
-                            if release.rejected { confirming = release } else { grab(release) }
-                        }
-                        .disabled(grabbing != nil)
-                    }
-                } else if failure == nil {
-                    VStack(spacing: 10) {
-                        ProgressView()
-                        Text("Asking the indexers…")
-                            .font(QuaiFont.caption)
-                            .foregroundStyle(Palette.secondaryText)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 40)
-                }
-            }
-            .padding(Metrics.gutter)
-        }
-        .scrollIndicators(.hidden)
-        .background(Palette.background.ignoresSafeArea())
-        .sheetBar("Releases", subtitle: fix.title)
-        .task {
-            do { releases = try await connection.releases(fix) } catch { failure = error.message(replacing: failure) }
-        }
-        .alert(
-            "Grab it anyway?",
-            isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
-            presenting: confirming
-        ) { release in
-            Button("Grab") { grab(release) }
-            Button("Cancel", role: .cancel) {}
-        } message: { release in
-            Text("\(fix.serviceName) rejected it: \(release.rejections.joined(separator: " · "))")
-        }
-    }
-
-    private func grab(_ release: FixRelease) {
-        grabbing = release.guid
-        Task {
-            do {
-                try await Felt.result(await connection.grab(release, for: fix))
-                dismiss()
-            } catch {
-                failure = error.message(replacing: failure)
-            }
-            grabbing = nil
-        }
-    }
-}
-
-/// One release: its name, where from, how big, and its Grab button.
-private struct ReleaseRow: View {
-    let release: FixRelease
-    let grabbing: Bool
-    let grab: () -> Void
-
-    private var facts: String {
-        var parts = [release.indexer]
-        if !release.languages.isEmpty { parts.append(release.languages.joined(separator: ", ")) }
-        parts.append(Format.bytes(release.sizeBytes))
-        if let seeders = release.seeders { parts.append("\(seeders) seeders") }
-        parts.append(release.ageHours < 24 ? "\(Int(release.ageHours)) h" : "\(Int(release.ageHours / 24)) d")
-        return parts.joined(separator: " · ")
-    }
-
-    var body: some View {
-        Card(spacing: 8) {
-            Text(release.title)
-                .scaledFont(14, weight: .semibold)
-                .foregroundStyle(Palette.primaryText)
-                .lineLimit(3)
-            HStack(spacing: 8) {
-                Badge(
-                    text: release.quality,
-                    fill: release.rejected ? Palette.raised : Palette.ok.opacity(0.18),
-                    color: release.rejected ? Palette.secondaryText : Palette.ok
-                )
-                Text(facts)
-                    .font(QuaiFont.caption)
-                    .foregroundStyle(Palette.secondaryText)
-                    .lineLimit(2)
-            }
-            if let rejection = release.rejections.first {
-                Text(rejection)
-                    .font(QuaiFont.caption)
-                    .foregroundStyle(Palette.wantedText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Button(action: grab) {
-                if grabbing { ProgressView().tint(Palette.onAccent) } else { Text("Grab") }
-            }
-            .buttonStyle(FixButtonStyle(prominent: !release.rejected))
-        }
     }
 }
 

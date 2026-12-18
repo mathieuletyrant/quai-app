@@ -81,12 +81,13 @@ struct AudioAndSubtitles: View {
 /// Search subtitles, for a movie or a season.
 struct SearchSubtitles: View {
     let id: String
+    var caption: String?
     let state: SubtitlesSearch
     let search: (String) -> Void
 
     var body: some View {
         SearchAction(
-            title: "Search subtitles", asked: "Bazarr is searching",
+            title: "Search subtitles", caption: caption, systemImage: "captions.bubble", asked: "Bazarr is searching",
             state: state.asked.contains(id) ? .asked : state.running == id ? .running : .idle,
             identifier: "search-subtitles-\(id)"
         ) { search(id) }
@@ -99,29 +100,48 @@ struct SearchAction: View {
     enum State { case idle, running, asked }
 
     let title: String
-    /// What it says once the service took the search.
-    let asked: String
-    let state: State
+    /// Who picks what, where several searches stand together.
+    var caption: String?
+    let systemImage: String
+    /// What it says once the service took the search; none for one that opens a page.
+    var asked = ""
+    var state = State.idle
     let identifier: String
     let search: () -> Void
 
     var body: some View {
         if state == .asked {
-            label(asked, systemImage: "checkmark", color: Palette.ok)
+            SearchLabel(text: asked, caption: caption, systemImage: "checkmark", color: Palette.ok)
         } else {
-            Button(action: search) { label(title, systemImage: "magnifyingglass", color: Palette.accent) }
+            Button(action: search) { SearchLabel(text: title, caption: caption, systemImage: systemImage, color: Palette.accent) }
                 .buttonStyle(.plain)
                 .disabled(state == .running)
                 .opacity(state == .running ? 0.5 : 1)
                 .accessibilityIdentifier(identifier)
         }
     }
+}
 
-    private func label(_ text: String, systemImage: String, color: Color) -> some View {
-        Label(text, systemImage: systemImage)
-            .font(.system(.subheadline, weight: .semibold))
-            .foregroundStyle(color)
-            // A line as thin as its neighbours, easier to tap than it looks.
-            .contentShape(Rectangle().inset(by: -12))
+/// A search's words at the foot of what it looks for: its button's, or what came of it.
+struct SearchLabel: View {
+    let text: String
+    var caption: String?
+    let systemImage: String
+    let color: Color
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: systemImage).frame(minWidth: 22).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(text)
+                if let caption {
+                    Text(caption).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
+                }
+            }
+        }
+        .font(.system(.subheadline, weight: .semibold))
+        .foregroundStyle(color)
+        // A line as thin as its neighbours, easier to tap than it looks.
+        .contentShape(Rectangle().inset(by: caption == nil ? -12 : -7))
     }
 }

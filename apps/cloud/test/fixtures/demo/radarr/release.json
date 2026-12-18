@@ -14,9 +14,14 @@
         "isRepack": false
       }
     },
-    "customFormats": [],
-    "customFormatScore": 0,
-    "qualityWeight": 1401,
+    "customFormats": [
+      {
+        "id": 4,
+        "name": "Low bitrate"
+      }
+    ],
+    "customFormatScore": -50,
+    "qualityWeight": 1001,
     "age": 1,
     "ageHours": 30.5,
     "ageMinutes": 1830.0,
@@ -45,7 +50,7 @@
     ],
     "publishDate": "2026-11-18T08:00:00Z",
     "downloadAllowed": true,
-    "releaseWeight": 1,
+    "releaseWeight": 5,
     "indexerFlags": [],
     "magnetUrl": "magnet:?xt=urn:btih:masked",
     "infoHash": "masked",
@@ -71,7 +76,16 @@
         "isRepack": false
       }
     },
-    "customFormats": [],
+    "customFormats": [
+      {
+        "id": 1,
+        "name": "MULTi"
+      },
+      {
+        "id": 2,
+        "name": "Tier 1 group"
+      }
+    ],
     "customFormatScore": 1500,
     "qualityWeight": 1401,
     "age": 1,
@@ -103,7 +117,7 @@
     "rejections": [],
     "publishDate": "2026-11-18T08:00:00Z",
     "downloadAllowed": true,
-    "releaseWeight": 1,
+    "releaseWeight": 0,
     "indexerFlags": [],
     "magnetUrl": "magnet:?xt=urn:btih:masked",
     "infoHash": "masked",
@@ -129,8 +143,13 @@
         "isRepack": false
       }
     },
-    "customFormats": [],
-    "customFormatScore": 0,
+    "customFormats": [
+      {
+        "id": 3,
+        "name": "DDP5.1"
+      }
+    ],
+    "customFormatScore": 120,
     "qualityWeight": 1401,
     "age": 0,
     "ageHours": 12.25,
@@ -157,11 +176,193 @@
     "rejections": [],
     "publishDate": "2026-11-18T08:00:00Z",
     "downloadAllowed": true,
-    "releaseWeight": 1,
+    "releaseWeight": 2,
     "indexerFlags": [],
     "magnetUrl": "magnet:?xt=urn:btih:masked",
     "infoHash": "masked",
     "seeders": 212,
+    "leechers": 9,
+    "protocol": "torrent",
+    "movieRequested": false,
+    "downloadClientId": null,
+    "shouldOverride": null
+  },
+  {
+    "guid": "https://tracker.example/torrent/1004",
+    "quality": {
+      "quality": {
+        "id": 7,
+        "name": "Bluray-1080p",
+        "source": "bluray",
+        "resolution": 1080
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "customFormats": [
+      {
+        "id": 1,
+        "name": "MULTi"
+      }
+    ],
+    "customFormatScore": 1200,
+    "qualityWeight": 1801,
+    "age": 0,
+    "ageHours": 4.5,
+    "ageMinutes": 1560.0,
+    "size": 11811160064,
+    "indexerId": 3,
+    "indexer": "YggTorrent",
+    "releaseGroup": "DEMO",
+    "title": "Tears.of.Steel.2026.MULTi.1080p.BluRay.x264",
+    "movieTitles": [
+      "Tears of Steel"
+    ],
+    "languages": [
+      {
+        "id": 1,
+        "name": "English"
+      },
+      {
+        "id": 2,
+        "name": "French"
+      }
+    ],
+    "approved": true,
+    "temporarilyRejected": false,
+    "rejected": false,
+    "tmdbId": 100048,
+    "imdbId": 0,
+    "rejections": [],
+    "publishDate": "2026-11-18T08:00:00Z",
+    "downloadAllowed": true,
+    "releaseWeight": 1,
+    "indexerFlags": [],
+    "magnetUrl": "magnet:?xt=urn:btih:masked",
+    "infoHash": "masked",
+    "seeders": 31,
+    "leechers": 4,
+    "protocol": "torrent",
+    "movieRequested": false,
+    "downloadClientId": null,
+    "shouldOverride": null
+  },
+  {
+    "guid": "https://usenet.example/nzb/2001",
+    "quality": {
+      "quality": {
+        "id": 3,
+        "name": "WEBDL-1080p",
+        "source": "webdl",
+        "resolution": 1080
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "customFormats": [],
+    "customFormatScore": 0,
+    "qualityWeight": 1401,
+    "age": 8,
+    "ageHours": 200.0,
+    "ageMinutes": 735.0,
+    "size": 3221225472,
+    "indexerId": 8,
+    "indexer": "NZBgeek",
+    "releaseGroup": "DEMO",
+    "title": "Tears.of.Steel.2026.1080p.WEB.h265",
+    "movieTitles": [
+      "Tears of Steel"
+    ],
+    "languages": [
+      {
+        "id": 1,
+        "name": "English"
+      }
+    ],
+    "approved": true,
+    "temporarilyRejected": false,
+    "rejected": false,
+    "tmdbId": 100048,
+    "imdbId": 0,
+    "rejections": [],
+    "publishDate": "2026-11-18T08:00:00Z",
+    "downloadAllowed": true,
+    "releaseWeight": 3,
+    "indexerFlags": [],
+    "magnetUrl": null,
+    "infoHash": null,
+    "seeders": null,
+    "leechers": null,
+    "protocol": "usenet",
+    "movieRequested": false,
+    "downloadClientId": null,
+    "shouldOverride": null
+  },
+  {
+    "guid": "https://tracker.example/torrent/1005",
+    "quality": {
+      "quality": {
+        "id": 18,
+        "name": "WEBDL-2160p",
+        "source": "webdl",
+        "resolution": 2160
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "customFormats": [
+      {
+        "id": 5,
+        "name": "DV HDR10"
+      },
+      {
+        "id": 3,
+        "name": "DDP5.1"
+      }
+    ],
+    "customFormatScore": 900,
+    "qualityWeight": 2201,
+    "age": 0,
+    "ageHours": 9.0,
+    "ageMinutes": 735.0,
+    "size": 24696061952,
+    "indexerId": 5,
+    "indexer": "TorrentLeech",
+    "releaseGroup": "DEMO",
+    "title": "Tears.of.Steel.2026.2160p.WEB-DL.DV.HDR10.H.265",
+    "movieTitles": [
+      "Tears of Steel"
+    ],
+    "languages": [
+      {
+        "id": 1,
+        "name": "English"
+      }
+    ],
+    "approved": false,
+    "temporarilyRejected": false,
+    "rejected": true,
+    "tmdbId": 100048,
+    "imdbId": 0,
+    "rejections": [
+      "Quality WEBDL-2160p is not wanted in profile"
+    ],
+    "publishDate": "2026-11-18T08:00:00Z",
+    "downloadAllowed": true,
+    "releaseWeight": 4,
+    "indexerFlags": [],
+    "magnetUrl": "magnet:?xt=urn:btih:masked",
+    "infoHash": "masked",
+    "seeders": 96,
     "leechers": 9,
     "protocol": "torrent",
     "movieRequested": false,

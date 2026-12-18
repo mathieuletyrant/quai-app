@@ -10,7 +10,7 @@ extension Components.Schemas.SeedingTorrent: Identifiable {
     /// (none from a Quai Home before seed times).
     func detail(locale: Locale = .current) -> String {
         let shown = "ratio " + ratio.formatted(.number.precision(.fractionLength(2)).locale(locale))
-        let seeded = seedingSeconds.map { "seeded " + Format.seedTime($0) }
+        let seeded = seedingSeconds.map { "seeded " + Format.duration($0) }
         return [tracker, shown, seeded].compactMap(\.self).joined(separator: " · ")
     }
 }
@@ -383,14 +383,14 @@ struct SeedTimeLabel: View {
         HStack(spacing: 3) {
             Image(systemName: "clock")
                 .font(.system(.caption2, weight: .semibold))
-            Text(Format.seedTime(seconds, short: true))
+            Text(Format.duration(seconds, short: true))
                 .monospacedDigit()
         }
         .font(QuaiFont.caption)
         .foregroundStyle(Palette.tertiaryText)
         .fixedSize()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("seeded \(Format.seedTime(seconds))")
+        .accessibilityLabel("seeded \(Format.duration(seconds))")
     }
 }
 

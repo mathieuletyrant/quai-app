@@ -2,11 +2,13 @@ import {
   type AddTitle,
   type DeviceId,
   type Flow,
+  type GrabRelease,
   HomeOffline,
   type Library as LibraryList,
   LibraryFailed,
   type LibraryItem,
   NothingToSearch,
+  type Releases,
   type TitleAdded,
   type TitleDetail,
   type TitleTorrents
@@ -26,8 +28,15 @@ import { HomeReads } from "../home/HomeReads.ts"
 import { readJson } from "../integrations/Integration.ts"
 import { libraryMovie, movieFilesRead, radarrMoviesRead } from "../integrations/radarr.ts"
 import { Seerr } from "../integrations/seerr.ts"
-import { episodeFilesRead, episodesRead, librarySeries, sonarrSeriesRead } from "../integrations/sonarr.ts"
+import {
+  episodeFilesRead,
+  episodeLabel,
+  episodesRead,
+  librarySeries,
+  sonarrSeriesRead
+} from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
+import { grabRelease, searchReleases } from "../releases/InteractiveSearch.ts"
 import { readMediaDisks } from "../storage/MediaDisks.ts"
 import {
   Added,
@@ -85,10 +94,20 @@ export class Library extends Context.Service<Library, {
   /** The title's torrents (GLOSSARY), read in every download client reached. Not found: as `title`. */
   readonly torrents: (libraryId: LibraryId.LibraryId) => Effect.Effect<TitleTorrents, TitleError>
   /**
-   * Has Radarr or Sonarr search the indexers now for what a title, or one season, misses: a movie
+   * Has Radarr or Sonarr search the indexers now for what a title, a season or an episode misses: a movie
    * without its file, or the series' monitored aired episodes without theirs. Never what is on disk.
    */
   readonly search: (libraryId: LibraryId.LibraryId) => Effect.Effect<void, TitleError | NothingToSearch>
+  /**
+   * An interactive search (GLOSSARY) for what a movie, a season or an episode misses: the releases
+   * the indexers have. A whole series isn't found.
+   */
+  readonly releases: (libraryId: LibraryId.LibraryId) => Effect.Effect<Releases, TitleError | NothingToSearch>
+  /** Grabs the release picked there, while what it is for still misses its file. */
+  readonly grab: (
+    libraryId: LibraryId.LibraryId,
+    release: GrabRelease
+  ) => Effect.Effect<void, TitleError | NothingToSearch>
   /**
    * Add: a title found in Seerr put in Radarr or Sonarr without downloading anything now, as Seerr
    * would add it (`AddTitle.ts`). Added for later, its Not monitored fix is let go at once. Not
@@ -173,7 +192,8 @@ export class Library extends Context.Service<Library, {
       const torrents = (libraryId: LibraryId.LibraryId) =>
         Effect.map(titles.seeded(libraryId), ({ torrents, unavailable }) => ({ torrents, unavailable }))
 
-      const searchCommand = (libraryId: LibraryId.LibraryId) =>
+      /** What a movie, a series, a season or an episode misses, for the searches: refused when nothing. */
+      const missedBy = (libraryId: LibraryId.LibraryId) =>
         Effect.gen(function*() {
           const parsed = LibraryId.parse(libraryId)
           if (parsed === undefined) return yield* new HttpApiError.NotFound()
@@ -184,26 +204,44 @@ export class Library extends Context.Service<Library, {
                 message: movie.hasFile === true ? "It's already on disk" : "Radarr isn't looking for it"
               })
             }
+            return { kind: "movie" as const, service: "radarr" as const, movie }
+          }
+          const [series, episodes] = yield* Effect.all([seriesOf(parsed.id), required(episodesRead(parsed.id))], {
+            concurrency: "unbounded"
+          })
+          const now = yield* nowSeconds
+          const missing = episodesToSearch(series, episodes, parsed, now)
+          if (missing.length === 0) {
+            return yield* new NothingToSearch({ message: "No aired episode Sonarr monitors is missing" })
+          }
+          return {
+            kind: "series" as const,
+            service: "sonarr" as const,
+            series,
+            season: parsed.season,
+            episodes,
+            missing
+          }
+        })
+
+      const searchCommand = (libraryId: LibraryId.LibraryId) =>
+        Effect.map(missedBy(libraryId), (missed) => {
+          if (missed.kind === "movie") {
+            const { movie, service } = missed
             return {
-              service: "radarr" as const,
+              service,
               title: movie.title,
               text: `Searched for: ${movie.title}`,
               body: { name: "MoviesSearch", movieIds: [movie.id] }
             }
           }
-          const [series, episodes] = yield* Effect.all([seriesOf(parsed.id), required(episodesRead(parsed.id))], {
-            concurrency: "unbounded"
-          })
-          // Only the episodes missing: a season or series search would look for upgrades too.
-          const missing = episodesToSearch(series, episodes, parsed.season, yield* nowSeconds)
-          if (missing.length === 0) {
-            return yield* new NothingToSearch({ message: "No aired episode Sonarr monitors is missing" })
-          }
+          const { missing, series, service } = missed
           const count = missing.length === 1 ? "1 episode" : `${missing.length} episodes`
           return {
-            service: "sonarr" as const,
+            service,
             title: series.title,
             text: `Searched for ${count}: ${series.title}`,
+            // Only the episodes missing: a season or series search would look for upgrades too.
             body: { name: "EpisodeSearch", episodeIds: missing.map((episode) => episode.id) }
           }
         })
@@ -221,6 +259,44 @@ export class Library extends Context.Service<Library, {
         })
 
       const failed = (message: string) => new LibraryFailed({ message })
+
+      /** What an interactive search for this id looks for. A whole series isn't found: the app asks season by season. */
+      const wantedBy = (libraryId: LibraryId.LibraryId) =>
+        Effect.gen(function*() {
+          const missed = yield* missedBy(libraryId)
+          if (missed.kind === "movie") {
+            const { movie, service } = missed
+            return { service, title: movie.title, wanted: { kind: "movie" as const, movieId: movie.id } }
+          }
+          const { episodes, missing, season, series, service } = missed
+          if (season === undefined) return yield* new HttpApiError.NotFound()
+          // The whole season's, when one episode alone is asked for: a release may bring several.
+          const missingInSeason = episodesToSearch(series, episodes, { season }, yield* nowSeconds)
+          return {
+            service,
+            title: episodeLabel(series.title, missing),
+            wanted: {
+              kind: "series" as const,
+              seriesId: series.id,
+              seasonNumber: season,
+              episodeIds: missing.map((episode) => episode.id),
+              missingIds: missingInSeason.map((episode) => episode.id)
+            }
+          }
+        })
+
+      const searcher = { reads, failed }
+
+      const releases = (libraryId: LibraryId.LibraryId) =>
+        Effect.flatMap(wantedBy(libraryId), ({ wanted }) => searchReleases(searcher, wanted))
+
+      const grab = (libraryId: LibraryId.LibraryId, release: GrabRelease) =>
+        Effect.flatMap(wantedBy(libraryId), ({ service, title, wanted }) =>
+          journal.outcome(
+            { level: "info", source: service, kind: "library.grab", text: `Grabbed a release: ${title}`, title },
+            grabRelease(searcher, wanted, release)
+          ))
+
       /** What Seerr answered: None is said in words, `missing` (a title or a server it hasn't) too. */
       const fromSeerr = <A, M extends string>(
         answer: Option.Option<A>,
@@ -343,6 +419,8 @@ export class Library extends Context.Service<Library, {
         title,
         torrents,
         search,
+        releases,
+        grab: (libraryId, release) => changes.changing("releaseGrabbed", grab(libraryId, release)),
         add: (device, request) => changes.changing("titleAdded", add(device, request)),
         monitor
       }

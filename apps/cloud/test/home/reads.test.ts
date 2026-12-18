@@ -305,6 +305,17 @@ describe("HomeReads, the same GET read again", () => {
       expect(statusCalls(home)).toBe(2)
     }).pipe(Effect.provide(reads)))
 
+  it.effect("a GET that must succeed changes nothing: what was kept still serves", () =>
+    Effect.gen(function*() {
+      const home = yield* homeAnswering({ json: { version: "5.2" } })
+      const homeReads = yield* HomeReads
+      yield* homeReads.read(status)
+      const search = { service: "radarr", method: "GET", path: "/api/v3/release?movieId=48" } as const
+      yield* Effect.ignore(homeReads.write(search, (message) => message))
+      yield* homeReads.read(status)
+      expect(statusCalls(home)).toBe(1)
+    }).pipe(Effect.provide(reads)))
+
   it.effect("a read given up leaves the call to the others", () =>
     Effect.gen(function*() {
       const home = yield* homeAnswering({ silent: true })

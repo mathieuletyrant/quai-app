@@ -6,6 +6,7 @@ import {
   FixFailed,
   type FixService,
   FixSettings,
+  type GrabRelease,
   HomeOffline,
   type ImportPreview,
   InvalidFix,
@@ -17,7 +18,7 @@ import { HomeChanges } from "../home/HomeChanges.ts"
 import { type CallRequest, HomeDocuments, HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { workedOutList } from "../home/WorkedOutList.ts"
-import { byPreference, ManualImportRows, ReleaseRecords, toRelease } from "../integrations/arr.ts"
+import { ManualImportRows } from "../integrations/arr.ts"
 import { excluding, settingsRead } from "../integrations/cleanuparr.ts"
 import { readJson } from "../integrations/Integration.ts"
 import {
@@ -30,6 +31,7 @@ import {
 } from "../integrations/reclaimerr.ts"
 import { Journal } from "../journal/Journal.ts"
 import * as LibraryId from "../library/LibraryId.ts"
+import { grabRelease, searchReleases } from "../releases/InteractiveSearch.ts"
 import { followedAdapters, trackerStatus } from "../trackers/RatioReadings.ts"
 import { disabledByQuai, prowlarrIndexers, setIndexerEnabled } from "../trackers/TrackerIndexers.ts"
 import type { Detected, FixTarget, RemovalTarget } from "./Detected.ts"
@@ -38,12 +40,10 @@ import { FixNotices } from "./FixNotices.ts"
 import {
   type ImportAssignments,
   importFiles,
-  isMissing,
   isNotMonitored,
   isQueued,
   type MediaFixes,
   type MediaTarget,
-  type MissingOf,
   type QueuedOf
 } from "./MediaFixes.ts"
 import { movies } from "./movies.ts"
@@ -73,9 +73,6 @@ export const hiddenIdOf = (key: string): string | undefined => key.split("/")[2]
 /** Ignored for now: until a date, or (no `until`) until the problem goes away, a release grabbed. */
 const Hidden = Schema.Struct({ at: Schema.Number, until: Schema.optional(Schema.Number) })
 const decodeHidden = Schema.decodeUnknownOption(Hidden)
-
-/** A release search asks every indexer: it may take this long, much longer than a read. */
-const releaseSearchTimeoutMs = 55_000
 
 type FixError = HomeOffline | HttpApiError.NotFound | InvalidFix | FixFailed
 
@@ -146,14 +143,13 @@ export class Fixes extends Context.Service<Fixes, {
   readonly ignoreAndWait: (id: string, days: number | undefined) => Effect.Effect<void, FixError>
   readonly monitor: (id: string, seasons: ReadonlyArray<number>) => Effect.Effect<void, FixError>
   readonly deleteTitle: (id: string) => Effect.Effect<void, FixError>
+  /** An interactive search (GLOSSARY) for what a No source fix misses. */
   readonly releases: (id: string) => Effect.Effect<Releases, FixError>
   /** A ratio fix's tracker: its indexer disabled in Prowlarr (Low ratio), or enabled again (Ratio back). */
   readonly disable: (id: string) => Effect.Effect<void, FixError>
   readonly enable: (id: string) => Effect.Effect<void, FixError>
-  readonly grab: (
-    id: string,
-    release: { readonly guid: string; readonly indexerId: number }
-  ) => Effect.Effect<void, FixError>
+  /** Grabs the release picked, only while what the fix misses still has no file. */
+  readonly grab: (id: string, release: GrabRelease) => Effect.Effect<void, FixError>
 }>()("quai/Fixes") {
   /** Without its own loop: tests work the list out themselves. */
   static readonly layerWithoutLoop = Layer.effect(
@@ -377,8 +373,8 @@ export class Fixes extends Context.Service<Fixes, {
         })
 
       const changing = toFix.changing
-      // A title deleted takes its fixes with it; a tracker enabled, its Ratio back.
-      yield* changes.follow(["titleDeleted", "trackerSwitched"], { waited: changing })
+      // A title deleted takes its fixes with it; a release grabbed, its No source; a tracker enabled, its Ratio back.
+      yield* changes.follow(["titleDeleted", "releaseGrabbed", "trackerSwitched"], { waited: changing })
 
       const check = workOut("check").pipe(
         Effect.asVoid,
@@ -436,21 +432,12 @@ export class Fixes extends Context.Service<Fixes, {
           })
         })
 
-      const searchReleases = <T extends MediaTarget>(adapter: MediaFixes<T>, target: MissingOf<T>) =>
-        Effect.gen(function*() {
-          const body = yield* write({ service: adapter.service, method: "GET", path: adapter.releaseSearch(target) }, {
-            timeoutMs: releaseSearchTimeoutMs
-          })
-          const records = readJson(ReleaseRecords, body)
-          if (Option.isNone(records)) {
-            return yield* Effect.fail(
-              new FixFailed({ message: `${adapter.service} answered something Quai can't read` })
-            )
-          }
-          return {
-            items: records.value.filter((record) => adapter.usable(target, record)).map(toRelease).sort(byPreference)
-          }
-        })
+      /** What a No source fix misses: what an interactive search looks for, with how to run it. */
+      const wantedBy = ({ target }: Detected) =>
+        (target.kind === "movie" || target.kind === "series") && target._tag === "Missing"
+          ? Effect.succeed(target)
+          : Effect.fail(new InvalidFix({ message: "nothing to search for" }))
+      const searcher = { reads, failed: (message: string) => new FixFailed({ message }) }
 
       const notADownload = "not a download"
 
@@ -630,11 +617,9 @@ export class Fixes extends Context.Service<Fixes, {
           ),
 
         releases: (id) =>
-          Effect.flatMap(
-            offering(id, "searchReleases"),
-            (found) =>
-              onMedia(found, "nothing to search for", (adapter, target) =>
-                isMissing(target) ? searchReleases(adapter, target) : undefined)
+          offering(id, "searchReleases").pipe(
+            Effect.flatMap(wantedBy),
+            Effect.flatMap((wanted) => searchReleases(searcher, wanted))
           ),
 
         disable: (id) =>
@@ -642,23 +627,15 @@ export class Fixes extends Context.Service<Fixes, {
         enable: (id) => changes.changing("trackerSwitched", onTracker(id, "enable", "Enabled again in Prowlarr")),
 
         grab: (id, release) =>
-          changing( // Still without a file now: a title that got one in the meantime is no longer a problem (404).
+          changes.changing(
+            "releaseGrabbed",
+            // Still without a file now: a title that got one in the meantime is no longer a problem (404).
             Effect.flatMap(offering(id, "searchReleases"), (found) =>
               acted(
                 "grab",
                 "Grabbed a release",
                 found,
-                onMedia(found, "nothing to search for", (adapter, target) =>
-                  isMissing(target)
-                    ? Effect.asVoid(
-                      write({
-                        service: adapter.service,
-                        method: "POST",
-                        path: "/api/v3/release",
-                        body: { guid: release.guid, indexerId: release.indexerId }
-                      })
-                    )
-                    : undefined)
+                Effect.flatMap(wantedBy(found), (wanted) => grabRelease(searcher, wanted, release))
               ))
           )
       } satisfies Fixes["Service"]

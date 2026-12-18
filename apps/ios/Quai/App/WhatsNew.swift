@@ -19,6 +19,13 @@ struct WhatsNew {
     /// changed `packages/domain` or `apps/home` too has `needsHome`, the release it ships in: the next minor.
     static let current = WhatsNew(novelties: [
         Novelty(
+            id: "interactiveSearch",
+            systemImage: "list.bullet",
+            title: "Pick the release yourself",
+            line: "Interactive search, on a title's page, lists what the indexers have for what's missing.",
+            needsHome: "3.41.0"
+        ),
+        Novelty(
             id: "indexerStates",
             systemImage: "arrow.up.arrow.down",
             title: "Every indexer, at a glance",
