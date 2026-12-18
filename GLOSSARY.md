@@ -77,7 +77,8 @@ _Avoid_: player (that is what a server plays on), streaming server, Jellyfin (fo
 client goes out through, kept by Gluetun: a service like the others, read through its control server
 with the key of a role of its `config.toml` (a route the role leaves out answers 401, and what Quai
 reads from it is left out). Quai reads whether it runs (*up*, else *down*, in Gluetun's word:
-stopped, starting, crashed), where it comes out (its address, and its city and country when Gluetun
+stopped, starting, crashed; or *no way out*: Gluetun says it runs but has no address, as it does from
+when its tunnel is set up until something went through it, WireGuard being silent), where it comes out (its address, and its city and country when Gluetun
 found them) and its *forwarded port* (the port the VPN's provider sends to Gluetun, none for a
 provider that forwards none; read from `/v1/portforward`, else from `/v1/openvpn/portforwarded` on Gluetun 3.40 and before), each on its line in the Services screen's VPN card (`VpnState`;
 an app from before the card reads `ServiceState.details`, under Gluetun).
@@ -674,7 +675,8 @@ _Avoid_: firewalled or port closed alone (that is what a client says), unreachab
 
 **VPN down** (`vpnDown`). Gluetun answering Quai while its **VPN** doesn't run, for the home's
 minutes (5 by default): what goes out through it neither downloads nor seeds. Read every minute
-from Gluetun's VPN status; anything but *running* is down, said in Gluetun's word. Gluetun not
+from Gluetun's VPN status and its address; anything but *running* is down, said in Gluetun's word, and
+running without an address is down too (*no way out*). Gluetun not
 answering is *service down*, not this: the alert then ends without a word.
 _Avoid_: VPN disconnected, tunnel down, Gluetun down (that is its service down)
 
