@@ -1,5 +1,6 @@
 import { Schema } from "effect"
 import { appReadsHeader } from "./AppReads.ts"
+import { ApnsEnvironment } from "./Devices.ts"
 import { signatureHeaders } from "./RequestSignature.ts"
 import { Service } from "./Service.ts"
 
@@ -69,7 +70,7 @@ export const PushRequest = Schema.TaggedStruct("PushRequest", {
   id: Schema.String,
   /** Absent: a Live Activity. */
   pushType: Schema.optionalKey(Schema.Literals(["liveactivity", "alert"])),
-  environment: Schema.Literals(["development", "production"]),
+  environment: ApnsEnvironment,
   deviceToken: Schema.String,
   priority: Schema.Literals([5, 10]),
   /** The APNs payload, as JSON. */
@@ -83,7 +84,7 @@ export type PushRequest = typeof PushRequest.Type
  */
 export const BroadcastRequest = Schema.TaggedStruct("BroadcastRequest", {
   id: Schema.String,
-  environment: Schema.Literals(["development", "production"]),
+  environment: ApnsEnvironment,
   channelId: Schema.String,
   priority: Schema.Literals([5, 10]),
   /** The APNs payload, as JSON. */
@@ -97,14 +98,14 @@ export type BroadcastRequest = typeof BroadcastRequest.Type
  */
 export const OpenChannel = Schema.TaggedStruct("OpenChannel", {
   id: Schema.String,
-  environment: Schema.Literals(["development", "production"])
+  environment: ApnsEnvironment
 })
 export type OpenChannel = typeof OpenChannel.Type
 
 /** Has the Cloud close a channel with APNs: its Live Activity is over. Answered with `PushResponse`. Protocol 15. */
 export const CloseChannel = Schema.TaggedStruct("CloseChannel", {
   id: Schema.String,
-  environment: Schema.Literals(["development", "production"]),
+  environment: ApnsEnvironment,
   channelId: Schema.String
 })
 export type CloseChannel = typeof CloseChannel.Type
@@ -132,7 +133,7 @@ export const maxOfflineRecipients = 50
  */
 export const OfflineRecipients = Schema.TaggedStruct("OfflineRecipients", {
   recipients: Schema.Array(Schema.Struct({
-    environment: Schema.Literals(["development", "production"]),
+    environment: ApnsEnvironment,
     deviceToken: Schema.String
   }))
 })

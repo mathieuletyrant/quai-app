@@ -115,6 +115,26 @@ describe("Quai Home offline", () => {
       expect(told(sent)).toEqual([`a: ${offline}`])
     }))
 
+  it.effect("says nothing of a home that is back while another's iPhones are being told", () =>
+    Effect.gen(function*() {
+      const sent: Array<ApnsRequest> = []
+      // "other" links again while Apple answers for "home".
+      const notices: ReturnType<typeof makeOfflineNotices> = makeOfflineNotices(memoryApns(sent, () => {
+        Effect.runSync(notices.connected("other"))
+        return undefined
+      }))
+      notices.recipients("home", [{ environment: "production", deviceToken: "a" }])
+      notices.recipients("other", [{ environment: "production", deviceToken: "b" }])
+      notices.disconnected("home", 0)
+      notices.disconnected("other", 0)
+      yield* TestClock.adjust("30 minutes")
+      yield* notices.sweep
+      expect(told(sent)).toEqual([`a: ${offline}`])
+      yield* TestClock.adjust("1 hour")
+      yield* notices.sweep
+      expect(told(sent)).toEqual([])
+    }))
+
   it.effect("tells the iPhones the home last said, and those of no other home", () =>
     withCloud((sent) =>
       Effect.gen(function*() {

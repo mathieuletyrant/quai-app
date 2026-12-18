@@ -87,8 +87,10 @@ export const makeOfflineNotices = (apns: Apns["Service"]) => {
     /** Tells the iPhones of the homes gone for `Timing.offlineMs`, and forgets those told `Timing.keptMs` ago. */
     sweep: Effect.gen(function*() {
       const now = yield* Clock.currentTimeMillis
-      for (const [homeId, home] of [...homes]) {
-        if (home.goneSince === null) continue
+      for (const homeId of [...homes.keys()]) {
+        // As it stands now: it may be back since the sweep began, while another's iPhones were being told.
+        const home = homes.get(homeId)
+        if (home === undefined || home.goneSince === null) continue
         const goneMs = now - home.goneSince
         if (home.told !== null) {
           if (goneMs >= Timing.offlineMs + Timing.keptMs) homes.delete(homeId)
