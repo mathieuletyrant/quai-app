@@ -81,7 +81,7 @@ struct AlertTests {
         let alerts = try JSONDecoder().decode(Components.Schemas.ActiveAlerts.self, from: Data(json.utf8))
         #expect(alerts.items.map(\.kind) == [.diskLow])
         #expect(alerts.enabled == [.serviceDown, .diskLow])
-        #expect(AlertKind.allCases.count == 4)
+        #expect(AlertKind.allCases.count == 5)
     }
 
     @Test func namesWhatEachNotificationIsAbout() {
@@ -182,7 +182,7 @@ struct NotificationRowsTests {
     }
 
     @Test func eachKindHasOneName() {
-        #expect(AlertKind.allCases.map(\.label) == ["Service down", "Disk low", "*arr health", "Not connectable"])
+        #expect(AlertKind.allCases.map(\.label) == ["Service down", "Disk low", "*arr health", "Not connectable", "VPN down"])
         #expect(FixKind.plannedDeletion.label == GoneKind.plannedDeletion.label)
         #expect(GoneKind.seedCleanup.label == "Seed cleanup")
     }
