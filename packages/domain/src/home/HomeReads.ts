@@ -97,7 +97,7 @@ export const answerKeptMs = 5_000
 /**
  * How long a kept answer serves the app's screens (its GETs): opened again, or another tab opened,
  * within the minute, a screen reads nothing again. What the stack says it changed meanwhile isn't
- * kept: a service's webhook forgets its answers, a write forgets them all.
+ * kept: a service's webhook forgets its answers, a write (but a GET) forgets them all.
  */
 export const screenAnswerKeptMs = 60_000
 
@@ -227,7 +227,8 @@ const countsAgainstService = (outcome: Outcome) =>
  * answer, a 5xx, a body Quai can't read; not a 404) and one when it answers again. Reads of the
  * same GET at once share one call, and its 2xx answer serves those that follow for as long as each
  * allows (`AnswersKeptFor`: `answerKeptMs`, a minute for the app's screens); a write forgets every
- * answer kept, and a service's webhook its own (`forget`), so what changed is read again.
+ * answer kept (but a GET, which changes nothing), and a service's webhook its own (`forget`), so
+ * what changed is read again.
  */
 export class HomeReads extends Context.Service<HomeReads, {
   /** The services the connected Quai Home reaches. */

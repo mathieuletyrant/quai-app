@@ -143,11 +143,12 @@ export class Fixes extends Context.Service<Fixes, {
   readonly ignoreAndWait: (id: string, days: number | undefined) => Effect.Effect<void, FixError>
   readonly monitor: (id: string, seasons: ReadonlyArray<number>) => Effect.Effect<void, FixError>
   readonly deleteTitle: (id: string) => Effect.Effect<void, FixError>
-  /** An interactive search (GLOSSARY) for what a No source fix misses, then the grab of the release picked. */
+  /** An interactive search (GLOSSARY) for what a No source fix misses. */
   readonly releases: (id: string) => Effect.Effect<Releases, FixError>
   /** A ratio fix's tracker: its indexer disabled in Prowlarr (Low ratio), or enabled again (Ratio back). */
   readonly disable: (id: string) => Effect.Effect<void, FixError>
   readonly enable: (id: string) => Effect.Effect<void, FixError>
+  /** Grabs the release picked, only while what the fix misses still has no file. */
   readonly grab: (id: string, release: GrabRelease) => Effect.Effect<void, FixError>
 }>()("quai/Fixes") {
   /** Without its own loop: tests work the list out themselves. */
