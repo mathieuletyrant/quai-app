@@ -31,6 +31,8 @@ Quai: an iPhone app for a home's *arr stack; `apps/site/public/llms.txt` is the 
   offline, a date already past, a service that didn't answer). `it.effect` from `@effect/vitest`. The domain runs on a
   fake Quai Home (`apps/cloud/test/fakeHome.ts`: `makeFakeHome`, `recordedHome`); *arr answers are recorded fixtures,
   never the real stack.
+- A feature worth opening the app for adds its item to What's new (`apps/ios/Quai/App/WhatsNew.swift`) in the same PR; a
+  fix never does.
 - A change to setup, configuration, the images, pairing, the hosted Cloud or what Quai does updates
   `apps/site/public/llms.txt` (and the README's settings table) in the same PR.
 

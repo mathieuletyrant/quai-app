@@ -48,8 +48,11 @@ final class NotificationTaps {
     static let shared = NotificationTaps()
 
     var opensFixes = false
+    /// How many were tapped, whatever they open: What's new gives way to each.
+    private(set) var count = 0
 
     func didTap(open: String?) {
+        count += 1
         if open == "fixes" { opensFixes = true }
     }
 }

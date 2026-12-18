@@ -270,6 +270,16 @@ needs you: "2 to fix", "1 request", "1 alert", each a button to its screen (To f
 Alerts). A count at zero isn't shown; with nothing to count, there's no row.
 _Avoid_: badges, notifications
 
+**What's new** (`WhatsNew`, `WhatsNewView`). The small screen that tells an iPhone what an update brought:
+its latest novelties it hasn't seen, four at most. It opens by itself once, at a launch that nothing else asked for
+(not a notification, a link, a Live Activity), never on a first install; Settings opens it again, under the app's
+version. Not an *update available*, which is a newer Quai Home being out.
+_Avoid_: changelog, release notes, news
+
+**Novelty** (`Novelty`). One thing What's new tells: an icon, a title, a line. A feature worth opening the app for,
+never a fix. One that came with a Quai Home version (`needsHome`) isn't told before the home runs it.
+_Avoid_: feature (what it tells about), announcement, tip
+
 **Player** (`Player`). A TV, a box, a browser a media server plays on, by the name the server gives
 it (Jellyfin's devices, Plex's). A playback flow's filter lists the ones it follows (`filter.devices`,
 its name on the wire from when Jellyfin was the only server); a home with two servers lists the
