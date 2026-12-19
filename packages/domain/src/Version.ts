@@ -1,5 +1,5 @@
-import type { HomeUpdate } from "@quai/api"
-import { Context, Layer, Option } from "effect"
+import type { HomeLogLine, HomeUpdate } from "@quai/api"
+import { Context, type Effect, Layer, Option } from "effect"
 
 /** Facts about the running process, as a Layer so tests can pin them. */
 export class ServerInfo extends Context.Service<ServerInfo, {
@@ -7,6 +7,8 @@ export class ServerInfo extends Context.Service<ServerInfo, {
   readonly startedAt: number
   /** Quai Home only: the version of the Quai Cloud that last welcomed it, once one did. */
   readonly cloudVersion?: () => string | undefined
+  /** Quai Home only: its last log lines, oldest first, its secrets taken out (`recordLogs`, `redact`). */
+  readonly recentLogs?: Effect.Effect<ReadonlyArray<HomeLogLine>>
 }>()("quai/ServerInfo") {
   static readonly layer = Layer.sync(ServerInfo, () => ({
     version: process.env.QUAI_VERSION ?? "dev",

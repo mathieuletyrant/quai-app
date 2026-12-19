@@ -1,0 +1,68 @@
+import type { HomeLogLine } from "@quai/api"
+import { Cause, Logger } from "effect"
+
+/** How many lines Quai Home keeps for a report: enough for the hours before a bug, a few MB at most. */
+export const keptLogLines = 2000
+
+/** A line longer than this (a service's whole answer in a cause) is cut: the report stays readable. */
+export const maxLogLineLength = 8000
+
+/** What stands where a secret was. */
+export const redacted = "<redacted>"
+
+/** A part of a message as text: a string as it is, an error with its stack, anything else as JSON. */
+const partText = (part: unknown): string => {
+  if (typeof part === "string") return part
+  if (part instanceof Error) return part.stack ?? `${part.name}: ${part.message}`
+  try {
+    return JSON.stringify(part) ?? String(part)
+  } catch {
+    return String(part)
+  }
+}
+
+/** A logged message (Effect passes its parts as an array) and its cause, as one text. */
+export const logText = (message: unknown, cause: Cause.Cause<unknown>): string => {
+  const parts = Array.isArray(message) ? message : [message]
+  const text = parts.map(partText).join(" ")
+  const full = cause.reasons.length > 0 ? `${text}\n${Cause.pretty(cause)}` : text
+  return full.length > maxLogLineLength ? `${full.slice(0, maxLogLineLength)}…` : full
+}
+
+/**
+ * A logger that keeps the last `keep` lines in memory, oldest first, beside the console's: what
+ * Quai Home printed lately, for a report. Lost when Quai Home restarts (`docker logs` still has them).
+ */
+export const recordLogs = (keep: number = keptLogLines) => {
+  const lines: Array<HomeLogLine> = []
+  const logger = Logger.make(({ cause, date, logLevel, message }) => {
+    lines.push({ at: date.getTime(), level: logLevel, text: logText(message, cause) })
+    if (lines.length > keep) lines.splice(0, lines.length - keep)
+  })
+  return { logger, lines: (): ReadonlyArray<HomeLogLine> => [...lines] }
+}
+
+// A secret in an address's query (a webhook's token, an *arr's `apikey`, Plex's token).
+const secretParameter = /([?&](?:token|api_?key|x-plex-token|password|secret)=)[^&\s"'<>]+/gi
+// A login in an address: `http://user:password@host`.
+const loginInAddress = /(\/\/)[^/\s:@]+:[^/\s@]+@/g
+// An Authorization header's value, or a header that carries a key.
+const tokenHeader = /((?:Bearer|MediaBrowser Token=)\s*"?)[\w.~+/=-]+/gi
+const keyHeader = /((?:x-api-key|x-plex-token)["']?\s*[:=]\s*["']?)[^\s"',}]+/gi
+
+/**
+ * The text with its secrets taken out: each of `secrets` (the keys and passwords Quai Home holds),
+ * wherever it is, and what has the shape of one (a token in an address, a login, an auth header).
+ * A secret shorter than 4 characters is left: it would take out parts of words.
+ */
+export const redact = (text: string, secrets: ReadonlyArray<string>): string => {
+  const known = [...new Set(secrets)].filter((secret) => secret.length >= 4).sort((left, right) =>
+    right.length - left.length
+  )
+  const withoutKnown = known.reduce((current, secret) => current.split(secret).join(redacted), text)
+  return withoutKnown
+    .replace(secretParameter, `$1${redacted}`)
+    .replace(loginInAddress, `$1${redacted}@`)
+    .replace(tokenHeader, `$1${redacted}`)
+    .replace(keyHeader, `$1${redacted}`)
+}

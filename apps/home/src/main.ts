@@ -11,6 +11,7 @@ import { ConsoleAuth } from "./ConsoleAuth.ts"
 import { ConsoleFilesLive, ConsoleRelayLive, HomeApiLive, OpenApiLive } from "./ConsoleServer.ts"
 import { DomainLive } from "./Domain.ts"
 import { HomeKey } from "./HomeKey.ts"
+import { HomeLogs } from "./HomeLogs.ts"
 import { HomeStore } from "./HomeStore.ts"
 import { Journal } from "./Journal.ts"
 import { Link } from "./Link.ts"
@@ -69,7 +70,9 @@ const App = Layer.mergeAll(
   Layer.provide(HttpLive),
   Layer.provideMerge(LinkLive),
   Layer.provideMerge(Services),
-  Layer.provideMerge(HomeConfig.layer)
+  Layer.provideMerge(HomeConfig.layer),
+  // First, so that every line from here on is kept for a report.
+  Layer.provideMerge(HomeLogs.layer)
 )
 
 App.pipe(Layer.launch, NodeRuntime.runMain)
