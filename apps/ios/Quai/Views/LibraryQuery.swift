@@ -197,10 +197,7 @@ extension LibraryItem {
     }
 
     /// "1h 36m", "45m".
-    var runtimeLabel: String? {
-        guard let minutes = runtimeMinutes, minutes > 0 else { return nil }
-        return minutes < 60 ? "\(minutes)m" : "\(minutes / 60)h \(String(format: "%02d", minutes % 60))m"
-    }
+    var runtimeLabel: String? { Format.runtime(runtimeMinutes) }
 }
 
 /// The A to Z index beside a list sorted by title: the letters its titles start with, in order.

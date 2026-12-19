@@ -1,16 +1,18 @@
 import SwiftUI
 
-/// What the iPhone chose for a title: now (a series: these seasons), later, or a series' next seasons.
-enum AddChoice {
-    case now([Int])
-    case later
-    case nextSeasons
+/// What the iPhone chose for a title: when, a series' seasons, and for an add (GLOSSARY: Add) the
+/// profile and folder in Radarr or Sonarr, nil to keep those of the title last added.
+struct AddChoice: Equatable {
+    var mode: Components.Schemas.AddMode = .now
+    var seasons: [Int] = []
+    var qualityProfileId: Int?
+    var rootFolderPath: String?
 }
 
 /// What adding or requesting a title came to, for the screen that asked to show.
 struct AddOutcome {
     let result: SearchResult
-    /// Where it stands now, until the next search reads it from Seerr.
+    /// Where it stands now, until the next search reads it again.
     let state: TitleState
     /// "Added", "Requested".
     let title: String
@@ -19,8 +21,8 @@ struct AddOutcome {
 
 extension View {
     /// Adds the title set in `adding`: straight to Radarr or Sonarr (GLOSSARY: Add), or through Seerr
-    /// when this iPhone requests as someone (Settings → Request as). A movie asks now or later; a
-    /// series which seasons, its next seasons, or later. `working` holds its id meanwhile.
+    /// when this iPhone requests as someone (Settings → Add or request), a movie then at once.
+    /// `working` holds its id meanwhile.
     func addFlow(
         _ adding: Binding<SearchResult?>,
         working: Binding<String?> = .constant(nil),
@@ -35,10 +37,8 @@ private struct AddFlow: ViewModifier {
     @Binding var adding: SearchResult?
     @Binding var working: String?
     let done: @MainActor (AddOutcome) -> Void
-    /// A movie to add: now or later, asked in a dialog.
-    @State private var movie: SearchResult?
-    /// A series: its seasons, or how to follow it, in a sheet.
-    @State private var series: SearchResult?
+    /// The title whose add (or request) sheet is open.
+    @State private var asking: SearchResult?
     @State private var failure: String?
 
     private var requests: Bool { connection.requestsThroughSeerr }
@@ -48,28 +48,14 @@ private struct AddFlow: ViewModifier {
             .onChange(of: adding) { _, result in
                 guard let result else { return }
                 adding = nil
-                if result.kind == .series {
-                    series = result
-                } else if requests {
-                    send(result, .now([]))
+                if requests, result.kind == .movie {
+                    send(result, AddChoice())
                 } else {
-                    movie = result
+                    asking = result
                 }
             }
-            .confirmationDialog(
-                movie?.title ?? "",
-                isPresented: Binding(get: { movie != nil }, set: { if !$0 { movie = nil } }),
-                titleVisibility: .visible,
-                presenting: movie
-            ) { result in
-                Button("Add and search now") { send(result, .now([])) }
-                Button("Add for later") { send(result, .later) }
-                Button("Cancel", role: .cancel) {}
-            } message: { _ in
-                Text("Later: in Radarr, not monitored. Monitor on its page downloads it.")
-            }
-            .sheet(item: $series) { result in
-                SeasonPicker(result: result, adding: !requests) { choice in send(result, choice) }
+            .sheet(item: $asking) { result in
+                AddSheet(result: result, requests: requests) { choice in send(result, choice) }
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
@@ -94,8 +80,7 @@ private struct AddFlow: ViewModifier {
     }
 
     private func request(_ result: SearchResult, _ choice: AddChoice) async throws -> AddOutcome {
-        guard case let .now(seasons) = choice else { throw AddFlowError.seerrCantFollow }
-        let created = try await connection.request(result, seasons: seasons)
+        let created = try await connection.request(result, seasons: choice.seasons)
         await connection.loadLibrary()
         let notice = created.status == .approved
             ? "\(result.title) is on its way."
@@ -103,86 +88,80 @@ private struct AddFlow: ViewModifier {
         return AddOutcome(result: result, state: .requested, title: "Requested", notice: notice)
     }
 
+    /// In the library once added: a series partly, its seasons left out still to add.
     private func add(_ result: SearchResult, _ choice: AddChoice) async throws -> AddOutcome {
+        _ = try await connection.add(result, choice: choice)
         let service = result.kind.serviceName
-        switch choice {
-        case let .now(seasons):
-            _ = try await connection.add(result, mode: .now, seasons: seasons)
-            return AddOutcome(result: result, state: .requested, title: "Added", notice: "\(service) is looking for \(result.title).")
-        case .later:
-            _ = try await connection.add(result, mode: .later)
-            return AddOutcome(result: result, state: .available, title: "Added for later", notice: "\(result.title) is in \(service), not monitored. Monitor on its page downloads it.")
-        case .nextSeasons:
-            _ = try await connection.add(result, mode: .nextSeasons)
-            return AddOutcome(result: result, state: .available, title: "Following", notice: "Each new season of \(result.title) downloads as it airs.")
+        let state: TitleState = result.kind == .series ? .partial : .available
+        return switch choice.mode {
+        case .now: AddOutcome(result: result, state: state, title: "Added", notice: "\(service) is looking for \(result.title).")
+        case .later: AddOutcome(result: result, state: state, title: "Added for later", notice: "\(result.title) is in \(service), not monitored.")
+        case .nextSeasons: AddOutcome(result: result, state: state, title: "Following", notice: "\(result.title)'s next seasons download as they air.")
         }
     }
 }
 
-private enum AddFlowError: LocalizedError {
-    case seerrCantFollow
-
-    var errorDescription: String? { "Seerr only requests seasons that exist." }
-}
-
-/// How a series is added: its seasons now, only the seasons to come, or later.
-private enum SeriesAddMode: String, CaseIterable, Identifiable {
-    case now = "Now"
-    case nextSeasons = "Next seasons"
-    case later = "Later"
-
+extension Components.Schemas.AddMode: Identifiable {
     var id: String { rawValue }
 
-    var explanation: String {
+    /// "Now", "Next seasons", "Later".
+    var label: String {
         switch self {
-        case .now: "The seasons chosen download now."
-        case .nextSeasons: "What aired stays as it is: each new season downloads as it airs."
-        case .later: "In Sonarr, not monitored: nothing downloads until Monitor on its page."
+        case .now: "Now"
+        case .nextSeasons: "Next seasons"
+        case .later: "Later"
         }
     }
 }
 
-/// A series' seasons to request or add: the first one free is checked, "All" takes them all.
-/// Adding straight to Sonarr (`adding`) also offers its next seasons only, or later; a series
-/// Sonarr already has (some seasons in or asked for) can't be added again for later.
-struct SeasonPicker: View {
+/// The sheet that adds a title to Radarr or Sonarr, or requests it through Seerr (`requests`).
+/// An add reads what Radarr or Sonarr offers: when (now, later, a series' next seasons), the
+/// seasons, the profile and folder (those of the title last added). A request: Seerr's seasons.
+/// A series' first season free is checked, "All" takes them all.
+struct AddSheet: View {
     @Environment(Connection.self) private var connection
     @Environment(\.dismiss) private var dismiss
     let result: SearchResult
-    let adding: Bool
+    let requests: Bool
     let send: (AddChoice) -> Void
+    /// Radarr's or Sonarr's profiles and folders, for an add.
+    @State private var choices: Components.Schemas.AddChoices?
     @State private var seasons: [SeasonChoice]?
-    @State private var chosen: Set<Int> = []
-    @State private var mode: SeriesAddMode = .now
+    @State private var choice = AddChoice()
     @State private var error: String?
 
-    init(result: SearchResult, adding: Bool, seasons: [SeasonChoice]? = nil, send: @escaping (AddChoice) -> Void) {
+    init(result: SearchResult, requests: Bool, send: @escaping (AddChoice) -> Void) {
         self.result = result
-        self.adding = adding
+        self.requests = requests
         self.send = send
-        _seasons = State(initialValue: seasons)
-        _chosen = State(initialValue: Self.firstChoice(seasons ?? []))
     }
 
-    private var requestable: [Int] { (seasons ?? []).filter { $0.state == .requestable }.map(\.number) }
+    private var isSeries: Bool { result.kind == .series }
+    /// Not in Radarr or Sonarr yet: its profile and folder to choose, and Later.
+    private var isNew: Bool { result.state == .requestable }
+    private var free: [Int] { (seasons ?? []).filter { $0.state == .requestable }.map(\.number) }
 
-    private var modes: [SeriesAddMode] {
-        guard adding else { return [.now] }
-        return result.state == .requestable ? SeriesAddMode.allCases : [.now, .nextSeasons]
+    private var modes: [Components.Schemas.AddMode] {
+        if requests { return [.now] }
+        if !isSeries { return [.now, .later] }
+        return isNew ? [.now, .nextSeasons, .later] : [.now, .nextSeasons]
     }
 
-    private static func firstChoice(_ seasons: [SeasonChoice]) -> Set<Int> {
-        seasons.first { $0.state == .requestable }.map { [$0.number] } ?? []
+    private var loaded: Bool { requests ? seasons != nil : choices != nil }
+
+    private var action: String {
+        if requests { return "Request" }
+        return isNew ? "Add to \(result.kind.serviceName)" : "Add"
     }
 
-    private var verb: String { adding ? "Add" : "Request" }
+    private var sendable: Bool { loaded && (!isSeries || choice.mode != .now || !choice.seasons.isEmpty) }
 
-    private var action: (label: String, enabled: Bool) {
-        switch mode {
-        case .now: (chosen.count == 1 ? "\(verb) 1 season" : "\(verb) \(chosen.count) seasons", !chosen.isEmpty)
-        case .nextSeasons: ("Follow its next seasons", true)
-        case .later: ("Add for later", true)
-        }
+    private static func firstChoice(choices: Components.Schemas.AddChoices?, seasons: [SeasonChoice]) -> AddChoice {
+        AddChoice(
+            seasons: seasons.first { $0.state == .requestable }.map { [$0.number] } ?? [],
+            qualityProfileId: choices?.qualityProfileId,
+            rootFolderPath: choices?.rootFolderPath
+        )
     }
 
     var body: some View {
@@ -190,18 +169,33 @@ struct SeasonPicker: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if modes.count > 1 {
-                        Picker("When", selection: $mode) {
-                            ForEach(modes) { Text($0.rawValue).tag($0) }
+                        Picker("When", selection: $choice.mode) {
+                            ForEach(modes) { Text($0.label).tag($0) }
                         }
                         .pickerStyle(.segmented)
-                        Text(mode.explanation)
-                            .font(QuaiFont.caption)
-                            .foregroundStyle(Palette.secondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 4)
                     }
-                    if mode == .now {
-                        seasonList
+                    if let error {
+                        MessageTile(title: requests ? "Can't read the seasons" : "Can't read \(result.kind.serviceName)", message: error, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
+                    } else if !loaded {
+                        ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
+                    }
+                    if isSeries, choice.mode == .now, let seasons {
+                        GroupedSection(header: "Seasons") {
+                            ForEach(seasons, id: \.number) { season in
+                                SeasonRow(season: season, isOn: Binding(
+                                    get: { choice.seasons.contains(season.number) },
+                                    set: { on in choice.seasons = on ? (choice.seasons + [season.number]).sorted() : choice.seasons.filter { $0 != season.number } }
+                                ))
+                            }
+                        }
+                    }
+                    if isNew, let choices {
+                        GroupedSection(header: "In \(result.kind.serviceName)") {
+                            MenuPickerRow(title: "Quality profile", selection: $choice.qualityProfileId, options: choices.profiles.map { Optional($0.id) }) { id in
+                                choices.profiles.first { $0.id == id }?.name ?? ""
+                            }
+                            MenuPickerRow(title: "Folder", selection: $choice.rootFolderPath, options: choices.folders.map(Optional.some)) { $0 ?? "" }
+                        }
                     }
                 }
                 .padding(.horizontal, Metrics.gutter)
@@ -214,70 +208,47 @@ struct SeasonPicker: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
-                if mode == .now {
+                if isSeries, choice.mode == .now {
                     ToolbarItem(placement: .primaryAction) {
-                        Button(chosen.count == requestable.count && !requestable.isEmpty ? "Only one" : "All") {
-                            if chosen.count == requestable.count {
-                                chosen = Self.firstChoice(seasons ?? [])
-                            } else {
-                                chosen = Set(requestable)
-                            }
+                        Button(choice.seasons.count == free.count && !free.isEmpty ? "Only one" : "All") {
+                            choice.seasons = choice.seasons.count == free.count ? Array(free.prefix(1)) : free
                         }
-                        .disabled(requestable.count < 2)
+                        .disabled(free.count < 2)
                     }
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                Button(action.label) {
-                    switch mode {
-                    case .now: send(.now(chosen.sorted()))
-                    case .nextSeasons: send(.nextSeasons)
-                    case .later: send(.later)
-                    }
+                Button(action) {
+                    var sent = choice
+                    if !isSeries || sent.mode != .now { sent.seasons = [] }
+                    send(sent)
                     dismiss()
                 }
                 .buttonStyle(PillButtonStyle())
-                .disabled(!action.enabled)
-                .opacity(action.enabled ? 1 : 0.5)
+                .disabled(!sendable)
+                .opacity(sendable ? 1 : 0.5)
                 .padding(.horizontal, Metrics.gutter)
                 .padding(.bottom, 8)
             }
         }
-        .task {
-            guard seasons == nil else { return }
-            do {
-                let read = try await connection.seasons(of: result)
-                seasons = read
-                chosen = Self.firstChoice(read)
-            } catch {
-                self.error = error.message(replacing: self.error)
-            }
-        }
+        .task { await load() }
     }
 
-    @ViewBuilder private var seasonList: some View {
-        if let error {
-            MessageTile(title: "Can't read the seasons", message: error, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
-        }
-        if let seasons {
-            if requestable.isEmpty {
-                MessageTile(
-                    title: adding ? "Nothing left to add" : "Nothing left to request",
-                    message: adding ? "Every season is in or asked for. Next seasons follows the ones to come." : "Every season is in or asked for.",
-                    systemImage: "checkmark.seal.fill",
-                    color: Palette.ok
-                )
+    private func load() async {
+        guard !loaded else { return }
+        do {
+            if requests {
+                let read = try await connection.seasons(of: result)
+                seasons = read
+                choice = Self.firstChoice(choices: nil, seasons: read)
+            } else {
+                let read = try await connection.addChoices(of: result)
+                choices = read
+                seasons = read.seasons
+                choice = Self.firstChoice(choices: read, seasons: read.seasons)
             }
-            GroupedSection {
-                ForEach(seasons, id: \.number) { season in
-                    SeasonRow(season: season, isOn: Binding(
-                        get: { chosen.contains(season.number) },
-                        set: { on in if on { chosen.insert(season.number) } else { chosen.remove(season.number) } }
-                    ))
-                }
-            }
-        } else if error == nil {
-            ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
+        } catch {
+            self.error = error.message(replacing: self.error)
         }
     }
 }

@@ -19,6 +19,13 @@ struct WhatsNew {
     /// changed `packages/domain` or `apps/home` too has `needsHome`, the release it ships in: the next minor.
     static let current = WhatsNew(novelties: [
         Novelty(
+            id: "addWithoutSeerr",
+            systemImage: "magnifyingglass",
+            title: "Search and add without Seerr",
+            line: "Search finds titles in Radarr and Sonarr, and adds them with the profile and folder you pick.",
+            needsHome: "3.42.0"
+        ),
+        Novelty(
             id: "interactiveSearch",
             systemImage: "list.bullet",
             title: "Pick the release yourself",

@@ -727,6 +727,32 @@ extension ListRow where Trailing == EmptyView {
     }
 }
 
+/// A row whose value is picked from a menu: Appearance, an add's profile and folder.
+struct MenuPickerRow<Value: Hashable>: View {
+    let title: String
+    var systemImage: String?
+    var iconColor: Color = Palette.accent
+    @Binding var selection: Value
+    let options: [Value]
+    let label: (Value) -> String
+
+    var body: some View {
+        Menu {
+            Picker(title, selection: $selection) {
+                ForEach(options, id: \.self) { Text(label($0)).tag($0) }
+            }
+        } label: {
+            ListRow(title: title, systemImage: systemImage, iconColor: iconColor) {
+                HStack(spacing: 4) {
+                    Text(label(selection))
+                    Image(systemName: "chevron.up.chevron.down").font(.system(.caption2, weight: .semibold))
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 /// A labelled text field on Quai's dark surface.
 struct FormField<Content: View>: View {
     let label: String
@@ -792,6 +818,12 @@ enum Format {
         if days < 365 { return part(days / 30, "month", "mo") }
         let years = part(days / 365, "year", "y"), months = days % 365 / 30
         return months == 0 ? years : years + " " + part(months, "month", "mo")
+    }
+
+    /// A title's runtime: "1h 36m", "45m"; nil when unknown.
+    static func runtime(_ minutes: Int?) -> String? {
+        guard let minutes, minutes > 0 else { return nil }
+        return minutes < 60 ? "\(minutes)m" : "\(minutes / 60)h \(String(format: "%02d", minutes % 60))m"
     }
 
     /// "42:07", "1:05:12"

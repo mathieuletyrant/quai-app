@@ -125,20 +125,8 @@ struct SettingsView: View {
 
                     // The Home is arranged on the Home.
                     GroupedSection(header: "On this iPhone") {
-                        Menu {
-                            Picker("Appearance", selection: $appearance) {
-                                ForEach(Appearance.allCases) { Text($0.label).tag($0) }
-                            }
-                        } label: {
-                            ListRow(title: "Appearance", systemImage: "circle.lefthalf.filled", iconColor: Palette.accent) {
-                                HStack(spacing: 4) {
-                                    Text(appearance.label)
-                                    Image(systemName: "chevron.up.chevron.down").font(.system(.caption2, weight: .semibold))
-                                }
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("appearance")
+                        MenuPickerRow(title: "Appearance", systemImage: "circle.lefthalf.filled", selection: $appearance, options: Array(Appearance.allCases), label: \.label)
+                            .accessibilityIdentifier("appearance")
                         NavigationLink {
                             ThemeView()
                         } label: {
@@ -146,14 +134,21 @@ struct SettingsView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("theme")
-                        // Who requests in Seerr: nothing to choose without Seerr.
+                        // Straight to Radarr and Sonarr, or requested in Seerr: nothing to choose without Seerr.
                         if connection.reaches(.seerr) {
                             NavigationLink {
                                 RequesterSettingsView()
                             } label: {
-                                ListRow(title: "Request as", systemImage: "person.crop.circle", iconColor: Palette.requests, chevron: true)
+                                ListRow(
+                                    title: "Add or request",
+                                    systemImage: "person.crop.circle",
+                                    iconColor: Palette.requests,
+                                    value: connection.requestsThroughSeerr ? connection.requesterName.map { "As \($0)" } ?? "" : "Directly",
+                                    chevron: true
+                                )
                             }
                             .buttonStyle(.plain)
+                            .accessibilityIdentifier("add-or-request")
                         }
                     }
 
@@ -251,6 +246,10 @@ struct SettingsView: View {
             .task { try? await connection.loadFixSettings() }
             .task { postersBytes = await Posters.shared.keptBytes() }
             .task { await connection.loadHealth() }
+            // The name "Add or request" shows; read only when someone is chosen.
+            .task(id: connection.devicePreferences?.seerrUserId) {
+                if connection.requestsThroughSeerr, connection.requesterName == nil { try? await connection.loadSeerrUsers() }
+            }
             // Again on coming back from a flow, to say what it changed there.
             .onAppear { Task { await connection.loadPreferences() } }
         }

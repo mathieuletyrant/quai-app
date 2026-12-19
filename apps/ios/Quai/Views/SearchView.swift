@@ -5,7 +5,11 @@ typealias TitleState = Components.Schemas.TitleState
 typealias SeasonChoice = Components.Schemas.SeasonChoice
 
 extension SearchResult: Identifiable {
-    var id: String { "\(kind.rawValue):\(tmdbId)" }
+    /// By its TMDB id; a series Sonarr links to none, by its TVDB id.
+    var id: String {
+        if let tmdbId { return "\(kind.rawValue):\(tmdbId)" }
+        return "\(kind.rawValue):tvdb:\(tvdbId ?? 0)"
+    }
 
     /// "Movie · 2021"
     var facts: String {
@@ -14,24 +18,36 @@ extension SearchResult: Identifiable {
         return parts.joined(separator: " · ")
     }
 
+    /// Its page's: "Series · 2024 · 1h 00m · HBO".
+    var pageFacts: String {
+        ([facts, Format.runtime(runtimeMinutes), network] as [String?]).compactMap(\.self).joined(separator: " · ")
+    }
+
     /// The same title in Radarr or Sonarr, by its TMDB id, or a series' TVDB id (Sonarr may not
     /// know its TMDB id).
     func match(in library: Components.Schemas.Library?) -> LibraryItem? {
         library?.items.first { item in
             guard item.kind.rawValue == kind.rawValue else { return false }
-            if item.tmdbId == tmdbId { return true }
+            if let tmdbId, item.tmdbId == tmdbId { return true }
             if let tvdbId, item.tvdbId == tvdbId { return true }
             return false
         }
     }
+
+    /// Its button: none for a title this iPhone would request that Seerr can't name (no TMDB id).
+    func button(_ state: TitleState, requests: Bool) -> RequestButton? {
+        requests && tmdbId == nil ? nil : state.requestButton(for: kind)
+    }
 }
 
 extension LibraryItem {
-    /// A series of the library as Seerr knows it, to request more of its seasons. Nil for a movie,
-    /// or a series whose TMDB id Sonarr doesn't know: Seerr's requests name it.
-    var seerrSeries: SearchResult? {
-        guard kind == .series, let tmdbId, tmdbId > 0 else { return nil }
-        return SearchResult(kind: .series, tmdbId: tmdbId, tvdbId: tvdbId, title: title, year: year, posterUrl: posterUrl, overview: overview, state: .partial)
+    /// A series of the library as the add flow takes it, to add or request more of its seasons.
+    /// Nil for a movie, or a series without an id. Sonarr's TMDB id of 0 (it links none) is left
+    /// out: Seerr can't name it, Sonarr adds it by its TVDB id.
+    var moreSeasons: SearchResult? {
+        let linked = tmdbId.flatMap { $0 > 0 ? $0 : nil }
+        guard kind == .series, linked != nil || tvdbId != nil else { return nil }
+        return SearchResult(kind: .series, tmdbId: linked, tvdbId: tvdbId, title: title, year: year, posterUrl: posterUrl, overview: overview, state: .partial)
     }
 }
 
@@ -50,19 +66,18 @@ enum RequestButton {
 }
 
 extension TitleState {
-    /// A series Seerr has some seasons of, in the library or only asked for, can still get the
-    /// others: the season picker says which. A movie asked for, or a title in the library, has none.
+    /// A series partly in the library can still get the others: the season picker says which. A
+    /// title waiting for approval in Seerr (approved in Requests), or in the library, has none.
     func requestButton(for kind: Components.Schemas.TitleKind) -> RequestButton? {
         switch self {
         case .requestable: .request
-        case .partial: .moreSeasons
-        case .requested: kind == .series ? .moreSeasons : nil
-        case .available: nil
+        case .partial: kind == .series ? .moreSeasons : nil
+        case .requested, .available: nil
         }
     }
 }
 
-/// The Search tab: a title typed or dictated, Seerr's results, and the one to add or request. Opened by
+/// The Search tab: a title typed or dictated, Radarr's and Sonarr's results, and the one to add or request. Opened by
 /// the Lock Screen widget (keyboard up) and the control (already listening).
 struct SearchView: View {
     @Environment(Connection.self) private var connection
@@ -70,7 +85,7 @@ struct SearchView: View {
     @State private var query: String
     @State private var results: Components.Schemas.SearchResults?
     @State private var error: String?
-    /// What a request just changed, until the next search reads it from Seerr; the pages a result opens.
+    /// What an add or a request just changed, until the next search; the pages a result opens.
     @State private var requests = TitleRequests()
     @State private var dictation = Dictation()
     @FocusState private var fieldFocused: Bool
@@ -157,14 +172,14 @@ struct SearchView: View {
         } else if let results {
             switch results.status {
             case .notConfigured:
-                MessageTile(title: "No Seerr", message: "Add Seerr in the console.", systemImage: "magnifyingglass", color: Palette.toFix)
+                MessageTile(title: "No Radarr or Sonarr", message: "Add Radarr or Sonarr in the console.", systemImage: "magnifyingglass", color: Palette.toFix)
             case .outdated:
                 MessageTile(title: "Update Quai Home", message: "Update Quai Home to search.", systemImage: "arrow.down.circle.fill", color: Palette.toFix)
             case .unavailable:
-                MessageTile(title: "Seerr didn't answer", message: "Try again in a moment.", systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
+                MessageTile(title: "Radarr and Sonarr didn't answer", message: "Try again in a moment.", systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
             case .ok:
                 if results.items.isEmpty {
-                    MessageTile(title: "Nothing found", message: "Seerr finds nothing for “\(trimmed)”.", systemImage: "magnifyingglass")
+                    MessageTile(title: "Nothing found", message: "Nothing for “\(trimmed)”.", systemImage: "magnifyingglass")
                 }
                 ForEach(results.items) { result in
                     SearchResultRow(result: result, state: requests.state(of: result), busy: requests.isWorking(on: result)) {
@@ -176,7 +191,7 @@ struct SearchView: View {
                 }
             }
         } else if error == nil {
-            // From the first letter, while the search waits for a pause and while Seerr answers.
+            // From the first letter, while the search waits for a pause and while Radarr and Sonarr answer.
             ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
         }
     }
@@ -193,7 +208,7 @@ struct SearchView: View {
             error = nil
             return
         }
-        // Typing: wait for a pause before asking Seerr. The last results stay until new ones come.
+        // Typing: wait for a pause before searching. The last results stay until new ones come.
         error = nil
         try? await Task.sleep(for: .milliseconds(350))
         guard !Task.isCancelled else { return }
@@ -216,7 +231,7 @@ private struct SearchHint: View {
 
     var body: some View {
         Tile {
-            TileLabel(title: "Search Seerr", systemImage: "magnifyingglass", color: Palette.requests)
+            TileLabel(title: "Movies and series", systemImage: "magnifyingglass", color: Palette.requests)
             Text("Type or say a title.")
                 .font(QuaiFont.subheadline)
                 .foregroundStyle(Palette.secondaryText)
@@ -229,8 +244,9 @@ private struct SearchHint: View {
     }
 }
 
-/// A title Seerr knows that isn't in the library: its poster, story, the Add (or Request) button, and its
-/// title info (Cast & Crew, Where to watch, Recommendations, Studios).
+/// A title the library doesn't have (GLOSSARY: Title preview): what Radarr or Sonarr say of it, the
+/// Add (or Request) button, and, with Seerr, its title info (Cast & Crew, Where to watch,
+/// Recommendations, Studios).
 struct SearchResultDetail: View {
     @Environment(Connection.self) private var connection
     @Environment(\.dismiss) private var dismiss
@@ -262,7 +278,8 @@ struct SearchResultDetail: View {
         TitlePage(
             poster: result.posterUrl,
             title: result.title,
-            facts: [result.facts, Rating.label(info?.rating ?? result.rating)].compactMap(\.self).joined(separator: " · "),
+            facts: [result.pageFacts, Rating.label(info?.rating ?? result.rating)].compactMap(\.self).joined(separator: " · "),
+            genres: result.genres.flatMap { $0.isEmpty ? nil : $0.prefix(3).joined(separator: ", ") },
             status: stateLine,
             shortcuts: shortcuts,
             close: closeSheet == nil ? { dismiss() } : nil
@@ -270,7 +287,7 @@ struct SearchResultDetail: View {
             if let notice {
                 MessageTile(title: noticeTitle, message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
             }
-            if let button = state.requestButton(for: result.kind) {
+            if let button = result.button(state, requests: connection.requestsThroughSeerr) {
                 Button(button.label(requests: connection.requestsThroughSeerr), action: request)
                     .buttonStyle(PillButtonStyle())
             }
@@ -283,7 +300,8 @@ struct SearchResultDetail: View {
         .posterBackdrop(PosterSize.grid.url(result.posterUrl))
         .pushedInTitleSheet(closeSheet, shortcuts: shortcuts)
         .task(id: result.id) {
-            info = try? await connection.titleInfo(result.kind, tmdbId: result.tmdbId)
+            guard connection.reaches(.seerr), let tmdbId = result.tmdbId else { return }
+            info = try? await connection.titleInfo(result.kind, tmdbId: tmdbId)
         }
     }
 }
@@ -314,7 +332,7 @@ private struct ListeningCard: View {
     }
 }
 
-/// One title Seerr found: its poster, what it is, and where it stands or the Add (or Request) button.
+/// One title found: its poster, what it is, and where it stands or the Add (or Request) button.
 struct SearchResultRow: View {
     @Environment(Connection.self) private var connection
     let result: SearchResult
@@ -367,7 +385,7 @@ struct SearchResultRow: View {
         if busy {
             ProgressView()
         } else {
-            switch state.requestButton(for: result.kind) {
+            switch result.button(state, requests: requests) {
             case .request:
                 Button(RequestButton.request.label(requests: requests), action: request).buttonStyle(FixButtonStyle())
             case .moreSeasons:
@@ -375,10 +393,13 @@ struct SearchResultRow: View {
                     .buttonStyle(FixButtonStyle(prominent: false))
                     .accessibilityLabel(RequestButton.moreSeasons.label(requests: requests))
             case nil:
-                if state == .available {
+                switch state {
+                case .available, .partial:
                     Badge(text: "In library", fill: Palette.ok.opacity(0.18), color: Palette.ok)
-                } else {
+                case .requested:
                     Badge(text: "Requested", fill: Palette.requests.opacity(0.18), color: Palette.requests)
+                case .requestable:
+                    EmptyView()
                 }
             }
         }

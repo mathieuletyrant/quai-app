@@ -39,9 +39,12 @@ struct TitleDetailView: View {
     /// What Seerr says of it (GLOSSARY: title info): nil until read, or when it can't be.
     @State private var info: TitleInfo?
 
-    /// The series to request more seasons of, when Quai Home reaches Seerr.
+    /// The series to get more seasons of: added straight to Sonarr, or requested when this iPhone
+    /// requests through Seerr (Quai Home reaching it, the series with a TMDB id).
     private var requestable: SearchResult? {
-        connection.reaches(.seerr) ? item.seerrSeries : nil
+        guard let series = item.moreSeasons else { return nil }
+        guard connection.requestsThroughSeerr else { return series }
+        return connection.reaches(.seerr) && series.tmdbId != nil ? series : nil
     }
 
     private var shortcuts: [TitleShortcut] {

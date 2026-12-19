@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Settings → Request as: nobody, and this iPhone adds titles straight to Radarr and Sonarr (GLOSSARY:
-/// Add); or the Seerr user its requests are made for, through Seerr. Saved on the server, per
+/// Settings → Add or request: straight to Radarr and Sonarr (GLOSSARY: Add), or requested through
+/// Seerr as one of its users (GLOSSARY: Requester). Saved on the server, per
 /// iPhone, so each person of the house requests as themselves.
 struct RequesterSettingsView: View {
     @Environment(Connection.self) private var connection
@@ -17,10 +17,12 @@ struct RequesterSettingsView: View {
                 if let users, let preferences {
                     switch users.status {
                     case .ok:
-                        GroupedSection(footer: footer) {
-                            RequesterRow(name: "Nobody", detail: "Add straight to Radarr and Sonarr", selected: preferences.seerrUserId == nil) {
+                        GroupedSection {
+                            RequesterRow(name: "Straight to Radarr and Sonarr", selected: preferences.seerrUserId == nil) {
                                 choose(nil)
                             }
+                        }
+                        GroupedSection(header: "Request as") {
                             ForEach(users.items, id: \.id) { user in
                                 RequesterRow(name: user.name, selected: preferences.seerrUserId == user.id) { choose(user.id) }
                             }
@@ -46,14 +48,10 @@ struct RequesterSettingsView: View {
             .padding(.vertical, 8)
         }
         .background(Palette.background.ignoresSafeArea())
-        .navigationTitle("Request as")
+        .navigationTitle("Add or request")
         .navigationBarTitleDisplayMode(.large)
         .toolbar(.visible, for: .navigationBar)
         .task { await refresh() }
-    }
-
-    private var footer: String {
-        "Nobody: titles go straight to Radarr and Sonarr, now, for later or for a series' next seasons. Someone: requested through Seerr as them; their approvals and quotas apply."
     }
 
     /// Reads them again; a failure is said only when nothing was read.
@@ -84,19 +82,13 @@ struct RequesterSettingsView: View {
 
 private struct RequesterRow: View {
     let name: String
-    var detail: String?
     let selected: Bool
     let choose: () -> Void
 
     var body: some View {
         Button(action: choose) {
             HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(name).font(QuaiFont.body).foregroundStyle(Palette.primaryText)
-                    if let detail {
-                        Text(detail).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
-                    }
-                }
+                Text(name).font(QuaiFont.body).foregroundStyle(Palette.primaryText)
                 Spacer(minLength: 8)
                 if selected {
                     Image(systemName: "checkmark")

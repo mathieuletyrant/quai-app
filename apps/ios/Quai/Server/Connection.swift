@@ -895,14 +895,33 @@ final class Connection {
 
     // MARK: Search
 
-    /// The movies and series Seerr finds for this text.
+    /// The movies and series Radarr and Sonarr find for this text (GLOSSARY: Search).
     func search(_ query: String) async throws -> Components.Schemas.SearchResults {
         try await reading { try await $0.searchTitles(query: .init(query: query)).ok.body.json }
     }
 
-    /// A series' seasons, and where each stands, for the season picker.
+    /// A series' seasons as Seerr lists them, and where each stands, to request some.
     func seasons(of result: Components.Schemas.SearchResult) async throws -> [Components.Schemas.SeasonChoice] {
-        try await reading { try await $0.listSeasons(path: .init(tmdbId: String(result.tmdbId))).ok.body.json }.seasons
+        let tmdbId = try seerrId(of: result)
+        return try await reading { try await $0.listSeasons(path: .init(tmdbId: String(tmdbId))).ok.body.json }.seasons
+    }
+
+    /// What adding a title offers: Radarr's or Sonarr's profiles and folders, those it'd be added
+    /// with, and a series' seasons as Sonarr lists them.
+    func addChoices(of result: Components.Schemas.SearchResult) async throws -> Components.Schemas.AddChoices {
+        try await reading {
+            try await $0.addChoices(query: .init(
+                kind: result.kind,
+                tmdbId: result.tmdbId.map(String.init),
+                tvdbId: result.tvdbId.map(String.init)
+            )).ok.body.json
+        }
+    }
+
+    /// The TMDB id Seerr names a title by: a series Sonarr links to none can't be requested.
+    private func seerrId(of result: Components.Schemas.SearchResult) throws -> Int {
+        guard let tmdbId = result.tmdbId else { throw ConnectionError.refused("Seerr can't name \(result.title): add it instead.") }
+        return tmdbId
     }
 
     /// The TMDB id to read a library title's title info with: nil when Quai Home doesn't reach Seerr, or
@@ -929,25 +948,37 @@ final class Connection {
 
     /// Requests a movie, or these seasons of a series, as the Seerr user chosen in Settings.
     func request(_ result: Components.Schemas.SearchResult, seasons: [Int] = []) async throws -> Components.Schemas.RequestCreated {
-        let body = Components.Schemas.CreateRequest(kind: result.kind, tmdbId: result.tmdbId, seasons: result.kind == .series ? seasons : nil)
+        let tmdbId = try seerrId(of: result)
+        let body = Components.Schemas.CreateRequest(kind: result.kind, tmdbId: tmdbId, seasons: result.kind == .series ? seasons : nil)
         let created = try await requiredClient().createRequest(body: .json(body)).ok.body.json
         // A request left waiting shows in the Home's requests count.
         if created.status == .pending { await loadRequests() }
         return created
     }
 
-    /// Whether this iPhone requests through Seerr, as the user chosen in Settings → Request as;
+    /// Whether this iPhone requests through Seerr, as the user chosen in Settings → Add or request;
     /// otherwise it adds titles straight to Radarr and Sonarr.
     var requestsThroughSeerr: Bool { devicePreferences?.seerrUserId != nil }
 
+    /// The Seerr user this iPhone requests as, by name: nil while it adds directly, or until the
+    /// users are read.
+    var requesterName: String? {
+        guard let id = devicePreferences?.seerrUserId else { return nil }
+        return seerrUsers?.items.first { $0.id == id }?.name
+    }
+
     /// Adds a title to Radarr or Sonarr: now (a series: these seasons), for later, or a series for
-    /// its next seasons. Its library id, to open its page.
-    func add(_ result: Components.Schemas.SearchResult, mode: Components.Schemas.AddMode, seasons: [Int] = []) async throws -> String {
+    /// its next seasons; with the profile and folder chosen, else those of the title last added.
+    /// Its library id, to open its page.
+    func add(_ result: Components.Schemas.SearchResult, choice: AddChoice) async throws -> String {
         let body = Components.Schemas.AddTitle(
             kind: result.kind,
             tmdbId: result.tmdbId,
-            mode: mode,
-            seasons: result.kind == .series && mode == .now ? seasons : nil
+            tvdbId: result.tvdbId,
+            mode: choice.mode,
+            seasons: result.kind == .series && choice.mode == .now ? choice.seasons : nil,
+            qualityProfileId: choice.qualityProfileId,
+            rootFolderPath: choice.rootFolderPath
         )
         let added = try await requiredClient().addTitle(body: .json(body)).ok.body.json
         await loadLibrary()
@@ -976,7 +1007,7 @@ final class Connection {
         return outcome
     }
 
-    /// Seerr's users, for Settings → Request as.
+    /// Seerr's users, for Settings → Add or request.
     /// Reads the Seerr users again, kept in `seerrUsers`.
     func loadSeerrUsers() async throws {
         seerrUsers = try await reading { try await $0.listSeerrUsers().ok.body.json }

@@ -122,7 +122,7 @@ struct ForYouTests {
     @Test func theFiltersKeepEveryIdeaThatPassesHoweverMany() throws {
         // The 100 Quai Home keeps, two of them rated 8 and more, far down the list.
         let ideas = try (1...100).map { try idea("movie", $0, because: ["Runner"], rating: $0 > 98 ? 8.4 : 6.5) }
-        #expect(IdeaFilters().apply(ideas).map(\.title.tmdbId) == Array(1...100))
+        #expect(IdeaFilters().apply(ideas).compactMap(\.title.tmdbId) == Array(1...100))
         #expect(IdeaFilters(rating: .eight).apply(ideas).map(\.title.tmdbId) == [99, 100])
         #expect(IdeaFilters.counted(100) == "100 ideas")
         #expect(IdeaFilters.counted(1) == "1 idea")
