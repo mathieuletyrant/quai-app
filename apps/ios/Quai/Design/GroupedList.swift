@@ -1,0 +1,144 @@
+import SwiftUI
+
+/// The header over a group of rows: "ON THIS IPHONE".
+struct SectionHeader: View {
+    var title: String
+
+    var body: some View {
+        Text(title.uppercased())
+            .font(QuaiFont.eyebrow)
+            .foregroundStyle(Palette.secondaryText)
+            .padding(.leading, 16)
+            .padding(.bottom, 6)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Rows on one rounded tile, a hairline between each (the Settings screens).
+struct GroupedSection<Content: View>: View {
+    var header: String?
+    var footer: String?
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let header { SectionHeader(title: header) }
+            VStack(spacing: 0) {
+                Group(subviews: content) { rows in
+                    ForEach(rows) { row in
+                        if row.id != rows.first?.id {
+                            Rectangle().fill(Palette.separator).frame(height: 1)
+                        }
+                        row
+                    }
+                }
+            }
+            .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+            // A row's own background (a selected one) never leaves the card's corners.
+            .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+            if let footer {
+                Text(footer)
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.secondaryText)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+/// One row of a grouped list: an optional tinted symbol, a title, a value on the right.
+struct ListRow<Trailing: View>: View {
+    var title: String
+    var systemImage: String?
+    var iconColor: Color = Palette.accent
+    var chevron = false
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(iconColor)
+                    .frame(width: 30, height: 30)
+                    .background(iconColor.opacity(0.18), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            TitleAndValue {
+                Text(title)
+                    .font(QuaiFont.body)
+                    .foregroundStyle(Palette.primaryText)
+            } value: {
+                trailing
+                    .font(QuaiFont.subheadline)
+                    .foregroundStyle(Palette.secondaryText)
+            }
+            if chevron {
+                Image(systemName: "chevron.right")
+                    .font(.system(.footnote, weight: .semibold))
+                    .foregroundStyle(Palette.tertiaryText)
+            }
+        }
+        .padding(.horizontal, 14)
+        .rowHeight(48)
+        .contentShape(Rectangle())
+    }
+}
+
+extension ListRow where Trailing == Text {
+    init(title: String, systemImage: String? = nil, iconColor: Color = Palette.accent, value: String, chevron: Bool = false) {
+        self.init(title: title, systemImage: systemImage, iconColor: iconColor, chevron: chevron) { Text(value) }
+    }
+}
+
+extension ListRow where Trailing == EmptyView {
+    init(title: String, systemImage: String? = nil, iconColor: Color = Palette.accent, chevron: Bool = false) {
+        self.init(title: title, systemImage: systemImage, iconColor: iconColor, chevron: chevron) { EmptyView() }
+    }
+}
+
+/// A row whose value is picked from a menu: Appearance, an add's profile and folder.
+struct MenuPickerRow<Value: Hashable>: View {
+    let title: String
+    var systemImage: String?
+    var iconColor: Color = Palette.accent
+    @Binding var selection: Value
+    let options: [Value]
+    let label: (Value) -> String
+
+    var body: some View {
+        Menu {
+            Picker(title, selection: $selection) {
+                ForEach(options, id: \.self) { Text(label($0)).tag($0) }
+            }
+        } label: {
+            ListRow(title: title, systemImage: systemImage, iconColor: iconColor) {
+                HStack(spacing: 4) {
+                    Text(label(selection))
+                    Image(systemName: "chevron.up.chevron.down").font(.system(.caption2, weight: .semibold))
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// A labelled text field on Quai's dark surface.
+struct FormField<Content: View>: View {
+    let label: String
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label).font(QuaiFont.eyebrow).foregroundStyle(Palette.secondaryText)
+            content
+                .font(QuaiFont.body)
+                .foregroundStyle(Palette.primaryText)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 50)
+                .background(Palette.field, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.outline, lineWidth: 1))
+        }
+    }
+}

@@ -1,0 +1,206 @@
+import SwiftUI
+import UserNotifications
+
+/// What a notification setting is about: what happens, and the services it comes from (by the
+/// name the API gives them; none: any service).
+protocol NotificationTopic {
+    var services: [String] { get }
+    var label: String { get }
+}
+
+extension NotificationTopic {
+    /// Its services that Quai Home reaches (`home`, unknown: all of them); nil when it can't happen.
+    func reached(by home: [String]?) -> [String]? {
+        guard let home, !services.isEmpty else { return services }
+        let reached = services.filter(home.contains)
+        return reached.isEmpty ? nil : reached
+    }
+}
+
+extension AlertKind: NotificationTopic {
+    var services: [String] {
+        switch self {
+        case .serviceDown: []
+        case .diskLow: ["radarr", "sonarr"]
+        case .arrHealth: ["radarr", "sonarr", "prowlarr"]
+        // The download clients that say whether peers reach them: rTorrent doesn't.
+        case .notConnectable: ["qbittorrent", "transmission", "deluge"]
+        case .vpnDown: ["gluetun"]
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .serviceDown: "Service down"
+        case .diskLow: "Disk low"
+        case .arrHealth: "*arr health"
+        case .notConnectable: "Not connectable"
+        case .vpnDown: "VPN down"
+        }
+    }
+}
+
+extension FixKind: NotificationTopic {
+    var services: [String] {
+        switch self {
+        case .plannedDeletion: ["reclaimerr"]
+        case .stuckRemoval: ["cleanuparr"]
+        case .importBlocked, .noSource, .notMonitored: ["radarr", "sonarr"]
+        case .lowRatio, .ratioBack: ["prowlarr"]
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .plannedDeletion: "Planned deletion"
+        case .importBlocked: "Import blocked"
+        case .stuckRemoval: "Stuck removal"
+        case .noSource: "No source"
+        case .notMonitored: "Not monitored"
+        case .lowRatio: "Low ratio"
+        case .ratioBack: "Ratio back"
+        }
+    }
+
+    /// Said after its services in This home, for a kind with no setting of its own to explain it.
+    var homeDetail: String? {
+        self == .ratioBack ? "A disabled tracker to enable again" : nil
+    }
+
+    /// What an iPhone that chose nothing hears of, as Quai Home has it: what goes away or stays
+    /// stuck on its own, and a tracker's ratio (an account at risk, or one to use again).
+    static let notifiedByDefault: [Self] = [.plannedDeletion, .importBlocked, .stuckRemoval, .lowRatio, .ratioBack]
+}
+
+extension Components.Schemas.DevicePreferences {
+    /// The fixes this iPhone hears of when a new one appears: its choice, else the defaults.
+    var notifiedFixes: [FixKind] { fixes ?? FixKind.notifiedByDefault }
+
+    /// The alerts this iPhone is notified of: its choice, else every kind (Quai Home answers it).
+    var notifiedAlertKinds: [AlertKind] { notifiedAlerts ?? AlertKind.allCases }
+}
+
+extension GoneKind: NotificationTopic {
+    var services: [String] {
+        switch self {
+        case .plannedDeletion: ["reclaimerr"]
+        case .stuckRemoval, .seedCleanup: ["cleanuparr"]
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .plannedDeletion: "Planned deletion"
+        case .stuckRemoval: "Stuck removal"
+        case .seedCleanup: "Seed cleanup"
+        }
+    }
+}
+
+/// The settings that can fire: those whose services Quai Home reaches, each with the services it
+/// shows.
+enum NotificationRows {
+    /// How many of a page's notifications are on for this iPhone, out of those it can turn on: an
+    /// alert or a fix the home doesn't watch can't notify (its settings unknown: all watched).
+    static func count(
+        _ page: NotificationPage,
+        preferences: Components.Schemas.DevicePreferences,
+        services: [String]?,
+        alerts homeAlerts: Components.Schemas.AlertSettings? = nil,
+        fixes homeFixes: Components.Schemas.FixSettings? = nil
+    ) -> (on: Int, of: Int) {
+        switch page {
+        case .alerts:
+            let offered = alerts(home: services).map(\.kind).filter { homeAlerts?.isWatched($0) ?? true }
+            let wanted = Set(preferences.notifiedAlertKinds)
+            return (offered.filter(wanted.contains).count, offered.count)
+        case .toFix:
+            let offered = fixes(home: services).map(\.kind).filter { homeFixes?.isWatched($0) ?? true }
+            let wanted = Set(preferences.notifiedFixes)
+            return (offered.filter(wanted.contains).count, offered.count)
+        case .upcoming:
+            let offered = gone(home: services).map(\.kind)
+            let wanted = Set(preferences.gone ?? [])
+            return (offered.filter(wanted.contains).count, offered.count)
+        }
+    }
+
+    /// "2 of 3", "None": a page's row in Settings.
+    static func summary(_ count: (on: Int, of: Int)) -> String {
+        count.on == 0 ? "None" : "\(count.on) of \(count.of)"
+    }
+
+    /// An alert's or a fix's This iPhone switch: off and greyed while the home doesn't watch its
+    /// kind; its choice is kept for when the home watches it again.
+    static func notifies<Home: HomeWatching>(_ kind: Home.Kind, wanted: [Home.Kind], home: Home?) -> (isOn: Bool, enabled: Bool) {
+        let watched = home?.isWatched(kind) ?? true
+        return (watched && wanted.contains(kind), watched)
+    }
+
+    static func fixes(home: [String]?) -> [(kind: FixKind, services: [String])] {
+        FixKind.allCases.compactMap { kind in kind.reached(by: home).map { (kind, $0) } }
+    }
+
+    static func alerts(home: [String]?) -> [(kind: AlertKind, services: [String])] {
+        AlertKind.allCases.compactMap { kind in kind.reached(by: home).map { (kind, $0) } }
+    }
+
+    static func gone(home: [String]?) -> [(kind: GoneKind, services: [String])] {
+        GoneKind.allCases.compactMap { kind in kind.reached(by: home).map { (kind, $0) } }
+    }
+
+    /// Each kind of a page turned on or off, kept in the kinds' own order.
+    static func choosing<Kind: CaseIterable & Hashable>(_ kind: Kind, _ on: Bool, in chosen: [Kind]) -> [Kind] {
+        var wanted = Set(chosen)
+        if on { wanted.insert(kind) } else { wanted.remove(kind) }
+        return Kind.allCases.filter(wanted.contains)
+    }
+}
+
+/// A page of this iPhone's notifications in Settings: its alerts (something wrong that lasts), the
+/// fixes it hears of (a decision waits), or what Upcoming showed as going once it's gone (the stack
+/// did it on its own).
+enum NotificationPage: CaseIterable {
+    case alerts, toFix, upcoming
+
+    var title: String {
+        switch self {
+        case .alerts: "Alerts"
+        case .toFix: "To fix"
+        case .upcoming: "Upcoming"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .alerts: "exclamationmark.triangle.fill"
+        case .toFix: "wrench.and.screwdriver.fill"
+        case .upcoming: "calendar"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .alerts: Palette.alert
+        case .toFix: Palette.toFix
+        case .upcoming: Palette.releases
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .alerts: "Something wrong that lasts: a notification when it starts, another when it's over."
+        case .toFix: "Waiting for your decision: a notification when a new one appears. A planned deletion again the day before."
+        case .upcoming: "What Upcoming showed as going, once the stack did it on its own: one notification each."
+        }
+    }
+
+    /// This iPhone's section: what its switches don't change.
+    var footer: String {
+        switch self {
+        case .alerts: "Off: no notification on this iPhone. The alert still shows on the Home."
+        case .toFix: "Off: no notification on this iPhone. It still shows on the To fix list."
+        case .upcoming: "Off: no notification on this iPhone. Upcoming still shows what's going."
+        }
+    }
+}

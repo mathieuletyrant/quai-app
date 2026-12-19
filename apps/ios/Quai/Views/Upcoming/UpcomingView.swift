@@ -1,0 +1,194 @@
+import SwiftUI
+
+typealias UpcomingItem = Components.Schemas.UpcomingItem
+
+/// Upcoming: what the stack will do on its own, by date. What comes (Radarr's and Sonarr's
+/// releases, 14 days) and what goes (Reclaimerr's deletions, Cleanuparr's removals and seed
+/// cleanups), with the space that really comes back. Read only: a deletion or a removal opens To fix.
+/// As a list by period or as a calendar week by week, the iPhone's choice (GLOSSARY: Upcoming's view).
+struct UpcomingView: View {
+    @Environment(Connection.self) private var connection
+    @AppStorage(UpcomingShownAs.storageKey) private var shownAs = UpcomingShownAs.list
+    @State private var filter: UpcomingFilter = .all
+    /// The week the calendar is on: 0 is this week.
+    @State private var week = 0
+    @State private var selected: LibraryItem?
+
+    private var items: [UpcomingItem] { connection.upcoming?.items ?? [] }
+    private var shown: [UpcomingItem] { items.filter(filter.includes) }
+    private var schedule: UpcomingSchedule { UpcomingSchedule(timeZone: connection.upcoming?.timeZone ?? TimeZone.current.identifier) }
+    private var hasGoing: Bool { items.contains { !$0.isComing } }
+
+    private var summary: String? {
+        guard connection.upcoming != nil else { return nil }
+        let coming = items.filter(\.isComing).count
+        let going = items.count - coming
+        if items.isEmpty { return "Nothing planned" }
+        return "\(coming) coming · \(going) going"
+    }
+
+    var body: some View {
+        Screen {
+            ScreenHeader(title: "Upcoming", subtitle: summary) { UpcomingShownAsToggle(shownAs: $shownAs) }
+        } content: {
+            if let error = connection.upcomingError {
+                MessageTile.failure("Can't load what's coming", error)
+            }
+            ForEach(notes, id: \.self) { note in
+                ScreenNote(note)
+            }
+            if hasGoing || filter != .all {
+                SegmentedPicker(title: "Show", selection: $filter, options: UpcomingFilter.allCases, label: \.label)
+            }
+            if connection.awaits(connection.upcoming, failure: connection.upcomingError) {
+                ScreenLoading()
+            } else if connection.upcoming != nil, shown.isEmpty {
+                MessageTile(title: "Nothing planned", message: emptyMessage, systemImage: "calendar", color: Palette.releases)
+            }
+            // One schedule and one pass over the Library for every row.
+            let schedule = schedule
+            let titles = libraryTitles(for: shown)
+            if shownAs == .list {
+                list(schedule, titles: titles)
+            } else if !shown.isEmpty {
+                UpcomingCalendar(schedule: schedule, items: shown, week: $week) { item, when in
+                    row(item, when: when, titles: titles)
+                }
+            }
+        }
+        .refreshable {
+            await connection.loadUpcoming(now: true)
+            if connection.library == nil { await connection.loadLibrary() }
+        }
+        .task {
+            await connection.loadUpcoming()
+            if connection.library == nil { await connection.loadLibrary() }
+        }
+        .sheet(item: $selected) { title in
+            TitleSheet { TitleDetailView(item: title) }
+                .titleSheetSize()
+        }
+    }
+
+    /// The list: one part per period, its rows in date order.
+    private func list(_ schedule: UpcomingSchedule, titles: [String: LibraryItem]) -> some View {
+        ForEach(schedule.periods(shown)) { group in
+            GroupedSection(header: group.title) {
+                ForEach(group.items) { item in
+                    row(item, when: schedule.when(item, weekdays: !group.period.isMonth), titles: titles)
+                }
+            }
+        }
+    }
+
+    /// One row, opening what it can: To fix, its title in the Library, or nothing.
+    @ViewBuilder private func row(_ item: UpcomingItem, when: String, titles: [String: LibraryItem]) -> some View {
+        if item.opensFix {
+            NavigationLink { FixesView() } label: { UpcomingRow(item: item, when: when) }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens To fix")
+        } else if let title = item.libraryId.flatMap({ titles[$0] }) {
+            Button { selected = title } label: { UpcomingRow(item: item, when: when) }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens it in the Library")
+        } else {
+            UpcomingRow(item: item, when: when, opens: false)
+        }
+    }
+
+    /// The rows' titles in the Library, by id, once the Library is loaded: one pass over its
+    /// thousands of titles, not one per row.
+    private func libraryTitles(for items: [UpcomingItem]) -> [String: LibraryItem] {
+        let ids = Set(items.compactMap(\.libraryId))
+        guard !ids.isEmpty, let library = connection.library?.items else { return [:] }
+        var titles: [String: LibraryItem] = [:]
+        for title in library where ids.contains(title.id) {
+            titles[title.id] = title
+        }
+        return titles
+    }
+
+    private var emptyMessage: String {
+        switch filter {
+        case .all: "Nothing coming or going in the next 14 days."
+        case .coming: "Nothing out in the next 14 days."
+        case .going: "Nothing going. Reclaimerr and Cleanuparr plan nothing."
+        }
+    }
+
+    /// What's missing from the list, and why.
+    private var notes: [String] {
+        guard let upcoming = connection.upcoming else { return [] }
+        var notes: [String] = []
+        let since = upcoming.unavailableSince ?? []
+        // A silent service keeps what it planned last: the note says since when.
+        for service in upcoming.unavailable {
+            let what = service.isDownloadClient ? "its torrents" : "its plans"
+            if let at = since.first(where: { $0.service == service })?.since {
+                let time = Date(timeIntervalSince1970: at).formatted(date: .omitted, time: .shortened)
+                notes.append("\(service.name) didn't answer since \(time): \(what) are as they were then. Pull to try again.")
+            } else if service.isDownloadClient {
+                notes.append("\(service.name) didn't answer: some of the space back is unknown.")
+            } else {
+                notes.append("\(service.name) didn't answer: \(what) are missing. Pull to try again.")
+            }
+        }
+        if upcoming.homeOutdated {
+            notes.append("Update Quai Home to see seed cleanups.")
+        }
+        return notes
+    }
+}
+
+/// One row: its poster, the title, then who does it and when, and the space it gives back.
+struct UpcomingRow: View {
+    let item: UpcomingItem
+    let when: String
+    var compact = false
+    var opens = true
+
+    private var posterWidth: CGFloat { compact ? 32 : 40 }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            PosterThumbnail(url: PosterSize.small.url(item.posterUrl), width: posterWidth, cornerRadius: posterWidth * 0.2) {
+                SymbolSquare(systemImage: item.symbol, color: item.tint, size: posterWidth)
+            }
+            .frame(width: posterWidth, height: posterWidth * 1.5)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 4) {
+                    Text(item.title)
+                        .oneLineUnlessLarge()
+                    if let episode = item.episode {
+                        Text("· \(episode)")
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                }
+                .font(compact ? QuaiFont.subheadline.weight(.semibold) : QuaiFont.bodyEmphasized)
+                .foregroundStyle(Palette.primaryText)
+                HStack(spacing: 4) {
+                    ServiceLine(services: [item.service.rawValue], detail: Text(when).monospacedDigit())
+                    if let freesBytes = item.freesBytes, let freedText = item.freedText {
+                        Text(freedText)
+                            .font(QuaiFont.caption.monospacedDigit())
+                            .fontWeight(.semibold)
+                            .foregroundStyle(Palette.ok)
+                            .lineLimit(1)
+                            .accessibilityLabel("frees \(Format.bytes(freesBytes))")
+                    }
+                }
+            }
+            Spacer(minLength: 8)
+            if item.opens, opens, !compact {
+                Image(systemName: "chevron.right")
+                    .font(.system(.footnote, weight: .semibold))
+                    .foregroundStyle(Palette.tertiaryText)
+            }
+        }
+        .padding(.horizontal, compact ? 0 : 14)
+        .padding(.vertical, compact ? 0 : 10)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
