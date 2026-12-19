@@ -157,17 +157,15 @@ struct ForYouView: View {
         }
     }
 
-    /// The kinds as chips when the ideas are of both, and the other filters' menu.
+    /// The kinds, as on every list, when the ideas are of both, and the other filters' menu.
     private var filterBar: some View {
         HStack(spacing: 8) {
             if KindFilter.offered(for: ideas) {
-                ForEach(KindFilter.allCases) { option in
-                    Chip(title: option.rawValue, selected: filters.kind == option) {
-                        filters.choose(option, of: ideas)
-                    }
-                }
+                // Another kind lets go of a genre none of its ideas has.
+                KindPicker(selection: Binding(get: { filters.kind }, set: { filters.choose($0, of: ideas) }))
+            } else {
+                Spacer()
             }
-            Spacer()
             Menu {
                 if !genres.isEmpty {
                     Picker("Genre", selection: $filters.genre) {
