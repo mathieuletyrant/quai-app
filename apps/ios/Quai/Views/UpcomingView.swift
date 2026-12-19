@@ -38,8 +38,17 @@ extension Components.Schemas.UpcomingItem {
 }
 
 /// What the screen shows: everything, what arrives, or what goes.
-enum UpcomingFilter: Hashable {
+enum UpcomingFilter: Hashable, CaseIterable {
     case all, coming, going
+
+    /// "All", "Coming", "Going".
+    var label: String {
+        switch self {
+        case .all: "All"
+        case .coming: "Coming"
+        case .going: "Going"
+        }
+    }
 
     func includes(_ item: UpcomingItem) -> Bool {
         switch self {
@@ -262,11 +271,7 @@ struct UpcomingView: View {
                     .padding(.horizontal, 4)
             }
             if hasGoing || filter != .all {
-                HStack(spacing: 8) {
-                    Chip(title: "All", selected: filter == .all) { filter = .all }
-                    Chip(title: "Coming", selected: filter == .coming) { filter = .coming }
-                    Chip(title: "Going", selected: filter == .going) { filter = .going }
-                }
+                SegmentedPicker(title: "Show", selection: $filter, options: UpcomingFilter.allCases, label: \.label)
             }
             if connection.awaits(connection.upcoming, failure: connection.upcomingError) {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 40)

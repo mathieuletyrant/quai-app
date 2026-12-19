@@ -83,9 +83,7 @@ struct AddForm {
     }
 }
 
-extension Components.Schemas.AddMode: Identifiable {
-    var id: String { rawValue }
-
+extension Components.Schemas.AddMode {
     /// "Now", "Next seasons", "Later".
     var label: String {
         switch self {
@@ -117,10 +115,7 @@ struct AddSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if form.modes.count > 1 {
-                        Picker("When", selection: $form.choice.mode) {
-                            ForEach(form.modes) { Text($0.label).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
+                        SegmentedPicker(title: "When", selection: $form.choice.mode, options: form.modes, label: \.label)
                     }
                     loading
                     if form.choosesSeasons, let seasons = form.seasons {

@@ -592,23 +592,22 @@ extension View {
     func shimmering() -> some View { modifier(Shimmer()) }
 }
 
-/// A filter of a screen: its title in a capsule, the accent when selected.
-struct Chip: View {
+/// A filter that is on, "Drama ✕": a tap takes it off. A choice among a few is a `SegmentedPicker`.
+struct FilterChip: View {
     let title: String
-    let selected: Bool
-    let action: () -> Void
+    let remove: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Text(title)
+        Button(action: remove) {
+            Text("\(title)  ✕")
                 .font(QuaiFont.eyebrow)
                 .padding(.horizontal, 12)
                 .frame(minHeight: 34)
-                .foregroundStyle(selected ? Palette.accent : Palette.chipText)
-                .overlay(Capsule().strokeBorder(selected ? Palette.accent : Palette.outline, lineWidth: 1))
+                .foregroundStyle(Palette.accent)
+                .overlay(Capsule().strokeBorder(Palette.accent, lineWidth: 1))
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityLabel("Remove \(title)")
     }
 }
 
@@ -724,6 +723,22 @@ extension ListRow where Trailing == Text {
 extension ListRow where Trailing == EmptyView {
     init(title: String, systemImage: String? = nil, iconColor: Color = Palette.accent, chevron: Bool = false) {
         self.init(title: title, systemImage: systemImage, iconColor: iconColor, chevron: chevron) { EmptyView() }
+    }
+}
+
+/// One choice among a few, shown the same on every screen: All, Movies, Series; a period; Now,
+/// Later. A choice among many is a menu (`MenuPickerRow`); a filter on, a chip that takes it off.
+struct SegmentedPicker<Value: Hashable>: View {
+    let title: String
+    @Binding var selection: Value
+    let options: [Value]
+    let label: (Value) -> String
+
+    var body: some View {
+        Picker(title, selection: $selection) {
+            ForEach(options, id: \.self) { Text(label($0)).tag($0) }
+        }
+        .pickerStyle(.segmented)
     }
 }
 

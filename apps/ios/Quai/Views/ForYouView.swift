@@ -195,15 +195,15 @@ struct ForYouView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 if let genre = filters.genre {
-                    Chip(title: "\(genre)  ✕", selected: true) { filters.genre = nil }
+                    FilterChip(title: genre) { filters.genre = nil }
                         .accessibilityLabel("\(genre) only. Show any genre")
                 }
                 if filters.rating != .any {
-                    Chip(title: "\(filters.rating.short)  ✕", selected: true) { filters.rating = .any }
+                    FilterChip(title: filters.rating.short) { filters.rating = .any }
                         .accessibilityLabel("Rated \(filters.rating.title) only. Show any rating")
                 }
                 if filters.watchedOnly {
-                    Chip(title: "Watched  ✕", selected: true) { filters.watchedOnly = false }
+                    FilterChip(title: "Watched") { filters.watchedOnly = false }
                         .accessibilityLabel("From what you watched only. Show every idea")
                 }
             }

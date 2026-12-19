@@ -39,9 +39,6 @@ struct KindPicker: View {
     @Binding var selection: KindFilter
 
     var body: some View {
-        Picker("Show", selection: $selection) {
-            ForEach(KindFilter.allCases) { Text($0.rawValue).tag($0) }
-        }
-        .pickerStyle(.segmented)
+        SegmentedPicker(title: "Show", selection: $selection, options: KindFilter.allCases, label: \.rawValue)
     }
 }

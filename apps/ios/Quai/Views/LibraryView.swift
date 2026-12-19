@@ -214,7 +214,7 @@ struct LibraryView: View {
     /// The filter on, a tap away from showing everything again.
     private var activeFilter: some View {
         HStack {
-            Chip(title: "\(filterTitle(filter))  ✕", selected: true) { filter = .all }
+            FilterChip(title: filterTitle(filter)) { filter = .all }
                 .accessibilityLabel("\(filter.label) only. Show everything")
             Spacer()
         }
