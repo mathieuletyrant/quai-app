@@ -280,7 +280,7 @@ describe("the demo home", () => {
       ])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("has a poster for every title Seerr gives: found, asked for, For you, and a person's", () =>
+  it.effect("has a poster for every title found, asked for in Seerr, For you, and on a person's page", () =>
     Effect.gen(function*() {
       yield* TestClock.setTime(recordedDay)
       const home = yield* makeFakeHome(previewHomeOptions(0))
@@ -311,6 +311,36 @@ describe("the demo home", () => {
           )
         ).toEqual([])
       }
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("fills the add and request sheets of a series found: Sonarr's seasons, profile and folder, Seerr's seasons", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(recordedDay)
+      const home = yield* makeFakeHome(previewHomeOptions(0))
+      yield* home.connect
+      const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+        payload: { serverUrls: [] }
+      })
+      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { name: "App Review", apnsEnvironment: "production", code: qr.code }
+      })
+      const { library, requests } = yield* HttpApiTest.groups(QuaiApi, ["library", "requests"]).pipe(
+        Effect.provide(
+          HttpApiMiddleware.layerClient(
+            DeviceAuth,
+            ({ request, next }) => next(HttpClientRequest.bearerToken(request, token))
+          )
+        )
+      )
+      const station = (yield* requests.search({ query: { query: "station" } })).items.find((title) =>
+        title.title === "The Quiet Station"
+      )
+      expect(station).toMatchObject({ tmdbId: 90228, tvdbId: 422712, state: "requestable" })
+      const choices = yield* library.addChoices({ query: { kind: "series", tvdbId: 422712 } })
+      expect(choices.seasons.length).toBeGreaterThan(0)
+      expect(choices.profiles.map((profile) => profile.id)).toContain(choices.qualityProfileId)
+      expect(choices.folders).toContain(choices.rootFolderPath)
+      expect((yield* requests.seasons({ params: { tmdbId: "90228" } })).seasons.length).toBeGreaterThan(0)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("has ideas For you from the titles watched and added last, made-up ones only", () =>

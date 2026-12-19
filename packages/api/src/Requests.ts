@@ -2,7 +2,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
 import { WorkedOutQuery } from "./Fixes.ts"
-import { TitleKind } from "./Title.ts"
+import { SeasonChoice, TitleKind, TitleState } from "./Title.ts"
 
 /**
  * A request made in Seerr that waits for an admin's approval. Requests Seerr approved on its own
@@ -12,6 +12,8 @@ export const MediaRequest = Schema.Struct({
   /** Seerr's request id. */
   id: Schema.Int,
   kind: TitleKind,
+  /** TMDB's id of the title asked for: the *Search* says it is requested. */
+  tmdbId: Schema.optionalKey(Schema.Int),
   title: Schema.String,
   year: Schema.optionalKey(Schema.Int),
   /** The poster's public URL (TMDB). */
@@ -52,10 +54,9 @@ export class RequestFailed extends Schema.TaggedError<RequestFailed>()("RequestF
 }, { httpApiStatus: 502 }) {}
 
 /**
- * - `ok`: Seerr answered;
- * - `unavailable`: Quai Home reaches Seerr but it didn't answer the last time: the requests are
- *   those it listed last;
- * - `notConfigured`: Quai Home has no Seerr;
+ * - `ok`: Radarr or Sonarr answered (the one that didn't adds nothing);
+ * - `unavailable`: neither answered;
+ * - `notConfigured`: Quai Home has neither Radarr nor Sonarr;
  * - `outdated`: no longer sent (a Quai Home too old to search no longer links); kept for the apps that read it.
  */
 export const SearchStatus = Schema.Literals(["ok", "unavailable", "notConfigured", "outdated"]).annotate({
@@ -64,50 +65,40 @@ export const SearchStatus = Schema.Literals(["ok", "unavailable", "notConfigured
 export type SearchStatus = typeof SearchStatus.Type
 
 /**
- * Where a title stands in Seerr:
- * - `requestable`: nobody asked for it;
- * - `requested`: asked for, waiting for approval or on its way;
- * - `partial`: a series with some seasons in the library: the others can still be requested;
- * - `available`: in the library.
+ * A movie or a series: one the *Search* found in Radarr or Sonarr, or one Seerr names (For you,
+ * a recommendation, a person's page).
  */
-export const TitleState = Schema.Literals(["requestable", "requested", "partial", "available"]).annotate({
-  identifier: "TitleState"
-})
-export type TitleState = typeof TitleState.Type
-
-/** A movie or a series Seerr found. */
 export const SearchResult = Schema.Struct({
   kind: TitleKind,
-  /** TMDB's id: what a request names. */
-  tmdbId: Schema.Int,
-  /** A series' TVDB id, when Seerr knows it: Sonarr may not know the TMDB id. */
+  /**
+   * TMDB's id: what a request names, and how a movie is added. A series Sonarr links to no TMDB
+   * id has none: it can be added, not requested.
+   */
+  tmdbId: Schema.optionalKey(Schema.Int),
+  /** A series' TVDB id: how Sonarr adds it. */
   tvdbId: Schema.optionalKey(Schema.Int),
   title: Schema.String,
   year: Schema.optionalKey(Schema.Int),
-  /** The poster's public URL (TMDB). */
+  /** The poster's public URL (TMDB, TheTVDB). */
   posterUrl: Schema.optionalKey(Schema.String),
   overview: Schema.optionalKey(Schema.String),
   state: TitleState,
-  /** TMDB's average vote, out of 10; none while nobody voted. */
-  rating: Schema.optionalKey(Schema.Finite)
+  /** The average vote, out of 10; none while nobody voted. */
+  rating: Schema.optionalKey(Schema.Finite),
+  /** A movie's minutes, a series' episode's. */
+  runtimeMinutes: Schema.optionalKey(Schema.Int),
+  genres: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** A series' network: "HBO". */
+  network: Schema.optionalKey(Schema.String)
 }).annotate({ identifier: "SearchResult" })
 export type SearchResult = typeof SearchResult.Type
 
-/** Seerr's answer to a search, movies and series only (no people, no collections), in its order. */
+/** What the *Search* found: Radarr's movies and Sonarr's series in turn, each in its service's order. */
 export const SearchResults = Schema.Struct({
   items: Schema.Array(SearchResult),
   status: SearchStatus
 }).annotate({ identifier: "SearchResults" })
 export type SearchResults = typeof SearchResults.Type
-
-/** A season of a series, as the season picker shows it. Specials (season 0) are left out. */
-export const SeasonChoice = Schema.Struct({
-  number: Schema.Int,
-  episodes: Schema.optionalKey(Schema.Int),
-  /** `requestable`, or already asked for or there. */
-  state: TitleState
-}).annotate({ identifier: "SeasonChoice" })
-export type SeasonChoice = typeof SeasonChoice.Type
 
 export const SeriesSeasons = Schema.Struct({
   seasons: Schema.Array(SeasonChoice)
@@ -264,7 +255,8 @@ const id = { id: Schema.String }
 
 /**
  * Seerr for the app: the requests waiting for approval (the Home's requests count and the Requests screen), a
- * worked-out list, the search that requests a title, a title's info and a person's page, and For you.
+ * worked-out list, requesting a title and its seasons, a title's info and a person's page, and For you. The
+ * *Search* is here too, though it asks Radarr and Sonarr: Seerr only says what was requested.
  */
 export class RequestsGroup extends HttpApiGroup.make("requests")
   .add(

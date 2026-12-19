@@ -32,20 +32,6 @@ extension Components.Schemas.TitleKind {
     var deleteLabel: String { self == .movie ? "Delete movie" : "Delete series" }
 }
 
-/// What the segmented control shows.
-enum LibraryScope: String, CaseIterable, Identifiable {
-    case all = "All", movies = "Movies", series = "Series"
-    var id: Self { self }
-
-    func includes(_ item: LibraryItem) -> Bool {
-        switch self {
-        case .all: true
-        case .movies: item.kind == .movie
-        case .series: item.kind == .series
-        }
-    }
-}
-
 /// Which titles show, whatever their kind: all of them, or only those on disk, downloading, missing or not out yet.
 enum LibraryFilter: Hashable, CaseIterable {
     case all, onDisk, downloading, wanted, notOutYet
@@ -75,7 +61,7 @@ enum LibraryFilter: Hashable, CaseIterable {
 /// filtered on the iPhone.
 struct LibraryView: View {
     @Environment(Connection.self) private var connection
-    @State private var scope = LibraryScope.all
+    @State private var scope = KindFilter.all
     @Binding var filter: LibraryFilter
     /// The Add button: the Search tab, to request a title.
     var openSearch: () -> Void = {}
@@ -105,10 +91,7 @@ struct LibraryView: View {
                     TabHeader(eyebrow: summary, title: "Library")
                 } content: {
                     controls
-                    Picker("Show", selection: $scope) {
-                        ForEach(LibraryScope.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
+                    KindPicker(selection: $scope)
                     if filter != .all { activeFilter }
                     if let error = connection.libraryError {
                         MessageTile(title: "Can't load the library", message: error, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
@@ -231,7 +214,7 @@ struct LibraryView: View {
     /// The filter on, a tap away from showing everything again.
     private var activeFilter: some View {
         HStack {
-            Chip(title: "\(filterTitle(filter))  ✕", selected: true) { filter = .all }
+            FilterChip(title: filterTitle(filter)) { filter = .all }
                 .accessibilityLabel("\(filter.label) only. Show everything")
             Spacer()
         }

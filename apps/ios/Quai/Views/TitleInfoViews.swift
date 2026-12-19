@@ -34,16 +34,6 @@ extension SearchResult {
     var shortCardLine: String {
         year.map(String.init) ?? cardLine
     }
-
-    /// Its badge on a poster: in the library or asked for; nothing while it can be requested.
-    var stateBadge: (text: String, color: Color)? {
-        switch state {
-        case .available: ("In library", Palette.ok)
-        case .partial: ("Partly in library", Palette.ok)
-        case .requested: ("Requested", Palette.requests)
-        case .requestable: nil
-        }
-    }
 }
 
 enum WhereToWatch {
@@ -382,7 +372,7 @@ struct TitleCard: View {
         VStack(alignment: .leading, spacing: 3) {
             Poster(url: PosterSize.small.url(title.posterUrl), title: title.title, cornerRadius: 12)
                 .overlay(alignment: .topLeading) {
-                    if let badge = title.stateBadge {
+                    if let badge = title.state.badge {
                         Badge(text: badge.text, fill: Palette.symbolSquare.opacity(0.7), color: badge.color)
                             .padding(6)
                     }

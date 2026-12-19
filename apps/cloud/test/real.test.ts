@@ -40,9 +40,9 @@ import { candidatesRead, plannedDeletionFixes, plannedDeletions } from "@quai/do
 import {
   searchResults,
   seasonChoices,
+  SeerrRecommendations,
   SeerrRequest,
   SeerrRequestPage,
-  SeerrSearchPage,
   SeerrSeries,
   SeerrTitle,
   SeerrUserPage,
@@ -85,7 +85,7 @@ describe("recorded responses", () => {
       ["real/sonarr/episodes", SonarrEpisodes],
       ["real/seerr/requests-pending", SeerrRequestPage],
       ["real/seerr/request", SeerrRequest],
-      ["real/seerr/search-our-house", SeerrSearchPage],
+      ["real/seerr/search-our-house", SeerrRecommendations],
       ["real/seerr/tv-our-house", SeerrSeries],
       ["real/seerr/movie-hershey", SeerrTitle],
       ["real/seerr/users", SeerrUserPage],
@@ -126,7 +126,7 @@ describe("one title through every service, by its ids", () => {
   })
 
   it("Seerr finds it as \"Notre maison\" with its TMDB and TVDB ids: the app links the two by TVDB", () => {
-    const results = searchResults(real(SeerrSearchPage, "real/seerr/search-our-house"))
+    const results = searchResults(real(SeerrRecommendations, "real/seerr/search-our-house"))
     expect(results.map((result) => [result.title, result.year, result.tmdbId, result.tvdbId, result.state])).toEqual([
       ["Our House", 1986, 10625, undefined, "requestable"],
       ["Our House", 1960, 29516, undefined, "requestable"],

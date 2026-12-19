@@ -386,8 +386,8 @@ struct AppScreenshots {
         try await Self.settle()
         Self.screenshot(detail, "02-library-title")
 
-        // A series of the library: its Request more seasons button, for the seasons not asked for yet.
-        let series = try #require(connection.library?.items.first { $0.seerrSeries != nil }, "No series with a TMDB id in the preview's library")
+        // A series of the library: its Add more seasons button, for the seasons not in Sonarr yet.
+        let series = try #require(connection.library?.items.first { $0.moreSeasons != nil }, "No series with an id in the preview's library")
         let seriesDetail = try Self.show(
             LibraryView(filter: .constant(.all)).sheet(isPresented: .constant(true)) {
                 TitleSheet { TitleDetailView(item: series) }
@@ -577,35 +577,43 @@ struct AppScreenshots {
             SearchView(link: .constant(nil), query: "sintel").tint(.quaiAccent).preferredColorScheme(.dark),
             connection
         )
-        // The search waits for a pause in the typing, then asks Seerr (the first call also finds
-        // the server's address), then the posters load.
+        // The search waits for a pause in the typing, then asks Radarr and Sonarr (the first call
+        // also finds the server's address), then the posters load.
         try await Self.settle(10)
         Self.screenshot(window, "07-search")
 
-        // A series' Add: its seasons, the first one checked; or its next seasons, or later.
+        // A series' Add: its seasons in Sonarr, the first one checked, and the profile and folder of
+        // the series last added; or its next seasons, or later.
         let station = SearchResult(
             kind: .series,
             tmdbId: 90_228,
+            tvdbId: 422_712,
             title: "The Quiet Station",
             year: 2024,
             posterUrl: nil,
             overview: nil,
-            state: .requestable
+            state: .requestable,
+            runtimeMinutes: 48,
+            genres: ["Drama", "Mystery"],
+            network: "Harbor TV"
         )
-        let seasons = try Self.show(
-            SearchView(link: .constant(nil), query: "sintel").sheet(isPresented: .constant(true)) {
-                SeasonPicker(result: station, adding: true) { _ in }
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
-            }
-            .tint(.quaiAccent)
-            .preferredColorScheme(.dark),
-            connection
-        )
-        try await Self.settle(5)
-        Self.screenshot(seasons, "07-search-seasons")
+        for (requests, name) in [(false, "07-search-add"), (true, "07-search-request")] {
+            let sheet = try Self.show(
+                SearchView(link: .constant(nil), query: "sintel").sheet(isPresented: .constant(true)) {
+                    AddSheet(result: station, requests: requests) { _ in }
+                        .presentationDetents([.large])
+                        .presentationDragIndicator(.visible)
+                }
+                .tint(.quaiAccent)
+                .preferredColorScheme(.dark),
+                connection
+            )
+            try await Self.settle(5)
+            Self.screenshot(sheet, name)
+        }
 
-        // A result tapped that isn't in the library yet: Seerr's details and the Add button.
+        // A result tapped that isn't in the library yet: what Sonarr says of it, Seerr's title
+        // info, and the Add button.
         let preview = try Self.show(
             SearchResultDetail(result: station, state: .requestable) {}.tint(.quaiAccent).preferredColorScheme(.dark),
             connection
@@ -613,7 +621,7 @@ struct AppScreenshots {
         try await Self.settle(5)
         Self.screenshot(preview, "07-search-preview")
 
-        // A series asked for and still on its way: more of its seasons can be requested.
+        // A series asked for in Seerr: approved in Requests, so no button.
         let asked = try Self.show(
             SearchResultDetail(result: station, state: .requested) {}.tint(.quaiAccent).preferredColorScheme(.dark),
             connection

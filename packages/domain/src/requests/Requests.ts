@@ -21,8 +21,11 @@ import { HomeChanges } from "../home/HomeChanges.ts"
 import { HomeLink, offlineMessage } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { workedOutList } from "../home/WorkedOutList.ts"
+import { inTurn } from "../integrations/arr.ts"
 import { Hub } from "../integrations/Hub.ts"
+import { foundMovie, movieSearchRead } from "../integrations/radarr.ts"
 import { regionOf, Seerr } from "../integrations/seerr.ts"
+import { foundSeries, seriesSearchRead } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
 
 type RequestError = HomeOffline | HttpApiError.NotFound | RequestFailed
@@ -68,8 +71,10 @@ export const nextRequests = (
 }
 
 /**
- * Seerr for the app: the requests waiting for approval (`/api/requests`), a worked-out list, the
- * search that requests a title (`/api/search`), a title's info and a person's page (`/api/titles`, `/api/people`), `Seerr`'s in the routes' terms. A decision
+ * Seerr for the app: the requests waiting for approval (`/api/requests`), a worked-out list,
+ * requesting a title, a title's info and a person's page (`/api/titles`, `/api/people`), `Seerr`'s
+ * in the routes' terms; and the *Search* (`/api/search`), Radarr's and Sonarr's, that says which
+ * titles wait for approval. A decision
  * ends its Live Activity, and a new request may start one: the Hub has Quai Home read the pending
  * requests again at once.
  */
@@ -81,6 +86,10 @@ export class Requests extends Context.Service<Requests, {
   /** Works the requests waiting out, on Quai Home's own pace. Never fails: offline, next time. */
   readonly check: Effect.Effect<void>
   readonly decide: (id: string, decision: "approve" | "decline") => Effect.Effect<void, RequestError>
+  /**
+   * The *Search*: Radarr's movies and Sonarr's series in turn; one waiting for approval in Seerr
+   * is requested. Each service that doesn't answer adds nothing.
+   */
   readonly search: (query: string) => Effect.Effect<SearchResults, HomeOffline>
   readonly seasons: (tmdbId: string) => Effect.Effect<SeriesSeasons, RequestError>
   readonly users: Effect.Effect<SeerrUsers, HomeOffline>
@@ -163,6 +172,13 @@ export class Requests extends Context.Service<Requests, {
 
       yield* changes.follow(["requestDecided"], { waited: waiting.changing })
 
+      /** The titles waiting for approval in Seerr, by kind and TMDB id: none without Seerr. */
+      const requested = Effect.gen(function*() {
+        if (!(yield* reaches)) return new Set<string>()
+        const { value } = yield* waiting.latest()
+        return new Set(value.list.items.map((request) => `${request.kind}:${request.tmdbId}`))
+      })
+
       const users = Effect.gen(function*(): Effect.fn.Return<SeerrUsers, HomeOffline> {
         const status = yield* searchable
         if (status !== "ok") return { items: [], status }
@@ -211,18 +227,32 @@ export class Requests extends Context.Service<Requests, {
 
         search: (raw) =>
           Effect.gen(function*() {
-            const status = yield* searchable
+            const services = yield* reads.services
             const query = raw.trim().slice(0, maxQueryLength)
-            if (status !== "ok") return { items: [], status }
+            if (!services.includes("radarr") && !services.includes("sonarr")) {
+              return { items: [], status: "notConfigured" as const }
+            }
             if (query === "") return { items: [], status: "ok" as const }
-            return Option.match(yield* seerr.search(query), {
-              onNone: () => ({ items: [], status: "unavailable" as const }),
-              onSome: (items) => {
-                if (found.size >= 500) found.clear()
-                for (const item of items) found.set(`${item.kind}:${item.tmdbId}`, item.title)
-                return { items, status: "ok" as const }
-              }
-            })
+            const [{ values }, asked] = yield* Effect.all([
+              reads.all({ movies: movieSearchRead(query), series: seriesSearchRead(query) }),
+              requested
+            ], { concurrency: "unbounded" })
+            if (Option.isNone(values.movies) && Option.isNone(values.series)) {
+              return { items: [], status: "unavailable" as const }
+            }
+            const items = inTurn(
+              Option.getOrElse(values.movies, () => []).map(foundMovie),
+              Option.getOrElse(values.series, () => []).map(foundSeries)
+            ).map((item) =>
+              item.state === "requestable" && asked.has(`${item.kind}:${item.tmdbId}`)
+                ? { ...item, state: "requested" as const }
+                : item
+            )
+            if (found.size >= 500) found.clear()
+            for (const item of items) {
+              if (item.tmdbId !== undefined) found.set(`${item.kind}:${item.tmdbId}`, item.title)
+            }
+            return { items, status: "ok" as const }
           }),
 
         seasons: (raw) =>

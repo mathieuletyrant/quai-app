@@ -33,28 +33,6 @@ extension Person {
     }
 }
 
-/// A person's filmography, all of it, or its movies or series only.
-enum FilmographyFilter: String, CaseIterable, Identifiable {
-    case all = "All"
-    case movies = "Movies"
-    case series = "Series"
-
-    var id: Self { self }
-
-    func apply(_ entries: [FilmographyEntry]) -> [FilmographyEntry] {
-        switch self {
-        case .all: entries
-        case .movies: entries.filter { $0.title.kind == .movie }
-        case .series: entries.filter { $0.title.kind == .series }
-        }
-    }
-
-    /// The picker shows only when the filmography has both.
-    static func offered(for entries: [FilmographyEntry]) -> Bool {
-        entries.contains { $0.title.kind == .movie } && entries.contains { $0.title.kind == .series }
-    }
-}
-
 /// A person's page, opened from a face on a title's page: who they are, and their filmography, a
 /// poster each, that opens the title.
 struct PersonView: View {
@@ -64,7 +42,7 @@ struct PersonView: View {
     let close: () -> Void
     @State private var person: Person?
     @State private var error: String?
-    @State private var filter = FilmographyFilter.all
+    @State private var filter = KindFilter.all
     @State private var biographyOpen = false
 
     var body: some View {
@@ -144,11 +122,8 @@ struct PersonView: View {
                     .font(QuaiFont.eyebrow)
                     .foregroundStyle(Palette.accent)
             }
-            if FilmographyFilter.offered(for: entries) {
-                Picker("Show", selection: $filter) {
-                    ForEach(FilmographyFilter.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
+            if KindFilter.offered(for: entries) {
+                KindPicker(selection: $filter)
             }
             LazyVGrid(columns: TitleColumns.posters, spacing: 14) {
                 ForEach(shown, id: \.title.id) { entry in

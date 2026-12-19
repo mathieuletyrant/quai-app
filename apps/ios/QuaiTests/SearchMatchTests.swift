@@ -38,9 +38,9 @@ struct SearchMatchTests {
         #expect(namesake.match(in: home) == nil)
     }
 
-    /// A series of the library opens the season picker under its TMDB id; a movie, or a series
-    /// Sonarr knows only by its TVDB id (TMDB id 0 or none), can't be requested from there.
-    @Test func aLibrarySeriesIsRequestedByItsTmdbId() throws {
+    /// A series of the library opens the add sheet under its TMDB id, or its TVDB id alone when
+    /// Sonarr links none (TMDB id 0); a movie, or a series without either, can't get more seasons.
+    @Test func aLibrarySeriesGetsMoreSeasonsByItsIds() throws {
         let home = try library(#"""
         {"items":[
           {"id":"series:12","kind":"series","title":"This Is Us","year":2016,"tmdbId":67136,"tvdbId":311714,"status":"available","sizeBytes":1},
@@ -49,13 +49,27 @@ struct SearchMatchTests {
           {"id":"movie:228","kind":"movie","title":"Hershey","tmdbId":1461490,"status":"wanted","sizeBytes":0}
         ],"unavailable":[]}
         """#)
-        let series = try #require(home.items[0].seerrSeries)
+        let series = try #require(home.items[0].moreSeasons)
         #expect(series.kind == .series)
         #expect(series.tmdbId == 67_136)
+        #expect(series.tvdbId == 311_714)
         #expect(series.title == "This Is Us")
         #expect(series.state.requestButton(for: .series) == .moreSeasons)
-        #expect(home.items[1].seerrSeries == nil)
-        #expect(home.items[2].seerrSeries == nil)
-        #expect(home.items[3].seerrSeries == nil)
+        let tvdbOnly = try #require(home.items[1].moreSeasons)
+        #expect(tvdbOnly.tmdbId == nil)
+        #expect(tvdbOnly.tvdbId == 407_046)
+        #expect(tvdbOnly.button(.partial, requests: true) == nil)
+        #expect(home.items[2].moreSeasons == nil)
+        #expect(home.items[3].moreSeasons == nil)
+    }
+
+    /// All, Movies, Series: offered once the results are of both kinds.
+    @Test func searchResultsAreFilteredByKind() {
+        let movie = SearchResult(kind: .movie, tmdbId: 1, title: "Sintel", state: .requestable)
+        let series = SearchResult(kind: .series, tvdbId: 2, title: "The Quiet Station", state: .requestable)
+        #expect(KindFilter.series.apply([movie, series]).map(\.id) == [series.id])
+        #expect(KindFilter.all.apply([movie, series]).count == 2)
+        #expect(KindFilter.offered(for: [movie, series]))
+        #expect(!KindFilter.offered(for: [movie]))
     }
 }

@@ -1527,6 +1527,114 @@
         }
       }
     },
+    "/api/library/add-choices": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "operationId": "addChoices",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TitleKind"
+            },
+            "required": true
+          },
+          {
+            "name": "tmdbId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "tvdbId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AddChoices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddChoices"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "LibraryFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/library/{id}/monitor": {
       "post": {
         "tags": [
@@ -7905,11 +8013,24 @@
           },
           "rating": {
             "type": "number"
+          },
+          "runtimeMinutes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "network": {
+            "type": "string"
           }
         },
         "required": [
           "kind",
-          "tmdbId",
           "title",
           "state"
         ],
@@ -8276,6 +8397,11 @@
           },
           "kind": {
             "$ref": "#/components/schemas/TitleKind"
+          },
+          "tmdbId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           },
           "title": {
             "type": "string"
@@ -9535,6 +9661,11 @@
             "maximum": 9007199254740991,
             "exclusiveMinimum": 0
           },
+          "tvdbId": {
+            "type": "integer",
+            "maximum": 9007199254740991,
+            "exclusiveMinimum": 0
+          },
           "mode": {
             "$ref": "#/components/schemas/AddMode"
           },
@@ -9545,11 +9676,18 @@
               "maximum": 9007199254740991,
               "exclusiveMinimum": 0
             }
+          },
+          "qualityProfileId": {
+            "type": "integer",
+            "maximum": 9007199254740991,
+            "exclusiveMinimum": 0
+          },
+          "rootFolderPath": {
+            "type": "string"
           }
         },
         "required": [
           "kind",
-          "tmdbId",
           "mode"
         ],
         "additionalProperties": false
@@ -9561,6 +9699,63 @@
           "later",
           "nextSeasons"
         ]
+      },
+      "AddChoices": {
+        "type": "object",
+        "properties": {
+          "profiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QualityProfile"
+            }
+          },
+          "folders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "qualityProfileId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "rootFolderPath": {
+            "type": "string"
+          },
+          "seasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeasonChoice"
+            }
+          }
+        },
+        "required": [
+          "profiles",
+          "folders",
+          "qualityProfileId",
+          "rootFolderPath",
+          "seasons"
+        ],
+        "additionalProperties": false
+      },
+      "QualityProfile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false
       },
       "TitleSubtitles": {
         "type": "object",

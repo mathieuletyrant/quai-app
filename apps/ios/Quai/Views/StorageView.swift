@@ -110,10 +110,7 @@ struct StorageView: View {
         Screen {
             ScreenHeader(title: "Storage")
         } content: {
-            Picker("Period", selection: $period) {
-                ForEach(StoragePeriod.allCases) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
+            SegmentedPicker(title: "Period", selection: $period, options: StoragePeriod.allCases, label: \.title)
             if let error = connection.storageError {
                 MessageTile(title: "Can't read the disks", message: error, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
             }

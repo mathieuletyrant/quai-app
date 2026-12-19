@@ -171,6 +171,7 @@ export const toMediaRequest = (request: SeerrRequest, details: TitleDetails | un
   return {
     id: request.id,
     kind,
+    tmdbId: request.media.tmdbId,
     title: details?.title ?? `TMDB ${request.media.tmdbId}`,
     ...(details?.year === undefined ? {} : { year: details.year }),
     ...(details?.posterUrl === undefined ? {} : { posterUrl: details.posterUrl }),
@@ -258,7 +259,7 @@ export const requestIdOf = (subjectKey: string): number | null => {
   return kind === "request" && Number.isInteger(parsed) && parsed > 0 ? parsed : null
 }
 
-// Searching and requesting, from the app's search.
+// Requesting, from the app: where a title stands in Seerr, the titles TMDB lists through it.
 
 /** Seerr's media statuses (server/constants/media.ts, MediaStatus): a title's or a season's. */
 export const MediaStatus = {
@@ -286,21 +287,12 @@ export const titleState = (status: number | undefined): TitleState => {
   }
 }
 
-/**
- * Seerr wants a strictly encoded query: `encodeURIComponent` leaves `!'()*` as they are, and Seerr
- * answers 400 to "Ocean's Eleven" unless they're encoded too.
- */
-export const searchPath = (query: string) =>
-  `/api/v1/search?query=${
-    encodeURIComponent(query).replace(/[!'()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)
-  }&page=1`
-
 /** Seerr's users, enough for a household. */
 export const usersPath = "/api/v1/user?take=100&skip=0&sort=displayname"
 
 export const createPath = "/api/v1/request"
 
-/** One result of `GET /api/v1/search`: a movie, a series, a person or a collection. */
+/** A title of a TMDB list read through Seerr (recommendations): a movie, a series, a person or a collection. */
 export const SeerrSearchResult = Schema.Struct({
   id: Schema.Number,
   mediaType: Schema.String,
@@ -320,11 +312,12 @@ export const SeerrSearchResult = Schema.Struct({
   })))
 })
 
-export const SeerrSearchPage = Schema.Struct({ results: Schema.Array(SeerrSearchResult) })
+/** A title Seerr names: always by its TMDB id. */
+export type SeerrResult = SearchResult & { readonly tmdbId: number }
 
 /** Movies and series only, in Seerr's order (the most relevant first). */
-export const searchResults = (page: typeof SeerrSearchPage.Type): ReadonlyArray<SearchResult> =>
-  page.results.flatMap((result): ReadonlyArray<SearchResult> => {
+export const searchResults = (page: typeof SeerrRecommendations.Type): ReadonlyArray<SeerrResult> =>
+  page.results.flatMap((result): ReadonlyArray<SeerrResult> => {
     if (result.mediaType !== "movie" && result.mediaType !== "tv") return []
     const title = (result.mediaType === "movie" ? result.title : result.name) ?? result.title ?? result.name
     if (title === undefined || title === null || title === "") return []
@@ -387,71 +380,6 @@ export const seasonChoices = (series: typeof SeerrSeries.Type): ReadonlyArray<Se
         state: state === "requestable" && asked.has(season.seasonNumber) ? "requested" : state
       }
     })
-}
-
-/** `GET /api/v1/tv/{id}`: the series' TVDB id, Sonarr's own. */
-export const SeerrSeriesIds = Schema.Struct({
-  externalIds: Schema.optional(Schema.NullOr(Schema.Struct({ tvdbId: Schema.optional(Schema.NullOr(Schema.Number)) })))
-})
-
-/** A series' TVDB id, when TMDB knows one. */
-export const tvdbIdOf = (series: typeof SeerrSeriesIds.Type): number | undefined => {
-  const tvdbId = series.externalIds?.tvdbId
-  return tvdbId === undefined || tvdbId === null || tvdbId <= 0 ? undefined : tvdbId
-}
-
-export const arrServersPath = (service: "radarr" | "sonarr") => `/api/v1/settings/${service}`
-
-/**
- * `GET /api/v1/settings/radarr` and `/sonarr`: the servers Seerr sends requests to. Only what adding
- * a title takes is decoded: the server's API key, also in the answer, is left out at once.
- */
-export const SeerrArrServers = Schema.Array(Schema.Struct({
-  is4k: Schema.optional(Schema.Boolean),
-  isDefault: Schema.optional(Schema.Boolean),
-  activeProfileId: Schema.Number,
-  activeDirectory: Schema.String,
-  activeLanguageProfileId: Schema.optional(Schema.NullOr(Schema.Number)),
-  minimumAvailability: Schema.optional(Schema.NullOr(Schema.String)),
-  enableSeasonFolders: Schema.optional(Schema.NullOr(Schema.Boolean)),
-  tags: Schema.optional(Schema.NullOr(Schema.Array(Schema.Number)))
-}))
-
-/** What a title added to Radarr or Sonarr takes from Seerr: as a request approved there would be added. */
-export interface ArrDefaults {
-  readonly qualityProfileId: number
-  readonly rootFolderPath: string
-  readonly tags: ReadonlyArray<number>
-  /** Sonarr v3's; Sonarr v4 has none. */
-  readonly languageProfileId?: number
-  /** Radarr's. */
-  readonly minimumAvailability?: string
-  /** Sonarr's. */
-  readonly seasonFolder?: boolean
-}
-
-/**
- * Seerr's default server that isn't its 4K one, else its first that isn't: the one a request goes
- * to. Undefined when Seerr has none.
- */
-export const arrDefaults = (servers: typeof SeerrArrServers.Type): ArrDefaults | undefined => {
-  const regular = servers.filter((server) => server.is4k !== true)
-  const server = regular.find((candidate) => candidate.isDefault === true) ?? regular[0]
-  if (server === undefined) return undefined
-  return {
-    qualityProfileId: server.activeProfileId,
-    rootFolderPath: server.activeDirectory,
-    tags: server.tags ?? [],
-    ...(server.activeLanguageProfileId === undefined || server.activeLanguageProfileId === null
-      ? {}
-      : { languageProfileId: server.activeLanguageProfileId }),
-    ...(server.minimumAvailability === undefined || server.minimumAvailability === null
-      ? {}
-      : { minimumAvailability: server.minimumAvailability }),
-    ...(server.enableSeasonFolders === undefined || server.enableSeasonFolders === null
-      ? {}
-      : { seasonFolder: server.enableSeasonFolders })
-  }
 }
 
 // Title info and a person's page.
@@ -523,7 +451,7 @@ export type GenreNames = ReadonlyMap<number, string>
 
 /** A title TMDB recommends, with its genres' numbers. */
 export interface Recommended {
-  readonly title: SearchResult
+  readonly title: SeerrResult
   readonly genreIds: ReadonlyArray<number>
 }
 
@@ -767,16 +695,8 @@ export class Seerr extends Context.Service<Seerr, {
     id: number,
     decision: "approve" | "decline"
   ) => Effect.Effect<void, HomeOffline | NotPending | RequestFailed>
-  /** The movies and series Seerr finds; None when it didn't answer. */
-  readonly search: (query: string) => Effect.Effect<Option.Option<ReadonlyArray<SearchResult>>, HomeOffline>
   /** A series' seasons and where each stands; None when Seerr didn't answer or doesn't know it. */
   readonly seasons: (tmdbId: number) => Effect.Effect<Option.Option<ReadonlyArray<SeasonChoice>>, HomeOffline>
-  /** A series' TVDB id; None when Seerr didn't answer, `"unknown"` when TMDB has none for it. */
-  readonly tvdbId: (tmdbId: number) => Effect.Effect<Option.Option<number | "unknown">, HomeOffline>
-  /** Where Seerr adds a title to Radarr or Sonarr; None when it didn't answer, `"none"` without a server. */
-  readonly arrDefaults: (
-    service: "radarr" | "sonarr"
-  ) => Effect.Effect<Option.Option<ArrDefaults | "none">, HomeOffline>
   /** Seerr's users; None when it didn't answer. */
   readonly users: Effect.Effect<Option.Option<ReadonlyArray<SeerrUser>>, HomeOffline>
   /**
@@ -877,25 +797,10 @@ export class Seerr extends Context.Service<Seerr, {
             yield* reads.write({ service: "seerr", method: "POST", path: decisionPath(id, decision) }, (message) =>
               new RequestFailed({ message }))
           }),
-        search: (query) =>
-          Effect.map(
-            reads.read({ service: "seerr", path: searchPath(query), schema: SeerrSearchPage }),
-            Option.map(searchResults)
-          ),
         seasons: (tmdbId) =>
           Effect.map(
             reads.read({ service: "seerr", path: detailsPath("tv", tmdbId), schema: SeerrSeries }),
             Option.map(seasonChoices)
-          ),
-        tvdbId: (tmdbId) =>
-          Effect.map(
-            tmdbPage(detailsPath("tv", tmdbId), SeerrSeriesIds),
-            Option.map((page) => page === "unknown" ? page : tvdbIdOf(page) ?? "unknown")
-          ),
-        arrDefaults: (service) =>
-          Effect.map(
-            reads.read({ service: "seerr", path: arrServersPath(service), schema: SeerrArrServers }),
-            Option.map((servers) => arrDefaults(servers) ?? "none")
           ),
         users: Effect.map(
           reads.read({ service: "seerr", path: usersPath, schema: SeerrUserPage }),

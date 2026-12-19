@@ -13,7 +13,7 @@ import { sizeText } from "../gone/Gone.ts"
 import { HomeChanges } from "../home/HomeChanges.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { workedOutList, type WorkingOut } from "../home/WorkedOutList.ts"
-import { lookedUpPoster, lookupRead } from "../integrations/arr.ts"
+import { lookedUpPoster, lookupRead, LookupTitles } from "../integrations/arr.ts"
 import { canRemove, downloadClientsOf, type FreeingClient } from "../integrations/downloadClients.ts"
 import { radarrQueueRowsRead } from "../integrations/radarr.ts"
 import { sonarrQueueRowsRead } from "../integrations/sonarr.ts"
@@ -180,7 +180,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
             const withPoster = (posterUrl: string | undefined) =>
               posterUrl === undefined ? item : { ...item, posterUrl }
             if (posters.has(lookup.key)) return Effect.succeed(withPoster(posters.get(lookup.key)))
-            return Effect.map(reads.read(lookupRead(lookup.kind, lookup.term)), (found) => {
+            return Effect.map(reads.read(lookupRead(lookup.kind, lookup.term, LookupTitles)), (found) => {
               if (Option.isNone(found)) return item
               const posterUrl = lookedUpPoster(found.value, lookup.year)
               posters.set(lookup.key, posterUrl)

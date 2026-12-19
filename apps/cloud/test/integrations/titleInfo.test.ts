@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
-import { searchResults, SeerrSearchPage } from "@quai/domain/integrations/seerr.ts"
+import { searchResults } from "@quai/domain/integrations/seerr.ts"
 import {
   filmography,
   personPage,
@@ -107,7 +107,7 @@ describe("a title's info, read from Seerr", () => {
   })
 
   it("search results carry their rating too", () => {
-    const found = searchResults(Schema.decodeUnknownSync(SeerrSearchPage)(fixture("seerr/search-dune.json")))
+    const found = searchResults(Schema.decodeUnknownSync(SeerrRecommendations)(fixture("seerr/search-dune.json")))
     expect(found[0]!.rating).toBe(7.8)
   })
 })

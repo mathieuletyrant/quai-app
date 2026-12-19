@@ -306,8 +306,10 @@ _Avoid_: skin, palette, color scheme
 changes; shown lighter on a dark screen, or darker on a light one, only as far as it takes to read.
 _Avoid_: tint, accent color
 
-**Requester** (`seerrUserId`). The Seerr user an iPhone requests titles as, through Seerr; one that
-chose none (*Nobody*) *adds* them straight to Radarr and Sonarr instead.
+**Requester** (`seerrUserId`). The Seerr user an iPhone requests titles as, through Seerr, chosen in
+Settings → *Add or request* (shown only when Quai Home reaches Seerr); one that chose none
+(*Straight to Radarr and Sonarr*, "Directly") *adds* them instead.
+_Avoid_: Nobody
 
 ## Flows and Live Activities
 
@@ -451,14 +453,24 @@ the library or not: its rating (TMDB's average out of 10), trailer (on YouTube: 
 trailer, else its teaser), cast and crew, studios, the
 services it streams on by subscription in the iPhone's region (JustWatch's data, through TMDB), and
 TMDB's recommendations with where each stands in Seerr. Read from Seerr when the page opens, never
-kept. Shown on the *Title page* and on Seerr's page of a title the library hasn't; the trailer is
+kept. Shown, in a home with Seerr, on the *Title page* and on the *Title preview*; the trailer is
 also in a title's long press in the *Library*.
 _Avoid_: metadata, details
+
+**Search** (`searchTitles`). Radarr and Sonarr looking up titles by name, had or not: each in its
+own order, a movie and a series in turn. Seerr has no part in it: in a home with Seerr, it only says
+which of them were already requested.
+_Avoid_: discover, lookup (Radarr's and Sonarr's word for it)
+
+**Title preview**. What the app shows of a title the *Library* doesn't have, from what Radarr or
+Sonarr say of it, to *add* or request it: what a *Search*, a recommendation or a *Person page* opens.
+Its *Title info* comes under it in a home with Seerr.
+_Avoid_: Seerr's page, details
 
 **Person page** (`Person`, `GET /api/people/:id`). Someone of a title's cast or crew, opened from
 their face: who they are, and their filmography, each title once with every part they had, the latest
 first, those with no date yet (often without a poster) last. Appearing as oneself (a talk show) isn't a part. A poster opens that
-title's *Title page* when the library has it, else Seerr's page, to request it.
+title's *Title page* when the library has it, else its *Title preview*.
 _Avoid_: actor page, cast page
 
 **For you** (`Suggestions`, `GET /api/suggestions`). Ideas of titles to add, from the library: TMDB's
@@ -556,8 +568,9 @@ and, under a title's size, the shortest of its torrents': the one a tracker may 
 (often a cross-seed added since), not the original's.
 _Avoid_: seeding time, age, uptime
 
-**Add** (`AddTitle`, `POST /api/library`). A title found in Seerr put straight into Radarr or
-Sonarr, with Seerr's default profile, folder and tags, by an iPhone with no *Requester*: *now*
+**Add** (`AddTitle`, `POST /api/library`). A title found by the *Search* put straight into Radarr or
+Sonarr, with the profile, folder and tags of the title last added there (the profile and folder can
+be changed when adding), by an iPhone with no *Requester*; Seerr has no part in it: *now*
 (monitored and searched for; a series, the seasons chosen, its new seasons too when every season
 is), *later* (not monitored, its *Not monitored* fix let go at once: nothing downloads until
 *Monitor* on its *Title page*) or a series' *next seasons* (monitored, only the episodes yet to air,

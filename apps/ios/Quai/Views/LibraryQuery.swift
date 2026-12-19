@@ -197,10 +197,7 @@ extension LibraryItem {
     }
 
     /// "1h 36m", "45m".
-    var runtimeLabel: String? {
-        guard let minutes = runtimeMinutes, minutes > 0 else { return nil }
-        return minutes < 60 ? "\(minutes)m" : "\(minutes / 60)h \(String(format: "%02d", minutes % 60))m"
-    }
+    var runtimeLabel: String? { Format.runtime(runtimeMinutes) }
 }
 
 /// The A to Z index beside a list sorted by title: the letters its titles start with, in order.
@@ -229,7 +226,7 @@ final class LibraryShown {
     /// What the shown titles come from.
     struct Query: Equatable {
         var items: [LibraryItem]
-        var scope: LibraryScope
+        var scope: KindFilter
         var filter: LibraryFilter
         var sort: LibrarySort
         var search: String
@@ -237,7 +234,7 @@ final class LibraryShown {
 
     private struct Scoped {
         let items: [LibraryItem]
-        let scope: LibraryScope
+        let scope: KindFilter
         let titles: [LibraryItem]
     }
 
@@ -246,9 +243,9 @@ final class LibraryShown {
     private var indexed: (titles: [LibraryItem], letters: [String])?
 
     /// The scope's titles, whatever the filter, in Quai Home's order.
-    func inScope(_ items: [LibraryItem], _ scope: LibraryScope) -> [LibraryItem] {
+    func inScope(_ items: [LibraryItem], _ scope: KindFilter) -> [LibraryItem] {
         if let scoped, scoped.scope == scope, scoped.items == items { return scoped.titles }
-        let titles = items.filter(scope.includes)
+        let titles = scope.apply(items)
         scoped = Scoped(items: items, scope: scope, titles: titles)
         return titles
     }

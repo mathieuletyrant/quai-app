@@ -1,76 +1,16 @@
 import SwiftUI
 
-typealias SearchResult = Components.Schemas.SearchResult
-typealias TitleState = Components.Schemas.TitleState
-typealias SeasonChoice = Components.Schemas.SeasonChoice
-
-extension SearchResult: Identifiable {
-    var id: String { "\(kind.rawValue):\(tmdbId)" }
-
-    /// "Movie · 2021"
-    var facts: String {
-        var parts = [kind == .movie ? "Movie" : "Series"]
-        if let year { parts.append(String(year)) }
-        return parts.joined(separator: " · ")
-    }
-
-    /// The same title in Radarr or Sonarr, by its TMDB id, or a series' TVDB id (Sonarr may not
-    /// know its TMDB id).
-    func match(in library: Components.Schemas.Library?) -> LibraryItem? {
-        library?.items.first { item in
-            guard item.kind.rawValue == kind.rawValue else { return false }
-            if item.tmdbId == tmdbId { return true }
-            if let tvdbId, item.tvdbId == tvdbId { return true }
-            return false
-        }
-    }
-}
-
-extension LibraryItem {
-    /// A series of the library as Seerr knows it, to request more of its seasons. Nil for a movie,
-    /// or a series whose TMDB id Sonarr doesn't know: Seerr's requests name it.
-    var seerrSeries: SearchResult? {
-        guard kind == .series, let tmdbId, tmdbId > 0 else { return nil }
-        return SearchResult(kind: .series, tmdbId: tmdbId, tvdbId: tvdbId, title: title, year: year, posterUrl: posterUrl, overview: overview, state: .partial)
-    }
-}
-
-/// The button a search result offers: add (or request) the title, or more seasons of a series.
-enum RequestButton {
-    case request
-    case moreSeasons
-
-    /// "Add", "Request more seasons": an iPhone that requests through Seerr requests.
-    func label(requests: Bool, short: Bool = false) -> String {
-        switch self {
-        case .request: requests ? "Request" : "Add"
-        case .moreSeasons: short ? "More" : (requests ? "Request more seasons" : "Add more seasons")
-        }
-    }
-}
-
-extension TitleState {
-    /// A series Seerr has some seasons of, in the library or only asked for, can still get the
-    /// others: the season picker says which. A movie asked for, or a title in the library, has none.
-    func requestButton(for kind: Components.Schemas.TitleKind) -> RequestButton? {
-        switch self {
-        case .requestable: .request
-        case .partial: .moreSeasons
-        case .requested: kind == .series ? .moreSeasons : nil
-        case .available: nil
-        }
-    }
-}
-
-/// The Search tab: a title typed or dictated, Seerr's results, and the one to add or request. Opened by
+/// The Search tab: a title typed or dictated, Radarr's and Sonarr's results, and the one to add or request. Opened by
 /// the Lock Screen widget (keyboard up) and the control (already listening).
 struct SearchView: View {
     @Environment(Connection.self) private var connection
     @Binding var link: SearchLink?
     @State private var query: String
     @State private var results: Components.Schemas.SearchResults?
+    /// All results, or the movies or series only, when they are of both kinds.
+    @State private var kind = KindFilter.all
     @State private var error: String?
-    /// What a request just changed, until the next search reads it from Seerr; the pages a result opens.
+    /// What an add or a request just changed, until the next search; the pages a result opens.
     @State private var requests = TitleRequests()
     @State private var dictation = Dictation()
     @FocusState private var fieldFocused: Bool
@@ -157,16 +97,20 @@ struct SearchView: View {
         } else if let results {
             switch results.status {
             case .notConfigured:
-                MessageTile(title: "No Seerr", message: "Add Seerr in the console.", systemImage: "magnifyingglass", color: Palette.toFix)
+                MessageTile(title: "No Radarr or Sonarr", message: "Add Radarr or Sonarr in the console.", systemImage: "magnifyingglass", color: Palette.toFix)
             case .outdated:
                 MessageTile(title: "Update Quai Home", message: "Update Quai Home to search.", systemImage: "arrow.down.circle.fill", color: Palette.toFix)
             case .unavailable:
-                MessageTile(title: "Seerr didn't answer", message: "Try again in a moment.", systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
+                MessageTile(title: "Radarr and Sonarr didn't answer", message: "Try again in a moment.", systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
             case .ok:
                 if results.items.isEmpty {
-                    MessageTile(title: "Nothing found", message: "Seerr finds nothing for “\(trimmed)”.", systemImage: "magnifyingglass")
+                    MessageTile(title: "Nothing found", message: "Nothing for “\(trimmed)”.", systemImage: "magnifyingglass")
                 }
-                ForEach(results.items) { result in
+                let offered = KindFilter.offered(for: results.items)
+                if offered {
+                    KindPicker(selection: $kind)
+                }
+                ForEach(offered ? kind.apply(results.items) : results.items) { result in
                     SearchResultRow(result: result, state: requests.state(of: result), busy: requests.isWorking(on: result)) {
                         requests.request(result, in: connection)
                     }
@@ -176,7 +120,7 @@ struct SearchView: View {
                 }
             }
         } else if error == nil {
-            // From the first letter, while the search waits for a pause and while Seerr answers.
+            // From the first letter, while the search waits for a pause and while Radarr and Sonarr answer.
             ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
         }
     }
@@ -193,7 +137,7 @@ struct SearchView: View {
             error = nil
             return
         }
-        // Typing: wait for a pause before asking Seerr. The last results stay until new ones come.
+        // Typing: wait for a pause before searching. The last results stay until new ones come.
         error = nil
         try? await Task.sleep(for: .milliseconds(350))
         guard !Task.isCancelled else { return }
@@ -216,7 +160,7 @@ private struct SearchHint: View {
 
     var body: some View {
         Tile {
-            TileLabel(title: "Search Seerr", systemImage: "magnifyingglass", color: Palette.requests)
+            TileLabel(title: "Movies and series", systemImage: "magnifyingglass", color: Palette.requests)
             Text("Type or say a title.")
                 .font(QuaiFont.subheadline)
                 .foregroundStyle(Palette.secondaryText)
@@ -225,65 +169,6 @@ private struct SearchHint: View {
                 Label("Say a title", systemImage: "mic.fill")
             }
             .buttonStyle(PillButtonStyle())
-        }
-    }
-}
-
-/// A title Seerr knows that isn't in the library: its poster, story, the Add (or Request) button, and its
-/// title info (Cast & Crew, Where to watch, Recommendations, Studios).
-struct SearchResultDetail: View {
-    @Environment(Connection.self) private var connection
-    @Environment(\.dismiss) private var dismiss
-    let result: SearchResult
-    let state: TitleState
-    /// What adding or requesting from this page just did.
-    var notice: String?
-    var noticeTitle = "Added"
-    /// Set on a page pushed in a title's sheet: closes the sheet.
-    var closeSheet: (() -> Void)?
-    let request: () -> Void
-    @Environment(\.openURL) private var openURL
-    @State private var info: TitleInfo?
-
-    private var shortcuts: [TitleShortcut] {
-        info?.trailer.map { trailer in [.trailer { openURL(trailer) }] } ?? []
-    }
-
-    private var stateLine: (text: String, color: Color) {
-        switch state {
-        case .available: ("In library", Palette.ok)
-        case .requested: ("Requested", Palette.requests)
-        case .partial: ("Some seasons in library", Palette.requests)
-        case .requestable: ("Not in library", Palette.secondaryText)
-        }
-    }
-
-    var body: some View {
-        TitlePage(
-            poster: result.posterUrl,
-            title: result.title,
-            facts: [result.facts, Rating.label(info?.rating ?? result.rating)].compactMap(\.self).joined(separator: " · "),
-            status: stateLine,
-            shortcuts: shortcuts,
-            close: closeSheet == nil ? { dismiss() } : nil
-        ) {
-            if let notice {
-                MessageTile(title: noticeTitle, message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
-            }
-            if let button = state.requestButton(for: result.kind) {
-                Button(button.label(requests: connection.requestsThroughSeerr), action: request)
-                    .buttonStyle(PillButtonStyle())
-            }
-        } details: {
-            StoryCard(overview: result.overview)
-            if let info {
-                TitleInfoSections(info: info)
-            }
-        }
-        .posterBackdrop(PosterSize.grid.url(result.posterUrl))
-        .pushedInTitleSheet(closeSheet, shortcuts: shortcuts)
-        .task(id: result.id) {
-            info = try? await connection.titleInfo(result.kind, tmdbId: result.tmdbId)
         }
     }
 }
@@ -310,90 +195,6 @@ private struct ListeningCard: View {
                 .font(QuaiFont.body)
                 .foregroundStyle(transcript.isEmpty ? Palette.secondaryText : Palette.primaryText)
                 .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-}
-
-/// One title Seerr found: its poster, what it is, and where it stands or the Add (or Request) button.
-struct SearchResultRow: View {
-    @Environment(Connection.self) private var connection
-    let result: SearchResult
-    let state: TitleState
-    let busy: Bool
-    /// Why it is listed: For you's "Because you watched Dune".
-    var note: String?
-    let request: () -> Void
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            PosterThumbnail(url: PosterSize.small.url(result.posterUrl), width: 52, cornerRadius: 10) {
-                SymbolSquare(systemImage: result.kind == .movie ? "film" : "tv", color: Palette.requests, size: 52)
-            }
-            .frame(width: 52, height: 78)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(result.title)
-                    .font(.system(.callout, weight: .semibold))
-                    .foregroundStyle(Palette.primaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text([result.facts, Rating.label(result.rating)].compactMap(\.self).joined(separator: " · "))
-                    .font(QuaiFont.caption)
-                    .foregroundStyle(Palette.secondaryText)
-                if let note {
-                    Text(note)
-                        .font(QuaiFont.caption)
-                        .foregroundStyle(Palette.tertiaryText)
-                        .lineLimit(2)
-                } else if let overview = result.overview {
-                    Text(overview)
-                        .font(QuaiFont.caption)
-                        .foregroundStyle(Palette.tertiaryText)
-                        .lineLimit(2)
-                }
-            }
-            .accessibilityElement(children: .combine)
-            Spacer(minLength: 8)
-            // As wide as its label: FixButtonStyle fills the width it's given, and in a row it took
-            // as much as the title and its line, cutting them.
-            trailing.fixedSize()
-        }
-        .padding(12)
-        .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
-    }
-
-    /// This iPhone requests through Seerr: Request, else Add.
-    private var requests: Bool { connection.requestsThroughSeerr }
-
-    @ViewBuilder private var trailing: some View {
-        if busy {
-            ProgressView()
-        } else {
-            switch state.requestButton(for: result.kind) {
-            case .request:
-                Button(RequestButton.request.label(requests: requests), action: request).buttonStyle(FixButtonStyle())
-            case .moreSeasons:
-                Button(RequestButton.moreSeasons.label(requests: requests, short: true), action: request)
-                    .buttonStyle(FixButtonStyle(prominent: false))
-                    .accessibilityLabel(RequestButton.moreSeasons.label(requests: requests))
-            case nil:
-                if state == .available {
-                    Badge(text: "In library", fill: Palette.ok.opacity(0.18), color: Palette.ok)
-                } else {
-                    Badge(text: "Requested", fill: Palette.requests.opacity(0.18), color: Palette.requests)
-                }
-            }
-        }
-    }
-}
-
-extension SeasonChoice {
-    var label: String { "Season \(number)" }
-
-    var stateLabel: String {
-        switch state {
-        case .available: "In library"
-        case .partial: "Partly in library"
-        case .requested: "Requested"
-        case .requestable: episodes.map { $0 == 1 ? "1 episode" : "\($0) episodes" } ?? ""
         }
     }
 }

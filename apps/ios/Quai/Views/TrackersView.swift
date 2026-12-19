@@ -196,10 +196,7 @@ struct TrackersView: View {
             ScreenHeader(title: "Trackers", subtitle: connection.trackers?.subtitle()) { ProwlarrButton() }
         } content: {
             if !trackers.isEmpty {
-                Picker("Period", selection: $period) {
-                    ForEach(StoragePeriod.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
+                SegmentedPicker(title: "Period", selection: $period, options: StoragePeriod.allCases, label: \.title)
             }
             if let error = connection.trackersError {
                 MessageTile(title: "Can't read the trackers", message: error, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
