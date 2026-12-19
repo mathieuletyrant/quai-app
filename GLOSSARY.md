@@ -455,9 +455,9 @@ kept. Shown, in a home with Seerr, on the *Title page* and on the *Title preview
 also in a title's long press in the *Library*.
 _Avoid_: metadata, details
 
-**Search** (`searchTitles`). Radarr and Sonarr looking up titles by name, had or not, movies and
-series together. Seerr has no part in it: in a home with Seerr, it only says which of them were
-already requested.
+**Search** (`searchTitles`). Radarr and Sonarr looking up titles by name, had or not: each in its
+own order, a movie and a series in turn. Seerr has no part in it: in a home with Seerr, it only says
+which of them were already requested.
 _Avoid_: discover, lookup (Radarr's and Sonarr's word for it)
 
 **Title preview**. What the app shows of a title the *Library* doesn't have, from what Radarr or
@@ -567,7 +567,8 @@ and, under a title's size, the shortest of its torrents': the one a tracker may 
 _Avoid_: seeding time, age, uptime
 
 **Add** (`AddTitle`, `POST /api/library`). A title found by the *Search* put straight into Radarr or
-Sonarr, with Seerr's default profile, folder and tags, by an iPhone with no *Requester*: *now*
+Sonarr, with the profile, folder and tags of the title last added there (the profile and folder can
+be changed when adding), by an iPhone with no *Requester*; Seerr has no part in it: *now*
 (monitored and searched for; a series, the seasons chosen, its new seasons too when every season
 is), *later* (not monitored, its *Not monitored* fix let go at once: nothing downloads until
 *Monitor* on its *Title page*) or a series' *next seasons* (monitored, only the episodes yet to air,
