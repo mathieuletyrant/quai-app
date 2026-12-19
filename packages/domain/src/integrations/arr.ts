@@ -31,18 +31,66 @@ export const LookupTitle = Schema.Struct({
 export const LookupTitles = Schema.Array(LookupTitle)
 
 /**
- * `GET /api/v3/movie/lookup` (Radarr) or `/api/v3/series/lookup` (Sonarr): a title by its name,
- * found through their metadata (TMDB, TheTVDB), in the library or not. Its failure is tolerated.
+ * `GET /api/v3/movie/lookup` (Radarr) or `/api/v3/series/lookup` (Sonarr): titles by a name, or by
+ * an id (Sonarr's `tvdb:371980`, `tmdb:95396`), found through their metadata (TMDB, TheTVDB), in
+ * the library or not. Its failure is tolerated.
  */
-export const lookupRead = (
+export const lookupRead = <A>(
   kind: "movie" | "series",
-  term: string
-): Read<typeof LookupTitles.Type> & { readonly service: "radarr" | "sonarr" } => ({
+  term: string,
+  schema: Schema.Codec<A, unknown>
+): Read<A> & { readonly service: "radarr" | "sonarr" } => ({
   service: kind === "movie" ? "radarr" : "sonarr",
   path: `/api/v3/${kind}/lookup?term=${encodeURIComponent(term)}`,
-  schema: LookupTitles,
+  schema,
   // It goes on to TMDB or TheTVDB: their being down isn't Radarr's or Sonarr's.
   tolerated: true
+})
+
+/**
+ * What Radarr's or Sonarr's lookup says of a title, as the *Search* shows it: all but its ids and
+ * where it stands.
+ */
+export const lookedUpTitle = (
+  title: {
+    readonly title: string
+    readonly year?: number | undefined
+    readonly images?: ReadonlyArray<typeof ArrImage.Type> | undefined
+    readonly overview?: string | undefined
+    readonly runtime?: number | undefined
+    readonly genres?: ReadonlyArray<string> | undefined
+  },
+  rating: number | undefined
+) => {
+  const year = knownYear(title.year)
+  const posterUrl = posterOf(title.images)
+  const overview = title.overview?.trim()
+  return {
+    title: title.title,
+    ...(year === undefined ? {} : { year }),
+    ...(posterUrl === undefined ? {} : { posterUrl }),
+    ...(overview === undefined || overview === "" ? {} : { overview }),
+    ...(rating === undefined ? {} : { rating }),
+    ...runtimeAndGenres(title)
+  }
+}
+
+/** Radarr's and Sonarr's results in turn, a movie and a series, each in its service's order. */
+export const inTurn = <A>(movies: ReadonlyArray<A>, series: ReadonlyArray<A>): ReadonlyArray<A> =>
+  Array.from({ length: Math.max(movies.length, series.length) }, (_, index) => index).flatMap((index) => [
+    ...movies.slice(index, index + 1),
+    ...series.slice(index, index + 1)
+  ])
+
+/** `GET /api/v3/qualityprofile`: the profiles a title can be added with. */
+export const QualityProfiles = Schema.Array(Schema.Struct({ id: Schema.Number, name: Schema.String }))
+
+export const qualityProfilesRead = (
+  service: "radarr" | "sonarr"
+): Read<typeof QualityProfiles.Type> & { readonly service: "radarr" | "sonarr" } => ({
+  service,
+  path: "/api/v3/qualityprofile",
+  schema: QualityProfiles
 })
 
 /**

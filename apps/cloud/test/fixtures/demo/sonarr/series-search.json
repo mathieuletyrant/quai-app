@@ -1,0 +1,119 @@
+[
+  {
+    "title": "The Quiet Station",
+    "sortTitle": "quiet station",
+    "status": "continuing",
+    "overview": "A night shift at a lighthouse radio station picks up voices from the sea.",
+    "network": "Open Movie TV",
+    "year": 2024,
+    "tvdbId": 422712,
+    "tmdbId": 90228,
+    "runtime": 45,
+    "genres": [
+      "Drama",
+      "Mystery"
+    ],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/90228/poster.jpg",
+        "remoteUrl": "https://quai.stream/posters/the-quiet-station.jpg"
+      }
+    ],
+    "seasons": [
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      },
+      {
+        "seasonNumber": 2,
+        "monitored": true
+      }
+    ],
+    "ratings": {
+      "votes": 800,
+      "value": 7.0
+    },
+    "qualityProfileId": 0,
+    "monitored": false,
+    "added": "0001-01-01T00:00:00Z"
+  },
+  {
+    "id": 3,
+    "title": "Harbor Lights",
+    "sortTitle": "harbor lights",
+    "status": "continuing",
+    "overview": "A lighthouse keeper's daughter comes home to a harbor whose boats have begun to vanish, one clear night at a time.",
+    "network": "Demo Network",
+    "year": 2022,
+    "tvdbId": 371980,
+    "tmdbId": 95396,
+    "runtime": 55,
+    "genres": [
+      "Drama",
+      "Mystery",
+      "Science Fiction"
+    ],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "https://quai.stream/posters/harbor-lights.jpg",
+        "remoteUrl": "https://quai.stream/posters/harbor-lights.jpg"
+      }
+    ],
+    "seasons": [
+      {
+        "seasonNumber": 1,
+        "monitored": true,
+        "statistics": {
+          "episodeFileCount": 9,
+          "episodeCount": 9,
+          "totalEpisodeCount": 9,
+          "sizeOnDisk": 21474836480,
+          "percentOfEpisodes": 100
+        }
+      },
+      {
+        "seasonNumber": 2,
+        "monitored": true,
+        "statistics": {
+          "episodeFileCount": 8,
+          "episodeCount": 10,
+          "totalEpisodeCount": 10,
+          "sizeOnDisk": 19327352832,
+          "percentOfEpisodes": 80
+        }
+      },
+      {
+        "seasonNumber": 3,
+        "monitored": false,
+        "statistics": {
+          "episodeFileCount": 0,
+          "episodeCount": 0,
+          "totalEpisodeCount": 1,
+          "sizeOnDisk": 0,
+          "percentOfEpisodes": 0
+        }
+      }
+    ],
+    "ratings": {
+      "votes": 1203,
+      "value": 8.7
+    },
+    "qualityProfileId": 4,
+    "rootFolderPath": "/downloads/shows/",
+    "monitored": true,
+    "added": "2025-01-04T10:22:51Z",
+    "statistics": {
+      "seasonCount": 2,
+      "episodeFileCount": 17,
+      "episodeCount": 19,
+      "totalEpisodeCount": 19,
+      "sizeOnDisk": 40802189312,
+      "releaseGroups": [
+        "DEMO"
+      ],
+      "percentOfEpisodes": 89.47
+    }
+  }
+]

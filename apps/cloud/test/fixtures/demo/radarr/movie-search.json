@@ -1,0 +1,126 @@
+[
+  {
+    "title": "Sintel",
+    "originalTitle": "Sintel",
+    "year": 2021,
+    "tmdbId": 438631,
+    "overview": "A young woman crosses deserts and mountains in search of the dragon she raised.",
+    "runtime": 15,
+    "genres": [
+      "Animation",
+      "Fantasy"
+    ],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/438631/poster.jpg",
+        "remoteUrl": "https://quai.stream/posters/sintel.jpg"
+      }
+    ],
+    "ratings": {
+      "tmdb": {
+        "votes": 13000,
+        "value": 7.8,
+        "type": "user"
+      }
+    },
+    "qualityProfileId": 4,
+    "monitored": true,
+    "hasFile": true,
+    "added": "2025-09-14T20:11:00Z",
+    "id": 57,
+    "rootFolderPath": "/downloads/movies/"
+  },
+  {
+    "title": "Big Buck Bunny",
+    "originalTitle": "Big Buck Bunny",
+    "year": 2024,
+    "tmdbId": 693134,
+    "overview": "A gentle giant of a rabbit has had enough of three small bullies. His plan takes a bow, a swing and a lot of patience.",
+    "runtime": 10,
+    "genres": [
+      "Animation",
+      "Comedy"
+    ],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/693134/poster.jpg",
+        "remoteUrl": "https://quai.stream/posters/big-buck-bunny.jpg"
+      }
+    ],
+    "ratings": {
+      "tmdb": {
+        "votes": 7000,
+        "value": 8.1,
+        "type": "user"
+      }
+    },
+    "qualityProfileId": 4,
+    "monitored": true,
+    "hasFile": false,
+    "added": "2024-06-02T19:41:07Z",
+    "id": 12,
+    "rootFolderPath": "/downloads/movies/"
+  },
+  {
+    "title": "Coffee Run",
+    "originalTitle": "Coffee Run",
+    "year": 2020,
+    "tmdbId": 841,
+    "overview": "Fueled by caffeine, a young woman runs through the bittersweet memories of a past relationship.",
+    "runtime": 3,
+    "genres": [
+      "Animation",
+      "Comedy"
+    ],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/841/poster.jpg",
+        "remoteUrl": "https://quai.stream/posters/coffee-run.jpg"
+      }
+    ],
+    "ratings": {
+      "tmdb": {
+        "votes": 3000,
+        "value": 6.2,
+        "type": "user"
+      }
+    },
+    "qualityProfileId": 0,
+    "monitored": false,
+    "hasFile": false,
+    "added": "0001-01-01T00:00:00Z"
+  },
+  {
+    "title": "Sprite Fright",
+    "originalTitle": "Sprite Fright",
+    "year": 2024,
+    "tmdbId": 516729,
+    "overview": "Rowdy teenagers trip into the woods around a quiet village, and the sprites who live there have had enough.",
+    "runtime": 10,
+    "genres": [
+      "Animation",
+      "Horror"
+    ],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCoverProxy/516729/poster.jpg",
+        "remoteUrl": "https://quai.stream/posters/sprite-fright.jpg"
+      }
+    ],
+    "ratings": {
+      "tmdb": {
+        "votes": 900,
+        "value": 7.1,
+        "type": "user"
+      }
+    },
+    "qualityProfileId": 0,
+    "monitored": false,
+    "hasFile": false,
+    "added": "0001-01-01T00:00:00Z"
+  }
+]

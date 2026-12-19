@@ -1,0 +1,62 @@
+[
+  {
+    "title": "Dune: Prophecy",
+    "sortTitle": "dune prophecy",
+    "status": "continuing",
+    "overview": "Ten thousand years before the ascension of Paul Atreides, two Harkonnen sisters combat forces that threaten the future of humankind.",
+    "network": "HBO",
+    "year": 2024,
+    "tvdbId": 403245,
+    "tmdbId": 90228,
+    "runtime": 60,
+    "genres": ["Drama", "Science Fiction"],
+    "images": [
+      { "coverType": "poster", "url": "/MediaCoverProxy/9a8b/poster.jpg", "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/403245/posters/prophecy.jpg" }
+    ],
+    "seasons": [{ "seasonNumber": 0, "monitored": false }, { "seasonNumber": 1, "monitored": true }],
+    "ratings": { "votes": 2400, "value": 7.04 },
+    "statistics": { "seasonCount": 1, "episodeFileCount": 0, "episodeCount": 0, "totalEpisodeCount": 0, "sizeOnDisk": 0 },
+    "qualityProfileId": 0,
+    "monitored": false,
+    "added": "0001-01-01T00:00:00Z"
+  },
+  {
+    "title": "Frank Herbert's Dune",
+    "sortTitle": "frank herberts dune",
+    "status": "ended",
+    "network": "Syfy",
+    "year": 2000,
+    "tvdbId": 76246,
+    "tmdbId": 0,
+    "runtime": 90,
+    "images": [],
+    "seasons": [{ "seasonNumber": 1, "monitored": true }],
+    "ratings": { "votes": 0, "value": 0 },
+    "qualityProfileId": 0,
+    "monitored": false,
+    "added": "0001-01-01T00:00:00Z"
+  },
+  {
+    "id": 21,
+    "title": "Children of Dune",
+    "sortTitle": "children of dune",
+    "status": "ended",
+    "network": "Syfy",
+    "year": 2003,
+    "tvdbId": 72023,
+    "tmdbId": 2109,
+    "runtime": 90,
+    "images": [],
+    "seasons": [
+      { "seasonNumber": 0, "monitored": false, "statistics": { "episodeFileCount": 0, "totalEpisodeCount": 2 } },
+      { "seasonNumber": 1, "monitored": true, "statistics": { "episodeFileCount": 3, "totalEpisodeCount": 3 } },
+      { "seasonNumber": 2, "monitored": false, "statistics": { "episodeFileCount": 1, "totalEpisodeCount": 3 } },
+      { "seasonNumber": 3, "monitored": false, "statistics": { "episodeFileCount": 0, "totalEpisodeCount": 3 } }
+    ],
+    "ratings": { "votes": 300, "value": 7.2 },
+    "qualityProfileId": 4,
+    "rootFolderPath": "/downloads/shows/",
+    "monitored": true,
+    "added": "2025-02-11T09:12:40Z"
+  }
+]

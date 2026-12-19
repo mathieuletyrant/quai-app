@@ -1,4 +1,5 @@
 import {
+  type AddChoices,
   type AddTitle,
   type DeviceId,
   type Flow,
@@ -13,7 +14,7 @@ import {
   type TitleDetail,
   type TitleTorrents
 } from "@quai/api"
-import { Clock, Context, Effect, Layer, Option } from "effect"
+import { Clock, Context, Effect, Layer, Option, Schema } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { Fixes } from "../fixes/Fixes.ts"
 import * as FixId from "../fixes/FixId.ts"
@@ -25,30 +26,35 @@ import { isOwnedBy, runningFlow } from "../flows/Owned.ts"
 import { HomeChanges } from "../home/HomeChanges.ts"
 import { HomeLink, offlineMessage } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
+import { lookupRead, qualityProfilesRead } from "../integrations/arr.ts"
 import { readJson } from "../integrations/Integration.ts"
 import { libraryMovie, movieFilesRead, radarrMoviesRead } from "../integrations/radarr.ts"
-import { Seerr } from "../integrations/seerr.ts"
 import {
   episodeFilesRead,
   episodeLabel,
   episodesRead,
+  FoundSeries,
   librarySeries,
+  seasonsToAdd,
   sonarrSeriesRead
 } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
 import { grabRelease, searchReleases } from "../releases/InteractiveSearch.ts"
-import { readMediaDisks } from "../storage/MediaDisks.ts"
+import { diskReads, readMediaDisks } from "../storage/MediaDisks.ts"
 import {
   Added,
   addedText,
+  type AddedTitle,
   type AddPlan,
   addPlan,
+  choicesOf,
+  chosenSettings,
   looked,
   Lookup,
   misasked,
   movieLookupPath,
   SeriesLookup,
-  seriesLookupPath
+  seriesLookupTerm
 } from "./AddTitle.ts"
 import * as LibraryId from "./LibraryId.ts"
 import { episodesToSearch, movieDetail, movieSearchable, seriesDetail } from "./TitleDetail.ts"
@@ -81,6 +87,9 @@ const downloading = (item: LibraryItem, progress: number | undefined): LibraryIt
 const newestFirst = (left: LibraryItem, right: LibraryItem) =>
   (right.addedAt ?? 0) - (left.addedAt ?? 0) || left.title.localeCompare(right.title)
 
+/** A title as the app names it to add it: a movie by its TMDB id, a series by its TVDB or TMDB id. */
+type TitleIds = Pick<AddTitle, "kind" | "tmdbId" | "tvdbId">
+
 /**
  * The home's movies and series, read through Quai Home when the app asks (nothing is kept): one
  * call to Radarr, one to Sonarr, and the media disks (the fullest is the Home's storage tile). A service that doesn't answer is listed as
@@ -109,9 +118,13 @@ export class Library extends Context.Service<Library, {
     release: GrabRelease
   ) => Effect.Effect<void, TitleError | NothingToSearch>
   /**
-   * Add: a title found in Seerr put in Radarr or Sonarr without downloading anything now, as Seerr
-   * would add it (`AddTitle.ts`). Added for later, its Not monitored fix is let go at once. Not
-   * found: no Seerr, no Radarr or Sonarr for its kind, or a title TMDB doesn't know.
+   * What adding a title offers: Radarr's or Sonarr's profiles and folders, those it would be added
+   * with, a series' seasons. Not found: no Radarr or Sonarr for its kind, or a title it doesn't know.
+   */
+  readonly choices: (title: TitleIds) => Effect.Effect<AddChoices, TitleError>
+  /**
+   * Add: a title the *Search* found put in Radarr or Sonarr (`AddTitle.ts`). Added for later, its
+   * Not monitored fix is let go at once. Not found: as `choices`.
    */
   readonly add: (
     device: { readonly name: string },
@@ -131,7 +144,6 @@ export class Library extends Context.Service<Library, {
       const activities = yield* Activities
       const flowStore = yield* FlowStore
       const journal = yield* Journal
-      const seerr = yield* Seerr
       const fixes = yield* Fixes
       const titles = yield* TitleReads
       const changes = yield* HomeChanges
@@ -297,18 +309,6 @@ export class Library extends Context.Service<Library, {
             grabRelease(searcher, wanted, release)
           ))
 
-      /** What Seerr answered: None is said in words, `missing` (a title or a server it hasn't) too. */
-      const fromSeerr = <A, M extends string>(
-        answer: Option.Option<A>,
-        missing: M,
-        refused: () => TitleError
-      ): Effect.Effect<Exclude<A, M>, TitleError> =>
-        Option.match(answer, {
-          onNone: () => Effect.fail(failed("Seerr didn't answer")),
-          onSome: (value) =>
-            (value as unknown) === missing ? Effect.fail(refused()) : Effect.succeed(value as Exclude<A, M>)
-        })
-
       /** A lookup's answer: Radarr or Sonarr silent said in words, an unknown title not found. */
       const fromLookup = (answer: Option.Option<Lookup | "unknown">, service: "Radarr" | "Sonarr") =>
         Option.match(answer, {
@@ -317,20 +317,68 @@ export class Library extends Context.Service<Library, {
         })
 
       /** Radarr's or Sonarr's lookup of the title: what it adds, whole. */
-      const lookup = ({ kind, tmdbId }: AddTitle) =>
+      const lookup = (title: TitleIds) =>
         Effect.gen(function*() {
-          if (kind === "movie") {
+          if (title.kind === "movie") {
+            if (title.tmdbId === undefined) return yield* new HttpApiError.NotFound()
             const movie = yield* reads.read<Lookup | "unknown">({
               service: "radarr",
-              path: movieLookupPath(tmdbId),
+              path: movieLookupPath(title.tmdbId),
               schema: Lookup,
               notFound: "unknown" as const
             })
             return yield* fromLookup(movie, "Radarr")
           }
-          const tvdbId = yield* fromSeerr(yield* seerr.tvdbId(tmdbId), "unknown", () => new HttpApiError.NotFound())
-          const series = yield* reads.read({ service: "sonarr", path: seriesLookupPath(tvdbId), schema: SeriesLookup })
+          if (title.tvdbId === undefined && title.tmdbId === undefined) return yield* new HttpApiError.NotFound()
+          const series = yield* reads.read(lookupRead("series", seriesLookupTerm(title), SeriesLookup))
           return yield* fromLookup(Option.map(series, (found) => found[0] ?? "unknown"), "Sonarr")
+        })
+
+      const serviceOf = (title: TitleIds) => title.kind === "movie" ? "radarr" as const : "sonarr" as const
+
+      /** The service adding the title: not found when Quai Home doesn't reach it. */
+      const reachedFor = (title: TitleIds) =>
+        Effect.gen(function*() {
+          const service = serviceOf(title)
+          if (!(yield* reads.services).includes(service)) return yield* new HttpApiError.NotFound()
+          return service
+        })
+
+      /** What adding to Radarr or Sonarr offers: its titles (the last added), profiles and folders. */
+      const choicesFrom = (service: "radarr" | "sonarr") =>
+        Effect.gen(function*() {
+          // Only how each title was added is read: Radarr's and Sonarr's lists alike.
+          const added: Effect.Effect<Option.Option<ReadonlyArray<AddedTitle>>, HomeOffline> = service === "radarr"
+            ? reads.read(radarrMoviesRead)
+            : reads.read(sonarrSeriesRead)
+          const [titles, profiles, folders] = yield* Effect.all([
+            added,
+            reads.read(qualityProfilesRead(service)),
+            reads.read(diskReads[service].roots)
+          ], { concurrency: "unbounded" })
+          if (Option.isNone(titles) || Option.isNone(profiles) || Option.isNone(folders)) {
+            return yield* failed(`${serviceName[service]} didn't answer`)
+          }
+          return choicesOf(titles.value, profiles.value, folders.value.map((folder) => folder.path))
+        })
+
+      const choices = (title: TitleIds) =>
+        Effect.gen(function*() {
+          const service = yield* reachedFor(title)
+          const [offered, found] = yield* Effect.all([
+            choicesFrom(service),
+            title.kind === "series" ? lookup(title) : Effect.succeed(undefined)
+          ], { concurrency: "unbounded" })
+          const settings = chosenSettings(offered, {}, serviceName[service])
+          if (typeof settings === "string") return yield* failed(settings)
+          const series = found === undefined ? Option.none() : Schema.decodeUnknownOption(FoundSeries)(found)
+          return {
+            profiles: offered.profiles,
+            folders: offered.folders,
+            qualityProfileId: settings.qualityProfileId,
+            rootFolderPath: settings.rootFolderPath,
+            seasons: Option.match(series, { onNone: () => [], onSome: seasonsToAdd })
+          }
         })
 
       /** The title's library id. */
@@ -364,19 +412,17 @@ export class Library extends Context.Service<Library, {
 
       const add = (device: { readonly name: string }, request: AddTitle) =>
         Effect.gen(function*() {
-          const service = request.kind === "movie" ? "radarr" as const : "sonarr" as const
-          const reached = yield* reads.services
-          if (!reached.includes("seerr") || !reached.includes(service)) return yield* new HttpApiError.NotFound()
+          const service = yield* reachedFor(request)
           const wrong = misasked(request)
           if (wrong !== undefined) return yield* failed(wrong)
-          const defaults = yield* fromSeerr(
-            yield* seerr.arrDefaults(service),
-            "none",
-            () => failed(`Seerr has no ${serviceName[service]} server to add it to`)
-          )
-          const found = yield* lookup(request)
-          const { id: held, title = `TMDB ${request.tmdbId}` } = looked(found)
-          const plan = addPlan(found, defaults, request)
+          const [offered, found] = yield* Effect.all([choicesFrom(service), lookup(request)], {
+            concurrency: "unbounded"
+          })
+          const settings = chosenSettings(offered, request, serviceName[service])
+          if (typeof settings === "string") return yield* failed(settings)
+          const named = request.tvdbId === undefined ? `TMDB ${request.tmdbId}` : `TVDB ${request.tvdbId}`
+          const { id: held, title = named } = looked(found)
+          const plan = addPlan(found, settings, request)
           const id = yield* run(plan, service, {
             title,
             text: addedText(request, title, device.name, held !== undefined)
@@ -421,6 +467,7 @@ export class Library extends Context.Service<Library, {
         search,
         releases,
         grab: (libraryId, release) => changes.changing("releaseGrabbed", grab(libraryId, release)),
+        choices,
         add: (device, request) => changes.changing("titleAdded", add(device, request)),
         monitor
       }

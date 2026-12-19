@@ -19,6 +19,7 @@ export const LibraryHandlers = HttpApiBuilder.group(QuaiApi, "library", (handler
       .handle("search", ({ params }) => library.search(params.id))
       .handle("releases", ({ params }) => library.releases(params.id))
       .handle("grab", ({ params, payload }) => library.grab(params.id, payload))
+      .handle("addChoices", ({ query }) => library.choices(query))
       .handle("add", ({ payload }) => Effect.flatMap(CurrentDevice, (device) => library.add(device, payload)))
       .handle("monitor", ({ params }) => library.monitor(params.id))
       .handle("deletion", ({ params }) =>

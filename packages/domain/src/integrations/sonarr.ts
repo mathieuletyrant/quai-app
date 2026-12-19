@@ -1,4 +1,4 @@
-import type { LibraryItem } from "@quai/api"
+import type { LibraryItem, SearchResult, SeasonChoice } from "@quai/api"
 import { Clock, Effect, Schema } from "effect"
 import type { FlowEvent } from "../flows/Events.ts"
 import { knownId, seriesKey } from "../flows/Events.ts"
@@ -18,6 +18,8 @@ import {
   importBlockedDetail,
   importedEvent,
   knownYear,
+  lookedUpTitle,
+  lookupRead,
   posterOf,
   QueuePage,
   queuePageSize,
@@ -183,10 +185,70 @@ const LibrarySeries = Schema.Struct({
       /** Every episode, aired or not. */
       totalEpisodeCount: Schema.optional(Schema.Number)
     }))
-  })))
+  }))),
+  network: Schema.optional(Schema.NullOr(Schema.String)),
+  // How it was added: a series added next gets the same (AddTitle.ts).
+  qualityProfileId: Schema.optional(Schema.Number),
+  rootFolderPath: Schema.optional(Schema.String),
+  tags: Schema.optional(Schema.Array(Schema.Number)),
+  seasonFolder: Schema.optional(Schema.Boolean),
+  /** Sonarr v3's; v4 has none. */
+  languageProfileId: Schema.optional(Schema.Number)
 })
 export const SonarrSeries = Schema.Array(LibrarySeries)
 export type SonarrSeries = typeof LibrarySeries.Type
+
+/** A series Sonarr's lookup found: as its library lists one, with an id only when it holds it. */
+export const FoundSeries = Schema.Struct({ ...LibrarySeries.fields, id: Schema.optional(Schema.Number) })
+export const FoundSeriesList = Schema.Array(FoundSeries)
+export type FoundSeries = typeof FoundSeries.Type
+
+/** The *Search*'s series: Sonarr's lookup of the words typed. */
+export const seriesSearchRead = (query: string) => lookupRead("series", query, FoundSeriesList)
+
+/** Whether Sonarr holds the series the lookup found. */
+const held = (series: FoundSeries) => series.id !== undefined && series.id > 0
+
+/**
+ * A series' seasons to add, but the specials: those Sonarr monitors are in the library, one it
+ * doesn't with some files partly; a series Sonarr doesn't hold has them all to add (its lookup
+ * says each is monitored: what Sonarr would do, not what it does).
+ */
+export const seasonsToAdd = (series: FoundSeries): ReadonlyArray<SeasonChoice> =>
+  (series.seasons ?? [])
+    .filter((season) => season.seasonNumber > 0)
+    .sort((left, right) => left.seasonNumber - right.seasonNumber)
+    .map((season) => {
+      const episodes = season.statistics?.totalEpisodeCount ?? 0
+      const state = !held(series)
+        ? "requestable"
+        : season.monitored === true
+        ? "available"
+        : (season.statistics?.episodeFileCount ?? 0) > 0
+        ? "partial"
+        : "requestable"
+      return { number: season.seasonNumber, ...(episodes > 0 ? { episodes } : {}), state }
+    })
+
+/**
+ * A series the *Search* found: in the library once Sonarr holds it and monitors every season,
+ * partly while it leaves some out, else free to add. A series Sonarr links to no TMDB id has none.
+ */
+export const foundSeries = (series: FoundSeries): SearchResult => {
+  const network = series.network?.trim()
+  return {
+    kind: "series",
+    ...(series.tmdbId === undefined || series.tmdbId <= 0 ? {} : { tmdbId: series.tmdbId }),
+    tvdbId: series.tvdbId,
+    ...lookedUpTitle(series, ratingOf(series.ratings?.value, series.ratings?.votes)),
+    ...(network === undefined || network === "" ? {} : { network }),
+    state: !held(series)
+      ? "requestable"
+      : seasonsToAdd(series).every((season) => season.state === "available")
+      ? "available"
+      : "partial"
+  }
+}
 
 /** Every series: the library, the posters of Reclaimerr's deletions, Upcoming's space back. */
 export const sonarrSeriesRead: Read<typeof SonarrSeries.Type> & { readonly service: "sonarr" } = {

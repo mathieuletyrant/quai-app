@@ -4,7 +4,7 @@ import { DeviceAuth, HomeRequired } from "./Devices.ts"
 import { GrabRelease, Releases } from "./Releases.ts"
 import { SeedingTorrent } from "./SeedingTorrent.ts"
 import { DownloadClientService, Service } from "./Service.ts"
-import { TitleKind } from "./Title.ts"
+import { SeasonChoice, TitleKind } from "./Title.ts"
 
 /**
  * Where a title stands:
@@ -308,18 +308,44 @@ export class LibraryFailed extends Schema.TaggedError<LibraryFailed>()("LibraryF
 export const AddMode = Schema.Literals(["now", "later", "nextSeasons"]).annotate({ identifier: "AddMode" })
 export type AddMode = typeof AddMode.Type
 
+const positive = Schema.Int.check(Schema.isGreaterThan(0))
+
 /**
- * A title found in Seerr, added straight to Radarr or Sonarr with Seerr's default profile and
- * folder. A series added now names its seasons (at least one); one Sonarr already has gets them
- * monitored and searched for.
+ * A title added straight to Radarr or Sonarr: a movie by its TMDB id, a series by its TVDB id (or
+ * its TMDB id, which Sonarr looks up). With the profile and folder chosen, else those of the title
+ * last added there (`AddChoices`). A series added now names its seasons (at least one); one Sonarr
+ * already has gets them monitored and searched for.
  */
 export const AddTitle = Schema.Struct({
   kind: TitleKind,
-  tmdbId: Schema.Int.check(Schema.isGreaterThan(0)),
+  tmdbId: Schema.optionalKey(positive),
+  tvdbId: Schema.optionalKey(positive),
   mode: AddMode,
-  seasons: Schema.optionalKey(Schema.Array(Schema.Int.check(Schema.isGreaterThan(0))))
+  seasons: Schema.optionalKey(Schema.Array(positive)),
+  qualityProfileId: Schema.optionalKey(positive),
+  rootFolderPath: Schema.optionalKey(Schema.String)
 }).annotate({ identifier: "AddTitle" })
 export type AddTitle = typeof AddTitle.Type
+
+/** A quality profile of Radarr or Sonarr. */
+export const QualityProfile = Schema.Struct({ id: Schema.Int, name: Schema.String }).annotate({
+  identifier: "QualityProfile"
+})
+
+/**
+ * What the add sheet offers for a title: Radarr's or Sonarr's quality profiles and root folders,
+ * those of the title last added there chosen (the first ones while it holds none), and a series'
+ * seasons as Sonarr lists them.
+ */
+export const AddChoices = Schema.Struct({
+  profiles: Schema.Array(QualityProfile),
+  folders: Schema.Array(Schema.String),
+  qualityProfileId: Schema.Int,
+  rootFolderPath: Schema.String,
+  /** A series' seasons but the specials; none for a movie. */
+  seasons: Schema.Array(SeasonChoice)
+}).annotate({ identifier: "AddChoices" })
+export type AddChoices = typeof AddChoices.Type
 
 /** The title added: its library id, to open its page. */
 export const TitleAdded = Schema.Struct({ id: Schema.String }).annotate({ identifier: "TitleAdded" })
@@ -391,8 +417,20 @@ export class LibraryGroup extends HttpApiGroup.make("library")
     })
       .annotate(OpenApi.Identifier, "grabTitleRelease")
       .middleware(DeviceAuth),
+    // What adding a title offers. Not found: no Radarr or Sonarr for its kind, or a title it doesn't know.
+    HttpApiEndpoint.get("addChoices", "/library/add-choices", {
+      query: {
+        kind: TitleKind,
+        tmdbId: Schema.optionalKey(Schema.FiniteFromString),
+        tvdbId: Schema.optionalKey(Schema.FiniteFromString)
+      },
+      success: AddChoices,
+      error: [LibraryFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "addChoices")
+      .middleware(DeviceAuth),
     // Adds a title to Radarr or Sonarr: now, for later, or a series for its next seasons. Not found:
-    // no Seerr, or no Radarr or Sonarr for its kind.
+    // no Radarr or Sonarr for its kind, or a title it doesn't know.
     HttpApiEndpoint.post("add", "/library", {
       payload: AddTitle,
       success: TitleAdded,

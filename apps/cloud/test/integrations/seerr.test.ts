@@ -94,6 +94,7 @@ describe("Seerr requests", () => {
     ).toEqual({
       id: 13,
       kind: "series",
+      tmdbId: 95396,
       title: "Severance",
       year: 2022,
       posterUrl: "https://image.tmdb.org/t/p/w342/p.jpg",

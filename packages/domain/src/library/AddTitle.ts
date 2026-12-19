@@ -1,22 +1,117 @@
 import type { AddTitle } from "@quai/api"
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
-import type { ArrDefaults } from "../integrations/seerr.ts"
+import { epochSeconds, type QualityProfiles } from "../integrations/arr.ts"
 import { monitorNewSeasons } from "../integrations/sonarr.ts"
 
 /**
- * Add (GLOSSARY): a title found in Seerr put straight into Radarr or Sonarr, with every option
+ * Add (GLOSSARY): a title the *Search* found put straight into Radarr or Sonarr, with every option
  * they have: searched for now (a series' chosen seasons), for later (not monitored), or a series
- * for its next seasons. Seerr's requests can't do the last two, nor ask for a season TMDB doesn't
- * list yet. The title gets what an approved request would: Seerr's default profile, folder and
- * tags. Radarr's or Sonarr's own lookup is the rest of the body, as their sites send it.
+ * for its next seasons. Seerr has no part in it. The title gets the profile, folder and tags of the
+ * title last added there, by anyone (read from the service, never kept by Quai), unless the profile
+ * and folder were chosen. Radarr's or Sonarr's own lookup is the rest of the body, as their sites
+ * send it.
  */
 
 /** Radarr's lookup of one movie by TMDB id: a 404 when TMDB doesn't know it. */
 export const movieLookupPath = (tmdbId: number) => `/api/v3/movie/lookup/tmdb?tmdbId=${tmdbId}`
 
-/** Sonarr's lookup by TVDB id: a list, of one series when it knows it. */
-export const seriesLookupPath = (tvdbId: number) => `/api/v3/series/lookup?term=tvdb%3A${tvdbId}`
+/**
+ * Sonarr's lookup term for one series: its TVDB id, Sonarr's own, else its TMDB id (For you, a
+ * person's page name a series only by it), which Sonarr finds through TheTVDB.
+ */
+export const seriesLookupTerm = (ids: Pick<AddTitle, "tvdbId" | "tmdbId">) =>
+  ids.tvdbId !== undefined ? `tvdb:${ids.tvdbId}` : `tmdb:${ids.tmdbId}`
+
+/** What a title is added with. */
+export interface AddSettings {
+  readonly qualityProfileId: number
+  readonly rootFolderPath: string
+  readonly tags: ReadonlyArray<number>
+  readonly minimumAvailability?: string
+  readonly seasonFolder?: boolean
+  readonly languageProfileId?: number
+}
+
+/** How Radarr or Sonarr lists a title it holds: when and how it was added. */
+export interface AddedTitle {
+  readonly added?: string | undefined
+  readonly qualityProfileId?: number | undefined
+  readonly rootFolderPath?: string | undefined
+  readonly tags?: ReadonlyArray<number> | undefined
+  readonly minimumAvailability?: string | undefined
+  readonly seasonFolder?: boolean | undefined
+  readonly languageProfileId?: number | undefined
+}
+
+/** The title last added, by anyone: what the next one gets. */
+export const lastAdded = <T extends AddedTitle>(titles: ReadonlyArray<T>): T | undefined =>
+  titles.reduce<T | undefined>(
+    (last, title) => (epochSeconds(title.added) ?? 0) > (epochSeconds(last?.added) ?? 0) ? title : last,
+    undefined
+  )
+
+/** One root folder however it is written: Radarr lists `/movies/` for a folder it calls `/movies`. */
+const sameFolder = (left: string, right: string | undefined) =>
+  right !== undefined && left.replace(/\/+$/, "") === right.replace(/\/+$/, "")
+
+/** What adding to Radarr or Sonarr offers, and what is chosen unless the iPhone chose otherwise. */
+export interface Choices {
+  readonly profiles: typeof QualityProfiles.Type
+  readonly folders: ReadonlyArray<string>
+  /** None while the service has no profile or no root folder: nothing can be added. */
+  readonly settings?: AddSettings
+}
+
+/**
+ * The profile, folder and tags of the title last added, its folder as Radarr or Sonarr lists it;
+ * the first profile and folder while it holds none, or when the last one's are gone.
+ */
+export const choicesOf = (
+  titles: ReadonlyArray<AddedTitle>,
+  profiles: typeof QualityProfiles.Type,
+  folders: ReadonlyArray<string>
+): Choices => {
+  const last = lastAdded(titles)
+  const profile = profiles.find((listed) => listed.id === last?.qualityProfileId) ?? profiles[0]
+  const folder = folders.find((listed) => sameFolder(listed, last?.rootFolderPath)) ?? folders[0]
+  if (profile === undefined || folder === undefined) return { profiles, folders }
+  const languageProfileId = last?.languageProfileId
+  return {
+    profiles,
+    folders,
+    settings: {
+      qualityProfileId: profile.id,
+      rootFolderPath: folder,
+      tags: [...(last?.tags ?? [])],
+      ...(last?.minimumAvailability === undefined ? {} : { minimumAvailability: last.minimumAvailability }),
+      ...(last?.seasonFolder === undefined ? {} : { seasonFolder: last.seasonFolder }),
+      ...(languageProfileId === undefined || languageProfileId <= 0 ? {} : { languageProfileId })
+    }
+  }
+}
+
+/** The settings a title is added with: the profile and folder chosen, when Radarr or Sonarr lists them. */
+export const chosenSettings = (
+  choices: Choices,
+  request: Pick<AddTitle, "qualityProfileId" | "rootFolderPath">,
+  service: string
+): AddSettings | string => {
+  if (choices.settings === undefined) return `${service} has no quality profile or root folder`
+  const { qualityProfileId, rootFolderPath } = request
+  if (qualityProfileId !== undefined && !choices.profiles.some((profile) => profile.id === qualityProfileId)) {
+    return `${service} no longer has that quality profile`
+  }
+  const folder = rootFolderPath === undefined
+    ? undefined
+    : choices.folders.find((listed) => sameFolder(listed, rootFolderPath))
+  if (rootFolderPath !== undefined && folder === undefined) return `${service} no longer has that folder`
+  return {
+    ...choices.settings,
+    ...(qualityProfileId === undefined ? {} : { qualityProfileId }),
+    ...(folder === undefined ? {} : { rootFolderPath: folder })
+  }
+}
 
 /** A lookup kept whole: Radarr and Sonarr take back every field they gave. */
 export const Lookup = Schema.Record(Schema.String, Schema.Unknown)
@@ -42,17 +137,17 @@ export const looked = (lookup: Lookup): { readonly title?: string; readonly id?:
   }
 }
 
-const common = (lookup: Lookup, defaults: ArrDefaults) => ({
+const common = (lookup: Lookup, settings: AddSettings) => ({
   ...lookup,
-  qualityProfileId: defaults.qualityProfileId,
-  rootFolderPath: defaults.rootFolderPath,
-  tags: [...defaults.tags]
+  qualityProfileId: settings.qualityProfileId,
+  rootFolderPath: settings.rootFolderPath,
+  tags: [...settings.tags]
 })
 
 /** Radarr's body for a new movie: monitored and searched for now, or not monitored for later. */
-export const movieBody = (lookup: Lookup, defaults: ArrDefaults, now: boolean) => ({
-  ...common(lookup, defaults),
-  ...(defaults.minimumAvailability === undefined ? {} : { minimumAvailability: defaults.minimumAvailability }),
+export const movieBody = (lookup: Lookup, settings: AddSettings, now: boolean) => ({
+  ...common(lookup, settings),
+  ...(settings.minimumAvailability === undefined ? {} : { minimumAvailability: settings.minimumAvailability }),
   monitored: now,
   addOptions: { monitor: now ? "movieOnly" : "none", searchForMovie: now }
 })
@@ -75,11 +170,11 @@ const wholeSeries = (lookup: Lookup, chosen: ReadonlyArray<number>) => {
  * seasons too when every season is chosen. Later: not monitored. Next seasons: monitored, only the
  * episodes yet to air (Sonarr's `future`) and each season Sonarr finds later; what aired stays.
  */
-export const seriesBody = (lookup: Lookup, defaults: ArrDefaults, request: AddTitle) => {
+export const seriesBody = (lookup: Lookup, settings: AddSettings, request: AddTitle) => {
   const base = {
-    ...common(lookup, defaults),
-    ...(defaults.languageProfileId === undefined ? {} : { languageProfileId: defaults.languageProfileId }),
-    seasonFolder: defaults.seasonFolder ?? true
+    ...common(lookup, settings),
+    ...(settings.languageProfileId === undefined ? {} : { languageProfileId: settings.languageProfileId }),
+    seasonFolder: settings.seasonFolder ?? true
   }
   const noSearch = { searchForMissingEpisodes: false, searchForCutoffUnmetEpisodes: false }
   switch (request.mode) {
@@ -107,13 +202,18 @@ export type AddPlan =
   | { readonly _tag: "Change"; readonly id: number; readonly calls: ReadonlyArray<CallRequest> }
   | { readonly _tag: "Refused"; readonly message: string }
 
-/** What the app asked doesn't fit the title: a movie's seasons, a series now without one. */
+/**
+ * What the app asked doesn't fit the title: a movie without its TMDB id or with seasons, a series
+ * without an id, or now without a season.
+ */
 export const misasked = (request: AddTitle): string | undefined => {
   const seasons = request.seasons ?? []
   if (request.kind === "movie") {
+    if (request.tmdbId === undefined) return "A movie is added by its TMDB id"
     if (request.mode === "nextSeasons" || seasons.length > 0) return "A movie has no seasons"
     return undefined
   }
+  if (request.tvdbId === undefined && request.tmdbId === undefined) return "A series is added by its TVDB id"
   if (request.mode === "now" && seasons.length === 0) return "Choose at least one season"
   if (request.mode !== "now" && seasons.length > 0) return "Seasons are chosen only to search for them now"
   return undefined
@@ -173,8 +273,8 @@ const seriesHeld = (id: number, request: AddTitle): AddPlan => {
   }
 }
 
-/** What adding the title takes, from Radarr's or Sonarr's lookup of it and Seerr's defaults. */
-export const addPlan = (lookup: Lookup, defaults: ArrDefaults, request: AddTitle): AddPlan => {
+/** What adding the title takes, from Radarr's or Sonarr's lookup of it and what it is added with. */
+export const addPlan = (lookup: Lookup, settings: AddSettings, request: AddTitle): AddPlan => {
   const held = looked(lookup)
   if (request.kind === "movie") {
     if (held.id !== undefined) return movieHeld(held.id, held.hasFile === true, request)
@@ -184,14 +284,14 @@ export const addPlan = (lookup: Lookup, defaults: ArrDefaults, request: AddTitle
         service: "radarr",
         method: "POST",
         path: "/api/v3/movie",
-        body: movieBody(lookup, defaults, request.mode === "now")
+        body: movieBody(lookup, settings, request.mode === "now")
       }
     }
   }
   if (held.id !== undefined) return seriesHeld(held.id, request)
   return {
     _tag: "Post",
-    call: { service: "sonarr", method: "POST", path: "/api/v3/series", body: seriesBody(lookup, defaults, request) }
+    call: { service: "sonarr", method: "POST", path: "/api/v3/series", body: seriesBody(lookup, settings, request) }
   }
 }
 

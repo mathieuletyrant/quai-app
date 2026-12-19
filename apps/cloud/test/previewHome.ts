@@ -35,12 +35,29 @@ const shifted = (path: string, days: number): Recording => {
 /** Letters and digits only, lowercase: how the preview's lookups match a name. */
 const bare = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "")
 
-/** A lookup by name (`?term=`): the titles of the fixture by that name, as Radarr or Sonarr would find them. */
-const lookedUp = (path: string): Recording => (call) => {
-  const term = bare(new URL(call.path, "http://home").searchParams.get("term") ?? "")
-  return {
-    json: (fixture(path) as ReadonlyArray<{ readonly title: string }>).filter((title) => bare(title.title) === term)
+/** What the demo's *Search* finds, Radarr's and Sonarr's: Sintel and the others, whatever is typed. */
+const searchFixtures = { radarr: "demo/radarr/movie-search.json", sonarr: "demo/sonarr/series-search.json" } as const
+
+type Looked = { readonly title: string; readonly tvdbId?: number; readonly tmdbId?: number }
+
+/**
+ * A lookup (`?term=`): by id (`tvdb:422712`, `tmdb:90228`, adding a series), the search's title with
+ * it; by a name one of the search's titles holds, the whole search, as Radarr or Sonarr find more
+ * than the title typed; else the titles of `path` by that name (Free up space's posters).
+ */
+const lookedUp = (service: keyof typeof searchFixtures, path?: string): Recording => (call) => {
+  const term = new URL(call.path, "http://home").searchParams.get("term") ?? ""
+  const titles = (key: string) => fixture(key) as ReadonlyArray<Looked>
+  const byId = /^(tvdb|tmdb):(\d+)$/.exec(term)
+  if (byId !== null) {
+    const id = Number(byId[2])
+    return { json: titles(searchFixtures[service]).filter((title) => title[`${byId[1] as "tvdb" | "tmdb"}Id`] === id) }
   }
+  const named = bare(term)
+  const searched = named !== "" &&
+    Object.values(searchFixtures).some((key) => titles(key).some((title) => bare(title.title).includes(named)))
+  if (searched) return { json: titles(searchFixtures[service]) }
+  return { json: path === undefined ? [] : titles(path).filter((title) => bare(title.title) === named) }
 }
 
 /**
@@ -185,9 +202,13 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "radarr GET /api/v3/release": "demo/radarr/release.json",
   "radarr GET /api/v3/manualimport": "demo/radarr/manualimport.json",
   "radarr GET /api/v3/calendar": shifted("demo/radarr/calendar.json", days),
-  // Free up space's posters: Agent 327 and Cosmos Laundromat are found; Open House and Half Light, not (their symbol).
-  "radarr GET /api/v3/movie/lookup": lookedUp("demo/radarr/movie-lookup.json"),
-  "sonarr GET /api/v3/series/lookup": { json: [] },
+  // Free up space's posters, and the Search: Agent 327 and Cosmos Laundromat are found; Open House
+  // and Half Light, not (their symbol).
+  "radarr GET /api/v3/movie/lookup": lookedUp("radarr", "demo/radarr/movie-lookup.json"),
+  "sonarr GET /api/v3/series/lookup": lookedUp("sonarr"),
+  // What a title is added with.
+  "radarr GET /api/v3/qualityprofile": "demo/radarr/qualityprofile.json",
+  "sonarr GET /api/v3/qualityprofile": "demo/sonarr/qualityprofile.json",
   "sonarr GET /api/v3/queue": shifted("demo/sonarr/queue.json", days),
   "sonarr GET /api/v3/wanted/missing": "demo/sonarr/wanted-missing.json",
   "sonarr GET /api/v3/history/since": previewHistory(
@@ -230,7 +251,6 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "seerr GET /api/v1/movie/516729": "demo/seerr/movie.json",
   "seerr GET /api/v1/tv/95396": "demo/seerr/tv.json",
   "seerr GET /api/v1/tv/90228": "demo/seerr/tv-second.json",
-  "seerr GET /api/v1/search": "demo/seerr/search.json",
   // Title info and a person's page: Harbor Lights', Big Buck Bunny's, Sintel's, and their creator's.
   "seerr GET /api/v1/movie/693134": "demo/seerr/movie-library.json",
   "seerr GET /api/v1/movie/438631": {
