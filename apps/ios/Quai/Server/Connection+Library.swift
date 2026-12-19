@@ -1,0 +1,76 @@
+import Foundation
+import OpenAPIRuntime
+
+// The Library and a title's page: its files, torrents and subtitles, its searches, its deletion.
+extension Connection {
+    func loadLibrary() async {
+        await read(\.library, failure: \.libraryError) { try await $0.getLibrary().ok.body.json }
+    }
+
+    /// A title's page beyond its library row: a movie's file, a series' seasons. Read each time it opens.
+    func titleDetail(_ item: LibraryItem) async throws -> Components.Schemas.TitleDetail {
+        try await reading { try await $0.getTitle(path: .init(id: item.id)).ok.body.json }
+    }
+
+    /// The torrents seeding the files a title has now; nil from a Quai Home before them.
+    func titleTorrents(_ item: LibraryItem) async throws -> Components.Schemas.TitleTorrents? {
+        do {
+            return try await reading { try await $0.getTitleTorrents(path: .init(id: item.id)).ok.body.json }
+        } catch ConnectionError.server(404) {
+            return nil
+        }
+    }
+
+    /// A title's subtitles, with those Bazarr keeps beside its files; nil from a home without Bazarr, or
+    /// a Quai Home before them.
+    func titleSubtitles(_ item: LibraryItem) async throws -> Components.Schemas.TitleSubtitles? {
+        do {
+            return try await reading { try await $0.getTitleSubtitles(path: .init(id: item.id)).ok.body.json }
+        } catch ConnectionError.server(404) {
+            return nil
+        }
+    }
+
+    /// Search subtitles: Bazarr looks for those a movie, or one season (its id), misses.
+    func searchSubtitles(_ id: String) async throws {
+        _ = try await requiredClient().searchTitleSubtitles(path: .init(id: id)).noContent
+    }
+
+    /// Search now: Radarr or Sonarr looks for what the title, or one season (its id), misses.
+    func searchNow(_ id: String) async throws {
+        _ = try await requiredClient().searchTitle(path: .init(id: id)).noContent
+    }
+
+    /// An interactive search for what a title's page offers it for: the movie, a season or an episode, by its library id.
+    func interactiveSearch(_ id: String, title: String, in item: LibraryItem) -> InteractiveSearch {
+        InteractiveSearch(id: id, title: title, serviceName: item.serviceName, search: {
+            try await self.requiredClient().searchTitleReleases(path: .init(id: id)).ok.body.json
+        }, grab: { release in
+            _ = try await self.requiredClient().grabTitleRelease(path: .init(id: id), body: .json(release.grab)).noContent
+            // Its No source is gone from the list.
+            await self.loadFixes()
+        })
+    }
+
+    /// Monitor, from a title's page: a not monitored title monitored and searched for.
+    func monitor(_ item: LibraryItem) async throws {
+        _ = try await requiredClient().monitorLibraryTitle(path: .init(id: item.id)).noContent
+        await loadLibrary()
+        await loadFixes()
+    }
+
+    /// What deleting a title would take, read anew for its confirmation.
+    func titleDeletion(_ id: String) async throws -> Components.Schemas.TitleDeletion {
+        try await reading { try await $0.getTitleDeletion(path: .init(id: id)).ok.body.json }
+    }
+
+    /// Deletes a title with its files, and those torrents; or only its files, kept in Sonarr for its next seasons.
+    func deleteTitle(_ id: String, torrents: [String], keepForNextSeasons: Bool) async throws -> Components.Schemas.TitleDeleted {
+        let outcome = try await requiredClient()
+            .deleteLibraryTitle(path: .init(id: id), body: .json(.init(torrents: torrents, keepForNextSeasons: keepForNextSeasons)))
+            .ok.body.json
+        await loadLibrary()
+        await loadFixes()
+        return outcome
+    }
+}
