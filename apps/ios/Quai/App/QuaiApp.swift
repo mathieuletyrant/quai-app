@@ -59,6 +59,7 @@ struct QuaiApp: App {
                 }
                 // Activities swiped away while the app wasn't running: the server learns it here.
                 .onChange(of: scenePhase, initial: true) { _, phase in
+                    AppLog.info("App \(String(describing: phase))")
                     if phase == .active {
                         connection.didBecomeActive()
                         Task { await connection.reportShownActivities() }

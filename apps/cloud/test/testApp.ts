@@ -18,7 +18,7 @@ import { PushHandlers } from "@quai/domain/http/PushHandlers.ts"
 import { RequestsHandlers } from "@quai/domain/http/RequestsHandlers.ts"
 import { ServicesHandlers } from "@quai/domain/http/ServicesHandlers.ts"
 import { StorageHandlers } from "@quai/domain/http/StorageHandlers.ts"
-import { SystemHandlers } from "@quai/domain/http/SystemHandlers.ts"
+import { ReportHandlers, SystemHandlers } from "@quai/domain/http/SystemHandlers.ts"
 import { TrackersHandlers } from "@quai/domain/http/TrackersHandlers.ts"
 import { UpcomingHandlers } from "@quai/domain/http/UpcomingHandlers.ts"
 import { IntegrationsLive } from "@quai/domain/integrations/All.ts"
@@ -65,7 +65,8 @@ export const testAppWith = <E>(
     AppJournalHandlers,
     AlertsHandlers,
     ServicesHandlers,
-    TrackersHandlers
+    TrackersHandlers,
+    ReportHandlers
   ).pipe(
     Layer.provideMerge(
       Layer.mergeAll(DeviceAuthLive, HomeRequiredLive, RatioReadings.layerWithoutLoop)

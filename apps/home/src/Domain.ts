@@ -6,6 +6,7 @@ import { Apns } from "@quai/domain/push/Apns.ts"
 import { ServerInfo } from "@quai/domain/Version.ts"
 import { Effect, Layer, Option, Redacted } from "effect"
 import { HttpRouter } from "effect/http"
+import { redactedLogs } from "./HomeLogs.ts"
 import { Link } from "./Link.ts"
 import { LocalHome } from "./LocalHome.ts"
 
@@ -58,14 +59,15 @@ const CloudPublicAccess = Layer.effect(
 
 /**
  * The process's facts, and the version of the Quai Cloud that last welcomed this home: the app's
- * health says both, and the update a newer Cloud means.
+ * health says both, and the update a newer Cloud means. A report reads Quai Home's logs from here.
  */
 const HomeServerInfo = Layer.effect(
   ServerInfo,
   Effect.gen(function*() {
     const info = yield* ServerInfo
     const link = yield* Link
-    return { ...info, cloudVersion: () => link.welcome()?.version }
+    const recentLogs = yield* redactedLogs
+    return { ...info, cloudVersion: () => link.welcome()?.version, recentLogs }
   })
 ).pipe(Layer.provide(ServerInfo.layer))
 
