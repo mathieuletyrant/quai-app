@@ -49,9 +49,9 @@ struct ForYouTests {
 
     @Test func theFilterKeepsAKindsIdeas() throws {
         let ideas = try [idea("movie", 1, because: ["Runner"]), idea("series", 2, because: ["Runner"])]
-        #expect(ForYouFilter.all.apply(ideas).map(\.id) == ["movie:1", "series:2"])
-        #expect(ForYouFilter.movies.apply(ideas).map(\.id) == ["movie:1"])
-        #expect(ForYouFilter.series.apply(ideas).map(\.id) == ["series:2"])
+        #expect(KindFilter.all.apply(ideas).map(\.id) == ["movie:1", "series:2"])
+        #expect(KindFilter.movies.apply(ideas).map(\.id) == ["movie:1"])
+        #expect(KindFilter.series.apply(ideas).map(\.id) == ["series:2"])
     }
 
     @Test func theFiltersKeepTheIdeasOfAGenreARatingOrFromWhatWasWatched() throws {

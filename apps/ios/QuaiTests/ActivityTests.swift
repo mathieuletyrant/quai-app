@@ -163,7 +163,7 @@ struct LibraryItemTests {
     @Test func scopesAndFilters() throws {
         let json = #"[{"id":"movie:1","kind":"movie","title":"A","status":"wanted","sizeBytes":0},{"id":"series:2","kind":"series","title":"B","status":"available","sizeBytes":1}]"#
         let items = try JSONDecoder().decode([LibraryItem].self, from: Data(json.utf8))
-        #expect(items.filter(LibraryScope.series.includes).map(\.id) == ["series:2"])
+        #expect(KindFilter.series.apply(items).map(\.id) == ["series:2"])
         #expect(items.filter(LibraryFilter.wanted.includes).map(\.id) == ["movie:1"])
     }
     @Test func aMovieStillToComeSaysItsReleaseDayInTheGrid() throws {

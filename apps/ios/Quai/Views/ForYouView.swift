@@ -1,26 +1,5 @@
 import SwiftUI
 
-/// For you's list, all ideas or a kind's.
-enum ForYouFilter: CaseIterable {
-    case all, movies, series
-
-    var title: String {
-        switch self {
-        case .all: "All"
-        case .movies: "Movies"
-        case .series: "Series"
-        }
-    }
-
-    func apply(_ ideas: [Suggestion]) -> [Suggestion] {
-        switch self {
-        case .all: ideas
-        case .movies: ideas.filter { $0.title.kind == .movie }
-        case .series: ideas.filter { $0.title.kind == .series }
-        }
-    }
-}
-
 /// The rating For you's ideas have at least (TMDB's, out of 10).
 enum IdeaRating: Double, CaseIterable {
     case any = 0, seven = 7, eight = 8
@@ -37,7 +16,7 @@ enum IdeaRating: Double, CaseIterable {
 /// For you's filters (GLOSSARY: For you): the ideas it lists. A kind, a genre, a rating, and
 /// only the ideas from what the home watched.
 struct IdeaFilters: Equatable {
-    var kind = ForYouFilter.all
+    var kind = KindFilter.all
     /// One of TMDB's genres, as the ideas name it; nil: any.
     var genre: String?
     var rating = IdeaRating.any
@@ -68,7 +47,7 @@ struct IdeaFilters: Equatable {
     }
 
     /// Another kind: a genre none of its ideas has (a movie's, for series) is let go.
-    mutating func choose(_ kind: ForYouFilter, of ideas: [Suggestion]) {
+    mutating func choose(_ kind: KindFilter, of ideas: [Suggestion]) {
         self.kind = kind
         if let genre, !genres(of: ideas).contains(genre) { self.genre = nil }
     }
@@ -181,9 +160,9 @@ struct ForYouView: View {
     /// The kinds as chips when the ideas are of both, and the other filters' menu.
     private var filterBar: some View {
         HStack(spacing: 8) {
-            if Set(ideas.map(\.title.kind)).count > 1 {
-                ForEach(ForYouFilter.allCases, id: \.self) { option in
-                    Chip(title: option.title, selected: filters.kind == option) {
+            if KindFilter.offered(for: ideas) {
+                ForEach(KindFilter.allCases) { option in
+                    Chip(title: option.rawValue, selected: filters.kind == option) {
                         filters.choose(option, of: ideas)
                     }
                 }

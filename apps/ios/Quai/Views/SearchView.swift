@@ -84,6 +84,8 @@ struct SearchView: View {
     @Binding var link: SearchLink?
     @State private var query: String
     @State private var results: Components.Schemas.SearchResults?
+    /// All results, or the movies or series only, when they are of both kinds.
+    @State private var kind = KindFilter.all
     @State private var error: String?
     /// What an add or a request just changed, until the next search; the pages a result opens.
     @State private var requests = TitleRequests()
@@ -181,7 +183,11 @@ struct SearchView: View {
                 if results.items.isEmpty {
                     MessageTile(title: "Nothing found", message: "Nothing for “\(trimmed)”.", systemImage: "magnifyingglass")
                 }
-                ForEach(results.items) { result in
+                let offered = KindFilter.offered(for: results.items)
+                if offered {
+                    KindPicker(selection: $kind)
+                }
+                ForEach(offered ? kind.apply(results.items) : results.items) { result in
                     SearchResultRow(result: result, state: requests.state(of: result), busy: requests.isWorking(on: result)) {
                         requests.request(result, in: connection)
                     }

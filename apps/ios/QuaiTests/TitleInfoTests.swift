@@ -73,11 +73,11 @@ struct TitleInfoTests {
 
     @Test func filtersTheFilmographyByKindOnlyWhenItHasBoth() throws {
         let entries = try [entry("movie", 1), entry("series", 2), entry("movie", 3)]
-        #expect(FilmographyFilter.all.apply(entries).map(\.title.tmdbId) == [1, 2, 3])
-        #expect(FilmographyFilter.movies.apply(entries).map(\.title.tmdbId) == [1, 3])
-        #expect(FilmographyFilter.series.apply(entries).map(\.title.tmdbId) == [2])
-        #expect(FilmographyFilter.offered(for: entries))
-        #expect(try !FilmographyFilter.offered(for: [entry("movie", 1)]))
-        #expect(!FilmographyFilter.offered(for: []))
+        #expect(KindFilter.all.apply(entries).map(\.title.tmdbId) == [1, 2, 3])
+        #expect(KindFilter.movies.apply(entries).map(\.title.tmdbId) == [1, 3])
+        #expect(KindFilter.series.apply(entries).map(\.title.tmdbId) == [2])
+        #expect(KindFilter.offered(for: entries))
+        #expect(try !KindFilter.offered(for: [entry("movie", 1)]))
+        #expect(!KindFilter.offered(for: [FilmographyEntry]()))
     }
 }

@@ -226,7 +226,7 @@ final class LibraryShown {
     /// What the shown titles come from.
     struct Query: Equatable {
         var items: [LibraryItem]
-        var scope: LibraryScope
+        var scope: KindFilter
         var filter: LibraryFilter
         var sort: LibrarySort
         var search: String
@@ -234,7 +234,7 @@ final class LibraryShown {
 
     private struct Scoped {
         let items: [LibraryItem]
-        let scope: LibraryScope
+        let scope: KindFilter
         let titles: [LibraryItem]
     }
 
@@ -243,9 +243,9 @@ final class LibraryShown {
     private var indexed: (titles: [LibraryItem], letters: [String])?
 
     /// The scope's titles, whatever the filter, in Quai Home's order.
-    func inScope(_ items: [LibraryItem], _ scope: LibraryScope) -> [LibraryItem] {
+    func inScope(_ items: [LibraryItem], _ scope: KindFilter) -> [LibraryItem] {
         if let scoped, scoped.scope == scope, scoped.items == items { return scoped.titles }
-        let titles = items.filter(scope.includes)
+        let titles = scope.apply(items)
         scoped = Scoped(items: items, scope: scope, titles: titles)
         return titles
     }

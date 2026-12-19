@@ -62,4 +62,14 @@ struct SearchMatchTests {
         #expect(home.items[2].moreSeasons == nil)
         #expect(home.items[3].moreSeasons == nil)
     }
+
+    /// All, Movies, Series: offered once the results are of both kinds.
+    @Test func searchResultsAreFilteredByKind() {
+        let movie = SearchResult(kind: .movie, tmdbId: 1, title: "Sintel", state: .requestable)
+        let series = SearchResult(kind: .series, tvdbId: 2, title: "The Quiet Station", state: .requestable)
+        #expect(KindFilter.series.apply([movie, series]).map(\.id) == [series.id])
+        #expect(KindFilter.all.apply([movie, series]).count == 2)
+        #expect(KindFilter.offered(for: [movie, series]))
+        #expect(!KindFilter.offered(for: [movie]))
+    }
 }
