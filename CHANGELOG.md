@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.42.0](https://github.com/mathieuletyrant/quai-app/compare/v3.41.1...v3.42.0) (2026-12-19)
+
+
+### ✨ Features
+
+* Search through Radarr and Sonarr, Seerr only to request ([#383](https://github.com/mathieuletyrant/quai-app/issues/383)) ([1661d16](https://github.com/mathieuletyrant/quai-app/commit/1661d16f51c4ddacb9e073ca71a16bf49450ab18))
+
 ## [3.41.1](https://github.com/mathieuletyrant/quai-app/compare/v3.41.0...v3.41.1) (2026-12-18)
 
 
