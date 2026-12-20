@@ -69,6 +69,29 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home")
     }
 
+    /// iOS opens the app inactive, then active: on the Home, each of its tiles' reads goes once,
+    /// not once as the tab opens and again as the app comes to the front.
+    @Test func homeReadsOnceAtLaunch() async throws {
+        let connection = try await Self.pairedConnection()
+        let launch = LaunchPhase()
+        _ = try Self.show(Launching(launch: launch) { RootView(pendingLink: .constant(nil), tab: .home) }, connection)
+        try await Self.settle(1)
+        launch.phase = .active
+        try await Self.until("the Home's tiles") {
+            connection.fixes != nil && connection.requests != nil && connection.upcoming != nil && connection.library != nil
+                && connection.trackersTile != nil && connection.services != nil
+        }
+        try await Self.settle()
+        let asked = try await Self.requests(of: connection)
+        let reads = [
+            "/api/fixes", "/api/devices/me/preferences", "/api/requests", "/api/suggestions", "/api/upcoming",
+            "/api/library", "/api/services", "/api/trackers", "/api/storage/seeding-only",
+        ]
+        for path in reads {
+            #expect(asked["GET \(path)"] == 1, "GET \(path) went \(asked["GET \(path)"] ?? 0) times")
+        }
+    }
+
     /// The Home on an iPhone set to light: the same palette, its light values.
     @Test func homeLight() async throws {
         let connection = try await Self.pairedConnection()
@@ -672,6 +695,16 @@ struct AppScreenshots {
         return connection
     }
 
+    /// How many times this iPhone asked each route of the preview server: `["GET /api/library": 1]`.
+    private static func requests(of connection: Connection) async throws -> [String: Int] {
+        let base = try #require(previewURL)
+        let token = try #require(connection.reportSecrets.first)
+        var request = URLRequest(url: base.appending(path: "preview/requests"))
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, _) = try await URLSession.shared.data(for: request)
+        return try JSONDecoder().decode([String: Int].self, from: data)
+    }
+
     /// The view full screen, in a window of its own above the test host's.
     private static func show(
         _ view: some View,
@@ -682,7 +715,9 @@ struct AppScreenshots {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.overrideUserInterfaceStyle = style
-        window.rootViewController = UIHostingController(rootView: view.environment(connection))
+        // The screens as the app shows them in front: a window of the test host isn't active of
+        // itself, and a tab reads only once the app is (`TabOpening`). `Launching` sets its own.
+        window.rootViewController = UIHostingController(rootView: view.environment(connection).environment(\.scenePhase, .active))
         window.makeKeyAndVisible()
         windows.append(window)
         return window
@@ -736,6 +771,23 @@ struct AppScreenshots {
         let folder = URL(fileURLWithPath: directory)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? image.pngData()?.write(to: folder.appending(path: "\(name).png"))
+    }
+}
+
+/// The app's scene as iOS opens it: inactive, then active once the test says so.
+@MainActor
+@Observable
+private final class LaunchPhase {
+    var phase = ScenePhase.inactive
+}
+
+/// A view under the launch's scene phase, as the app's window would have it.
+private struct Launching<Content: View>: View {
+    let launch: LaunchPhase
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        content().environment(\.scenePhase, launch.phase)
     }
 }
 

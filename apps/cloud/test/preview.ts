@@ -14,11 +14,13 @@ import { apnsHosts, credentialsFromEnvironment, makeApns } from "../src/push/Apn
 import { makeFakeHome, testLink } from "./fakeHome.ts"
 import { fixture } from "./fixtures.ts"
 import { dayMs, downloading, indexerFailing, previewDocuments, previewHomeOptions, recordedDay } from "./previewHome.ts"
+import { PreviewRequestsLive } from "./previewRequests.ts"
 
 /**
  * Quai, as Quai Home runs it, on a real port, on the tests' fake Quai Home answering from the
  * recorded fixtures: what the iPhone app (or the console) shows of a home, without a stack. Run
- * with `pnpm --filter @quai/cloud preview`; pair from `POST /console-api/pairing-codes`.
+ * with `pnpm --filter @quai/cloud preview`; pair from `POST /console-api/pairing-codes`. It counts
+ * each iPhone's requests (`GET /preview/requests`), for the app's tests.
  */
 
 const FakeHomeLinked = Layer.effectDiscard(
@@ -63,7 +65,7 @@ const DemoApns = Layer.effect(
 )
 const Shared = testLink.pipe(Layer.provideMerge(Layer.mergeAll(DemoApns, PublicAccessLive)))
 
-HttpRouter.serve(Layer.mergeAll(HomeRoutes, FakeHomeLinked)).pipe(
+HttpRouter.serve(Layer.mergeAll(HomeRoutes, FakeHomeLinked, PreviewRequestsLive)).pipe(
   Layer.provide(Shared),
   Layer.provide(Layer.succeed(ServerInfo, { version: "preview", startedAt: Date.now() })),
   Layer.provide(HttpLive),
