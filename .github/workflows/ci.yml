@@ -88,6 +88,7 @@ jobs:
               - 'packages/domain/src/**'
               - 'apps/cloud/test/preview.ts'
               - 'apps/cloud/test/previewHome.ts'
+              - 'apps/cloud/test/previewRequests.ts'
               - 'apps/cloud/test/fixtures/**'
               - '.github/scripts/ios-screenshots.sh'
               - '.github/scripts/pr-comment.sh'
