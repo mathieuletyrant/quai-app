@@ -12,19 +12,15 @@ extension Components.Schemas.TrackerDownload: Identifiable {
         ChartTick(id: hash, date: date, color: standing.color, symbol: "arrow.down", ink: Palette.inkOnBright)
     }
 
-    /// Under its name: "Dec 12 · 18.2 GB · ↑ 1.1 GB".
+    /// Under its name: "Dec 12 · 18.2 GB down · 1.1 GB up".
     func caption(locale: Locale = .current, timeZone: TimeZone = .current) -> String {
-        "\(date.day(locale: locale, timeZone: timeZone)) · \(Format.bytes(sizeBytes)) · ↑ \(Format.bytes(uploadedBytes))"
+        let day = date.day(locale: locale, timeZone: timeZone)
+        return "\(day) · \(Format.bytes(downloadedBytes)) down · \(Format.bytes(uploadedBytes)) up"
     }
 
-    /// At its row's end: its own ratio, "Free" when it took nothing counted.
-    func ratioText(locale: Locale = .current) -> String {
-        ratio.map { Format.ratio($0, locale: locale) } ?? "Free"
-    }
-
-    /// What it did to the tracker's ratio: "−0.03"; nil when Quai can't say.
+    /// What it cost the tracker's ratio: "−0.03 ratio"; nil when Quai can't say.
     func effectText(locale: Locale = .current) -> String? {
-        ratioEffect.map { RatioEffect.text($0, locale: locale) }
+        ratioEffect.map { "\(RatioEffect.text($0, locale: locale)) ratio" }
     }
 }
 
@@ -39,55 +35,45 @@ enum RatioEffect {
 }
 
 extension Components.Schemas.DownloadStanding {
-    /// "1 or more", "Below 1", "Free": the legend's words and the list's.
+    /// "Paid back", "Owing", "Free": the legend's words and the list's.
     var label: String {
         switch self {
-        case .oneOrMore: "1 or more"
-        case .belowOne: "Below 1"
+        case .paidBack: "Paid back"
+        case .owing: "Owing"
         case .free: "Free"
         }
     }
 
     var color: Color {
         switch self {
-        case .oneOrMore: Palette.ok
-        case .belowOne: Palette.toFix
+        case .paidBack: Palette.ok
+        case .owing: Palette.toFix
         case .free: Palette.tertiaryText
         }
     }
 }
 
 extension Collection<Components.Schemas.TrackerDownload> {
-    /// GLOSSARY: To upload: what the downloads below 1 still have to send, together.
-    var toUploadBytes: Double { reduce(0) { $0 + $1.toUploadBytes } }
+    /// GLOSSARY: Owed: what the owing downloads still have to send, together.
+    var owedBytes: Double { reduce(0) { $0 + $1.owedBytes } }
 
-    /// Under a tracker's blocks: "179 GB to upload"; "All at 1 or more" once nothing is owed; nil
+    /// Under a tracker's blocks: "179 GB owed"; "All paid back" once nothing is owed; nil
     /// when every one was free, or there is none.
-    var toUploadLine: String? {
-        let owed = toUploadBytes
-        if owed > 0 { return "\(Format.bytes(owed)) to upload" }
-        return contains { $0.standing == .oneOrMore } ? "All at 1 or more" : nil
+    var owedLine: String? {
+        let owed = owedBytes
+        if owed > 0 { return "\(Format.bytes(owed)) owed" }
+        return contains { $0.standing == .paidBack } ? "All paid back" : nil
     }
 
-    /// The ones that lowered the ratio most, most first: at most `limit`.
-    func loweredMost(_ limit: Int = 5) -> [Element] {
-        Array(filter { ($0.ratioEffect ?? 0) < 0 }.sorted { ($0.ratioEffect ?? 0) < ($1.ratioEffect ?? 0) }.prefix(limit))
-    }
-
-    /// Those of one standing, in the list's order: below 1, the most owed first; 1 or more, the
-    /// highest ratio first; free, the largest first.
+    /// Those of one standing, in the list's order: the ones that cost the ratio most first (those
+    /// Quai can't say last, the most owed first); free, the largest first.
     func of(_ standing: DownloadStanding) -> [Element] {
         let picked = filter { $0.standing == standing }
-        switch standing {
-        case .belowOne: return picked.sorted { $0.toUploadBytes > $1.toUploadBytes }
-        case .oneOrMore: return picked.sorted { ($0.ratio ?? 0) > ($1.ratio ?? 0) }
-        case .free: return picked.sorted { $0.sizeBytes > $1.sizeBytes }
+        if standing == .free { return picked.sorted { $0.sizeBytes > $1.sizeBytes } }
+        return picked.sorted { left, right in
+            let (leftCost, rightCost) = (left.ratioEffect ?? 0, right.ratioEffect ?? 0)
+            return leftCost == rightCost ? left.owedBytes > right.owedBytes : leftCost < rightCost
         }
-    }
-
-    /// The downloads added the same day as this one, in the home's time zone, newest first.
-    func sameDay(as download: Element, calendar: Calendar = .current) -> [Element] {
-        filter { calendar.isDate($0.date, inSameDayAs: download.date) }.sorted { $0.addedAt > $1.addedAt }
     }
 }
 
@@ -252,16 +238,16 @@ private struct WrappingLayout: Layout {
     }
 }
 
-/// The colors' legend over the downloads: "1 or more", "Below 1", "Free".
+/// The colors' legend under the downloads: "Paid back", "Owing", "Free".
 struct StandingLegend: View {
     var body: some View {
         HStack(spacing: 14) {
-            ForEach([DownloadStanding.oneOrMore, .belowOne, .free], id: \.self) { standing in
+            ForEach([DownloadStanding.paidBack, .owing, .free], id: \.self) { standing in
                 HStack(spacing: 5) {
                     RoundedRectangle(cornerRadius: 2.5, style: .continuous)
                         .fill(standing.color)
                         .frame(width: 10, height: 10)
-                    Text(standing == .oneOrMore ? "Ratio \(standing.label)" : standing.label)
+                    Text(standing.label)
                 }
             }
         }

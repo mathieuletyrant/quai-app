@@ -53,11 +53,11 @@ describe("a tracker's downloads, worked out", () => {
     ]).toEqual(["aurora.demo.quai.stream", "lantern.demo.quai.stream", "quai.stream", "quai.stream"])
   })
 
-  it("its standing: free when it took nearly nothing, else 1 or more, or below 1", () => {
+  it("its standing: free when it took nearly nothing, else paid back, or owing", () => {
     // A cross-seed: its files were on the disk, it took a few pieces checked again.
     expect(standingOf(1000, 9, 0)).toBe("free")
-    expect(standingOf(1000, 1000, 1000)).toBe("oneOrMore")
-    expect(standingOf(1000, 1000, 999)).toBe("belowOne")
+    expect(standingOf(1000, 1000, 1000)).toBe("paidBack")
+    expect(standingOf(1000, 1000, 999)).toBe("owing")
     // Nothing at all, an empty torrent included.
     expect(standingOf(0, 0, 0)).toBe("free")
   })
@@ -70,14 +70,14 @@ describe("a tracker's downloads, worked out", () => {
       sizeBytes: 3_069_933_130,
       downloadedBytes: 3_074_398_132,
       uploadedBytes: 944_656_277,
-      standing: "belowOne",
+      standing: "owing",
       ratio: 944_656_277 / 3_074_398_132,
-      toUploadBytes: 3_074_398_132 - 944_656_277
+      owedBytes: 3_074_398_132 - 944_656_277
     })
     const sent = trackerDownload(torrent({ uploaded: 4e9 }))
-    expect([sent.standing, sent.toUploadBytes]).toEqual(["oneOrMore", 0])
+    expect([sent.standing, sent.owedBytes]).toEqual(["paidBack", 0])
     const crossSeed = trackerDownload(torrent({ downloaded: 0, uploaded: 2e9 }))
-    expect([crossSeed.standing, crossSeed.ratio, crossSeed.toUploadBytes]).toEqual(["free", undefined, 0])
+    expect([crossSeed.standing, crossSeed.ratio, crossSeed.owedBytes]).toEqual(["free", undefined, 0])
   })
 
   it("a client that doesn't count bytes: its ratio over its size", () => {
@@ -85,8 +85,8 @@ describe("a tracker's downloads, worked out", () => {
     expect(trackerDownload(bare)).toMatchObject({
       downloadedBytes: 1000,
       uploadedBytes: 250,
-      standing: "belowOne",
-      toUploadBytes: 750
+      standing: "owing",
+      owedBytes: 750
     })
   })
 
@@ -217,7 +217,7 @@ describe("GET /api/trackers: each tracker's downloads", () => {
       const answer = yield* api.trackers.trackers({ query: {} })
       const [c411] = answer.trackers
       expect(c411?.downloads?.map((download) => [download.name, download.standing])).toEqual([
-        ["Notre.maison.2022.S01.VF.1080p.WEB.H264", "belowOne"]
+        ["Notre.maison.2022.S01.VF.1080p.WEB.H264", "owing"]
       ])
       const lantern = answer.otherIndexers?.find((indexer) => indexer.name === "Lantern")
       expect(lantern?.downloads?.map((download) => download.name)).toEqual([phony.name])

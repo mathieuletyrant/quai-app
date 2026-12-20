@@ -660,19 +660,19 @@ screen's first measure, the tile's when it shows Downloads; a tracker's page mar
 ratio's curve.
 _Avoid_: grabs (the *arr's history), snatches
 
-**Standing** (`DownloadStanding`). Where one of the **Tracker downloads** stands with the tracker: *1 or
-more* (it sent at least what it took), *below 1*, or *free* (it took almost nothing from peers: a
-cross-seed, files already on the disk). A freeleech the client can't tell is counted as taken.
-_Avoid_: health, good/bad
+**Standing** (`DownloadStanding`). Where one of the **Tracker downloads** stands with the tracker, by its
+own ratio (what it sent over what it took): *paid back* (`paidBack`, 1 or more), *owing* (`owing`, under 1),
+or *free* (it took almost nothing from peers: a cross-seed, files already on the disk). A freeleech the client can't tell is counted as taken.
+_Avoid_: health, good/bad, 1 or more, below 1
 
-**To upload** (`toUploadBytes`). What a download *below 1* still has to send to reach 1; a tracker's is
+**Owed** (`owedBytes`). What an *owing* download still has to send to reach a ratio of 1; a tracker's is
 the sum of its downloads'.
-_Avoid_: debt, owed, missing upload
+_Avoid_: debt, to upload, missing upload
 
 **Ratio effect** (`ratioEffect`). What one download did to its tracker's ratio when it was taken: the
 ratio then, times what it took, over what the tracker had counted down with it, a drop. Needs the
-tracker's own count of what it downloaded; none for a free one. A tracker's page lists those that
-lowered the ratio most.
+tracker's own count of what it downloaded; none for a free one. A tracker's page lists its downloads
+the costliest first ("−0.06 ratio").
 _Avoid_: impact, ratio cost
 
 **Release day**. The day a title comes out: an episode airing, a movie out digitally or on disc (a

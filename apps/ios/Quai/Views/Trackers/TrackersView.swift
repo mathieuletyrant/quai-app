@@ -166,10 +166,10 @@ private struct TrackerLine: View {
             }
             if measure == .downloads, let downloads = entry.downloads, !downloads.isEmpty {
                 DownloadBlocks(downloads: downloads)
-                if let line = downloads.toUploadLine {
+                if let line = downloads.owedLine {
                     Text(line)
                         .font(QuaiFont.caption.weight(.semibold))
-                        .foregroundStyle(downloads.toUploadBytes > 0 ? Palette.toFix : Palette.ok)
+                        .foregroundStyle(downloads.owedBytes > 0 ? Palette.toFix : Palette.ok)
                 }
             }
         }

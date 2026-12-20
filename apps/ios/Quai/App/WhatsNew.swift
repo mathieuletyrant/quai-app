@@ -22,7 +22,7 @@ struct WhatsNew {
             id: "trackerDownloads",
             systemImage: "arrow.down.to.line",
             title: "What each tracker gave you",
-            line: "Trackers counts each tracker's downloads, what's left to upload, and the ones that lowered its ratio.",
+            line: "Trackers counts each tracker's downloads, what they still owe, and the ones that cost its ratio most.",
             needsHome: "3.45.0"
         ),
         Novelty(

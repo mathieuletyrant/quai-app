@@ -43,18 +43,6 @@ extension Components.Schemas.TrackerRatio {
         return RatioChange(amount: amount, span: period.span, isUp: hundredths > 0)
     }
 
-    /// How its ratio moved over the day of this date: the day's last reading less the one before
-    /// the day began; nil without a reading on each side of it.
-    func change(onDayOf date: Date, calendar: Calendar = .current) -> Double? {
-        let start = calendar.startOfDay(for: date)
-        guard let end = calendar.date(byAdding: .day, value: 1, to: start),
-              let before = readings.last(where: { $0.date <= start }) ?? readings.first(where: { $0.date < end }),
-              let after = readings.last(where: { $0.date < end }),
-              after.at > before.at
-        else { return nil }
-        return after.ratio - before.ratio
-    }
-
     /// Its indexer is disabled in Prowlarr (GLOSSARY: Tracker): Radarr and Sonarr don't download from it.
     var isDisabled: Bool { disabled == true }
 

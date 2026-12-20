@@ -19,7 +19,7 @@ struct TrackerDownloadsTests {
     private func download(
         _ hash: String,
         at: Double = 0,
-        standing: String = "belowOne",
+        standing: String = "owing",
         size: Double = 10,
         toUpload: Double = 0,
         ratio: Double? = 0.5,
@@ -27,7 +27,7 @@ struct TrackerDownloadsTests {
     ) throws -> TrackerDownload {
         let ratioField = ratio.map { #""ratio":\#($0),"# } ?? ""
         let effectField = effect.map { #""ratioEffect":\#($0),"# } ?? ""
-        let json = #"{"hash":"\#(hash)","name":"\#(hash)","addedAt":\#(at),"sizeBytes":\#(size * gb),"downloadedBytes":\#(size * gb),"uploadedBytes":0,"standing":"\#(standing)",\#(ratioField)\#(effectField)"toUploadBytes":\#(toUpload * gb)}"#
+        let json = #"{"hash":"\#(hash)","name":"\#(hash)","addedAt":\#(at),"sizeBytes":\#(size * gb),"downloadedBytes":\#(size * gb),"uploadedBytes":0,"standing":"\#(standing)",\#(ratioField)\#(effectField)"owedBytes":\#(toUpload * gb)}"#
         return try JSONDecoder().decode(TrackerDownload.self, from: Data(json.utf8))
     }
 
@@ -39,16 +39,15 @@ struct TrackerDownloadsTests {
         let answer = try trackers(#"""
         {"period":"30d","trackers":[{"tracker":"c411","name":"C411","readings":[],"downloads":[
           {"hash":"a","name":"Sintel","addedAt":0,"sizeBytes":8e9,"downloadedBytes":8e9,"uploadedBytes":2e9,
-           "standing":"belowOne","ratio":0.25,"toUploadBytes":6e9,"ratioEffect":-0.021}]}]}
+           "standing":"owing","ratio":0.25,"owedBytes":6e9,"ratioEffect":-0.021}]}]}
         """#)
         let sintel = try #require(answer.trackers.first?.downloads?.first)
-        #expect(sintel.standing == .belowOne)
-        #expect(sintel.ratioText(locale: english) == "0.25")
-        #expect(sintel.effectText(locale: english) == "−0.02")
+        #expect(sintel.standing == .owing)
+        #expect(sintel.effectText(locale: english) == "−0.02 ratio")
+        #expect(sintel.caption(locale: english, timeZone: .gmt) == "Jan 1 · \(Format.bytes(8e9)) down · \(Format.bytes(2e9)) up")
         #expect(sintel.tick.color == Palette.toFix)
-        // Free: no ratio of its own, and none at all without the tracker's count.
+        // Free: nothing cost to the ratio.
         let free = try download("f", standing: "free", ratio: nil)
-        #expect(free.ratioText(locale: english) == "Free")
         #expect(free.effectText(locale: english) == nil)
         #expect(free.standing.color == Palette.tertiaryText)
     }
@@ -59,50 +58,37 @@ struct TrackerDownloadsTests {
         #expect(RatioEffect.text(0.02, locale: english) == "+0.02")
     }
 
-    @Test func toUploadSaysWhatIsOwedAllAtOneOrNothing() throws {
+    @Test func owedSaysWhatIsOwedAllPaidBackOrNothing() throws {
         let owing = try [download("a", toUpload: 12), download("b", toUpload: 3.5)]
-        #expect(owing.toUploadBytes == 15.5 * gb)
-        #expect(owing.toUploadLine == "\(Format.bytes(15.5 * gb)) to upload")
-        #expect(try [download("a", standing: "oneOrMore", ratio: 1.2)].toUploadLine == "All at 1 or more")
+        #expect(owing.owedBytes == 15.5 * gb)
+        #expect(owing.owedLine == "\(Format.bytes(15.5 * gb)) owed")
+        #expect(try [download("a", standing: "paidBack", ratio: 1.2)].owedLine == "All paid back")
         // Free ones only, or none: nothing to say.
-        #expect(try [download("f", standing: "free", ratio: nil)].toUploadLine == nil)
-        #expect([TrackerDownload]().toUploadLine == nil)
-    }
-
-    @Test func loweredMostTakesTheFiveLowestEffects() throws {
-        let downloads = try (1...7).map { try download("d\($0)", effect: -Double($0) / 100) }
-            + [download("up", effect: 0.01), download("unknown")]
-        #expect(downloads.loweredMost().map(\.hash) == ["d7", "d6", "d5", "d4", "d3"])
-        #expect(downloads.loweredMost(2).map(\.hash) == ["d7", "d6"])
-        #expect(try [download("up", effect: 0.01), download("unknown")].loweredMost().isEmpty)
+        #expect(try [download("f", standing: "free", ratio: nil)].owedLine == nil)
+        #expect([TrackerDownload]().owedLine == nil)
     }
 
     @Test func eachStandingHasItsOwnOrder() throws {
         let downloads = try [
-            download("owesLittle", toUpload: 1),
-            download("owesMuch", toUpload: 9),
-            download("low", standing: "oneOrMore", ratio: 1.1),
-            download("high", standing: "oneOrMore", ratio: 3),
+            download("costLittle", toUpload: 9, effect: -0.01),
+            download("costMuch", toUpload: 1, effect: -0.06),
+            download("unknownOwesLittle", toUpload: 1),
+            download("unknownOwesMuch", toUpload: 5),
+            download("low", standing: "paidBack", ratio: 1.1, effect: -0.002),
+            download("high", standing: "paidBack", ratio: 3, effect: -0.04),
             download("small", standing: "free", size: 1, ratio: nil),
             download("large", standing: "free", size: 40, ratio: nil),
         ]
-        #expect(downloads.of(.belowOne).map(\.hash) == ["owesMuch", "owesLittle"])
-        #expect(downloads.of(.oneOrMore).map(\.hash) == ["high", "low"])
+        // What cost the ratio most first; those Quai can't say after, the most owed first.
+        #expect(downloads.of(.owing).map(\.hash) == ["costMuch", "costLittle", "unknownOwesMuch", "unknownOwesLittle"])
+        #expect(downloads.of(.paidBack).map(\.hash) == ["high", "low"])
         #expect(downloads.of(.free).map(\.hash) == ["large", "small"])
-    }
-
-    @Test func aDaysDownloadsAreThoseOfItsCalendarDay() throws {
-        let morning = try download("morning", at: 2 * day + 3_600_000)
-        let evening = try download("evening", at: 2 * day + 20 * 3_600_000)
-        let dayBefore = try download("before", at: 2 * day - 1)
-        let picked = [morning, dayBefore, evening].sameDay(as: morning, calendar: utc)
-        #expect(picked.map(\.hash) == ["evening", "morning"])
     }
 
     @Test func theScreenOffersOnlyTheMeasuresWithSomethingToSay() throws {
         let everything = try trackers(#"""
         {"period":"30d","trackers":[{"tracker":"c411","name":"C411","bonusPoints":10,"readings":[{"at":0,"ratio":2}],"downloads":[]}],
-         "otherIndexers":[{"id":4,"name":"Projector","downloads":[{"hash":"p","name":"p","addedAt":0,"sizeBytes":1,"downloadedBytes":1,"uploadedBytes":0,"standing":"belowOne","toUploadBytes":1}]},
+         "otherIndexers":[{"id":4,"name":"Projector","downloads":[{"hash":"p","name":"p","addedAt":0,"sizeBytes":1,"downloadedBytes":1,"uploadedBytes":0,"standing":"owing","owedBytes":1}]},
                           {"id":5,"name":"Nitrate","downloads":[]},{"id":6,"name":"Harbour"}]}
         """#)
         #expect(everything.countsDownloads)
@@ -123,23 +109,10 @@ struct TrackerDownloadsTests {
         #expect(try trackers(#"{"period":"30d","trackers":[]}"#).measures.isEmpty)
     }
 
-    @Test func theRatiosChangeOnADownloadsDay() throws {
-        let readings = [(0.0, 2.0), (day + 3_600_000, 1.98), (day + 20 * 3_600_000, 1.95), (2 * day + 1, 1.96)]
-            .map { #"{"at":\#($0.0),"ratio":\#($0.1)}"# }
-        let tracker = try JSONDecoder().decode(
-            TrackerRatio.self,
-            from: Data(#"{"tracker":"c411","name":"C411","readings":[\#(readings.joined(separator: ","))]}"#.utf8)
-        )
-        let change = try #require(tracker.change(onDayOf: Date(timeIntervalSince1970: (day + 10 * 3_600_000) / 1000), calendar: utc))
-        #expect(abs(change - -0.05) < 0.0001)
-        // A day without a reading after its start: nothing to say.
-        #expect(tracker.change(onDayOf: Date(timeIntervalSince1970: 9 * day / 1000), calendar: utc) == nil)
-    }
-
     @Test func theTilesHistogramStacksEachDaysDownloads() throws {
         let now = Date(timeIntervalSince1970: (10 * day + 12 * 3_600_000) / 1000)
         let downloads = try [
-            download("today", at: 10 * day + 3_600_000, standing: "oneOrMore", ratio: 1.5),
+            download("today", at: 10 * day + 3_600_000, standing: "paidBack", ratio: 1.5),
             download("todayFirst", at: 10 * day),
             download("sixDaysAgo", at: 4 * day, standing: "free", ratio: nil),
             download("tooOld", at: 3 * day),

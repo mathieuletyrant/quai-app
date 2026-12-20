@@ -44,10 +44,10 @@ export const IndexerState = Schema.Struct({
 export type IndexerState = typeof IndexerState.Type
 
 /**
- * GLOSSARY: Standing. What a download did to the tracker's ratio: `oneOrMore`, it sent at least what
- * it took; `belowOne`, less; `free`, it took nothing counted (a cross-seed, its files on the disk).
+ * GLOSSARY: Standing. What a download did to the tracker's ratio: `paidBack`, it sent at least what
+ * it took; `owing`, less; `free`, it took nothing counted (a cross-seed, its files on the disk).
  */
-export const DownloadStanding = Schema.Literals(["oneOrMore", "belowOne", "free"]).annotate({
+export const DownloadStanding = Schema.Literals(["paidBack", "owing", "free"]).annotate({
   identifier: "DownloadStanding"
 })
 export type DownloadStanding = typeof DownloadStanding.Type
@@ -69,8 +69,8 @@ export const TrackerDownload = Schema.Struct({
   standing: DownloadStanding,
   /** Its own ratio, sent over taken; absent when free. */
   ratio: Schema.optionalKey(Schema.Finite),
-  /** GLOSSARY: To upload. What it still has to send to reach 1; 0 unless below 1. */
-  toUploadBytes: Schema.Finite,
+  /** GLOSSARY: Owed. What it still has to send to reach a ratio of 1; 0 unless owing. */
+  owedBytes: Schema.Finite,
   /**
    * GLOSSARY: Ratio effect. What it did to the tracker's ratio when it was downloaded (negative);
    * absent when free, or when the tracker doesn't say what it counts.

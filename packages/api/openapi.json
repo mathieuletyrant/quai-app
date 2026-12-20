@@ -6932,7 +6932,7 @@
           "ratio": {
             "type": "number"
           },
-          "toUploadBytes": {
+          "owedBytes": {
             "type": "number"
           },
           "ratioEffect": {
@@ -6947,15 +6947,15 @@
           "downloadedBytes",
           "uploadedBytes",
           "standing",
-          "toUploadBytes"
+          "owedBytes"
         ],
         "additionalProperties": false
       },
       "DownloadStanding": {
         "type": "string",
         "enum": [
-          "oneOrMore",
-          "belowOne",
+          "paidBack",
+          "owing",
           "free"
         ]
       },

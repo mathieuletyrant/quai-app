@@ -5,7 +5,7 @@ import SwiftUI
 /// its curve over `period` and its ratio, or what it is when it has none ("Public"). The header says
 /// the period once, for every row. When they were read is the Trackers screen's to say. Shown as
 /// downloads (chosen from its menu, once a download client counts them): each tracker's downloads
-/// of the week, a block a download on its day, how many and what they still have to upload. Opens
+/// of the week, a block a download on its day, how many and what they still owe. Opens
 /// Trackers (GLOSSARY: Ratio readings, Indexer state, Tracker downloads).
 struct TrackersTile: View {
     let trackers: Components.Schemas.Trackers
@@ -39,7 +39,7 @@ struct TrackersTile: View {
         }
     }
 
-    /// Each tracker's downloads of the week: a block a download on its day, how many, what they still have to upload.
+    /// Each tracker's downloads of the week: a block a download on its day, how many, what they still owe.
     private var largeDownloads: some View {
         Tile {
             TileHeader(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers, detail: Self.periodLabel, opens: true)
@@ -265,7 +265,7 @@ private struct TrackerTileRow: View {
 }
 
 /// One tracker on the tile shown as downloads: its name and state, its week's blocks, how many, and
-/// what they still have to upload.
+/// what they still owe.
 private struct TrackerDownloadsTileRow: View {
     let entry: TrackerEntry
 
@@ -285,8 +285,8 @@ private struct TrackerDownloadsTileRow: View {
                     .font(TileFont.value)
                     .monospacedDigit()
                     .foregroundStyle(TileInk.text)
-                if downloads.toUploadBytes > 0 {
-                    Text("\(Format.bytes(downloads.toUploadBytes)) to upload")
+                if downloads.owedBytes > 0 {
+                    Text("\(Format.bytes(downloads.owedBytes)) owed")
                         .font(TileFont.note)
                         .monospacedDigit()
                         .foregroundStyle(Palette.toFix)

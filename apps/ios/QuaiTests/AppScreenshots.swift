@@ -333,7 +333,7 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home-trackers-bottom")
     }
 
-    /// A tracker's page: its downloads under the ratio's curve, the day picked, those that lowered it most.
+    /// A tracker's page: its downloads under the ratio's curve, then in one list, the costliest first.
     @Test func trackerPage() async throws {
         let connection = try await Self.pairedConnection()
         await connection.loadTrackers(.month)

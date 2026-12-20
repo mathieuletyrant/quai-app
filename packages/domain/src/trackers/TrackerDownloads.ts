@@ -36,10 +36,10 @@ const countsOf = (torrent: FinishedTorrent) => {
   return { downloaded, uploaded: torrent.uploaded ?? torrent.ratio * downloaded }
 }
 
-/** GLOSSARY: Standing: free when it took nearly nothing, else 1 or more, or below 1. */
+/** GLOSSARY: Standing: free when it took nearly nothing, else paid back, or owing. */
 export const standingOf = (size: number, downloaded: number, uploaded: number): DownloadStanding => {
   if (downloaded <= 0 || downloaded < size * freeShare) return "free"
-  return uploaded >= downloaded ? "oneOrMore" : "belowOne"
+  return uploaded >= downloaded ? "paidBack" : "owing"
 }
 
 /** A torrent as one of a tracker's downloads, before its ratio effect. */
@@ -55,7 +55,7 @@ export const trackerDownload = (torrent: FinishedTorrent): TrackerDownload => {
     uploadedBytes: uploaded,
     standing,
     ...(standing === "free" ? {} : { ratio: uploaded / downloaded }),
-    toUploadBytes: standing === "belowOne" ? downloaded - uploaded : 0
+    owedBytes: standing === "owing" ? downloaded - uploaded : 0
   }
 }
 
