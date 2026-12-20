@@ -520,8 +520,9 @@ _Avoid_: re-download, refresh, automatic search
 
 **Interactive search** (`searchReleases`). Listing the *releases* the indexers have now for what a movie,
 a season or one episode misses, to pick the one to grab; Radarr's and Sonarr's word. Offered on the
-*Title page* wherever *Search now* is (and on each missing episode, never for a whole series), and by a
-*no source* fix. A release Radarr or Sonarr rejects is listed too, and asks before it is
+*Title page* wherever *Search now* is (and on each missing episode, never for a whole series), beside
+*Monitor* for a movie added for *later* that is out (its grab then monitors the movie, with no search of
+Radarr's own), and by a *no source* fix. A release Radarr or Sonarr rejects is listed too, and asks before it is
 grabbed; so does any release while what it is for already downloads. *Best first*, as Radarr or Sonarr
 ranks them with the rejected last, or sorted by score, quality, seeders, size or age. A *pack left out*
 isn't listed, only counted.
@@ -589,7 +590,7 @@ Sonarr, with the profile, folder and tags of the title last added there (the pro
 be changed when adding), by an iPhone with no *Requester*; Seerr has no part in it: *now*
 (monitored and searched for; a series, the seasons chosen, its new seasons too when every season
 is), *later* (not monitored, its *Not monitored* fix let go at once: nothing downloads until
-*Monitor* on its *Title page*) or a series' *next seasons* (monitored, only the episodes yet to air,
+*Monitor* on its *Title page*, or for a movie, a release grabbed from an *interactive search* there) or a series' *next seasons* (monitored, only the episodes yet to air,
 and every season that comes; what aired stays as it is). A title Radarr or Sonarr already has gets
 its seasons chosen, or its next seasons, monitored instead. Seerr's requests can't do the last two,
 nor name a season TMDB doesn't list yet.

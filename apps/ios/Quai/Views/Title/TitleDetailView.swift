@@ -94,7 +94,7 @@ struct TitleDetailView: View {
             }
             if let detail, detail.searchable { searches(detail) }
             if item.status == .notMonitored {
-                monitorButton
+                notMonitoredActions
             }
             if let series = requestable {
                 if working == series.id {
@@ -166,6 +166,31 @@ struct TitleDetailView: View {
         .task(id: item.id) { await loadSubtitles() }
         .task(id: item.tmdbId) { await loadInfo() }
         .failureAlert(failureTitle, failure: $failure)
+    }
+
+    /// A title Radarr or Sonarr doesn't monitor (one added for later): Monitor, and for a movie that is
+    /// out, an interactive search beside it, whose grab monitors it without searching on its own.
+    @ViewBuilder private var notMonitoredActions: some View {
+        if let detail, item.kind == .movie, detail.interactiveSearch == true, !detail.searchable {
+            if grabbed.has(allOf: detail) {
+                grabbedTile
+            } else if monitoring {
+                ProgressView().frame(maxWidth: .infinity)
+            } else {
+                // One under the other where the page is too narrow (its left column on a wide screen) or the text too large.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { monitorOrPick.frame(minWidth: 150) }
+                    VStack(spacing: 10) { monitorOrPick }
+                }
+            }
+        } else {
+            monitorButton
+        }
+    }
+
+    @ViewBuilder private var monitorOrPick: some View {
+        monitorButton
+        interactiveSearchButton
     }
 
     /// Monitor (GLOSSARY): a title Radarr or Sonarr doesn't monitor (one added for later), monitored
@@ -254,12 +279,7 @@ struct TitleDetailView: View {
     /// seasons' and its episodes'.
     @ViewBuilder private func searches(_ detail: TitleDetail) -> some View {
         if grabbed.has(allOf: detail) {
-            MessageTile(
-                title: "Grabbed",
-                message: "\(item.serviceName) is downloading it.",
-                systemImage: "checkmark.circle.fill",
-                color: Palette.ok
-            )
+            grabbedTile
         } else if item.kind == .movie, detail.interactiveSearch == true {
             if searched.contains(item.id) || searching == item.id {
                 movieSearches
@@ -273,6 +293,15 @@ struct TitleDetailView: View {
         } else {
             searchNowButton
         }
+    }
+
+    private var grabbedTile: some View {
+        MessageTile(
+            title: "Grabbed",
+            message: "\(item.serviceName) is downloading it.",
+            systemImage: "checkmark.circle.fill",
+            color: Palette.ok
+        )
     }
 
     @ViewBuilder private var movieSearches: some View {
