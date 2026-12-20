@@ -202,8 +202,8 @@ text file with the app's diagnostics, its logs, iOS's errors about the app since
 crashes and hangs iOS reported (MetricKit, `CrashReports`), and Quai Home's part, read then behind
 the iPhone's token: its logs and the journal's last page, every kind. Made on the iPhone when asked
 and sent only where the user shares it: nothing goes anywhere on its own. Never a token, a key or a
-password: Quai Home takes out each secret it holds, and what has the shape of one, before it answers
-(`redact`); the app takes out its token. Not a *pending report*.
+password: Quai Home takes out each secret it held since it started, and what has the shape of one,
+before it answers (`redact`); the app takes out its token. Not a *pending report*.
 _Avoid_: bug report (what the user writes), telemetry, crash log
 
 **Logs** (`AppLog`, `HomeLogs`, `HomeLogLine`). What a program writes about itself, for a report:

@@ -113,6 +113,9 @@ describe("Quai Home's logs, kept for a report", () => {
     }
     expect(out).toContain(`apikey=${redacted}&page=2`)
     expect(out).toContain(`http://${redacted}@gluetun:8000`)
+    // A password may hold an `@`: the login runs to the last one before the host.
+    expect(redact("qBittorrent at http://admin:p@ss@word@qbittorrent:8080/api and mail@example.com", []))
+      .toBe(`qBittorrent at http://${redacted}@qbittorrent:8080/api and mail@example.com`)
     // A secret of 3 characters would take out parts of words: left.
     expect(redact("a tabcd", ["abc"])).toBe("a tabcd")
     expect(redact("nothing to hide", [])).toBe("nothing to hide")
