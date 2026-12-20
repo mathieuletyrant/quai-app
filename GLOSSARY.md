@@ -322,8 +322,9 @@ changes; shown lighter on a dark screen, or darker on a light one, only as far a
 _Avoid_: tint, accent color
 
 **Requester** (`seerrUserId`). The Seerr user an iPhone requests titles as, through Seerr, chosen in
-Settings → *Add or request*'s menu, under *Request via Seerr as* ("Seerr · Julie"; shown only when
-Quai Home reaches Seerr); one that chose *Add via Radarr & Sonarr* *adds* them instead.
+Settings → *Add or request*'s menu, each user's name over *Request via Seerr* ("Seerr · Sam";
+shown while Seerr lists its users, or once one is chosen); one that chose *Radarr & Sonarr* (*Add directly*) *adds*
+them instead.
 _Avoid_: Nobody
 
 ## Flows and Live Activities
