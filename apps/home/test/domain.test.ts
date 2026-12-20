@@ -11,6 +11,7 @@ import { Calls } from "../src/Calls.ts"
 import { CloudSeen } from "../src/CloudSeen.ts"
 import { DomainLive } from "../src/Domain.ts"
 import { HomeKey } from "../src/HomeKey.ts"
+import { HomeLogs } from "../src/HomeLogs.ts"
 import { HomeStore } from "../src/HomeStore.ts"
 import { Link } from "../src/Link.ts"
 import { LocalHome } from "../src/LocalHome.ts"
@@ -56,6 +57,7 @@ const quaiHome = (socket: Socket.Socket) =>
       )
     )),
     Layer.provideMerge(journalLayer),
+    Layer.provideMerge(HomeLogs.layer),
     Layer.provide([config, NodeFileSystem.layer, NodeHttpServer.layerHttpServices])
   )
 
@@ -368,6 +370,7 @@ describe("Quai Home without a Quai Cloud", () => {
           )
         )),
         Layer.provideMerge(journalLayer),
+        Layer.provideMerge(HomeLogs.layer),
         Layer.provide([config, NodeFileSystem.layer, NodeHttpServer.layerHttpServices])
       )
     )))

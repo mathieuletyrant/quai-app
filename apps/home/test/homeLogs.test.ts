@@ -1,0 +1,55 @@
+import { describe, expect, it } from "@effect/vitest"
+import { redacted } from "@quai/domain/Logs.ts"
+import { Effect, Layer, Redacted } from "effect"
+import { join } from "node:path"
+import { HomeLogs, redactedLogs, secretsOf } from "../src/HomeLogs.ts"
+import { ServiceSettings } from "../src/ServiceSettings.ts"
+import { configLayer, NodeFileSystem, serviceKey, tempDir, testConfig } from "./config.ts"
+
+const consolePassword = "console-secret"
+
+/** Quai Home's logs as main.ts records them, its services as the test config sets them. */
+const recording = Layer.mergeAll(
+  HomeLogs.layer,
+  Layer.effect(ServiceSettings, Effect.flatMap(tempDir, (dir) => ServiceSettings.make(join(dir, "services.json"))))
+).pipe(
+  Layer.provideMerge(configLayer({ password: Redacted.make(consolePassword) })),
+  Layer.provide(NodeFileSystem.layer)
+)
+
+describe("Quai Home's logs", () => {
+  it.effect("keeps each line it logs, oldest first, a failure with its stack", () =>
+    Effect.gen(function*() {
+      yield* Effect.logInfo("linked as home 0123")
+      yield* Effect.logWarning("Radarr: no answer", new Error("connect ECONNREFUSED"))
+      const lines = (yield* HomeLogs).lines()
+      expect(lines.map((line) => line.level)).toEqual(["Info", "Warn"])
+      expect(lines[0]!.text).toBe("linked as home 0123")
+      expect(lines[1]!.text).toContain("Radarr: no answer Error: connect ECONNREFUSED")
+      expect(lines[1]!.text).toMatch(/\n\s+at /)
+    }).pipe(Effect.provide(recording)))
+
+  it.effect("leave Quai Home without a key, a password or a token in them", () =>
+    Effect.gen(function*() {
+      yield* Effect.logInfo(`GET http://radarr:7878/api/v3/movie?apikey=${serviceKey}`)
+      yield* Effect.logInfo("refused http://quai-home:8788/webhooks/radarr?token=abcdef123456")
+      yield* Effect.logWarning(`login refused: ${consolePassword}`)
+      yield* Effect.logInfo("qBittorrent at http://admin:hunter22@qbittorrent:8080")
+      const text = (yield* yield* redactedLogs).map((line) => line.text).join("\n")
+      for (const secret of [serviceKey, "abcdef123456", consolePassword, "hunter22"]) {
+        expect(text).not.toContain(secret)
+      }
+      expect(text).toContain(`apikey=${redacted}`)
+      expect(text).toContain(`//${redacted}@qbittorrent:8080`)
+    }).pipe(Effect.provide(recording)))
+
+  it("knows every secret it holds: the services' keys and passwords, the console's password", () => {
+    const secrets = secretsOf(testConfig, Redacted.make(consolePassword))
+    expect(secrets).toContain(serviceKey)
+    // qBittorrent logs in with a password; a client without one, or a service not set, has none.
+    expect(secrets).toContain("pw")
+    expect(secrets.at(-1)).toBe(consolePassword)
+    expect(secretsOf({ ...testConfig, qbittorrent: { url: "http://q", username: null, password: null } }, null))
+      .not.toContain("pw")
+  })
+})

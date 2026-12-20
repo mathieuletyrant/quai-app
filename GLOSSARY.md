@@ -196,6 +196,12 @@ the tries since the last Welcome. Shown in the console's Settings → This home,
 diagnostics**, the report to paste in a bug report (the app has its own, in Settings → Help
 and, before pairing, under Get help).
 
+**Logs** (`HomeLogs`, `HomeLogLine`). What Quai Home's container prints (`docker logs`): its last
+2000 lines kept in memory since it started, for a paired iPhone to read with the journal's last page,
+every kind (`HomeReport`, `GET /api/report`). Each secret Quai Home holds, and what has the shape of
+one (a token in an address, a login, an auth header), is taken out before it answers (`redact`). Not
+the *journal*, which tells the home what Quai did.
+
 **Cloud status** (`GET /status`, `QUAI_STATUS_TOKEN`). What a Quai Cloud tells whoever runs it, with
 its token: the Quai Homes linked (id, version, protocol, since when) and those refused lately.
 Only what it holds in memory; without the token, no such page.
