@@ -161,20 +161,16 @@ final class Connection {
         do {
             try await spendCode(of: link, name: name)
             pairingError = nil
-            AppLog.info("Paired with \(serverURL?.host() ?? "Quai Cloud")", .pairing)
         } catch {
             let failure = PairingError.naming(link.serverURLs, in: error)
             pairingError = failure.message(replacing: pairingError)
-            AppLog.error("Pairing failed: \(failure.localizedDescription)", .pairing)
             throw failure
         }
     }
 
     private func spendCode(of link: PairingLink, name: String) async throws {
         let url = try await ServerSession.firstReachable(link.serverURLs, accessHeaders: link.accessHeaders)
-        let middlewares: [any ClientMiddleware] = [
-            RequestLogMiddleware(), QuaiErrorsMiddleware(), AccessHeadersMiddleware(headers: link.accessHeaders),
-        ]
+        let middlewares: [any ClientMiddleware] = [QuaiErrorsMiddleware(), AccessHeadersMiddleware(headers: link.accessHeaders)]
         let client = Client(serverURL: url, transport: URLSessionTransport(), middlewares: middlewares)
         // A key of this pairing's own: the home will answer only what it signs.
         let deviceKey = DeviceKey()
@@ -292,16 +288,6 @@ final class Connection {
         ), at: date)
     }
 
-    /// Quai Home's part of a report: its logs and the journal's last page, read now.
-    func homeReport() async throws -> Components.Schemas.HomeReport {
-        try await reading { try await $0.getHomeReport().ok.body.json }
-    }
-
-    /// What a report must never carry, should a line have caught it: this iPhone's token.
-    var reportSecrets: [String] {
-        session.map { [$0.token] } ?? []
-    }
-
     /// The app is back in front: a search started before it was suspended has had its requests
     /// frozen past their timeout, so the next call starts a new one.
     func didBecomeActive() {
@@ -321,18 +307,9 @@ final class Connection {
         let search = connecting ?? Task { try await session.connect() }
         connecting = search
         defer { if connecting == search { connecting = nil } }
-        let found: (url: URL, client: Client)
-        do {
-            found = try await search.value
-        } catch {
-            if !error.isCancellation { AppLog.error("Quai Cloud not reached: \(error.quaiMessage)", .connection) }
-            throw error
-        }
-        if found.url != serverURL {
-            AppLog.info("Reaching Quai Cloud at \(found.url.host() ?? found.url.absoluteString)", .connection)
-        }
-        serverURL = found.url
-        return found.client
+        let (url, client) = try await search.value
+        serverURL = url
+        return client
     }
 
     /// Every screen's read follows one rule: what it read and no failure, or why it failed. A cancelled

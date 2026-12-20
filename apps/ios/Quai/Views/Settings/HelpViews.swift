@@ -8,12 +8,11 @@ enum Help {
     static let mail = URL(string: "mailto:\(email)")
 }
 
-/// Settings' Help group: where to ask, the diagnostics to paste there and the report to send.
+/// Settings' Help group: where to ask, and the diagnostics to paste there.
 struct HelpSection: View {
     @Environment(Connection.self) private var connection
     /// The diagnostics were just copied: the row says so for a moment.
     @State private var copied = false
-    @State private var report = ReportSharing()
 
     var body: some View {
         GroupedSection(header: "Help") {
@@ -41,25 +40,13 @@ struct HelpSection: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("copy-diagnostics")
-            Button {
-                Task { await report.make(for: connection) }
-            } label: {
-                ListRow(title: report.making ? "Making the report…" : "Share report", systemImage: "doc.text.fill") {
-                    if report.making { ProgressView() }
-                }
-            }
-            .buttonStyle(.plain)
-            .disabled(report.making)
-            .accessibilityIdentifier("share-report")
         }
-        .sharesReport(report)
     }
 }
 
 /// The same help before pairing, in one discreet button: Settings can't be reached yet.
 struct HelpMenu: View {
     @Environment(Connection.self) private var connection
-    @State private var report = ReportSharing()
 
     var body: some View {
         Menu {
@@ -72,10 +59,6 @@ struct HelpMenu: View {
             Button("Copy diagnostics", systemImage: "doc.on.doc") {
                 UIPasteboard.general.string = connection.diagnostics()
             }
-            Button("Share report", systemImage: "doc.text") {
-                Task { await report.make(for: connection) }
-            }
-            .disabled(report.making)
         } label: {
             Text("Get help")
                 .font(QuaiFont.subheadline)
@@ -85,54 +68,5 @@ struct HelpMenu: View {
         }
         .frame(maxWidth: .infinity)
         .accessibilityIdentifier("help")
-        .sharesReport(report)
     }
-}
-
-/// A report being made, then shared: the share sheet opens once its file is written.
-@MainActor @Observable
-final class ReportSharing {
-    private(set) var making = false
-    var shared: SharedReport?
-    /// Couldn't be written (the iPhone's disk full): said in an alert.
-    var failed = false
-
-    func make(for connection: Connection) async {
-        guard !making else { return }
-        making = true
-        defer { making = false }
-        if let url = await ReportFile.write(for: connection) {
-            shared = SharedReport(url: url)
-        } else {
-            failed = true
-        }
-    }
-}
-
-extension View {
-    /// Opens the share sheet for the report `sharing` made, or says it couldn't be.
-    func sharesReport(_ sharing: ReportSharing) -> some View {
-        @Bindable var sharing = sharing
-        return sheet(item: $sharing.shared) { report in
-            ShareSheet(url: report.url)
-                .presentationDetents([.medium, .large])
-                .ignoresSafeArea()
-        }
-        .alert("The report couldn't be made", isPresented: $sharing.failed) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("This iPhone couldn't write its file. Copy the diagnostics instead.")
-        }
-    }
-}
-
-/// iOS's share sheet: Mail, Messages, Files, Discord…
-struct ShareSheet: UIViewControllerRepresentable {
-    let url: URL
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [url], applicationActivities: nil)
-    }
-
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }

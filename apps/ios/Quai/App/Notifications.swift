@@ -10,8 +10,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         UNUserNotificationCenter.current().setNotificationCategories(FixNotification.categories)
-        AppLog.info("Launched Quai \(Diagnostics.appVersion(.main)) on \(Diagnostics.systemVersion)")
-        CrashReports.start()
         Task { await PendingReports.flush() }
         return true
     }
@@ -24,7 +22,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     /// No token from APNs: Settings → Alerts and Upcoming say why, rather than alerts that never come.
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {
         Notifications.registrationFailure = error.localizedDescription
-        AppLog.error("No notification token from APNs: \(error.localizedDescription)", .push)
     }
 
     /// An alert that comes while the app is open still shows as a banner.
