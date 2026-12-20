@@ -333,6 +333,27 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home-trackers-bottom")
     }
 
+    /// A tracker's page: its downloads under the ratio's curve, the day picked, those that lowered it most.
+    @Test func trackerPage() async throws {
+        let connection = try await Self.pairedConnection()
+        await connection.loadTrackers(.month)
+        try await Self.until("the trackers' downloads") { connection.trackers?.countsDownloads == true }
+        for (id, name) in [("tracker-demo-lantern", "01-home-tracker-page"), ("tracker-demo-aurora", "01-home-tracker-page-aurora")] {
+            let window = try Self.show(
+                NavigationStack { TrackerPage(id: id, period: .constant(.month)) }.tint(.quaiAccent).preferredColorScheme(.dark),
+                connection
+            )
+            try await Self.settle()
+            Self.screenshot(window, name)
+            if let scroll = Self.scrollView(in: window) {
+                let bottom = scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom
+                scroll.setContentOffset(CGPoint(x: 0, y: max(0, bottom)), animated: false)
+            }
+            try await Self.settle()
+            Self.screenshot(window, "\(name)-bottom")
+        }
+    }
+
     /// The Services screen behind the tile: each service's state, and its site a tap away.
     @Test func services() async throws {
         let connection = try await Self.pairedConnection()
