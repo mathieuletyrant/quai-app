@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.44.1](https://github.com/mathieuletyrant/quai-app/compare/v3.44.0...v3.44.1) (2026-12-20)
+
+
+### 🐛 Fixes
+
+* **ios:** Add or request says where each choice goes, and hides without Seerr ([#396](https://github.com/mathieuletyrant/quai-app/issues/396)) ([881b037](https://github.com/mathieuletyrant/quai-app/commit/881b037b2b21c51c370cc13864e9dede39cc4a82))
+
 ## [3.44.0](https://github.com/mathieuletyrant/quai-app/compare/v3.43.0...v3.44.0) (2026-12-20)
 
 
