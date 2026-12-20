@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.43.0](https://github.com/mathieuletyrant/quai-app/compare/v3.42.0...v3.43.0) (2026-12-20)
+
+
+### ✨ Features
+
+* **ios:** a title on its way in Live now opens its page ([#386](https://github.com/mathieuletyrant/quai-app/issues/386)) ([92a105a](https://github.com/mathieuletyrant/quai-app/commit/92a105a240b204f37a97d88d361a89d226514472))
+* Quai Home keeps its logs for a report, GET /api/report ([#382](https://github.com/mathieuletyrant/quai-app/issues/382)) ([ef6f473](https://github.com/mathieuletyrant/quai-app/commit/ef6f473b9a720274aa024c12aa44ee5766ce2669))
+* Share report, one file with the app's and Quai Home's logs and the crashes ([#387](https://github.com/mathieuletyrant/quai-app/issues/387)) ([ea665aa](https://github.com/mathieuletyrant/quai-app/commit/ea665aac3f7f5b53ab312d4155ddf0ad2c0e0325))
+
+
+### 🐛 Fixes
+
+* **ios:** closing a title opened from the Library's search no longer opens it again ([#389](https://github.com/mathieuletyrant/quai-app/issues/389)) ([98c352f](https://github.com/mathieuletyrant/quai-app/commit/98c352fec8ac05d5f725af534e92f874b2d42df1))
+
 ## [3.42.0](https://github.com/mathieuletyrant/quai-app/compare/v3.41.1...v3.42.0) (2026-12-19)
 
 
