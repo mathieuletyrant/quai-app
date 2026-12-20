@@ -193,14 +193,23 @@ _Avoid_: new version, upgrade
 **Link diagnostics** (`LinkDiagnostics`, `CloudLink`). How Quai Home's link to Quai Cloud has gone
 lately: since when it is up, why it last dropped, why the Cloud refused it and when it tries again,
 the tries since the last Welcome. Shown in the console's Settings → This home, with **Copy
-diagnostics**, the report to paste in a bug report (the app has its own, in Settings → Help
+diagnostics**, the text to paste in a bug report (the app has its own, in Settings → Help
 and, before pairing, under Get help).
 
-**Logs** (`HomeLogs`, `HomeLogLine`). What Quai Home's container prints (`docker logs`): its last
-2000 lines kept in memory since it started, for a paired iPhone to read with the journal's last page,
-every kind (`HomeReport`, `GET /api/report`). Each secret Quai Home holds, and what has the shape of
-one (a token in an address, a login, an auth header), is taken out before it answers (`redact`). Not
-the *journal*, which tells the home what Quai did.
+**Report** (`ReportFile`, `HomeReport`, `GET /api/report`). The file a user shares when something
+goes wrong, made by **Share report** in the app's Settings → Help (or Get help, before pairing): one
+text file with the app's diagnostics, its logs, iOS's errors about the app since it opened, the
+crashes and hangs iOS reported (MetricKit, `CrashReports`), and Quai Home's part, read then behind
+the iPhone's token: its logs and the journal's last page, every kind. Made on the iPhone when asked
+and sent only where the user shares it: nothing goes anywhere on its own. Never a token, a key or a
+password: Quai Home takes out each secret it holds, and what has the shape of one, before it answers
+(`redact`); the app takes out its token. Not a *pending report*.
+_Avoid_: bug report (what the user writes), telemetry, crash log
+
+**Logs** (`AppLog`, `HomeLogs`, `HomeLogLine`). What a program writes about itself, for a report:
+the app's, on the iPhone (each call to Quai Cloud and how it went, launches, pairing; two files of
+512 KB, across launches), and Quai Home's, what its container prints (`docker logs`), its last 2000
+lines kept in memory since it started. Not the *journal*, which tells the home what Quai did.
 
 **Cloud status** (`GET /status`, `QUAI_STATUS_TOKEN`). What a Quai Cloud tells whoever runs it, with
 its token: the Quai Homes linked (id, version, protocol, since when) and those refused lately.
