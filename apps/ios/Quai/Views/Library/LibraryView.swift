@@ -14,6 +14,7 @@ struct LibraryView: View {
     @AppStorage(LibraryLayout.storageKey) private var layout = LibraryLayout.posters
     @AppStorage(PosterFacts.storageKey) private var posterFacts = PosterFacts()
     @State private var search = ""
+    @FocusState private var searching: Bool
     @State private var selected: LibraryItem?
     /// The title a long press asked to delete.
     @State private var toDelete: TitleToDelete?
@@ -60,7 +61,7 @@ struct LibraryView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                LibrarySearchField(text: $search)
+                LibrarySearchField(text: $search, focused: $searching)
                     .padding(.horizontal, Metrics.gutter)
                     .padding(.bottom, 8)
             }
@@ -79,8 +80,18 @@ struct LibraryView: View {
         LibraryItemMenu(
             item: item,
             trailerFailed: { trailerFailure = $0 },
-            delete: { toDelete = TitleToDelete(id: item.id, title: item.title) }
+            delete: {
+                searching = false
+                toDelete = TitleToDelete(id: item.id, title: item.title)
+            }
         )
+    }
+
+    /// Opens a title's page, the search's keyboard put away first: left up, iOS gives it back as the
+    /// page closes, and the page opened again (iOS 26).
+    private func open(_ item: LibraryItem) {
+        searching = false
+        selected = item
     }
 
     /// "137 titles · 759 GB free"; "Loading…" while it loads, "Not loaded" after a failure.
@@ -185,7 +196,7 @@ struct LibraryView: View {
     private func grid(_ columns: [GridItem], spacing: CGFloat, cell: @escaping (LibraryItem) -> some View) -> some View {
         LazyVGrid(columns: columns, alignment: .leading, spacing: spacing) {
             ForEach(shown) { item in
-                Button { selected = item } label: { cell(item) }
+                Button { open(item) } label: { cell(item) }
                     .buttonStyle(.plain)
                     .contextMenu { menu(for: item) }
                     .id(item.id)
@@ -200,14 +211,14 @@ struct LibraryView: View {
 /// The search at the foot of the Library, over the titles.
 struct LibrarySearchField: View {
     @Binding var text: String
-    @FocusState private var focused: Bool
+    var focused: FocusState<Bool>.Binding
 
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(Palette.secondaryText)
             TextField("Search library", text: $text)
-                .focused($focused)
+                .focused(focused)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
