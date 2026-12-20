@@ -62,16 +62,10 @@ struct RequesterPicker: View {
     }
 
     private func choose(_ userId: Int?) {
-        guard var next = connection.devicePreferences, next.seerrUserId != userId else { return }
-        let before = next.seerrUserId
-        next.seerrUserId = userId
-        let saved = next
         Task {
             do {
-                try await connection.save(saved)
+                try await connection.chooseRequester(userId)
             } catch {
-                // `save` showed the choice at once: back to the one the server keeps.
-                if connection.devicePreferences?.seerrUserId == userId { connection.devicePreferences?.seerrUserId = before }
                 failure = error.message(replacing: failure)
             }
         }

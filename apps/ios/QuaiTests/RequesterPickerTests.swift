@@ -23,3 +23,14 @@ struct RequesterPickerTests {
         #expect(RequesterPicker.value(7, users: []) == "Seerr")
     }
 }
+
+struct ChooseRequesterTests {
+    /// Shown at once, but the server out of reach: the menu goes back to the choice it keeps.
+    @MainActor @Test func aChoiceTheServerDidntSaveGoesBack() async {
+        let connection = Connection()
+        connection.disconnect()
+        connection.devicePreferences = Components.Schemas.DevicePreferences(notifiedAlerts: [], gone: [])
+        await #expect(throws: (any Error).self) { try await connection.chooseRequester(7) }
+        #expect(connection.devicePreferences?.seerrUserId == nil)
+    }
+}
