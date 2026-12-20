@@ -52,6 +52,14 @@ struct TrackerDownloadsTests {
         #expect(free.standing.color == Palette.tertiaryText)
     }
 
+    @Test func theBarFillsUpToARatioOfOne() throws {
+        #expect(try download("owing", ratio: 0.25).paidBackShare == 0.25)
+        #expect(try download("paid", standing: "paidBack", ratio: 2.4).paidBackShare == 1)
+        #expect(try download("none", ratio: 0).paidBackShare == 0)
+        // Free: nothing to pay back, full.
+        #expect(try download("free", standing: "free", ratio: nil).paidBackShare == 1)
+    }
+
     @Test func aSmallRatioEffectStillShows() {
         #expect(RatioEffect.text(-0.034, locale: english) == "−0.03")
         #expect(RatioEffect.text(-0.0012, locale: english) == "−0.001")

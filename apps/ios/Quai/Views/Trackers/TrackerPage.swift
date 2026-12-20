@@ -103,6 +103,18 @@ private struct DownloadLine: View {
     var isPicked = false
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            line
+            PaidBackBar(share: download.paidBackShare, color: download.standing.color)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(isPicked ? download.standing.color.opacity(0.14) : .clear)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private var line: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(download.name)
@@ -129,10 +141,22 @@ private struct DownloadLine: View {
             }
             .monospacedDigit()
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(isPicked ? download.standing.color.opacity(0.14) : .clear)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Under a download, how much of what it took it has paid back: filled up to a ratio of 1.
+private struct PaidBackBar: View {
+    let share: Double
+    let color: Color
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Palette.separator)
+                Capsule().fill(color).frame(width: geometry.size.width * share)
+            }
+        }
+        .frame(height: 4)
+        .accessibilityHidden(true)
     }
 }

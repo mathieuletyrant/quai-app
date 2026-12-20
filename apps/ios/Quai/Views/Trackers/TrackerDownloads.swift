@@ -18,6 +18,9 @@ extension Components.Schemas.TrackerDownload: Identifiable {
         return "\(day) · \(Format.bytes(downloadedBytes)) down · \(Format.bytes(uploadedBytes)) up"
     }
 
+    /// How much of what it took it has paid back, 0 to 1: its ratio, full once paid back or free.
+    var paidBackShare: Double { min(max(ratio ?? 1, 0), 1) }
+
     /// What it cost the tracker's ratio: "−0.03 ratio"; nil when Quai can't say.
     func effectText(locale: Locale = .current) -> String? {
         ratioEffect.map { "\(RatioEffect.text($0, locale: locale)) ratio" }
