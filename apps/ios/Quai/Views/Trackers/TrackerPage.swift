@@ -52,6 +52,10 @@ struct TrackerPage: View {
                 ScreenLoading()
             }
         }
+        // Trackers' own reload is off screen while the page is pushed: a period picked here is read here.
+        .task(id: period) {
+            if connection.trackers?.period.rawValue != period.rawValue { await connection.loadTrackers(period) }
+        }
         .refreshable { await connection.loadTrackers(period) }
     }
 }
