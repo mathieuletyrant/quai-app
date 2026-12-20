@@ -43,6 +43,42 @@ export const IndexerState = Schema.Struct({
 }).annotate({ identifier: "IndexerState" })
 export type IndexerState = typeof IndexerState.Type
 
+/**
+ * GLOSSARY: Standing. What a download did to the tracker's ratio: `oneOrMore`, it sent at least what
+ * it took; `belowOne`, less; `free`, it took nothing counted (a cross-seed, its files on the disk).
+ */
+export const DownloadStanding = Schema.Literals(["oneOrMore", "belowOne", "free"]).annotate({
+  identifier: "DownloadStanding"
+})
+export type DownloadStanding = typeof DownloadStanding.Type
+
+/** One of a tracker's downloads (GLOSSARY: Tracker downloads), as its download client counts it. */
+export const TrackerDownload = Schema.Struct({
+  /** Its download id: the torrent's hash, lowercase. */
+  hash: Schema.String,
+  /** As the download client names it: the release. */
+  name: Schema.String,
+  /** Epoch milliseconds it was added to the download client. */
+  addedAt: Schema.Finite,
+  /** Bytes of its files. */
+  sizeBytes: Schema.Finite,
+  /** Bytes taken from peers: what the tracker counts against the ratio. */
+  downloadedBytes: Schema.Finite,
+  /** Bytes sent to peers. */
+  uploadedBytes: Schema.Finite,
+  standing: DownloadStanding,
+  /** Its own ratio, sent over taken; absent when free. */
+  ratio: Schema.optionalKey(Schema.Finite),
+  /** GLOSSARY: To upload. What it still has to send to reach 1; 0 unless below 1. */
+  toUploadBytes: Schema.Finite,
+  /**
+   * GLOSSARY: Ratio effect. What it did to the tracker's ratio when it was downloaded (negative);
+   * absent when free, or when the tracker doesn't say what it counts.
+   */
+  ratioEffect: Schema.optionalKey(Schema.Finite)
+}).annotate({ identifier: "TrackerDownload" })
+export type TrackerDownload = typeof TrackerDownload.Type
+
 /** An indexer of Prowlarr without a ratio in Quai (GLOSSARY: Other indexers). */
 export const OtherIndexer = Schema.Struct({
   /** Its id in Prowlarr. */
@@ -57,7 +93,12 @@ export const OtherIndexer = Schema.Struct({
    */
   noRatio: Schema.optionalKey(Schema.Literals(["noKey", "notSupported"])),
   /** Absent: Prowlarr didn't say which indexers it leaves out. */
-  indexerState: Schema.optionalKey(IndexerState)
+  indexerState: Schema.optionalKey(IndexerState),
+  /**
+   * GLOSSARY: Tracker downloads, newest first, for a private one whose site the torrents announce
+   * to; absent without a download client, or while one didn't answer.
+   */
+  downloads: Schema.optionalKey(Schema.Array(TrackerDownload))
 }).annotate({ identifier: "OtherIndexer" })
 export type OtherIndexer = typeof OtherIndexer.Type
 
@@ -94,7 +135,12 @@ export const TrackerRatio = Schema.Struct({
   /** Its indexer's state; absent when Prowlarr has none or didn't say. */
   indexerState: Schema.optionalKey(IndexerState),
   /** Oldest first: hourly on 7 and 30 days, one a day (its last) beyond. */
-  readings: Schema.Array(RatioReading)
+  readings: Schema.Array(RatioReading),
+  /**
+   * GLOSSARY: Tracker downloads over the period, newest first; absent without a download client,
+   * or while one didn't answer.
+   */
+  downloads: Schema.optionalKey(Schema.Array(TrackerDownload))
 }).annotate({ identifier: "TrackerRatio" })
 export type TrackerRatio = typeof TrackerRatio.Type
 

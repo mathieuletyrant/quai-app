@@ -1,4 +1,10 @@
-import { type HomeOffline, type OtherIndexer, TrackerActionFailed, type TrackerId } from "@quai/api"
+import {
+  type HomeOffline,
+  type OtherIndexer,
+  TrackerActionFailed,
+  type TrackerDownload,
+  type TrackerId
+} from "@quai/api"
 import { Clock, Data, Effect, Option, Schema } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { type CallRequest, type HomeDocuments, toOffline } from "../home/HomeLink.ts"
@@ -14,6 +20,7 @@ import {
 } from "../integrations/indexerAlert.ts"
 import type { Journal } from "../journal/Journal.ts"
 import { trackerOfDefinition } from "./All.ts"
+import { siteOfUrl } from "./TrackerDownloads.ts"
 
 // What Quai disabled, kept at home: `trackers/disabled/<tracker>` ({ at }). Only a tracker Quai
 // disabled is a Ratio back: one disabled by hand stays as the user left it.
@@ -84,6 +91,8 @@ export const otherIndexers = (
     readonly shown: ReadonlyArray<number>
     readonly followed: ReadonlyArray<TrackerId>
     readonly now: number
+    /** A private one's downloads (GLOSSARY: Tracker downloads); absent when they can't be told. */
+    readonly downloadsOf?: (indexer: ProwlarrIndexer) => ReadonlyArray<TrackerDownload>
   }
 ): ReadonlyArray<OtherIndexer> => {
   const rank = (indexer: ProwlarrIndexer) => indexer.priority ?? Number.MAX_SAFE_INTEGER
@@ -98,10 +107,20 @@ export const otherIndexers = (
         name: indexerName(indexer),
         ...(kind === undefined ? {} : { kind }),
         ...(why === undefined ? {} : { noRatio: why }),
-        ...(state === undefined ? {} : { indexerState: state })
+        ...(state === undefined ? {} : { indexerState: state }),
+        ...(context.downloadsOf === undefined || kind !== "private"
+          ? {}
+          : { downloads: context.downloadsOf(indexer) })
       }
     })
 }
+
+/** The sites an indexer searches, by its addresses: those its torrents announce to. */
+export const sitesOfIndexer = (indexer: ProwlarrIndexer | undefined): ReadonlyArray<string> =>
+  (indexer?.indexerUrls ?? []).flatMap((url) => {
+    const site = siteOfUrl(url)
+    return site === undefined ? [] : [site]
+  })
 
 /** The tracker's indexer in Prowlarr: the first one its adapter recognizes. */
 export const indexerOf = (tracker: TrackerId, indexers: ReadonlyArray<ProwlarrIndexer>): ProwlarrIndexer | undefined =>

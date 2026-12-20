@@ -31,7 +31,9 @@ const ProwlarrIndexer = Schema.Struct({
   /** "public", "semiPrivate", "private". */
   privacy: Schema.optional(Schema.NullOr(Schema.String)),
   /** "torrent", "usenet". */
-  protocol: Schema.optional(Schema.NullOr(Schema.String))
+  protocol: Schema.optional(Schema.NullOr(Schema.String)),
+  /** The site's addresses, the one used first: what tells the torrents grabbed from it. */
+  indexerUrls: Schema.optional(Schema.NullOr(Schema.Array(Schema.String)))
 })
 export const ProwlarrIndexers = Schema.Array(ProwlarrIndexer)
 export type ProwlarrIndexer = typeof ProwlarrIndexer.Type
