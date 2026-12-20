@@ -135,7 +135,7 @@ struct SettingsView: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("theme")
                         // Straight to Radarr and Sonarr, or requested in Seerr: nothing to choose without Seerr.
-                        if connection.reaches(.seerr) { RequesterPicker() }
+                        if connection.offersRequester { RequesterPicker() }
                     }
 
                     GroupedSection(header: "Posters") {
@@ -232,6 +232,10 @@ struct SettingsView: View {
             .task { try? await connection.loadFixSettings() }
             .task { postersBytes = await Posters.shared.keptBytes() }
             .task { await connection.loadHealth() }
+            // Seerr's users, read on each visit: Add or request shows only once Seerr lists them.
+            .task(id: connection.reaches(.seerr)) {
+                if connection.reaches(.seerr) { try? await connection.loadSeerrUsers() }
+            }
             // Again on coming back from a flow, to say what it changed there.
             .onAppear { Task { await connection.loadPreferences() } }
         }

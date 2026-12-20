@@ -40,6 +40,10 @@ extension Connection {
         }
     }
 
+    /// Settings offers Add or request: Quai Home reaches Seerr and Seerr listed its users. Without
+    /// Seerr, or while it doesn't answer, there is nothing to choose.
+    var offersRequester: Bool { reaches(.seerr) && seerrUsers?.status == .ok }
+
     /// Seerr's users, for Settings → Add or request.
     /// Reads the Seerr users again, kept in `seerrUsers`.
     func loadSeerrUsers() async throws {

@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Settings → Add or request, a menu like Appearance's: added straight to Radarr and Sonarr
 /// (GLOSSARY: Add), or requested through Seerr as one of its users (GLOSSARY: Requester). Saved on
-/// the server, per iPhone, so each person of the house requests as themselves.
+/// the server, per iPhone, so each person of the house requests as themselves. Shown only while
+/// Seerr lists its users (`Connection.offersRequester`).
 struct RequesterPicker: View {
     @Environment(Connection.self) private var connection
     /// Why the last choice couldn't be saved: said in an alert.
@@ -10,22 +11,20 @@ struct RequesterPicker: View {
 
     private var users: [Components.Schemas.SeerrUser] { connection.seerrUsers?.items ?? [] }
     private var chosen: Int? { connection.devicePreferences?.seerrUserId }
-    /// The menu's tick: the requester chosen, saved when another is picked.
-    private var selection: Binding<Int?> {
-        Binding { chosen } set: { userId in choose(userId) }
-    }
 
     var body: some View {
+        // Each choice says where a title goes, under its name: Toggles, as a menu shows them with a
+        // tick and a subtitle.
         Menu {
-            // Two pickers on one choice, so the users sit under their own heading.
-            Picker("Add", selection: selection) {
-                Text("Add via Radarr & Sonarr").tag(Int?.none)
+            Toggle(isOn: picks(nil)) {
+                Text("Radarr & Sonarr")
+                Text("Add directly")
             }
-            Section("Request via Seerr as") {
-                Picker("Request", selection: selection) {
-                    ForEach(Self.requesters(users: users, chosen: chosen), id: \.self) { id in
-                        Text(Self.name(id, users: users)).tag(Int?.some(id))
-                    }
+            Divider()
+            ForEach(Self.requesters(users: users, chosen: chosen), id: \.self) { id in
+                Toggle(isOn: picks(id)) {
+                    Text(Self.name(id, users: users))
+                    Text("Request via Seerr")
                 }
             }
         } label: {
@@ -45,8 +44,11 @@ struct RequesterPicker: View {
         } message: {
             Text(failure ?? "")
         }
-        // Read on each visit: a user added in Seerr since shows.
-        .task { try? await connection.loadSeerrUsers() }
+    }
+
+    /// Ticked while `userId` is the requester (nil: adds directly); picking it saves it.
+    private func picks(_ userId: Int?) -> Binding<Bool> {
+        Binding { chosen == userId } set: { on in if on { choose(userId) } }
     }
 
     /// Seerr's users as it lists them; the one chosen kept while they aren't read (or Seerr no

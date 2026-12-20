@@ -25,6 +25,19 @@ struct RequesterPickerTests {
 }
 
 struct ChooseRequesterTests {
+    /// Nothing to choose until Seerr lists its users, nor while it doesn't answer or is too old.
+    @MainActor @Test func offeredOnlyOnceSeerrListsItsUsers() {
+        let connection = Connection()
+        connection.disconnect()
+        #expect(!connection.offersRequester)
+        connection.seerrUsers = .init(items: [.init(id: 1, name: "Sam")], status: .ok)
+        #expect(connection.offersRequester)
+        for status: Components.Schemas.SearchStatus in [.unavailable, .outdated, .notConfigured] {
+            connection.seerrUsers = .init(items: [], status: status)
+            #expect(!connection.offersRequester)
+        }
+    }
+
     /// Shown at once, but the server out of reach: the menu goes back to the choice it keeps.
     @MainActor @Test func aChoiceTheServerDidntSaveGoesBack() async {
         let connection = Connection()
