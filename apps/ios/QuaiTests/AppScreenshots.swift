@@ -628,13 +628,6 @@ struct AppScreenshots {
         )
         try await Self.settle(5)
         Self.screenshot(asked, "07-search-preview-requested")
-
-        let requester = try Self.show(
-            NavigationStack { RequesterSettingsView() }.tint(.quaiAccent).preferredColorScheme(.dark),
-            connection
-        )
-        try await Self.settle()
-        Self.screenshot(requester, "07-search-requester")
     }
 
     @Test func liveSheet() async throws {
