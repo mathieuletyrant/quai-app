@@ -153,18 +153,18 @@ struct TrackerDownloadsTests {
     }
 
     @Test func theTilesShowAsChoiceIsKeptByItsName() {
-        var shown = TrackersShownAs.downloads
+        let kept = KeptShownAs()
         let showAs = TileShowAs(
-            Binding(get: { shown }, set: { shown = $0 }),
+            Binding(get: { kept.shown }, set: { kept.shown = $0 }),
             label: \.label,
             systemImage: \.systemImage
         )
         #expect(showAs.choices.map(\.label) == ["Downloads", "Ratio"])
         showAs.selection.wrappedValue = "ratio"
-        #expect(shown == .ratio)
+        #expect(kept.shown == .ratio)
         // An unknown name keeps the choice.
         showAs.selection.wrappedValue = "bonusPoints"
-        #expect(shown == .ratio)
+        #expect(kept.shown == .ratio)
     }
 
     @Test func thePeriodMenuSaysTheLastDays() {
@@ -172,4 +172,9 @@ struct TrackerDownloadsTests {
         #expect(StoragePeriod.month.lastTitle == "Last 30 days")
         #expect(StoragePeriod.allCases.map(\.menuTitle) == ["7 days", "30 days", "Year", "All"])
     }
+}
+
+/// Where the tile's choice is kept, as `@AppStorage` keeps it: a binding's closures are Sendable.
+private final class KeptShownAs: @unchecked Sendable {
+    var shown = TrackersShownAs.downloads
 }

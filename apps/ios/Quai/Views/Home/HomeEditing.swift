@@ -28,10 +28,16 @@ struct TileShowAs {
         systemImage: (Shown) -> String
     ) where Shown.RawValue == String {
         choices = Shown.allCases.map { Choice(id: $0.rawValue, label: label($0), systemImage: systemImage($0)) }
-        selection = Binding(
-            get: { shown.wrappedValue.rawValue },
-            set: { shown.wrappedValue = Shown(rawValue: $0) ?? shown.wrappedValue }
-        )
+        // Through a key path, not closures: a generic binding can't be captured in a Sendable one.
+        selection = shown.tileChoice
+    }
+}
+
+private extension RawRepresentable where Self: CaseIterable, RawValue == String {
+    /// Its name, as the menu tags it; an unknown name keeps the choice.
+    var tileChoice: String {
+        get { rawValue }
+        set { self = Self(rawValue: newValue) ?? self }
     }
 }
 
