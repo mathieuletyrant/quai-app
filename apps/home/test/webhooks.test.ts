@@ -6,6 +6,7 @@ import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http"
 import { TestClock } from "effect/testing"
 import { ensureWebhook } from "../src/ArrWebhooks.ts"
 import { HomeKey } from "../src/HomeKey.ts"
+import { HomeLogs } from "../src/HomeLogs.ts"
 import { Link } from "../src/Link.ts"
 import { LocalHome } from "../src/LocalHome.ts"
 import { ensureSeerrWebhook, seerrPayloadTemplate } from "../src/SeerrWebhook.ts"
@@ -82,6 +83,18 @@ describe("webhook receiver", () => {
       const response = yield* (yield* HttpClient.HttpClient).get("/health")
       expect(yield* response.json).toEqual({ status: "ok", linked: true, homeId: "0123456789abcdef0123456789abcdef" })
     }).pipe(Effect.provide(server)))
+
+  it.effect("logs no line for /health, which Docker asks every 30 s, and one for any other request", () =>
+    Effect.gen(function*() {
+      const client = yield* HttpClient.HttpClient
+      const logs = yield* HomeLogs
+      const responses = () => logs.lines().filter((line) => line.text === "Sent HTTP response")
+      yield* client.get("/health")
+      yield* client.get("/health")
+      expect(responses()).toEqual([])
+      yield* client.execute(HttpClientRequest.post("/webhooks/sonarr?token=nope"))
+      expect(responses()).toHaveLength(1)
+    }).pipe(Effect.provide(server.pipe(Layer.provideMerge(HomeLogs.layer)))))
 })
 
 describe("webhook setup", () => {

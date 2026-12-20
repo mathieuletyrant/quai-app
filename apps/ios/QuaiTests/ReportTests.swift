@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import Testing
 @testable import Quai
 
@@ -132,13 +133,39 @@ struct ReportFileTests {
     }
 
     @Test func keepsIOSsErrorsAboutTheAppButNotQuaisOwnLines() {
-        #expect(ReportFile.systemLine(.init(date: date, level: .error, subsystem: "com.apple.network", category: "connection", message: "nw_connection failed"))
-            == "2026-12-03T18:00:00.000Z [error] com.apple.network connection: nw_connection failed")
-        #expect(ReportFile.systemLine(.init(date: date, level: .fault, subsystem: "com.apple.SwiftUI", category: "Invalid", message: "cycle"))
-            == "2026-12-03T18:00:00.000Z [fault] com.apple.SwiftUI Invalid: cycle")
-        #expect(ReportFile.systemLine(.init(date: date, level: .notice, subsystem: "com.apple.network", category: "connection", message: "ready")) == nil)
-        // Quai's own lines are already in the app's log.
-        #expect(ReportFile.systemLine(.init(date: date, level: .error, subsystem: AppLog.subsystem, category: "app", message: "twice")) == nil)
+        let entry = { (level: OSLogEntryLog.Level, subsystem: String, message: String) in
+            ReportFile.SystemEntry(date: date, level: level, subsystem: subsystem, category: "connection", message: message)
+        }
+        #expect(ReportFile.systemLines([
+            entry(.error, "com.apple.network", "nw_connection failed"),
+            entry(.fault, "com.apple.SwiftUI", "cycle"),
+            entry(.notice, "com.apple.network", "ready"),
+            // Quai's own lines are already in the app's log.
+            entry(.error, AppLog.subsystem, "twice"),
+        ]) == [
+            "2026-12-03T18:00:00.000Z [error] com.apple.network connection: nw_connection failed",
+            "2026-12-03T18:00:00.000Z [fault] com.apple.SwiftUI connection: cycle",
+        ])
+    }
+
+    @Test func saysALineIOSRepeatsOnceWithHowManyTimes() {
+        let line = { (seconds: Double, message: String) in
+            ReportFile.SystemEntry(
+                date: date.addingTimeInterval(seconds), level: .error, subsystem: "com.apple.UIKit", category: "UIKBRenderingLog", message: message
+            )
+        }
+        let lines = ReportFile.systemLines([line(0, "currentHeight"), line(1, "currentHandBias"), line(2, "currentHeight"), line(3, "currentHeight")])
+        #expect(lines == [
+            "2026-12-03T18:00:00.000Z [error] com.apple.UIKit UIKBRenderingLog: currentHeight (3 times)",
+            "2026-12-03T18:00:01.000Z [error] com.apple.UIKit UIKBRenderingLog: currentHandBias",
+        ])
+        #expect(ReportFile.systemLines([line(0, "a"), line(1, "b"), line(2, "c")], limit: 2).count == 2)
+    }
+
+    @Test func leavesOneBlankLineAfterTheAppsLog() {
+        var withLog = parts(.notPaired)
+        withLog.appLog = "line 1\nline 2\n"
+        #expect(ReportFile.text(withLog).contains("## This iPhone's log\nline 1\nline 2\n\n## iOS's errors"))
     }
 
     @Test func isNamedForWhenItWasMade() throws {
