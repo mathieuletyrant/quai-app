@@ -155,8 +155,24 @@ enum ReportFile {
     }
 }
 
-/// A report written, to share: `sheet(item:)` shows it.
-struct SharedReport: Identifiable {
-    let url: URL
-    var id: URL { url }
+/// A report to share, `sheet(item:)` showing it: its file, or the diagnostics alone when the file
+/// couldn't be written.
+enum SharedReport: Identifiable {
+    case file(URL)
+    case text(String)
+
+    var id: String {
+        switch self {
+        case let .file(url): url.absoluteString
+        case let .text(text): text
+        }
+    }
+
+    /// What the share sheet sends.
+    var item: Any {
+        switch self {
+        case let .file(url): url
+        case let .text(text): text
+        }
+    }
 }

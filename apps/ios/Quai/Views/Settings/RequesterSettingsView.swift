@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Settings → Add or request: straight to Radarr and Sonarr (GLOSSARY: Add), or requested through
-/// Seerr as one of its users (GLOSSARY: Requester). Saved on the server, per
+/// Settings → Add or request, as profiles to pick: straight to Radarr and Sonarr (GLOSSARY: Add), or
+/// requested through Seerr as one of its users (GLOSSARY: Requester). Saved on the server, per
 /// iPhone, so each person of the house requests as themselves.
 struct RequesterSettingsView: View {
     @Environment(Connection.self) private var connection
@@ -17,14 +17,27 @@ struct RequesterSettingsView: View {
                 if let users, let preferences {
                     switch users.status {
                     case .ok:
-                        GroupedSection {
-                            RequesterRow(name: "Straight to Radarr and Sonarr", selected: preferences.seerrUserId == nil) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 12)], spacing: 12) {
+                            RequesterTile(name: "Directly", detail: "Radarr · Sonarr", selected: preferences.seerrUserId == nil) {
+                                ServiceDot(services: ["radarr", "sonarr"], size: requesterDisc)
+                                    .overlay {
+                                        Image(systemName: "arrow.down")
+                                            .font(.system(size: 26, weight: .bold))
+                                            .foregroundStyle(Palette.inkOnDeep)
+                                    }
+                            } choose: {
                                 choose(nil)
                             }
-                        }
-                        GroupedSection(header: "Request as") {
                             ForEach(users.items, id: \.id) { user in
-                                RequesterRow(name: user.name, selected: preferences.seerrUserId == user.id) { choose(user.id) }
+                                RequesterTile(name: user.name, detail: "Seerr", selected: preferences.seerrUserId == user.id) {
+                                    Text(Avatar.initials(user.name))
+                                        .font(.system(size: 24, weight: .bold))
+                                        .foregroundStyle(ServiceLook.color("seerr"))
+                                        .frame(width: requesterDisc, height: requesterDisc)
+                                        .background(ServiceLook.color("seerr").opacity(0.18), in: Circle())
+                                } choose: {
+                                    choose(user.id)
+                                }
                             }
                         }
                     case .notConfigured:
@@ -80,27 +93,55 @@ struct RequesterSettingsView: View {
     }
 }
 
-private struct RequesterRow: View {
+/// A tile's disc: the same size for Directly and each user.
+private let requesterDisc: CGFloat = 64
+
+/// One way to add, as a profile: its disc, its name, where it goes; the one chosen ringed and ticked.
+private struct RequesterTile<Disc: View>: View {
     let name: String
+    let detail: String
     let selected: Bool
+    @ViewBuilder let face: Disc
     let choose: () -> Void
 
     var body: some View {
         Button(action: choose) {
-            HStack(spacing: 12) {
-                Text(name).font(QuaiFont.body).foregroundStyle(Palette.primaryText)
-                Spacer(minLength: 8)
-                if selected {
-                    Image(systemName: "checkmark")
-                        .font(.system(.subheadline, weight: .semibold))
-                        .foregroundStyle(Palette.accent)
+            VStack(spacing: 10) {
+                face
+                    .overlay(alignment: .bottomTrailing) {
+                        if selected {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 22, weight: .semibold))
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(Palette.onAccent, Palette.accent)
+                                .background(Palette.tile, in: Circle())
+                                .offset(x: 4, y: 4)
+                        }
+                    }
+                VStack(spacing: 2) {
+                    Text(name)
+                        .font(QuaiFont.bodyEmphasized)
+                        .foregroundStyle(Palette.primaryText)
+                        .lineLimit(1)
+                    Text(detail)
+                        .font(QuaiFont.caption)
+                        .foregroundStyle(Palette.secondaryText)
+                        .lineLimit(1)
                 }
             }
-            .padding(.horizontal, 14)
-            .rowHeight(52)
-            .contentShape(Rectangle())
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 18)
+            .padding(.horizontal, 8)
+            .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+                    .strokeBorder(selected ? Palette.accent : .clear, lineWidth: 2)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
         }
         .buttonStyle(.plain)
+        .animation(.snappy, value: selected)
+        .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

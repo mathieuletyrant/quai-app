@@ -8,11 +8,9 @@ enum Help {
     static let mail = URL(string: "mailto:\(email)")
 }
 
-/// Settings' Help group: where to ask, the diagnostics to paste there and the report to send.
+/// Settings' Help group: where to ask, and the report to send there (the diagnostics are in it).
 struct HelpSection: View {
     @Environment(Connection.self) private var connection
-    /// The diagnostics were just copied: the row says so for a moment.
-    @State private var copied = false
     @State private var report = ReportSharing()
 
     var body: some View {
@@ -29,18 +27,6 @@ struct HelpSection: View {
                 }
                 .accessibilityIdentifier("help-email")
             }
-            Button {
-                UIPasteboard.general.string = connection.diagnostics()
-                copied = true
-                Task {
-                    try? await Task.sleep(for: .seconds(2))
-                    copied = false
-                }
-            } label: {
-                ListRow(title: copied ? "Copied" : "Copy diagnostics", systemImage: copied ? "checkmark" : "doc.on.doc.fill")
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("copy-diagnostics")
             Button {
                 Task { await report.make(for: connection) }
             } label: {
@@ -69,9 +55,6 @@ struct HelpMenu: View {
             if let mail = Help.mail {
                 Link(destination: mail) { Label("Send an email", systemImage: "envelope") }
             }
-            Button("Copy diagnostics", systemImage: "doc.on.doc") {
-                UIPasteboard.general.string = connection.diagnostics()
-            }
             Button("Share report", systemImage: "doc.text") {
                 Task { await report.make(for: connection) }
             }
@@ -94,44 +77,34 @@ struct HelpMenu: View {
 final class ReportSharing {
     private(set) var making = false
     var shared: SharedReport?
-    /// Couldn't be written (the iPhone's disk full): said in an alert.
-    var failed = false
 
     func make(for connection: Connection) async {
         guard !making else { return }
         making = true
         defer { making = false }
-        if let url = await ReportFile.write(for: connection) {
-            shared = SharedReport(url: url)
-        } else {
-            failed = true
-        }
+        // The iPhone's disk full: the diagnostics alone, as text, rather than nothing.
+        shared = await ReportFile.write(for: connection).map(SharedReport.file) ?? .text(connection.diagnostics())
     }
 }
 
 extension View {
-    /// Opens the share sheet for the report `sharing` made, or says it couldn't be.
+    /// Opens the share sheet for the report `sharing` made.
     func sharesReport(_ sharing: ReportSharing) -> some View {
         @Bindable var sharing = sharing
         return sheet(item: $sharing.shared) { report in
-            ShareSheet(url: report.url)
+            ShareSheet(item: report.item)
                 .presentationDetents([.medium, .large])
                 .ignoresSafeArea()
-        }
-        .alert("The report couldn't be made", isPresented: $sharing.failed) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("This iPhone couldn't write its file. Copy the diagnostics instead.")
         }
     }
 }
 
 /// iOS's share sheet: Mail, Messages, Files, Discord…
 struct ShareSheet: UIViewControllerRepresentable {
-    let url: URL
+    let item: Any
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        UIActivityViewController(activityItems: [item], applicationActivities: nil)
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}

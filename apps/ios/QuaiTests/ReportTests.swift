@@ -192,3 +192,13 @@ struct CrashFilesTests {
         #expect(files.all() == ["{\n  \"ended\" : 3\n}", "{\n  \"ended\" : 4\n}", "{\n  \"ended\" : 5\n}"])
     }
 }
+
+struct SharedReportTests {
+    /// The file when it was written; the diagnostics alone, as text, when the iPhone's disk was full.
+    @Test func sharesTheFileElseTheDiagnostics() {
+        let url = URL(fileURLWithPath: "/tmp/quai-report.txt")
+        #expect(SharedReport.file(url).item as? URL == url)
+        #expect(SharedReport.text("Quai app 3.43.0").item as? String == "Quai app 3.43.0")
+        #expect(SharedReport.file(url).id != SharedReport.text(url.absoluteString + " ").id)
+    }
+}

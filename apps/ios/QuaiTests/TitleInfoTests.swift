@@ -21,6 +21,7 @@ struct TitleInfoTests {
         #expect(Credit(personId: 1, name: "Maren Holt").initials == "MH")
         #expect(Credit(personId: 2, name: "Zendaya").initials == "Z")
         #expect(Credit(personId: 3, name: "Jean-Pierre (Jr.) Léaud").initials == "JL")
+        #expect(Avatar.initials("Sam") == "S")
         #expect(Credit(personId: 4, name: "").initials == "")
     }
 

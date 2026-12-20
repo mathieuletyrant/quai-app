@@ -8,11 +8,7 @@ typealias StreamingService = Components.Schemas.StreamingService
 
 extension Credit {
     /// "MH": a face without a photo.
-    var initials: String {
-        let words = name.split(separator: " ").filter { $0.first?.isLetter == true }
-        let letters = [words.first, words.count > 1 ? words.last : nil].compactMap { $0?.first }
-        return String(letters).uppercased()
-    }
+    var initials: String { Avatar.initials(name) }
 }
 
 enum Rating {
@@ -287,6 +283,13 @@ struct Avatar: View {
     let url: URL?
     let initials: String
     let size: CGFloat
+
+    /// "MH" for "Mark Hamill": a name's first and last words' first letters.
+    nonisolated static func initials(_ name: String) -> String {
+        let words = name.split(separator: " ").filter { $0.first?.isLetter == true }
+        let letters = [words.first, words.count > 1 ? words.last : nil].compactMap { $0?.first }
+        return String(letters).uppercased()
+    }
 
     var body: some View {
         RemoteImage(url: url) { phase in
