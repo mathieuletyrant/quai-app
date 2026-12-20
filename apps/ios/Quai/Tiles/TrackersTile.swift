@@ -329,7 +329,7 @@ struct DownloadsHistogram: View {
     }
 
     /// The colors of each day's downloads, oldest first, from `days - 1` days ago to today.
-    static func columns(_ downloads: [TrackerDownload], days: Int, now: Date, calendar: Calendar = .current) -> [[Color]] {
+    nonisolated static func columns(_ downloads: [TrackerDownload], days: Int, now: Date, calendar: Calendar = .current) -> [[Color]] {
         let today = calendar.startOfDay(for: now)
         return (0..<days).map { offset in
             let day = calendar.date(byAdding: .day, value: offset - (days - 1), to: today) ?? today

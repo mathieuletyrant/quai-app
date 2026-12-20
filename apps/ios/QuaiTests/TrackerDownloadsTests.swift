@@ -148,8 +148,8 @@ struct TrackerDownloadsTests {
         #expect(columns.count == 7)
         #expect(columns.first == [Palette.tertiaryText])
         #expect(columns.last == [Palette.toFix, Palette.ok])
-        #expect(columns.dropFirst().dropLast().allSatisfy(\.isEmpty))
-        #expect(DownloadsHistogram.columns([], days: 7, now: now, calendar: utc).allSatisfy(\.isEmpty))
+        #expect(columns.dropFirst().dropLast().allSatisfy { $0.isEmpty })
+        #expect(DownloadsHistogram.columns([], days: 7, now: now, calendar: utc).allSatisfy { $0.isEmpty })
     }
 
     @Test func theTilesShowAsChoiceIsKeptByItsName() {
