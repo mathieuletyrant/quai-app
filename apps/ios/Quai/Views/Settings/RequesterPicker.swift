@@ -10,14 +10,21 @@ struct RequesterPicker: View {
 
     private var users: [Components.Schemas.SeerrUser] { connection.seerrUsers?.items ?? [] }
     private var chosen: Int? { connection.devicePreferences?.seerrUserId }
+    /// The menu's tick: the requester chosen, saved when another is picked.
+    private var selection: Binding<Int?> {
+        Binding { chosen } set: { userId in choose(userId) }
+    }
 
     var body: some View {
         Menu {
-            Picker("Add or request", selection: Binding(get: { chosen }, set: choose)) {
+            // Two pickers on one choice, so the users sit under their own heading.
+            Picker("Add", selection: selection) {
                 Text("Add via Radarr & Sonarr").tag(Int?.none)
-                Section("Request via Seerr as") {
+            }
+            Section("Request via Seerr as") {
+                Picker("Request", selection: selection) {
                     ForEach(Self.requesters(users: users, chosen: chosen), id: \.self) { id in
-                        Text(Self.name(id, users: users)).tag(Optional(id))
+                        Text(Self.name(id, users: users)).tag(Int?.some(id))
                     }
                 }
             }
