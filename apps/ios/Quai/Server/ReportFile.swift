@@ -22,10 +22,12 @@ enum ReportFile {
 
     /// The whole report: each part under its heading, an empty one said so.
     static func text(_ parts: Parts) -> String {
-        [
+        // The log ends with a newline, and the sections are already a blank line apart.
+        let appLog = parts.appLog.trimmingCharacters(in: .newlines)
+        return [
             "Quai report",
             parts.diagnostics,
-            section("This iPhone's log", parts.appLog.isEmpty ? "Nothing logged yet." : parts.appLog),
+            section("This iPhone's log", appLog.isEmpty ? "Nothing logged yet." : appLog),
             section("iOS's errors about the app, since it opened", parts.systemLog.isEmpty ? "None." : parts.systemLog.joined(separator: "\n")),
             section("Crashes and hangs iOS reported", parts.crashes.isEmpty ? "None." : parts.crashes.joined(separator: "\n\n")),
             homeText(parts.home),
@@ -77,23 +79,33 @@ enum ReportFile {
         LogFile.timestamp(Date(timeIntervalSince1970: epochMilliseconds / 1000))
     }
 
-    /// iOS's own lines about this launch of the app that the report keeps (`systemLine`). The last `limit`.
+    /// iOS's own lines about this launch of the app that the report keeps (`systemLines`).
     static func systemLog(limit: Int = 300) -> [String] {
         guard let store = try? OSLogStore(scope: .currentProcessIdentifier),
               let entries = try? store.getEntries()
         else { return [] }
-        let lines = entries.lazy
+        let read = entries.lazy
             .compactMap { $0 as? OSLogEntryLog }
-            .compactMap { systemLine(.init(date: $0.date, level: $0.level, subsystem: $0.subsystem, category: $0.category, message: $0.composedMessage)) }
-        return Array(Array(lines).suffix(limit))
+            .map { SystemEntry(date: $0.date, level: $0.level, subsystem: $0.subsystem, category: $0.category, message: $0.composedMessage) }
+        return systemLines(read, limit: limit)
     }
 
-    /// One of iOS's lines about the app, when it is at error level or above and from a framework
-    /// rather than Quai (whose lines the app's log has): the network, Live Activities, SwiftUI.
-    static func systemLine(_ entry: SystemEntry) -> String? {
-        guard entry.subsystem != AppLog.subsystem, entry.level.rawValue >= OSLogEntryLog.Level.error.rawValue else { return nil }
-        let level = entry.level == .fault ? "fault" : "error"
-        return "\(LogFile.timestamp(entry.date)) [\(level)] \(entry.subsystem) \(entry.category): \(entry.message)"
+    /// iOS's lines about the app at error level or above, from frameworks rather than Quai (whose
+    /// lines the app's log has): the network, Live Activities, SwiftUI. Each said once, when it was
+    /// first, with how many times when more than once: iOS repeats some by the hundred. The last `limit`.
+    static func systemLines(_ entries: some Sequence<SystemEntry>, limit: Int = 300) -> [String] {
+        var said: [(text: String, first: Date)] = []
+        var times: [String: Int] = [:]
+        for entry in entries where entry.subsystem != AppLog.subsystem && entry.level.rawValue >= OSLogEntryLog.Level.error.rawValue {
+            let text = "[\(entry.level == .fault ? "fault" : "error")] \(entry.subsystem) \(entry.category): \(entry.message)"
+            if times[text] == nil { said.append((text, entry.date)) }
+            times[text, default: 0] += 1
+        }
+        let lines = said.map { text, first in
+            let count = times[text] ?? 1
+            return "\(LogFile.timestamp(first)) \(text)\(count > 1 ? " (\(count) times)" : "")"
+        }
+        return Array(lines.suffix(limit))
     }
 
     /// One of iOS's lines, as `OSLogStore` reads it.

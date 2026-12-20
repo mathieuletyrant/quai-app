@@ -1,7 +1,7 @@
 import { journalSourceNames } from "@quai/api"
 import type { Service } from "@quai/api"
 import { Clock, Effect } from "effect"
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { HttpMiddleware, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { timingSafeEqual } from "node:crypto"
 import { HomeKey } from "./HomeKey.ts"
 import { Journal } from "./Journal.ts"
@@ -29,10 +29,13 @@ export const WebhooksLive = HttpRouter.use((router) =>
     const key = yield* HomeKey
     const journal = yield* Journal
 
+    // Docker asks every 30 s: a line each time would fill `docker logs` and push out the lines kept for a report.
     yield* router.add(
       "GET",
       "/health",
-      Effect.map(link.linked, (linked) => HttpServerResponse.jsonUnsafe({ status: "ok", linked, homeId: key.homeId }))
+      HttpMiddleware.withLoggerDisabled(
+        Effect.map(link.linked, (linked) => HttpServerResponse.jsonUnsafe({ status: "ok", linked, homeId: key.homeId }))
+      )
     )
 
     for (const service of webhookServices) {
