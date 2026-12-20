@@ -123,7 +123,7 @@ private struct DownloadsByStanding: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             SegmentedPicker(title: "Downloads", selection: $standing, options: standings) {
-                "\($0.label) \(downloads.of($0).count)"
+                "\($0.label) (\(downloads.of($0).count))"
             }
             let shown = downloads.of(standing)
             if shown.isEmpty {
