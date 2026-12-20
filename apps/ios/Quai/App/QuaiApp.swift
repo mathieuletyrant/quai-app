@@ -6,17 +6,6 @@ enum AppTab: Hashable {
     case home, library, activity, settings, search
 }
 
-/// When the tab on screen reads again: each time it opens and each time the app comes back to the
-/// front on it, once. The app opens inactive, then active: opened and come to the front at launch,
-/// it reads once, not twice.
-struct TabOpening: Equatable {
-    let tab: AppTab
-    let active: Bool
-
-    /// In the background or on its way there, nothing: it reads once back in front.
-    var reads: Bool { active }
-}
-
 @main
 struct QuaiApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
@@ -119,10 +108,6 @@ struct RootView: View {
         self.whatsNew = whatsNew
     }
 
-    private var opening: TabOpening {
-        TabOpening(tab: tab, active: scenePhase == .active)
-    }
-
     var body: some View {
         Group {
             if connection.isPaired {
@@ -135,8 +120,9 @@ struct RootView: View {
                 }
                 .modifier(LiveAccessory(live: LiveNow(Today(connection.activities, subjects: connection.flowSubjects))) { showsLive = true })
                 .sheet(isPresented: $showsLive) { LiveSheet() }
-                .task(id: opening) {
-                    if opening.reads { await connection.reload(opening.tab) }
+                .task(id: tab) { await connection.reload(tab) }
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active { Task { await connection.reload(tab) } }
                 }
                 // The server answers again: what the tab showed while it didn't is read again.
                 .onChange(of: connection.lastError == nil) { _, reached in
