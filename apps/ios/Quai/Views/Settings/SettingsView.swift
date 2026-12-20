@@ -232,7 +232,6 @@ struct SettingsView: View {
             .task { try? await connection.loadFixSettings() }
             .task { postersBytes = await Posters.shared.keptBytes() }
             .task { await connection.loadHealth() }
-            // Seerr's users, read on each visit: Add or request shows only once Seerr lists them.
             .task(id: connection.reaches(.seerr)) {
                 if connection.reaches(.seerr) { try? await connection.loadSeerrUsers() }
             }

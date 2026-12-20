@@ -40,9 +40,12 @@ extension Connection {
         }
     }
 
-    /// Settings offers Add or request: Quai Home reaches Seerr and Seerr listed its users. Without
-    /// Seerr, or while it doesn't answer, there is nothing to choose.
-    var offersRequester: Bool { reaches(.seerr) && seerrUsers?.status == .ok }
+    /// Settings offers Add or request: Quai Home reaches Seerr, and Seerr listed its users or this
+    /// iPhone already requests through it. A chosen requester stays in view while Seerr doesn't
+    /// answer, since requests still go through Seerr and the iPhone must be able to undo it.
+    var offersRequester: Bool {
+        reaches(.seerr) && (seerrUsers?.status == .ok || devicePreferences?.seerrUserId != nil)
+    }
 
     /// Seerr's users, for Settings → Add or request.
     /// Reads the Seerr users again, kept in `seerrUsers`.

@@ -29,6 +29,7 @@ struct ChooseRequesterTests {
     @MainActor @Test func offeredOnlyOnceSeerrListsItsUsers() {
         let connection = Connection()
         connection.disconnect()
+        connection.devicePreferences = Components.Schemas.DevicePreferences(notifiedAlerts: [], gone: [])
         #expect(!connection.offersRequester)
         connection.seerrUsers = .init(items: [.init(id: 1, name: "Sam")], status: .ok)
         #expect(connection.offersRequester)
@@ -36,6 +37,25 @@ struct ChooseRequesterTests {
             connection.seerrUsers = .init(items: [], status: status)
             #expect(!connection.offersRequester)
         }
+    }
+
+    /// A home whose Quai Home doesn't reach Seerr offers nothing, even with users read before.
+    @MainActor @Test func notOfferedWhenSeerrIsntReached() {
+        let connection = Connection()
+        connection.disconnect()
+        connection.devicePreferences = Components.Schemas.DevicePreferences(notifiedAlerts: [], gone: [], seerrUserId: 1)
+        connection.seerrUsers = .init(items: [.init(id: 1, name: "Sam")], status: .ok)
+        connection.alerts = .init(items: [], enabled: [], services: [.radarr, .sonarr])
+        #expect(!connection.offersRequester)
+    }
+
+    /// An iPhone that requests as someone keeps the row while Seerr doesn't answer, to undo it.
+    @MainActor @Test func aChosenRequesterStaysWhileSeerrDoesntAnswer() {
+        let connection = Connection()
+        connection.disconnect()
+        connection.devicePreferences = Components.Schemas.DevicePreferences(notifiedAlerts: [], gone: [], seerrUserId: 1)
+        connection.seerrUsers = .init(items: [], status: .unavailable)
+        #expect(connection.offersRequester)
     }
 
     /// Shown at once, but the server out of reach: the menu goes back to the choice it keeps.

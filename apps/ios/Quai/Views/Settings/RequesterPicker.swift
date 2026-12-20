@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Settings → Add or request, a menu like Appearance's: added straight to Radarr and Sonarr
 /// (GLOSSARY: Add), or requested through Seerr as one of its users (GLOSSARY: Requester). Saved on
-/// the server, per iPhone, so each person of the house requests as themselves. Shown only while
-/// Seerr lists its users (`Connection.offersRequester`).
+/// the server, per iPhone, so each person of the house requests as themselves. Shown while
+/// Seerr lists its users, or once one is chosen (`Connection.offersRequester`).
 struct RequesterPicker: View {
     @Environment(Connection.self) private var connection
     /// Why the last choice couldn't be saved: said in an alert.
