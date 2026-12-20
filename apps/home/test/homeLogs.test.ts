@@ -5,17 +5,20 @@ import { join } from "node:path"
 import { HomeLogs, redactedLogs, secretsOf } from "../src/HomeLogs.ts"
 import { ServiceSettings } from "../src/ServiceSettings.ts"
 import { configLayer, NodeFileSystem, serviceKey, tempDir, testConfig } from "./config.ts"
+import { settle } from "./fakeCloud.ts"
 
 const consolePassword = "console-secret"
 
-/** Quai Home's logs as main.ts records them, its services as the test config sets them. */
-const recording = Layer.mergeAll(
-  HomeLogs.layer,
-  Layer.effect(ServiceSettings, Effect.flatMap(tempDir, (dir) => ServiceSettings.make(join(dir, "services.json"))))
-).pipe(
-  Layer.provideMerge(configLayer({ password: Redacted.make(consolePassword) })),
-  Layer.provide(NodeFileSystem.layer)
-)
+/** Quai Home's logs as main.ts records them, its services as the test config sets them, but `overrides`. */
+const recordingWith = (overrides: Parameters<typeof configLayer>[0] = {}) =>
+  Layer.mergeAll(
+    HomeLogs.layer,
+    Layer.effect(ServiceSettings, Effect.flatMap(tempDir, (dir) => ServiceSettings.make(join(dir, "services.json"))))
+  ).pipe(
+    Layer.provideMerge(configLayer({ password: Redacted.make(consolePassword), ...overrides })),
+    Layer.provide(NodeFileSystem.layer)
+  )
+const recording = recordingWith()
 
 describe("Quai Home's logs", () => {
   it.effect("keeps each line it logs, oldest first, a failure with its stack", () =>
@@ -41,7 +44,21 @@ describe("Quai Home's logs", () => {
       }
       expect(text).toContain(`apikey=${redacted}`)
       expect(text).toContain(`//${redacted}@qbittorrent:8080`)
-    }).pipe(Effect.provide(recording)))
+    }).pipe(Effect.scoped, Effect.provide(recording)))
+
+  it.effect("leave out a key changed since, from the lines logged while it was held", () =>
+    Effect.gen(function*() {
+      const settings = yield* ServiceSettings
+      const read = yield* redactedLogs
+      yield* settings.save("sonarr", { url: "http://sonarr:8989", secret: "old-sonarr-key" })
+      yield* settle
+      yield* Effect.logInfo("GET http://sonarr:8989/api/v3/series with X-Api-Key old-sonarr-key")
+      yield* settings.save("sonarr", { url: "http://sonarr:8989", secret: "new-sonarr-key" })
+      yield* settle
+      const text = (yield* read).map((line) => line.text).join("\n")
+      expect(text).not.toContain("old-sonarr-key")
+      expect(text).toContain(`X-Api-Key ${redacted}`)
+    }).pipe(Effect.scoped, Effect.provide(recordingWith({ sonarr: null }))))
 
   it("knows every secret it holds: the services' keys and passwords, the console's password", () => {
     const secrets = secretsOf(testConfig, Redacted.make(consolePassword))

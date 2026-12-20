@@ -44,8 +44,8 @@ export const recordLogs = (keep: number = keptLogLines) => {
 
 // A secret in an address's query (a webhook's token, an *arr's `apikey`, Plex's token).
 const secretParameter = /([?&](?:token|api_?key|x-plex-token|password|secret)=)[^&\s"'<>]+/gi
-// A login in an address: `http://user:password@host`.
-const loginInAddress = /(\/\/)[^/\s:@]+:[^/\s@]+@/g
+// A login in an address: `http://user:password@host`, up to its last `@`: a password may hold one.
+const loginInAddress = /(\/\/)[^/\s:@]+:[^/\s]+@/g
 // An Authorization header's value, or a header that carries a key.
 const tokenHeader = /((?:Bearer|MediaBrowser Token=)\s*"?)[\w.~+/=-]+/gi
 const keyHeader = /((?:x-api-key|x-plex-token)["']?\s*[:=]\s*["']?)[^\s"',}]+/gi

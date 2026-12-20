@@ -1,6 +1,6 @@
 import type { HomeLogLine } from "@quai/api"
 import { recordLogs, redact } from "@quai/domain/Logs.ts"
-import { Context, Effect, Layer, Logger, Redacted } from "effect"
+import { Context, Effect, Layer, Logger, PubSub, Redacted } from "effect"
 import { allServices, type Endpoints, HomeConfig } from "./Config.ts"
 import { ServiceSettings } from "./ServiceSettings.ts"
 
@@ -30,13 +30,20 @@ export const secretsOf = (endpoints: Endpoints, consolePassword: Redacted.Redact
   return consolePassword === null ? secrets : [...secrets, Redacted.value(consolePassword)]
 }
 
-/** Quai Home's logs as a report carries them: each secret it holds now, and the shape of others, taken out. */
+/**
+ * Quai Home's logs as a report carries them: each secret it held since it started taken out (a key
+ * changed since was in the lines logged before), and the shape of others.
+ */
 export const redactedLogs = Effect.gen(function*() {
   const logs = yield* HomeLogs
   const settings = yield* ServiceSettings
   const config = yield* HomeConfig
-  return Effect.map(settings.current, (endpoints) => {
-    const secrets = secretsOf(endpoints, config.password)
-    return logs.lines().map((line) => ({ ...line, text: redact(line.text, secrets) }))
+  const held = new Set<string>()
+  const hold = Effect.map(settings.current, (endpoints) => {
+    for (const secret of secretsOf(endpoints, config.password)) held.add(secret)
   })
+  const changes = yield* settings.changes
+  yield* hold
+  yield* Effect.forkScoped(Effect.forever(Effect.andThen(PubSub.take(changes), hold)))
+  return Effect.map(hold, () => logs.lines().map((line) => ({ ...line, text: redact(line.text, [...held]) })))
 })
