@@ -137,7 +137,7 @@ describe("the iPhone's generated client", () => {
 
 describe("the iPhone's flows", () => {
   it("offers back, by kind, the built-in flows Quai ships (FlowEditing.builtIns)", () => {
-    const swift = readFileSync(new URL("../../../apps/ios/Quai/Views/FlowEditing.swift", import.meta.url), "utf8")
+    const swift = readFileSync(new URL("../../../apps/ios/Quai/Views/Flows/FlowEditing.swift", import.meta.url), "utf8")
     const listed = [...swift.matchAll(/BuiltIn\(subject: \.(\w+), id: "([^"]+)"\)/g)].map((
       match
     ) => [match[2], match[1]])

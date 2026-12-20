@@ -1,0 +1,70 @@
+import Foundation
+import OpenAPIRuntime
+
+// The services Quai Home reaches, and the alerts going on.
+extension Connection {
+    func loadServices() async {
+        await read(\.services, failure: \.servicesError) { try await $0.getServices().ok.body.json }
+    }
+
+    /// Read with the Home's other tiles; a failure keeps what was shown.
+    func loadAlerts() async {
+        if let read = try? await requiredClient().listAlerts().ok.body.json { alerts = read }
+    }
+
+    /// Reads the home's alert settings again, kept in `alertSettings`; a save made meanwhile wins.
+    func loadAlertSettings() async throws {
+        let saves = alertSettingsSaves
+        let read = try await reading { try await $0.getAlertSettings().ok.body.json }
+        if saves == alertSettingsSaves { alertSettings = read }
+    }
+
+    /// Saves the home's alert settings, for every iPhone: shown at once, the alerts read again after.
+    func saveAlertSettings(_ settings: Components.Schemas.AlertSettings) async throws {
+        alertSettings = settings
+        alertSettingsSaves += 1
+        _ = try await requiredClient().saveAlertSettings(body: .json(settings)).ok
+        await loadAlerts()
+    }
+
+    /// The *arr tests the indexers (proxies, download clients) its alert is about again; a test that
+    /// passes clears an indexer's or a download client's failure, Prowlarr's health check (which
+    /// Quai Home then runs) a proxy's, and the alert goes at the next read.
+    func testAgain(_ alert: Components.Schemas.ActiveAlert) async throws {
+        _ = try await requiredClient().testAlertAgain(path: .init(id: alert.id)).noContent
+        await loadAlerts()
+    }
+
+    /// Gluetun stops its VPN and starts it again; running, the alert goes at the next read.
+    func restartVpn(_ alert: Components.Schemas.ActiveAlert) async throws {
+        _ = try await requiredClient().restartVpn(path: .init(id: alert.id)).noContent
+        await loadAlerts()
+    }
+
+    /// Whether Quai Home reaches this service, as the alerts say; unknown (not read yet, an older
+    /// Cloud): yes, so nothing hides by mistake.
+    func reaches(_ service: Components.Schemas.Service) -> Bool {
+        alerts?.services?.contains(service) ?? true
+    }
+
+    /// Whether the home has a download client; false until known.
+    var hasDownloadClient: Bool { !downloadClientsReached.isEmpty }
+
+    private var downloadClientsReached: [(Components.Schemas.Service, String)] {
+        let names: [(Components.Schemas.Service, String)] = [
+            (.qbittorrent, "qBittorrent"), (.transmission, "Transmission"), (.deluge, "Deluge"), (.rtorrent, "rTorrent"),
+        ]
+        return names.filter { alerts?.services?.contains($0.0) ?? false }
+    }
+
+    /// The home's download client, by its name; in general words with several of them (a torrent is in
+    /// one, Quai Home knows which) or when not known yet (the alerts not read).
+    var downloadClientName: String {
+        let reached = downloadClientsReached
+        switch reached.count {
+        case 0: return "the download client"
+        case 1: return reached[0].1
+        default: return "their download client"
+        }
+    }
+}

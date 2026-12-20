@@ -1,0 +1,60 @@
+import Foundation
+import OpenAPIRuntime
+
+// What each tab reads when it opens.
+extension Connection {
+    /// Reads again what a tab shows, each time it opens and each time the app comes back to the
+    /// front on it: a status changed elsewhere shows without pulling. The reads run together;
+    /// `now` (a pull) has the worked-out lists worked out again.
+    func reload(_ tab: AppTab, now: Bool = false) async {
+        guard isPaired else { return }
+        await withDiscardingTaskGroup { group in
+            for read in tab.reads {
+                group.addTask { await self.load(read, now: now) }
+            }
+        }
+    }
+
+    private func load(_ read: TabRead, now: Bool) async {
+        switch read {
+        case .fixes: await loadFixes(now: now)
+        case .homeTiles: await loadPreferences()
+        case .requests: await loadRequests(now: now)
+        case .suggestions: await loadSuggestions(now: now)
+        case .upcoming: await loadUpcoming(now: now)
+        case .library: await loadLibrary()
+        case .journal: await loadJournal()
+        case .services: await loadServices()
+        case .trackers: await loadTrackersTile()
+        case .seedingOnly: await loadSeedingOnly()
+        }
+    }
+
+    /// A read that hasn't answered yet: no value, no failure of its own, and the server not out of
+    /// reach (that is an answer too: the dot says it), so its screen still shows it loading.
+    func awaits(_ value: Any?, failure: String?) -> Bool {
+        Self.awaits(hasValue: value != nil, failure: failure, serverError: lastError)
+    }
+
+    static func awaits(hasValue: Bool, failure: String?, serverError: String?) -> Bool {
+        !hasValue && failure == nil && serverError == nil
+    }
+}
+
+/// What a tab shows, read each time it opens.
+enum TabRead: Equatable {
+    case fixes, homeTiles, requests, suggestions, upcoming, library, journal, services, trackers, seedingOnly
+}
+
+extension AppTab {
+    /// Run together; Settings and Search read on demand.
+    var reads: [TabRead] {
+        switch self {
+        // What only seeds, for the large Storage tile's line: the list Quai Home keeps, served at once.
+        case .home: [.fixes, .homeTiles, .requests, .suggestions, .upcoming, .library, .services, .trackers, .seedingOnly]
+        case .library: [.library]
+        case .activity: [.journal]
+        case .settings, .search: []
+        }
+    }
+}

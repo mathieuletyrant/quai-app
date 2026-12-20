@@ -1,0 +1,327 @@
+import SwiftUI
+
+/// A title of the library, opened from its poster: where it stands, its story; a movie's
+/// file, a series' seasons with what each misses; Search now and an interactive search for what Radarr or Sonarr wants,
+/// Monitor for a title it doesn't monitor, and for a series, its other seasons to add (or request
+/// through Seerr) or its next seasons to follow. Then its title info from Seerr: Cast &
+/// Crew, Where to watch, Recommendations, Studios; a face or a poster opens its page in place.
+struct TitleDetailView: View {
+    let item: LibraryItem
+    /// Set on a page pushed in a title's sheet: closes the sheet.
+    var closeSheet: (() -> Void)?
+    @Environment(Connection.self) private var connection
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @State private var adding: SearchResult?
+    /// The series' id while the add flow works on it.
+    @State private var working: String?
+    @State private var monitoring = false
+    @State private var notice: String?
+    @State private var noticeTitle = "Added"
+    @State private var failure: String?
+    @State private var failureTitle = "Couldn't monitor it"
+    /// Read when the page opens: nil until then, or when it couldn't be.
+    @State private var detail: TitleDetail?
+    @State private var detailError: String?
+    /// Its torrents, read after the rest: nil until then, or when they couldn't be.
+    @State private var torrents: TitleTorrents?
+    @State private var torrentsError: String?
+    /// Its subtitles with Bazarr's, read after the rest: nil until then, without Bazarr, or when they couldn't be.
+    @State private var subtitles: TitleSubtitles?
+    @State private var subtitlesError: String?
+    @State private var subtitlesSearch = SubtitlesSearch()
+    @State private var toDelete: TitleToDelete?
+    /// The id (the title's, or a season's) whose Search now runs, and those that ran.
+    @State private var searching: String?
+    @State private var searched: Set<String> = []
+    @State private var interactive: InteractiveSearch?
+    @State private var grabbed = Grabbed()
+    /// What Seerr says of it (GLOSSARY: title info): nil until read, or when it can't be.
+    @State private var info: TitleInfo?
+
+    /// The series to get more seasons of: added straight to Sonarr, or requested when this iPhone
+    /// requests through Seerr (Quai Home reaching it, the series with a TMDB id).
+    private var requestable: SearchResult? {
+        guard let series = item.moreSeasons else { return nil }
+        guard connection.requestsThroughSeerr else { return series }
+        return connection.reaches(.seerr) && series.tmdbId != nil ? series : nil
+    }
+
+    private var shortcuts: [TitleShortcut] {
+        var shown: [TitleShortcut] = []
+        if let trailer = info?.trailer { shown.append(.trailer { openURL(trailer) }) }
+        if let webUrls = item.webUrls, !webUrls.isEmpty {
+            shown.append(.service(item.serviceName) {
+                Task { if let page = await connection.siteToOpen(webUrls) { openURL(page) } }
+            })
+        }
+        return shown
+    }
+
+    private var statusLine: (text: String, color: Color) {
+        switch item.status {
+        case .available:
+            if let have = item.episodes?.have, have > 0 {
+                return ("Available · \(have == 1 ? "1 episode" : "\(have) episodes") on disk", Palette.ok)
+            }
+            return ("Available", Palette.ok)
+        case .downloading:
+            return (["Downloading", item.progress.map(Format.percent)].compactMap(\.self).joined(separator: " · "), Palette.downloads)
+        case .wanted:
+            return (item.kind == .movie ? "Wanted · no file yet" : "Wanted · episodes missing", Palette.wantedText)
+        case .notAvailable:
+            return (item.kind == .movie ? "Not available · not out yet" : "Nothing missing · nothing to download", Palette.secondaryText)
+        case .notMonitored:
+            return ("Not monitored", Palette.secondaryText)
+        }
+    }
+
+    var body: some View {
+        TitlePage(
+            poster: item.posterUrl,
+            title: item.title,
+            facts: [item.caption, item.runtimeLabel, Rating.label(info?.rating)].compactMap(\.self).joined(separator: " · "),
+            genres: item.genres.flatMap { $0.isEmpty ? nil : $0.prefix(3).joined(separator: ", ") },
+            status: statusLine,
+            shortcuts: shortcuts,
+            close: closeSheet == nil ? { dismiss() } : nil
+        ) {
+            if item.status == .downloading, let progress = item.progress {
+                ProgressBar(value: progress, color: Palette.downloads)
+            }
+            if let notice {
+                MessageTile(title: noticeTitle, message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
+            }
+            if let detail, detail.searchable { searches(detail) }
+            if item.status == .notMonitored {
+                monitorButton
+            }
+            if let series = requestable {
+                if working == series.id {
+                    ProgressView().frame(maxWidth: .infinity)
+                } else {
+                    // Second to Search now or Monitor when they show: one main action per page.
+                    Button(RequestButton.moreSeasons.label(requests: connection.requestsThroughSeerr)) { adding = series }
+                        .buttonStyle(PillButtonStyle(prominent: detail?.searchable != true && item.status != .notMonitored))
+                        .accessibilityIdentifier("request-more-seasons")
+                }
+            }
+        } details: {
+            StoryCard(overview: item.overview)
+            GroupedSection {
+                if let episodesLine = item.episodesLine {
+                    ListRow(title: "Episodes", value: episodesLine)
+                }
+                if let releaseDay = item.releaseDay.flatMap({ Format.day($0) }) {
+                    ListRow(title: "Release day", value: releaseDay)
+                }
+                if let addedAt = item.addedAt {
+                    ListRow(title: "Added", value: Date(timeIntervalSince1970: addedAt).formatted(date: .abbreviated, time: .omitted))
+                }
+                ListRow(title: "In", value: item.serviceName)
+            }
+            if let file = detail?.file {
+                MediaFileSection(
+                    file: file, subtitles: subtitles?.of(item.id), subtitlesSearch: subtitlesSearch, searchSubtitles: searchSubtitles
+                )
+            }
+            if let seasons = detail?.seasons, !seasons.isEmpty {
+                SeasonsSection(
+                    seasons: seasons, next: detail?.next, searching: searching, searched: searched,
+                    search: searchNow, grabbed: grabbed,
+                    interactiveSearch: detail?.interactiveSearch == true ? { id, code in openInteractiveSearch(id, code: code) } : nil,
+                    subtitles: subtitles, subtitlesSearch: subtitlesSearch, searchSubtitles: searchSubtitles
+                )
+            }
+            if detail?.hasFiles == true, let torrents = torrents?.shown(hasDownloadClient: connection.hasDownloadClient) {
+                TitleTorrentsSection(torrents: torrents)
+            }
+            ForEach([detailError, torrentsError ?? torrents?.unavailableLine, subtitlesError].compactMap(\.self), id: \.self) { problem in
+                ScreenNote(problem)
+            }
+            if let info {
+                TitleInfoSections(info: info)
+            }
+            if item.canBeDeleted {
+                GroupedSection {
+                    Button { toDelete = TitleToDelete(id: item.id, title: item.title) } label: {
+                        ListRow(title: item.kind.deleteLabel, systemImage: "trash", iconColor: Palette.alert)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("delete-title")
+                }
+            }
+        }
+        .posterBackdrop(item.posterThumbnail)
+        .addFlow($adding, working: $working) { outcome in
+            noticeTitle = outcome.title
+            notice = outcome.notice
+        }
+        .interactiveSearchPage($interactive) { grabbed.insert($0) }
+        .pushedInTitleSheet(closeSheet, shortcuts: shortcuts)
+        // Gone from the library, or without its files: its page closes.
+        .deleteTitleSheet($toDelete) { if let closeSheet { closeSheet() } else { dismiss() } }
+        .task(id: item.id) { await loadDetail() }
+        .task(id: item.id) { await loadTorrents() }
+        .task(id: item.id) { await loadSubtitles() }
+        .task(id: item.tmdbId) { await loadInfo() }
+        .failureAlert(failureTitle, failure: $failure)
+    }
+
+    /// Monitor (GLOSSARY): a title Radarr or Sonarr doesn't monitor (one added for later), monitored
+    /// and searched for: a series, every season with aired episodes missing.
+    @ViewBuilder private var monitorButton: some View {
+        if monitoring {
+            ProgressView().frame(maxWidth: .infinity)
+        } else {
+            Button("Monitor") { monitor() }
+                .buttonStyle(PillButtonStyle(prominent: detail?.searchable != true))
+                .accessibilityIdentifier("monitor")
+        }
+    }
+
+    private func monitor() {
+        monitoring = true
+        notice = nil
+        Task {
+            do {
+                try await Felt.result(await connection.monitor(item))
+                noticeTitle = "Monitored"
+                notice = "\(item.serviceName) is looking for it, and grabs what it finds as it would on its own."
+            } catch {
+                failureTitle = "Couldn't monitor it"
+                failure = error.message(replacing: failure)
+            }
+            monitoring = false
+        }
+    }
+
+    /// Nothing shows when it can't be read: the rest of the page doesn't need it.
+    private func loadInfo() async {
+        guard let tmdbId = connection.titleInfoId(of: item) else { return }
+        info = try? await connection.titleInfo(item.kind, tmdbId: tmdbId)
+    }
+
+    private func loadDetail() async {
+        do {
+            detail = try await connection.titleDetail(item)
+            detailError = nil
+        } catch where error.isCancellation {
+            return
+        } catch {
+            detailError = "Couldn't read its files: \(error.quaiMessage)"
+        }
+    }
+
+    private func loadTorrents() async {
+        do {
+            torrents = try await connection.titleTorrents(item)
+            torrentsError = nil
+        } catch where error.isCancellation {
+            return
+        } catch {
+            torrentsError = "Couldn't read its torrents: \(error.quaiMessage)"
+        }
+    }
+
+    private func loadSubtitles() async {
+        guard connection.reaches(.bazarr) else { return }
+        do {
+            subtitles = try await connection.titleSubtitles(item)
+            subtitlesError = nil
+        } catch where error.isCancellation {
+            return
+        } catch {
+            subtitlesError = "Couldn't read its subtitles: \(error.quaiMessage)"
+        }
+    }
+
+    private func searchSubtitles(_ id: String) {
+        subtitlesSearch.running = id
+        Task {
+            do {
+                try await Felt.result(await connection.searchSubtitles(id))
+                subtitlesSearch.asked.insert(id)
+            } catch {
+                failureTitle = "Couldn't search"
+                failure = error.message(replacing: failure)
+            }
+            subtitlesSearch.running = nil
+        }
+    }
+
+    /// The title's searches, until what it misses was grabbed. A series' interactive searches are its
+    /// seasons' and its episodes'.
+    @ViewBuilder private func searches(_ detail: TitleDetail) -> some View {
+        if grabbed.has(allOf: detail) {
+            MessageTile(
+                title: "Grabbed",
+                message: "\(item.serviceName) is downloading it.",
+                systemImage: "checkmark.circle.fill",
+                color: Palette.ok
+            )
+        } else if item.kind == .movie, detail.interactiveSearch == true {
+            if searched.contains(item.id) || searching == item.id {
+                movieSearches
+            } else {
+                // One under the other where the page is too narrow (its left column on a wide screen) or the text too large.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { movieSearches.frame(minWidth: 150) }
+                    VStack(spacing: 10) { movieSearches }
+                }
+            }
+        } else {
+            searchNowButton
+        }
+    }
+
+    @ViewBuilder private var movieSearches: some View {
+        searchNowButton
+        interactiveSearchButton
+    }
+
+    private var interactiveSearchButton: some View {
+        Button("Interactive search") { openInteractiveSearch(item.id) }
+            .buttonStyle(PillButtonStyle(prominent: false))
+            .accessibilityIdentifier("interactive-search")
+    }
+
+    /// `code`: the season's or the episode's ("S02", "S02E09").
+    private func openInteractiveSearch(_ id: String, code: String? = nil) {
+        interactive = connection.interactiveSearch(
+            id, title: [item.title, code].compactMap(\.self).joined(separator: " · "), in: item
+        )
+    }
+
+    /// The title's own Search now: the movie, or every season that misses episodes.
+    @ViewBuilder private var searchNowButton: some View {
+        if searched.contains(item.id) {
+            MessageTile(
+                title: "Searching",
+                message: "\(item.serviceName) is looking for it on the indexers, and grabs what it finds as it would on its own.",
+                systemImage: "magnifyingglass.circle.fill",
+                color: Palette.ok
+            )
+        } else if searching == item.id {
+            ProgressView().frame(maxWidth: .infinity)
+        } else {
+            Button("Search now") { searchNow(item.id) }
+                .buttonStyle(PillButtonStyle())
+                .accessibilityIdentifier("search-now")
+        }
+    }
+
+    private func searchNow(_ id: String) {
+        searching = id
+        Task {
+            do {
+                try await Felt.result(await connection.searchNow(id))
+                searched.insert(id)
+            } catch {
+                failureTitle = "Couldn't search"
+                failure = error.message(replacing: failure)
+            }
+            searching = nil
+        }
+    }
+}
