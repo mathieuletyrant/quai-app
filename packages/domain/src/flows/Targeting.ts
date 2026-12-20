@@ -136,7 +136,7 @@ export const lastStepDone = (flow: Flow): ActivityContent => ({ step: flow.steps
 
 /**
  * Decides what an engine push becomes on the iPhone whose flow it is: a start, updates while
- * shown, the end with the flow's linger; nothing while it stays swiped away, or quiet for a start.
+ * shown, the end with the flow's linger (none for a title deleted); nothing while it stays swiped away, or quiet for a start.
  */
 export const deliveryFor = (push: Push, flow: Flow, target: Target, now: number): Delivery => {
   const content = contentFor(flow, push.activity)
@@ -147,7 +147,8 @@ export const deliveryFor = (push: Push, flow: Flow, target: Target, now: number)
     return startDelivery(startToken, attributesFor(flow, push.activity), content)
   }
   if (push._tag === "End") {
-    return endDelivery(target.channel, content ?? lastStepDone(flow), now + flow.lingerMinutes * 60_000)
+    const dismissAt = push.deleted === true ? now : now + flow.lingerMinutes * 60_000
+    return endDelivery(target.channel, content ?? lastStepDone(flow), dismissAt)
   }
   if (content === null) return none
   if (target.channel !== null) return { _tag: "Update", channel: target.channel, content }

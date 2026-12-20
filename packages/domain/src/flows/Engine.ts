@@ -1,5 +1,13 @@
 import { type Flow, type FlowStep, isDataEvent } from "@quai/api"
-import { type FlowEvent, type MediaLookup, narrowsLookup, type Subject, type Values, widenLookup } from "./Events.ts"
+import {
+  type FlowEvent,
+  type MediaLookup,
+  narrowsLookup,
+  type Subject,
+  titleKeyOf,
+  type Values,
+  widenLookup
+} from "./Events.ts"
 
 /** Timings from the spec. */
 export const Timing = {
@@ -51,6 +59,8 @@ export const emptyState: EngineState = { activities: new Map() }
 export interface Push {
   readonly _tag: "Start" | "Update" | "End"
   readonly activity: Activity
+  /** An end whose title was deleted: off the screen at once, not after the flow's linger. */
+  readonly deleted?: true
 }
 
 export interface Result {
@@ -334,6 +344,26 @@ const movedTo = (
     endedAt: step.ends ? now : null
   }
   return { activity: pushed(next, now), push: step.ends ? "End" : "Update" }
+}
+
+// A title deleted.
+
+/**
+ * A title deleted (GLOSSARY: Delete): its activities are over, whatever step they were on (searched
+ * for, imported, waiting for the media server). Each still running ends off the screen at once, and
+ * all are forgotten: adding it again starts a new one.
+ */
+export const onDeleted = (state: EngineState, titleKey: string, now: number): Result => {
+  const activities = new Map(state.activities)
+  const pushes: Array<Push> = []
+  for (const activity of state.activities.values()) {
+    if (titleKeyOf(activity.subjectKey) !== titleKey) continue
+    activities.delete(activity.key)
+    if (activity.endedAt === null) {
+      pushes.push({ _tag: "End", activity: { ...activity, endedAt: now, lastEventAt: now }, deleted: true })
+    }
+  }
+  return { state: pushes.length === 0 && activities.size === state.activities.size ? state : { activities }, pushes }
 }
 
 // The heartbeat.
