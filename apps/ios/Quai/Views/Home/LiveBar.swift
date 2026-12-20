@@ -15,6 +15,22 @@ struct LiveNow {
     var media: [RunningActivity] { items.compactMap(\.media) }
 }
 
+extension RunningActivity {
+    /// The library's title a media activity follows, read off its key (`<flow>|<subject>`): a
+    /// movie by its TMDB id (`movie:tmdb:1`), a series by its TVDB id (`series:tvdb:1`, one activity
+    /// per torrent: `series:tvdb:1:dl:<hash>`). Nil for any other subject, or a title not in it.
+    func title(in library: Components.Schemas.Library?) -> LibraryItem? {
+        guard let subject = attributes.key.split(separator: "|", maxSplits: 1).dropFirst().first else { return nil }
+        let parts = subject.split(separator: ":")
+        guard parts.count >= 3, let id = Int(parts[2]) else { return nil }
+        switch (String(parts[0]), String(parts[1])) {
+        case ("movie", "tmdb"): return library?.items.first { $0.kind == .movie && $0.tmdbId == id }
+        case ("series", "tvdb"): return library?.items.first { $0.kind == .series && $0.tvdbId == id }
+        default: return nil
+        }
+    }
+}
+
 /// One thing going on right now, as the bar shows it.
 enum LiveItem: Identifiable {
     case playing(RunningActivity)
@@ -214,10 +230,12 @@ struct PlaybackButtons: View {
     }
 }
 
-/// The bar opened: everything playing and downloading, with the playback buttons.
+/// The bar opened: everything playing and downloading, with the playback buttons. A title on its
+/// way opens its page, to look for another release when nothing comes.
 struct LiveSheet: View {
     @Environment(Connection.self) private var connection
     @Environment(\.dismiss) private var dismiss
+    @State private var opened: LibraryItem?
 
     private var live: LiveNow { LiveNow(Today(connection.activities, subjects: connection.flowSubjects)) }
 
@@ -232,7 +250,13 @@ struct LiveSheet: View {
                         PlayingCard(activity: activity)
                     }
                     ForEach(live.media, id: \.attributes.key) { activity in
-                        ActivityRow(activity: activity)
+                        if let item = activity.title(in: connection.library) {
+                            Button { opened = item } label: { ActivityRow(activity: activity) }
+                                .buttonStyle(.plain)
+                                .accessibilityHint("Opens its page")
+                        } else {
+                            ActivityRow(activity: activity)
+                        }
                     }
                 }
                 .padding(.horizontal, Metrics.gutter)
@@ -246,6 +270,14 @@ struct LiveSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
+            }
+            .sheet(item: $opened) { item in
+                TitleSheet { TitleDetailView(item: item) }
+                    .titleSheetSize()
+            }
+            .task {
+                // A title on its way may have been added since the library was last read.
+                await connection.loadLibrary()
             }
             .task {
                 // Open while something moves: follow it closely.
