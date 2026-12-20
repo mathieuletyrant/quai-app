@@ -715,7 +715,9 @@ struct AppScreenshots {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.overrideUserInterfaceStyle = style
-        window.rootViewController = UIHostingController(rootView: view.environment(connection))
+        // The screens as the app shows them in front: a window of the test host isn't active of
+        // itself, and a tab reads only once the app is (`TabOpening`). `Launching` sets its own.
+        window.rootViewController = UIHostingController(rootView: view.environment(connection).environment(\.scenePhase, .active))
         window.makeKeyAndVisible()
         windows.append(window)
         return window
