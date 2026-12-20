@@ -77,17 +77,32 @@ enum ReportFile {
         LogFile.timestamp(Date(timeIntervalSince1970: epochMilliseconds / 1000))
     }
 
-    /// iOS's own lines about this launch of the app at error level or above, from frameworks rather
-    /// than Quai (whose lines the app's log has): the network, Live Activities, SwiftUI. The last `limit`.
+    /// iOS's own lines about this launch of the app that the report keeps (`systemLine`). The last `limit`.
     static func systemLog(limit: Int = 300) -> [String] {
         guard let store = try? OSLogStore(scope: .currentProcessIdentifier),
               let entries = try? store.getEntries()
         else { return [] }
         let lines = entries.lazy
             .compactMap { $0 as? OSLogEntryLog }
-            .filter { $0.subsystem != AppLog.subsystem && $0.level.rawValue >= OSLogEntryLog.Level.error.rawValue }
-            .map { "\(LogFile.timestamp($0.date)) [\($0.level == .fault ? "fault" : "error")] \($0.subsystem) \($0.category): \($0.composedMessage)" }
+            .compactMap { systemLine(.init(date: $0.date, level: $0.level, subsystem: $0.subsystem, category: $0.category, message: $0.composedMessage)) }
         return Array(Array(lines).suffix(limit))
+    }
+
+    /// One of iOS's lines about the app, when it is at error level or above and from a framework
+    /// rather than Quai (whose lines the app's log has): the network, Live Activities, SwiftUI.
+    static func systemLine(_ entry: SystemEntry) -> String? {
+        guard entry.subsystem != AppLog.subsystem, entry.level.rawValue >= OSLogEntryLog.Level.error.rawValue else { return nil }
+        let level = entry.level == .fault ? "fault" : "error"
+        return "\(LogFile.timestamp(entry.date)) [\(level)] \(entry.subsystem) \(entry.category): \(entry.message)"
+    }
+
+    /// One of iOS's lines, as `OSLogStore` reads it.
+    struct SystemEntry {
+        var date: Date
+        var level: OSLogEntryLog.Level
+        var subsystem: String
+        var category: String
+        var message: String
     }
 
     /// Writes the report for this iPhone in a temporary file, to share: Quai Home's part read now.
@@ -115,10 +130,16 @@ enum ReportFile {
                 crashes: CrashReports.all(),
                 home: home
             )
-            let report = ReportFile.redacted(ReportFile.text(parts), secrets: secrets)
-            return (try? Data(report.utf8).write(to: url, options: .atomic)) != nil
+            return ReportFile.write(parts, secrets: secrets, to: url)
         }.value
         return written ? url : nil
+    }
+
+    /// Writes the report of `parts` at `url`, each of `secrets` taken out of the whole of it; false
+    /// when the file couldn't be written.
+    static func write(_ parts: Parts, secrets: [String], to url: URL) -> Bool {
+        let report = redacted(text(parts), secrets: secrets)
+        return (try? Data(report.utf8).write(to: url, options: .atomic)) != nil
     }
 }
 

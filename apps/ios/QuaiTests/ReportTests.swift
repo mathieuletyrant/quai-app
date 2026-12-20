@@ -107,6 +107,40 @@ struct ReportFileTests {
         #expect(ReportFile.redacted("a cat", secrets: ["cat", ""]) == "a cat")
     }
 
+    @Test func writesItsFileWithoutTheDeviceTokenAnywhere() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "report-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "report.txt")
+        let token = "device.token.1234"
+        let leaky = ReportFile.Parts(
+            diagnostics: "Session \(token)",
+            appLog: "GET /api/library?token=\(token) 200",
+            systemLog: ["nw: \(token)"],
+            crashes: [#"{"token":"\#(token)"}"#],
+            home: .failed("401 for \(token)")
+        )
+        #expect(ReportFile.write(leaky, secrets: [token], to: url))
+        let written = try String(contentsOf: url, encoding: .utf8)
+        #expect(!written.contains(token))
+        #expect(written.components(separatedBy: "<redacted>").count == 6)
+    }
+
+    @Test func saysWhenItsFileCouldntBeWritten() {
+        let nowhere = FileManager.default.temporaryDirectory.appending(path: "missing-\(UUID().uuidString)/report.txt")
+        #expect(!ReportFile.write(parts(.notPaired), secrets: [], to: nowhere))
+    }
+
+    @Test func keepsIOSsErrorsAboutTheAppButNotQuaisOwnLines() {
+        #expect(ReportFile.systemLine(.init(date: date, level: .error, subsystem: "com.apple.network", category: "connection", message: "nw_connection failed"))
+            == "2026-12-03T18:00:00.000Z [error] com.apple.network connection: nw_connection failed")
+        #expect(ReportFile.systemLine(.init(date: date, level: .fault, subsystem: "com.apple.SwiftUI", category: "Invalid", message: "cycle"))
+            == "2026-12-03T18:00:00.000Z [fault] com.apple.SwiftUI Invalid: cycle")
+        #expect(ReportFile.systemLine(.init(date: date, level: .notice, subsystem: "com.apple.network", category: "connection", message: "ready")) == nil)
+        // Quai's own lines are already in the app's log.
+        #expect(ReportFile.systemLine(.init(date: date, level: .error, subsystem: AppLog.subsystem, category: "app", message: "twice")) == nil)
+    }
+
     @Test func isNamedForWhenItWasMade() throws {
         let paris = try #require(TimeZone(identifier: "Europe/Paris"))
         #expect(ReportFile.fileName(at: date, in: paris) == "Quai report 2026-12-03 19.00.txt")
@@ -115,5 +149,19 @@ struct ReportFileTests {
     @Test func indentsACrashReportsJSON() {
         #expect(CrashReports.pretty(Data(#"{"b":1,"a":[2]}"#.utf8)) == "{\n  \"a\" : [\n    2\n  ],\n  \"b\" : 1\n}")
         #expect(CrashReports.pretty(Data("not json".utf8)) == "not json")
+    }
+}
+
+struct CrashFilesTests {
+    @Test func keepsOnlyTheNewestPastItsLimit() {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "crashes-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let files = CrashFiles(directory: directory, limit: 3)
+        #expect(files.all().isEmpty)
+        // Saved out of order: kept by when each ended.
+        for ended in [1, 5, 2, 4, 3] {
+            files.save(Data(#"{"ended":\#(ended)}"#.utf8), endedAt: Date(timeIntervalSince1970: 1_796_320_800 + Double(ended)))
+        }
+        #expect(files.all() == ["{\n  \"ended\" : 3\n}", "{\n  \"ended\" : 4\n}", "{\n  \"ended\" : 5\n}"])
     }
 }
