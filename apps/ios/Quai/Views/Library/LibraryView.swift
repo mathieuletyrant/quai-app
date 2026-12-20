@@ -227,15 +227,22 @@ struct LibrarySearchField: View {
                 Button {
                     text = ""
                 } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.tertiaryText)
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Palette.tertiaryText)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .padding(.trailing, -12)
                 .accessibilityLabel("Clear the search")
             }
         }
         .font(QuaiFont.body)
         .padding(.horizontal, 16)
         .frame(minHeight: 48)
+        // The whole capsule takes the touch: through the glass alone, a tap beside the icons reached the
+        // poster under the field and opened it.
+        .contentShape(Capsule())
         .glassEffect(.regular.interactive(), in: Capsule())
         .accessibilityIdentifier("library-search")
     }
