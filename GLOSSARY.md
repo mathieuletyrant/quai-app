@@ -322,8 +322,8 @@ changes; shown lighter on a dark screen, or darker on a light one, only as far a
 _Avoid_: tint, accent color
 
 **Requester** (`seerrUserId`). The Seerr user an iPhone requests titles as, through Seerr, chosen in
-Settings → *Add or request* ("As Sam"; shown only when Quai Home reaches Seerr); one that chose
-none (*Directly*, to Radarr and Sonarr) *adds* them instead.
+Settings → *Add or request* (shown only when Quai Home reaches Seerr); one that chose none
+(*Straight to Radarr and Sonarr*, "Directly") *adds* them instead.
 _Avoid_: Nobody
 
 ## Flows and Live Activities
