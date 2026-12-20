@@ -119,10 +119,7 @@ private struct TrackerLines: View {
     @Binding var choose: StoragePeriod
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if measure == .downloads {
-                StandingLegend().padding(.horizontal, 4)
-            }
+        VStack(alignment: .leading, spacing: 10) {
             GroupedSection {
                 ForEach(entries) { entry in
                     NavigationLink {
@@ -132,6 +129,9 @@ private struct TrackerLines: View {
                     }
                     .buttonStyle(.plain)
                 }
+            }
+            if measure == .downloads {
+                StandingLegend().padding(.horizontal, 4)
             }
         }
     }
@@ -145,19 +145,22 @@ private struct TrackerLine: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                if let state = entry.state { IndexerDot(state: state, spoken: true) }
-                Text(entry.name)
-                    .font(QuaiFont.bodyEmphasized)
-                    .foregroundStyle(entry.state?.isDisabled == true ? Palette.secondaryText : Palette.primaryText)
-                    .lineLimit(1)
-                if let state = entry.state, state.state != .works { IndexerStateWord(state: state) }
-                if entry.ratio?.isFreeleech == true {
-                    Badge(text: "FREELEECH", fill: Palette.ok.opacity(0.16), color: Palette.ok)
+            // On one baseline: the name, the figure and its unit, the chevron.
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                // The state said by its dot's color alone; VoiceOver says it.
+                HStack(spacing: 8) {
+                    if let state = entry.state { IndexerDot(state: state, spoken: true) }
+                    Text(entry.name)
+                        .font(QuaiFont.bodyEmphasized)
+                        .foregroundStyle(entry.state?.isDisabled == true ? Palette.secondaryText : Palette.primaryText)
+                        .lineLimit(1)
+                    if entry.ratio?.isFreeleech == true {
+                        Badge(text: "FREELEECH", fill: Palette.ok.opacity(0.16), color: Palette.ok)
+                    }
                 }
                 Spacer(minLength: 8)
                 figure
-                Image(systemName: "chevron.right")
+                Text(Image(systemName: "chevron.right"))
                     .font(.system(.caption, weight: .bold))
                     .foregroundStyle(Palette.tertiaryText)
             }
