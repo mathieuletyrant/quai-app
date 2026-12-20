@@ -44,6 +44,15 @@ describe("a tracker's downloads, worked out", () => {
     expect([siteOfUrl(""), siteOfUrl(undefined), siteOfUrl("not a url")]).toEqual([undefined, undefined, undefined])
   })
 
+  it("each of the demo's made-up trackers is a site of its own, under Quai's demo", () => {
+    expect([
+      siteOf("aurora.demo.quai.stream"),
+      siteOf("tracker.lantern.demo.quai.stream"),
+      siteOf("demo.quai.stream"),
+      siteOf("quai.stream")
+    ]).toEqual(["aurora.demo.quai.stream", "lantern.demo.quai.stream", "quai.stream", "quai.stream"])
+  })
+
   it("its standing: free when it took nearly nothing, else 1 or more, or below 1", () => {
     // A cross-seed: its files were on the disk, it took a few pieces checked again.
     expect(standingOf(1000, 9, 0)).toBe("free")

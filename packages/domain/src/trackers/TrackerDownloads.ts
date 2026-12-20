@@ -3,11 +3,20 @@ import type { FinishedTorrent } from "../integrations/downloadClient.ts"
 import { trackerHost } from "../storage/SeedingOnly.ts"
 
 /**
+ * Parents whose subdomains are each a site of their own: the demo home's made-up trackers
+ * (`demo.ts`) all live under Quai's demo, "aurora.demo.quai.stream", "lantern.demo.quai.stream".
+ */
+const sharedParents = ["demo.quai.stream"]
+
+/**
  * The site a host belongs to, its last two labels: "tracker.c411.org" and "c411.org" are one site,
  * "api.v3x.club" and "tracker.v3x.club" another. A tracker's announce host is rarely its web host.
  */
-export const siteOf = (host: string) =>
-  host.toLowerCase().split(".").filter((label) => label !== "").slice(-2).join(".")
+export const siteOf = (host: string) => {
+  const labels = host.toLowerCase().split(".").filter((label) => label !== "")
+  const shared = sharedParents.find((parent) => labels.join(".").endsWith(`.${parent}`))
+  return labels.slice(shared === undefined ? -2 : -(shared.split(".").length + 1)).join(".")
+}
 
 /** The site of a URL ("https://tracker.c411.org/announce/…" → "c411.org"); undefined when it isn't one. */
 export const siteOfUrl = (url: string | undefined): string | undefined => {
