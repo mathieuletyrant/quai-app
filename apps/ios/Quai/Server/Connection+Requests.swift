@@ -26,11 +26,18 @@ extension Connection {
     /// otherwise it adds titles straight to Radarr and Sonarr.
     var requestsThroughSeerr: Bool { devicePreferences?.seerrUserId != nil }
 
-    /// The Seerr user this iPhone requests as, by name: nil while it adds directly, or until the
-    /// users are read.
-    var requesterName: String? {
-        guard let id = devicePreferences?.seerrUserId else { return nil }
-        return seerrUsers?.items.first { $0.id == id }?.name
+    /// Requests as the Seerr user `userId` from now on (nil: adds via Radarr & Sonarr). Shown at
+    /// once; back to the one before when the server didn't save it.
+    func chooseRequester(_ userId: Int?) async throws {
+        guard var next = devicePreferences, next.seerrUserId != userId else { return }
+        let before = next.seerrUserId
+        next.seerrUserId = userId
+        do {
+            try await save(next)
+        } catch {
+            if devicePreferences?.seerrUserId == userId { devicePreferences?.seerrUserId = before }
+            throw error
+        }
     }
 
     /// Seerr's users, for Settings → Add or request.

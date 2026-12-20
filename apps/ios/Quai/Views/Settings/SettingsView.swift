@@ -135,21 +135,7 @@ struct SettingsView: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("theme")
                         // Straight to Radarr and Sonarr, or requested in Seerr: nothing to choose without Seerr.
-                        if connection.reaches(.seerr) {
-                            NavigationLink {
-                                RequesterSettingsView()
-                            } label: {
-                                ListRow(
-                                    title: "Add or request",
-                                    systemImage: "person.crop.circle",
-                                    iconColor: Palette.requests,
-                                    value: connection.requestsThroughSeerr ? connection.requesterName.map { "As \($0)" } ?? "" : "Directly",
-                                    chevron: true
-                                )
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("add-or-request")
-                        }
+                        if connection.reaches(.seerr) { RequesterPicker() }
                     }
 
                     GroupedSection(header: "Posters") {
@@ -246,10 +232,6 @@ struct SettingsView: View {
             .task { try? await connection.loadFixSettings() }
             .task { postersBytes = await Posters.shared.keptBytes() }
             .task { await connection.loadHealth() }
-            // The name "Add or request" shows; read only when someone is chosen.
-            .task(id: connection.devicePreferences?.seerrUserId) {
-                if connection.requestsThroughSeerr, connection.requesterName == nil { try? await connection.loadSeerrUsers() }
-            }
             // Again on coming back from a flow, to say what it changed there.
             .onAppear { Task { await connection.loadPreferences() } }
         }

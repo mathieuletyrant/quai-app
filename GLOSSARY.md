@@ -193,14 +193,14 @@ _Avoid_: new version, upgrade
 **Link diagnostics** (`LinkDiagnostics`, `CloudLink`). How Quai Home's link to Quai Cloud has gone
 lately: since when it is up, why it last dropped, why the Cloud refused it and when it tries again,
 the tries since the last Welcome. Shown in the console's Settings → This home, with **Copy
-diagnostics**, the text to paste in a bug report (the app has its own, in Settings → Help
-and, before pairing, under Get help).
+diagnostics**, the text to paste in a bug report (the app's own are in its *report*).
 
 **Report** (`ReportFile`, `HomeReport`, `GET /api/report`). The file a user shares when something
 goes wrong, made by **Share report** in the app's Settings → Help (or Get help, before pairing): one
 text file with the app's diagnostics, its logs, iOS's errors about the app since it opened, the
 crashes and hangs iOS reported (MetricKit, `CrashReports`), and Quai Home's part, read then behind
-the iPhone's token: its logs and the journal's last page, every kind. Made on the iPhone when asked
+the iPhone's token: its logs and the journal's last page, every kind (the iPhone's disk full: its
+diagnostics alone, as text). Made on the iPhone when asked
 and sent only where the user shares it: nothing goes anywhere on its own. Never a token, a key or a
 password: Quai Home takes out each secret it held since it started, and what has the shape of one,
 before it answers (`redact`); the app takes out its token. Not a *pending report*.
@@ -322,8 +322,8 @@ changes; shown lighter on a dark screen, or darker on a light one, only as far a
 _Avoid_: tint, accent color
 
 **Requester** (`seerrUserId`). The Seerr user an iPhone requests titles as, through Seerr, chosen in
-Settings → *Add or request* (shown only when Quai Home reaches Seerr); one that chose none
-(*Straight to Radarr and Sonarr*, "Directly") *adds* them instead.
+Settings → *Add or request*'s menu, under *Request via Seerr as* ("Seerr · Julie"; shown only when
+Quai Home reaches Seerr); one that chose *Add via Radarr & Sonarr* *adds* them instead.
 _Avoid_: Nobody
 
 ## Flows and Live Activities
