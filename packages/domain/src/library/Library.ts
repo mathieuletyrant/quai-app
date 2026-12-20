@@ -20,7 +20,7 @@ import { Fixes } from "../fixes/Fixes.ts"
 import * as FixId from "../fixes/FixId.ts"
 import { Activities } from "../flows/Activities.ts"
 import type { Activity } from "../flows/Engine.ts"
-import { movieKey, seriesKey } from "../flows/Events.ts"
+import { movieKey, seriesKey, titleKeyOf } from "../flows/Events.ts"
 import { FlowStore } from "../flows/FlowStore.ts"
 import { isOwnedBy, runningFlow } from "../flows/Owned.ts"
 import { HomeChanges } from "../home/HomeChanges.ts"
@@ -70,8 +70,7 @@ export const downloadsOf = (running: ReadonlyArray<Activity>, flows: ReadonlyArr
     if (!isOwnedBy(activity.flowId, deviceId)) continue
     const flow = runningFlow(flows, activity.flowId)
     if (flow?.steps[activity.stepIndex]?.on !== "media.grabbed") continue
-    // Series activities are one per torrent (`series:tvdb:1:dl:<hash>`): the series is the prefix.
-    const subject = activity.subjectKey.split(":dl:")[0]!
+    const subject = titleKeyOf(activity.subjectKey)
     const known = progress.get(subject)
     progress.set(subject, known ?? activity.values.progress)
   }

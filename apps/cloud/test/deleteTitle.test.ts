@@ -1,5 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { QuaiApi } from "@quai/api"
+import { Activities } from "@quai/domain/flows/Activities.ts"
+import type { Subject } from "@quai/domain/flows/Events.ts"
 import { deviceKeyOf } from "@quai/domain/home/RequestSignature.ts"
 import type { ArrImports } from "@quai/domain/integrations/arr.ts"
 import { deletionSpace } from "@quai/domain/library/TitleDeletion.ts"
@@ -590,6 +592,50 @@ describe("POST /api/library/:id/delete", () => {
         { episodeFileIds: [31, 32] }
       ])
     }).pipe(Effect.provide(TestApp)))
+
+  describe("its activities", () => {
+    const media = (key: string, mediaType: "movie" | "series"): Subject => ({
+      kind: "media",
+      key,
+      title: "On its way",
+      mediaType
+    })
+    const running = Effect.map(
+      Effect.flatMap(Activities, (engine) => engine.snapshot),
+      (state) => [...state.activities.values()].map((activity) => activity.subjectKey)
+    )
+
+    it.effect("a movie searched for: its activity ends with it, another title's goes on", () =>
+      Effect.gen(function*() {
+        const { remove } = yield* phoneOn()
+        const engine = yield* Activities
+        yield* engine.handle({ type: "media.added", subject: media("movie:tmdb:693134", "movie") })
+        yield* engine.handle({ type: "media.added", subject: media("movie:tmdb:1", "movie") })
+        expect(yield* running).toEqual(["movie:tmdb:693134", "movie:tmdb:1"])
+        yield* remove("movie:12")
+        expect(yield* running).toEqual(["movie:tmdb:1"])
+      }).pipe(Effect.provide(TestApp)))
+
+    it.effect("a series kept for its next seasons: what its torrents brought ends too", () =>
+      Effect.gen(function*() {
+        const { remove } = yield* phoneOn({ "sonarr GET /api/v3/series": series("continuing") })
+        const engine = yield* Activities
+        yield* engine.handle({ type: "media.imported", subject: media("series:tvdb:371980:dl:abc", "series") })
+        yield* remove("series:3", [], true)
+        expect(yield* running).toEqual([])
+      }).pipe(Effect.provide(TestApp)))
+
+    it.effect("refused by Radarr: its activity goes on", () =>
+      Effect.gen(function*() {
+        const { remove } = yield* phoneOn({
+          "radarr DELETE /api/v3/movie/12": { status: 500, json: { message: "No" } }
+        })
+        const engine = yield* Activities
+        yield* engine.handle({ type: "media.added", subject: media("movie:tmdb:693134", "movie") })
+        yield* Effect.flip(remove("movie:12"))
+        expect(yield* running).toEqual(["movie:tmdb:693134"])
+      }).pipe(Effect.provide(TestApp)))
+  })
 
   it.effect("its files stay when Sonarr refuses to stop monitoring them", () =>
     Effect.gen(function*() {

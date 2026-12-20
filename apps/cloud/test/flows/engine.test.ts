@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import type { Flow } from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
-import { emptyState, movedOn, onEvent, onTick, type Push } from "@quai/domain/flows/Engine.ts"
+import { emptyState, movedOn, onDeleted, onEvent, onTick, type Push } from "@quai/domain/flows/Engine.ts"
 import { type Subject, widenLookup } from "@quai/domain/flows/Events.ts"
 import { Deferred, Effect, Fiber } from "effect"
 import { TestClock } from "effect/testing"
@@ -382,5 +382,37 @@ describe("a flow disabled under a running activity", () => {
     const { pushes, state } = onEvent(onGrabbed, [disabled], ev.progress(0.5), 1_000)
     expect(tags(pushes)).toEqual(["End:1"])
     expect(state.activities.size).toBe(0)
+  })
+})
+
+describe("a title deleted", () => {
+  const severance: Subject = { kind: "media", key: "series:tvdb:7:dl:abc", title: "Severance", mediaType: "series" }
+  const other: Subject = { kind: "media", key: "series:tvdb:70:dl:def", title: "Other", mediaType: "series" }
+
+  it("its search ends off the screen at once and is forgotten; another title's stays", () => {
+    const searching = onEvent(emptyState, [download], ev.added(), 0).state
+    const both = onEvent(searching, [download], ev.added({ ...dune, key: "movie:tmdb:2" }), 0).state
+    const { pushes, state } = onDeleted(both, "movie:tmdb:1", 1_000)
+    expect(pushes.map((push) => [push._tag, push.activity.subjectKey, push.deleted])).toEqual([
+      ["End", "movie:tmdb:1", true]
+    ])
+    expect(pushes[0]!.activity.endedAt).toBe(1_000)
+    expect([...state.activities.values()].map((activity) => activity.subjectKey)).toEqual(["movie:tmdb:2"])
+  })
+
+  it("a series: every torrent's activity, not another series' whose id starts the same", () => {
+    const grabbed = onEvent(emptyState, [download], ev.grabbed("abc", severance), 0).state
+    const both = onEvent(grabbed, [download], ev.grabbed("def", other), 0).state
+    const { pushes, state } = onDeleted(both, "series:tvdb:7", 1_000)
+    expect(tags(pushes)).toEqual(["End:1"])
+    expect([...state.activities.keys()]).toEqual(["download|series:tvdb:70:dl:def"])
+  })
+
+  it("one ended already is forgotten without a push; none of it: nothing changes", () => {
+    const ended = onEvent(onEvent(emptyState, [download], ev.added(), 0).state, [download], ev.available(), 0).state
+    const { pushes, state } = onDeleted(ended, "movie:tmdb:1", 1_000)
+    expect(pushes).toEqual([])
+    expect(state.activities.size).toBe(0)
+    expect(onDeleted(ended, "movie:tmdb:9", 1_000).state).toBe(ended)
   })
 })

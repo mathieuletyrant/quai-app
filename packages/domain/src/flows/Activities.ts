@@ -1,7 +1,7 @@
 import { Clock, Context, Effect, Layer, Option, Semaphore } from "effect"
 import { HomeDocuments } from "../home/HomeLink.ts"
 import type { Activity, EngineState, Push, Result } from "./Engine.ts"
-import { emptyState, onEvent, onTick } from "./Engine.ts"
+import { emptyState, onDeleted, onEvent, onTick } from "./Engine.ts"
 import type { FlowEvent } from "./Events.ts"
 import { FlowStore } from "./FlowStore.ts"
 import { withNewcomers } from "./Newcomers.ts"
@@ -36,6 +36,8 @@ export class Activities extends Context.Service<Activities, {
    */
   readonly handle: (event: FlowEvent, send?: Send) => Effect.Effect<ReadonlyArray<Push>>
   readonly tick: (send?: Send) => Effect.Effect<ReadonlyArray<Push>>
+  /** The title of this key (`movieKey`, `seriesKey`) was deleted: its activities end and are forgotten. */
+  readonly deleted: (titleKey: string, send?: Send) => Effect.Effect<ReadonlyArray<Push>>
   readonly snapshot: Effect.Effect<EngineState>
 }>()("quai/Activities") {
   static readonly layer = Layer.effect(
@@ -73,6 +75,7 @@ export class Activities extends Context.Service<Activities, {
       return {
         handle: (event, send = keep) => run((state, flows, now) => onEvent(state, flows, event, now), send),
         tick: (send = keep) => run(onTick, send),
+        deleted: (titleKey, send = keep) => run((state, _flows, now) => onDeleted(state, titleKey, now), send),
         snapshot: Effect.orElseSucceed(load, () => emptyState)
       }
     })

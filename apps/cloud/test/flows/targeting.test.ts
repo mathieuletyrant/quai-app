@@ -65,6 +65,14 @@ describe("what an iPhone gets of its own flow", () => {
     expect(end._tag === "End" && end.dismissAt).toBe(1_000 + 15 * 60_000)
   })
 
+  it("a title deleted: off the screen at once", () => {
+    const end = deliveryFor({ ...push("End", { endedAt: 1_000 }), deleted: true }, download, {
+      pushToStartToken: "pts",
+      channel: "ch"
+    }, 1_000)
+    expect(end).toMatchObject({ _tag: "End", channel: "ch", dismissAt: 1_000 })
+  })
+
   it("playback: the timeline in seconds for the iPhone to animate, and the buttons in the attributes", () => {
     const delivery = deliveryFor(
       {

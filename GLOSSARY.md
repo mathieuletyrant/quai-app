@@ -798,7 +798,7 @@ for *later*): there, every season with aired episodes missing.
 first, then from Seerr with everyone's requests. Always confirmed, the confirmation showing the
 *title's torrents* and asking whether to leave them seeding or delete them too. It can be added
 again. A series that isn't over can stay in Sonarr for its *next seasons*. Not offered while the
-title downloads.
+title downloads. Its activities end with it, off the screen at once, whatever step they were on.
 _Avoid_: remove (that's a download, or Free up space's torrents), per-season delete
 
 **Ignore and wait** (`ignoreAndWait`). Hiding a fix until a release is grabbed for it, or for some days.
