@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.44.0](https://github.com/mathieuletyrant/quai-app/compare/v3.43.0...v3.44.0) (2026-12-20)
+
+
+### ✨ Features
+
+* **ios:** Add or request as a menu in Settings, Copy diagnostics left to the report ([#395](https://github.com/mathieuletyrant/quai-app/issues/395)) ([b439652](https://github.com/mathieuletyrant/quai-app/commit/b439652520f6a17558a6f9610739c5ae1075e96a))
+
+
+### 🐛 Fixes
+
+* a report leaves out a key changed since, and a password with an @ ([#392](https://github.com/mathieuletyrant/quai-app/issues/392)) ([c9d5115](https://github.com/mathieuletyrant/quai-app/commit/c9d5115ca58d0802c00320bb4d0e8fd3b851994e))
+* a report without Docker's health checks nor iOS's lines said a hundred times ([#391](https://github.com/mathieuletyrant/quai-app/issues/391)) ([55c67a3](https://github.com/mathieuletyrant/quai-app/commit/55c67a38f5a9bbecd1c3d68a6179d9c247377950))
+* **ios:** clearing the Library's search no longer opens the title under it ([#390](https://github.com/mathieuletyrant/quai-app/issues/390)) ([157b1a2](https://github.com/mathieuletyrant/quai-app/commit/157b1a2d35ce1bcd4cb0739667b2c172251a909b))
+* **ios:** the tab on screen reads once at launch, not twice ([#393](https://github.com/mathieuletyrant/quai-app/issues/393)) ([f723bc3](https://github.com/mathieuletyrant/quai-app/commit/f723bc3f6fd6a89267b9ce369b24aaed1548dfde))
+
 ## [3.43.0](https://github.com/mathieuletyrant/quai-app/compare/v3.42.0...v3.43.0) (2026-12-20)
 
 
