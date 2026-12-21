@@ -8,15 +8,17 @@ import type { TitleDeleted } from "@quai/domain/integrations/Integration.ts"
 import { decodeRadarrWebhook, radarr, radarrEvents } from "@quai/domain/integrations/radarr.ts"
 import { decodeSonarrWebhook, episodeLabel, sonarr, sonarrEvents } from "@quai/domain/integrations/sonarr.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
+import { AddedToPick, toPickKeptMs } from "@quai/domain/library/AddedToPick.ts"
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
 import { Effect, Layer } from "effect"
+import { TestClock } from "effect/testing"
 import { makeFakeHome, recordedHome, type Recording, testLink } from "../fakeHome.ts"
 import { fixture } from "../fixtures.ts"
 
 /** What a webhook read: a catalog event's type, or a title deleted. */
 const kindOf = (signal: FlowEvent | TitleDeleted) => "_tag" in signal ? signal._tag : signal.type
 
-const link = Layer.mergeAll(HomeReads.layer, DiskReadings.layer).pipe(
+const link = Layer.mergeAll(HomeReads.layer, DiskReadings.layer, AddedToPick.layer).pipe(
   Layer.provideMerge(HomeTime.layer),
   Layer.provideMerge(Devices.layer),
   Layer.provideMerge(HomeLink.documents),
@@ -131,6 +133,28 @@ describe("Radarr webhooks", () => {
       }))
       expect((yield* added({ json: later })).types).toEqual([])
     }))
+
+  it.effect("a movie added for an interactive search starts nothing, once: added again as usual, a search starts", () =>
+    Effect.gen(function*() {
+      const home = yield* makeFakeHome({
+        answer: recordedHome({ "radarr GET /api/v3/movie": "radarr/movie-by-tmdb.json" })
+      })
+      yield* home.connect
+      const integration = yield* radarr
+      const added = Effect.map(
+        integration.webhook!.read(fixture("radarr/movie-added.json")),
+        (events) => events.map(kindOf)
+      )
+      yield* (yield* AddedToPick).mark(693134)
+      expect(yield* added).toEqual([])
+      expect(yield* added).toEqual(["media.added"])
+      // Another movie's, or one whose webhook never came within the minute: as usual.
+      yield* (yield* AddedToPick).mark(1)
+      expect(yield* added).toEqual(["media.added"])
+      yield* (yield* AddedToPick).mark(693134)
+      yield* TestClock.adjust(toPickKeptMs)
+      expect(yield* added).toEqual(["media.added"])
+    }).pipe(Effect.provide(link)))
 
   it.effect("when Radarr can't say, the search starts all the same", () =>
     Effect.gen(function*() {

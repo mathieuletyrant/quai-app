@@ -11,11 +11,15 @@ import * as LibraryId from "./LibraryId.ts"
  * own decision, with their profiles.
  */
 
-/** Out (Radarr's `isAvailable`) and without its file: what an interactive search may look for, monitored or not. */
-export const movieWanted = (movie: RadarrMovie) => movie.hasFile !== true && movie.isAvailable !== false
+/**
+ * Without its file: what an interactive search may look for, monitored or not, out or not. Radarr's `isAvailable`
+ * is its guess from TMDB's dates, wrong for a movie TMDB gives no digital date: the indexers say what there is.
+ */
+export const movieWanted = (movie: RadarrMovie) => movie.hasFile !== true
 
-/** Wanted and monitored: what Radarr's Wanted lists, and what Search now looks for. */
-export const movieSearchable = (movie: RadarrMovie) => movieWanted(movie) && movie.monitored !== false
+/** Wanted, out (Radarr's `isAvailable`) and monitored: what Radarr's Wanted lists, and what Search now looks for. */
+export const movieSearchable = (movie: RadarrMovie) =>
+  movieWanted(movie) && movie.isAvailable !== false && movie.monitored !== false
 
 /** What the title is about, when Radarr or Sonarr say it. */
 const overviewOf = ({ overview }: { readonly overview?: string | undefined }) =>
@@ -28,7 +32,7 @@ export const movieDetail = (movie: RadarrMovie, files: ReadonlyArray<ArrFile>): 
     ...overviewOf(movie),
     ...(file === undefined ? {} : { file: mediaFile(file) }),
     searchable: movieSearchable(movie),
-    // Not monitored too (one added for later): the release picked is grabbed, then the movie monitored.
+    // Not monitored too (one added for later): the release picked is grabbed, then the movie monitored. Not out too.
     interactiveSearch: movieWanted(movie)
   }
 }

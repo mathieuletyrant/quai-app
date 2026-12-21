@@ -17,6 +17,8 @@ final class TitleRequests {
     var previewing: SearchResult?
     /// Added from that preview: asked once its sheet is gone, so the add flow can open.
     var requestAfterPreview: SearchResult?
+    /// A title just added for an interactive search: its releases, to pick one.
+    var picking: InteractiveSearch?
     var notice: String?
     /// "Added", "Requested": the notice's title.
     var noticeTitle = "Added"
@@ -49,6 +51,7 @@ final class TitleRequests {
         opened = nil
         previewing = nil
         requestAfterPreview = nil
+        picking = nil
         adding = nil
         closings += 1
         notice = nil
@@ -60,10 +63,13 @@ final class TitleRequests {
         adding = result
     }
 
-    /// One added for an interactive search opens its library page, where the release is picked.
-    func added(_ outcome: AddOutcome) {
+    /// One added for an interactive search opens its releases at once: nothing is searched until one is picked.
+    /// A series with several seasons opens its library page, where each season has its own.
+    func added(_ outcome: AddOutcome, in connection: Connection) {
         states[outcome.result.id] = outcome.state
-        if let item = outcome.opens {
+        if let item = outcome.opens, let picks = outcome.picks {
+            picking = connection.interactiveSearch(picks.id, title: picks.title, in: item)
+        } else if let item = outcome.opens {
             opened = item
         } else {
             noticeTitle = outcome.title
@@ -104,6 +110,9 @@ private struct TitleRequestSheets: ViewModifier {
                 }
                 .presentationSizing(.page)
             })
-            .addFlow($requests.adding, working: $requests.working, closing: requests.closings) { outcome in requests.added(outcome) }
+            .addFlow($requests.adding, working: $requests.working, closing: requests.closings) { outcome in
+                requests.added(outcome, in: connection)
+            }
+            .interactiveSearchPage($requests.picking)
     }
 }

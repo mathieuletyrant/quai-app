@@ -210,8 +210,8 @@ describe("GET /api/library/:id/releases", () => {
           number === 9 ? { airDateUtc: "2027-01-31T02:00:00Z" } : number === 10 ? { monitored: false } : {}
         )
       })
-      // On disk; not out; an episode on disk, to air, not monitored; a season missing nothing.
-      for (const id of ["movie:12", "movie:51", "series:3:s2:e1", "series:3:s2:e9", "series:3:s2:e10", "series:3:s2"]) {
+      // On disk; an episode on disk, to air, not monitored; a season missing nothing.
+      for (const id of ["movie:12", "series:3:s2:e1", "series:3:s2:e9", "series:3:s2:e10", "series:3:s2"]) {
         expect([id, (yield* Effect.flip(library.releases({ params: { id } })))._tag]).toEqual([id, "NothingToSearch"])
       }
       for (const id of ["movie:999", "series:999:s1", "nothing"]) {
@@ -224,9 +224,14 @@ describe("GET /api/library/:id/releases", () => {
     Effect.gen(function*() {
       const { home, library } = yield* phone({ "radarr GET /api/v3/movie": notMonitored })
       expect((yield* library.releases({ params: { id: "movie:48" } })).items).toHaveLength(3)
-      // Not out yet: still nothing to look for.
-      expect((yield* Effect.flip(library.releases({ params: { id: "movie:51" } })))._tag).toBe("NothingToSearch")
       expect(searched(home)).toEqual(["/api/v3/release?movieId=48"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a movie Radarr doesn't see out yet: its releases all the same, Radarr may be wrong about it", () =>
+    Effect.gen(function*() {
+      const { home, library } = yield* phone()
+      yield* library.releases({ params: { id: "movie:51" } })
+      expect(searched(home)).toEqual(["/api/v3/release?movieId=51"])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a whole series isn't found: the app asks season by season", () =>

@@ -25,6 +25,7 @@ import { IntegrationsLive } from "@quai/domain/integrations/All.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
 import type { Integrations } from "@quai/domain/integrations/Integration.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
+import { AddedToPick } from "@quai/domain/library/AddedToPick.ts"
 import { Channels } from "@quai/domain/push/Channels.ts"
 import { Notifier } from "@quai/domain/push/Notifier.ts"
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
@@ -380,7 +381,9 @@ export const cloud = <E, R>(
   Hub.layerFed.pipe(
     Layer.provideMerge(Layer.mergeAll(Notifier.layer, Alerts.layer, Gone.layer)),
     Layer.provideMerge(Layer.mergeAll(Activities.layer, Channels.layer, integrations)),
-    Layer.provideMerge(Layer.mergeAll(DiskReadings.layer, ShownSpaceBack.layer, FinishedTorrents.layer)),
+    Layer.provideMerge(
+      Layer.mergeAll(DiskReadings.layer, ShownSpaceBack.layer, FinishedTorrents.layer, AddedToPick.layer)
+    ),
     Layer.provideMerge(HomeTime.layer),
     Layer.provideMerge(FlowStore.layer.pipe(Layer.provideMerge(Devices.layer))),
     Layer.provideMerge(Layer.mergeAll(HomeLink.documents, HomeReads.layer, HomeChanges.layer)),
