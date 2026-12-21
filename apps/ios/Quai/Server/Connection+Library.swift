@@ -9,7 +9,8 @@ extension Connection {
         let held = library
         await read(\.library, failure: \.libraryError) { client in
             if let held, let version = held.version,
-               case .notModified = try await client.getLibrary(query: .init(unless: version)) {
+               case .notModified = try await client.getLibrary(query: .init(unless: version))
+            {
                 return held
             }
             return try await client.getLibrary().ok.body.json
