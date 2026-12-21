@@ -414,7 +414,8 @@ export class Library extends Context.Service<Library, {
             folders: offered.folders,
             qualityProfileId: settings.qualityProfileId,
             rootFolderPath: settings.rootFolderPath,
-            seasons: Option.match(series, { onNone: () => [], onSome: seasonsToAdd })
+            seasons: Option.match(series, { onNone: () => [], onSome: seasonsToAdd }),
+            interactiveSearch: true
           }
         })
 

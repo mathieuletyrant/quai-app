@@ -60,10 +60,15 @@ final class TitleRequests {
         adding = result
     }
 
+    /// One added for an interactive search opens its library page, where the release is picked.
     func added(_ outcome: AddOutcome) {
         states[outcome.result.id] = outcome.state
-        noticeTitle = outcome.title
-        notice = outcome.notice
+        if let item = outcome.opens {
+            opened = item
+        } else {
+            noticeTitle = outcome.title
+            notice = outcome.notice
+        }
         Task { await requested(outcome.result) }
     }
 }

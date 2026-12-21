@@ -161,6 +161,8 @@ struct TitleDetailView: View {
         .addFlow($adding, working: $working) { outcome in
             noticeTitle = outcome.title
             notice = outcome.notice
+            // More seasons, added for an interactive search: they are listed here, to pick from.
+            if outcome.opens != nil { Task { await loadDetail() } }
         }
         .interactiveSearchPage($interactive) { grabbed.insert($0) }
         .pushedInTitleSheet(closeSheet, shortcuts: shortcuts)

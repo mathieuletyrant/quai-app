@@ -4,6 +4,8 @@ import SwiftUI
 /// profile and folder in Radarr or Sonarr, nil to keep those of the title last added.
 struct AddChoice: Equatable {
     var mode: Components.Schemas.AddMode = .now
+    /// Added now, who picks the release: Radarr or Sonarr (Search now), or the iPhone (Interactive search).
+    var search: AddSearch = .now
     var seasons: [Int] = []
     var qualityProfileId: Int?
     var rootFolderPath: String?
@@ -17,6 +19,8 @@ struct AddOutcome {
     /// "Added", "Requested".
     let title: String
     let notice: String
+    /// Added for an interactive search: its library page, to open at once.
+    var opens: LibraryItem?
 }
 
 extension View {
@@ -90,9 +94,15 @@ private struct AddFlow: ViewModifier {
 
     /// In the library once added: a series partly, its seasons left out still to add.
     private func add(_ result: SearchResult, _ choice: AddChoice) async throws -> AddOutcome {
-        _ = try await connection.add(result, choice: choice)
+        let id = try await connection.add(result, choice: choice)
         let service = result.kind.serviceName
         let state: TitleState = result.kind == .series ? .partial : .available
+        if choice.mode == .now, choice.search == .interactive {
+            return AddOutcome(
+                result: result, state: state, title: "Added", notice: "\(result.title) is in \(service), its release to pick.",
+                opens: connection.library?.items.first { $0.id == id }
+            )
+        }
         return switch choice.mode {
         case .now: AddOutcome(result: result, state: state, title: "Added", notice: "\(service) is looking for \(result.title).")
         case .later: AddOutcome(result: result, state: state, title: "Added for later", notice: "\(result.title) is in \(service), not monitored.")

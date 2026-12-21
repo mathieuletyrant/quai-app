@@ -6,14 +6,54 @@ struct AddFormTests {
     private let station = SearchResult(kind: .series, tmdbId: 90_228, tvdbId: 422_712, title: "The Quiet Station", state: .requestable)
     private let sintel = SearchResult(kind: .movie, tmdbId: 45_745, title: "Sintel", state: .requestable)
 
-    private func choices(seasons: [SeasonChoice] = []) -> Components.Schemas.AddChoices {
+    private func choices(seasons: [SeasonChoice] = [], interactiveSearch: Bool? = nil) -> Components.Schemas.AddChoices {
         .init(
             profiles: [.init(id: 4, name: "HD-1080p"), .init(id: 6, name: "Ultra-HD")],
             folders: ["/tv", "/tv-kids"],
             qualityProfileId: 4,
             rootFolderPath: "/tv",
-            seasons: seasons
+            seasons: seasons,
+            interactiveSearch: interactiveSearch
         )
+    }
+
+    /// Added now, the release is Radarr's to pick, or the iPhone's: an interactive search.
+    @Test func anAddNowChoosesWhoPicksTheRelease() {
+        var form = AddForm(result: sintel, requests: false)
+        #expect(!form.choosesSearch)
+        form.read(choices(interactiveSearch: true))
+        #expect(form.choosesSearch)
+        #expect(form.sent.search == .now)
+        form.choice.search = .interactive
+        #expect(form.sent.search == .interactive)
+        #expect(AddSearch.interactive.label == "Interactive search")
+    }
+
+    /// Later, or a series' next seasons, search nothing: the choice goes, and isn't sent.
+    @Test func onlyAnAddNowIsForAnInteractiveSearch() {
+        var form = AddForm(result: station, requests: false)
+        form.read(choices(seasons: threeSeasons, interactiveSearch: true))
+        form.choice.search = .interactive
+        for mode in [Components.Schemas.AddMode.later, .nextSeasons] {
+            form.choice.mode = mode
+            #expect(!form.choosesSearch)
+            #expect(form.sent.search == .now)
+        }
+        form.choice.mode = .now
+        #expect(form.sent.search == .interactive)
+        #expect(form.sent.seasons == [2])
+    }
+
+    /// A Quai Home from before would search all the same: it isn't offered. Nor through Seerr.
+    @Test func anOlderHomeOrARequestOffersNoInteractiveSearch() {
+        var older = AddForm(result: sintel, requests: false)
+        older.read(choices())
+        older.choice.search = .interactive
+        #expect(!older.choosesSearch)
+        #expect(older.sent.search == .now)
+        var request = AddForm(result: station, requests: true)
+        request.read(seasons: threeSeasons)
+        #expect(!request.choosesSearch)
     }
 
     private let threeSeasons: [SeasonChoice] = [
