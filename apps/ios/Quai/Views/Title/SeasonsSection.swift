@@ -44,36 +44,36 @@ struct SeasonsSection: View {
         let isOpen = open.contains(season.id)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
-            // As in Sonarr: the season's bookmark before its name, turning its episodes with it.
-            if let monitoring {
-                MonitorBookmark(
-                    monitoring: monitoring, id: season.id, monitored: season.monitored,
-                    label: { MonitorSwitch.seasonLabel(on: $0, season: season.name) }, identifier: "monitor-season-\(season.number)"
-                )
-                // Into the row's own margin: the heading keeps room for what the season has, on one line.
-                .padding(.leading, 6)
-                .padding(.trailing, -10)
-            }
-            Button {
-                withAnimation(.smooth(duration: 0.25)) {
-                    if isOpen { open.remove(season.id) } else { open.insert(season.id) }
+                // As in Sonarr: the season's bookmark before its name, turning its episodes with it.
+                if let monitoring {
+                    MonitorBookmark(
+                        monitoring: monitoring, id: season.id, monitored: season.monitored,
+                        label: { MonitorSwitch.seasonLabel(on: $0, season: season.name) }, identifier: "monitor-season-\(season.number)"
+                    )
+                    // Into the row's own margin: the heading keeps room for what the season has, on one line.
+                    .padding(.leading, 6)
+                    .padding(.trailing, -10)
                 }
-            } label: {
-                ListRow(title: season.name, chevron: false) {
-                    HStack(spacing: 8) {
-                        if !season.missing.isEmpty {
-                            Badge(text: "\(season.missing.count) missing", fill: Palette.wantedFill, color: Palette.wantedText)
+                Button {
+                    withAnimation(.smooth(duration: 0.25)) {
+                        if isOpen { open.remove(season.id) } else { open.insert(season.id) }
+                    }
+                } label: {
+                    ListRow(title: season.name, chevron: false) {
+                        HStack(spacing: 8) {
+                            if !season.missing.isEmpty {
+                                Badge(text: "\(season.missing.count) missing", fill: Palette.wantedFill, color: Palette.wantedText)
+                            }
+                            Text(season.summary).lineLimit(1).minimumScaleFactor(0.8)
+                            Image(systemName: "chevron.down")
+                                .font(.system(.footnote, weight: .semibold))
+                                .foregroundStyle(Palette.tertiaryText)
+                                .rotationEffect(.degrees(isOpen ? 180 : 0))
                         }
-                        Text(season.summary).lineLimit(1).minimumScaleFactor(0.8)
-                        Image(systemName: "chevron.down")
-                            .font(.system(.footnote, weight: .semibold))
-                            .foregroundStyle(Palette.tertiaryText)
-                            .rotationEffect(.degrees(isOpen ? 180 : 0))
                     }
                 }
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("season-\(season.number)")
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("season-\(season.number)")
             }
             if isOpen {
                 Rectangle().fill(Palette.separator).frame(height: 1)
