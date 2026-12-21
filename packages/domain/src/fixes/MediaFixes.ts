@@ -15,14 +15,13 @@ import {
   qualityName,
   type QueuePage,
   type QueueRecord,
-  rejectionsOf,
-  type ReleaseRecord
+  rejectionsOf
 } from "../integrations/arr.ts"
 import type { Detected } from "./Detected.ts"
 
 /**
  * What a To fix problem on a movie or a series acts on: a finished download the *arr won't import
- * (its queue row), titles without a source (to search releases for), or a title not monitored.
+ * (its queue row), titles without a source (what an interactive search is for), or a title not monitored.
  */
 export type MediaTarget =
   | {
@@ -35,11 +34,9 @@ export type MediaTarget =
   | { readonly kind: TitleKind; readonly _tag: "NotMonitored" }
 
 export type QueuedOf<T extends MediaTarget> = Extract<T, { readonly _tag: "Queue" }>
-export type MissingOf<T extends MediaTarget> = Extract<T, { readonly _tag: "Missing" }>
 export type NotMonitoredOf<T extends MediaTarget> = Extract<T, { readonly _tag: "NotMonitored" }>
 
 export const isQueued = <T extends MediaTarget>(target: T): target is QueuedOf<T> => target._tag === "Queue"
-export const isMissing = <T extends MediaTarget>(target: T): target is MissingOf<T> => target._tag === "Missing"
 export const isNotMonitored = <T extends MediaTarget>(target: T): target is NotMonitoredOf<T> =>
   target._tag === "NotMonitored"
 
@@ -104,10 +101,6 @@ export interface MediaFixes<T extends MediaTarget> {
    * Called through `importFiles`, which checks what all kinds share first.
    */
   readonly importFiles: (input: ImportInput<T>) => Result.Result<ReadonlyArray<ImportCommandFile>, InvalidFix>
-  /** The interactive search for the missing titles: path and query. */
-  readonly releaseSearch: (target: MissingOf<T>) => string
-  /** A release grabbing it would never replace a file. */
-  readonly usable: (target: MissingOf<T>, release: ReleaseRecord) => boolean
   /**
    * Monitoring the title (a series: the seasons chosen) and searching for it: the calls, in order,
    * or why the seasons chosen can't be.

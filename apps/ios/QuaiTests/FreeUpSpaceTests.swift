@@ -64,20 +64,20 @@ struct FreeUpSpaceTests {
 
     @Test func aSeedTimeIsSaidToTheUnitThatMatters() {
         let hour = 3600.0, day = 24 * hour
-        #expect(Format.seedTime(0) == "less than an hour")
-        #expect(Format.seedTime(-5, short: true) == "< 1 h")
-        #expect(Format.seedTime(hour) == "1 hour")
-        #expect(Format.seedTime(5 * hour, short: true) == "5 h")
-        #expect(Format.seedTime(day) == "1 day")
-        #expect(Format.seedTime(41 * day) == "41 days")
-        #expect(Format.seedTime(59 * day, short: true) == "59 d")
-        #expect(Format.seedTime(60 * day) == "2 months")
-        #expect(Format.seedTime(210 * day, short: true) == "7 mo")
-        #expect(Format.seedTime(365 * day) == "1 year")
-        #expect(Format.seedTime(460 * day) == "1 year 3 months")
-        #expect(Format.seedTime(800 * day, short: true) == "2 y 2 mo")
+        #expect(Format.duration(0) == "less than an hour")
+        #expect(Format.duration(-5, short: true) == "< 1 h")
+        #expect(Format.duration(hour) == "1 hour")
+        #expect(Format.duration(5 * hour, short: true) == "5 h")
+        #expect(Format.duration(day) == "1 day")
+        #expect(Format.duration(41 * day) == "41 days")
+        #expect(Format.duration(59 * day, short: true) == "59 d")
+        #expect(Format.duration(60 * day) == "2 months")
+        #expect(Format.duration(210 * day, short: true) == "7 mo")
+        #expect(Format.duration(365 * day) == "1 year")
+        #expect(Format.duration(460 * day) == "1 year 3 months")
+        #expect(Format.duration(800 * day, short: true) == "2 y 2 mo")
         // Past Int's range, capped rather than trapped.
-        #expect(Format.seedTime(.greatestFiniteMagnitude).contains("year"))
+        #expect(Format.duration(.greatestFiniteMagnitude).contains("year"))
     }
 
     @Test func whatComesBackIsSaidWithHowManyTitles() throws {

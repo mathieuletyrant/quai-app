@@ -120,4 +120,6 @@ export interface FlowEvent {
 
 export const movieKey = (tmdbId: number) => `movie:tmdb:${tmdbId}`
 export const seriesKey = (tvdbId: number) => `series:tvdb:${tvdbId}`
+/** The title a media subject is about: a series' activities are one per torrent (`series:tvdb:1:dl:<hash>`). */
+export const titleKeyOf = (subjectKey: string) => subjectKey.split(":dl:")[0]!
 export const requestKey = (requestId: number) => `request:${requestId}`

@@ -49,9 +49,9 @@ struct ForYouTests {
 
     @Test func theFilterKeepsAKindsIdeas() throws {
         let ideas = try [idea("movie", 1, because: ["Runner"]), idea("series", 2, because: ["Runner"])]
-        #expect(ForYouFilter.all.apply(ideas).map(\.id) == ["movie:1", "series:2"])
-        #expect(ForYouFilter.movies.apply(ideas).map(\.id) == ["movie:1"])
-        #expect(ForYouFilter.series.apply(ideas).map(\.id) == ["series:2"])
+        #expect(KindFilter.all.apply(ideas).map(\.id) == ["movie:1", "series:2"])
+        #expect(KindFilter.movies.apply(ideas).map(\.id) == ["movie:1"])
+        #expect(KindFilter.series.apply(ideas).map(\.id) == ["series:2"])
     }
 
     @Test func theFiltersKeepTheIdeasOfAGenreARatingOrFromWhatWasWatched() throws {
@@ -122,7 +122,7 @@ struct ForYouTests {
     @Test func theFiltersKeepEveryIdeaThatPassesHoweverMany() throws {
         // The 100 Quai Home keeps, two of them rated 8 and more, far down the list.
         let ideas = try (1...100).map { try idea("movie", $0, because: ["Runner"], rating: $0 > 98 ? 8.4 : 6.5) }
-        #expect(IdeaFilters().apply(ideas).map(\.title.tmdbId) == Array(1...100))
+        #expect(IdeaFilters().apply(ideas).compactMap(\.title.tmdbId) == Array(1...100))
         #expect(IdeaFilters(rating: .eight).apply(ideas).map(\.title.tmdbId) == [99, 100])
         #expect(IdeaFilters.counted(100) == "100 ideas")
         #expect(IdeaFilters.counted(1) == "1 idea")

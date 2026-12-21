@@ -1,10 +1,4 @@
-import {
-  HomeOffline,
-  type SearchResult,
-  type Suggestion,
-  type Suggestions as SuggestionsList,
-  type TitleKind
-} from "@quai/api"
+import { HomeOffline, type Suggestion, type Suggestions as SuggestionsList, type TitleKind } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schedule, Schema } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { HomeChanges } from "../home/HomeChanges.ts"
@@ -15,7 +9,7 @@ import { epochSeconds } from "../integrations/arr.ts"
 import type { Watched } from "../integrations/mediaServer.ts"
 import { mediaServersOf } from "../integrations/mediaServers.ts"
 import { radarrMoviesRead } from "../integrations/radarr.ts"
-import { genresNamed, Seerr } from "../integrations/seerr.ts"
+import { genresNamed, Seerr, type SeerrResult } from "../integrations/seerr.ts"
 import { sonarrSeriesRead } from "../integrations/sonarr.ts"
 
 /**
@@ -131,12 +125,12 @@ interface Recommending {
   readonly id?: string
   readonly title: string
   readonly watched?: boolean
-  readonly recommendations: ReadonlyArray<SearchResult>
+  readonly recommendations: ReadonlyArray<SeerrResult>
 }
 
 /** An idea as it is pooled: the titles recommending it, by name and by key, and when it was first met. */
 interface Pooled {
-  readonly title: SearchResult
+  readonly title: SeerrResult
   readonly because: Array<string>
   readonly watched: Array<string>
   readonly sources: Array<{ id: string; title: string }>

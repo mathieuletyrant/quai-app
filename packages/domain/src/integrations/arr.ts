@@ -31,18 +31,66 @@ export const LookupTitle = Schema.Struct({
 export const LookupTitles = Schema.Array(LookupTitle)
 
 /**
- * `GET /api/v3/movie/lookup` (Radarr) or `/api/v3/series/lookup` (Sonarr): a title by its name,
- * found through their metadata (TMDB, TheTVDB), in the library or not. Its failure is tolerated.
+ * `GET /api/v3/movie/lookup` (Radarr) or `/api/v3/series/lookup` (Sonarr): titles by a name, or by
+ * an id (Sonarr's `tvdb:371980`, `tmdb:95396`), found through their metadata (TMDB, TheTVDB), in
+ * the library or not. Its failure is tolerated.
  */
-export const lookupRead = (
+export const lookupRead = <A>(
   kind: "movie" | "series",
-  term: string
-): Read<typeof LookupTitles.Type> & { readonly service: "radarr" | "sonarr" } => ({
+  term: string,
+  schema: Schema.Codec<A, unknown>
+): Read<A> & { readonly service: "radarr" | "sonarr" } => ({
   service: kind === "movie" ? "radarr" : "sonarr",
   path: `/api/v3/${kind}/lookup?term=${encodeURIComponent(term)}`,
-  schema: LookupTitles,
+  schema,
   // It goes on to TMDB or TheTVDB: their being down isn't Radarr's or Sonarr's.
   tolerated: true
+})
+
+/**
+ * What Radarr's or Sonarr's lookup says of a title, as the *Search* shows it: all but its ids and
+ * where it stands.
+ */
+export const lookedUpTitle = (
+  title: {
+    readonly title: string
+    readonly year?: number | undefined
+    readonly images?: ReadonlyArray<typeof ArrImage.Type> | undefined
+    readonly overview?: string | undefined
+    readonly runtime?: number | undefined
+    readonly genres?: ReadonlyArray<string> | undefined
+  },
+  rating: number | undefined
+) => {
+  const year = knownYear(title.year)
+  const posterUrl = posterOf(title.images)
+  const overview = title.overview?.trim()
+  return {
+    title: title.title,
+    ...(year === undefined ? {} : { year }),
+    ...(posterUrl === undefined ? {} : { posterUrl }),
+    ...(overview === undefined || overview === "" ? {} : { overview }),
+    ...(rating === undefined ? {} : { rating }),
+    ...runtimeAndGenres(title)
+  }
+}
+
+/** Radarr's and Sonarr's results in turn, a movie and a series, each in its service's order. */
+export const inTurn = <A>(movies: ReadonlyArray<A>, series: ReadonlyArray<A>): ReadonlyArray<A> =>
+  Array.from({ length: Math.max(movies.length, series.length) }, (_, index) => index).flatMap((index) => [
+    ...movies.slice(index, index + 1),
+    ...series.slice(index, index + 1)
+  ])
+
+/** `GET /api/v3/qualityprofile`: the profiles a title can be added with. */
+export const QualityProfiles = Schema.Array(Schema.Struct({ id: Schema.Number, name: Schema.String }))
+
+export const qualityProfilesRead = (
+  service: "radarr" | "sonarr"
+): Read<typeof QualityProfiles.Type> & { readonly service: "radarr" | "sonarr" } => ({
+  service,
+  path: "/api/v3/qualityprofile",
+  schema: QualityProfiles
 })
 
 /**
@@ -173,6 +221,9 @@ export const isImportBlocked = (record: QueueRecord) => {
     (state === "importPending" && record.trackedDownloadStatus === "warning")
 }
 
+/** Whether its files are still to come: the *arr keeps a row a while once it is imported. */
+export const isStillDownloading = (record: QueueRecord) => record.trackedDownloadState !== "imported"
+
 /** The *arr's messages, flattened: each entry is titled with a file name, or is the message itself. */
 export const queueMessages = (record: QueueRecord): ReadonlyArray<string> => {
   const lines = (record.statusMessages ?? []).flatMap((message) => {
@@ -203,6 +254,11 @@ export const ReleaseRecord = Schema.Struct({
   ageHours: Schema.optional(Schema.Number),
   age: Schema.optional(Schema.Number),
   customFormatScore: Schema.optional(Schema.Number),
+  customFormats: Schema.optional(Schema.NullOr(Schema.Array(Schema.Struct({ name: Schema.optional(Schema.String) })))),
+  /** The rank of its quality: the higher, the better. */
+  qualityWeight: Schema.optional(Schema.Number),
+  /** Its place in the order the *arr would pick from: 0 is the one it prefers. */
+  releaseWeight: Schema.optional(Schema.Number),
   rejected: Schema.optional(Schema.Boolean),
   rejections: Schema.optional(
     Schema.NullOr(
@@ -220,7 +276,10 @@ const reasonsOf = (rejections: ReadonlyArray<string | { readonly reason?: string
     reason
   ) => reason !== "")
 
-export const toRelease = (record: ReleaseRecord): Release => {
+const namesOf = (named: ReadonlyArray<{ readonly name?: string | undefined }> | null | undefined) =>
+  (named ?? []).flatMap(({ name }) => name === undefined ? [] : [name])
+
+const toRelease = (record: ReleaseRecord): Release => {
   const rejections = reasonsOf(record.rejections)
   return {
     guid: record.guid,
@@ -232,18 +291,22 @@ export const toRelease = (record: ReleaseRecord): Release => {
     ...(record.seeders === undefined || record.seeders === null ? {} : { seeders: Math.trunc(record.seeders) }),
     ...(record.leechers === undefined || record.leechers === null ? {} : { leechers: Math.trunc(record.leechers) }),
     quality: record.quality?.quality?.name ?? "Unknown",
-    languages: (record.languages ?? []).flatMap((language) => language.name === undefined ? [] : [language.name]),
+    ...(record.qualityWeight === undefined ? {} : { qualityWeight: Math.trunc(record.qualityWeight) }),
+    languages: namesOf(record.languages),
     ageHours: record.ageHours ?? (record.age ?? 0) * 24,
     ...(record.customFormatScore === undefined ? {} : { customFormatScore: Math.trunc(record.customFormatScore) }),
+    ...(record.customFormats === undefined ? {} : { customFormats: namesOf(record.customFormats) }),
     rejected: record.rejected ?? rejections.length > 0,
     rejections
   }
 }
 
-/** Accepted ones first, then the best seeded. */
-export const byPreference = (left: Release, right: Release) =>
-  Number(left.rejected) - Number(right.rejected) || (right.seeders ?? -1) - (left.seeders ?? -1) ||
-  left.ageHours - right.ageHours
+/** Accepted ones first, then as the *arr ranks them; the best seeded, then the newest, where it doesn't say. */
+export const toReleases = (records: ReadonlyArray<ReleaseRecord>): ReadonlyArray<Release> =>
+  records.map((record) => ({ release: toRelease(record), rank: record.releaseWeight ?? 0 })).sort((left, right) =>
+    Number(left.release.rejected) - Number(right.release.rejected) || left.rank - right.rank ||
+    (right.release.seeders ?? -1) - (left.release.seeders ?? -1) || left.release.ageHours - right.release.ageHours
+  ).map(({ release }) => release)
 
 /** One file of `GET /api/v3/manualimport?downloadId=`, as the *arr matched it. */
 export const ManualImportRow = Schema.Struct({

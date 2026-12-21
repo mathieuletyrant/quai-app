@@ -2,6 +2,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
 import { FixKind, fixKinds } from "./Activity.ts"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
+import { GrabRelease, Releases } from "./Releases.ts"
 import { Service } from "./Service.ts"
 import { TrackerId } from "./Trackers.ts"
 
@@ -25,7 +26,8 @@ export type FixService = typeof FixService.Type
  * - `keep`: protect the title in Reclaimerr, for good; or exclude the download from Cleanuparr's
  *   queue cleaner, for good;
  * - `letGo`: let the deletion or the removal happen, or leave the movie not monitored, and stop showing it;
- * - `searchReleases`: list the releases the indexers have, to grab one;
+ * - `searchReleases`: an interactive search, to grab the release picked (named so before the glossary's word:
+ *   the apps installed read it);
  * - `ignoreAndWait`: hide it until a release is grabbed, or for some days;
  * - `monitor`: monitor the movie, or the series and the seasons chosen, and search for them;
  * - `delete`: delete the movie or the series from Radarr or Sonarr (its files stay on disk); an app that
@@ -204,39 +206,6 @@ export const defaultRatioThreshold = 1
 
 /** How far over its threshold a tracker's ratio must be for `ratioBack`: it doesn't come and go. */
 export const ratioBackMargin = 0.1
-
-/** One release an indexer offers for a title without a file. */
-export const Release = Schema.Struct({
-  guid: Schema.String,
-  indexerId: Schema.Int,
-  indexer: Schema.String,
-  title: Schema.String,
-  sizeBytes: Schema.Finite,
-  protocol: Schema.String,
-  seeders: Schema.optionalKey(Schema.Int),
-  leechers: Schema.optionalKey(Schema.Int),
-  /** "Bluray-1080p" */
-  quality: Schema.String,
-  languages: Schema.Array(Schema.String),
-  ageHours: Schema.Finite,
-  customFormatScore: Schema.optionalKey(Schema.Int),
-  /** Radarr or Sonarr wouldn't grab it on its own: `rejections` says why. It can still be grabbed. */
-  rejected: Schema.Boolean,
-  rejections: Schema.Array(Schema.String)
-}).annotate({ identifier: "Release" })
-export type Release = typeof Release.Type
-
-export const Releases = Schema.Struct({
-  /** Accepted ones first, then by seeders. */
-  items: Schema.Array(Release)
-}).annotate({ identifier: "Releases" })
-export type Releases = typeof Releases.Type
-
-export const GrabRelease = Schema.Struct({
-  guid: Schema.String,
-  indexerId: Schema.Int
-}).annotate({ identifier: "GrabRelease" })
-export type GrabRelease = typeof GrabRelease.Type
 
 export const RemoveDownload = Schema.Struct({
   /** Also blocklist the release, so it's never grabbed again. */

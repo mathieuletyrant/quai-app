@@ -1,5 +1,72 @@
 # Changelog
 
+## [3.44.1](https://github.com/mathieuletyrant/quai-app/compare/v3.44.0...v3.44.1) (2026-12-20)
+
+
+### 🐛 Fixes
+
+* **ios:** Add or request says where each choice goes, and hides without Seerr ([#396](https://github.com/mathieuletyrant/quai-app/issues/396)) ([881b037](https://github.com/mathieuletyrant/quai-app/commit/881b037b2b21c51c370cc13864e9dede39cc4a82))
+
+## [3.44.0](https://github.com/mathieuletyrant/quai-app/compare/v3.43.0...v3.44.0) (2026-12-20)
+
+
+### ✨ Features
+
+* **ios:** Add or request as a menu in Settings, Copy diagnostics left to the report ([#395](https://github.com/mathieuletyrant/quai-app/issues/395)) ([b439652](https://github.com/mathieuletyrant/quai-app/commit/b439652520f6a17558a6f9610739c5ae1075e96a))
+
+
+### 🐛 Fixes
+
+* a report leaves out a key changed since, and a password with an @ ([#392](https://github.com/mathieuletyrant/quai-app/issues/392)) ([c9d5115](https://github.com/mathieuletyrant/quai-app/commit/c9d5115ca58d0802c00320bb4d0e8fd3b851994e))
+* a report without Docker's health checks nor iOS's lines said a hundred times ([#391](https://github.com/mathieuletyrant/quai-app/issues/391)) ([55c67a3](https://github.com/mathieuletyrant/quai-app/commit/55c67a38f5a9bbecd1c3d68a6179d9c247377950))
+* **ios:** clearing the Library's search no longer opens the title under it ([#390](https://github.com/mathieuletyrant/quai-app/issues/390)) ([157b1a2](https://github.com/mathieuletyrant/quai-app/commit/157b1a2d35ce1bcd4cb0739667b2c172251a909b))
+* **ios:** the tab on screen reads once at launch, not twice ([#393](https://github.com/mathieuletyrant/quai-app/issues/393)) ([f723bc3](https://github.com/mathieuletyrant/quai-app/commit/f723bc3f6fd6a89267b9ce369b24aaed1548dfde))
+
+## [3.43.0](https://github.com/mathieuletyrant/quai-app/compare/v3.42.0...v3.43.0) (2026-12-20)
+
+
+### ✨ Features
+
+* **ios:** a title on its way in Live now opens its page ([#386](https://github.com/mathieuletyrant/quai-app/issues/386)) ([92a105a](https://github.com/mathieuletyrant/quai-app/commit/92a105a240b204f37a97d88d361a89d226514472))
+* Quai Home keeps its logs for a report, GET /api/report ([#382](https://github.com/mathieuletyrant/quai-app/issues/382)) ([ef6f473](https://github.com/mathieuletyrant/quai-app/commit/ef6f473b9a720274aa024c12aa44ee5766ce2669))
+* Share report, one file with the app's and Quai Home's logs and the crashes ([#387](https://github.com/mathieuletyrant/quai-app/issues/387)) ([ea665aa](https://github.com/mathieuletyrant/quai-app/commit/ea665aac3f7f5b53ab312d4155ddf0ad2c0e0325))
+
+
+### 🐛 Fixes
+
+* **ios:** closing a title opened from the Library's search no longer opens it again ([#389](https://github.com/mathieuletyrant/quai-app/issues/389)) ([98c352f](https://github.com/mathieuletyrant/quai-app/commit/98c352fec8ac05d5f725af534e92f874b2d42df1))
+
+## [3.42.0](https://github.com/mathieuletyrant/quai-app/compare/v3.41.1...v3.42.0) (2026-12-19)
+
+
+### ✨ Features
+
+* Search through Radarr and Sonarr, Seerr only to request ([#383](https://github.com/mathieuletyrant/quai-app/issues/383)) ([1661d16](https://github.com/mathieuletyrant/quai-app/commit/1661d16f51c4ddacb9e073ca71a16bf49450ab18))
+
+## [3.41.1](https://github.com/mathieuletyrant/quai-app/compare/v3.41.0...v3.41.1) (2026-12-18)
+
+
+### 🐛 Fixes
+
+* a VPN Gluetun says runs while nothing goes through it is down ([#380](https://github.com/mathieuletyrant/quai-app/issues/380)) ([d2a8b32](https://github.com/mathieuletyrant/quai-app/commit/d2a8b321c4dd81bfc386770cb5a7232945dba2b3))
+
+## [3.41.0](https://github.com/mathieuletyrant/quai-app/compare/v3.40.1...v3.41.0) (2026-12-18)
+
+
+### ✨ Features
+
+* a pairing that fails names the Quai Cloud asked, and help is one tap away ([#372](https://github.com/mathieuletyrant/quai-app/issues/372)) ([2068936](https://github.com/mathieuletyrant/quai-app/commit/2068936d4b92ee8779f2a1d84d5375f10b173652))
+* Bazarr's subtitles on a title's page, with each episode's file and the torrents apart ([#369](https://github.com/mathieuletyrant/quai-app/issues/369)) ([88747a8](https://github.com/mathieuletyrant/quai-app/commit/88747a8d57cb162726b2c35157fd97240a438eb9))
+* every indexer of Prowlarr shows its state on the Trackers screen and its tile ([#379](https://github.com/mathieuletyrant/quai-app/issues/379)) ([b83d5d8](https://github.com/mathieuletyrant/quai-app/commit/b83d5d8f1fbb9ec8ab6b650d2e396c1453ec6452))
+* Interactive search from a title's page ([#378](https://github.com/mathieuletyrant/quai-app/issues/378)) ([74245c6](https://github.com/mathieuletyrant/quai-app/commit/74245c6648c473569909fcf708809860b55ccf96))
+* **ios:** small posters in the Library, four in a row with nothing written under them ([#371](https://github.com/mathieuletyrant/quai-app/issues/371)) ([422a154](https://github.com/mathieuletyrant/quai-app/commit/422a15435945117f1fe234275aeff13b8ea990bd))
+* **ios:** What's new, shown once after an update that brings something ([#375](https://github.com/mathieuletyrant/quai-app/issues/375)) ([0eb7410](https://github.com/mathieuletyrant/quai-app/commit/0eb74106c5a68bf3289558177408d1fbf17dd2e1))
+
+
+### 🐛 Fixes
+
+* space back no longer depends on the order the torrents are listed in ([#377](https://github.com/mathieuletyrant/quai-app/issues/377)) ([576da32](https://github.com/mathieuletyrant/quai-app/commit/576da32cd251731093fabf098632cd5d4c8225ea))
+
 ## [3.40.1](https://github.com/mathieuletyrant/quai-app/compare/v3.40.0...v3.40.1) (2026-12-18)
 
 

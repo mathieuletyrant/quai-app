@@ -1,3 +1,4 @@
+import type { IndexerState } from "@quai/api"
 import { Schema } from "effect"
 import type { Raised } from "../alerts/Alerts.ts"
 import type { Read } from "../home/HomeReads.ts"
@@ -9,14 +10,16 @@ import type { Read } from "../home/HomeReads.ts"
 /** One line of Prowlarr's `/indexerstatus`: an indexer it has had failures with. */
 const IndexerStatus = Schema.Struct({
   indexerId: Schema.Number,
-  disabledTill: Schema.optional(Schema.NullOr(Schema.String))
+  disabledTill: Schema.optional(Schema.NullOr(Schema.String)),
+  /** The first failure of the streak; a success clears it. */
+  initialFailure: Schema.optional(Schema.NullOr(Schema.String))
 })
 export const IndexerStatuses = Schema.Array(IndexerStatus)
 export type IndexerStatus = typeof IndexerStatus.Type
 
 /**
  * One indexer of Prowlarr, with only what Quai reads of it: its name, its definition (which tracker
- * it is), its `priority` (1 first) and whether it is enabled.
+ * it is), its `priority` (1 first), whether it is enabled, and what kind of site it searches.
  */
 const ProwlarrIndexer = Schema.Struct({
   id: Schema.Number,
@@ -24,7 +27,11 @@ const ProwlarrIndexer = Schema.Struct({
   definitionName: Schema.optional(Schema.NullOr(Schema.String)),
   priority: Schema.optional(Schema.NullOr(Schema.Number)),
   /** False: disabled, Prowlarr doesn't search it nor sync it. */
-  enable: Schema.optional(Schema.Boolean)
+  enable: Schema.optional(Schema.Boolean),
+  /** "public", "semiPrivate", "private". */
+  privacy: Schema.optional(Schema.NullOr(Schema.String)),
+  /** "torrent", "usenet". */
+  protocol: Schema.optional(Schema.NullOr(Schema.String))
 })
 export const ProwlarrIndexers = Schema.Array(ProwlarrIndexer)
 export type ProwlarrIndexer = typeof ProwlarrIndexer.Type
@@ -64,9 +71,34 @@ export type IndexerFailures =
   | { readonly _tag: "Unknown" }
   | { readonly _tag: "Unreadable" }
 
-/** Left out now: Prowlarr retries an indexer once its `disabledTill` is past, and a success clears it. */
-const isFailing = (status: IndexerStatus, now: number) =>
-  typeof status.disabledTill === "string" && Date.parse(status.disabledTill) > now
+const epochOf = (date: string | null | undefined): number | undefined => {
+  const at = typeof date === "string" ? Date.parse(date) : Number.NaN
+  return Number.isNaN(at) ? undefined : at
+}
+
+/** Until when Prowlarr leaves it out: it retries an indexer once that is past, and a success clears it. */
+const leftOutUntilOf = (status: IndexerStatus | undefined, now: number): number | undefined => {
+  const until = epochOf(status?.disabledTill)
+  return until !== undefined && until > now ? until : undefined
+}
+
+/** An indexer's name, as Prowlarr has it. */
+export const indexerName = (indexer: ProwlarrIndexer): string => indexer.name || "An indexer"
+
+/** GLOSSARY: Indexer state. Undefined for an enabled one while Prowlarr's statuses aren't known. */
+export const indexerState = (
+  indexer: ProwlarrIndexer,
+  statuses: ReadonlyArray<IndexerStatus> | undefined,
+  now: number
+): IndexerState | undefined => {
+  if (indexer.enable === false) return { state: "disabled" }
+  if (statuses === undefined) return undefined
+  const status = statuses.find((each) => each.indexerId === indexer.id)
+  const leftOutUntil = leftOutUntilOf(status, now)
+  if (leftOutUntil === undefined) return { state: "works" }
+  const failingSince = epochOf(status?.initialFailure)
+  return { state: "failing", ...(failingSince === undefined ? {} : { failingSince }), leftOutUntil }
+}
 
 /** An indexer alert's `what`: the Prowlarr indexer's id. */
 export const indexerWhat = (id: number) => `prowlarr-${id}`
@@ -78,13 +110,12 @@ export const indexerFailures = (readings: IndexerReadings, now: number): Indexer
   const { indexers, statuses } = readings
   if (statuses === "unreadable" || indexers === "unreadable") return { _tag: "Unreadable" }
   if (statuses === undefined || indexers === undefined) return { _tag: "Unknown" }
-  const byId = new Map(indexers.map((indexer) => [indexer.id, indexer]))
-  const failures = statuses.flatMap((status): ReadonlyArray<IndexerFailure> => {
-    const indexer = byId.get(status.indexerId)
-    // An indexer since deleted keeps its status for a while: nothing to say about it.
-    if (indexer === undefined || !isFailing(status, now)) return []
-    return [{ what: indexerWhat(indexer.id), name: indexer.name || "An indexer" }]
-  })
+  // From the indexers, not the statuses: one since deleted keeps its status for a while.
+  const failures = indexers.flatMap((indexer): ReadonlyArray<IndexerFailure> =>
+    indexerState(indexer, statuses, now)?.state === "failing"
+      ? [{ what: indexerWhat(indexer.id), name: indexerName(indexer) }]
+      : []
+  )
   return { _tag: "Read", failures }
 }
 

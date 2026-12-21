@@ -56,6 +56,12 @@ struct TileColumns: Layout {
 enum TitleColumns {
     /// Posters: three on an iPhone held upright, more on a wider page.
     static let posters = [GridItem(.adaptive(minimum: 100), spacing: 10, alignment: .top)]
+    /// Small posters: four on an iPhone held upright, more on a wider page. The minimum is the one that
+    /// gives four both on the narrowest (iPhone Duo closed, the A to Z index beside them: 325 pt) and on
+    /// the widest (a Pro Max: 408 pt).
+    static let smallPosters = [GridItem(.adaptive(minimum: 75.25), spacing: smallPosterSpacing, alignment: .top)]
+    /// Between two small posters, across and down.
+    static let smallPosterSpacing: CGFloat = 8
     /// Cards: one on an iPhone held upright, two on a wider page.
     static let cards = [GridItem(.adaptive(minimum: 300), spacing: Metrics.tileSpacing, alignment: .top)]
 }

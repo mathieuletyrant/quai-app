@@ -119,6 +119,16 @@ describe("indexer alerts", () => {
     ]]])
   })
 
+  it("an indexer disabled while left out is no alert: nothing searches it", () => {
+    const readings = readingsOf({ prowlarr: [failing("prowlarr", "C411, TR4KER")] }, {
+      statuses: statuses(5, 6),
+      indexers: prowlarrIndexers.map((indexer) => ({ ...indexer, enable: indexer.id !== 5 }))
+    })
+    expect(states(readings)).toEqual([["prowlarr", []], ["indexers", [
+      ["prowlarr-6", "TR4KER is failing", "Unavailable in Prowlarr", "prowlarr"]
+    ]]])
+  })
+
   it("without Prowlarr: Radarr's and Sonarr's indexer checks are their own alerts, nothing more", () => {
     const readings = readingsOf({ radarr: [failing("radarr", "NZBgeek")], sonarr: [failing("sonarr", "NZBgeek")] })
     expect(states(readings)).toEqual([

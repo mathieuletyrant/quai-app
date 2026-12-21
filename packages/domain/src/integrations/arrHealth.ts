@@ -238,8 +238,9 @@ export const isArr = (service: string): service is ArrService =>
 /** Prowlarr first: Radarr's and Sonarr's tests of its indexers go through it. */
 const testedFirst: ReadonlyArray<ArrService> = ["prowlarr", "radarr", "sonarr"]
 
-const indexerTests = (arrs: ReadonlyArray<ArrService>, services: ReadonlyArray<string>): ReadonlyArray<CallRequest> =>
-  arrs.filter((arr) => services.includes(arr)).map((arr) => ({
+/** Each *arr reached tests its indexers, in that order. */
+export const indexerTests = (services: ReadonlyArray<string>): ReadonlyArray<CallRequest> =>
+  testedFirst.filter((arr) => services.includes(arr)).map((arr) => ({
     service: arr,
     method: "POST",
     path: `${apiBase[arr]}/indexer/testall`
@@ -256,7 +257,7 @@ export const testAgainCalls = (
   services: ReadonlyArray<string>
 ): ReadonlyArray<CallRequest> => {
   if (scope === indexersScope) {
-    return isIndexerWhat(what) ? indexerTests(testedFirst, services) : []
+    return isIndexerWhat(what) ? indexerTests(services) : []
   }
   const call = isArr(scope) ? testAgainCall(scope, what) : undefined
   return call === undefined ? [] : [call]

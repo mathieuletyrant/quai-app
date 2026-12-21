@@ -34,6 +34,20 @@ struct AppScreenshots {
         Self.screenshot(window, "00-pairing-light")
     }
 
+    /// A pairing that failed says which Quai Cloud was asked, with Get help under it.
+    @Test func pairingFailed() async throws {
+        let base = try #require(previewURL)
+        for (name, address) in try [("unknown-code", base), ("local-address", #require(URL(string: "http://quai.lan:3078")))] {
+            let connection = Connection()
+            connection.disconnect()
+            let link = PairingLink(code: "WRONG123", serverURLs: [address])
+            let window = try Self.show(PairingView(link: .constant(link)).preferredColorScheme(.dark), connection)
+            try await Self.until("the pairing's failure") { connection.pairingError != nil }
+            try await Self.settle()
+            Self.screenshot(window, "00-pairing-\(name)")
+        }
+    }
+
     @Test func homeLoading() async throws {
         let connection = try await Self.pairedConnection()
         // Long enough for the Home to show its skeleton before any read answers.
@@ -53,6 +67,29 @@ struct AppScreenshots {
         }
         try await Self.settle()
         Self.screenshot(window, "01-home")
+    }
+
+    /// iOS opens the app inactive, then active: on the Home, each of its tiles' reads goes once,
+    /// not once as the tab opens and again as the app comes to the front.
+    @Test func homeReadsOnceAtLaunch() async throws {
+        let connection = try await Self.pairedConnection()
+        let launch = LaunchPhase()
+        _ = try Self.show(Launching(launch: launch) { RootView(pendingLink: .constant(nil), tab: .home) }, connection)
+        try await Self.settle(1)
+        launch.phase = .active
+        try await Self.until("the Home's tiles") {
+            connection.fixes != nil && connection.requests != nil && connection.upcoming != nil && connection.library != nil
+                && connection.trackersTile != nil && connection.services != nil
+        }
+        try await Self.settle()
+        let asked = try await Self.requests(of: connection)
+        let reads = [
+            "/api/fixes", "/api/devices/me/preferences", "/api/requests", "/api/suggestions", "/api/upcoming",
+            "/api/library", "/api/services", "/api/trackers", "/api/storage/seeding-only",
+        ]
+        for path in reads {
+            #expect(asked["GET \(path)"] == 1, "GET \(path) went \(asked["GET \(path)"] ?? 0) times")
+        }
     }
 
     /// The Home on an iPhone set to light: the same palette, its light values.
@@ -287,6 +324,13 @@ struct AppScreenshots {
         try await Self.until("the ratios over 30 days") { connection.trackers != nil }
         try await Self.settle()
         Self.screenshot(window, "01-home-trackers")
+        // Under the ratios, Prowlarr's other indexers.
+        if let scroll = Self.scrollView(in: window) {
+            let bottom = scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom
+            scroll.setContentOffset(CGPoint(x: 0, y: max(0, bottom)), animated: false)
+        }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-trackers-bottom")
     }
 
     /// The Services screen behind the tile: each service's state, and its site a tap away.
@@ -338,6 +382,19 @@ struct AppScreenshots {
         try await Self.settle()
         Self.screenshot(window, "02-library-poster-facts")
 
+        // The other layouts; the small posters with their facts, then without.
+        defer { UserDefaults.standard.removeObject(forKey: LibraryLayout.storageKey) }
+        UserDefaults.standard.set(LibraryLayout.smallPosters.rawValue, forKey: LibraryLayout.storageKey)
+        try await Self.settle()
+        Self.screenshot(window, "02-library-small-posters-facts")
+        UserDefaults.standard.removeObject(forKey: PosterFacts.storageKey)
+        try await Self.settle()
+        Self.screenshot(window, "02-library-small-posters")
+        UserDefaults.standard.set(LibraryLayout.list.rawValue, forKey: LibraryLayout.storageKey)
+        try await Self.settle()
+        Self.screenshot(window, "02-library-list")
+        UserDefaults.standard.removeObject(forKey: LibraryLayout.storageKey)
+
         let item = try #require(connection.library?.items.first { $0.id == "movie:57" }, "Sintel isn't in the preview's library")
         let detail = try Self.show(
             LibraryView(filter: .constant(.all)).sheet(isPresented: .constant(true)) {
@@ -352,8 +409,8 @@ struct AppScreenshots {
         try await Self.settle()
         Self.screenshot(detail, "02-library-title")
 
-        // A series of the library: its Request more seasons button, for the seasons not asked for yet.
-        let series = try #require(connection.library?.items.first { $0.seerrSeries != nil }, "No series with a TMDB id in the preview's library")
+        // A series of the library: its Add more seasons button, for the seasons not in Sonarr yet.
+        let series = try #require(connection.library?.items.first { $0.moreSeasons != nil }, "No series with an id in the preview's library")
         let seriesDetail = try Self.show(
             LibraryView(filter: .constant(.all)).sheet(isPresented: .constant(true)) {
                 TitleSheet { TitleDetailView(item: series) }
@@ -437,6 +494,22 @@ struct AppScreenshots {
         Self.screenshot(unfolded, "03-activity-unfolded")
     }
 
+    /// What's new over the Home after an update: in a home that has everything it tells.
+    @Test(arguments: [UIUserInterfaceStyle.dark, .light])
+    func whatsNew(style: UIUserInterfaceStyle) async throws {
+        let connection = try await Self.pairedConnection()
+        let suite = "AppScreenshots.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let opening = WhatsNewOpening(seen: SeenNovelties(defaults: defaults))
+        let window = try Self.show(RootView(pendingLink: .constant(nil), whatsNew: opening), connection, style: style)
+        try await Self.until("the Home's tiles") { connection.upcoming != nil && connection.library != nil }
+        await opening.launched(isPaired: true) { "preview" }
+        #expect(opening.isShown)
+        try await Self.settle()
+        Self.screenshot(window, style == .dark ? "01-home-whats-new" : "01-home-whats-new-light")
+    }
+
     @Test func settings() async throws {
         let connection = try await Self.pairedConnection()
         // The Home reads the flows and the preferences: Settings then lists its Flows as it opens,
@@ -450,7 +523,7 @@ struct AppScreenshots {
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .settings), connection)
         try await Self.settle(5)
         Self.screenshot(window, "04-settings")
-        // Its end: About, with the versions Quai Home said and Copy diagnostics.
+        // Its end: Help, then About with the versions Quai Home said.
         try await Self.until("Quai Home's health") { connection.health != nil }
         if let scroll = Self.scrollView(in: window) {
             let bottom = scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom
@@ -527,35 +600,43 @@ struct AppScreenshots {
             SearchView(link: .constant(nil), query: "sintel").tint(.quaiAccent).preferredColorScheme(.dark),
             connection
         )
-        // The search waits for a pause in the typing, then asks Seerr (the first call also finds
-        // the server's address), then the posters load.
+        // The search waits for a pause in the typing, then asks Radarr and Sonarr (the first call
+        // also finds the server's address), then the posters load.
         try await Self.settle(10)
         Self.screenshot(window, "07-search")
 
-        // A series' Add: its seasons, the first one checked; or its next seasons, or later.
+        // A series' Add: its seasons in Sonarr, the first one checked, and the profile and folder of
+        // the series last added; or its next seasons, or later.
         let station = SearchResult(
             kind: .series,
             tmdbId: 90_228,
+            tvdbId: 422_712,
             title: "The Quiet Station",
             year: 2024,
             posterUrl: nil,
             overview: nil,
-            state: .requestable
+            state: .requestable,
+            runtimeMinutes: 48,
+            genres: ["Drama", "Mystery"],
+            network: "Harbor TV"
         )
-        let seasons = try Self.show(
-            SearchView(link: .constant(nil), query: "sintel").sheet(isPresented: .constant(true)) {
-                SeasonPicker(result: station, adding: true) { _ in }
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
-            }
-            .tint(.quaiAccent)
-            .preferredColorScheme(.dark),
-            connection
-        )
-        try await Self.settle(5)
-        Self.screenshot(seasons, "07-search-seasons")
+        for (requests, name) in [(false, "07-search-add"), (true, "07-search-request")] {
+            let sheet = try Self.show(
+                SearchView(link: .constant(nil), query: "sintel").sheet(isPresented: .constant(true)) {
+                    AddSheet(result: station, requests: requests) { _ in }
+                        .presentationDetents([.large])
+                        .presentationDragIndicator(.visible)
+                }
+                .tint(.quaiAccent)
+                .preferredColorScheme(.dark),
+                connection
+            )
+            try await Self.settle(5)
+            Self.screenshot(sheet, name)
+        }
 
-        // A result tapped that isn't in the library yet: Seerr's details and the Add button.
+        // A result tapped that isn't in the library yet: what Sonarr says of it, Seerr's title
+        // info, and the Add button.
         let preview = try Self.show(
             SearchResultDetail(result: station, state: .requestable) {}.tint(.quaiAccent).preferredColorScheme(.dark),
             connection
@@ -563,20 +644,13 @@ struct AppScreenshots {
         try await Self.settle(5)
         Self.screenshot(preview, "07-search-preview")
 
-        // A series asked for and still on its way: more of its seasons can be requested.
+        // A series asked for in Seerr: approved in Requests, so no button.
         let asked = try Self.show(
             SearchResultDetail(result: station, state: .requested) {}.tint(.quaiAccent).preferredColorScheme(.dark),
             connection
         )
         try await Self.settle(5)
         Self.screenshot(asked, "07-search-preview-requested")
-
-        let requester = try Self.show(
-            NavigationStack { RequesterSettingsView() }.tint(.quaiAccent).preferredColorScheme(.dark),
-            connection
-        )
-        try await Self.settle()
-        Self.screenshot(requester, "07-search-requester")
     }
 
     @Test func liveSheet() async throws {
@@ -614,6 +688,16 @@ struct AppScreenshots {
         return connection
     }
 
+    /// How many times this iPhone asked each route of the preview server: `["GET /api/library": 1]`.
+    private static func requests(of connection: Connection) async throws -> [String: Int] {
+        let base = try #require(previewURL)
+        let token = try #require(connection.reportSecrets.first)
+        var request = URLRequest(url: base.appending(path: "preview/requests"))
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, _) = try await URLSession.shared.data(for: request)
+        return try JSONDecoder().decode([String: Int].self, from: data)
+    }
+
     /// The view full screen, in a window of its own above the test host's.
     private static func show(
         _ view: some View,
@@ -624,7 +708,9 @@ struct AppScreenshots {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.overrideUserInterfaceStyle = style
-        window.rootViewController = UIHostingController(rootView: view.environment(connection))
+        // The screens as the app shows them in front: a window of the test host isn't active of
+        // itself, and a tab reads only once the app is (`TabOpening`). `Launching` sets its own.
+        window.rootViewController = UIHostingController(rootView: view.environment(connection).environment(\.scenePhase, .active))
         window.makeKeyAndVisible()
         windows.append(window)
         return window
@@ -678,6 +764,23 @@ struct AppScreenshots {
         let folder = URL(fileURLWithPath: directory)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? image.pngData()?.write(to: folder.appending(path: "\(name).png"))
+    }
+}
+
+/// The app's scene as iOS opens it: inactive, then active once the test says so.
+@MainActor
+@Observable
+private final class LaunchPhase {
+    var phase = ScenePhase.inactive
+}
+
+/// A view under the launch's scene phase, as the app's window would have it.
+private struct Launching<Content: View>: View {
+    let launch: LaunchPhase
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        content().environment(\.scenePhase, launch.phase)
     }
 }
 

@@ -388,6 +388,17 @@ const placedOverlap = (sets: ReadonlyArray<FileSet>) => {
   return (key: TitleKey) => placed.has(key) || placed.has(titleOf(key)) || (key === titleOf(key) && titles.has(key))
 }
 
+/** Whether the library's copy of a set's files is a hardlink; undefined when Quai can't be sure. */
+const hardlinkedIn = (input: Pick<SpaceBackInput, "hardlinks">, set: FileSet): boolean | undefined => {
+  if (set.key === null) return false
+  // A copy the disk shows is a hardlink, whatever the setting says of the imports to come.
+  if (set.elsewhere === true) return true
+  // Not surely which title's: enough when every title it may be is imported the same way.
+  const titles = set.key === undefined ? set.maybe ?? [] : [set.key]
+  const ways = new Set(titles.map((title) => input.hardlinks[kindOf(title)]))
+  return ways.size === 1 ? [...ways][0] : undefined
+}
+
 /**
  * Every copy of a set's files and when it goes: its torrents, and with hardlinks the library's copy
  * when a deletion takes it. Undefined when Quai can't be sure: the set can't be placed, the kind's
@@ -398,11 +409,7 @@ const copiesOf = (
   set: FileSet,
   firstDeletionOf: (key: TitleKey) => DeletionInput | undefined
 ): ReadonlyArray<Going> | undefined => {
-  // Not surely which title's, but surely a movie's or a series': enough to know its imports are copies.
-  const known = set.key === undefined ? set.maybe?.[0] : set.key
-  if (known === undefined) return undefined
-  // A copy the disk shows is a hardlink, whatever the setting says of the imports to come.
-  const hardlinked = known === null ? false : set.elsewhere === true ? true : input.hardlinks[kindOf(known)]
+  const hardlinked = hardlinkedIn(input, set)
   if (hardlinked === undefined) return undefined
   const torrents = set.torrents.map(torrentGoing)
   if (!hardlinked || set.key === null) return torrents

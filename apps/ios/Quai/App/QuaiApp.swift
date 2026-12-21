@@ -1,8 +1,20 @@
 import SwiftUI
+import WidgetKit
 
 /// The tabs of the floating tab bar.
 enum AppTab: Hashable {
     case home, library, activity, settings, search
+}
+
+/// When the tab on screen reads again: each time it opens and each time the app comes back to the
+/// front on it, once. The app opens inactive, then active: opened and come to the front at launch,
+/// it reads once, not twice.
+struct TabOpening: Equatable {
+    let tab: AppTab
+    let active: Bool
+
+    /// In the background or on its way there, nothing: it reads once back in front.
+    var reads: Bool { active }
 }
 
 @main
@@ -12,21 +24,30 @@ struct QuaiApp: App {
     @State private var pendingLink: PairingLink?
     /// The search, opened from the Lock Screen widget or the control.
     @State private var searchLink: SearchLink?
+    @State private var whatsNew = WhatsNewOpening()
     @Environment(\.scenePhase) private var scenePhase
     /// Chosen in Settings; a value this app no longer knows reads as Automatic.
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.automatic
 
     var body: some Scene {
         WindowGroup {
-            RootView(pendingLink: $pendingLink, searchLink: $searchLink)
+            RootView(pendingLink: $pendingLink, searchLink: $searchLink, whatsNew: whatsNew)
                 .environment(connection)
                 .preferredColorScheme(appearance.colorScheme)
                 .largestTextSize()
                 // The Camera app opens the console's QR code as a quai://pair link; the Lock
                 // Screen's widget and control, quai://search.
                 .onOpenURL { url in
+                    whatsNew.giveWay()
                     if let link = PairingLink(url) { pendingLink = link }
                     if let link = SearchLink(url) { searchLink = link }
+                }
+                .onContinueUserActivity(NSUserActivityTypeLiveActivity) { _ in whatsNew.giveWay() }
+                .task {
+                    await whatsNew.launched(isPaired: connection.isPaired) {
+                        await connection.loadHealth()
+                        return connection.health?.version
+                    }
                 }
                 .task { await connection.watchPushToStartTokens() }
                 .task { await connection.watchActivities() }
@@ -49,6 +70,7 @@ struct QuaiApp: App {
                 }
                 // Activities swiped away while the app wasn't running: the server learns it here.
                 .onChange(of: scenePhase, initial: true) { _, phase in
+                    AppLog.info("App \(String(describing: phase))")
                     if phase == .active {
                         connection.didBecomeActive()
                         Task { await connection.reportShownActivities() }
@@ -78,10 +100,13 @@ struct RootView: View {
     @State private var taps = NotificationTaps.shared
     /// The Home opens being arranged (the screenshots).
     private let editsHome: Bool
+    /// What's new, opened by itself after an update.
+    @Bindable private var whatsNew: WhatsNewOpening
 
     init(
         pendingLink: Binding<PairingLink?>,
         searchLink: Binding<SearchLink?> = .constant(nil),
+        whatsNew: WhatsNewOpening = WhatsNewOpening(),
         tab: AppTab = .home,
         showsLive: Bool = false,
         editsHome: Bool = false
@@ -91,6 +116,11 @@ struct RootView: View {
         _tab = State(initialValue: tab)
         _showsLive = State(initialValue: showsLive)
         self.editsHome = editsHome
+        self.whatsNew = whatsNew
+    }
+
+    private var opening: TabOpening {
+        TabOpening(tab: tab, active: scenePhase == .active)
     }
 
     var body: some View {
@@ -105,9 +135,8 @@ struct RootView: View {
                 }
                 .modifier(LiveAccessory(live: LiveNow(Today(connection.activities, subjects: connection.flowSubjects))) { showsLive = true })
                 .sheet(isPresented: $showsLive) { LiveSheet() }
-                .task(id: tab) { await connection.reload(tab) }
-                .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { Task { await connection.reload(tab) } }
+                .task(id: opening) {
+                    if opening.reads { await connection.reload(opening.tab) }
                 }
                 // The server answers again: what the tab showed while it didn't is read again.
                 .onChange(of: connection.lastError == nil) { _, reached in
@@ -131,6 +160,15 @@ struct RootView: View {
             }
         }
         .tint(.quaiAccent)
+        .sheet(isPresented: $whatsNew.isShown, onDismiss: { whatsNew.closed() }, content: {
+            WhatsNewView(novelties: whatsNew.shown)
+        })
+        // One tapped to launch the app may come before this view.
+        .onChange(of: taps.count, initial: true) { _, count in
+            if count > 0 { whatsNew.giveWay() }
+        }
+        .onChange(of: tab) { whatsNew.giveWay() }
+        .onChange(of: showsLive) { whatsNew.giveWay() }
     }
 }
 

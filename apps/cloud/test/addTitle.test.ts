@@ -1,8 +1,17 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
-import { arrDefaults, SeerrArrServers, SeerrSeriesIds, tvdbIdOf } from "@quai/domain/integrations/seerr.ts"
+import { RadarrMovies } from "@quai/domain/integrations/radarr.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
-import { addPlan, looked, misasked, movieBody, seriesBody } from "@quai/domain/library/AddTitle.ts"
+import {
+  addPlan,
+  choicesOf,
+  chosenSettings,
+  lastAdded,
+  looked,
+  misasked,
+  movieBody,
+  seriesBody
+} from "@quai/domain/library/AddTitle.ts"
 import { Effect, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
@@ -14,7 +23,6 @@ import { TestApp } from "./testApp.ts"
 const now = Date.parse("2026-12-09T12:00:00Z")
 const services = ["radarr", "sonarr", "seerr"] as const
 
-const servers = (path: string) => Schema.decodeUnknownSync(SeerrArrServers)(fixture(path))
 const arrival = () => fixture("radarr/movie-lookup-tmdb.json") as Record<string, unknown>
 const severance = () => (fixture("sonarr/series-lookup-severance.json") as Array<Record<string, unknown>>)[0]!
 
@@ -28,13 +36,15 @@ const radarrLibrary = (home: { added: boolean }): Recording => () => {
   }
 }
 
-/** Seerr, Radarr and Sonarr as recorded; Radarr's library gets Arrival once it is posted. */
+/** Radarr and Sonarr as recorded; Radarr's library gets Arrival once it is posted. */
 const answering = (overrides: Readonly<Record<string, Recording>> = {}) => {
   const radarr = { added: false }
   return recordedHome({
-    "seerr GET /api/v1/settings/radarr": "seerr/settings-radarr.json",
-    "seerr GET /api/v1/settings/sonarr": "seerr/settings-sonarr.json",
-    "seerr GET /api/v1/tv/95396": "seerr/tv.json",
+    "radarr GET /api/v3/qualityprofile": "radarr/qualityprofile.json",
+    "radarr GET /api/v3/rootfolder": "radarr/rootfolder.json",
+    "sonarr GET /api/v3/qualityprofile": "sonarr/qualityprofile.json",
+    "sonarr GET /api/v3/rootfolder": "sonarr/rootfolder.json",
+    "sonarr GET /api/v3/series": "sonarr/series.json",
     "radarr GET /api/v3/movie/lookup/tmdb": "radarr/movie-lookup-tmdb.json",
     "radarr POST /api/v3/movie": () => {
       radarr.added = true
@@ -78,37 +88,44 @@ const writes = (home: FakeHome) =>
     body: call.body
   }))
 
-describe("where Seerr adds a title", () => {
-  it("its default server that isn't 4K: profile, folder, tags, and never its key", () => {
-    const radarr = arrDefaults(servers("seerr/settings-radarr.json"))
-    expect(radarr).toEqual({
-      qualityProfileId: 9,
+describe("what a title is added with", () => {
+  const profiles = [{ id: 1, name: "Any" }, { id: 4, name: "HD-1080p" }]
+  const movies = Schema.decodeUnknownSync(RadarrMovies)(fixture("radarr/movies.json")).map((movie) => ({
+    ...movie,
+    tags: [2]
+  }))
+
+  it("the profile, folder and tags of the title last added, its folder as Radarr lists it", () => {
+    expect(lastAdded(movies)?.title).toBe("Runner")
+    expect(choicesOf(movies, profiles, ["/downloads/movies", "/downloads/4k"]).settings).toEqual({
+      qualityProfileId: 4,
       rootFolderPath: "/downloads/movies",
       tags: [2],
       minimumAvailability: "released"
     })
-    expect(JSON.stringify(servers("seerr/settings-radarr.json"))).not.toContain("0123456789abcdef")
-    expect(arrDefaults(servers("seerr/settings-sonarr.json"))).toEqual({
-      qualityProfileId: 9,
-      rootFolderPath: "/downloads/shows",
-      tags: [],
-      languageProfileId: 1,
-      seasonFolder: true
+  })
+
+  it("the first profile and folder with nothing added yet, or when the last title's are gone", () => {
+    expect(choicesOf([], profiles, ["/downloads/movies"]).settings).toEqual({
+      qualityProfileId: 1,
+      rootFolderPath: "/downloads/movies",
+      tags: []
     })
+    expect(choicesOf(movies, [{ id: 7, name: "Ultra-HD" }], ["/elsewhere"]).settings).toMatchObject({
+      qualityProfileId: 7,
+      rootFolderPath: "/elsewhere"
+    })
+    expect(lastAdded([])).toBeUndefined()
   })
 
-  it("its first that isn't 4K when none is the default; none at all without one", () => {
-    const [regular, uhd] = servers("seerr/settings-radarr.json")
-    expect(arrDefaults([uhd!, { ...regular!, isDefault: false, activeProfileId: 4 }])?.qualityProfileId).toBe(4)
-    expect(arrDefaults([uhd!])).toBeUndefined()
-    expect(arrDefaults([])).toBeUndefined()
-  })
-
-  it("a series' TVDB id, none when TMDB has none", () => {
-    const decode = Schema.decodeUnknownSync(SeerrSeriesIds)
-    expect(tvdbIdOf(decode(fixture("seerr/tv.json")))).toBe(371980)
-    expect(tvdbIdOf(decode({ externalIds: { tvdbId: null } }))).toBeUndefined()
-    expect(tvdbIdOf(decode({}))).toBeUndefined()
+  it("nothing without a profile or a folder; the ones chosen only when the service lists them", () => {
+    expect(chosenSettings(choicesOf(movies, [], ["/downloads/movies"]), {}, "Radarr"))
+      .toBe("Radarr has no quality profile or root folder")
+    const choices = choicesOf(movies, profiles, ["/downloads/movies", "/downloads/4k"])
+    expect(chosenSettings(choices, { qualityProfileId: 1, rootFolderPath: "/downloads/4k/" }, "Radarr"))
+      .toMatchObject({ qualityProfileId: 1, rootFolderPath: "/downloads/4k", tags: [2] })
+    expect(chosenSettings(choices, { qualityProfileId: 9 }, "Radarr")).toBe("Radarr no longer has that quality profile")
+    expect(chosenSettings(choices, { rootFolderPath: "/gone" }, "Radarr")).toBe("Radarr no longer has that folder")
   })
 })
 
@@ -175,7 +192,10 @@ describe("what Radarr and Sonarr are sent", () => {
     expect(looked({ id: 0, title: "" })).toEqual({})
   })
 
-  it("what doesn't fit the title is refused: a movie's seasons, a series now without one", () => {
+  it("what doesn't fit the title is refused: a movie's seasons, a series now without one, a title without its id", () => {
+    expect(misasked({ kind: "movie", tvdbId: 1, mode: "now" })).toBe("A movie is added by its TMDB id")
+    expect(misasked({ kind: "series", mode: "later" })).toBe("A series is added by its TVDB id")
+    expect(misasked({ kind: "series", tvdbId: 1, mode: "now", seasons: [1] })).toBeUndefined()
     expect(misasked({ kind: "movie", tmdbId: 1, mode: "nextSeasons" })).toBe("A movie has no seasons")
     expect(misasked({ kind: "movie", tmdbId: 1, mode: "now", seasons: [1] })).toBe("A movie has no seasons")
     expect(misasked({ kind: "series", tmdbId: 1, mode: "now" })).toBe("Choose at least one season")
@@ -260,7 +280,15 @@ describe("POST /api/library", () => {
         service: "radarr",
         method: "POST",
         path: "/api/v3/movie",
-        body: { tmdbId: 329865, qualityProfileId: 9, rootFolderPath: "/downloads/movies", tags: [2], monitored: false }
+        // Runner's, the movie last added: its profile, and its folder as Radarr lists it.
+        body: {
+          tmdbId: 329865,
+          qualityProfileId: 4,
+          rootFolderPath: "/downloads/movies",
+          tags: [],
+          minimumAvailability: "released",
+          monitored: false
+        }
       })
       expect(home.calls.map((call) => call.path)).toContain("/api/v3/movie/lookup/tmdb?tmdbId=329865")
       expect(home.documents.get("fixes/dismissed/unmonitored-movie-500")).toEqual({ at: now })
@@ -274,14 +302,22 @@ describe("POST /api/library", () => {
   it.effect("a series for its next seasons: monitored in Sonarr from its TVDB id, no fix to let go", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: answering() })
-      expect(yield* api.add({ payload: { kind: "series", tmdbId: 95396, mode: "nextSeasons" } })).toEqual({
+      expect(yield* api.add({ payload: { kind: "series", tvdbId: 371980, mode: "nextSeasons" } })).toEqual({
         id: "series:9"
       })
       expect(home.calls.map((call) => call.path)).toContain("/api/v3/series/lookup?term=tvdb%3A371980")
       expect(writes(home)).toMatchObject([{
         service: "sonarr",
         path: "/api/v3/series",
-        body: { tvdbId: 371980, monitored: true, languageProfileId: 1, addOptions: { monitor: "future" } }
+        body: {
+          tvdbId: 371980,
+          qualityProfileId: 4,
+          rootFolderPath: "/downloads/shows",
+          monitored: true,
+          languageProfileId: 1,
+          seasonFolder: true,
+          addOptions: { monitor: "future" }
+        }
       }])
       expect([...home.documents.keys()].filter((key) => key.startsWith("fixes/dismissed/"))).toEqual([])
     }).pipe(Effect.provide(TestApp)))
@@ -327,41 +363,76 @@ describe("POST /api/library", () => {
       expect(home.documents.has("fixes/dismissed/unmonitored-series-9")).toBe(true)
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("refuses before writing: a movie's next seasons, a title already there, no Seerr server", () =>
+  it.effect("a series known only by its TMDB id (For you, a person's page): looked up in Sonarr by it", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: answering() })
+      yield* api.add({ payload: { kind: "series", tmdbId: 95396, mode: "later" } })
+      expect(home.calls.map((call) => call.path)).toContain("/api/v3/series/lookup?term=tmdb%3A95396")
+      expect(writes(home)).toMatchObject([{ path: "/api/v3/series", body: { tvdbId: 371980 } }])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("with the profile and folder chosen, when Radarr lists them", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: answering() })
+      yield* api.add({
+        payload: {
+          kind: "movie",
+          tmdbId: 329865,
+          mode: "now",
+          qualityProfileId: 5,
+          rootFolderPath: "/downloads/movies"
+        }
+      })
+      expect(writes(home)).toMatchObject([{ body: { qualityProfileId: 5, rootFolderPath: "/downloads/movies" } }])
+      const gone = yield* Effect.flip(
+        api.add({ payload: { kind: "movie", tmdbId: 329865, mode: "now", qualityProfileId: 9 } })
+      )
+      expect(gone).toMatchObject({ _tag: "LibraryFailed", message: "Radarr no longer has that quality profile" })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("refuses before writing: a movie's next seasons, a title already there, no root folder", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({
         answer: answering({
           "sonarr GET /api/v3/series/lookup": { json: [{ ...severance(), id: 3 }] },
-          "seerr GET /api/v1/settings/radarr": { json: [] }
+          "radarr GET /api/v3/rootfolder": { json: [] }
         })
       })
       const movieSeasons = yield* Effect.flip(
         api.add({ payload: { kind: "movie", tmdbId: 329865, mode: "nextSeasons" } })
       )
       expect(movieSeasons).toMatchObject({ _tag: "LibraryFailed", message: "A movie has no seasons" })
-      const there = yield* Effect.flip(api.add({ payload: { kind: "series", tmdbId: 95396, mode: "later" } }))
+      const there = yield* Effect.flip(api.add({ payload: { kind: "series", tvdbId: 371980, mode: "later" } }))
       expect(there).toMatchObject({ _tag: "LibraryFailed", message: "Sonarr already has it" })
       const noServer = yield* Effect.flip(api.add({ payload: { kind: "movie", tmdbId: 329865, mode: "later" } }))
-      expect(noServer).toMatchObject({ _tag: "LibraryFailed", message: "Seerr has no Radarr server to add it to" })
+      expect(noServer).toMatchObject({ _tag: "LibraryFailed", message: "Radarr has no quality profile or root folder" })
       expect(writes(home)).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("a title TMDB or Radarr doesn't know: not found; Seerr silent: said", () =>
+  it.effect("a title TMDB, Radarr or Sonarr doesn't know: not found", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({
         answer: answering({
           "radarr GET /api/v3/movie/lookup/tmdb": { status: 404 },
-          "seerr GET /api/v1/settings/sonarr": () => ({ failed: "unreachable" })
+          "sonarr GET /api/v3/series/lookup": { json: [] }
         })
       })
-      // Radarr's lookup answers 404 for a TMDB id it doesn't know; Seerr has no such series either.
+      // Radarr's lookup answers 404 for a TMDB id it doesn't know, Sonarr's an empty list.
       expect((yield* Effect.flip(api.add({ payload: { kind: "movie", tmdbId: 1, mode: "later" } })))._tag).toBe(
         "NotFound"
       )
-      expect(yield* Effect.flip(api.add({ payload: { kind: "series", tmdbId: 95396, mode: "later" } }))).toMatchObject({
-        _tag: "LibraryFailed",
-        message: "Seerr didn't answer"
+      expect((yield* Effect.flip(api.add({ payload: { kind: "series", tvdbId: 1, mode: "later" } })))._tag).toBe(
+        "NotFound"
+      )
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Sonarr silent: said", () =>
+    Effect.gen(function*() {
+      const silent = yield* phoneOn({
+        answer: answering({ "sonarr GET /api/v3/qualityprofile": () => ({ failed: "unreachable" }) })
       })
+      expect(yield* Effect.flip(silent.api.add({ payload: { kind: "series", tvdbId: 371980, mode: "later" } })))
+        .toMatchObject({ _tag: "LibraryFailed", message: "Sonarr didn't answer" })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Radarr refusing the movie: in its words", () =>
@@ -379,12 +450,50 @@ describe("POST /api/library", () => {
       expect([...home.documents.keys()].filter((key) => key.startsWith("fixes/dismissed/"))).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("without Seerr, or without Sonarr for a series: not found", () =>
+  it.effect("without Seerr: added all the same; without Sonarr, a series: not found", () =>
     Effect.gen(function*() {
+      const withoutSeerr = yield* phoneOn({ services: ["radarr"], answer: answering() })
+      expect(yield* withoutSeerr.api.add({ payload: { kind: "movie", tmdbId: 329865, mode: "now" } })).toEqual({
+        id: "movie:500"
+      })
+      expect(withoutSeerr.home.calls.filter((call) => call.service === "seerr")).toEqual([])
       const { api } = yield* phoneOn({ services: ["radarr", "seerr"], answer: answering() })
-      expect((yield* Effect.flip(api.add({ payload: { kind: "series", tmdbId: 95396, mode: "later" } })))._tag).toBe(
+      expect((yield* Effect.flip(api.add({ payload: { kind: "series", tvdbId: 371980, mode: "later" } })))._tag).toBe(
         "NotFound"
       )
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("GET /api/library/add-choices", () => {
+  it.effect("a series: Sonarr's profiles and folders, the last series' chosen, its seasons as Sonarr lists them", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ answer: answering() })
+      expect(yield* api.addChoices({ query: { kind: "series", tvdbId: 371980 } })).toEqual({
+        profiles: [{ id: 1, name: "Any" }, { id: 4, name: "HD-1080p" }, { id: 5, name: "Ultra-HD" }],
+        folders: ["/downloads/shows"],
+        qualityProfileId: 4,
+        rootFolderPath: "/downloads/shows",
+        seasons: [{ number: 1, state: "requestable" }, { number: 2, state: "requestable" }]
+      })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a movie: Radarr's, no seasons and no lookup; nothing added yet: the first ones", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: answering({ "radarr GET /api/v3/movie": { json: [] } }) })
+      expect(yield* api.addChoices({ query: { kind: "movie", tmdbId: 329865 } })).toMatchObject({
+        qualityProfileId: 1,
+        rootFolderPath: "/downloads/movies",
+        seasons: []
+      })
+      expect(home.calls.map((call) => call.path).some((path) => path.includes("lookup"))).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("no Sonarr, or a series without an id: not found", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ services: ["radarr"], answer: answering() })
+      expect((yield* Effect.flip(api.addChoices({ query: { kind: "series", tvdbId: 371980 } })))._tag).toBe("NotFound")
+      const sonarr = yield* phoneOn({ answer: answering() })
+      expect((yield* Effect.flip(sonarr.api.addChoices({ query: { kind: "series" } })))._tag).toBe("NotFound")
     }).pipe(Effect.provide(TestApp)))
 })
 

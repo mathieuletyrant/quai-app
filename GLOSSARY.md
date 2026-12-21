@@ -78,7 +78,8 @@ _Avoid_: player (that is what a server plays on), streaming server, Jellyfin (fo
 client goes out through, kept by Gluetun: a service like the others, read through its control server
 with the key of a role of its `config.toml` (a route the role leaves out answers 401, and what Quai
 reads from it is left out). Quai reads whether it runs (*up*, else *down*, in Gluetun's word:
-stopped, starting, crashed), where it comes out (its address, and its city and country when Gluetun
+stopped, starting, crashed; or *no way out*: Gluetun says it runs but has no address, as it does from
+when its tunnel is set up until something went through it, WireGuard being silent), where it comes out (its address, and its city and country when Gluetun
 found them) and its *forwarded port* (the port the VPN's provider sends to Gluetun, none for a
 provider that forwards none; read from `/v1/portforward`, else from `/v1/openvpn/portforwarded` on Gluetun 3.40 and before), each on its line in the Services screen's VPN card (`VpnState`;
 an app from before the card reads `ServiceState.details`, under Gluetun).
@@ -169,7 +170,7 @@ silent.
 _Avoid_: snapshot (a watch's), cache, kept list
 
 **Home change** (`HomeChange`). What something done in Quai has just changed at home: a title added, a
-title (or only its files) deleted, a tracker disabled or enabled, a request approved or declined. Each
+title (or only its files) deleted, a release grabbed from an interactive search, a tracker disabled or enabled, a request approved or declined. Each
 *worked-out list* says which ones it follows, and is worked out again after them, whichever screen,
 notification or Live Activity the action came from.
 _Avoid_: event (a service's), action (a Live Activity's button)
@@ -202,7 +203,23 @@ _Avoid_: new version, upgrade
 **Link diagnostics** (`LinkDiagnostics`, `CloudLink`). How Quai Home's link to Quai Cloud has gone
 lately: since when it is up, why it last dropped, why the Cloud refused it and when it tries again,
 the tries since the last Welcome. Shown in the console's Settings → This home, with **Copy
-diagnostics**, the report to paste in a bug report (the app has its own, in Settings → About).
+diagnostics**, the text to paste in a bug report (the app's own are in its *report*).
+
+**Report** (`ReportFile`, `HomeReport`, `GET /api/report`). The file a user shares when something
+goes wrong, made by **Share report** in the app's Settings → Help (or Get help, before pairing): one
+text file with the app's diagnostics, its logs, iOS's errors about the app since it opened, the
+crashes and hangs iOS reported (MetricKit, `CrashReports`), and Quai Home's part, read then behind
+the iPhone's token: its logs and the journal's last page, every kind (the iPhone's disk full: its
+diagnostics alone, as text). Made on the iPhone when asked
+and sent only where the user shares it: nothing goes anywhere on its own. Never a token, a key or a
+password: Quai Home takes out each secret it held since it started, and what has the shape of one,
+before it answers (`redact`); the app takes out its token. Not a *pending report*.
+_Avoid_: bug report (what the user writes), telemetry, crash log
+
+**Logs** (`AppLog`, `HomeLogs`, `HomeLogLine`). What a program writes about itself, for a report:
+the app's, on the iPhone (each call to Quai Cloud and how it went, launches, pairing; two files of
+512 KB, across launches), and Quai Home's, what its container prints (`docker logs`), its last 2000
+lines kept in memory since it started. Not the *journal*, which tells the home what Quai did.
 
 **Cloud status** (`GET /status`, `QUAI_STATUS_TOKEN`). What a Quai Cloud tells whoever runs it, with
 its token: the Quai Homes linked (id, version, protocol, since when) and those refused lately.
@@ -280,6 +297,16 @@ needs you: "2 to fix", "1 request", "1 alert", each a button to its screen (To f
 Alerts). A count at zero isn't shown; with nothing to count, there's no row.
 _Avoid_: badges, notifications
 
+**What's new** (`WhatsNew`, `WhatsNewView`). The small screen that tells an iPhone what an update brought:
+its latest novelties it hasn't seen, four at most. It opens by itself once, at a launch that nothing else asked for
+(not a notification, a link, a Live Activity), never on a first install; Settings opens it again, under the app's
+version. Not an *update available*, which is a newer Quai Home being out.
+_Avoid_: changelog, release notes, news
+
+**Novelty** (`Novelty`). One thing What's new tells: an icon, a title, a line. A feature worth opening the app for,
+never a fix. One that came with a Quai Home version (`needsHome`) isn't told before the home runs it.
+_Avoid_: feature (what it tells about), announcement, tip
+
 **Player** (`Player`). A TV, a box, a browser a media server plays on, by the name the server gives
 it (Jellyfin's devices, Plex's). A playback flow's filter lists the ones it follows (`filter.devices`,
 its name on the wire from when Jellyfin was the only server); a home with two servers lists the
@@ -304,8 +331,11 @@ _Avoid_: skin, palette, color scheme
 changes; shown lighter on a dark screen, or darker on a light one, only as far as it takes to read.
 _Avoid_: tint, accent color
 
-**Requester** (`seerrUserId`). The Seerr user an iPhone requests titles as, through Seerr; one that
-chose none (*Nobody*) *adds* them straight to Radarr and Sonarr instead.
+**Requester** (`seerrUserId`). The Seerr user an iPhone requests titles as, through Seerr, chosen in
+Settings → *Add or request*'s menu, each user's name over *Request via Seerr* ("Seerr · Sam";
+shown while Seerr lists its users, or once one is chosen); one that chose *Radarr & Sonarr* (*Add directly*) *adds*
+them instead.
+_Avoid_: Nobody
 
 ## Flows and Live Activities
 
@@ -398,7 +428,13 @@ _Avoid_: media, item (in words people read)
 **Library** (`Library`). The titles Radarr and Sonarr hold, with their status (available,
 downloading, wanted…), read in the app.
 
-**Poster facts** (`PosterFacts`). What each iPhone chooses to read over the Library's posters, from its
+**Small posters** (`LibraryLayout.smallPosters`). One of the Library's three layouts, chosen on each iPhone
+from its menu, beside the posters (the one it starts with) and the list of cards: four posters in a row on an
+iPhone held upright, more on a wider page, with nothing written under them. What a poster says over its image
+stays: where the title stands and the *poster facts*.
+_Avoid_: compact, thumbnails, poster wall
+
+**Poster facts** (`PosterFacts`). What each iPhone chooses to read over the Library's posters, small or not, from its
 menu, none until it chooses: the title's *rating*, its size on disk, its file's quality (a movie's, its
 resolution alone: "1080p") and its episodes (a series', on disk out of those expected). A title without one
 shows nothing in its place. Where it stands (wanted, downloading) isn't one: it always shows.
@@ -414,7 +450,8 @@ card: where it stands; a movie's file (its quality, its video, the audio and sub
 off it); a series' next episode and its seasons, each with what it has on disk and its episodes (each
 on disk, with its file's quality, size and languages, or missing, not monitored or to air); and the
 *title's torrents*. In a home with Bazarr its subtitles are the *title's subtitles*; without it, only
-those inside its files. *Delete* is offered there. Under it, the title's *Title info*.
+those inside its files. What it misses is looked for there, by *Search now* or an *interactive
+search*. *Delete* is offered there. Under it, the title's *Title info*.
 _Avoid_: detail (in words people read)
 
 **Title's subtitles** (`TitleSubtitles`, `GET /api/library/:id/subtitles`). The languages a movie's
@@ -442,14 +479,24 @@ the library or not: its rating (TMDB's average out of 10), trailer (on YouTube: 
 trailer, else its teaser), cast and crew, studios, the
 services it streams on by subscription in the iPhone's region (JustWatch's data, through TMDB), and
 TMDB's recommendations with where each stands in Seerr. Read from Seerr when the page opens, never
-kept. Shown on the *Title page* and on Seerr's page of a title the library hasn't; the trailer is
+kept. Shown, in a home with Seerr, on the *Title page* and on the *Title preview*; the trailer is
 also in a title's long press in the *Library*.
 _Avoid_: metadata, details
+
+**Search** (`searchTitles`). Radarr and Sonarr looking up titles by name, had or not: each in its
+own order, a movie and a series in turn. Seerr has no part in it: in a home with Seerr, it only says
+which of them were already requested.
+_Avoid_: discover, lookup (Radarr's and Sonarr's word for it)
+
+**Title preview**. What the app shows of a title the *Library* doesn't have, from what Radarr or
+Sonarr say of it, to *add* or request it: what a *Search*, a recommendation or a *Person page* opens.
+Its *Title info* comes under it in a home with Seerr.
+_Avoid_: Seerr's page, details
 
 **Person page** (`Person`, `GET /api/people/:id`). Someone of a title's cast or crew, opened from
 their face: who they are, and their filmography, each title once with every part they had, the latest
 first, those with no date yet (often without a poster) last. Appearing as oneself (a talk show) isn't a part. A poster opens that
-title's *Title page* when the library has it, else Seerr's page, to request it.
+title's *Title page* when the library has it, else its *Title preview*.
 _Avoid_: actor page, cast page
 
 **For you** (`Suggestions`, `GET /api/suggestions`). Ideas of titles to add, from the library: TMDB's
@@ -478,7 +525,22 @@ _Avoid_: muted, blocked, excluded (for a source), seed
 misses, and grabbing what it finds as it would on its own: a movie monitored, out and without its
 file; a series' monitored aired episodes without theirs, by episode (a season or series search would
 look for upgrades too). Never for a file already on disk. Offered on the *Title page*; journaled.
-_Avoid_: re-download, refresh
+To pick the release oneself: an *interactive search*.
+_Avoid_: re-download, refresh, automatic search
+
+**Interactive search** (`searchReleases`). Listing the *releases* the indexers have now for what a movie,
+a season or one episode misses, to pick the one to grab; Radarr's and Sonarr's word. Offered on the
+*Title page* wherever *Search now* is (and on each missing episode, never for a whole series), beside
+*Monitor* for a movie added for *later* that is out (its grab then monitors the movie, with no search of
+Radarr's own), and by a *no source* fix. A release Radarr or Sonarr rejects is listed too, and asks before it is
+grabbed; so does any release while what it is for already downloads. *Best first*, as Radarr or Sonarr
+ranks them with the rejected last, or sorted by score, quality, seeders, size or age. A *pack left out*
+isn't listed, only counted.
+_Avoid_: search releases, manual search
+
+**Pack left out** (`packsLeftOut`). A release an *interactive search* found that brings an episode
+searched for along with one that isn't missing: already on disk, whose file grabbing it could replace,
+or one Sonarr won't download on its own (not monitored).
 
 **Disk readings**. Each media disk's free space, read every hour and kept for good, so a cleanup
 can be told from a grab. Shown in the app's **Storage** screen, opened from the Home's storage tile.
@@ -533,11 +595,12 @@ and, under a title's size, the shortest of its torrents': the one a tracker may 
 (often a cross-seed added since), not the original's.
 _Avoid_: seeding time, age, uptime
 
-**Add** (`AddTitle`, `POST /api/library`). A title found in Seerr put straight into Radarr or
-Sonarr, with Seerr's default profile, folder and tags, by an iPhone with no *Requester*: *now*
+**Add** (`AddTitle`, `POST /api/library`). A title found by the *Search* put straight into Radarr or
+Sonarr, with the profile, folder and tags of the title last added there (the profile and folder can
+be changed when adding), by an iPhone with no *Requester*; Seerr has no part in it: *now*
 (monitored and searched for; a series, the seasons chosen, its new seasons too when every season
 is), *later* (not monitored, its *Not monitored* fix let go at once: nothing downloads until
-*Monitor* on its *Title page*) or a series' *next seasons* (monitored, only the episodes yet to air,
+*Monitor* on its *Title page*, or for a movie, a release grabbed from an *interactive search* there) or a series' *next seasons* (monitored, only the episodes yet to air,
 and every season that comes; what aired stays as it is). A title Radarr or Sonarr already has gets
 its seasons chosen, or its next seasons, monitored instead. Seerr's requests can't do the last two,
 nor name a season TMDB doesn't list yet.
@@ -557,13 +620,28 @@ queue until it is imported. Its download id is the torrent's hash (or the SABnzb
 _Avoid_: torrent (when it isn't the download client's side), queue item
 
 **Release**. What an indexer offers for a title, to grab: one torrent or NZB with its quality,
-size and seeders. "Search releases" lists them.
+size, seeders and *score*. An *interactive search* lists them.
 _Avoid_: result, torrent. Not a release day.
+
+**Score** (`customFormatScore`). What the custom formats a *release* matches add up to in Radarr's or
+Sonarr's quality profile: the higher, the sooner they pick it; it can be negative.
+_Avoid_: rating (a title's), rank
 
 **Tracker** (`TrackerAdapter`, `packages/domain/src/trackers`). A private site the home has an account on: a Prowlarr indexer searches it, the
 torrents grabbed from it announce to it, and it keeps the account's ratio. Not every indexer is a
 tracker: a public one has no account.
 _Avoid_: indexer (the entry in Prowlarr, Radarr or Sonarr that searches it), tracker account
+
+**Indexer state** (`IndexerState`). Whether Prowlarr uses an indexer, as it says itself: *works*
+(enabled, and not left out: not a live test of the site), *failing* (left out after failures, since
+when and until when) or *disabled* (in Prowlarr). Every indexer has one, a **Tracker**'s included; none
+is shown while Prowlarr doesn't answer.
+_Avoid_: status, online, down
+
+**Other indexers** (`otherIndexers`). Prowlarr's indexers whose ratio Quai doesn't show: the public
+ones, which have no account, Usenet's, and the private ones without a key in the console or that Quai
+can't read yet. Listed with their state after the ratios, on the Trackers screen and its tile.
+_Avoid_: public trackers
 
 **Freeleech**. A **Tracker** not counting, for now, what the account downloads, whether the whole
 site is freeleech or the account alone. Said by the trackers that tell it.
@@ -637,7 +715,8 @@ _Avoid_: firewalled or port closed alone (that is what a client says), unreachab
 
 **VPN down** (`vpnDown`). Gluetun answering Quai while its **VPN** doesn't run, for the home's
 minutes (5 by default): what goes out through it neither downloads nor seeds. Read every minute
-from Gluetun's VPN status; anything but *running* is down, said in Gluetun's word. Gluetun not
+from Gluetun's VPN status and its address; anything but *running* is down, said in Gluetun's word, and
+running without an address is down too (*no way out*). Gluetun not
 answering is *service down*, not this: the alert then ends without a word.
 _Avoid_: VPN disconnected, tunnel down, Gluetun down (that is its service down)
 
@@ -657,7 +736,8 @@ providers failing (indexers, indexer proxies, download clients): the *arr tests 
 that kind (`testall`); on an indexer alert, each *arr reached, Prowlarr first. One that passes
 is no longer failing, and the alert ends at the next read. Prowlarr's proxies keep no failure: its
 health check tests them live, on its own timer, so once they pass Prowlarr runs it now
-(`CheckHealth`), and Quai reads its health once that's done, or after a minute at most.
+(`CheckHealth`), and Quai reads its health once that's done, or after a minute at most. Also on a
+*failing* indexer of the Trackers screen: every indexer is tested, and the answer is about that one.
 
 **To fix** (`Fixes`). The app's list of what needs a decision from someone, from fixed rules: a
 worked-out list, worked out every 2 minutes. Nothing is kept for good but what the user hid, and which
@@ -693,8 +773,8 @@ its threshold by 0.10, so it doesn't come and go. One disabled by hand in Prowla
 **Disable** (`disable`). Turning a low ratio tracker's indexer off in Prowlarr: Radarr and Sonarr
 stop downloading from it. Quai remembers it disabled it.
 
-**Enable** (`enable`). Turning a tracker's indexer back on in Prowlarr: from a ratio back, or at any
-time from the Trackers screen.
+**Enable** (`enable`). Turning an indexer back on in Prowlarr: a tracker's from a ratio back, any
+disabled one at any time from the Trackers screen.
 
 **Monitor** (`monitor`). Monitoring a not monitored movie, or the seasons chosen of a series, and
 searching for them. From the To fix list, or from a not monitored title's *Title page* (one added
@@ -705,7 +785,7 @@ for *later*): there, every season with aired episodes missing.
 first, then from Seerr with everyone's requests. Always confirmed, the confirmation showing the
 *title's torrents* and asking whether to leave them seeding or delete them too. It can be added
 again. A series that isn't over can stay in Sonarr for its *next seasons*. Not offered while the
-title downloads.
+title downloads. Its activities end with it, off the screen at once, whatever step they were on.
 _Avoid_: remove (that's a download, or Free up space's torrents), per-season delete
 
 **Ignore and wait** (`ignoreAndWait`). Hiding a fix until a release is grabbed for it, or for some days.

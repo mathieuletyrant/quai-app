@@ -4,6 +4,7 @@ import { ConnectionGroup, ConsoleGroup, DevicesGroup, FlowsGroup, PushGroup } fr
 import { FixesGroup } from "./Fixes.ts"
 import { ConsoleJournalGroup, JournalGroup } from "./Journal.ts"
 import { LibraryGroup } from "./Library.ts"
+import { ReportGroup } from "./Report.ts"
 import { RequestsGroup } from "./Requests.ts"
 import { ServicesTileGroup } from "./Services.ts"
 import { StorageGroup } from "./Storage.ts"
@@ -20,6 +21,8 @@ export * from "./Fixes.ts"
 export * as HomeProtocol from "./Home.ts"
 export * from "./Journal.ts"
 export * from "./Library.ts"
+export * from "./Releases.ts"
+export * from "./Report.ts"
 export * from "./Requests.ts"
 export * as RequestSignature from "./RequestSignature.ts"
 export * from "./SeedingTorrent.ts"
@@ -37,5 +40,6 @@ export class QuaiApi
     .add(RequestsGroup)
     .add(UpcomingGroup).add(ConsoleGroup).add(PushGroup).add(ConnectionGroup).add(FlowsGroup).add(ConsoleJournalGroup)
     .add(JournalGroup).add(AlertsGroup).add(ServicesTileGroup).add(TrackersGroup)
+    .add(ReportGroup)
 {}
 export * from "./HomeConsole.ts"

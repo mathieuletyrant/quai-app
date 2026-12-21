@@ -1,0 +1,89 @@
+import ActivityKit
+import Foundation
+import OpenAPIRuntime
+
+// The running activities: read from the server, and reported once swiped away.
+extension Connection {
+    func refresh() async {
+        guard isPaired else { return }
+        do {
+            try await readActivities()
+        } catch {
+            lastError = error.message(replacing: lastError)
+        }
+    }
+
+    private func readActivities() async throws {
+        let read = try await pendingPlayback.apply(to: reading { try await $0.listActivities().ok.body.json })
+        let shown = await Self.shown(read, known: flowSubjects) { try? await self.listFlows() }
+        flowSubjects = shown.subjects
+        activities = shown.activities
+        lastError = nil
+        hasAnswered = true
+    }
+
+    /// A Live Activity button pressed in the app: it shows at once, then the server confirms.
+    func perform(_ action: ActivityAction, on activity: RunningActivity) async {
+        if action == .playPause {
+            pendingPlayback.toggle(activity)
+            activities = pendingPlayback.apply(to: activities)
+        }
+        try? await RemoteControl.perform(key: activity.attributes.key, action: action)
+        await refresh()
+    }
+
+    /// The activities read, with what their flows follow: both set together, so none shows before
+    /// its flow's subject is known.
+    static func shown(
+        _ activities: [RunningActivity],
+        known: [String: Components.Schemas.FlowSubject],
+        load: () async -> [Components.Schemas.IphoneFlow]?
+    ) async -> (activities: [RunningActivity], subjects: [String: Components.Schemas.FlowSubject]) {
+        await (activities, subjects(for: activities, known: known, load: load))
+    }
+
+    /// What each flow follows, by flow id: read again when an activity's flow is new (a new custom
+    /// one, or the first refresh). A failed read keeps what was known.
+    static func subjects(
+        for activities: [RunningActivity],
+        known: [String: Components.Schemas.FlowSubject],
+        load: () async -> [Components.Schemas.IphoneFlow]?
+    ) async -> [String: Components.Schemas.FlowSubject] {
+        guard activities.contains(where: { known[$0.attributes.flowId] == nil }), let all = await load() else { return known }
+        return Dictionary(all.map { ($0.id, $0.subject) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Every Quai activity, including the ones the server started remotely, to report it once
+    /// swiped away. Their updates come on the channel each started on: nothing to report for them.
+    func watchActivities() async {
+        for activity in Activity<QuaiActivityAttributes>.activities {
+            watch(activity)
+        }
+        for await activity in Activity<QuaiActivityAttributes>.activityUpdates {
+            watch(activity)
+        }
+    }
+
+    /// Tells the server which activities are still on screen, so it shows again, at their next
+    /// change, the ones the user swiped away.
+    func reportShownActivities() async {
+        let keys = Activity<QuaiActivityAttributes>.activities
+            .filter { $0.activityState == .active || $0.activityState == .stale }
+            .map(\.attributes.key)
+        await send { client in
+            _ = try await client.reportShownActivities(body: .json(.init(keys: keys)))
+        }
+    }
+
+    private func watch(_ activity: Activity<QuaiActivityAttributes>) {
+        Task { await reportWhenGone(activity) }
+    }
+
+    /// Swiped away (or ended) while the app runs: report it at once.
+    private func reportWhenGone(_ activity: Activity<QuaiActivityAttributes>) async {
+        for await state in activity.activityStateUpdates where state == .dismissed || state == .ended {
+            await reportShownActivities()
+            return
+        }
+    }
+}

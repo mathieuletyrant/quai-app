@@ -1,4 +1,4 @@
-import type { LibraryItem } from "@quai/api"
+import type { LibraryItem, SearchResult } from "@quai/api"
 import { Clock, Effect, Option, Schema } from "effect"
 import type { FlowEvent } from "../flows/Events.ts"
 import { knownId, movieKey } from "../flows/Events.ts"
@@ -18,6 +18,8 @@ import {
   importBlockedDetail,
   importedEvent,
   knownYear,
+  lookedUpTitle,
+  lookupRead,
   posterOf,
   qualityName,
   QueuePage,
@@ -171,10 +173,31 @@ const LibraryMovie = Schema.Struct({
   genres: Schema.optional(Schema.Array(Schema.String)),
   overview: Schema.optional(Schema.String),
   images: Schema.optional(Schema.Array(ArrImage)),
-  ratings: Schema.optional(Schema.NullOr(Schema.Struct({ tmdb: Schema.optional(Schema.NullOr(ArrRating)) })))
+  ratings: Schema.optional(Schema.NullOr(Schema.Struct({ tmdb: Schema.optional(Schema.NullOr(ArrRating)) }))),
+  // How it was added: a title added next gets the same (AddTitle.ts).
+  qualityProfileId: Schema.optional(Schema.Number),
+  rootFolderPath: Schema.optional(Schema.String),
+  tags: Schema.optional(Schema.Array(Schema.Number)),
+  minimumAvailability: Schema.optional(Schema.String)
 })
 export const RadarrMovies = Schema.Array(LibraryMovie)
 export type RadarrMovie = typeof LibraryMovie.Type
+
+/** A movie Radarr's lookup found: as its library lists one, with an id only when it holds it. */
+export const FoundMovie = Schema.Struct({ ...LibraryMovie.fields, id: Schema.optional(Schema.Number) })
+export const FoundMovies = Schema.Array(FoundMovie)
+export type FoundMovie = typeof FoundMovie.Type
+
+/** The *Search*'s movies: Radarr's lookup of the words typed. */
+export const movieSearchRead = (query: string) => lookupRead("movie", query, FoundMovies)
+
+/** A movie the *Search* found: in the library once Radarr holds it, else free to add. */
+export const foundMovie = (movie: FoundMovie): SearchResult => ({
+  kind: "movie",
+  tmdbId: movie.tmdbId,
+  ...lookedUpTitle(movie, ratingOf(movie.ratings?.tmdb?.value, movie.ratings?.tmdb?.votes)),
+  state: movie.id !== undefined && movie.id > 0 ? "available" : "requestable"
+})
 
 /** Every movie: the library, the posters of Reclaimerr's deletions, Upcoming's space back. */
 export const radarrMoviesRead: Read<typeof RadarrMovies.Type> & { readonly service: "radarr" } = {
@@ -334,4 +357,12 @@ export const deleteMovie = (id: number, { files }: { readonly files: boolean }):
   service: "radarr",
   method: "DELETE",
   path: `/api/v3/movie/${id}?deleteFiles=${files}&addImportExclusion=false`
+})
+
+/** Radarr monitors the movie, and searches nothing for it until it is asked to. */
+export const monitorMovie = (id: number): CallRequest => ({
+  service: "radarr",
+  method: "PUT",
+  path: "/api/v3/movie/editor",
+  body: { movieIds: [id], monitored: true }
 })

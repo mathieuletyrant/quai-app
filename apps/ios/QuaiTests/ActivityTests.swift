@@ -163,7 +163,7 @@ struct LibraryItemTests {
     @Test func scopesAndFilters() throws {
         let json = #"[{"id":"movie:1","kind":"movie","title":"A","status":"wanted","sizeBytes":0},{"id":"series:2","kind":"series","title":"B","status":"available","sizeBytes":1}]"#
         let items = try JSONDecoder().decode([LibraryItem].self, from: Data(json.utf8))
-        #expect(items.filter(LibraryScope.series.includes).map(\.id) == ["series:2"])
+        #expect(KindFilter.series.apply(items).map(\.id) == ["series:2"])
         #expect(items.filter(LibraryFilter.wanted.includes).map(\.id) == ["movie:1"])
     }
     @Test func aMovieStillToComeSaysItsReleaseDayInTheGrid() throws {
@@ -181,5 +181,43 @@ struct LibraryItemTests {
         #expect(items[0].webUrls == ["http://umbrel.local:7878/movie/693134", "https://radarr.example.com/movie/693134"])
         #expect(items[1].serviceName == "Sonarr")
         #expect(items[2].webUrls == nil)
+    }
+}
+
+/// A title on its way, in Live now, opens its library page: the activity's key names it.
+struct LiveTitleTests {
+    private func activity(key: String) throws -> RunningActivity {
+        let json = """
+        {"attributes":{"key":"\(key)","flowId":"download","title":"Title","color":"#FFC230","icon":"arrow.down",\
+        "steps":[{"id":"a","label":"Searching","icon":"magnifyingglass"}]},"content":{"step":0,"tone":"active"}}
+        """
+        return try JSONDecoder().decode(RunningActivity.self, from: Data(json.utf8))
+    }
+
+    private let library = try? JSONDecoder().decode(Components.Schemas.Library.self, from: Data(#"""
+    {"items":[
+      {"id":"movie:333","kind":"movie","title":"Noël chez les Cooper","tmdbId":333348,"status":"wanted","sizeBytes":0},
+      {"id":"series:7","kind":"series","title":"Severance","tmdbId":95396,"tvdbId":371980,"status":"downloading","sizeBytes":1},
+      {"id":"series:8","kind":"series","title":"Same TMDB id","tmdbId":333348,"status":"available","sizeBytes":1}
+    ],"unavailable":[]}
+    """#.utf8))
+
+    @Test func aMovieIsFoundByItsTmdbId() throws {
+        #expect(try activity(key: "download|movie:tmdb:333348").title(in: library)?.id == "movie:333")
+    }
+
+    @Test func aSeriesIsFoundByItsTvdbIdWhateverTheTorrent() throws {
+        #expect(try activity(key: "download|series:tvdb:371980").title(in: library)?.id == "series:7")
+        #expect(try activity(key: "download|series:tvdb:371980:dl:ABC123").title(in: library)?.id == "series:7")
+    }
+
+    @Test func nothingOpensWithoutATitleOfTheLibrary() throws {
+        // Not in the library (yet), or the library not read.
+        #expect(try activity(key: "download|movie:tmdb:1").title(in: library) == nil)
+        #expect(try activity(key: "download|movie:tmdb:333348").title(in: nil) == nil)
+        // Another subject, or a key without its flow.
+        #expect(try activity(key: "requests|request:12").title(in: library) == nil)
+        #expect(try activity(key: "playback|playback:abc:def").title(in: library) == nil)
+        #expect(try activity(key: "movie:tmdb:333348").title(in: library) == nil)
     }
 }

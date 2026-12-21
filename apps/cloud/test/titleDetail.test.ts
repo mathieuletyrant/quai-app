@@ -19,6 +19,10 @@ const routes = {
   "sonarr GET /api/v3/episodefile": "sonarr/episodefile-severance.json",
   "sonarr POST /api/v3/command": { json: { id: 2, name: "EpisodeSearch" } }
 }
+/** Radarr's movies, none of them monitored: added for later. */
+const notMonitored = {
+  json: (fixture("radarr/movies.json") as ReadonlyArray<object>).map((movie) => ({ ...movie, monitored: false }))
+}
 const answering = (overrides: Readonly<Record<string, Recording>> = {}) => recordedHome(routes, overrides)
 
 /** The fixtures' today: Severance's S02E02 has aired, its S02E03 is to come. */
@@ -75,7 +79,8 @@ describe("GET /api/library/:id", () => {
           subtitleLanguages: ["fr", "en"],
           sizeBytes: 18734029312
         },
-        searchable: false
+        searchable: false,
+        interactiveSearch: false
       })
       expect(home.calls.map((call) => call.path)).toContain("/api/v3/moviefile?movieId=12")
     }).pipe(Effect.provide(TestApp)))
@@ -83,10 +88,27 @@ describe("GET /api/library/:id", () => {
   it.effect("a movie Radarr waits for: no file to read, Search now offered", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: answering() })
-      expect(yield* api.title({ params: { id: "movie:48" } })).toEqual({ id: "movie:48", searchable: true })
+      expect(yield* api.title({ params: { id: "movie:48" } })).toEqual({
+        id: "movie:48",
+        searchable: true,
+        interactiveSearch: true
+      })
       expect(home.calls.some((call) => call.path.startsWith("/api/v3/moviefile"))).toBe(false)
       // Not out yet: nothing to search for.
       expect((yield* api.title({ params: { id: "movie:51" } })).searchable).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a movie added for later: no Search now, an interactive search all the same", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ answer: answering({ "radarr GET /api/v3/movie": notMonitored }) })
+      expect(yield* api.title({ params: { id: "movie:48" } })).toEqual({
+        id: "movie:48",
+        searchable: false,
+        interactiveSearch: true
+      })
+      // Not out yet, or on disk: nothing to pick, monitored or not.
+      expect((yield* api.title({ params: { id: "movie:51" } })).interactiveSearch).toBe(false)
+      expect((yield* api.title({ params: { id: "movie:12" } })).interactiveSearch).toBe(false)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a series: its seasons, the specials last, what each misses, and the next episode", () =>
@@ -128,7 +150,8 @@ describe("GET /api/library/:id", () => {
           airsAt: Date.parse("2025-01-17T08:00:00Z") / 1000,
           onDisk: true,
           monitored: true,
-          file: expect.objectContaining({ quality: "WEBRip-1080p", audioLanguages: ["en"], subtitleLanguages: ["fr"] })
+          file: expect.objectContaining({ quality: "WEBRip-1080p", audioLanguages: ["en"], subtitleLanguages: ["fr"] }),
+          id: "series:3:s2:e1"
         },
         {
           season: 2,
@@ -136,7 +159,8 @@ describe("GET /api/library/:id", () => {
           title: "Goodbye, Mrs. Selvig",
           airsAt: Date.parse("2025-01-24T08:00:00Z") / 1000,
           onDisk: false,
-          monitored: true
+          monitored: true,
+          id: "series:3:s2:e2"
         },
         {
           season: 2,
@@ -144,7 +168,8 @@ describe("GET /api/library/:id", () => {
           title: "Who Is Alive?",
           airsAt: Date.parse("2027-01-31T08:00:00Z") / 1000,
           onDisk: false,
-          monitored: true
+          monitored: true,
+          id: "series:3:s2:e3"
         }
       ])
       // Each episode has its own file, whatever the season has in common.
@@ -163,7 +188,7 @@ describe("GET /api/library/:id", () => {
         title: "Who Is Alive?",
         airsAt: Date.parse("2027-01-31T08:00:00Z") / 1000
       })
-      expect(detail.searchable).toBe(true)
+      expect([detail.searchable, detail.interactiveSearch]).toEqual([true, true])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a season followed for its episodes to come only: those aired are listed, not monitored", () =>
@@ -191,13 +216,16 @@ describe("GET /api/library/:id", () => {
       const series = fixture("sonarr/series.json") as ReadonlyArray<Record<string, unknown>>
       const unmonitored = { json: series.map((one) => ({ ...one, monitored: false })) }
       const { api } = yield* phoneOn({ answer: answering({ "sonarr GET /api/v3/series": unmonitored }) })
-      expect((yield* api.title({ params: { id: "series:3" } })).searchable).toBe(false)
+      expect(yield* api.title({ params: { id: "series:3" } })).toMatchObject({
+        searchable: false,
+        interactiveSearch: false
+      })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a title Radarr or Sonarr doesn't hold, a season, or no library id at all: not found", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ answer: answering() })
-      for (const id of ["movie:999", "series:999", "series:3:s1", "dune", "movie:12:s1"]) {
+      for (const id of ["movie:999", "series:999", "series:3:s1", "series:3:s1:e1", "dune", "movie:12:s1"]) {
         expect((yield* Effect.flip(api.title({ params: { id } })))._tag).toBe("NotFound")
       }
     }).pipe(Effect.provide(TestApp)))
@@ -260,6 +288,16 @@ describe("POST /api/library/:id/search", () => {
       expect((yield* Effect.flip(api.search({ params: { id: "series:3:s1" } })))._tag).toBe("NothingToSearch")
       expect((yield* Effect.flip(api.search({ params: { id: "series:3:s9" } })))._tag).toBe("NothingToSearch")
       expect((yield* Effect.flip(api.search({ params: { id: "movie:999" } })))._tag).toBe("NotFound")
+      expect(writes(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a movie added for later: refused, Monitor or an interactive search is the way", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: answering({ "radarr GET /api/v3/movie": notMonitored }) })
+      expect(yield* Effect.flip(api.search({ params: { id: "movie:48" } }))).toMatchObject({
+        _tag: "NothingToSearch",
+        message: "Radarr isn't looking for it"
+      })
       expect(writes(home)).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 

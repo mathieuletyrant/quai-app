@@ -9,15 +9,19 @@ import {
   type TitleDeletion
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Result } from "effect"
+import { Activities } from "../flows/Activities.ts"
+import { movieKey, seriesKey } from "../flows/Events.ts"
 import { type CopiesLeft, copiesLeftWords } from "../gone/Gone.ts"
 import { HomeChanges } from "../home/HomeChanges.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
+import { isStillDownloading } from "../integrations/arr.ts"
 import type { FreeingClient } from "../integrations/downloadClients.ts"
 import { deleteMovie, radarrQueueRowsRead } from "../integrations/radarr.ts"
 import { Seerr } from "../integrations/seerr.ts"
 import { deleteSeries, sonarrQueueRowsRead } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
+import { Notifier } from "../push/Notifier.ts"
 import { DiskReadings } from "../storage/DiskReadings.ts"
 import { ownersOf, removersOf, removeWithFiles } from "../storage/TorrentRemoval.ts"
 import type * as LibraryId from "./LibraryId.ts"
@@ -50,8 +54,9 @@ const torrentsText = (count: number) => `${count} torrent${count === 1 ? "" : "s
 
 /**
  * Delete (GLOSSARY): a title out of the library with its files, by someone, after a confirmation
- * that says what goes. Radarr or Sonarr first: refused there, nothing else goes. Then the torrents
- * the confirmation showed, when they were to go too, and Seerr's requests: what doesn't follow is said.
+ * that says what goes. Radarr or Sonarr first: refused there, nothing else goes. Then its activities
+ * (a search that won't find it any more), the torrents the confirmation showed, when they were to go
+ * too, and Seerr's requests: what doesn't follow is said.
  */
 export class DeleteTitle extends Context.Service<DeleteTitle, {
   /** What deleting it would take. `CantDelete` while it downloads, or for an iPhone that doesn't sign. */
@@ -74,6 +79,8 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
       const journal = yield* Journal
       const diskReadings = yield* DiskReadings
       const changes = yield* HomeChanges
+      const activities = yield* Activities
+      const notifier = yield* Notifier
 
       /** The movie or the series, as Delete needs it. */
       const titleOf = (libraryId: LibraryId.LibraryId) =>
@@ -81,10 +88,18 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
           const { id, kind } = yield* wholeTitle(libraryId)
           if (kind === "movie") {
             const { title, tmdbId } = yield* titles.movieOf(id)
-            return { id, kind, service: "radarr" as const, title, tmdbId, nextSeasons: false }
+            return { id, kind, service: "radarr" as const, title, tmdbId, key: movieKey(tmdbId), nextSeasons: false }
           }
-          const { status, title, tmdbId } = yield* titles.seriesOf(id)
-          return { id, kind, service: "sonarr" as const, title, tmdbId, nextSeasons: hasNextSeasons(status) }
+          const { status, title, tmdbId, tvdbId } = yield* titles.seriesOf(id)
+          return {
+            id,
+            kind,
+            service: "sonarr" as const,
+            title,
+            tmdbId,
+            key: seriesKey(tvdbId),
+            nextSeasons: hasNextSeasons(status)
+          }
         })
 
       /** Refused while Radarr or Sonarr has a download of it: its import would come after. */
@@ -92,8 +107,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
         Effect.gen(function*() {
           const queue = yield* titles.required(title.kind === "movie" ? radarrQueueRowsRead : sonarrQueueRowsRead)
           const queued = queue.records.some((row) =>
-            (title.kind === "movie" ? row.movieId : row.seriesId) === title.id &&
-            row.trackedDownloadState !== "imported"
+            (title.kind === "movie" ? row.movieId : row.seriesId) === title.id && isStillDownloading(row)
           )
           if (queued) {
             return yield* new CantDelete({
@@ -277,6 +291,8 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
               if (wrong !== undefined) return yield* new CantDelete({ message: wrong })
               const hashes = torrentsToGo(found, choice)
               yield* fromLibrary(found, choice.keepForNextSeasons, device.name)
+              // Kept for its next seasons too: what they followed is gone. A new season's grab starts its own.
+              yield* activities.deleted(found.title.key, notifier.send)
               const torrentsStill = (yield* removeTorrents(found, hashes)).flat()
               // Kept for its next seasons, it stays in Seerr, which sees its files gone at its own check.
               const seerrStill = choice.keepForNextSeasons

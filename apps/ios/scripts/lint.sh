@@ -29,6 +29,16 @@ if [ -n "$found" ]; then
   failed=1
 fi
 
+# Connection's state is written by Connection and its extensions (Quai/Server/Connection*.swift) alone: they are in
+# other files, so Swift's `private(set)` can't say it. A screen reads it, and asks Connection to change it.
+writes=$(find apps/ios/Quai apps/ios/QuaiWidgets apps/ios/QuaiIntents -name '*.swift' \
+  ! -path 'apps/ios/Quai/Server/Connection*.swift' ! -path 'apps/ios/Quai/Generated/*' -print0 |
+  xargs -0 perl -ne "print \"\$ARGV:\$.\\n\" if m{\\bconnection\\??\\.\\w+(?:\\??\\.\\w+)*\\s*(?:[-+]?=(?!=)|\\.(?:append|removeAll|insert|remove)\\()} && !m{^\\s*//}; close ARGV if eof")
+if [ -n "$writes" ]; then
+  report "$writes" "Only Connection writes its state: call a method of Connection (Quai/Server/Connection+*.swift)."
+  failed=1
+fi
+
 # The Home tiles' design system (Quai/Tiles/TileSystem.swift): a tile sets its text in a TileFont,
 # colors it with a TileInk (or the Palette color of what it is about), and takes its chevron from
 # TileHeader or TileChevron. A need they don't cover is a new role in TileSystem.swift.

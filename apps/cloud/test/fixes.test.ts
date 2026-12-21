@@ -1002,7 +1002,7 @@ describe("fixes", () => {
       })
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("search releases: Radarr's, accepted first, then by seeders", () =>
+  it.effect("interactive search: Radarr's, accepted first, then by seeders when it ranks them alike", () =>
     Effect.gen(function*() {
       const { home, api } = yield* setUp()
       const releases = yield* api.releases({ params: { id: "missing-movie-48" } })
@@ -1029,7 +1029,7 @@ describe("fixes", () => {
       )
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("search releases: a season's, only those covering nothing but missing episodes", () =>
+  it.effect("interactive search: a season's, only those covering nothing but missing episodes", () =>
     Effect.gen(function*() {
       const { home, api } = yield* setUp()
       const releases = yield* api.releases({ params: { id: "missing-season-3-2" } })
@@ -1041,6 +1041,14 @@ describe("fixes", () => {
       expect(home.calls.find((call) => call.path.startsWith("/api/v3/release"))?.path).toBe(
         "/api/v3/release?seriesId=3&seasonNumber=2"
       )
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("interactive search: says how many packs it left out, whether or not Sonarr lists its episodes", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp({ answer: recorded({ "sonarr GET /api/v3/episode": { status: 500 } }) })
+      const releases = yield* api.releases({ params: { id: "missing-season-3-2" } })
+      expect(releases.items).toHaveLength(2)
+      expect(releases.packsLeftOut).toBe(1)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("grab: sends the release's guid and indexer, only while the title still has no file", () =>

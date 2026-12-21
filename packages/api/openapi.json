@@ -1320,6 +1320,321 @@
         }
       }
     },
+    "/api/library/{id}/releases": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "operationId": "searchTitleReleases",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Releases",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Releases"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "NothingToSearch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NothingToSearchEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "LibraryFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/library/{id}/grab": {
+      "post": {
+        "tags": [
+          "library"
+        ],
+        "operationId": "grabTitleRelease",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "400": {
+            "description": "NothingToSearch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NothingToSearchEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "LibraryFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrabRelease"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/library/add-choices": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "operationId": "addChoices",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TitleKind"
+            },
+            "required": true
+          },
+          {
+            "name": "tmdbId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "tvdbId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AddChoices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddChoices"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "LibraryFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/library/{id}/monitor": {
       "post": {
         "tags": [
@@ -6024,6 +6339,239 @@
           }
         }
       }
+    },
+    "/api/indexers/{id}/enable": {
+      "post": {
+        "tags": [
+          "trackers"
+        ],
+        "operationId": "enableIndexer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "TrackerActionFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackerActionFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/indexers/{id}/test-again": {
+      "post": {
+        "tags": [
+          "trackers"
+        ],
+        "operationId": "testIndexerAgain",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "TrackerActionFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackerActionFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/report": {
+      "get": {
+        "tags": [
+          "report"
+        ],
+        "operationId": "getHomeReport",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "HomeReport",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6108,6 +6656,152 @@
         ],
         "additionalProperties": false
       },
+      "HomeReport": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "uptimeSeconds": {
+            "type": "number"
+          },
+          "logs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HomeLogLine"
+            }
+          },
+          "journal": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JournalEntry"
+            }
+          }
+        },
+        "required": [
+          "version",
+          "uptimeSeconds",
+          "logs",
+          "journal"
+        ],
+        "additionalProperties": false
+      },
+      "JournalEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "number"
+          },
+          "level": {
+            "$ref": "#/components/schemas/JournalLevel"
+          },
+          "source": {
+            "$ref": "#/components/schemas/JournalSource"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "flowId": {
+            "type": "string"
+          },
+          "deviceName": {
+            "type": "string"
+          },
+          "metadata": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JournalMetadatum"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "level",
+          "source",
+          "kind",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "JournalMetadatum": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "JournalSource": {
+        "type": "string",
+        "enum": [
+          "radarr",
+          "sonarr",
+          "prowlarr",
+          "gluetun",
+          "qbittorrent",
+          "transmission",
+          "deluge",
+          "rtorrent",
+          "jellyfin",
+          "plex",
+          "seerr",
+          "reclaimerr",
+          "cleanuparr",
+          "bazarr",
+          "apple",
+          "home",
+          "cloud"
+        ]
+      },
+      "JournalLevel": {
+        "type": "string",
+        "enum": [
+          "info",
+          "warn",
+          "error"
+        ]
+      },
+      "HomeLogLine": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "number"
+          },
+          "level": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "level",
+          "text"
+        ],
+        "additionalProperties": false
+      },
       "effect_HttpApiError_NotFoundEncoded": {
         "type": "object",
         "properties": {
@@ -6156,11 +6850,75 @@
             "items": {
               "$ref": "#/components/schemas/TrackerRatio"
             }
+          },
+          "otherIndexers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OtherIndexer"
+            }
           }
         },
         "required": [
           "period",
           "trackers"
+        ],
+        "additionalProperties": false
+      },
+      "OtherIndexer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "public",
+              "semiPrivate",
+              "private",
+              "usenet"
+            ]
+          },
+          "noRatio": {
+            "type": "string",
+            "enum": [
+              "noKey",
+              "notSupported"
+            ]
+          },
+          "indexerState": {
+            "$ref": "#/components/schemas/IndexerState"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "IndexerState": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "works",
+              "failing",
+              "disabled"
+            ]
+          },
+          "failingSince": {
+            "type": "number"
+          },
+          "leftOutUntil": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "state"
         ],
         "additionalProperties": false
       },
@@ -6208,6 +6966,12 @@
           },
           "disabledAt": {
             "type": "number"
+          },
+          "indexerId": {
+            "type": "number"
+          },
+          "indexerState": {
+            "$ref": "#/components/schemas/IndexerState"
           },
           "readings": {
             "type": "array",
@@ -6598,102 +7362,6 @@
         "enum": [
           "home",
           "memory"
-        ]
-      },
-      "JournalEntry": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "at": {
-            "type": "number"
-          },
-          "level": {
-            "$ref": "#/components/schemas/JournalLevel"
-          },
-          "source": {
-            "$ref": "#/components/schemas/JournalSource"
-          },
-          "kind": {
-            "type": "string"
-          },
-          "text": {
-            "type": "string"
-          },
-          "subject": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "flowId": {
-            "type": "string"
-          },
-          "deviceName": {
-            "type": "string"
-          },
-          "metadata": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/JournalMetadatum"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "at",
-          "level",
-          "source",
-          "kind",
-          "text"
-        ],
-        "additionalProperties": false
-      },
-      "JournalMetadatum": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "string"
-          },
-          "value": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "label",
-          "value"
-        ],
-        "additionalProperties": false
-      },
-      "JournalSource": {
-        "type": "string",
-        "enum": [
-          "radarr",
-          "sonarr",
-          "prowlarr",
-          "gluetun",
-          "qbittorrent",
-          "transmission",
-          "deluge",
-          "rtorrent",
-          "jellyfin",
-          "plex",
-          "seerr",
-          "reclaimerr",
-          "cleanuparr",
-          "bazarr",
-          "apple",
-          "home",
-          "cloud"
-        ]
-      },
-      "JournalLevel": {
-        "type": "string",
-        "enum": [
-          "info",
-          "warn",
-          "error"
         ]
       },
       "JournalTail": {
@@ -7458,11 +8126,24 @@
           },
           "rating": {
             "type": "number"
+          },
+          "runtimeMinutes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "network": {
+            "type": "string"
           }
         },
         "required": [
           "kind",
-          "tmdbId",
           "title",
           "state"
         ],
@@ -7830,6 +8511,11 @@
           "kind": {
             "$ref": "#/components/schemas/TitleKind"
           },
+          "tmdbId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "title": {
             "type": "string"
           },
@@ -7933,6 +8619,14 @@
             "items": {
               "$ref": "#/components/schemas/Release"
             }
+          },
+          "packsLeftOut": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "downloading": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -7976,6 +8670,11 @@
           "quality": {
             "type": "string"
           },
+          "qualityWeight": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "languages": {
             "type": "array",
             "items": {
@@ -7989,6 +8688,12 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "customFormats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "rejected": {
             "type": "boolean"
@@ -9069,6 +9774,11 @@
             "maximum": 9007199254740991,
             "exclusiveMinimum": 0
           },
+          "tvdbId": {
+            "type": "integer",
+            "maximum": 9007199254740991,
+            "exclusiveMinimum": 0
+          },
           "mode": {
             "$ref": "#/components/schemas/AddMode"
           },
@@ -9079,11 +9789,18 @@
               "maximum": 9007199254740991,
               "exclusiveMinimum": 0
             }
+          },
+          "qualityProfileId": {
+            "type": "integer",
+            "maximum": 9007199254740991,
+            "exclusiveMinimum": 0
+          },
+          "rootFolderPath": {
+            "type": "string"
           }
         },
         "required": [
           "kind",
-          "tmdbId",
           "mode"
         ],
         "additionalProperties": false
@@ -9095,6 +9812,63 @@
           "later",
           "nextSeasons"
         ]
+      },
+      "AddChoices": {
+        "type": "object",
+        "properties": {
+          "profiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QualityProfile"
+            }
+          },
+          "folders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "qualityProfileId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "rootFolderPath": {
+            "type": "string"
+          },
+          "seasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeasonChoice"
+            }
+          }
+        },
+        "required": [
+          "profiles",
+          "folders",
+          "qualityProfileId",
+          "rootFolderPath",
+          "seasons"
+        ],
+        "additionalProperties": false
+      },
+      "QualityProfile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false
       },
       "TitleSubtitles": {
         "type": "object",
@@ -9242,6 +10016,9 @@
           },
           "searchable": {
             "type": "boolean"
+          },
+          "interactiveSearch": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -9375,6 +10152,9 @@
           },
           "file": {
             "$ref": "#/components/schemas/MediaFile"
+          },
+          "id": {
+            "type": "string"
           }
         },
         "required": [
@@ -10215,6 +10995,9 @@
     },
     {
       "name": "trackers"
+    },
+    {
+      "name": "report"
     }
   ]
 }

@@ -17,6 +17,7 @@ import {
 import {
   deleteMovie,
   type MissingMovie,
+  monitorMovie,
   RadarrGrabs,
   radarrGrabsRead,
   RadarrMissing,
@@ -231,19 +232,12 @@ export const movies: MediaFixes<MovieTarget> = {
   importFile: (row) => importFileOf(row, [], false),
   choices: () => Effect.succeed([]),
   importFiles: movieImportFiles,
-  releaseSearch: (target) => `/api/v3/release?movieId=${target.movieId}`,
-  usable: () => true,
   // It has no file to delete.
   delete: (target) => [deleteMovie(target.movieId, { files: false })],
   // Monitored, Radarr only grabs what its RSS brings next: the search finds what is already out.
   monitor: (target, seasons) =>
     seasons.length > 0 ? Result.fail(new InvalidFix({ message: "A movie has no seasons" })) : Result.succeed([
-      {
-        service: "radarr",
-        method: "PUT",
-        path: "/api/v3/movie/editor",
-        body: { movieIds: [target.movieId], monitored: true }
-      },
+      monitorMovie(target.movieId),
       {
         service: "radarr",
         method: "POST",

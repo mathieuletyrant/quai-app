@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension Components.Schemas.VpnState {
-    /// "Up · Amsterdam, Netherlands"; down, its status as Gluetun says it: "Down · stopped".
+    /// "Up · Amsterdam, Netherlands"; down, its status as Gluetun says it ("Down · stopped") or "Down · no way out".
     var headline: String { up ? "Up · \(place ?? status)" : "Down · \(status)" }
 
     /// "since 4:31 PM"; nil while it is up, or when the home doesn't watch VPN down.

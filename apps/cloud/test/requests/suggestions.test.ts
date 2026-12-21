@@ -1,8 +1,8 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi, type SearchResult } from "@quai/api"
+import { DeviceAuth, QuaiApi } from "@quai/api"
 import { playedRead, PlayedResult, playedSeriesIds, seriesRead, watchedOf } from "@quai/domain/integrations/jellyfin.ts"
 import type { Watched } from "@quai/domain/integrations/mediaServer.ts"
-import { genresNamed, recommended } from "@quai/domain/integrations/seerr.ts"
+import { genresNamed, recommended, type SeerrResult } from "@quai/domain/integrations/seerr.ts"
 import {
   hiddenIdOf,
   hiddenKey,
@@ -25,7 +25,7 @@ import { TestApp } from "../testApp.ts"
 
 const now = Date.parse("2026-12-09T12:00:00Z")
 
-const title = (tmdbId: number, overrides: Partial<SearchResult> = {}): SearchResult => ({
+const title = (tmdbId: number, overrides: Partial<SeerrResult> = {}): SeerrResult => ({
   kind: "movie",
   tmdbId,
   title: `Title ${tmdbId}`,
@@ -324,8 +324,9 @@ describe("For you routes", () => {
       ...overrides
     })
 
-  const ids = (list: { readonly items: ReadonlyArray<{ readonly title: SearchResult }> }) =>
-    list.items.map((idea) => `${idea.title.kind}:${idea.title.tmdbId}`)
+  const ids = (
+    list: { readonly items: ReadonlyArray<{ readonly title: { readonly kind: string; readonly tmdbId?: number } }> }
+  ) => list.items.map((idea) => `${idea.title.kind}:${idea.title.tmdbId}`)
 
   it.effect("ideas from the latest titles added, none already in the library or asked for", () =>
     Effect.gen(function*() {

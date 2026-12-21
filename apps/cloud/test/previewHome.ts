@@ -35,12 +35,29 @@ const shifted = (path: string, days: number): Recording => {
 /** Letters and digits only, lowercase: how the preview's lookups match a name. */
 const bare = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "")
 
-/** A lookup by name (`?term=`): the titles of the fixture by that name, as Radarr or Sonarr would find them. */
-const lookedUp = (path: string): Recording => (call) => {
-  const term = bare(new URL(call.path, "http://home").searchParams.get("term") ?? "")
-  return {
-    json: (fixture(path) as ReadonlyArray<{ readonly title: string }>).filter((title) => bare(title.title) === term)
+/** What the demo's *Search* finds, Radarr's and Sonarr's: Sintel and the others, whatever is typed. */
+const searchFixtures = { radarr: "demo/radarr/movie-search.json", sonarr: "demo/sonarr/series-search.json" } as const
+
+type Looked = { readonly title: string; readonly tvdbId?: number; readonly tmdbId?: number }
+
+/**
+ * A lookup (`?term=`): by id (`tvdb:422712`, `tmdb:90228`, adding a series), the search's title with
+ * it; by a name one of the search's titles holds, the whole search, as Radarr or Sonarr find more
+ * than the title typed; else the titles of `path` by that name (Free up space's posters).
+ */
+const lookedUp = (service: keyof typeof searchFixtures, path?: string): Recording => (call) => {
+  const term = new URL(call.path, "http://home").searchParams.get("term") ?? ""
+  const titles = (key: string) => fixture(key) as ReadonlyArray<Looked>
+  const byId = /^(tvdb|tmdb):(\d+)$/.exec(term)
+  if (byId !== null) {
+    const id = Number(byId[2])
+    return { json: titles(searchFixtures[service]).filter((title) => title[`${byId[1] as "tvdb" | "tmdb"}Id`] === id) }
   }
+  const named = bare(term)
+  const searched = named !== "" &&
+    Object.values(searchFixtures).some((key) => titles(key).some((title) => bare(title.title).includes(named)))
+  if (searched) return { json: titles(searchFixtures[service]) }
+  return { json: path === undefined ? [] : titles(path).filter((title) => bare(title.title) === named) }
 }
 
 /**
@@ -185,9 +202,13 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "radarr GET /api/v3/release": "demo/radarr/release.json",
   "radarr GET /api/v3/manualimport": "demo/radarr/manualimport.json",
   "radarr GET /api/v3/calendar": shifted("demo/radarr/calendar.json", days),
-  // Free up space's posters: Agent 327 and Cosmos Laundromat are found; Open House and Half Light, not (their symbol).
-  "radarr GET /api/v3/movie/lookup": lookedUp("demo/radarr/movie-lookup.json"),
-  "sonarr GET /api/v3/series/lookup": { json: [] },
+  // Free up space's posters, and the Search: Agent 327 and Cosmos Laundromat are found; Open House
+  // and Half Light, not (their symbol).
+  "radarr GET /api/v3/movie/lookup": lookedUp("radarr", "demo/radarr/movie-lookup.json"),
+  "sonarr GET /api/v3/series/lookup": lookedUp("sonarr"),
+  // What a title is added with.
+  "radarr GET /api/v3/qualityprofile": "demo/radarr/qualityprofile.json",
+  "sonarr GET /api/v3/qualityprofile": "demo/sonarr/qualityprofile.json",
   "sonarr GET /api/v3/queue": shifted("demo/sonarr/queue.json", days),
   "sonarr GET /api/v3/wanted/missing": "demo/sonarr/wanted-missing.json",
   "sonarr GET /api/v3/history/since": previewHistory(
@@ -212,7 +233,9 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "sonarr DELETE /api/v3/episodefile/bulk": { json: {} },
   "qbittorrent POST /api/v2/torrents/delete": { json: {} },
   ...Object.fromEntries([32, 42, 43].map((id) => [`seerr DELETE /api/v1/media/${id}`, { status: 204 }])),
-  // Search now, and To fix's searches: taken, nothing comes of them.
+  // Search now, To fix's searches and a release grabbed: taken, nothing comes of them.
+  "radarr POST /api/v3/release": { json: {} },
+  "sonarr POST /api/v3/release": { json: {} },
   "radarr POST /api/v3/command": { json: { id: 1, status: "queued" } },
   "sonarr POST /api/v3/command": { json: { id: 1, status: "queued" } },
   "sonarr GET /api/v3/calendar": shifted("demo/sonarr/calendar.json", days),
@@ -228,7 +251,6 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "seerr GET /api/v1/movie/516729": "demo/seerr/movie.json",
   "seerr GET /api/v1/tv/95396": "demo/seerr/tv.json",
   "seerr GET /api/v1/tv/90228": "demo/seerr/tv-second.json",
-  "seerr GET /api/v1/search": "demo/seerr/search.json",
   // Title info and a person's page: Harbor Lights', Big Buck Bunny's, Sintel's, and their creator's.
   "seerr GET /api/v1/movie/693134": "demo/seerr/movie-library.json",
   "seerr GET /api/v1/movie/438631": {
@@ -399,11 +421,8 @@ export const indexerFailing = (home: FakeHome, now: number) =>
     yield* home.snapshot(arrHealthWatchId("radarr"), [])
     yield* home.snapshot(arrHealthWatchId("sonarr"), [])
     yield* home.snapshot(arrHealthWatchId("prowlarr"), fixture("demo/prowlarr/health.json"))
-    yield* home.snapshot(prowlarrIndexersWatchId, fixture("demo/prowlarr/indexer.json"))
-    yield* home.snapshot(prowlarrIndexerStatusWatchId, [{
-      indexerId: 1,
-      disabledTill: new Date(now + 6 * 3600_000).toISOString()
-    }])
+    yield* home.snapshot(prowlarrIndexersWatchId, previewIndexers)
+    yield* home.snapshot(prowlarrIndexerStatusWatchId, previewIndexerStatuses(now))
   })
 
 /**
@@ -477,6 +496,13 @@ export const trackersHistory = (now: number) => {
   })
 }
 
+/** Harbour failing for 7 hours, left out for the next 6. */
+const previewIndexerStatuses = (now: number) => [{
+  indexerId: 1,
+  initialFailure: new Date(now - 7 * 3600_000).toISOString(),
+  disabledTill: new Date(now + 6 * 3600_000).toISOString()
+}]
+
 /**
  * Prowlarr's indexers of the trackers followed: Aurora disabled by Quai two days ago, its ratio back
  * since (a Ratio back fix); Lantern under the home's threshold of 1.20 (a Low ratio fix).
@@ -485,6 +511,14 @@ export const previewTrackerIndexers = [
   { id: 7, name: "Aurora", definitionName: "quai-demo-aurora", priority: 2, enable: false },
   { id: 8, name: "Lantern", definitionName: "quai-demo-lantern", priority: 3, enable: true },
   { id: 2, name: "Old Reel", definitionName: "quai-demo-oldreel", priority: 4, enable: true }
+].map((indexer) => ({ ...indexer, privacy: "private", protocol: "torrent" }))
+
+/** All of Prowlarr's: the trackers', then made-up ones without a ratio, Harbour failing. */
+const previewIndexers = [
+  ...previewTrackerIndexers,
+  { id: 1, name: "Harbour", definitionName: "quai-demo-harbour", priority: 10, enable: true, privacy: "public" },
+  { id: 3, name: "Nitrate", definitionName: "quai-demo-nitrate", priority: 11, enable: true, privacy: "public" },
+  { id: 4, name: "Projector", definitionName: "quai-demo-projector", priority: 12, enable: true, privacy: "private" }
 ]
 
 export const previewTrackerSettings = (now: number) =>
@@ -513,13 +547,17 @@ export const previewHomeOptions = (days: number): FakeHomeOptions => ({
   webUrls: {
     radarr: ["http://umbrel.local:7878", "https://radarr.example.com"],
     sonarr: ["http://umbrel.local:8989"],
+    prowlarr: ["http://umbrel.local:9696"],
     jellyfin: ["http://umbrel.local:8096", "https://jellyfin.example.com"],
     seerr: ["https://seerr.example.com"]
   },
   trackers: previewTrackers,
   answerTracker: previewTrackerAnswer,
   disk: previewFiles,
-  answer: recordedHome(previewRoutes(days), { "prowlarr GET /api/v1/indexer": { json: previewTrackerIndexers } })
+  answer: recordedHome(previewRoutes(days), {
+    "prowlarr GET /api/v1/indexer": { json: previewIndexers },
+    "prowlarr GET /api/v1/indexerstatus": () => ({ json: previewIndexerStatuses(Date.now()) })
+  })
 })
 
 /** What the preview's home has kept up to `now`: its disk's and its trackers' readings, its fix settings. */

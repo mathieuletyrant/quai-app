@@ -80,6 +80,7 @@ struct ServerSession: Sendable, Equatable {
     func connect() async throws -> (url: URL, client: Client) {
         let url = try await Self.firstReachable(urls, accessHeaders: accessHeaders)
         var middlewares: [any ClientMiddleware] = [
+            RequestLogMiddleware(),
             QuaiErrorsMiddleware(),
             AccessHeadersMiddleware(headers: accessHeaders),
             BearerMiddleware(token: token),

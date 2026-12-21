@@ -138,7 +138,7 @@ describe("the demo home", () => {
       // Prowlarr's failing indexer, and its Test again, which passes.
       const prowlarr = (yield* api.alerts.active()).items.filter((alert) => alert.source === "prowlarr")
       expect(prowlarr.map((alert) => [alert.title, alert.detail, alert.actions])).toEqual([[
-        "TorrentLeech is failing",
+        "Harbour is failing",
         "Unavailable in Prowlarr",
         ["testAgain"]
       ]])
@@ -147,7 +147,12 @@ describe("the demo home", () => {
       expect(services.items.filter((item) => !item.answers).map((item) => item.service)).toEqual([])
       expect(services.items).toHaveLength(8)
       // The Trackers tile, on made-up trackers: no real site is named.
-      const trackers = (yield* api.trackers.trackers({ query: {} })).trackers
+      const { otherIndexers, trackers } = yield* api.trackers.trackers({ query: {} })
+      expect(otherIndexers?.map((indexer) => [indexer.name, indexer.kind, indexer.indexerState?.state])).toEqual([
+        ["Harbour", "public", "failing"],
+        ["Nitrate", "public", "works"],
+        ["Projector", "private", "works"]
+      ])
       expect(trackers.map((tracker) => [tracker.name, tracker.ratio, tracker.notRead?.reason])).toEqual([
         ["Aurora", 2.41, undefined],
         ["Lantern", 1.12, undefined],
@@ -226,6 +231,15 @@ describe("the demo home", () => {
       expect((yield* library.library()).items).toHaveLength(items.length)
       yield* library.search({ params: { id: "series:3:s2" } })
       yield* library.search({ params: { id: "movie:48" } })
+      // An interactive search, and the grab: the movie, the season, the episode.
+      for (
+        const [id, found, packs] of [["movie:48", 6, 0], ["series:3:s2", 2, 1], ["series:3:s2:e10", 1, 1]] as const
+      ) {
+        const { items, packsLeftOut } = yield* library.releases({ params: { id } })
+        expect([id, items.length, packsLeftOut]).toEqual([id, found, packs])
+        const [{ guid, indexerId }] = items as [typeof items[number]]
+        yield* library.grab({ params: { id }, payload: { guid, indexerId } })
+      }
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("shows title info and a person's page, with made-up people only", () =>
@@ -266,7 +280,7 @@ describe("the demo home", () => {
       ])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("has a poster for every title Seerr gives: found, asked for, For you, and a person's", () =>
+  it.effect("has a poster for every title found, asked for in Seerr, For you, and on a person's page", () =>
     Effect.gen(function*() {
       yield* TestClock.setTime(recordedDay)
       const home = yield* makeFakeHome(previewHomeOptions(0))
@@ -297,6 +311,36 @@ describe("the demo home", () => {
           )
         ).toEqual([])
       }
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("fills the add and request sheets of a series found: Sonarr's seasons, profile and folder, Seerr's seasons", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(recordedDay)
+      const home = yield* makeFakeHome(previewHomeOptions(0))
+      yield* home.connect
+      const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+        payload: { serverUrls: [] }
+      })
+      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { name: "App Review", apnsEnvironment: "production", code: qr.code }
+      })
+      const { library, requests } = yield* HttpApiTest.groups(QuaiApi, ["library", "requests"]).pipe(
+        Effect.provide(
+          HttpApiMiddleware.layerClient(
+            DeviceAuth,
+            ({ request, next }) => next(HttpClientRequest.bearerToken(request, token))
+          )
+        )
+      )
+      const station = (yield* requests.search({ query: { query: "station" } })).items.find((title) =>
+        title.title === "The Quiet Station"
+      )
+      expect(station).toMatchObject({ tmdbId: 90228, tvdbId: 422712, state: "requestable" })
+      const choices = yield* library.addChoices({ query: { kind: "series", tvdbId: 422712 } })
+      expect(choices.seasons.length).toBeGreaterThan(0)
+      expect(choices.profiles.map((profile) => profile.id)).toContain(choices.qualityProfileId)
+      expect(choices.folders).toContain(choices.rootFolderPath)
+      expect((yield* requests.seasons({ params: { tmdbId: "90228" } })).seasons.length).toBeGreaterThan(0)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("has ideas For you from the titles watched and added last, made-up ones only", () =>

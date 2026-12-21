@@ -40,10 +40,16 @@ describe("a library id", () => {
   const Id = between(0, 1_000_000)
   const Season = between(0, 99)
 
-  it.prop("reads back as it was made", { id: Id, season: Season }, ({ id, season }) => {
+  it.prop("reads back as it was made", { id: Id, season: Season, number: Season }, ({ id, number, season }) => {
     expect(LibraryId.parse(LibraryId.movie(id))).toEqual({ kind: "movie", id })
     expect(LibraryId.parse(LibraryId.series(id))).toEqual({ kind: "series", id })
     expect(LibraryId.parse(LibraryId.season(id, season))).toEqual({ kind: "series", id, season })
+    expect(LibraryId.parse(LibraryId.episode(id, season, number))).toEqual({
+      kind: "series",
+      id,
+      season,
+      episode: number
+    })
   })
 
   it.prop("anything it didn't make is no id, and is its own title", { text: Schema.String }, ({ text }) => {
@@ -56,7 +62,9 @@ describe("a library id", () => {
       ? LibraryId.movie(parsed.id)
       : parsed.season === undefined
       ? LibraryId.series(parsed.id)
-      : LibraryId.season(parsed.id, parsed.season)
+      : parsed.episode === undefined
+      ? LibraryId.season(parsed.id, parsed.season)
+      : LibraryId.episode(parsed.id, parsed.season, parsed.episode)
     // Leading zeros aside ("movie:007"), what parses is what was made.
     expect(LibraryId.parse(remade)).toEqual(parsed)
   })

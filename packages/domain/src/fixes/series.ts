@@ -422,16 +422,6 @@ export const series: MediaFixes<SeriesTarget> = {
             }))
       ),
   importFiles: episodeImportFiles,
-  releaseSearch: (target) =>
-    target.episodeIds.length === 1
-      ? `/api/v3/release?episodeId=${target.episodeIds[0]}`
-      : `/api/v3/release?seriesId=${target.seriesId}&seasonNumber=${target.seasonNumber}`,
-  // A season search also finds packs of episodes that have their file: only the releases that
-  // cover nothing but missing episodes are offered, so grabbing never replaces a file.
-  usable: (target, release) => {
-    const ids = (release.mappedEpisodeInfo ?? []).map((info) => info.id)
-    return ids.length > 0 && ids.every((episodeId) => episodeId !== undefined && target.episodeIds.includes(episodeId))
-  },
   monitor: monitorSeasons,
   // Its files, if any, stay on disk.
   delete: (target) => [deleteSeries(target.seriesId, { files: false })]

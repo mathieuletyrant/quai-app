@@ -1,9 +1,10 @@
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
+import { GrabRelease, Releases } from "./Releases.ts"
 import { SeedingTorrent } from "./SeedingTorrent.ts"
 import { DownloadClientService, Service } from "./Service.ts"
-import { TitleKind } from "./Title.ts"
+import { SeasonChoice, TitleKind } from "./Title.ts"
 
 /**
  * Where a title stands:
@@ -122,7 +123,9 @@ export const SeasonEpisode = Schema.Struct({
   /** Sonarr won't download an episode it doesn't monitor (a series added for its next seasons leaves those aired so). */
   monitored: Schema.Boolean,
   /** Its file, once on disk: a file of two episodes is each one's. Absent from a Quai Home older than it. */
-  file: Schema.optionalKey(MediaFile)
+  file: Schema.optionalKey(MediaFile),
+  /** `series:<id>:s<n>:e<n>`: what an interactive search takes for it. Absent from a Quai Home older than it. */
+  id: Schema.optionalKey(Schema.String)
 }).annotate({ identifier: "SeasonEpisode" })
 export type SeasonEpisode = typeof SeasonEpisode.Type
 
@@ -164,7 +167,13 @@ export const TitleDetail = Schema.Struct({
    * Whether Search now has something to look for: a movie monitored, out and without its file; a
    * series with a monitored aired episode missing. Never a title already on disk: no upgrade.
    */
-  searchable: Schema.Boolean
+  searchable: Schema.Boolean,
+  /**
+   * Whether an interactive search can be run for it, or for a season or an episode it misses: as
+   * `searchable`, and for a movie added for later that is out and without its file (its grab then
+   * monitors it). Absent from a Quai Home older than it.
+   */
+  interactiveSearch: Schema.optionalKey(Schema.Boolean)
 }).annotate({ identifier: "TitleDetail" })
 export type TitleDetail = typeof TitleDetail.Type
 
@@ -280,7 +289,7 @@ export class CantDelete extends Schema.TaggedError<CantDelete>()("CantDelete", {
   message: Schema.String
 }, { httpApiStatus: 400 }) {}
 
-/** Search now has nothing to look for: the title, or the season, misses nothing Radarr or Sonarr wants. */
+/** A search has nothing to look for: the title, the season or the episode misses nothing Radarr or Sonarr wants. */
 export class NothingToSearch extends Schema.TaggedError<NothingToSearch>()("NothingToSearch", {
   message: Schema.String
 }, { httpApiStatus: 400 }) {}
@@ -300,18 +309,44 @@ export class LibraryFailed extends Schema.TaggedError<LibraryFailed>()("LibraryF
 export const AddMode = Schema.Literals(["now", "later", "nextSeasons"]).annotate({ identifier: "AddMode" })
 export type AddMode = typeof AddMode.Type
 
+const positive = Schema.Int.check(Schema.isGreaterThan(0))
+
 /**
- * A title found in Seerr, added straight to Radarr or Sonarr with Seerr's default profile and
- * folder. A series added now names its seasons (at least one); one Sonarr already has gets them
- * monitored and searched for.
+ * A title added straight to Radarr or Sonarr: a movie by its TMDB id, a series by its TVDB id (or
+ * its TMDB id, which Sonarr looks up). With the profile and folder chosen, else those of the title
+ * last added there (`AddChoices`). A series added now names its seasons (at least one); one Sonarr
+ * already has gets them monitored and searched for.
  */
 export const AddTitle = Schema.Struct({
   kind: TitleKind,
-  tmdbId: Schema.Int.check(Schema.isGreaterThan(0)),
+  tmdbId: Schema.optionalKey(positive),
+  tvdbId: Schema.optionalKey(positive),
   mode: AddMode,
-  seasons: Schema.optionalKey(Schema.Array(Schema.Int.check(Schema.isGreaterThan(0))))
+  seasons: Schema.optionalKey(Schema.Array(positive)),
+  qualityProfileId: Schema.optionalKey(positive),
+  rootFolderPath: Schema.optionalKey(Schema.String)
 }).annotate({ identifier: "AddTitle" })
 export type AddTitle = typeof AddTitle.Type
+
+/** A quality profile of Radarr or Sonarr. */
+export const QualityProfile = Schema.Struct({ id: Schema.Int, name: Schema.String }).annotate({
+  identifier: "QualityProfile"
+})
+
+/**
+ * What the add sheet offers for a title: Radarr's or Sonarr's quality profiles and root folders,
+ * those of the title last added there chosen (the first ones while it holds none), and a series'
+ * seasons as Sonarr lists them.
+ */
+export const AddChoices = Schema.Struct({
+  profiles: Schema.Array(QualityProfile),
+  folders: Schema.Array(Schema.String),
+  qualityProfileId: Schema.Int,
+  rootFolderPath: Schema.String,
+  /** A series' seasons but the specials; none for a movie. */
+  seasons: Schema.Array(SeasonChoice)
+}).annotate({ identifier: "AddChoices" })
+export type AddChoices = typeof AddChoices.Type
 
 /** The title added: its library id, to open its page. */
 export const TitleAdded = Schema.Struct({ id: Schema.String }).annotate({ identifier: "TitleAdded" })
@@ -366,8 +401,37 @@ export class LibraryGroup extends HttpApiGroup.make("library")
     })
       .annotate(OpenApi.Identifier, "searchTitle")
       .middleware(DeviceAuth),
+    // An interactive search for what a movie, a season or an episode (`series:<id>:s<n>:e<n>`) misses:
+    // the releases the indexers have, to pick one. It can take close to a minute. A whole series isn't found.
+    HttpApiEndpoint.get("releases", "/library/:id/releases", {
+      params: id,
+      success: Releases,
+      error: [NothingToSearch, LibraryFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "searchTitleReleases")
+      .middleware(DeviceAuth),
+    // Grabs the release picked, while what it is for still misses its file.
+    HttpApiEndpoint.post("grab", "/library/:id/grab", {
+      params: id,
+      payload: GrabRelease,
+      error: [NothingToSearch, LibraryFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "grabTitleRelease")
+      .middleware(DeviceAuth),
+    // What adding a title offers. Not found: no Radarr or Sonarr for its kind, or a title it doesn't know.
+    HttpApiEndpoint.get("addChoices", "/library/add-choices", {
+      query: {
+        kind: TitleKind,
+        tmdbId: Schema.optionalKey(Schema.FiniteFromString),
+        tvdbId: Schema.optionalKey(Schema.FiniteFromString)
+      },
+      success: AddChoices,
+      error: [LibraryFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "addChoices")
+      .middleware(DeviceAuth),
     // Adds a title to Radarr or Sonarr: now, for later, or a series for its next seasons. Not found:
-    // no Seerr, or no Radarr or Sonarr for its kind.
+    // no Radarr or Sonarr for its kind, or a title it doesn't know.
     HttpApiEndpoint.post("add", "/library", {
       payload: AddTitle,
       success: TitleAdded,
