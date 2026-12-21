@@ -90,8 +90,12 @@ struct HomeView: View {
     @State private var boardsPosition = ScrollPosition()
     /// Each board's height: the Home is as tall as the one on screen.
     @State private var boardHeights: [Int: CGFloat] = [:]
-    /// Where the boards are on the screen: a swipe there is theirs, one anywhere else on the Home is `swipe`'s.
-    @State private var boardsFrame = CGRect.zero
+    /// A board's width: the page's.
+    @State private var boardsWidth: CGFloat = 0
+    /// Where the boards are on the screen: a swipe there is theirs, one anywhere else on the Home is `boardSwipe`'s.
+    @State private var boardsPlace = BoardsPlace()
+    /// What the library's tiles show, kept between two drawings.
+    @State private var highlightsShown = HighlightsShown()
     /// A swipe is taking the Home from a board to another.
     @State private var boardsMoving = false
     /// A tile just sent to another board: the Home goes there with it.
@@ -113,8 +117,7 @@ struct HomeView: View {
         HomeFollow(tab: tab, active: scenePhase == .active, shown: isShown, hidden: layout.hidden.contains(.transfers))
     }
 
-    private var highlights: LibraryHighlights? { connection.library.map { LibraryHighlights($0.items) } }
-    private var today: Today { Today(connection.activities, subjects: connection.flowSubjects) }
+    private var highlights: LibraryHighlights? { connection.library.map { highlightsShown.of($0.items) } }
     private var alerts: [Components.Schemas.ActiveAlert] { connection.alerts?.items ?? [] }
     private var fixes: [Fix] { connection.fixes?.items ?? [] }
     private var requests: [Components.Schemas.MediaRequest] { connection.requests?.items ?? [] }
@@ -235,7 +238,7 @@ struct HomeView: View {
         guard let place = pages.firstIndex(of: page) else { return }
         board = page
         withAnimation(animated ? .smooth(duration: 0.3) : nil) {
-            boardsPosition.scrollTo(x: CGFloat(place) * boardsFrame.width)
+            boardsPosition.scrollTo(x: CGFloat(place) * boardsWidth)
         }
     }
 
@@ -276,7 +279,8 @@ struct HomeView: View {
         .scrollIndicators(.hidden)
         .scrollDisabled(pages.count < 2)
         .onScrollPhaseChange { _, phase in boardsMoving = phase != .idle }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { boardsFrame = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { boardsWidth = $0 }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { boardsPlace.frame = $0 }
         .overlay { if editing { boardEdges } }
         // A scroll shows its content under the bars beside it too (the tabs, on a wide screen): the next board stays out of there.
         .clipped()
@@ -296,7 +300,7 @@ struct HomeView: View {
             show(next, animated: next != board)
         }
         // A page of another width (the iPhone turned, opened or closed): the same board, where it now is.
-        .onChange(of: boardsFrame.width) {
+        .onChange(of: boardsWidth) {
             if let boardOnScreen { show(boardOnScreen, animated: false) }
         }
     }
@@ -306,7 +310,7 @@ struct HomeView: View {
     private var boardSwipe: some Gesture {
         DragGesture(minimumDistance: 24, coordinateSpace: .global).onEnded { drag in
             guard let page = HomeLayout.boardSwiped(to: drag.translation, from: boardOnScreen, among: pages),
-                  !boardsFrame.contains(drag.startLocation) else { return }
+                  !boardsPlace.frame.contains(drag.startLocation) else { return }
             show(page)
         }
     }
@@ -612,4 +616,11 @@ struct PlaybackClock: View {
         .font(QuaiFont.eyebrow)
         .foregroundStyle(Palette.playback)
     }
+}
+
+/// Where the boards are on the screen, read only once a swipe ends. It changes at each frame of a scroll: in a
+/// state of its own, not observed, so the Home isn't drawn again each time.
+@MainActor
+private final class BoardsPlace {
+    var frame = CGRect.zero
 }
