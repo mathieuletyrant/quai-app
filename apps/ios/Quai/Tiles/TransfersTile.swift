@@ -99,8 +99,6 @@ struct TransfersTile: View {
 
     private var largeBody: some View {
         Tile {
-            // The tile's name stands between its symbol and the speeds' own arrows; the dot is
-            // centered on the line's height, where on the text's baseline it would sit low.
             HStack(spacing: 10) {
                 TileLabel(title: "Transfers", systemImage: "arrow.up.arrow.down", color: color)
                 Spacer(minLength: 0)
