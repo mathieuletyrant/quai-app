@@ -834,7 +834,8 @@ one season Sonarr doesn't monitor that misses an aired episode (one *deleted*, o
 first, then from Seerr with everyone's requests. Always confirmed, the confirmation showing the
 *title's torrents* and asking whether to leave them seeding or delete them too. It can be added
 again. A series that isn't over can stay in Sonarr for its *next seasons*. Not offered while the
-title downloads. Its activities end with it, off the screen at once, whatever step they were on.
+title downloads. Its activities end with it, off the screen at once, whatever step they were on; so
+do they when the movie or the whole series is deleted in Radarr or Sonarr itself (their webhook).
 One season of a series (*Delete season*, on the *Title page* only) goes the same way, the series
 staying: its files go, Sonarr stops monitoring it, and Seerr is left as it is. Only the torrents
 that hold no other season may go with it: a pack of several keeps seeding. Offered for a season

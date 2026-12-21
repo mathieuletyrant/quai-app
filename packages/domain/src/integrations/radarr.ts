@@ -27,7 +27,7 @@ import {
   ratingOf,
   runtimeAndGenres
 } from "./arr.ts"
-import type { Integration } from "./Integration.ts"
+import type { Integration, TitleDeleted } from "./Integration.ts"
 
 const Movie = Schema.Struct({
   title: Schema.String,
@@ -82,6 +82,12 @@ export const radarrEvents = (payload: RadarrWebhook): ReadonlyArray<FlowEvent> =
 
 export const decodeRadarrWebhook = Schema.decodeUnknownEffect(RadarrWebhook)
 
+/** A movie deleted in Radarr (`MovieDelete`, with its files or not); none for any other event. */
+export const radarrDeletion = (payload: RadarrWebhook): TitleDeleted | undefined =>
+  payload.eventType !== "MovieDelete" || payload.movie === undefined
+    ? undefined
+    : { _tag: "TitleDeleted", titleKey: movieKey(payload.movie.tmdbId) }
+
 /** A movie's file imported, as its disk mark; none for any other event. */
 export const radarrArrival = (payload: RadarrWebhook, at: number): Arrival | undefined =>
   payload.eventType !== "Download" || payload.movie === undefined ? undefined : {
@@ -107,7 +113,7 @@ export const movieAvailabilityRead = (
 })
 
 /**
- * Radarr pushes: added, grabbed and imported come by webhook (an import is a disk mark too). It has no actions yet. A movie added
+ * Radarr pushes: added, grabbed, imported and deleted come by webhook (an import is a disk mark too). It has no actions yet. A movie added
  * before it is out (Radarr lists it "Not Available") starts nothing: Radarr won't search it until
  * then, and its grab starts the activity on the day. Nor does one added not monitored (Add, for
  * later): nothing searches it until it is monitored. When Radarr can't say, the activity starts.
@@ -133,6 +139,8 @@ export const radarr = Effect.gen(function*() {
           const payload = yield* decodeRadarrWebhook(body)
           const arrival = radarrArrival(payload, yield* Clock.currentTimeMillis)
           if (arrival !== undefined) yield* readings.arrived(arrival)
+          const deleted = radarrDeletion(payload)
+          if (deleted !== undefined) return [deleted]
           const events = radarrEvents(payload)
           if (payload.eventType !== "MovieAdded" || payload.movie === undefined) return events
           return (yield* notSearchedYet(payload.movie.tmdbId)) ? [] : events

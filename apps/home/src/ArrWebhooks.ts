@@ -30,6 +30,8 @@ export const webhookBody = (service: "radarr" | "sonarr", url: string) => ({
   // An import that waits for someone: the activity says so.
   onManualInteractionRequired: true,
   ...(service === "radarr" ? { onMovieAdded: true } : { onSeriesAdd: true }),
+  // A title deleted in Radarr or Sonarr itself: its activities end with it.
+  ...(service === "radarr" ? { onMovieDelete: true } : { onSeriesDelete: true }),
   tags: [],
   fields: [
     { name: "url", value: url },

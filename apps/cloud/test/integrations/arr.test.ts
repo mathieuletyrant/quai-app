@@ -1,8 +1,10 @@
 import { describe, expect, it } from "@effect/vitest"
+import type { FlowEvent } from "@quai/domain/flows/Events.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import { HomeLink } from "@quai/domain/home/HomeLink.ts"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
 import { HomeTime } from "@quai/domain/home/HomeTime.ts"
+import type { TitleDeleted } from "@quai/domain/integrations/Integration.ts"
 import { decodeRadarrWebhook, radarr, radarrEvents } from "@quai/domain/integrations/radarr.ts"
 import { decodeSonarrWebhook, episodeLabel, sonarr, sonarrEvents } from "@quai/domain/integrations/sonarr.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
@@ -10,6 +12,9 @@ import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
 import { Effect, Layer } from "effect"
 import { makeFakeHome, recordedHome, type Recording, testLink } from "../fakeHome.ts"
 import { fixture } from "../fixtures.ts"
+
+/** What a webhook read: a catalog event's type, or a title deleted. */
+const kindOf = (signal: FlowEvent | TitleDeleted) => "_tag" in signal ? signal._tag : signal.type
 
 const link = Layer.mergeAll(HomeReads.layer, DiskReadings.layer).pipe(
   Layer.provideMerge(HomeTime.layer),
@@ -88,7 +93,7 @@ describe("Radarr webhooks", () => {
       yield* home.connect
       const integration = yield* radarr
       const events = yield* integration.webhook!.read(fixture("radarr/grab.json"))
-      expect(events.map((event) => event.type)).toEqual(["media.grabbed"])
+      expect(events.map(kindOf)).toEqual(["media.grabbed"])
       expect(home.calls).toEqual([])
     }).pipe(Effect.provide(link)))
 
@@ -98,7 +103,7 @@ describe("Radarr webhooks", () => {
       yield* home.connect
       const integration = yield* radarr
       const events = yield* integration.webhook!.read(fixture("radarr/movie-added.json"))
-      return { types: events.map((event) => event.type), paths: home.calls.map((call) => call.path) }
+      return { types: events.map(kindOf), paths: home.calls.map((call) => call.path) }
     }).pipe(Effect.provide(link))
 
   it.effect("a movie added that Radarr lists \"Missing\" starts a search", () =>
@@ -172,7 +177,7 @@ describe("Sonarr webhooks", () => {
           lookup: { ...severance([{ season: 2, episode: 1 }, { season: 2, episode: 2 }]), imdbId: undefined }
         }
       }])
-      expect((yield* (yield* sonarr).webhook!.read(fixture("sonarr/grab.json"))).map((event) => event.type)).toEqual([
+      expect((yield* (yield* sonarr).webhook!.read(fixture("sonarr/grab.json"))).map(kindOf)).toEqual([
         "media.grabbed"
       ])
     }).pipe(Effect.provide(link)))
