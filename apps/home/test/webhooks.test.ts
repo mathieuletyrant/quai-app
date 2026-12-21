@@ -138,7 +138,9 @@ describe("what the domain hears of Radarr's and Sonarr's webhooks", () => {
   /** What Quai Home told of each webhook, in order: a service, and why it has none. */
   const told = (
     route: Parameters<typeof fakeHttp>[0],
-    overrides: Parameters<typeof configLayer>[0] = {}
+    overrides: Parameters<typeof configLayer>[0] = {},
+    /** What happens after the start's setup, before what was told is read. */
+    later: Effect.Effect<void> = Effect.void
   ) => {
     const heard: Array<readonly [string, string | undefined]> = []
     const seen: Array<Seen> = []
@@ -156,9 +158,14 @@ describe("what the domain hears of Radarr's and Sonarr's webhooks", () => {
       Layer.provide(ServiceAuth.layer.pipe(Layer.provide(fakeHttp(route, seen)))),
       Layer.provide([settings, config, homeKey, journalLayer, localHome])
     )
-    return Effect.gen(function*() {
-      // The setup runs on its own fiber: three services, a few calls each.
+    // The setup runs on its own fiber: three services, a few calls each.
+    const settle = Effect.gen(function*() {
       for (let turn = 0; turn < 200; turn++) yield* Effect.yieldNow
+    })
+    return Effect.gen(function*() {
+      yield* settle
+      yield* later
+      yield* settle
       return { heard, seen }
     }).pipe(Effect.provide(layer))
   }
@@ -199,6 +206,30 @@ describe("what the domain hears of Radarr's and Sonarr's webhooks", () => {
         incoming.url.host === "radarr:7878" ? { unreachable: true } : accepts(incoming)
       )
       expect(heard).toEqual([["sonarr", undefined]])
+    }))
+
+  it.effect("one that didn't answer at start is asked again every minute, until it answers", () =>
+    Effect.gen(function*() {
+      let down = true
+      const { heard, seen } = yield* told(
+        (incoming) => down && incoming.url.host === "radarr:7878" ? { unreachable: true } : accepts(incoming),
+        {},
+        Effect.gen(function*() {
+          yield* TestClock.adjust("1 minute")
+          down = false
+          yield* TestClock.adjust("1 minute")
+          // Answered: not asked again.
+          yield* TestClock.adjust("5 minutes")
+        })
+      )
+      expect(heard).toEqual([["sonarr", undefined], ["radarr", undefined]])
+      expect(seen.filter((incoming) => incoming.url.host === "radarr:7878" && incoming.method === "POST")).toHaveLength(
+        1
+      )
+      // Sonarr answered at start: once is enough.
+      expect(seen.filter((incoming) => incoming.url.host === "sonarr:8989" && incoming.method === "POST")).toHaveLength(
+        1
+      )
     }))
 
   it.effect("a service the home doesn't have has no webhook to miss, the URL set or not", () =>
