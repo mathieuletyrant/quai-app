@@ -148,7 +148,7 @@ struct AddSheet: View {
     private func seasonList(_ seasons: [SeasonChoice]) -> some View {
         GroupedSection(header: "Seasons") {
             ForEach(seasons, id: \.number) { season in
-                SeasonRow(season: season, isOn: Binding(
+                SeasonRow(season: season, requesting: form.requests, isOn: Binding(
                     get: { form.isChosen(season.number) },
                     set: { form.choose(season.number, $0) }
                 ))
@@ -206,15 +206,18 @@ struct AddSheet: View {
 
 private struct SeasonRow: View {
     let season: SeasonChoice
+    let requesting: Bool
     @Binding var isOn: Bool
+
+    private var stateLabel: String { season.stateLabel(requesting: requesting) }
 
     var body: some View {
         if season.state == .requestable {
             Toggle(isOn: $isOn) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(season.label).font(QuaiFont.body).foregroundStyle(Palette.primaryText)
-                    if !season.stateLabel.isEmpty {
-                        Text(season.stateLabel).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
+                    if !stateLabel.isEmpty {
+                        Text(stateLabel).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
                     }
                 }
             }
@@ -222,7 +225,7 @@ private struct SeasonRow: View {
             .padding(.horizontal, 14)
             .rowHeight(56)
         } else {
-            ListRow(title: season.label, value: season.stateLabel)
+            ListRow(title: season.label, value: stateLabel)
         }
     }
 }

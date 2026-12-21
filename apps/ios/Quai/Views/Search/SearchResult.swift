@@ -91,8 +91,10 @@ extension TitleState {
 extension SeasonChoice {
     var label: String { "Season \(number)" }
 
-    /// Where it stands ("In library"), or how many episodes it has while it can be added.
-    var stateLabel: String {
-        state.badge?.text ?? episodes.map { $0 == 1 ? "1 episode" : "\($0) episodes" } ?? ""
+    /// Where it stands, or how many episodes it has while it can be added. Sonarr's own seasons
+    /// say what Sonarr knows of them: "Monitored", which isn't yet on disk; Seerr's, "In library".
+    func stateLabel(requesting: Bool) -> String {
+        if !requesting, state == .available { return "Monitored" }
+        return state.badge?.text ?? episodes.map { $0 == 1 ? "1 episode" : "\($0) episodes" } ?? ""
     }
 }
