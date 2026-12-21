@@ -36,5 +36,5 @@ export const TrackersHandlers = HttpApiBuilder.group(QuaiApi, "trackers", (handl
       .handle("enableIndexer", ({ params }) => enableIndexer({ reads, documents }, params.id))
       .handle("testIndexerAgain", ({ params }) =>
         // Passed or not, every indexer was tested: the alerts of those that passed end now, not at the next watch.
-        Effect.ensuring(testIndexerAgain({ reads, journal }, params.id), hub.refresh("prowlarr")))
+        Effect.ensuring(testIndexerAgain({ reads, journal }, params.id), hub.refresh("prowlarr", "radarr", "sonarr")))
   }))

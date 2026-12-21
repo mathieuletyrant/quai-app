@@ -16,6 +16,7 @@ import {
   type LinkedHome,
   makeDocuments,
   offlineMessage,
+  type ReadAgain,
   type Watch,
   type WebhookService,
   type WebUrls
@@ -51,7 +52,7 @@ export type Answer =
 /** What the domain did on its link, in order: what a test reads to see what it asked of its home. */
 export type LinkUse =
   | ({ readonly _tag: "Call" } & Call)
-  | { readonly _tag: "SetWatches"; readonly watches: ReadonlyArray<Watch> }
+  | { readonly _tag: "SetWatches"; readonly watches: ReadonlyArray<Watch>; readonly again?: ReadAgain }
   | { readonly _tag: "StorePut"; readonly key: string; readonly value: unknown }
   | { readonly _tag: "StoreDelete"; readonly key: string }
   | { readonly _tag: "JournalAppend"; readonly entries: ReadonlyArray<JournalEntry> }
@@ -311,9 +312,9 @@ const linkOn = (slot: Slot): HomeLink["Service"] => {
         home.received.push({ _tag: "FilesRead", paths })
         return paths.map(home.fileAt)
       }),
-    setWatches: (watches) =>
+    setWatches: (watches, again) =>
       Effect.map(current, (home) => {
-        home.received.push({ _tag: "SetWatches", watches })
+        home.received.push({ _tag: "SetWatches", watches, ...(again === undefined ? {} : { again }) })
         home.state.watches = watches
       }),
     appendJournal: (entries) =>

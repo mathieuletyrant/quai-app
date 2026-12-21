@@ -69,7 +69,7 @@ export class ActionRunner extends Context.Service<ActionRunner, {
               title: activity.title,
               flowId: activity.flowId
             }, handler(activity))
-            yield* hub.refresh(service)
+            if (service !== "quai") yield* hub.refresh(service)
           })
       }
     })

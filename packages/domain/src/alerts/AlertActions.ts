@@ -115,8 +115,8 @@ export class AlertActions extends Context.Service<AlertActions, {
                 if (checked !== undefined) yield* checkHealth(reads, checked, refused(checked))
               })
             )
-            // Its health is read again now: a provider that passed is no longer failing.
-            yield* hub.refresh(service)
+            // The health of each *arr tested is read again now: a provider that passed is no longer failing.
+            yield* hub.refresh(service, ...calls.map((call) => call.service))
           })
       }
     })

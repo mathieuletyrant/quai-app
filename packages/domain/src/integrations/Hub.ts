@@ -1,11 +1,11 @@
-import { defaultAlertSettings, journalSourceNames, type Service, type ServiceName } from "@quai/api"
+import { defaultAlertSettings, journalSourceNames, type Service } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schedule } from "effect"
 import { Alerts } from "../alerts/Alerts.ts"
 import { Activities } from "../flows/Activities.ts"
 import type { FlowEvent } from "../flows/Events.ts"
 import { FlowStore } from "../flows/FlowStore.ts"
 import { Gone, type GoneItem } from "../gone/Gone.ts"
-import { type HomeEvent, HomeLink, type LinkedHome, type Watch } from "../home/HomeLink.ts"
+import { type HomeEvent, HomeLink, type LinkedHome, type ReadAgain, type Watch } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { HomeTime } from "../home/HomeTime.ts"
 import { eventNote, type From } from "../journal/describe.ts"
@@ -103,8 +103,8 @@ export class Hub extends Context.Service<Hub, {
   readonly beat: Effect.Effect<void>
   /** Sends Quai Home the watches needed now, if they changed. */
   readonly sync: Effect.Effect<void>
-  /** Has Quai Home read a service's watches again now (after an action). */
-  readonly refresh: (service: ServiceName | Service) => Effect.Effect<void>
+  /** Has Quai Home read the watches of these services again now (after an action), and no other. */
+  readonly refresh: (...services: ReadonlyArray<Service>) => Effect.Effect<void>
   /** One event from Quai Home. */
   readonly handle: (event: HomeEvent) => Effect.Effect<void>
 }>()("quai/Hub") {
@@ -196,20 +196,21 @@ export class Hub extends Context.Service<Hub, {
       })
     }).pipe(Effect.orElseSucceed(() => Option.none()))
 
-    const send = (force: boolean) =>
+    /** Sends the watches needed now if they changed, or to have some read `again`. */
+    const send = (again?: ReadAgain) =>
       Effect.gen(function*() {
         const ctx = yield* context
         if (Option.isNone(ctx)) return
         const owners = watchOwners(integrations, ctx.value)
         const watches = [...owners.values()].map((owner) => owner.watch).sort(byId)
         const fingerprint = JSON.stringify(watches)
-        if (!force && sent?.fingerprint === fingerprint) return
-        yield* link.setWatches(watches).pipe(
+        if (again === undefined && sent?.fingerprint === fingerprint) return
+        yield* link.setWatches(watches, again).pipe(
           Effect.tap(() => Effect.sync(() => (sent = { fingerprint, owners }))),
           Effect.catchTag("HomeError", (error) => Effect.logDebug(`watches not sent: ${error.message}`))
         )
       })
-    const sync = send(false)
+    const sync = send()
 
     /** Runs one integration's reading, then what it means, then the watches it may change. */
     const fromHome = (service: From, read: (ctx: WatchContext) => Effect.Effect<ReadonlyArray<Signal>>) =>
@@ -234,7 +235,7 @@ export class Hub extends Context.Service<Hub, {
     }
 
     const servicesChanged = (event: EventOf<"Services">) => {
-      // Quai Home reaches other services now: the watches follow.
+      // Quai Home reaches other services now, or the same at another address: the watches follow, all read again.
       sent = null
       return Effect.andThen(
         journal.log({
@@ -243,7 +244,7 @@ export class Hub extends Context.Service<Hub, {
           kind: "home.services",
           text: `Quai Home's services changed: ${servicesText(event.home.services)}`
         }),
-        sync
+        send("all")
       )
     }
 
@@ -347,8 +348,7 @@ export class Hub extends Context.Service<Hub, {
       apply,
       beat,
       sync,
-      // Quai Home reads every watch at once when it gets a list: sending it again is a refresh.
-      refresh: (_service: ServiceName | Service) => send(true),
+      refresh: (...services: ReadonlyArray<Service>) => send(services),
       handle
     }
   })
