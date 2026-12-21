@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, QuaiApi } from "@quai/api"
+import { Activities } from "@quai/domain/flows/Activities.ts"
 import { RadarrMovies } from "@quai/domain/integrations/radarr.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import {
@@ -394,6 +395,33 @@ describe("POST /api/library", () => {
       )
       expect(refused).toMatchObject({ message: "An interactive search is for a title added now" })
       expect(writes(home)).toHaveLength(1)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a movie added for an interactive search: no Download in Searching, its grab starts it", () =>
+    Effect.gen(function*() {
+      // Radarr's own answer wouldn't stop the Download: out, and monitored.
+      const arrived = { json: [{ ...arrival(), id: 500, monitored: true, hasFile: false, isAvailable: true }] }
+      const { api, home } = yield* phoneOn({ answer: answering({ "radarr GET /api/v3/movie": arrived }) })
+      const told = (name: string) => {
+        const payload = fixture(`radarr/${name}.json`) as { readonly movie: object }
+        return home.webhook("radarr", { ...payload, movie: { ...payload.movie, tmdbId: 329865, title: "Arrival" } })
+      }
+      const downloads = Effect.map((yield* Activities).snapshot, ({ activities }) => activities.size)
+      yield* api.add({ payload: { kind: "movie", tmdbId: 329865, mode: "now", interactiveSearch: true } })
+      yield* told("movie-added")
+      expect(yield* downloads).toBe(0)
+      yield* told("grab")
+      expect(yield* downloads).toBe(1)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a movie added now, searched for: its Download starts in Searching", () =>
+    Effect.gen(function*() {
+      const arrived = { json: [{ ...arrival(), id: 500, monitored: true, hasFile: false, isAvailable: true }] }
+      const { api, home } = yield* phoneOn({ answer: answering({ "radarr GET /api/v3/movie": arrived }) })
+      yield* api.add({ payload: { kind: "movie", tmdbId: 329865, mode: "now" } })
+      const payload = fixture("radarr/movie-added.json") as { readonly movie: object }
+      yield* home.webhook("radarr", { ...payload, movie: { ...payload.movie, tmdbId: 329865, title: "Arrival" } })
+      expect((yield* (yield* Activities).snapshot).activities.size).toBe(1)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("more seasons of a series Sonarr has: monitored and searched for, nothing added again", () =>

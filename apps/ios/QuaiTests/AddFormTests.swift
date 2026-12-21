@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import Quai
 
@@ -15,6 +16,24 @@ struct AddFormTests {
             seasons: seasons,
             interactiveSearch: interactiveSearch
         )
+    }
+
+    /// Added for an interactive search, its releases open at once: the movie's, the one season's. Several seasons,
+    /// or a title the library doesn't hold yet: nothing to open on.
+    @Test func anInteractiveAddOpensItsReleases() throws {
+        func item(_ json: String) throws -> LibraryItem { try JSONDecoder().decode(LibraryItem.self, from: Data(json.utf8)) }
+        let movie = try item(#"{"id":"movie:48","kind":"movie","title":"Sintel","status":"wanted","sizeBytes":0}"#)
+        let series = try item(#"{"id":"series:9","kind":"series","title":"The Quiet Station","status":"wanted","sizeBytes":0}"#)
+        func outcome(_ result: SearchResult, _ opens: LibraryItem?, seasons: [Int] = []) -> AddOutcome {
+            AddOutcome(result: result, state: .available, title: "Added", notice: "", opens: opens, seasons: seasons)
+        }
+        #expect(outcome(sintel, movie).picks?.id == "movie:48")
+        #expect(outcome(sintel, movie).picks?.title == "Sintel")
+        #expect(outcome(station, series, seasons: [2]).picks?.id == "series:9:s2")
+        #expect(outcome(station, series, seasons: [2]).picks?.title == "The Quiet Station · S02")
+        #expect(outcome(station, series, seasons: [1, 2]).picks == nil)
+        #expect(outcome(station, series).picks == nil)
+        #expect(outcome(sintel, nil).picks == nil)
     }
 
     /// Added now, the release is Radarr's to pick, or the iPhone's: an interactive search.

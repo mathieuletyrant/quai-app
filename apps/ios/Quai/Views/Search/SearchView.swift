@@ -58,7 +58,9 @@ struct SearchView: View {
                 }
             }
         }
-        .searchable(text: $query, prompt: "Movies and series")
+        // Always under the title: iOS 27 no longer turns the Search tab into the field, and the drawer's own choice
+        // hides it until the screen is pulled down.
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Movies and series")
         .searchFocused($fieldFocused)
         .task(id: trimmed) { await search(trimmed) }
         .onChange(of: dictation.transcript) { _, heard in

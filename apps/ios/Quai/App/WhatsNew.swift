@@ -42,7 +42,7 @@ struct WhatsNew {
             id: "addForInteractiveSearch",
             systemImage: "list.bullet",
             title: "Add, and pick the release",
-            line: "Adding a title now offers Interactive search: nothing is searched, its page opens to pick from.",
+            line: "Adding a title now offers Interactive search: nothing is searched, its releases open to pick from.",
             needsHome: "3.46.0"
         ),
         Novelty(
