@@ -74,6 +74,25 @@ struct DeleteTitleTests {
         #expect(kept.allSatisfy { !$0.goes })
     }
 
+    @Test func aSeasonLeavesItsSeriesWhereItIs() throws {
+        let pack = #"{"torrent":{"hash":"p","name":"S01-S02","ratio":1},"seasons":[1,2]}"#
+        let fields = #""kind":"series","season":1,"sizeBytes":12000000000,"torrentsCanGo":false,"othersMaySeed":false,"nextSeasons":false"#
+        let season = try deletion(fields + #","staying":[\#(pack)]"#, seerr: false)
+        #expect(season.deleteLabel == "Delete season")
+        let fates = season.fates(keeping: false)
+        #expect(fates.map(\.place) == ["Library files", "Sonarr"])
+        #expect(fates.map(\.outcome) == ["\(Format.bytes(12_000_000_000)) will be deleted", "Season 1 not monitored"])
+        #expect(fates.map(\.goes) == [true, false])
+        // A pack that keeps seeding is worth reading before the button.
+        #expect(season.packsStaying.map(\.torrent.hash) == ["p"])
+        #expect(season.hasMoreToRead)
+        #expect(try !deletion(fields, seerr: false).hasMoreToRead)
+        #expect(try deletion(fields.replacingOccurrences(of: #""season":1"#, with: #""season":0"#), seerr: false)
+            .fates(keeping: false).last?.outcome == "Specials not monitored")
+        // A whole series keeps its own words.
+        #expect(try deletion(#""kind":"series","sizeBytes":1,"torrentsCanGo":false,"othersMaySeed":false,"nextSeasons":false"#).deleteLabel == "Delete series")
+    }
+
     @Test func noTorrentFoundIsSaid() throws {
         let movie = try deletion(#""kind":"movie","sizeBytes":1,"torrentsCanGo":false,"othersMaySeed":true,"nextSeasons":false"#)
         #expect(movie.torrentsNotes == ["0 torrents found. Any Quai missed keeps seeding."])

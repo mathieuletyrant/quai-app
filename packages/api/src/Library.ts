@@ -150,7 +150,17 @@ export const SeasonDetail = Schema.Struct({
   /** The audio languages every file of the season has. */
   audioLanguages: Schema.Array(Schema.String),
   /** The subtitle languages every file of the season has inside it. */
-  subtitleLanguages: Schema.Array(Schema.String)
+  subtitleLanguages: Schema.Array(Schema.String),
+  /**
+   * Whether Delete takes this season alone: it has a file, and no episode Sonarr monitors is still to
+   * air (stopping its monitoring would cut them). Absent from a Quai Home older than it.
+   */
+  deletable: Schema.optionalKey(Schema.Boolean),
+  /**
+   * Whether Monitor takes this season alone: Sonarr doesn't monitor it, and an episode that aired has
+   * no file. Absent from a Quai Home older than it.
+   */
+  monitorable: Schema.optionalKey(Schema.Boolean)
 }).annotate({ identifier: "SeasonDetail" })
 export type SeasonDetail = typeof SeasonDetail.Type
 
@@ -233,16 +243,23 @@ export const TitleSubtitles = Schema.Struct({
 export type TitleSubtitles = typeof TitleSubtitles.Type
 
 /**
- * What deleting a title (GLOSSARY: delete) would take, for its confirmation: nothing goes until
- * `deleteLibraryTitle`.
+ * What deleting a title, or one season of a series (GLOSSARY: delete), would take, for its
+ * confirmation: nothing goes until `deleteLibraryTitle`.
  */
 export const TitleDeletion = Schema.Struct({
   title: Schema.String,
   kind: TitleKind,
+  /** The one season to delete, by number (0: the specials); absent for a whole title. */
+  season: Schema.optionalKey(Schema.Int),
   /** Its files in the library; 0 without any. */
   sizeBytes: Schema.Finite,
-  /** The title's torrents, as its page shows them: the only ones that may go with it. */
+  /**
+   * The title's torrents, as its page shows them: the only ones that may go with it. A season's:
+   * those that hold no other season.
+   */
   torrents: Schema.Array(TitleTorrent),
+  /** A season's torrents that hold another season too: they keep seeding, whatever is chosen. */
+  staying: Schema.optionalKey(Schema.Array(TitleTorrent)),
   /** Whether they can go with their files: false when a download client holding one deletes no file. */
   torrentsCanGo: Schema.Boolean,
   /** The space surely back for each choice; absent when Quai can't be sure. */
@@ -256,9 +273,9 @@ export const TitleDeletion = Schema.Struct({
    * may be what holds it.
    */
   othersMaySeed: Schema.Boolean,
-  /** A series that isn't over: it can stay in Sonarr for its next seasons. */
+  /** A whole series that isn't over: it can stay in Sonarr for its next seasons. */
   nextSeasons: Schema.Boolean,
-  /** Whether Quai Home reaches a Seerr, which the title leaves too. */
+  /** Whether Quai Home reaches a Seerr, which the title leaves too; never for a season, whose series stays there. */
   seerr: Schema.Boolean
 }).annotate({ identifier: "TitleDeletion" })
 export type TitleDeletion = typeof TitleDeletion.Type
@@ -270,7 +287,7 @@ export const DeleteTitle = Schema.Struct({
    * none goes unseen. Empty: they are left seeding.
    */
   torrents: Schema.Array(Schema.String),
-  /** A series: its files go, and it stays in Sonarr, which downloads only what airs from now on. */
+  /** A whole series: its files go, and it stays in Sonarr, which downloads only what airs from now on. */
   keepForNextSeasons: Schema.Boolean
 }).annotate({ identifier: "DeleteTitle" })
 export type DeleteTitle = typeof DeleteTitle.Type
@@ -440,14 +457,14 @@ export class LibraryGroup extends HttpApiGroup.make("library")
       .annotate(OpenApi.Identifier, "addTitle")
       .middleware(DeviceAuth),
     // Monitor: a not monitored title monitored and searched for, a series' every season with
-    // aired episodes missing.
+    // aired episodes missing; or one season Sonarr doesn't monitor (`series:<id>:s<n>`).
     HttpApiEndpoint.post("monitor", "/library/:id/monitor", {
       params: id,
       error: [NothingToSearch, LibraryFailed, HttpApiError.NotFound]
     })
       .annotate(OpenApi.Identifier, "monitorLibraryTitle")
       .middleware(DeviceAuth),
-    // What deleting it would take, for the confirmation.
+    // What deleting it would take, for the confirmation: a title, or one season (`series:<id>:s<n>`).
     HttpApiEndpoint.get("deletion", "/library/:id/deletion", {
       params: id,
       success: TitleDeletion,
@@ -456,7 +473,8 @@ export class LibraryGroup extends HttpApiGroup.make("library")
       .annotate(OpenApi.Identifier, "getTitleDeletion")
       .middleware(DeviceAuth),
     // Deletes it with its files: from Radarr or Sonarr first (refused there, nothing goes), then its
-    // torrents, then Seerr.
+    // torrents, then Seerr. A season: its files go and Sonarr stops monitoring it; its series stays,
+    // in Seerr too.
     HttpApiEndpoint.post("delete", "/library/:id/delete", {
       params: id,
       payload: DeleteTitle,

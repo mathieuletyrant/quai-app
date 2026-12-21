@@ -59,12 +59,18 @@ extension Connection {
         await loadFixes()
     }
 
-    /// What deleting a title would take, read anew for its confirmation.
+    /// Monitor, from a series' page, for one season Sonarr doesn't monitor (`series:<id>:s<n>`).
+    func monitorSeason(_ id: String) async throws {
+        _ = try await requiredClient().monitorLibraryTitle(path: .init(id: id)).noContent
+        await loadLibrary()
+    }
+
+    /// What deleting a title, or one season, would take, read anew for its confirmation.
     func titleDeletion(_ id: String) async throws -> Components.Schemas.TitleDeletion {
         try await reading { try await $0.getTitleDeletion(path: .init(id: id)).ok.body.json }
     }
 
-    /// Deletes a title with its files, and those torrents; or only its files, kept in Sonarr for its next seasons.
+    /// Deletes a title, or one season, with its files, and those torrents; or only a series' files, kept in Sonarr for its next seasons.
     func deleteTitle(_ id: String, torrents: [String], keepForNextSeasons: Bool) async throws -> Components.Schemas.TitleDeleted {
         let outcome = try await requiredClient()
             .deleteLibraryTitle(path: .init(id: id), body: .json(.init(torrents: torrents, keepForNextSeasons: keepForNextSeasons)))

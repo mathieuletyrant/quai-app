@@ -1,72 +1,15 @@
 import SwiftUI
 
-typealias TitleDeletion = Components.Schemas.TitleDeletion
-typealias TitleDeleted = Components.Schemas.TitleDeleted
-
 /// A title to delete (GLOSSARY: delete): the one its page shows, a long press in the Library chose,
-/// or a not monitored title's fix names.
+/// or a not monitored title's fix names; or one season of a series, from its page.
 struct TitleToDelete: Identifiable, Equatable {
-    /// Its library id.
+    /// Its library id: the title's, or the season's.
     let id: String
     let title: String
-}
-
-/// What the confirmation says of a deletion, apart from its views.
-extension TitleDeletion {
-    /// What will become of the title, place by place: nothing is done yet.
-    func fates(keeping: Bool) -> [Fate] {
-        [
-            Fate(place: "Library files", symbol: "internaldrive", outcome: sizeBytes > 0 ? "\(Format.bytes(sizeBytes)) will be deleted" : "None", goes: sizeBytes > 0),
-            Fate(place: kind.serviceName, symbol: kind == .movie ? "film" : "tv", outcome: keeping ? "Stays for next seasons" : "Will be removed", goes: !keeping),
-            seerr ? Fate(place: "Seerr", symbol: "person.2", outcome: keeping ? "Stays" : "Will be removed, requests too", goes: !keeping) : nil,
-        ].compactMap(\.self)
-    }
-
-    /// One place a title is in, and what its deletion does there.
-    struct Fate: Equatable, Identifiable {
-        let place: String
-        let symbol: String
-        let outcome: String
-        let goes: Bool
-        var id: String { place }
-    }
-
-    /// Whether there is a choice to make about its torrents.
-    var asksAboutTorrents: Bool { !torrents.isEmpty && torrentsCanGo }
-
-    /// More than where it is: a choice or a note the button would hide at half the screen's height.
-    var hasMoreToRead: Bool { !torrents.isEmpty || nextSeasons || !torrentsNotes.isEmpty }
-
-    /// Why there is no choice, or what Quai can't tell.
-    var torrentsNotes: [String] {
-        var notes: [String] = []
-        if !torrents.isEmpty, !torrentsCanGo {
-            notes.append("They keep seeding: their download client can't delete a torrent's files.")
-        }
-        if othersMaySeed {
-            notes.append(torrents.isEmpty
-                ? "0 torrents found. Any Quai missed keeps seeding."
-                : "Quai can't tell whether other torrents seed its files too: any that do stay.")
-        }
-        return notes
-    }
-
-    /// What becomes of the torrents left seeding. Free up space lists them once no one else has their files:
-    /// surely so when they alone hold back the size of every file of the title.
-    var leaveSeedingNote: String {
-        guard let spaceBack, sizeBytes > 0, spaceBack.withTorrents - spaceBack.leaveSeeding == sizeBytes else {
-            return "Its torrents keep their files"
-        }
-        return "Remove them later in Free up space"
-    }
-
-    /// The space surely back when they are left seeding, "0 GB" included; nil when Quai isn't sure.
-    var leaveSeedingBack: String? { spaceBack.map { Self.back($0.leaveSeeding) } }
-
-    /// The space surely back when they go too; nil when Quai isn't sure.
-    var withTorrentsBack: String? { spaceBack.map { Self.back($0.withTorrents) } }
-
-    private static func back(_ bytes: Double) -> String { bytes > 0 ? Format.bytes(bytes) : "0 GB" }
+    /// "Season 2", for a season.
+    var seasonName: String?
+    /// A season's series, by its library id.
+    var titleId: String?
 }
 
 /// Delete's confirmation, under the title's poster: what becomes of it place by place, its torrents,
@@ -87,7 +30,7 @@ struct DeleteTitleSheet: View {
     @State private var detent = PresentationDetent.medium
 
     /// The title in the Library, for its poster.
-    private var item: LibraryItem? { connection.library?.items.first { $0.id == target.id } }
+    private var item: LibraryItem? { connection.library?.items.first { $0.id == target.titleId ?? target.id } }
 
     var body: some View {
         ScrollView {
@@ -118,7 +61,7 @@ struct DeleteTitleSheet: View {
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaBar(edge: .bottom) { foot }
         .posterBackdrop(item?.posterThumbnail)
-        .sheetBar(deletion?.kind.deleteLabel ?? "Delete", subtitle: "")
+        .sheetBar(deletion?.deleteLabel ?? "Delete", subtitle: "")
         .interactiveDismissDisabled(deleting)
         .presentationDetents([.medium, .large], selection: $detent)
         .presentationDragIndicator(.visible)
@@ -134,7 +77,7 @@ struct DeleteTitleSheet: View {
                     .font(.system(.title2, weight: .bold))
                     .foregroundStyle(Palette.primaryText)
                     .fixedSize(horizontal: false, vertical: true)
-                if let caption = item?.caption {
+                if let caption = target.seasonName ?? item?.caption {
                     Text(caption).font(QuaiFont.subheadline).foregroundStyle(Palette.secondaryText)
                 }
             }
@@ -162,6 +105,11 @@ struct DeleteTitleSheet: View {
         if !deletion.torrents.isEmpty {
             GroupedSection(header: deletion.torrents.count == 1 ? "1 torrent seeds it" : "\(deletion.torrents.count) torrents seed it") {
                 ForEach(deletion.torrents, id: \.torrent.hash) { DeletionTorrentRow(torrent: $0.torrent) }
+            }
+        }
+        if !deletion.packsStaying.isEmpty {
+            GroupedSection(header: deletion.packsStaying.count == 1 ? "1 pack keeps seeding" : "\(deletion.packsStaying.count) packs keep seeding") {
+                ForEach(deletion.packsStaying, id: \.torrent.hash) { DeletionTorrentRow(torrent: $0.torrent) }
             }
         }
         ForEach(deletion.torrentsNotes, id: \.self) { note in
@@ -193,7 +141,7 @@ struct DeleteTitleSheet: View {
                     ) { delete(deletion.torrents.map(\.torrent.hash)) }
                         .accessibilityIdentifier("delete-with-torrents")
                 } else {
-                    Button(keeping ? "Delete its files" : deletion.kind.deleteLabel, role: .destructive) { delete([]) }
+                    Button(keeping ? "Delete its files" : deletion.deleteLabel, role: .destructive) { delete([]) }
                         .buttonStyle(PillButtonStyle(destructive: true))
                         .accessibilityIdentifier("delete")
                 }
@@ -237,133 +185,11 @@ struct DeleteTitleSheet: View {
     }
 }
 
-/// A torrent of the title to delete: what it would lose, its ratio and its seed time, on the right.
-private struct DeletionTorrentRow: View {
-    let torrent: SeedingTorrent
-
-    var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(torrent.name)
-                    .font(QuaiFont.subheadline)
-                    .foregroundStyle(Palette.primaryText)
-                    // Whole: the season, or the pack, is in the middle of it.
-                    .fixedSize(horizontal: false, vertical: true)
-                if let tracker = torrent.tracker {
-                    Text(tracker).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText).lineLimit(1)
-                }
-            }
-            Spacer(minLength: 0)
-            VStack(alignment: .trailing, spacing: 2) {
-                Text("ratio \(Format.ratio(torrent.ratio))")
-                    .font(QuaiFont.subheadline)
-                    .foregroundStyle(Palette.primaryText)
-                if let seconds = torrent.seedingSeconds {
-                    Text(Format.duration(seconds)).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
-                }
-            }
-            .monospacedDigit()
-            .fixedSize()
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .rowHeight(56)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// One of the two ways to delete a title that seeds, with the space it gives back when Quai is sure.
-private struct DeletionChoice: View {
-    let label: String
-    let note: String
-    let symbol: String
-    let back: String?
-    /// Red: nothing of the title is left. The other choice leaves its torrents their files.
-    var deletesAll = false
-    let act: () -> Void
-
-    var body: some View {
-        Button(role: .destructive, action: act) {
-            HStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.system(size: 15, weight: .semibold))
-                    .frame(width: 34, height: 34)
-                    .background(deletesAll ? Palette.inkOnDeep.opacity(0.2) : Palette.raised, in: Circle())
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(label).font(.system(.subheadline, weight: .semibold))
-                    Text(note).font(QuaiFont.caption)
-                }
-                Spacer(minLength: 0)
-                if let back {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(back).font(.system(.subheadline, weight: .semibold))
-                        Text("back").font(QuaiFont.caption)
-                    }
-                    .monospacedDigit()
-                    .fixedSize()
-                }
-            }
-            .padding(.horizontal, 14)
-            .rowHeight(64)
-            .foregroundStyle(deletesAll ? Palette.inkOnDeep : Palette.primaryText)
-            .background(deletesAll ? Palette.alert : Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-    }
-}
-
 extension View {
     /// Delete's confirmation over this view, for the title set.
     func deleteTitleSheet(_ target: Binding<TitleToDelete?>, deleted: @escaping () -> Void = {}) -> some View {
         sheet(item: target) { title in
             DeleteTitleSheet(target: title, deleted: deleted)
-        }
-    }
-}
-
-extension LibraryItem {
-    /// Not while it downloads: its files would come after.
-    var canBeDeleted: Bool { status != .downloading }
-}
-
-/// A title's long press in the Library: its trailer, its page in Radarr or Sonarr, and Delete.
-struct LibraryItemMenu: View {
-    let item: LibraryItem
-    /// Why its trailer didn't open.
-    let trailerFailed: (String) -> Void
-    let delete: () -> Void
-    @Environment(Connection.self) private var connection
-    @Environment(\.openURL) private var openURL
-
-    var body: some View {
-        if let tmdbId = connection.titleInfoId(of: item) {
-            line(.trailer { Task { await watchTrailer(tmdbId) } })
-        }
-        if let webUrls = item.webUrls, !webUrls.isEmpty {
-            line(.service(item.serviceName) {
-                Task { if let page = await connection.siteToOpen(webUrls) { openURL(page) } }
-            })
-        }
-        if item.canBeDeleted {
-            Button(item.kind.deleteLabel, systemImage: "trash", role: .destructive, action: delete)
-        }
-    }
-
-    private func line(_ shortcut: TitleShortcut) -> some View {
-        Button(shortcut.label, systemImage: shortcut.systemImage, action: shortcut.open)
-    }
-
-    /// Read on the tap: the Library doesn't know which titles have one.
-    private func watchTrailer(_ tmdbId: Int) async {
-        do {
-            guard let trailer = try await connection.titleInfo(item.kind, tmdbId: tmdbId).trailer else {
-                return trailerFailed("TMDB has no trailer of \(item.title).")
-            }
-            openURL(trailer)
-        } catch {
-            trailerFailed(error.quaiMessage)
         }
     }
 }

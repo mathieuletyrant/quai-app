@@ -17,7 +17,8 @@ const routes = {
   "sonarr GET /api/v3/series": "sonarr/series.json",
   "sonarr GET /api/v3/episode": "sonarr/episodes-severance.json",
   "sonarr GET /api/v3/episodefile": "sonarr/episodefile-severance.json",
-  "sonarr POST /api/v3/command": { json: { id: 2, name: "EpisodeSearch" } }
+  "sonarr POST /api/v3/command": { json: { id: 2, name: "EpisodeSearch" } },
+  "sonarr POST /api/v3/seasonpass": { json: {} }
 }
 /** Radarr's movies, none of them monitored: added for later. */
 const notMonitored = {
@@ -120,6 +121,13 @@ describe("GET /api/library/:id", () => {
         ["series:3:s2", true, 1, 3],
         // Sonarr lists no season 0: its episodes name it, unmonitored.
         ["series:3:s0", false, 0, 1]
+      ])
+      // Delete takes a season with a file and nothing to come (S02E03 is); Monitor, one Sonarr doesn't
+      // monitor that misses an aired episode.
+      expect(detail.seasons?.map((season) => [season.number, season.deletable, season.monitorable])).toEqual([
+        [1, true, false],
+        [2, false, false],
+        [0, false, true]
       ])
       const [first, second, specials] = detail.seasons!
       expect(first).toMatchObject({
@@ -246,6 +254,74 @@ describe("GET /api/library/:id", () => {
         _tag: "LibraryFailed",
         message: "Sonarr didn't answer"
       })
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("POST /api/library/:id/monitor, one season", () => {
+  /** Season 1 as Delete leaves it: not monitored, its episodes aired without their files. */
+  const deleted = {
+    "sonarr GET /api/v3/series": {
+      json: (fixture("sonarr/series.json") as ReadonlyArray<Record<string, unknown>>).map((show) => ({
+        ...show,
+        seasons: [{ seasonNumber: 1, monitored: false }, { seasonNumber: 2, monitored: true }]
+      }))
+    },
+    "sonarr GET /api/v3/episode": {
+      json: (fixture("sonarr/episodes-severance.json") as ReadonlyArray<Record<string, unknown>>).map((one) =>
+        one["seasonNumber"] === 1 ? { ...one, hasFile: false, monitored: false } : one
+      )
+    }
+  }
+
+  it.effect("a season Sonarr doesn't monitor: monitored and searched for, its series' monitoring with it", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: answering(deleted) })
+      const detail = yield* api.title({ params: { id: "series:3" } })
+      expect(detail.seasons?.[0]).toMatchObject({ id: "series:3:s1", monitored: false, monitorable: true })
+      yield* api.monitor({ params: { id: "series:3:s1" } })
+      expect(writes(home)).toEqual([
+        {
+          service: "sonarr",
+          path: "/api/v3/seasonpass",
+          body: { series: [{ id: 3, monitored: true, seasons: [{ seasonNumber: 1, monitored: true }] }] }
+        },
+        { service: "sonarr", path: "/api/v3/command", body: { name: "SeasonSearch", seriesId: 3, seasonNumber: 1 } }
+      ])
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.at(-1)).toMatchObject({
+        source: "sonarr",
+        kind: "library.monitor",
+        text: "Monitored Season 1: Severance"
+      })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a season Sonarr monitors, or one with nothing aired to look for: refused, nothing asked", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: answering() })
+      for (const id of ["series:3:s1", "series:3:s2"]) {
+        expect((yield* Effect.flip(api.monitor({ params: { id } })))._tag).toBe("NothingToSearch")
+      }
+      expect(writes(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a season Sonarr doesn't know, or an episode: not found", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ answer: answering() })
+      for (const id of ["series:3:s9", "series:3:s1:e1"]) {
+        expect((yield* Effect.flip(api.monitor({ params: { id } })))._tag).toBe("NotFound")
+      }
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Sonarr refusing says why, and nothing is searched", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({
+        answer: answering({ ...deleted, "sonarr POST /api/v3/seasonpass": { status: 500, json: { message: "No" } } })
+      })
+      expect(yield* Effect.flip(api.monitor({ params: { id: "series:3:s1" } }))).toMatchObject({
+        _tag: "LibraryFailed",
+        message: "No"
+      })
+      expect(writes(home).map((call) => call.path)).toEqual(["/api/v3/seasonpass"])
     }).pipe(Effect.provide(TestApp)))
 })
 

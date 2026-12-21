@@ -9,6 +9,7 @@ import { nothingOnDisk, onDiskOf, type SeededFile } from "@quai/domain/storage/C
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
 import { Effect } from "effect"
 import { HttpApiTest } from "effect/http-api"
+import { TestClock } from "effect/testing"
 import { type FakeHomeOptions, makeFakeHome, recordedHome, type Recording } from "./fakeHome.ts"
 import { fixture } from "./fixtures.ts"
 import { iPhoneAuth } from "./iphoneAuth.ts"
@@ -129,6 +130,7 @@ const routes: Readonly<Record<string, Recording>> = {
   "radarr GET /api/v3/queue": { json: { records: [] } },
   "radarr DELETE /api/v3/movie/12": { json: {} },
   "sonarr GET /api/v3/series": "sonarr/series.json",
+  "sonarr GET /api/v3/episode": "sonarr/episodes-severance.json",
   "sonarr GET /api/v3/episodefile": {
     json: [{ id: 31, seasonNumber: 1, size: 60 }, { id: 32, seasonNumber: 2, size: 40 }]
   },
@@ -285,10 +287,10 @@ describe("GET /api/library/:id/deletion", () => {
       yield* deletion("series:3")
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("not found: a title the library hasn't, or a season", () =>
+  it.effect("not found: a title the library hasn't, a season Sonarr doesn't know, or an episode", () =>
     Effect.gen(function*() {
       const { deletion, remove } = yield* phoneOn()
-      for (const id of ["movie:999", "series:3:s1", "nonsense"]) {
+      for (const id of ["movie:999", "series:3:s9", "series:3:s1:e1", "nonsense"]) {
         expect(yield* Effect.flip(deletion(id))).toMatchObject({ _tag: "NotFound" })
         expect(yield* Effect.flip(remove(id))).toMatchObject({ _tag: "NotFound" })
       }
@@ -645,5 +647,182 @@ describe("POST /api/library/:id/delete", () => {
       })
       yield* Effect.flip(remove("series:3", [], true))
       expect(writes().some((call) => call.includes("episodefile"))).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("one season of a series", () => {
+  const stopMonitoring = "sonarr POST /api/v3/seasonpass"
+  const deleteFiles = "sonarr DELETE /api/v3/episodefile/bulk"
+  /** Season 1 in two files, one grabbed alone and one from a pack that brought season 2 too. */
+  const withPack = {
+    "sonarr GET /api/v3/episodefile": {
+      json: [{ id: 31, seasonNumber: 1, size: 60 }, { id: 33, seasonNumber: 1, size: 20 }, {
+        id: 32,
+        seasonNumber: 2,
+        size: 40
+      }]
+    },
+    "sonarr GET /api/v3/history/series": {
+      json: [
+        imported(grabbed, 33, "/data/film.mkv"),
+        imported(crossSeed, 31, "/data/s1.mkv"),
+        imported(crossSeed, 32, "/data/s2.mkv")
+      ]
+    }
+  }
+
+  it.effect("its confirmation: its files alone, its series staying in Sonarr and in Seerr", () =>
+    Effect.gen(function*() {
+      const { deletion, writes } = yield* phoneOn({ "sonarr GET /api/v3/series": series("continuing") })
+      expect(yield* deletion("series:3:s1")).toMatchObject({
+        title: "Severance",
+        kind: "series",
+        season: 1,
+        sizeBytes: 60,
+        torrents: [],
+        staying: [],
+        nextSeasons: false,
+        seerr: false
+      })
+      expect(writes()).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Sonarr stops monitoring it, then its files go: the series, its other season and Seerr untouched", () =>
+    Effect.gen(function*() {
+      const { deletionLines, home, remove, writes } = yield* phoneOn()
+      expect(yield* remove("series:3:s1")).toEqual({ notFollowed: [] })
+      expect(writes()).toEqual([stopMonitoring, deleteFiles])
+      expect(home.calls.filter((call) => call.method !== "GET").map((call) => call.body)).toEqual([
+        { series: [{ id: 3, seasons: [{ seasonNumber: 1, monitored: false }] }] },
+        { episodeFileIds: [31] }
+      ])
+      expect(yield* deletionLines()).toMatchObject([{
+        source: "sonarr",
+        title: "Severance",
+        text: "Deleted Severance · Season 1 with its files from iPhone de Julie"
+      }])
+      expect((yield* (yield* DiskReadings).marks)[0]).toMatchObject({
+        kind: "gone",
+        service: "sonarr",
+        title: "Severance · Season 1"
+      })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("only the torrents that hold no other season may go: a pack keeps seeding, even when chosen", () =>
+    Effect.gen(function*() {
+      const { deletion, home, remove, writes } = yield* phoneOn(withPack)
+      const found = yield* deletion("series:3:s1")
+      expect(found.torrents.map((one) => [one.torrent.hash, one.seasons])).toEqual([[grabbed, [1]]])
+      expect(found.staying?.map((one) => [one.torrent.hash, one.seasons])).toEqual([[crossSeed, [1, 2]]])
+      expect([found.sizeBytes, found.torrentsCanGo]).toEqual([80, true])
+      yield* remove("series:3:s1", [grabbed, crossSeed])
+      expect(writes()).toEqual([stopMonitoring, deleteFiles, deleteTorrents])
+      const sent = JSON.stringify(home.calls.find((call) => call.path === "/api/v2/torrents/delete")!.body)
+      expect([sent.includes(grabbed), sent.includes(crossSeed)]).toEqual([true, false])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the space back is its own files': all of it when they are the last copies", () =>
+    Effect.gen(function*() {
+      const { deletion, remove } = yield* phoneOn({
+        "sonarr GET /api/v3/episodefile": {
+          json: [
+            { id: 31, seasonNumber: 1, size: 60, path: "/downloads/shows/e1.mkv" },
+            // Out of Quai Home's sight: another season's file doesn't make this one's unsure.
+            { id: 32, seasonNumber: 2, size: 40, path: "/downloads/shows/e2.mkv" }
+          ]
+        }
+      }, { disk: { "/downloads/shows/e1.mkv": { id: "e1", links: 1 } } })
+      expect((yield* deletion("series:3:s1")).spaceBack).toEqual({ leaveSeeding: 60, withTorrents: 60 })
+      expect(yield* remove("series:3:s1")).toEqual({ spaceBack: 60, notFollowed: [] })
+      expect((yield* (yield* DiskReadings).marks)[0]).toMatchObject({ detail: "Deleted", bytes: 60 })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the specials go the same way", () =>
+    Effect.gen(function*() {
+      const { remove, writes } = yield* phoneOn({
+        "sonarr GET /api/v3/episodefile": { json: [{ id: 30, seasonNumber: 0, size: 10 }] }
+      })
+      yield* remove("series:3:s0")
+      expect(writes()).toEqual([stopMonitoring, deleteFiles])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("refused while Sonarr still has episodes of it to download as they air", () =>
+    Effect.gen(function*() {
+      // Severance's S02E03 airs in 2027.
+      yield* TestClock.setTime(Date.parse("2026-12-09T12:00:00Z"))
+      const { deletion, remove, writes } = yield* phoneOn()
+      const refused = {
+        _tag: "CantDelete",
+        message: "Season 2 isn't over: Sonarr would stop downloading its episodes to air"
+      }
+      expect(yield* Effect.flip(deletion("series:3:s2"))).toMatchObject(refused)
+      expect(yield* Effect.flip(remove("series:3:s2"))).toMatchObject(refused)
+      yield* deletion("series:3:s1")
+      expect(writes()).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("its episodes to air that Sonarr doesn't monitor are no reason to keep it", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(Date.parse("2026-12-09T12:00:00Z"))
+      const episodes = fixture("sonarr/episodes-severance.json") as ReadonlyArray<Record<string, unknown>>
+      const { deletion } = yield* phoneOn({
+        "sonarr GET /api/v3/episode": {
+          json: episodes.map((one) => one["hasFile"] === true ? one : { ...one, monitored: false })
+        }
+      })
+      expect((yield* deletion("series:3:s2")).sizeBytes).toBe(40)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("refused without a file on disk, and with the choice to stay for its next seasons", () =>
+    Effect.gen(function*() {
+      const { deletion, remove, writes } = yield* phoneOn({ "sonarr GET /api/v3/series": series("continuing") })
+      expect(yield* Effect.flip(deletion("series:3:s0"))).toMatchObject({
+        _tag: "CantDelete",
+        message: "Specials has no file on disk"
+      })
+      expect(yield* Effect.flip(remove("series:3:s1", [], true))).toMatchObject({
+        _tag: "CantDelete",
+        message: "A season's series stays in Sonarr as it is"
+      })
+      expect(writes()).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  const downloading = (seasonNumber: number) => ({
+    "sonarr GET /api/v3/queue": {
+      json: { records: [{ id: 2, seriesId: 3, seasonNumber, trackedDownloadState: "downloading" }] }
+    }
+  })
+
+  it.effect("refused while it downloads", () =>
+    Effect.gen(function*() {
+      const { deletion, remove, writes } = yield* phoneOn(downloading(1))
+      expect(yield* Effect.flip(deletion("series:3:s1"))).toMatchObject({ _tag: "CantDelete" })
+      expect(yield* Effect.flip(remove("series:3:s1"))).toMatchObject({ _tag: "CantDelete" })
+      expect(writes()).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("another season's download isn't in its way", () =>
+    Effect.gen(function*() {
+      const { deletion } = yield* phoneOn(downloading(2))
+      expect((yield* deletion("series:3:s1")).season).toBe(1)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("its files stay when Sonarr refuses to stop monitoring it", () =>
+    Effect.gen(function*() {
+      const { remove, writes } = yield* phoneOn({ [stopMonitoring]: { status: 500, json: { message: "No" } } })
+      expect(yield* Effect.flip(remove("series:3:s1"))).toMatchObject({ _tag: "LibraryFailed", message: "No" })
+      expect(writes()).toEqual([stopMonitoring])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("its series' activities go on", () =>
+    Effect.gen(function*() {
+      const { remove } = yield* phoneOn()
+      const engine = yield* Activities
+      const subject: Subject = { kind: "media", key: "series:tvdb:371980:dl:abc", title: "S2", mediaType: "series" }
+      yield* engine.handle({ type: "media.imported", subject })
+      yield* remove("series:3:s1")
+      expect([...(yield* engine.snapshot).activities.values()].map((activity) => activity.subjectKey)).toEqual([
+        "series:tvdb:371980:dl:abc"
+      ])
     }).pipe(Effect.provide(TestApp)))
 })
