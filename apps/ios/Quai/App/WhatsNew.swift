@@ -25,6 +25,13 @@ struct WhatsNew {
             line: "A link opens a movie or a series in Quai, to add it: quai://movie/ and its TMDB id, quai://series/ and its TVDB id."
         ),
         Novelty(
+            id: "removeFromLiveNow",
+            systemImage: "minus.circle",
+            title: "Clear what's stuck in Live now",
+            line: "Long-press a title on its way in Live now to remove it from this iPhone.",
+            needsHome: "3.46.0"
+        ),
+        Novelty(
             id: "deleteSeason",
             systemImage: "trash",
             title: "Delete a season you watched",

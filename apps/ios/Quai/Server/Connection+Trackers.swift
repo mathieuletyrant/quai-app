@@ -4,11 +4,12 @@ import OpenAPIRuntime
 // Trackers: the ratios, and the indexers in Prowlarr.
 extension Connection {
     /// The Trackers screen's ratios over a period: shown until the next period's answer replaces them.
-    /// An answer for a period no longer asked is dropped, as a cancelled read is.
-    func loadTrackers(_ period: StoragePeriod) async {
+    /// An answer for a period no longer asked is dropped, as a cancelled read is. `now` (a pull):
+    /// Quai Home reads Prowlarr's indexers, the downloads and each ratio again.
+    func loadTrackers(_ period: StoragePeriod, now: Bool = false) async {
         trackersPeriod = period
         await read(\.trackers, failure: \.trackersError) {
-            let trackers = try await $0.getTrackers(query: .init(period: period.api)).ok.body.json
+            let trackers = try await $0.getTrackers(query: .init(period: period.api, read: now ? .now : nil)).ok.body.json
             if period != trackersPeriod { throw CancellationError() }
             return trackers
         }

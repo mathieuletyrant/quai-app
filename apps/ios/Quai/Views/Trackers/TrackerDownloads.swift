@@ -12,10 +12,14 @@ extension Components.Schemas.TrackerDownload: Identifiable {
         ChartTick(id: hash, date: date, color: standing.color, symbol: "arrow.down", ink: Palette.inkOnBright)
     }
 
-    /// Under its name: "Dec 12 · 18.2 GB down · 1.1 GB up".
-    func caption(locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+    /// Under its name, short enough for one line: "Dec 12 · ↓ 18.2 GB · ↑ 1.1 GB"; a free one took
+    /// nothing worth saying, its size stands there: "Dec 12 · 18.2 GB · ↑ 1.1 GB". `spoken`, for
+    /// VoiceOver, in words: "Dec 12 · 18.2 GB down · 1.1 GB up".
+    func caption(spoken: Bool = false, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
         let day = date.day(locale: locale, timeZone: timeZone)
-        return "\(day) · \(Format.bytes(downloadedBytes)) down · \(Format.bytes(uploadedBytes)) up"
+        let (down, up) = (Format.bytes(downloadedBytes), Format.bytes(uploadedBytes))
+        let taken = standing == .free ? Format.bytes(sizeBytes) : spoken ? "\(down) down" : "↓ \(down)"
+        return "\(day) · \(taken) · \(spoken ? "\(up) up" : "↑ \(up)")"
     }
 
     /// How much of what it took it has paid back, 0 to 1: its ratio, full once paid back or free.

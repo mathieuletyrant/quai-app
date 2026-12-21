@@ -117,9 +117,9 @@ struct ChartPoint: Equatable {
 }
 
 extension [ChartPoint] {
-    /// The value at a date: the last reading then, else the first one.
+    /// The value at a date: the last reading then; nil before the first one, where there is no curve.
     func value(at date: Date) -> Double? {
-        (last { $0.date <= date } ?? first)?.value
+        last { $0.date <= date }?.value
     }
 
     /// The reading nearest a date: where the cursor stops.
@@ -162,7 +162,7 @@ struct DateAxis: Equatable {
 }
 
 /// Readings over the period: a disk's free space, with its marks as ticks in a lane under the
-/// curve, the selected one joined to the curve by a dashed line in its service's color; a
+/// curve, the selected one joined to the curve (where it has one then) by a dashed line in its service's color; a
 /// tracker's ratio, or its bonus points with a round where some were spent. Pressed then dragged, a cursor follows the curve and says the value then;
 /// a tap picks a mark.
 struct ReadingsChart: View {
@@ -234,17 +234,20 @@ struct ReadingsChart: View {
                 .foregroundStyle(mark.color)
                 .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
             }
-            if let shown, let value = points.value(at: shown.date) {
-                RuleMark(
-                    x: .value("Time", shown.date),
-                    yStart: .value("Value", scale.value(value)),
-                    yEnd: .value("Lane", scale.laneMiddle)
-                )
-                .foregroundStyle(shown.color)
-                .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
-                PointMark(x: .value("Time", shown.date), y: .value("Value", scale.value(value)))
+            if let shown {
+                // A mark from before the first reading has no curve over it to be joined to: its badge alone.
+                if let value = points.value(at: shown.date) {
+                    RuleMark(
+                        x: .value("Time", shown.date),
+                        yStart: .value("Value", scale.value(value)),
+                        yEnd: .value("Lane", scale.laneMiddle)
+                    )
                     .foregroundStyle(shown.color)
-                    .symbolSize(30)
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                    PointMark(x: .value("Time", shown.date), y: .value("Value", scale.value(value)))
+                        .foregroundStyle(shown.color)
+                        .symbolSize(30)
+                }
                 PointMark(x: .value("Time", shown.date), y: .value("Lane", scale.laneMiddle))
                     .symbol { MarkBadge(mark: shown) }
             }

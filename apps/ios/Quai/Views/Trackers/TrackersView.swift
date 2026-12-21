@@ -58,7 +58,7 @@ struct TrackersView: View {
         .task(id: period) { await connection.loadTrackers(period) }
         // Prowlarr's site, when the Home hasn't read the services yet.
         .task { if connection.services == nil { await connection.loadServices() } }
-        .refreshable { await connection.loadTrackers(period) }
+        .refreshable { await connection.loadTrackers(period, now: true) }
     }
 }
 

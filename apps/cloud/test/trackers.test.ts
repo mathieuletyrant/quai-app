@@ -7,6 +7,7 @@ import { c411 } from "@quai/domain/trackers/c411.ts"
 import {
   followedAdapters,
   isDue,
+  pulledAgainAfterMs,
   RatioReadings,
   readNote,
   statusAfter,
@@ -345,6 +346,40 @@ describe("GET /api/trackers", () => {
       })
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("a pull reads each ratio again, but not one tried in the last 5 minutes", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(now)
+      const { home, api } = yield* phoneOn({ trackers: ["c411"], answerTracker: answering([2, 2.25, 2.41]) })
+      const readings = yield* RatioReadings
+      yield* readings.check
+      const read = () => home.received.filter((use) => use._tag === "TrackerRead").length
+      expect(read()).toBe(1)
+      // Opened, not pulled: the ratio of the hour.
+      const later = now + 10 * 60_000
+      yield* TestClock.setTime(later)
+      expect((yield* api.trackers.trackers({ query: {} })).trackers[0]).toMatchObject({ ratio: 2 })
+      expect(read()).toBe(1)
+      const pulled = (yield* api.trackers.trackers({ query: { read: "now" } })).trackers[0]
+      // The hour's reading stays the curve's; the ratio and when it was read are the pull's.
+      expect(pulled).toMatchObject({ ratio: 2.25, readAt: later })
+      expect(pulled?.readings.map(({ at, ratio }) => ({ at, ratio }))).toEqual([{ at: now, ratio: 2 }])
+      expect(read()).toBe(2)
+      // Pulled again a minute later: its site isn't asked again.
+      yield* TestClock.adjust("1 minute")
+      expect((yield* api.trackers.trackers({ query: { read: "now" } })).trackers[0]).toMatchObject({ ratio: 2.25 })
+      expect(read()).toBe(2)
+      expect(isDue({ triedAt: now }, now + pulledAgainAfterMs - 1, pulledAgainAfterMs)).toBe(false)
+      expect(isDue({ triedAt: now }, now + pulledAgainAfterMs, pulledAgainAfterMs)).toBe(true)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a pull while Quai Home is offline: 503, as when opened", () =>
+    Effect.gen(function*() {
+      const { home, api } = yield* phoneOn({ trackers: ["c411"], answerTracker: answering([2]) })
+      yield* home.disconnect
+      const exit = yield* Effect.exit(api.trackers.trackers({ query: { read: "now" } }))
+      expect(Exit.isFailure(exit)).toBe(true)
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("a key refused: the last ratio stays, said not read since then, and the journal hears it once", () =>
     Effect.gen(function*() {
       yield* TestClock.setTime(now)
@@ -519,6 +554,18 @@ describe("Prowlarr's indexers on the Trackers screen", () => {
         { id: 6, name: "Geek", kind: "usenet", indexerState: works },
         { id: 3, name: "EZTV", kind: "public", indexerState: { state: "disabled" } }
       ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an indexer deleted in Prowlarr stays for the minute its answer is kept; a pull reads Prowlarr anew", () =>
+    Effect.gen(function*() {
+      let listed = indexers
+      const { api } = yield* withProwlarr({ "prowlarr GET /api/v1/indexer": () => ({ json: listed }) })
+      const names = (answer: { readonly otherIndexers?: ReadonlyArray<{ readonly name: string }> }) =>
+        answer.otherIndexers?.map((indexer) => indexer.name)
+      expect(names(yield* api.trackers.trackers({ query: {} }))).toContain("Reel")
+      listed = indexers.filter((indexer) => indexer.name !== "Reel")
+      expect(names(yield* api.trackers.trackers({ query: {} }))).toContain("Reel")
+      expect(names(yield* api.trackers.trackers({ query: { read: "now" } }))).not.toContain("Reel")
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("disabled wins over left out, and a privacy Quai doesn't know says no kind", () =>
