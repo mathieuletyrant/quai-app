@@ -49,6 +49,7 @@ import {
 import { Journal } from "../journal/Journal.ts"
 import { grabRelease, searchReleases } from "../releases/InteractiveSearch.ts"
 import { diskReads, readMediaDisks } from "../storage/MediaDisks.ts"
+import { AddedToPick } from "./AddedToPick.ts"
 import {
   Added,
   addedText,
@@ -158,6 +159,7 @@ export class Library extends Context.Service<Library, {
       const fixes = yield* Fixes
       const titles = yield* TitleReads
       const changes = yield* HomeChanges
+      const toPick = yield* AddedToPick
       const { movieOf, required, seriesOf } = titles
 
       const list = (deviceId: DeviceId) =>
@@ -461,6 +463,10 @@ export class Library extends Context.Service<Library, {
           const named = request.tvdbId === undefined ? `TMDB ${request.tmdbId}` : `TVDB ${request.tvdbId}`
           const { id: held, title = named } = looked(found)
           const plan = addPlan(found, settings, request)
+          // Radarr's webhook comes before its answer: said first, so it starts no Download in "Searching".
+          if (plan._tag === "Post" && request.interactiveSearch === true && request.tmdbId !== undefined) {
+            yield* toPick.mark(request.tmdbId)
+          }
           const id = yield* run(plan, service, {
             title,
             text: addedText(request, title, device.name, held !== undefined)

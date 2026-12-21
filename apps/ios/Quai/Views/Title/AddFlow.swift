@@ -19,8 +19,19 @@ struct AddOutcome {
     /// "Added", "Requested".
     let title: String
     let notice: String
-    /// Added for an interactive search: its library page, to open at once.
+    /// Added for an interactive search: its title in the library, to pick its release at once.
     var opens: LibraryItem?
+    /// A series' seasons added for it.
+    var seasons: [Int] = []
+
+    /// The interactive search to open at once: the movie's, or the season's when one was chosen ("series:9:s2",
+    /// "Severance · S02"). Nil for several seasons: the title's page lists them, each with its own.
+    var picks: (id: String, title: String)? {
+        guard let item = opens else { return nil }
+        if item.kind == .movie { return (item.id, item.title) }
+        guard seasons.count == 1, let season = seasons.first else { return nil }
+        return ("\(item.id):s\(season)", "\(item.title) · " + String(format: "S%02d", season))
+    }
 }
 
 extension View {
@@ -100,7 +111,7 @@ private struct AddFlow: ViewModifier {
         if choice.mode == .now, choice.search == .interactive {
             return AddOutcome(
                 result: result, state: state, title: "Added", notice: "\(result.title) is in \(service), its release to pick.",
-                opens: connection.library?.items.first { $0.id == id }
+                opens: connection.library?.items.first { $0.id == id }, seasons: choice.seasons
             )
         }
         return switch choice.mode {
