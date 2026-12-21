@@ -850,7 +850,7 @@ staying: its files go, Sonarr stops monitoring it, and Seerr is left as it is. O
 that hold no other season may go with it: a pack of several keeps seeding. Offered for a season
 with a file on disk and no episode Sonarr still has to download as it airs; refused while the
 season downloads. *Monitor* brings it back. Never one episode.
-_Avoid_: remove (that's a download, or Free up space's torrents), per-episode delete
+_Avoid_: remove (that's *Remove*, a download, or Free up space's torrents), per-episode delete
 
 **Ignore and wait** (`ignoreAndWait`). Hiding a fix until a release is grabbed for it, or for some days.
 _Avoid_: snooze

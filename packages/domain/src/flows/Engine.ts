@@ -59,7 +59,7 @@ export const emptyState: EngineState = { activities: new Map() }
 export interface Push {
   readonly _tag: "Start" | "Update" | "End"
   readonly activity: Activity
-  /** An end whose title was deleted: off the screen at once, not after the flow's linger. */
+  /** An end that leaves the screen at once, not after the flow's linger: a title deleted, an activity removed. */
   readonly deleted?: true
 }
 

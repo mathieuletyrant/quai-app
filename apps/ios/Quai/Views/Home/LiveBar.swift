@@ -240,7 +240,6 @@ struct LiveSheet: View {
 
     private var live: LiveNow { LiveNow(Today(connection.activities, subjects: connection.flowSubjects)) }
 
-    /// A title on its way: a tap opens its page, once the library has it.
     @ViewBuilder
     private func row(_ activity: RunningActivity) -> some View {
         if let item = activity.title(in: connection.library) {

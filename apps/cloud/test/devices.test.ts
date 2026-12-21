@@ -154,22 +154,29 @@ describe("pairing", () => {
         type: "playback.started",
         subject: { kind: "playback", key: "playback:s1:i1", title: "Dune", device: "TV Salon" }
       })
+      yield* engine.handle({
+        type: "request.pending",
+        subject: { kind: "request", key: "request:12", title: "Dune", mediaType: "movie", requester: "Julie" }
+      })
       const phone = yield* signedIn(mine.token)
       const keys = Effect.map(phone.devices.activities(), (shown) => shown.map((activity) => activity.attributes.key))
       const key = `${mine.deviceId}:download|movie:tmdb:1`
       const playing = `${mine.deviceId}:playback|playback:s1:i1`
-      expect(yield* keys).toEqual([key, playing])
+      const asked = `${mine.deviceId}:request|request:12`
+      expect(yield* keys).toEqual([key, playing, asked])
 
-      // Another iPhone's, a playback (its Stop ends it), one unknown: not found, nothing goes.
-      const refused = (asked: string) =>
-        Effect.map(Effect.flip(phone.devices.removeActivity({ payload: { key: asked } })), (error) => error._tag)
+      // Another iPhone's, a playback (its Stop ends it), a request (its answer does), one unknown:
+      // not found, nothing goes.
+      const refused = (named: string) =>
+        Effect.map(Effect.flip(phone.devices.removeActivity({ payload: { key: named } })), (error) => error._tag)
       expect(yield* refused(`${other.deviceId}:download|movie:tmdb:1`)).toBe("NotFound")
       expect(yield* refused(playing)).toBe("NotFound")
+      expect(yield* refused(asked)).toBe("NotFound")
       expect(yield* refused("nope")).toBe("NotFound")
-      expect(yield* keys).toEqual([key, playing])
+      expect(yield* keys).toEqual([key, playing, asked])
 
       yield* phone.devices.removeActivity({ payload: { key } })
-      expect(yield* keys).toEqual([playing])
+      expect(yield* keys).toEqual([playing, asked])
       // The other iPhone still follows it.
       expect([...(yield* engine.snapshot).activities.keys()]).toContain(`${other.deviceId}:download|movie:tmdb:1`)
       expect((yield* (yield* Journal).since(undefined)).entries.map((entry) => entry.text)).toContain(
@@ -180,7 +187,7 @@ describe("pairing", () => {
 
       // Grabbed after all: it is followed again, from that step.
       yield* engine.handle({ type: "media.grabbed", subject: dune, downloadId: "abc" })
-      expect(yield* keys).toEqual([playing, key])
+      expect(yield* keys).toEqual([playing, asked, key])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("an iPhone that allowed notifications before pairing gets alerts from the start", () =>
