@@ -8,7 +8,7 @@ enum Format {
 
     /// "759 GB"
     static func bytes(_ bytes: Double) -> String {
-        Int64(bytes).formatted(.byteCount(style: .file))
+        Int64(bytes).formatted(.byteCount(style: .file, spellsOutZero: false))
     }
 
     /// A count, whole and grouped: "18,240".
@@ -41,8 +41,9 @@ enum Format {
         if hours < 1 { return short ? "< 1 h" : "less than an hour" }
         if days < 1 { return part(hours, "hour", "h") }
         if days < 60 { return part(days, "day", "d") }
-        if days < 365 { return part(days / 30, "month", "mo") }
-        let years = part(days / 365, "year", "y"), months = days % 365 / 30
+        // A year's last days are still its eleventh month: never "12 months".
+        if days < 365 { return part(min(days / 30, 11), "month", "mo") }
+        let years = part(days / 365, "year", "y"), months = min(days % 365 / 30, 11)
         return months == 0 ? years : years + " " + part(months, "month", "mo")
     }
 
@@ -76,6 +77,7 @@ enum Format {
     }
 
     static func percent(_ value: Double) -> String {
-        value.formatted(.percent.precision(.fractionLength(0)))
+        // What isn't done never rounds up to all of it.
+        (value < 1 ? min(value, 0.99) : value).formatted(.percent.precision(.fractionLength(0)))
     }
 }

@@ -333,10 +333,12 @@ struct DownloadsHistogram: View {
     }
 
     /// A block's height and the gap between two, the busiest day's `tallest` blocks stacked in `height`.
+    /// A day too busy for the gaps (a season grabbed at once) stacks them touching.
     nonisolated static func blocks(tallest: Int, in height: CGFloat) -> (height: CGFloat, gap: CGFloat) {
         let gap: CGFloat = 2
-        let count = CGFloat(tallest)
-        return ((height - gap * (count - 1)) / count, gap)
+        let count = CGFloat(max(tallest, 1))
+        let apart = (height - gap * (count - 1)) / count
+        return apart >= gap ? (apart, gap) : (height / count, 0)
     }
 
     /// The colors of each day's downloads, oldest first, from `days - 1` days ago to today.

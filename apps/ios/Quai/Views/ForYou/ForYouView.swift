@@ -25,8 +25,14 @@ struct IdeaFilters: Equatable {
     /// A filter beyond the kind is on: shown as a chip, a tap away from off.
     var isNarrowed: Bool { genre != nil || rating != .any || watchedOnly }
 
+    /// The kind's ideas. Once they are all of one kind no picker offers the other: a kind picked
+    /// before (its last idea added, or set aside) keeps none out.
+    private func ofKind(_ ideas: [Suggestion]) -> [Suggestion] {
+        KindFilter.offered(for: ideas) ? kind.apply(ideas) : ideas
+    }
+
     func apply(_ ideas: [Suggestion]) -> [Suggestion] {
-        kind.apply(ideas).filter { idea in
+        ofKind(ideas).filter { idea in
             (genre.map { idea.genres?.contains($0) == true } ?? true)
                 && rating.includes(idea)
                 && (!watchedOnly || idea.watched?.isEmpty == false)
@@ -35,7 +41,7 @@ struct IdeaFilters: Equatable {
 
     /// The genres to choose from: those of the kind's ideas, each once, by name.
     func genres(of ideas: [Suggestion]) -> [String] {
-        Set(kind.apply(ideas).flatMap { $0.genres ?? [] }).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+        Set(ofKind(ideas).flatMap { $0.genres ?? [] }).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
     }
 
     /// Under the ideas listed: "87 ideas", "1 idea".
@@ -43,7 +49,7 @@ struct IdeaFilters: Equatable {
 
     /// How many of the kind's ideas have a genre: "Drama · 12".
     func count(of genre: String, in ideas: [Suggestion]) -> Int {
-        kind.apply(ideas).filter { $0.genres?.contains(genre) == true }.count
+        ofKind(ideas).filter { $0.genres?.contains(genre) == true }.count
     }
 
     /// Another kind: a genre none of its ideas has (a movie's, for series) is let go.

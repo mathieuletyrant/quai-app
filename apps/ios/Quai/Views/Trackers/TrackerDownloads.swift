@@ -173,14 +173,20 @@ extension Components.Schemas.Trackers {
     /// The other indexers left under the lines: those without a download.
     var othersWithoutDownloads: [OtherIndexer] { others.filter { ($0.downloads ?? []).isEmpty } }
 
-    /// The line of this id in this answer: a page shows the latest.
-    func entry(_ id: String) -> TrackerEntry? { entries.first { $0.id == id } }
+    /// What this id's page shows of this answer, the latest: an indexer whose downloads left the period
+    /// is no line any more, and still has its page.
+    func entry(_ id: String) -> TrackerEntry? {
+        (ratios.map(TrackerEntry.tracker) + others.map(TrackerEntry.indexer)).first { $0.id == id }
+    }
 
     /// The download client counted them: the Downloads measure has something to say.
     var countsDownloads: Bool { trackers.contains { $0.downloads != nil } || (otherIndexers ?? []).contains { $0.downloads != nil } }
 
-    /// The Home's tile shows the downloads: chosen from its menu, and a download client counted them.
-    func tileShowsDownloads(_ shownAs: TrackersShownAs) -> Bool { shownAs == .downloads && countsDownloads }
+    /// The Home's tile shows the downloads: chosen from its menu, a download client counted them, and a
+    /// line has some to show. Else its rows, never a header alone.
+    func tileShowsDownloads(_ shownAs: TrackersShownAs) -> Bool {
+        shownAs == .downloads && countsDownloads && !entries.isEmpty
+    }
 
     /// A tracker gives bonus points: the Bonus points measure has something to say.
     var hasBonusPoints: Bool { trackers.contains { $0.hasBonusPoints } }

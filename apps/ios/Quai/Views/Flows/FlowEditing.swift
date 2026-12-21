@@ -129,6 +129,8 @@ enum FlowEditing {
 
     static let maxSteps = 6
     static let maxName = 40
+    /// The longest id Quai Home accepts.
+    static let maxId = 40
     static let maxLabel = 24
 
     static func subjectLabel(_ subject: Components.Schemas.FlowSubject) -> String {
@@ -149,17 +151,21 @@ enum FlowEditing {
     static func slug(_ name: String) -> String {
         let folded = name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased()
         let dashed = folded.replacingOccurrences(of: "[^a-z0-9]+", with: "-", options: .regularExpression)
-        let trimmed = String(dashed.trimmingCharacters(in: CharacterSet(charactersIn: "-")).prefix(40))
+        let trimmed = String(dashed.trimmingCharacters(in: CharacterSet(charactersIn: "-")).prefix(maxId))
         return trimmed.isEmpty ? "flow" : trimmed
     }
 
-    /// An id not taken yet: the slug, else the slug and a number.
+    /// An id not taken yet: the slug, else the slug and a number, the slug cut to leave it room.
     static func newId(for name: String, taken: Set<String>) -> String {
         let base = slug(name)
         guard taken.contains(base) else { return base }
+        func numbered(_ number: Int) -> String {
+            let suffix = "-\(number)"
+            return String(base.prefix(maxId - suffix.count)) + suffix
+        }
         var number = 2
-        while taken.contains("\(base)-\(number)") { number += 1 }
-        return "\(base)-\(number)"
+        while taken.contains(numbered(number)) { number += 1 }
+        return numbered(number)
     }
 
     /// A new flow made from another (the built-in one of its kind, or the one duplicated): its
