@@ -657,7 +657,8 @@ release grabbed leaves a movie not monitored as it is); or *None* (nothing searc
 Radarr or Sonarr takes it when a release comes by). Searched by anything but *Search now*, a movie's
 **Download** starts with the release grabbed, not in "Searching". Not monitored, no *Search now*
 (neither Radarr nor Sonarr searches what it doesn't monitor), and for a series no *Interactive
-search* either (Sonarr's is for the seasons it monitors): *None* alone. Beside them, a series'
+search* either (Sonarr's is for the seasons it monitors): *None* alone. A series' sheet asks
+first which: *Seasons* (the ones chosen, with the two settings) or, beside them, its
 *next seasons* (monitored, only the episodes yet to air,
 and every season that comes; what aired stays as it is). A title Radarr or Sonarr already has gets
 its seasons chosen, or its next seasons, monitored instead. Seerr's requests can do none of this,
