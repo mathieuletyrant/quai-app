@@ -115,7 +115,7 @@ Requirements: a server that runs Docker (or Umbrel), your media apps on it, an i
 4. **Services**: for each service you use, enter its address as Quai Home reaches it and its API key. Each key is checked as you save it, and each service should read "Connected".
 5. Install the app from the App Store: https://apps.apple.com/app/id6836390669
 6. **iPhones → Pair an iPhone** in the console shows a QR code. In the app, tap **Scan the QR code** (the iPhone's Camera app reads it too, and opens Quai). Without a camera, **Type the code** shown under it (with your own Quai Cloud, the console shows its address there too: type it as well). Allow Live Activities and notifications when asked.
-7. **Flows**, in the app (Settings → Flows): check that the Live Activities you want are on, and use a flow's **Test on this iPhone** (in Edit flow) to see one.
+7. **Flows**, in the app (Settings → Flows): check that the Live Activities you want are on, and use a flow's **Test on this iPhone** (in Edit flow) to see one. A test plays the flow's steps on a made-up title, with nothing behind it; on the Requests flow's, **Approve** and **Decline** answer as on a real request (Approved at once, or ended as Declined), without asking Seerr.
 
 Away from home there is nothing more to do: the app reaches the hosted Quai Cloud at `https://cloud.quai.stream`, which relays to your Quai Home over its link.
 

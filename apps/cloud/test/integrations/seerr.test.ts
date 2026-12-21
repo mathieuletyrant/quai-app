@@ -3,6 +3,7 @@ import { builtInFlows, defaultAlertSettings, DeviceAuth, QuaiApi } from "@quai/a
 import type { DeviceId } from "@quai/api"
 import { ActionRunner } from "@quai/domain/flows/ActionRunner.ts"
 import { Activities } from "@quai/domain/flows/Activities.ts"
+import { TestRunner } from "@quai/domain/flows/TestRunner.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
 import { Integrations } from "@quai/domain/integrations/Integration.ts"
 import {
@@ -235,7 +236,7 @@ describe("Seerr requests", () => {
       yield* home.webhook("seerr", fixture("seerr/webhook-approved.json"))
       const refused = yield* Effect.exit((yield* ActionRunner).run(anyIphone, "request|request:12", "request.decline"))
       expect(Exit.isFailure(refused)).toBe(true)
-    }).pipe(Effect.provide(ActionRunner.layer.pipe(Layer.provideMerge(engine)))))
+    }).pipe(Effect.provide(ActionRunner.layer.pipe(Layer.provide(TestRunner.layer), Layer.provideMerge(engine)))))
 
   it.effect("Approve on the Live Activity refuses a request decided in Seerr meanwhile, and writes nothing", () =>
     Effect.gen(function*() {
@@ -251,7 +252,7 @@ describe("Seerr requests", () => {
       const deleted = yield* Effect.flip((yield* ActionRunner).run(anyIphone, "request|request:12", "request.decline"))
       expect(deleted).toMatchObject({ _tag: "InvalidAction" })
       expect(home.calls.filter((call) => call.method === "POST")).toEqual([])
-    }).pipe(Effect.provide(ActionRunner.layer.pipe(Layer.provideMerge(engine)))))
+    }).pipe(Effect.provide(ActionRunner.layer.pipe(Layer.provide(TestRunner.layer), Layer.provideMerge(engine)))))
 })
 
 describe("requests routes", () => {
