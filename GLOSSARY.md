@@ -307,7 +307,8 @@ that is followed (**Follow**). It opens the screen of the same name: every torre
 clients (`Torrent`), finished or not, each with what it does now (*downloading*, *seeding*, *paused*
 or *error*: queued, checked or stalled, it is still downloading or seeding), how far it is, its
 speeds, the time left, its size, its ratio, its tracker, and its client in a home with several;
-shown all, or those downloading, seeding or *stopped* (paused or in error); sorted by activity
+shown all, or those downloading, seeding or *stopped* (paused or in error); searched by name or
+tracker; sorted by activity
 (what comes down first, then what goes up) until the iPhone chooses another order; followed too.
 A tap on a torrent *pauses* it or *resumes* it, or *removes* it from its client with its files,
 after a confirmation (not rTorrent's, which deletes no file); a removal is in the journal.

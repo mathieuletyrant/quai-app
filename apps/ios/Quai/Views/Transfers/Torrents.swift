@@ -56,9 +56,11 @@ enum TorrentFilter: String, CaseIterable, Identifiable {
         }
     }
 
-    /// What Transfers says when it keeps none.
-    var noneLine: String {
-        switch self {
+    /// What Transfers says when it keeps none, or none the search finds.
+    func noneLine(search: String = "") -> String {
+        let text = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.isEmpty { return "No torrent matches \u{201C}\(text)\u{201D}." }
+        return switch self {
         case .all: "The download clients have no torrent."
         case .downloading: "Nothing downloads right now."
         case .seeding: "Nothing seeds right now."
@@ -158,6 +160,13 @@ extension Torrent: Identifiable {
         return parts.compactMap(\.self).joined(separator: " · ")
     }
 
+    /// Whether a search typed in Transfers finds it: in its name or its tracker, any case or accent.
+    func matches(_ search: String) -> Bool {
+        let text = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty { return true }
+        return [name, tracker].contains { $0?.range(of: text, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+    }
+
     /// Pause while it downloads or seeds, Resume once it is stopped; Remove where its client takes a
     /// torrent out with its files.
     var actions: [TorrentAction] {
@@ -169,10 +178,10 @@ extension Torrent: Identifiable {
 }
 
 extension [Torrent] {
-    /// The ones a filter keeps, of a title's alone when one is in focus, in the order chosen. Ties go by
-    /// name, then by hash: the list never shuffles between two reads.
-    func shown(_ filter: TorrentFilter, focus: TorrentFocus? = nil, by sort: TorrentSort) -> [Torrent] {
-        self.filter { filter.keeps($0) && (focus?.hashes.contains($0.hash) ?? true) }
+    /// The ones a filter keeps and the search finds, of a title's alone when one is in focus, in the order
+    /// chosen. Ties go by name, then by hash: the list never shuffles between two reads.
+    func shown(_ filter: TorrentFilter, focus: TorrentFocus? = nil, search: String = "", by sort: TorrentSort) -> [Torrent] {
+        self.filter { filter.keeps($0) && (focus?.hashes.contains($0.hash) ?? true) && $0.matches(search) }
             .map { (keys: sort.keys($0), torrent: $0) }
             .sorted { one, other in
                 if one.keys != other.keys { return one.keys.lexicographicallyPrecedes(other.keys) }

@@ -61,7 +61,8 @@ struct LibraryView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                LibrarySearchField(text: $search, focused: $searching)
+                SearchField(prompt: "Search library", text: $search, focused: $searching)
+                    .accessibilityIdentifier("library-search")
                     .padding(.horizontal, Metrics.gutter)
                     .padding(.bottom, 8)
             }
@@ -205,88 +206,5 @@ struct LibraryView: View {
         }
         .padding(.top, 4)
         .padding(.trailing, indexed ? 14 : 0)
-    }
-}
-
-/// The search at the foot of the Library, over the titles.
-struct LibrarySearchField: View {
-    @Binding var text: String
-    var focused: FocusState<Bool>.Binding
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(Palette.secondaryText)
-            TextField("Search library", text: $text)
-                .focused(focused)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-                .foregroundStyle(Palette.primaryText)
-            if !text.isEmpty {
-                Button {
-                    text = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(Palette.tertiaryText)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .padding(.trailing, -12)
-                .accessibilityLabel("Clear the search")
-            }
-        }
-        .font(QuaiFont.body)
-        .padding(.horizontal, 16)
-        .frame(minHeight: 48)
-        // The whole capsule takes the touch: through the glass alone, a tap beside the icons reached the
-        // poster under the field and opened it.
-        .contentShape(Capsule())
-        .glassEffect(.regular.interactive(), in: Capsule())
-        .accessibilityIdentifier("library-search")
-    }
-}
-
-/// The letters down the screen's edge, when the titles are A to Z: a tap or a slide jumps to them.
-struct LetterIndex: View {
-    let letters: [String]
-    let jump: (String) -> Void
-    @State private var current: String?
-
-    private let letterHeight: CGFloat = 16
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ForEach(letters, id: \.self) { letter in
-                Text(letter)
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(Palette.accent)
-                    .frame(width: 16, height: letterHeight)
-            }
-        }
-        .padding(.vertical, 6)
-        .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { drag in
-                    let index = Int((drag.location.y - 6) / letterHeight)
-                    guard letters.indices.contains(index), letters[index] != current else { return }
-                    current = letters[index]
-                    jump(letters[index])
-                }
-                .onEnded { _ in current = nil }
-        )
-        .sensoryFeedback(.selection, trigger: current)
-        .padding(.trailing, 2)
-        .accessibilityElement()
-        .accessibilityLabel("Index")
-        .accessibilityAdjustableAction { direction in
-            let at = current.flatMap(letters.firstIndex(of:)) ?? -1
-            let next = direction == .increment ? at + 1 : at - 1
-            guard letters.indices.contains(next) else { return }
-            current = letters[next]
-            jump(letters[next])
-        }
     }
 }

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Transfers (GLOSSARY): every torrent of the home's download clients, with what each does now,
 /// followed (GLOSSARY: Follow) while the screen is shown. Filtered to what downloads, seeds or is
-/// stopped, sorted from its menu; opened from a title's page, on that title's torrents alone. A tap
+/// stopped, searched at its foot, sorted from its menu; opened from a title's page, on that title's torrents alone. A tap
 /// on a torrent pauses it, resumes it, or removes it from its client with its files.
 struct TransfersView: View {
     @Environment(Connection.self) private var connection
@@ -10,6 +10,8 @@ struct TransfersView: View {
     @AppStorage(TorrentSort.storageKey) private var sort = TorrentSort.activity
     @State private var filter = TorrentFilter.all
     @State private var focus: TorrentFocus?
+    @State private var search = ""
+    @FocusState private var searching: Bool
     /// The torrent an action is asked of, until its download client answered.
     @State private var working: String?
     /// The torrent Remove was chosen for, until confirmed.
@@ -24,7 +26,7 @@ struct TransfersView: View {
     private var torrents: [Torrent] { read?.torrents ?? [] }
 
     var body: some View {
-        let shown = torrents.shown(filter, focus: focus, by: sort)
+        let shown = torrents.shown(filter, focus: focus, search: search, by: sort)
         Screen {
             ScreenHeader(title: "Transfers", subtitle: read.map(\.torrents.summary)) {
                 MenuCapsule { sortMenu }
@@ -44,7 +46,7 @@ struct TransfersView: View {
             if connection.awaits(read, failure: connection.torrentsError) {
                 ScreenLoading()
             } else if read != nil, shown.isEmpty {
-                MessageTile(title: "No torrent", message: filter.noneLine, systemImage: "arrow.up.arrow.down", color: Palette.transfers)
+                MessageTile(title: "No torrent", message: filter.noneLine(search: search), systemImage: "arrow.up.arrow.down", color: Palette.transfers)
             }
             if !shown.isEmpty {
                 // Lazy: a home seeds hundreds.
@@ -68,6 +70,12 @@ struct TransfersView: View {
                 .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
                 .animation(.smooth(duration: 0.3), value: shown.map(\.id))
             }
+        }
+        .safeAreaInset(edge: .bottom) {
+            SearchField(prompt: "Search torrents", text: $search, focused: $searching)
+                .accessibilityIdentifier("torrents-search")
+                .padding(.horizontal, Metrics.gutter)
+                .padding(.bottom, 8)
         }
         // Followed: read again every few seconds, only while the screen is shown and the app in front.
         .task(id: scenePhase) {
@@ -116,7 +124,7 @@ struct TransfersView: View {
     }
 }
 
-/// One torrent, the label of its menu: its name, its bar while it hasn't everything, what it does now, then its size, its
+/// One torrent, the label of its menu: its name on one line, cut when too long, its bar while it hasn't everything, what it does now, then its size, its
 /// ratio and where it announces.
 private struct TorrentRow: View {
     let torrent: Torrent
@@ -135,8 +143,7 @@ private struct TorrentRow: View {
             Text(torrent.name)
                 .font(QuaiFont.caption)
                 .foregroundStyle(Palette.primaryText)
-                .fixedSize(horizontal: false, vertical: true)
-                .multilineTextAlignment(.leading)
+                .lineLimit(1)
             if torrent.showsProgress {
                 ProgressBar(value: torrent.progress, color: color, height: 4)
                     .padding(.vertical, 2)

@@ -28,6 +28,33 @@ struct TorrentsTests {
         #expect(names(all.shown(.stopped, by: .name)) == ["C", "D"])
     }
 
+    @Test func theSearchFindsATorrentByItsNameOrItsTrackerAnyCaseOrAccent() throws {
+        let all = try [
+            torrent("Sintel.2010.1080p", more: #","tracker":"aurora.example""#),
+            torrent("Été.2024", more: #","tracker":"lantern.example""#),
+            torrent("Open.House"),
+        ]
+        #expect(names(all.shown(.all, search: "sintel", by: .name)) == ["Sintel.2010.1080p"])
+        #expect(names(all.shown(.all, search: " ete ", by: .name)) == ["Été.2024"])
+        #expect(names(all.shown(.all, search: "LANTERN", by: .name)) == ["Été.2024"])
+        #expect(names(all.shown(.all, search: "  ", by: .name)).count == 3)
+        #expect(all.shown(.all, search: "nothing", by: .name).isEmpty)
+    }
+
+    @Test func theSearchKeepsToWhatTheFilterAndTheFocusKeep() throws {
+        let all = try [torrent("Sintel.A", "paused"), torrent("Sintel.B"), torrent("Sintel.C")]
+        #expect(names(all.shown(.seeding, search: "sintel", by: .name)) == ["Sintel.B", "Sintel.C"])
+        let focus = TorrentFocus(title: "Sintel", hashes: ["sintel.c"])
+        #expect(names(all.shown(.all, focus: focus, search: "sintel", by: .name)) == ["Sintel.C"])
+        #expect(all.shown(.all, focus: focus, search: "sintel.b", by: .name).isEmpty)
+    }
+
+    @Test func withNoneFoundTransfersSaysWhatWasSearched() {
+        #expect(TorrentFilter.seeding.noneLine(search: " dune ") == "No torrent matches \u{201C}dune\u{201D}.")
+        #expect(TorrentFilter.seeding.noneLine(search: " ") == "Nothing seeds right now.")
+        #expect(TorrentFilter.seeding.noneLine() == "Nothing seeds right now.")
+    }
+
     @Test func byActivityWhatComesDownFirstThenWhatGoesUpThenWhatWaitsTheStoppedLast() throws {
         let all = try [
             torrent("Paused", "paused"),
