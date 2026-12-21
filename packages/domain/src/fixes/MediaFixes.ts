@@ -55,6 +55,8 @@ export interface QueuedMedia {
   readonly title: string
   readonly year?: number | undefined
   readonly posterUrl?: string | undefined
+  /** The movie's or the series' library id; undefined when the *arr doesn't know which it is. */
+  readonly libraryId?: string | undefined
   /** What the *arr says about it, flattened (`queueMessages`). */
   readonly messages: ReadonlyArray<string>
 }

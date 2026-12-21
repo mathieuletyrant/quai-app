@@ -815,7 +815,9 @@ _Avoid_: remove (that's a download, or Free up space's torrents), per-season del
 _Avoid_: snooze
 
 **Let it go** (`letGo`). Letting a planned deletion or a stuck removal happen, or a movie stay not
-monitored, and hiding its fix for good.
+monitored, and hiding its fix for good. What was let go that *Keep* still applies to (a planned
+deletion, a stuck removal) is listed under the To fix list ("2 let go", `Fixes.letGo`), each kept
+after all from its menu; not what is ignored for now, nor a not monitored title added for later.
 _Avoid_: dismiss
 
 **Keep**. Stopping a planned deletion (Reclaimerr protects the title) or a stuck removal (Cleanuparr

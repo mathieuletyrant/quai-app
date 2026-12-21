@@ -19,6 +19,13 @@ struct WhatsNew {
     /// changed `packages/domain` or `apps/home` too has `needsHome`, the release it ships in: the next minor.
     static let current = WhatsNew(novelties: [
         Novelty(
+            id: "keepAfterAll",
+            systemImage: "arrow.uturn.backward",
+            title: "Change your mind",
+            line: "A deletion let go waits under To fix, to keep it after all. In Upcoming, a tap opens its title.",
+            needsHome: "3.45.0"
+        ),
+        Novelty(
             id: "silo",
             systemImage: "play.tv.fill",
             title: "Silo, beside Jellyfin and Plex",

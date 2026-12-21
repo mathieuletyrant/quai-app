@@ -111,6 +111,7 @@ export const gatheredOf = (home: BigHome): Gathered => {
     stack,
     silent: [],
     toFix,
+    listed: new Set(toFix.detected.map((found) => found.fix.id)),
     plans: plansOf(toFix, stack, now),
     library: {
       movies: Option.some(home.movies),
@@ -144,7 +145,8 @@ export const paths = {
           series: home.series
         }),
         now,
-        new Map()
+        new Map(),
+        new Set()
       )
   ),
   /** Upcoming: the space each planned deletion and seed cleanup gives back. */

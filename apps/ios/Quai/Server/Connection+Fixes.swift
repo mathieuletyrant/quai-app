@@ -102,9 +102,12 @@ extension Connection {
     /// Drops the fixed problem at once, then reads the list again.
     private func didFix(_ fix: Components.Schemas.Fix) async {
         if let current = fixes {
+            // Kept after it was let go: off the list let go, and no longer hidden.
+            let wasLetGo = current.letGo?.contains { $0.id == fix.id } == true
             fixes = .init(
                 items: current.items.filter { $0.id != fix.id },
-                hidden: current.hidden,
+                hidden: wasLetGo ? max(current.hidden - 1, 0) : current.hidden,
+                letGo: current.letGo?.filter { $0.id != fix.id },
                 unavailable: current.unavailable,
                 unavailableSince: current.unavailableSince
             )

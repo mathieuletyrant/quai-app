@@ -4,7 +4,8 @@ typealias UpcomingItem = Components.Schemas.UpcomingItem
 
 /// Upcoming: what the stack will do on its own, by date. What comes (Radarr's and Sonarr's
 /// releases, 14 days) and what goes (Reclaimerr's deletions, Cleanuparr's removals and seed
-/// cleanups), with the space that really comes back. Read only: a deletion or a removal opens To fix.
+/// cleanups), with the space that really comes back. Read only: a row opens its title, and a deletion or a
+/// removal To fix too, while it lists it.
 /// As a list by period or as a calendar week by week, the iPhone's choice (GLOSSARY: Upcoming's view).
 struct UpcomingView: View {
     @Environment(Connection.self) private var connection
@@ -13,6 +14,8 @@ struct UpcomingView: View {
     /// The week the calendar is on: 0 is this week.
     @State private var week = 0
     @State private var selected: LibraryItem?
+    /// To fix, from a row's long press.
+    @State private var opensFixes = false
 
     private var items: [UpcomingItem] { connection.upcoming?.items ?? [] }
     private var shown: [UpcomingItem] { items.filter(filter.includes) }
@@ -64,6 +67,7 @@ struct UpcomingView: View {
             await connection.loadUpcoming()
             if connection.library == nil { await connection.loadLibrary() }
         }
+        .navigationDestination(isPresented: $opensFixes) { FixesView() }
         .sheet(item: $selected) { title in
             TitleSheet { TitleDetailView(item: title) }
                 .titleSheetSize()
@@ -81,16 +85,22 @@ struct UpcomingView: View {
         }
     }
 
-    /// One row, opening what it can: To fix, its title in the Library, or nothing.
+    /// One row, opening what it can: its title in the Library (with To fix on its long press, while
+    /// To fix lists it), To fix, or nothing.
     @ViewBuilder private func row(_ item: UpcomingItem, when: String, titles: [String: LibraryItem]) -> some View {
-        if item.opensFix {
+        if let title = item.libraryId.flatMap({ titles[$0] }) {
+            Button { selected = title } label: { UpcomingRow(item: item, when: when) }
+                .buttonStyle(.plain)
+                .contextMenu {
+                    if item.opensFix {
+                        Button("Open To fix", systemImage: "wrench.adjustable") { opensFixes = true }
+                    }
+                }
+                .accessibilityHint("Opens it in the Library")
+        } else if item.opensFix {
             NavigationLink { FixesView() } label: { UpcomingRow(item: item, when: when) }
                 .buttonStyle(.plain)
                 .accessibilityHint("Opens To fix")
-        } else if let title = item.libraryId.flatMap({ titles[$0] }) {
-            Button { selected = title } label: { UpcomingRow(item: item, when: when) }
-                .buttonStyle(.plain)
-                .accessibilityHint("Opens it in the Library")
         } else {
             UpcomingRow(item: item, when: when, opens: false)
         }
