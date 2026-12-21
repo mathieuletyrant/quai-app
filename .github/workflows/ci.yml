@@ -195,15 +195,12 @@ jobs:
     needs: [changes, ios-client]
     if: >
       needs.changes.outputs.ios == 'true'
-    # The Xcode the App Store build is made with (testflight.yml).
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 30
     permissions:
       contents: write
       pull-requests: write
     env:
-      # Not the image's default, 27.1: its build froze the whole runner until the job's timeout.
-      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
       # No coverage, no index, one architecture (the runners are Apple silicon): nothing the CI reads.
       # The system git: Xcode's own took 6 minutes to resolve the three packages.
       XCODE_FLAGS: >-
@@ -264,12 +261,11 @@ jobs:
           restore-keys: |
             ios-compilation-cache-${{ steps.xcode.outputs.version }}-${{ steps.xcode.outputs.month }}-
       # Runner images don't always ship the same simulators (some had none): use any available
-      # iPhone, else create one, downloading the iOS runtime if it's missing. Not an iPhone Duo: the
-      # screenshots are an iPhone's.
+      # iPhone, else create one, downloading the iOS runtime if it's missing.
       - name: Pick a simulator
         id: simulator
         run: |
-          pick() { xcrun simctl list devices available -j | jq -r '[.devices[] | .[] | select((.name | startswith("iPhone")) and (.name | contains("Duo") | not))][0].udid // empty'; }
+          pick() { xcrun simctl list devices available -j | jq -r '[.devices[] | .[] | select(.name | startswith("iPhone"))][0].udid // empty'; }
           udid=$(pick)
           if [ -z "$udid" ]; then
             runtime=$(xcrun simctl list runtimes available -j | jq -r '[.runtimes[] | select(.platform == "iOS")] | last | .identifier // empty')
@@ -277,7 +273,7 @@ jobs:
               xcodebuild -downloadPlatform iOS
               runtime=$(xcrun simctl list runtimes available -j | jq -r '[.runtimes[] | select(.platform == "iOS")] | last | .identifier')
             fi
-            type=$(xcrun simctl list devicetypes -j | jq -r '[.devicetypes[] | select((.name | startswith("iPhone")) and (.name | contains("Duo") | not))] | last | .identifier')
+            type=$(xcrun simctl list devicetypes -j | jq -r '[.devicetypes[] | select(.name | startswith("iPhone"))] | last | .identifier')
             udid=$(xcrun simctl create "Quai CI" "$type" "$runtime")
           fi
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
@@ -286,9 +282,6 @@ jobs:
       # as annotations on the files.
       - name: Build, and boot the simulator
         working-directory: apps/ios
-        # About 8 minutes with the caches. A build that hangs writes to build.log only: stopped here,
-        # the next step shows where it was.
-        timeout-minutes: 20
         env:
           UDID: ${{ steps.simulator.outputs.udid }}
         run: |
@@ -304,13 +297,6 @@ jobs:
           status=0; wait "$build" || status=$?
           xcbeautify --renderer github-actions < build.log
           exit "$status"
-      - name: Where the build stopped
-        if: failure()
-        working-directory: apps/ios
-        run: |
-          tail -n 80 build.log || true
-          cat simulator-boot.log || true
-          ps -Ao etime,pcpu,command | grep -iE 'xcodebuild|swift|clang|simctl|XCBBuildService|SWBBuildService' | grep -v grep | cut -c1-200 || true
       - name: Wait for the simulator and the preview server
         run: |
           xcrun simctl bootstatus ${{ steps.simulator.outputs.udid }} -b
