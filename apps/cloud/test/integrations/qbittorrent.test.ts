@@ -1,7 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { defaultAlertSettings } from "@quai/api"
 import type { Activity } from "@quai/domain/flows/Engine.ts"
-import { speeds as speedsOf, type Transfer } from "@quai/domain/integrations/downloadClient.ts"
 import {
   downloadClientConnection,
   downloadProgress,
@@ -21,7 +20,6 @@ const qbittorrent = downloadProgress(qbittorrentClient)
 const qbittorrentConnection = downloadClientConnection(qbittorrentClient)
 
 const torrentsWatchId = watchIdOf("qbittorrent")
-const speeds = (transfer: Transfer) => speedsOf(qbittorrentClient, transfer)
 
 const activity = (stepIndex: number, downloadId: string | null): Activity => ({
   key: `download|${downloadId}`,
@@ -225,19 +223,6 @@ describe("qBittorrent's connection (Not connectable)", () => {
       expect(said(yield* read(200, fixture("qbittorrent/transfer-info.json")))).toEqual(["up"])
       expect(yield* watcher.tick!(alertCtx())).toEqual([])
     }))
-
-  it("the Services tile says it before the speeds while it isn't connectable", () => {
-    expect(speeds({ dl_info_speed: 12_400_000, up_info_speed: 1_100_000, connection_status: "connected" })).toBe(
-      "↓ 12.4 MB/s · ↑ 1.1 MB/s"
-    )
-    expect(speeds({ dl_info_speed: 8_200_000, up_info_speed: 3000, connection_status: "firewalled" })).toBe(
-      "Firewalled · ↓ 8.2 MB/s · ↑ 3 KB/s"
-    )
-    expect(speeds({ dl_info_speed: 0, up_info_speed: 0, connection_status: "disconnected" })).toBe(
-      "Disconnected · ↓ 0 KB/s · ↑ 0 KB/s"
-    )
-    expect(speeds({ dl_info_speed: 0, up_info_speed: 0 })).toBe("↓ 0 KB/s · ↑ 0 KB/s")
-  })
 })
 
 describe("qBittorrent's finished torrents", () => {

@@ -42,10 +42,9 @@ extension Components.Schemas.ServicesOverview {
         (["Services", headline] + notAnswering.map { "\($0.name) down" } + [vpn?.longLine].compactMap(\.self)).joined(separator: ", ")
     }
 
-    /// The tile's last line: the first service that doesn't answer, else the figures.
+    /// The tile's last line: the first service that doesn't answer.
     var footnote: (text: String, color: Color)? {
-        if let first = notAnswering.first { return ("\(first.name): \(first.notAnswering)", TileInk.alert) }
-        return glance.map { ($0, TileInk.faint) }
+        notAnswering.first.map { ("\($0.name): \($0.notAnswering)", TileInk.alert) }
     }
 }
 

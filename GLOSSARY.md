@@ -41,7 +41,7 @@ and Sonarr do (a client per indexer, by priority, by tag): Quai reads every one 
 in each: the one that has it says its progress, and it is *removed* once none has it, each having
 answered. The finished torrents of all are read together (seed cleanups by the rules Cleanuparr has
 for each, *Free up space* across them, a title taken out of the client that has it), each client
-its own *Not connectable* alert, their speeds added on the Services tile. Everything Quai reads of a
+its own *Not connectable* alert, their speeds added on the Transfers tile. Everything Quai reads of a
 client and asks of it goes through one interface,
 each client answering in its own API and in the same words: its torrents' progress, the finished
 torrents, their files, its speeds, whether peers reach it, taking torrents out. Adding a client is
@@ -158,7 +158,7 @@ is *offline*; a service that didn't answer as expected is *unavailable* (None, l
 service and path, never what it answered), or a refusal in words for a write. Reads of the same
 GET at once share one call, and its 2xx answer serves those that follow for as long as each allows
 (`AnswersKeptFor`): a minute for the app's screens (`screenAnswerKeptMs`), a few seconds for what
-acts on what it reads (`answerKeptMs`). A write forgets every answer kept, and a service's webhook
+acts on what it reads and for what the app follows (`answerKeptMs`). A write forgets every answer kept, and a service's webhook
 that service's: what changed is read again.
 
 **Watch**. A GET Quai Home polls on its own, every few seconds to an hour, while a flow needs it
@@ -278,7 +278,7 @@ health*, *Not connectable*, *VPN down*; *Planned deletion*, *Import blocked*, *S
 *Planned deletion*, *Stuck removal*, *Seed cleanup* (gone).
 
 **Home tiles** (`homeTiles`, `HomeLayout`). The tiles of the app's Home tab (Upcoming, Recently
-added, Wanted, *For you*, Storage, Services, Trackers), in the order an iPhone chose, without the ones it hid,
+added, Wanted, *For you*, Storage, Services, Transfers, Trackers), in the order an iPhone chose, without the ones it hid,
 each *large* (the whole width) or *small* (half of it: two small tiles in a row share it, a small one
 before a large one stays alone on its half; Recently added and Wanted small until chosen otherwise).
 On a wide screen (iPhone Duo open, an iPhone on its side) the Home has two columns, and the whole width is a
@@ -288,6 +288,19 @@ are dragged onto one another to move. The Upcoming tile's long press also choose
 has the services' state to show. To fix, Requests and Alerts aren't tiles: they are the Home counts.
 Nor is the VPN tile arranged: it is there only while the VPN is down, before the others (VPN).
 _Avoid_: dashboard, widgets
+
+**Transfers** (`Transfers`, `TransfersTile`). The Home tile of what the home's download clients take
+and send now: their speeds, down and up, added up over every client that answered, whatever the
+torrents are (one added by hand, with no **Download** behind it, counts). Idle when nothing moves;
+the client's name when none answers; no tile in a home without a download client. The one Home tile
+that is followed (**Follow**), and it opens nothing.
+_Avoid_: downloads (a **Download** is a title's), speeds (for the tile), traffic
+
+**Follow**. A screen reading something again every few seconds while it is shown, and only then: the
+Home follows its Transfers tile, every 5 seconds. What is followed stops being read once its screen
+is covered, its tab left or the app behind. A followed tile says so by the dot at the end of its
+header (`FollowDot`).
+_Avoid_: live (the Live Activities', the Live bar's), poll, watch (a **Watch** is Quai Home's)
 
 **Home counts** (`HomeCount`, `HomeCountsRow`). The row under the Home's title, only when something
 needs you: "2 to fix", "1 request", "1 alert", each a button to its screen (To fix, Requests,
@@ -725,7 +738,7 @@ answering Quai but out of reach of the other peers, for the home's minutes (15 b
 hardly seeds, so the trackers' ratios and bonus points stop growing. Each client says it its own
 way, read by its integration: Transmission's port test, every 5 minutes (Transmission has its port
 tried from outside), *port closed*; qBittorrent's transfer info, every minute, *firewalled* (the port
-forwarded to it is closed) or *disconnected*, which the Services tile also shows before the speeds;
+forwarded to it is closed) or *disconnected*;
 Deluge's session, every minute, *no incoming connection* (no peer came in since it started).
 rTorrent doesn't say: no alert for it.
 A client that doesn't answer is *service down*, not this: the alert then ends without a word.

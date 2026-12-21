@@ -10,7 +10,7 @@ import {
 } from "@quai/domain/integrations/downloadClients.ts"
 import type { WatchContext } from "@quai/domain/integrations/Integration.ts"
 import { transmissionClient } from "@quai/domain/integrations/transmission.ts"
-import { glanceOf, transferOf } from "@quai/domain/services/Services.ts"
+import { transfersOf } from "@quai/domain/services/Transfers.ts"
 import { Effect, Option } from "effect"
 import { TestClock } from "effect/testing"
 import { fixture } from "../fixtures.ts"
@@ -131,32 +131,28 @@ describe("a download, looked for in every client", () => {
     }))
 })
 
-describe("the Services tile, with several download clients", () => {
-  const transfer = (down: number, up: number, status?: string) => ({
-    dl_info_speed: down,
-    up_info_speed: up,
-    ...(status === undefined ? {} : { connection_status: status })
+describe("the Transfers tile, with several download clients", () => {
+  const transfer = (down: number, up: number) => Option.some({ dl_info_speed: down, up_info_speed: up })
+
+  it("their speeds together; one that didn't answer is named, and counts for nothing", () => {
+    expect(transfersOf([
+      [downloadClients.qbittorrent, transfer(10_000_000, 1_000_000)],
+      [downloadClients.deluge, transfer(2_400_000, 2_000)],
+      [downloadClients.rtorrent, Option.none()]
+    ])).toEqual({ speeds: { down: 12_400_000, up: 1_002_000 }, notAnswering: ["rtorrent"] })
   })
 
-  it("their speeds together; what the first that isn't connectable says of itself", () => {
-    const together = transferOf([
-      [downloadClients.qbittorrent, transfer(10_000_000, 1_000_000, "connected")],
-      [downloadClients.deluge, transfer(2_400_000, 2_000, "noIncoming")],
-      [downloadClients.rtorrent, transfer(0, 1_000)]
-    ])
-    expect(glanceOf(together, Option.none())).toEqual({
-      glance: "No incoming connection · ↓ 12.4 MB/s · ↑ 1.0 MB/s"
+  it("one client: its own; idle: zeros; none answered: no speeds; no client: nothing", () => {
+    expect(transfersOf([[downloadClients.transmission, transfer(12_400_000, 3000)]])).toEqual({
+      speeds: { down: 12_400_000, up: 3000 },
+      notAnswering: []
     })
-  })
-
-  it("one client: its own; all connectable: the speeds alone; none answered: nothing", () => {
-    const one = transferOf([[downloadClients.transmission, transfer(12_400_000, 3000)]])
-    expect(glanceOf(one, Option.none())).toEqual({ glance: "↓ 12.4 MB/s · ↑ 3 KB/s" })
-    const fine = transferOf([
-      [downloadClients.qbittorrent, transfer(1_000_000, 0, "connected")],
-      [downloadClients.transmission, transfer(1_000_000, 0)]
-    ])
-    expect(glanceOf(fine, Option.none())).toEqual({ glance: "↓ 2.0 MB/s · ↑ 0 KB/s" })
-    expect(glanceOf(transferOf([]), Option.none())).toEqual({})
+    expect(transfersOf([[downloadClients.qbittorrent, transfer(0, 0)]])).toEqual({
+      speeds: { down: 0, up: 0 },
+      notAnswering: []
+    })
+    expect(transfersOf([[downloadClients.qbittorrent, Option.none()], [downloadClients.deluge, Option.none()]]))
+      .toEqual({ notAnswering: ["qbittorrent", "deluge"] })
+    expect(transfersOf([])).toEqual({ notAnswering: [] })
   })
 })

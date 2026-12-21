@@ -83,6 +83,10 @@ final class Connection {
     /// Whether each service Quai Home reaches answers, once loaded (the Home's Services tile).
     var services: Components.Schemas.ServicesOverview?
     var servicesError: String?
+    /// The download clients' speeds, followed while the Home is shown (GLOSSARY: Follow).
+    var transfers: Components.Schemas.Transfers?
+    /// The last read of the transfers answered.
+    var transfersAnswered = true
     /// The alerts going on, and the kinds turned on.
     var alerts: Components.Schemas.ActiveAlerts?
     /// The journal, newest first: the first page, then the older ones the Activity tab asked for.
@@ -258,6 +262,8 @@ final class Connection {
         trackersTileError = nil
         services = nil
         servicesError = nil
+        transfers = nil
+        transfersAnswered = true
         alerts = nil
         homeLayout = .standard
         flows = nil

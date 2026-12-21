@@ -170,7 +170,6 @@ export const delugeClient = {
   connection: { read: rpc("core.get_session_status", [sessionFields], ConnectionOfSession), everySeconds: 60 },
   notConnectable: {
     [noIncoming]: {
-      word: "No incoming connection",
       detail: "No peer reaches it, so it hardly seeds. Check the port forwarded to it."
     }
   },

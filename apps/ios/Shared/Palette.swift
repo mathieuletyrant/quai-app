@@ -84,6 +84,8 @@ enum Palette {
     static let library = Color(light: "#C73B74", dark: "#F78FB3")
     /// The disks (Storage).
     static let storage = Color(light: "#55708F", dark: "#8FA8C8")
+    /// What the download clients take and send (Transfers).
+    static let transfers = Color(light: "#1D62C4", dark: "#5AA9FF")
     /// The trackers' ratios.
     static let trackers = Color(light: "#4A7F00", dark: "#A3E635")
     /// All good (services that answer, connected, space freed, in the library): Quai's own

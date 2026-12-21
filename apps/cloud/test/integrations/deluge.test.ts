@@ -1,6 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
 import { delugeClient } from "@quai/domain/integrations/deluge.ts"
-import { speeds } from "@quai/domain/integrations/downloadClient.ts"
 import { downloadClientConnection, downloadProgress } from "@quai/domain/integrations/downloadClients.ts"
 import { readJson } from "@quai/domain/integrations/Integration.ts"
 import type { WatchContext } from "@quai/domain/integrations/Integration.ts"
@@ -143,14 +142,14 @@ describe("Deluge's finished torrents", () => {
 })
 
 describe("Deluge's speeds and removal", () => {
-  it("its session's speeds, for the Services tile, with what it says of incoming connections", () => {
+  it("its session's speeds, for the Transfers tile, with what it says of incoming connections", () => {
     const transfer = Option.getOrThrow(readJson(delugeClient.transferRead.schema, body("session-status")))
     expect(transfer).toEqual({ dl_info_speed: 0, up_info_speed: 0, connection_status: "noIncoming" })
-    expect(speeds(delugeClient, transfer)).toBe("No incoming connection · ↓ 0 KB/s · ↑ 0 KB/s")
     const older = answered({ payload_download_rate: 12_400_000, payload_upload_rate: 3000 })
-    expect(speeds(delugeClient, Option.getOrThrow(readJson(delugeClient.transferRead.schema, older)))).toBe(
-      "↓ 12.4 MB/s · ↑ 3 KB/s"
-    )
+    expect(Option.getOrThrow(readJson(delugeClient.transferRead.schema, older))).toEqual({
+      dl_info_speed: 12_400_000,
+      up_info_speed: 3000
+    })
   })
 
   it("takes torrents out with their files; one it couldn't is a refusal in its words", () => {
