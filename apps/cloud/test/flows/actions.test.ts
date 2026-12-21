@@ -2,10 +2,11 @@ import { describe, expect, it } from "@effect/vitest"
 import type { DeviceId } from "@quai/api"
 import { ActionRunner } from "@quai/domain/flows/ActionRunner.ts"
 import { Activities } from "@quai/domain/flows/Activities.ts"
+import { TestRunner } from "@quai/domain/flows/TestRunner.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
 import { type Integration, Integrations } from "@quai/domain/integrations/Integration.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
-import { Effect, Layer } from "effect"
+import { Effect, Layer, Option } from "effect"
 import { testLink } from "../fakeHome.ts"
 import { download, engineWith, ev, fixedFlows, playback } from "./helpers.ts"
 
@@ -27,12 +28,19 @@ describe("Live Activity buttons", () => {
       "playback.playPause": (activity) => Effect.sync(() => void ran.push(`plex playPause ${activity.subjectKey}`))
     }
   }
+  /** Whether the press is a flow's test's; off, every press is a real activity's. */
+  let testPlaying = false
+  const noTest = Layer.succeed(TestRunner, {
+    play: () => Effect.succeed(Option.none()),
+    press: () => Effect.sync(() => testPlaying)
+  })
   const layer = ActionRunner.layer.pipe(
     Layer.provideMerge(engineWith([download, playback])),
     Layer.provide([
       fixedFlows([download, playback]),
       Layer.succeed(Integrations, [jellyfin, plex]),
       Journal.layer.pipe(Layer.provide(testLink)),
+      noTest,
       Layer.succeed(Hub, {
         apply: () => Effect.void,
         beat: Effect.void,
@@ -78,6 +86,19 @@ describe("Live Activity buttons", () => {
       expect((yield* Effect.flip(runner.run(anyIphone, "nope", "playback.stop")))._tag).toBe("NotFound")
     }).pipe(Effect.provide(layer)))
 
+  it.effect("a button of a flow's test playing is the test's: no service is asked, none read again", () =>
+    Effect.gen(function*() {
+      ran.length = 0
+      refreshed.length = 0
+      testPlaying = true
+      yield* (yield* Activities).handle({ type: "playback.started", subject: tv })
+      // Even on a real activity's key: the test answered it.
+      yield* (yield* ActionRunner).run(anyIphone, "playback|playback:s1:i1", "playback.playPause")
+      testPlaying = false
+      expect(ran).toEqual([])
+      expect(refreshed).toEqual([])
+    }).pipe(Effect.provide(layer)))
+
   describe("an iPhone's own activities", () => {
     const mine = { ...playback, id: "iphone-a:playback" }
     const ownedLayer = ActionRunner.layer.pipe(
@@ -86,6 +107,7 @@ describe("Live Activity buttons", () => {
         fixedFlows([mine]),
         Layer.succeed(Integrations, [jellyfin]),
         Journal.layer.pipe(Layer.provide(testLink)),
+        noTest,
         Layer.succeed(Hub, {
           apply: () => Effect.void,
           beat: Effect.void,

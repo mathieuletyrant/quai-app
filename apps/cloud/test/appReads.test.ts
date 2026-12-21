@@ -6,7 +6,8 @@ import {
   defaultAlertSettings,
   HomeProtocol,
   isLaterDownloadClient,
-  isLaterMediaServer
+  isLaterMediaServer,
+  isSiloService
 } from "@quai/api"
 import {
   appReadsOf,
@@ -24,27 +25,47 @@ const current = appReadsOf(appReads.downloadClients)
 describe("what the app says it reads", () => {
   it("named in a header the Cloud passes on to the home; an app from before sends none", () => {
     expect(HomeProtocol.relayedHeaders).toContain(appReadsHeader)
-    expect(before).toEqual({ downloadClients: false, mediaServers: false, vpn: false, subtitles: false })
-    expect(current).toEqual({ downloadClients: true, mediaServers: false, vpn: false, subtitles: false })
+    expect(before).toEqual({ downloadClients: false, mediaServers: false, vpn: false, subtitles: false, silo: false })
+    expect(current).toEqual({ downloadClients: true, mediaServers: false, vpn: false, subtitles: false, silo: false })
     expect(appReadsOf(" other , downloadClients ")).toEqual({
       downloadClients: true,
       mediaServers: false,
       vpn: false,
-      subtitles: false
+      subtitles: false,
+      silo: false
     })
-    expect(appReadsOf("")).toEqual({ downloadClients: false, mediaServers: false, vpn: false, subtitles: false })
+    expect(appReadsOf("")).toEqual({
+      downloadClients: false,
+      mediaServers: false,
+      vpn: false,
+      subtitles: false,
+      silo: false
+    })
     expect(appReadsOf("downloadclients")).toEqual({
       downloadClients: false,
       mediaServers: false,
       vpn: false,
-      subtitles: false
+      subtitles: false,
+      silo: false
     })
     expect(appReadsOf("downloadClients,mediaServers")).toEqual({
       downloadClients: true,
       mediaServers: true,
       vpn: false,
-      subtitles: false
+      subtitles: false,
+      silo: false
     })
+  })
+
+  it("Silo, a media server after Plex: an app that reads Plex gets Silo only once it says it reads it", () => {
+    expect(["jellyfin", "plex", "silo"].map(isSiloService)).toEqual([false, false, true])
+    expect(isLaterMediaServer("silo")).toBe(true)
+    expect(["jellyfin", "plex", "silo"].filter(readable(before))).toEqual(["jellyfin"])
+    expect(["jellyfin", "plex", "silo"].filter(readable(appReadsOf("mediaServers")))).toEqual(["jellyfin", "plex"])
+    expect(["jellyfin", "plex", "silo"].filter(readable(appReadsOf("mediaServers,silo")))).toHaveLength(3)
+    // Silo alone, without the media servers after Jellyfin, isn't enough.
+    expect(["jellyfin", "plex", "silo"].filter(readable(appReadsOf("silo")))).toEqual(["jellyfin"])
+    expect(appReadsOf("mediaServers,silo")).toMatchObject({ mediaServers: true, silo: true })
   })
 
   it("the later media servers are every one but Jellyfin: Plex, which an app reads only once it says so", () => {
@@ -116,8 +137,14 @@ describe("what the app says it reads", () => {
   const readsVpn = appReadsOf("downloadClients,mediaServers,vpn")
 
   it("the VPN: Gluetun, which an app reads only once it says so", () => {
-    expect(readsVpn).toEqual({ downloadClients: true, mediaServers: true, vpn: true, subtitles: false })
-    expect(appReadsOf("vpn")).toEqual({ downloadClients: false, mediaServers: false, vpn: true, subtitles: false })
+    expect(readsVpn).toEqual({ downloadClients: true, mediaServers: true, vpn: true, subtitles: false, silo: false })
+    expect(appReadsOf("vpn")).toEqual({
+      downloadClients: false,
+      mediaServers: false,
+      vpn: true,
+      subtitles: false,
+      silo: false
+    })
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(before))).toEqual(["qbittorrent", "radarr"])
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(appReadsOf("downloadClients,mediaServers")))).toEqual([
       "qbittorrent",
@@ -189,7 +216,8 @@ describe("what the app says it reads", () => {
       downloadClients: false,
       mediaServers: false,
       vpn: false,
-      subtitles: true
+      subtitles: true,
+      silo: false
     })
     expect(["bazarr", "gluetun", "radarr"].filter(readable(readsVpn))).toEqual(["gluetun", "radarr"])
     expect(["bazarr", "gluetun", "radarr"].filter(readable(appReadsOf("vpn,subtitles")))).toHaveLength(3)

@@ -82,13 +82,13 @@ const writes = (home: FakeHome) =>
 const watchesSent = (home: FakeHome) => home.received.filter((use) => use._tag === "SetWatches").length
 
 describe("alert actions", () => {
-  it.effect("an indexer, proxy or download client failing offers Test again; any other problem doesn't", () =>
+  it.effect("every *arr health alert offers Test again", () =>
     Effect.gen(function*() {
       const { api } = yield* setUp()
       const { items } = yield* api.active()
       expect(items.map((alert) => [alert.id, alert.title, alert.actions])).toEqual([
         ["arrHealth:prowlarr:IndexerProxyStatusCheck", "Prowlarr reports a problem", ["testAgain"]],
-        ["arrHealth:prowlarr:UpdateCheck", "Prowlarr reports a problem", undefined],
+        ["arrHealth:prowlarr:UpdateCheck", "Prowlarr reports a problem", ["testAgain"]],
         ["arrHealth:indexers:prowlarr-5", "TR4KER is failing", ["testAgain"]],
         // Radarr's own backoff on it: its own alert, as Radarr words it.
         ["arrHealth:radarr:IndexerLongTermStatusCheck", "Radarr reports a problem", ["testAgain"]]
@@ -195,6 +195,49 @@ describe("alert actions", () => {
       expect(watchesSent(home)).toBe(before + 1)
     }).pipe(Effect.provide(TestApp)))
 
+  // What Sonarr and Radarr said on a tester's home, their stack just restarted: qBittorrent answers
+  // again, but they only check it on their own timer (hours).
+  it.effect("a problem about no provider: the *arr runs its health check, nothing else, and its health is read", () =>
+    Effect.gen(function*() {
+      const { home, api } = yield* setUp({
+        "radarr POST /api/v3/command": queued,
+        "radarr GET /api/v3/command/41": commandIs("completed")
+      })
+      yield* home.snapshot(arrHealthWatchId("radarr"), [{
+        source: "DownloadClientCheck",
+        type: "error",
+        message: "Unable to communicate with qBittorrent. Connection refused (localhost:8080)"
+      }])
+      const before = watchesSent(home)
+      yield* api.testAgain({ params: { id: "arrHealth:radarr:DownloadClientCheck" } })
+      // A check without a source is told apart by its message: the same.
+      yield* api.testAgain({ params: { id: "arrHealth:prowlarr:UpdateCheck" } })
+      expect(home.calls.filter((call) => call.path.includes("command")).map((call) => [routeOf(call), call.body]))
+        .toEqual([
+          ["radarr POST /api/v3/command", { name: "CheckHealth" }],
+          ["radarr GET /api/v3/command/41", undefined],
+          ["prowlarr POST /api/v1/command", { name: "CheckHealth" }],
+          ["prowlarr GET /api/v1/command/41", undefined]
+        ])
+      expect(writes(home)).toEqual(["radarr POST /api/v3/command", "prowlarr POST /api/v1/command"])
+      expect(watchesSent(home)).toBe(before + 2)
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.filter((entry) => entry.kind === "alert.testAgain").map((entry) => [entry.source, entry.text]))
+        .toEqual([
+          ["radarr", "Tested again: Radarr reports a problem"],
+          ["prowlarr", "Tested again: Prowlarr reports a problem"]
+        ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the *arr refusing its health check on a problem about no provider: its reason", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp({
+        "prowlarr POST /api/v1/command": { status: 500, json: { message: "Database is locked" } }
+      })
+      const error = yield* Effect.flip(api.testAgain({ params: { id: "arrHealth:prowlarr:UpdateCheck" } }))
+      expect(error).toMatchObject({ _tag: "AlertActionFailed", message: "Database is locked" })
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("the health check still running: followed every second until it's done", () =>
     Effect.gen(function*() {
       let asked = 0
@@ -261,13 +304,11 @@ describe("alert actions", () => {
       expect(error).toMatchObject({ _tag: "AlertActionFailed", message: "Database is locked" })
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("an alert over, or one without the button, is not found and calls nothing", () =>
+  it.effect("an alert over, or one Quai doesn't know, is not found and calls nothing", () =>
     Effect.gen(function*() {
       const { home, api } = yield* setUp()
       const unknown = yield* Effect.flip(api.testAgain({ params: { id: "arrHealth:prowlarr:Nothing" } }))
       expect(unknown._tag).toBe("NotFound")
-      const update = yield* Effect.flip(api.testAgain({ params: { id: "arrHealth:prowlarr:UpdateCheck" } }))
-      expect(update._tag).toBe("NotFound")
       // Over: Prowlarr no longer reports it.
       yield* home.snapshot(arrHealthWatchId("prowlarr"), [])
       const over = yield* Effect.flip(api.testAgain({ params: { id: "arrHealth:prowlarr:IndexerProxyStatusCheck" } }))

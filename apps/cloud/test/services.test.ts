@@ -1,12 +1,11 @@
 import { describe, expect, it } from "@effect/vitest"
 import { type ActiveAlert, appReads, appReadsHeader, DeviceAuth, type HomeProtocol, QuaiApi } from "@quai/api"
-import { speed, speeds } from "@quai/domain/integrations/downloadClient.ts"
-import { playingFrom } from "@quai/domain/integrations/jellyfin.ts"
-import { qbittorrentClient } from "@quai/domain/integrations/qbittorrent.ts"
-import { glanceOf, serviceState, siteOf } from "@quai/domain/services/Services.ts"
-import { Effect, Exit, Option } from "effect"
+import { answerKeptMs } from "@quai/domain/home/HomeReads.ts"
+import { serviceState, siteOf } from "@quai/domain/services/Services.ts"
+import { Effect, Exit } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
+import { TestClock } from "effect/testing"
 import {
   type FakeHomeOptions,
   makeFakeHome,
@@ -16,29 +15,6 @@ import {
   transmissionRpc
 } from "./fakeHome.ts"
 import { TestApp } from "./testApp.ts"
-
-describe("the Services tile's line", () => {
-  it("speeds in decimal units", () => {
-    expect([speed(12_400_000), speed(1_000_000), speed(850_400), speed(0)]).toEqual([
-      "12.4 MB/s",
-      "1.0 MB/s",
-      "850 KB/s",
-      "0 KB/s"
-    ])
-    expect(speeds(qbittorrentClient, { dl_info_speed: 12_400_000, up_info_speed: 1_100_000 })).toBe(
-      "↓ 12.4 MB/s · ↑ 1.1 MB/s"
-    )
-  })
-
-  it("qBittorrent's speeds then what the media servers play; nothing playing, or not answering, says nothing", () => {
-    const transfer = Option.some([qbittorrentClient, { dl_info_speed: 1_000_000, up_info_speed: 0 }] as const)
-    const playing = Option.some(playingFrom([{ Id: "s1", NowPlayingItem: { Id: "i1", Name: "Dune" } }, { Id: "s2" }]))
-    expect(glanceOf(transfer, playing)).toEqual({ glance: "↓ 1.0 MB/s · ↑ 0 KB/s · 1 playing" })
-    expect(glanceOf(transfer, Option.some(playingFrom([{ Id: "s2" }])))).toEqual({ glance: "↓ 1.0 MB/s · ↑ 0 KB/s" })
-    expect(glanceOf(Option.none(), playing)).toEqual({ glance: "1 playing" })
-    expect(glanceOf(Option.none(), Option.none())).toEqual({})
-  })
-})
 
 describe("a service on the tile", () => {
   const alert = (kind: ActiveAlert["kind"], source: HomeProtocol.HomeService, since: number): ActiveAlert => ({
@@ -109,7 +85,7 @@ const phoneOn = (
     const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
       payload: { name: "iPhone", apnsEnvironment: "development", code: qr.code }
     })
-    const api = yield* HttpApiTest.groups(QuaiApi, ["servicesTile"]).pipe(
+    const api = yield* HttpApiTest.groups(QuaiApi, ["servicesTile", "transfers"]).pipe(
       Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
         next(
           // The app says what it reads; one from before the later download clients says nothing.
@@ -128,11 +104,11 @@ const phoneOn = (
             )
         )))
     )
-    return { home, api: api.servicesTile }
+    return { home, api: api.servicesTile, transfers: api.transfers }
   })
 
 describe("GET /api/services", () => {
-  it.effect("every service Quai Home reaches, in the tile's order, and the line of figures", () =>
+  it.effect("every service Quai Home reaches, in the tile's order", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ answer: recordedHome(routes) })
       const overview = yield* api.overview()
@@ -146,10 +122,9 @@ describe("GET /api/services", () => {
         ["reclaimerr", true],
         ["cleanuparr", true]
       ])
-      expect(overview.glance).toBe("↓ 12.4 MB/s · ↑ 1.1 MB/s · 1 playing")
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("a home on Jellyfin and Plex: both answer, and what plays on either is added up", () =>
+  it.effect("a home on Jellyfin and Plex: both answer", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({
         answer: recordedHome({ ...routes, "plex GET /status/sessions": "plex/sessions.json" }),
@@ -157,10 +132,9 @@ describe("GET /api/services", () => {
       })
       const overview = yield* api.overview()
       expect(overview.items).toEqual([{ service: "jellyfin", answers: true }, { service: "plex", answers: true }])
-      expect(overview.glance).toBe("3 playing")
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("Plex alone, playing nothing: it answers, and nothing on the line", () =>
+  it.effect("Plex alone, playing nothing: it answers", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({
         answer: recordedHome({ "plex GET /status/sessions": "plex/sessions-none.json" }),
@@ -175,7 +149,7 @@ describe("GET /api/services", () => {
       expect(yield* api.overview()).toEqual({ items: [{ service: "plex", answers: false }] })
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("an app from before Plex can't read it: its row is left out, what it plays stays on the line", () =>
+  it.effect("an app from before Plex can't read it: its row is left out", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({
         answer: recordedHome({ "plex GET /status/sessions": "plex/sessions.json" }),
@@ -183,7 +157,6 @@ describe("GET /api/services", () => {
       }, "beforePlex")
       const overview = yield* api.overview()
       expect(overview.items.map((item) => item.service)).toEqual(["radarr"])
-      expect(overview.glance).toBe("2 playing")
     }).pipe(Effect.provide(TestApp)))
 
   const gluetunRoutes: Readonly<Record<string, Recording>> = {
@@ -291,7 +264,7 @@ describe("GET /api/services", () => {
       expect((yield* api.overview()).items).toEqual([{ service: "radarr", answers: true }])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("a home on Transmission: its speeds on the line, and whether it answers", () =>
+  it.effect("a home on Transmission: whether it answers", () =>
     Effect.gen(function*() {
       const stats = { arguments: { downloadSpeed: 2_500_000, uploadSpeed: 40_000 }, result: "success" }
       const { api, home } = yield* phoneOn({
@@ -300,21 +273,7 @@ describe("GET /api/services", () => {
       })
       const overview = yield* api.overview()
       expect(overview.items).toEqual([{ service: "radarr", answers: true }, { service: "transmission", answers: true }])
-      expect(overview.glance).toBe("↓ 2.5 MB/s · ↑ 40 KB/s")
-      // One call for both: the line and the state read the same answer.
       expect(home.calls.filter((call) => call.service === "transmission")).toHaveLength(1)
-    }).pipe(Effect.provide(TestApp)))
-
-  it.effect("an app from before Transmission can't read it: its row is left out, its speeds stay on the line", () =>
-    Effect.gen(function*() {
-      const stats = { arguments: { downloadSpeed: 2_500_000, uploadSpeed: 40_000 }, result: "success" }
-      const { api } = yield* phoneOn({
-        answer: recordedHome({ ...routes, [transmissionRoute]: transmissionRpc({ "session-stats": { json: stats } }) }),
-        services: ["radarr", "transmission"]
-      }, "before")
-      const overview = yield* api.overview()
-      expect(overview.items).toEqual([{ service: "radarr", answers: true }])
-      expect(overview.glance).toBe("↓ 2.5 MB/s · ↑ 40 KB/s")
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Transmission refusing what it is asked (a 200 that isn't a success) doesn't answer", () =>
@@ -325,10 +284,9 @@ describe("GET /api/services", () => {
       })
       const overview = yield* api.overview()
       expect(overview.items).toEqual([{ service: "transmission", answers: false }])
-      expect(overview.glance).toBeUndefined()
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("only the services Quai Home reaches; one that didn't answer is said so, and leaves the line", () =>
+  it.effect("only the services Quai Home reaches; one that didn't answer is said so", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({
         answer: recordedHome(routes, { "qbittorrent GET /api/v2/transfer/info": { status: 500 } }),
@@ -339,7 +297,6 @@ describe("GET /api/services", () => {
         { service: "radarr", answers: true },
         { service: "qbittorrent", answers: false }
       ])
-      expect(overview.glance).toBeUndefined()
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("each service with its web addresses, answering or not; one without any has no link", () =>
@@ -364,5 +321,84 @@ describe("GET /api/services", () => {
       const { api, home } = yield* phoneOn({ answer: recordedHome(routes) })
       yield* home.disconnect
       expect(Exit.isFailure(yield* Effect.exit(api.overview()))).toBe(true)
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("GET /api/transfers", () => {
+  const stats = { arguments: { downloadSpeed: 2_500_000, uploadSpeed: 40_000 }, result: "success" }
+  const transmission = { [transmissionRoute]: transmissionRpc({ "session-stats": { json: stats } }) }
+
+  it.effect("the download client's speeds, in bytes per second", () =>
+    Effect.gen(function*() {
+      const { transfers } = yield* phoneOn({ answer: recordedHome(routes) })
+      expect(yield* transfers.transfers()).toEqual({ speeds: { down: 12_400_000, up: 1_100_000 }, notAnswering: [] })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("several download clients: their speeds added up", () =>
+    Effect.gen(function*() {
+      const { transfers } = yield* phoneOn({
+        answer: recordedHome({ ...routes, ...transmission }),
+        services: ["qbittorrent", "transmission"]
+      })
+      expect(yield* transfers.transfers()).toEqual({ speeds: { down: 14_900_000, up: 1_140_000 }, notAnswering: [] })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("one that didn't answer is named, the other's speeds stay; none answering: no speeds", () =>
+    Effect.gen(function*() {
+      const one = yield* phoneOn({ answer: recordedHome(transmission), services: ["qbittorrent", "transmission"] })
+      expect(yield* one.transfers.transfers()).toEqual({
+        speeds: { down: 2_500_000, up: 40_000 },
+        notAnswering: ["qbittorrent"]
+      })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the only download client not answering: no speeds, and its name", () =>
+    Effect.gen(function*() {
+      const { transfers } = yield* phoneOn({ answer: recordedHome({}), services: ["radarr", "qbittorrent"] })
+      expect(yield* transfers.transfers()).toEqual({ notAnswering: ["qbittorrent"] })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a home without a download client: nothing to show, and no service asked", () =>
+    Effect.gen(function*() {
+      const { home, transfers } = yield* phoneOn({ answer: recordedHome(routes), services: ["radarr", "jellyfin"] })
+      expect(yield* transfers.transfers()).toEqual({ notAnswering: [] })
+      expect(home.calls).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an app from before Transmission can't read its name: its speeds stay, its name is left out", () =>
+    Effect.gen(function*() {
+      const { transfers } = yield* phoneOn({
+        answer: recordedHome(routes, { [transmissionRoute]: transmissionRpc({}) }),
+        services: ["qbittorrent", "transmission"]
+      }, "before")
+      expect(yield* transfers.transfers()).toEqual({ speeds: { down: 12_400_000, up: 1_100_000 }, notAnswering: [] })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("followed: asked again within the 5 s, one call; after them, the client is asked again", () =>
+    Effect.gen(function*() {
+      const { home, transfers } = yield* phoneOn({ answer: recordedHome(routes), services: ["qbittorrent"] })
+      yield* transfers.transfers()
+      yield* TestClock.adjust(answerKeptMs - 1)
+      yield* transfers.transfers()
+      expect(home.calls).toHaveLength(1)
+      yield* TestClock.adjust(1)
+      yield* transfers.transfers()
+      expect(home.calls).toHaveLength(2)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the Services tile read a minute ago doesn't hold the speeds back", () =>
+    Effect.gen(function*() {
+      const { api, home, transfers } = yield* phoneOn({ answer: recordedHome(routes), services: ["qbittorrent"] })
+      yield* api.overview()
+      yield* TestClock.adjust(answerKeptMs)
+      yield* transfers.transfers()
+      expect(home.calls).toHaveLength(2)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Quai Home offline: 503", () =>
+    Effect.gen(function*() {
+      const { home, transfers } = yield* phoneOn({ answer: recordedHome(routes) })
+      yield* home.disconnect
+      expect(Exit.isFailure(yield* Effect.exit(transfers.transfers()))).toBe(true)
     }).pipe(Effect.provide(TestApp)))
 })

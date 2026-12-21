@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The Home's Services tile: large, a dot per service Quai Home reaches, how many answer,
-/// the home's VPN and a line of figures; small, how many answer out of how many, the dots or the
+/// the home's VPN and the first that doesn't answer; small, how many answer out of how many, the dots or the
 /// first that doesn't by name, and under them the VPN. Always on the Home, unless this iPhone hid
 /// it. It opens the Services screen, where each service's site is one tap away.
 struct ServicesTile: View {

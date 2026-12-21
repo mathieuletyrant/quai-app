@@ -7,6 +7,17 @@ extension Connection {
         await read(\.services, failure: \.servicesError) { try await $0.getServices().ok.body.json }
     }
 
+    /// The Transfers tile's read, every few seconds while the Home follows it: a failure keeps what
+    /// was shown, and stops the tile's dot.
+    func loadTransfers() async {
+        guard let read = try? await requiredClient().getTransfers().ok.body.json else {
+            transfersAnswered = false
+            return
+        }
+        transfers = read
+        transfersAnswered = true
+    }
+
     /// Read with the Home's other tiles; a failure keeps what was shown.
     func loadAlerts() async {
         if let read = try? await requiredClient().listAlerts().ok.body.json { alerts = read }

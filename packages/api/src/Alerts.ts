@@ -25,7 +25,8 @@ export const AlertService = Service.annotate({ identifier: "Service" })
 /**
  * A button an alert offers on the app's Home. `testAgain`: the *arr tests its indexers (or proxies,
  * download clients) again. A test that passes clears an indexer's or a download client's failure;
- * Prowlarr's proxies are cleared by its health check, which it then runs. `restartVpn`: Gluetun stops
+ * Prowlarr's proxies are cleared by its health check, which it then runs, as it does for a problem
+ * about none of them. `restartVpn`: Gluetun stops
  * its VPN and starts it again (GLOSSARY: restart the VPN).
  */
 export const AlertAction = Schema.Literals(["testAgain", "restartVpn"]).annotate({ identifier: "AlertAction" })

@@ -6,15 +6,15 @@ import SwiftUI
 //
 // A tile, top to bottom:
 //   TileHeader   the label (symbol in the tile's color, title in grey), "· detail" in the faint
-//                grey, and on a large tile the chevron (a tap opens it).
+//                grey, and on a large tile the chevron (a tap opens it); on a followed tile, its dot.
 //   content      a small tile: a TileFigure (count, "/total", caption) or a reading; a large one:
 //                rows, each a name (`TileFont.name`) and a value (`TileFont.value`).
 //   TileFootnote "+ 2 more", a service down: the faint grey, or the alert red.
 //
 // A tile moves only when something happens: it gives under the finger (`TileButtonStyle`), a value
 // that changes rolls (`rolls(with:)`), a bar or a curve is drawn the first time it is seen
-// (`TileDrawing`), its symbol bounces on an event (`TileHeader.bouncesOn`). Nothing loops, and with
-// Reduce Motion nothing moves.
+// (`TileDrawing`), its symbol bounces on an event (`TileHeader.bouncesOn`). Nothing loops but the dot
+// of a followed tile (`FollowDot`), and with Reduce Motion nothing moves.
 
 /// The tiles' type scale: every text on a tile is set in one of these.
 enum TileFont {
@@ -233,6 +233,8 @@ struct TileHeader: View {
     var stacked = false
     /// What the symbol tells of by a bounce when it changes: the services that don't answer.
     var bouncesOn: [String] = []
+    /// A followed tile (GLOSSARY: Follow): its dot at the end, beating while its reads answer.
+    var follows: Bool?
 
     var body: some View {
         if stacked, let detail {
@@ -261,8 +263,38 @@ struct TileHeader: View {
                 Spacer(minLength: 8)
                 TileChevron()
             }
+            if let follows {
+                Spacer(minLength: 8)
+                FollowDot(follows: follows, color: color)
+            }
         }
     }
+}
+
+/// The dot at the end of a followed tile's header (GLOSSARY: Follow): what the tile shows is read
+/// again every few seconds. It beats while those reads answer, the tiles' one loop; grey and still
+/// when the last didn't, still with Reduce Motion.
+struct FollowDot: View {
+    let follows: Bool
+    let color: Color
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        if Self.beats(follows: follows, reduceMotion: reduceMotion) {
+            dot(color)
+                .phaseAnimator([1, 0.25]) { dot, opacity in
+                    dot.opacity(opacity)
+                } animation: { _ in .easeInOut(duration: 0.8) }
+        } else {
+            dot(follows ? color : TileInk.faint)
+        }
+    }
+
+    private func dot(_ color: Color) -> some View {
+        Circle().fill(color).frame(width: 7, height: 7).accessibilityHidden(true)
+    }
+
+    nonisolated static func beats(follows: Bool, reduceMotion: Bool) -> Bool { follows && !reduceMotion }
 }
 
 /// The chevron at the end of a large tile's first line: a tap opens it.

@@ -141,7 +141,7 @@ struct FlowEditorView: View {
             if let offered = offeredDevices, !offered.isEmpty {
                 deviceToggles(offered)
             } else {
-                GroupedSection(header: "Players", footer: "No player listed: comma-separated, as Jellyfin or Plex names them. Empty: every player.") {
+                GroupedSection(header: "Players", footer: "No player listed: comma-separated, as the media server names them. Empty: every player.") {
                     TextField("Every player", text: devicesText)
                         .font(QuaiFont.body)
                         .textInputAutocapitalization(.never)

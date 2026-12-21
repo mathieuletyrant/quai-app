@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { queuedMovie } from "@quai/domain/fixes/movies.ts"
+import { queuedEpisodes } from "@quai/domain/fixes/series.ts"
 import { QueuePage } from "@quai/domain/integrations/arr.ts"
 import {
   cleanuparr,
@@ -146,12 +147,26 @@ describe("Cleanuparr: what it removes next", () => {
       target: {
         kind: "removal",
         downloadItemId: "0195f0e2-7c1a-7d3e-9a10-2f5e8b3c4d09",
-        downloadId: "C3D4E5F60718293A4B5C6D7E8F90123456789012"
+        downloadId: "C3D4E5F60718293A4B5C6D7E8F90123456789012",
+        libraryId: "movie:55"
       }
     })
     expect(
       stuckRemovals(input([struck(["Stalled", "Stalled"], { downloadId: "E5F60718293A4B5C6D7E8F9012345678901234AB" })]))
     ).toEqual([])
+  })
+
+  it("the title it downloads, the one its Upcoming row opens, only when Radarr or Sonarr knows it", () => {
+    const [record] = radarrQueue()
+    expect(queuedMovie([record!]).libraryId).toBe(`movie:${record!.movieId}`)
+    // A release Radarr couldn't place: no movie, nothing to open.
+    const { movie: _movie, ...unplaced } = record!
+    expect(queuedMovie([{ ...unplaced, movieId: null }]).libraryId).toBeUndefined()
+    expect(queuedMovie([unplaced]).libraryId).toBeUndefined()
+    const sonarr = Schema.decodeUnknownSync(QueuePage)(fixture("sonarr/queue.json")).records
+    const episode = sonarr.find((row) => row.series !== undefined)!
+    expect(queuedEpisodes([episode]).libraryId).toBe(`series:${episode.seriesId}`)
+    expect(queuedEpisodes([]).libraryId).toBeUndefined()
   })
 
   it("finds a download in the queues by id, any case, named from all its rows (a season pack has one per episode)", () => {

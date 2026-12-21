@@ -26,6 +26,7 @@ import {
   radarrMoviesRead,
   radarrQueuePath
 } from "../integrations/radarr.ts"
+import * as LibraryId from "../library/LibraryId.ts"
 import { type Detected, noSourceAfterMs } from "./Detected.ts"
 import * as FixId from "./FixId.ts"
 import {
@@ -67,10 +68,13 @@ export const availableSince = (movie: MissingMovie): number | undefined => {
 export const queuedMovie = (records: ReadonlyArray<QueueRecord>): QueuedMedia => {
   const record = records[0]
   const movie = record?.movie
+  // Its id only with its movie: a release Radarr couldn't place has no title to open.
+  const movieId = movie === undefined ? undefined : record?.movieId ?? undefined
   return {
     title: movie?.title ?? record?.title ?? "Unknown download",
     year: knownYear(movie?.year),
     posterUrl: posterOf(movie?.images),
+    libraryId: movieId === undefined ? undefined : LibraryId.movie(movieId),
     messages: record === undefined ? [] : queueMessages(record)
   }
 }

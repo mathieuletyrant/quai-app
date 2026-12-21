@@ -56,7 +56,7 @@ enum Palette {
     static let services: [String: Color] = [
         "radarr": Color(light: "#A86400", dark: "#FFC230"), "sonarr": Color(light: "#0076A3", dark: "#00CCFF"),
         "prowlarr": Color(light: "#C2470F", dark: "#E0592A"), "qbittorrent": Color(light: "#356EBF", dark: "#356EBF"),
-        "jellyfin": Color(light: "#8E44AD", dark: "#AA5CC3"), "plex": Color(light: "#B8860B", dark: "#E5A00D"), "seerr": Color(light: "#7B4FD8", dark: "#C395FC"),
+        "jellyfin": Color(light: "#8E44AD", dark: "#AA5CC3"), "plex": Color(light: "#B8860B", dark: "#E5A00D"), "silo": Color(light: "#2232C8", dark: "#5B74FF"), "seerr": Color(light: "#7B4FD8", dark: "#C395FC"),
         "reclaimerr": Color(light: "#4F46E5", dark: "#6366F1"), "cleanuparr": Color(light: "#8A3FCB", dark: "#9B4DDB"),
         "transmission": Color(light: "#B50D0D", dark: "#E0392F"), "deluge": Color(light: "#2E5C8A", dark: "#5B9BD5"),
         "rtorrent": Color(light: "#2E7D32", dark: "#5CB860"), "gluetun": Color(light: "#0E7C86", dark: "#3FC1C9"),
@@ -84,6 +84,8 @@ enum Palette {
     static let library = Color(light: "#C73B74", dark: "#F78FB3")
     /// The disks (Storage).
     static let storage = Color(light: "#55708F", dark: "#8FA8C8")
+    /// What the download clients take and send (Transfers).
+    static let transfers = Color(light: "#1D62C4", dark: "#5AA9FF")
     /// The trackers' ratios.
     static let trackers = Color(light: "#4A7F00", dark: "#A3E635")
     /// All good (services that answer, connected, space freed, in the library): Quai's own

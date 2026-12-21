@@ -7,9 +7,10 @@ struct BearerMiddleware: ClientMiddleware {
     let token: String
 
     /// The server's `appReadsHeader`, and what this app reads: the download clients after qBittorrent,
-    /// the media servers after Jellyfin, the VPN (Gluetun, the VPN down alert and its button), the subtitles (Bazarr).
+    /// the media servers after Jellyfin, the VPN (Gluetun, the VPN down alert and its button), the subtitles (Bazarr),
+    /// Silo.
     static let readsHeader = "x-quai-reads"
-    static let reads = "downloadClients,mediaServers,vpn,subtitles"
+    static let reads = "downloadClients,mediaServers,vpn,subtitles,silo"
 
     // swiftlint:disable:next function_parameter_count - ClientMiddleware's own signature
     func intercept(

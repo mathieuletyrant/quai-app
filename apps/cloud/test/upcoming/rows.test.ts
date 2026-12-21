@@ -91,11 +91,12 @@ describe("deletion and removal rows", () => {
       actions: ["keep", "letGo"],
       deletion: { deletesAt, exact, operation: "delete" }
     },
-    target: { kind: "candidate", candidateId: 9 }
+    target: { kind: "candidate", candidateId: 9, libraryId: "movie:12" }
   })
+  const listed = new Set(["deletion-9", "removal-1"])
 
   it("a deletion is the run of Reclaimerr's deletion task, with the space it gives back when known; a past one goes now", () => {
-    expect(plannedDeletionItems([deletion(now / 1000 + day / 1000)], now, new Map([[9, 7e9]]))).toEqual([{
+    expect(plannedDeletionItems([deletion(now / 1000 + day / 1000)], now, new Map([[9, 7e9]]), listed)).toEqual([{
       id: "deletion-9",
       kind: "plannedDeletion",
       service: "reclaimerr",
@@ -105,15 +106,30 @@ describe("deletion and removal rows", () => {
       timed: true,
       earliest: false,
       freesBytes: 7e9,
+      libraryId: "movie:12",
       fixId: "deletion-9"
     }])
-    expect(plannedDeletionItems([deletion(now / 1000 - 60)], now, new Map())[0]).toMatchObject({ at: now / 1000 })
+    expect(plannedDeletionItems([deletion(now / 1000 - 60)], now, new Map(), listed)[0]).toMatchObject({
+      at: now / 1000
+    })
     // Its deletion task's schedule unknown: the day its delay ends, at the earliest.
-    expect(plannedDeletionItems([deletion(now / 1000 + day / 1000, false)], now, new Map())[0]).toMatchObject({
+    expect(plannedDeletionItems([deletion(now / 1000 + day / 1000, false)], now, new Map(), listed)[0]).toMatchObject({
       timed: false,
       earliest: true
     })
-    expect(plannedDeletionItems([deletion(now / 1000)], now, new Map())[0]?.freesBytes).toBeUndefined()
+    expect(plannedDeletionItems([deletion(now / 1000)], now, new Map(), listed)[0]?.freesBytes).toBeUndefined()
+  })
+
+  it("a row opens its title when found, and its To fix card only while To fix lists it", () => {
+    // Let go, or of a kind the home doesn't watch: it happens all the same, To fix doesn't show it.
+    const notListed = plannedDeletionItems([deletion(now / 1000 + day / 1000)], now, new Map(), new Set())[0]
+    expect(notListed?.libraryId).toBe("movie:12")
+    expect(notListed?.fixId).toBeUndefined()
+    // Not found in Radarr or Sonarr: no title to open.
+    const unknown = { ...deletion(now / 1000), target: { kind: "candidate" as const, candidateId: 9 } }
+    expect(plannedDeletionItems([unknown], now, new Map(), listed)[0]).not.toHaveProperty("libraryId")
+    expect(stuckRemovalItems([removal(now / 1000)], now, new Set())[0]).toMatchObject({ libraryId: "series:4" })
+    expect(stuckRemovalItems([removal(now / 1000)], now, new Set())[0]).not.toHaveProperty("fixId")
   })
 
   const removal = (removesAt: number | undefined): Detected => ({
@@ -132,18 +148,21 @@ describe("deletion and removal rows", () => {
         ...(removesAt === undefined ? {} : { removesAt })
       }
     },
-    target: { kind: "removal", downloadItemId: "1", downloadId: "abc" }
+    target: { kind: "removal", downloadItemId: "1", downloadId: "abc", libraryId: "series:4" }
   })
 
   it("a stuck removal is at the earliest; one whose run is past goes at the next, soon: now, with no time", () => {
-    expect(stuckRemovalItems([removal(now / 1000 + 600)], now)[0]).toMatchObject({
+    expect(stuckRemovalItems([removal(now / 1000 + 600)], now, listed)[0]).toMatchObject({
       at: now / 1000 + 600,
       timed: true,
       earliest: true,
       fixId: "removal-1"
     })
-    expect(stuckRemovalItems([removal(now / 1000 - 600)], now)[0]).toMatchObject({ at: now / 1000, timed: false })
-    expect(stuckRemovalItems([removal(undefined)], now)[0]).toMatchObject({ at: now / 1000, timed: false })
+    expect(stuckRemovalItems([removal(now / 1000 - 600)], now, listed)[0]).toMatchObject({
+      at: now / 1000,
+      timed: false
+    })
+    expect(stuckRemovalItems([removal(undefined)], now, listed)[0]).toMatchObject({ at: now / 1000, timed: false })
   })
 })
 

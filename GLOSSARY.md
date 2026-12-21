@@ -29,7 +29,7 @@ _Avoid_: the backend, the server (when it could be Quai Home)
 alert settings, the To fix kinds watched, hidden fixes), stored by Quai Home and read by the domain through its home link.
 
 **Service**. One app of the media stack Quai talks to: Radarr, Sonarr, Prowlarr, qBittorrent,
-Transmission, Deluge, rTorrent, Jellyfin, Plex, Seerr, Reclaimerr, Cleanuparr, Gluetun,
+Transmission, Deluge, rTorrent, Jellyfin, Plex, Silo, Seerr, Reclaimerr, Cleanuparr, Gluetun,
 Bazarr.
 _Avoid_: app, integration (that is the domain's module for a service)
 
@@ -41,7 +41,7 @@ and Sonarr do (a client per indexer, by priority, by tag): Quai reads every one 
 in each: the one that has it says its progress, and it is *removed* once none has it, each having
 answered. The finished torrents of all are read together (seed cleanups by the rules Cleanuparr has
 for each, *Free up space* across them, a title taken out of the client that has it), each client
-its own *Not connectable* alert, their speeds added on the Services tile. Everything Quai reads of a
+its own *Not connectable* alert, their speeds added on the Transfers tile. Everything Quai reads of a
 client and asks of it goes through one interface,
 each client answering in its own API and in the same words: its torrents' progress, the finished
 torrents, their files, its speeds, whether peers reach it, taking torrents out. Adding a client is
@@ -59,18 +59,25 @@ the rows that name them out for the others.
 _Avoid_: torrent client, downloader, qBittorrent (for whichever the home has)
 
 **Media server** (`MediaServer`, `packages/domain/src/integrations/mediaServer.ts`). The service the
-home watches its titles on: Jellyfin or Plex. A home may have both: Quai reads every one Quai Home
-reaches (`mediaServersOf`), Jellyfin first. Everything Quai reads of a server and asks of it goes
-through one interface, each server answering in its own API and in the same words: what plays on it
-now, the players it has seen, its remote control, the titles it got last and a series' episodes
-(what makes a download *Ready to watch*: with two servers, once either has the title), and what the
-home watched on it (For you). Adding a server is writing that interface for it; what a server can't
-do, it refuses in words. A playback's key names Plex (`playback:plex:<session>:<item>`), Jellyfin's
-names none: its buttons go to the server it plays on. Plex takes a key like the others: its owner's
-token. It has no Play/Pause toggle, so Quai sends the one the playback as last read calls for, to
-the player through the server (a player that takes no remote control refuses it); its Stop ends the
-session from the server, which Plex does with a Plex Pass only. An app from before Plex reads the
-services' names strictly: Quai names Plex only to an app that says it reads it (`AppReads`).
+home watches its titles on: Jellyfin, Plex or Silo. A home may have several: Quai reads every one
+Quai Home reaches (`mediaServersOf`), Jellyfin first, then Plex, then Silo. Everything Quai reads of
+a server and asks of it goes through one interface, each server answering in its own API and in the
+same words: what plays on it now, the players it has seen, its remote control, the titles it got
+last and a series' episodes (what makes a download *Ready to watch*: with several servers, once any
+has the title), and what the home watched on it (For you). Adding a server is writing that interface
+for it; what a server can't do, it refuses in words. A playback's key names Plex
+(`playback:plex:<session>:<item>`) or Silo (`playback:silo:<session>:<item>`), Jellyfin's names
+none: its buttons go to the server it plays on. Plex takes a key like the others: its owner's token.
+It has no Play/Pause toggle, so Quai sends the one the playback as last read calls for, to the player
+through the server (a player that takes no remote control refuses it); its Stop ends the session
+from the server, which Plex does with a Plex Pass only. Silo takes an administrator's API key, and is
+read through its own API, not its Jellyfin-compatible one (which shows the key's own plays alone,
+and has no remote control): Silo names a title by the id it is known by (`movie-tmdb-603`,
+`series-tvdb-371980`, `episode-tvdb-371980-2-3`), so Quai asks for the title of a lookup by those
+ids rather than among the latest. It has no toggle either: Pause or Resume, as the playback last
+read calls for, and Stop, each an administrator's command applied once. An app from before Plex
+reads the services' names strictly: Quai names Plex only to an app that says it reads the media
+servers after Jellyfin, and Silo only to one that also says it reads Silo (`AppReads`).
 _Avoid_: player (that is what a server plays on), streaming server, Jellyfin (for whichever the home has)
 
 **VPN** (`VpnService`, `packages/domain/src/integrations/gluetun.ts`). The tunnel a home's download
@@ -151,7 +158,7 @@ is *offline*; a service that didn't answer as expected is *unavailable* (None, l
 service and path, never what it answered), or a refusal in words for a write. Reads of the same
 GET at once share one call, and its 2xx answer serves those that follow for as long as each allows
 (`AnswersKeptFor`): a minute for the app's screens (`screenAnswerKeptMs`), a few seconds for what
-acts on what it reads (`answerKeptMs`). A write forgets every answer kept, and a service's webhook
+acts on what it reads and for what the app follows (`answerKeptMs`). A write forgets every answer kept, and a service's webhook
 that service's: what changed is read again.
 
 **Watch**. A GET Quai Home polls on its own, every few seconds to an hour, while a flow needs it
@@ -271,7 +278,7 @@ health*, *Not connectable*, *VPN down*; *Planned deletion*, *Import blocked*, *S
 *Planned deletion*, *Stuck removal*, *Seed cleanup* (gone).
 
 **Home tiles** (`homeTiles`, `HomeLayout`). The tiles of the app's Home tab (Upcoming, Recently
-added, Wanted, *For you*, Storage, Services, Trackers), in the order an iPhone chose, without the ones it hid,
+added, Wanted, *For you*, Storage, Services, Transfers, Trackers), in the order an iPhone chose, without the ones it hid,
 each *large* (the whole width) or *small* (half of it: two small tiles in a row share it, a small one
 before a large one stays alone on its half; Recently added and Wanted small until chosen otherwise).
 On a wide screen (iPhone Duo open, an iPhone on its side) the Home has two columns, and the whole width is a
@@ -281,6 +288,19 @@ are dragged onto one another to move. The Upcoming tile's long press also choose
 has the services' state to show. To fix, Requests and Alerts aren't tiles: they are the Home counts.
 Nor is the VPN tile arranged: it is there only while the VPN is down, before the others (VPN).
 _Avoid_: dashboard, widgets
+
+**Transfers** (`Transfers`, `TransfersTile`). The Home tile of what the home's download clients take
+and send now: their speeds, down and up, added up over every client that answered, whatever the
+torrents are (one added by hand, with no **Download** behind it, counts). Idle when nothing moves;
+the client's name when none answers; no tile in a home without a download client. The one Home tile
+that is followed (**Follow**), and it opens nothing.
+_Avoid_: downloads (a **Download** is a title's), speeds (for the tile), traffic
+
+**Follow**. A screen reading something again every few seconds while it is shown, and only then: the
+Home follows its Transfers tile, every 5 seconds. What is followed stops being read once its screen
+is covered, its tab left or the app behind. A followed tile says so by the dot at the end of its
+header (`FollowDot`).
+_Avoid_: live (the Live Activities', the Live bar's), poll, watch (a **Watch** is Quai Home's)
 
 **Home counts** (`HomeCount`, `HomeCountsRow`). The row under the Home's title, only when something
 needs you: "2 to fix", "1 request", "1 alert", each a button to its screen (To fix, Requests,
@@ -298,10 +318,10 @@ never a fix. One that came with a Quai Home version (`needsHome`) isn't told bef
 _Avoid_: feature (what it tells about), announcement, tip
 
 **Player** (`Player`). A TV, a box, a browser a media server plays on, by the name the server gives
-it (Jellyfin's devices, Plex's). A playback flow's filter lists the ones it follows (`filter.devices`,
+it (Jellyfin's devices, Plex's; Silo's apps, as its plays name them). A playback flow's filter lists the ones it follows (`filter.devices`,
 its name on the wire from when Jellyfin was the only server); a home with two servers lists the
 players of both, a name both know once. Jellyfin says who last played on each, and lists the most
-recently used first; Plex says neither. Never an iPhone of Quai's.
+recently used first, and so does Silo, from its last plays; Plex says neither. Never an iPhone of Quai's.
 _Avoid_: Jellyfin device, device (an iPhone's word in code), client
 
 **Appearance** (`Appearance`). How the app is drawn on an iPhone: *Automatic* (as the iPhone is,
@@ -720,7 +740,7 @@ answering Quai but out of reach of the other peers, for the home's minutes (15 b
 hardly seeds, so the trackers' ratios and bonus points stop growing. Each client says it its own
 way, read by its integration: Transmission's port test, every 5 minutes (Transmission has its port
 tried from outside), *port closed*; qBittorrent's transfer info, every minute, *firewalled* (the port
-forwarded to it is closed) or *disconnected*, which the Services tile also shows before the speeds;
+forwarded to it is closed) or *disconnected*;
 Deluge's session, every minute, *no incoming connection* (no peer came in since it started).
 rTorrent doesn't say: no alert for it.
 A client that doesn't answer is *service down*, not this: the alert then ends without a word.
@@ -752,7 +772,9 @@ providers failing (indexers, indexer proxies, download clients): the *arr tests 
 that kind (`testall`); on an indexer alert, each *arr reached, Prowlarr first. One that passes
 is no longer failing, and the alert ends at the next read. Prowlarr's proxies keep no failure: its
 health check tests them live, on its own timer, so once they pass Prowlarr runs it now
-(`CheckHealth`), and Quai reads its health once that's done, or after a minute at most. Also on a
+(`CheckHealth`), and Quai reads its health once that's done, or after a minute at most. Any other
+*arr health alert (a download client it can't talk to, a folder missing) offers it too: the *arr only
+checks those again on its own timer (hours), so it runs its health check now, read the same way. Also on a
 *failing* indexer of the Trackers screen: every indexer is tested, and the answer is about that one.
 
 **To fix** (`Fixes`). The app's list of what needs a decision from someone, from fixed rules: a
@@ -814,7 +836,9 @@ _Avoid_: remove (that's a download, or Free up space's torrents), per-episode de
 _Avoid_: snooze
 
 **Let it go** (`letGo`). Letting a planned deletion or a stuck removal happen, or a movie stay not
-monitored, and hiding its fix for good.
+monitored, and hiding its fix for good. What was let go that *Keep* still applies to (a planned
+deletion, a stuck removal) is listed under the To fix list ("2 let go", `Fixes.letGo`), each kept
+after all from its menu; not what is ignored for now, nor a not monitored title added for later.
 _Avoid_: dismiss
 
 **Keep**. Stopping a planned deletion (Reclaimerr protects the title) or a stuck removal (Cleanuparr

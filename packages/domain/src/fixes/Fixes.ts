@@ -128,6 +128,8 @@ export class Fixes extends Context.Service<Fixes, {
    * and stuck removals. Worked out now on a `pull`, or when the last is `workedOutEveryMs` old or more.
    */
   readonly workedOut: (asked?: { readonly pull?: boolean }) => Effect.Effect<WorkedOut, HomeOffline>
+  /** The ids of a working out's fixes To fix shows, on its list or let go: of a kind the home watches. */
+  readonly listedOf: (workedOut: WorkedOut) => Effect.Effect<ReadonlySet<string>, HomeOffline>
   /** Works the list out, as Quai Home does every 2 minutes. Never fails: offline, the next one. */
   readonly check: Effect.Effect<void>
   readonly remove: (id: string, blocklist: boolean) => Effect.Effect<void, FixError>
@@ -307,6 +309,7 @@ export class Fixes extends Context.Service<Fixes, {
           const hidden = yield* Effect.mapError(documents.list(hiddenPrefix), toOffline)
           const present = new Set(workedOut.detected.map((entry) => entry.fix.id))
           const hiddenIds = new Set<string>()
+          const letGoIds = new Set<string>()
           const kept: Array<string> = []
           const stale: Array<string> = []
           for (const document of hidden) {
@@ -324,6 +327,7 @@ export class Fixes extends Context.Service<Fixes, {
             } else {
               kept.push(id)
               if (present.has(id)) hiddenIds.add(id)
+              if (present.has(id) && document.key === letGoKey(id)) letGoIds.add(id)
             }
           }
           yield* Effect.forEach(stale, (key) => Effect.ignore(documents.delete(key)), { discard: true })
@@ -332,6 +336,8 @@ export class Fixes extends Context.Service<Fixes, {
           const list: FixList = {
             items: shown.filter((entry) => !hiddenIds.has(entry.fix.id)).map((entry) => entry.fix),
             hidden: shown.filter((entry) => hiddenIds.has(entry.fix.id)).length,
+            letGo: shown.filter((entry) => letGoIds.has(entry.fix.id) && entry.fix.actions.includes("keep"))
+              .map((entry) => entry.fix),
             unavailable: workedOut.unavailable
           }
           return { list, hidden: kept }
@@ -475,6 +481,11 @@ export class Fixes extends Context.Service<Fixes, {
         saveSettings: (next) => changing(saveSettings(next)),
         list,
         workedOut,
+        listedOf: (workedOut) =>
+          Effect.map(
+            shownOf(workedOut),
+            ({ list }) => new Set([...list.items, ...list.letGo ?? []].map((fix) => fix.id))
+          ),
         check,
 
         remove: (id, blocklist) =>

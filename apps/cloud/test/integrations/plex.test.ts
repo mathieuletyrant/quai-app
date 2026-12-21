@@ -177,7 +177,7 @@ describe("Plex's titles", () => {
   })
 
   it("a series' episodes: those Plex lists have a file", () => {
-    const read = plexServer.library.episodesRead("210", null)
+    const read = plexServer.library.episodesRead("210", null, ourHouse)
     expect(read.path).toBe("/library/metadata/210/allLeaves")
     const onServer = Option.getOrThrow(readBody(read, body("leaves-notre-maison")))
     const pack = (episodes: Array<number>) => ({

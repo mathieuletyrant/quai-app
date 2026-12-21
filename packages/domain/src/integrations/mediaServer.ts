@@ -10,6 +10,9 @@ import type { HomeOffline } from "@quai/api"
 import { Clock, Effect, Option, Schema } from "effect"
 import type { Activity } from "../flows/Engine.ts"
 import { type FlowEvent, lookupIds, type MediaLookup } from "../flows/Events.ts"
+
+/** A lookup of a series' episodes: what a media server is asked which of them it has a file of. */
+export type EpisodesLookup = Extract<MediaLookup, { readonly _tag: "Episodes" }>
 import type { CallRequest } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
 import {
@@ -100,12 +103,14 @@ export interface MediaServer {
   readonly playersRead: Read<ReadonlyArray<Player>>
   /**
    * Its remote control: the call for a button pressed on a playback. `playing` is the playback as
-   * last read, when it still plays. A refusal in words (a string) when the server can't.
+   * last read, when it still plays; `nowMs`, when it is pressed. A refusal in words (a string) when
+   * the server can't.
    */
   readonly control: (
     command: PlaybackCommand,
     subjectKey: string,
-    playing: Playing | undefined
+    playing: Playing | undefined,
+    nowMs: number
   ) => CallRequest | string
   /** Its titles, to tell when one just imported is ready to watch. */
   readonly library: {
@@ -116,16 +121,25 @@ export interface MediaServer {
     readonly listedAsRead?: Read<string | null>
     /** The titles of the lookup's kind it got last, newest first: one just imported is among them. */
     readonly latestRead: (lookup: MediaLookup, listedAs: string | null) => Read<ReadonlyArray<ServerTitle>>
-    /** The episodes of a series it has a file of. */
-    readonly episodesRead: (titleId: string, listedAs: string | null) => Read<ReadonlyArray<EpisodeOnServer>>
+    /**
+     * The episodes of a series it has a file of: every one, or those of the lookup alone (Silo, which
+     * finds an episode by the ids it is named by).
+     */
+    readonly episodesRead: (
+      titleId: string,
+      listedAs: string | null,
+      lookup: EpisodesLookup
+    ) => Read<ReadonlyArray<EpisodeOnServer>>
   }
   /** What the home watched on it, anyone: nothing for what it didn't answer. */
   readonly watched: (reads: HomeReads["Service"]) => Effect.Effect<ReadonlyArray<Watched>, HomeOffline>
 }
 
-/** The media server a playback is on, when its key names it (`playback:plex:…`); Jellyfin's names none. */
-export const playbackServer = (subjectKey: string): MediaServerService =>
-  subjectKey.startsWith("playback:plex:") ? "plex" : "jellyfin"
+/** The media server a playback is on, when its key names it (`playback:plex:…`, `playback:silo:…`); Jellyfin's names none. */
+export const playbackServer = (subjectKey: string): MediaServerService => {
+  const [kind, server] = subjectKey.split(":")
+  return kind === "playback" && (server === "plex" || server === "silo") ? server : "jellyfin"
+}
 
 /**
  * Turns two successive readings of what plays into playback events: new items started, the ones
@@ -182,10 +196,7 @@ export const matchTitle = (titles: ReadonlyArray<ServerTitle>, lookup: MediaLook
 }
 
 /** Whether the server has a file of every episode of the lookup. */
-export const hasEpisodes = (
-  onServer: ReadonlyArray<EpisodeOnServer>,
-  lookup: Extract<MediaLookup, { readonly _tag: "Episodes" }>
-) => {
+export const hasEpisodes = (onServer: ReadonlyArray<EpisodeOnServer>, lookup: EpisodesLookup) => {
   const present = new Set(onServer.map((episode) => `${episode.season}:${episode.episode}`))
   return lookup.episodes.every((episode) => present.has(`${episode.season}:${episode.episode}`))
 }
@@ -253,8 +264,8 @@ const available = (activity: Activity): ReadonlyArray<FlowEvent> => [{
  * A media server doesn't push to Quai: Quai Home reads, every 15 s, whether imported titles are
  * available (while some activity awaits it) and what plays (while a playback flow is on). A series
  * is found in two reads: the series among the latest by its ids, then its episodes. Its remote
- * control runs the buttons of its own playbacks, as one-off calls through Quai Home. With two
- * servers, a title is available once either has it.
+ * control runs the buttons of its own playbacks, as one-off calls through Quai Home. With several
+ * servers, a title is available once any has it.
  */
 export const mediaServerIntegration = (server: MediaServer) =>
   Effect.gen(function*() {
@@ -272,10 +283,12 @@ export const mediaServerIntegration = (server: MediaServer) =>
       if (!activity.subjectKey.startsWith("playback:")) {
         return Effect.fail(new InvalidAction({ message: "Not a playback." }))
       }
-      const call = server.control(pressed, activity.subjectKey, playing.get(activity.subjectKey))
-      return typeof call === "string"
-        ? Effect.fail(new InvalidAction({ message: `${name}: ${call}` }))
-        : actionCall(reads, name, call)
+      return Effect.flatMap(Clock.currentTimeMillis, (nowMs) => {
+        const call = server.control(pressed, activity.subjectKey, playing.get(activity.subjectKey), nowMs)
+        return typeof call === "string"
+          ? Effect.fail(new InvalidAction({ message: `${name}: ${call}` }))
+          : actionCall(reads, name, call)
+      })
     }
 
     const actions: Partial<Record<ActionType, ActionHandler>> = {
@@ -298,7 +311,7 @@ export const mediaServerIntegration = (server: MediaServer) =>
         if (watchId === ids.episodes(activity.subjectKey)) {
           const found = series.get(activity.subjectKey)
           if (lookup._tag !== "Episodes" || found === undefined) return []
-          const episodes = yield* readSnapshot(server.library.episodesRead(found, listedAs), snapshot)
+          const episodes = yield* readSnapshot(server.library.episodesRead(found, listedAs, lookup), snapshot)
           return Option.isSome(episodes) && hasEpisodes(episodes.value, lookup) ? available(activity) : []
         }
         const titles = yield* readSnapshot(server.library.latestRead(lookup, listedAs), snapshot)
@@ -328,7 +341,7 @@ export const mediaServerIntegration = (server: MediaServer) =>
               const lookup = activity.lookup!
               const found = series.get(activity.subjectKey)
               return lookup._tag === "Episodes" && found !== undefined
-                ? [watchOf(ids.episodes(activity.subjectKey), server.library.episodesRead(found, listedAs), 15)]
+                ? [watchOf(ids.episodes(activity.subjectKey), server.library.episodesRead(found, listedAs, lookup), 15)]
                 : [watchOf(ids.find(activity.subjectKey), server.library.latestRead(lookup, listedAs), 15)]
             })
           ]

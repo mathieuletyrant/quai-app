@@ -26,6 +26,27 @@ struct WhatsNew {
             needsHome: "3.45.0"
         ),
         Novelty(
+            id: "transfersTile",
+            systemImage: "arrow.up.arrow.down",
+            title: "Your speeds, live",
+            line: "A Transfers tile on the Home follows what your download clients take and send, every few seconds.",
+            needsHome: "3.45.0"
+        ),
+        Novelty(
+            id: "keepAfterAll",
+            systemImage: "arrow.uturn.backward",
+            title: "Change your mind",
+            line: "A deletion let go waits under To fix, to keep it after all. In Upcoming, a tap opens its title.",
+            needsHome: "3.45.0"
+        ),
+        Novelty(
+            id: "silo",
+            systemImage: "play.tv.fill",
+            title: "Silo, beside Jellyfin and Plex",
+            line: "What plays on Silo, Play/Pause and Stop from the Lock Screen, ready to watch, and For you.",
+            needsHome: "3.45.0"
+        ),
+        Novelty(
             id: "trackerDownloads",
             systemImage: "arrow.down.to.line",
             title: "What each tracker gave you",

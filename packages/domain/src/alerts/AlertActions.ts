@@ -54,7 +54,8 @@ export class AlertActions extends Context.Service<AlertActions, {
   /**
    * *Test again*: the *arr tests the providers its alert is about (on an indexer alert, each *arr
    * reached, Prowlarr first, stopping at the first still failing), then runs its health check when
-   * only that clears the alert (Prowlarr's proxies); not found when it's over or doesn't offer it.
+   * only that clears the alert (Prowlarr's proxies, a check about no provider); not found when it's
+   * over or doesn't offer it.
    */
   readonly testAgain: (id: string) => Effect.Effect<void, AlertActionError>
   /**
@@ -98,14 +99,15 @@ export class AlertActions extends Context.Service<AlertActions, {
           Effect.gen(function*() {
             const alert = yield* offering(id, "testAgain")
             const calls = testAgainCalls(alert.scope, whatOf(alert), yield* reads.services)
-            const service = calls[0]?.service
+            const checked = healthCheckedAfter(alert.scope, whatOf(alert))
+            // Its providers' *arr, else the one whose health check says it again.
+            const service = calls[0]?.service ?? checked
             if (service === undefined || !isArr(service)) return yield* Effect.fail(new HttpApiError.NotFound())
             // Several *arrs tested: the reason says which one still fails.
             const refused = (arr: string) => (message: string) =>
               new AlertActionFailed({
                 message: calls.length > 1 && isArr(arr) ? `${journalSourceNames[arr]}: ${message}` : message
               })
-            const checked = healthCheckedAfter(alert.scope, whatOf(alert))
             yield* journal.outcome(
               { level: "info", source: service, kind: "alert.testAgain", text: `Tested again: ${alert.title}` },
               Effect.gen(function*() {
