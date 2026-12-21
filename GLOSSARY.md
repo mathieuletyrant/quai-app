@@ -667,7 +667,9 @@ _Avoid_: import, track, watchlist
 
 **Next seasons** (`nextSeasons`). The *Add* that follows a series from now on: what aired stays as
 it is (seen elsewhere, say), and each new season downloads as it airs. Also what *Delete* can leave a
-series that isn't over for: its files go, the series stays in Sonarr.
+series that isn't over for: its files go, the series stays in Sonarr. And a switch on a series'
+*Title page*, under its *Monitor* (`setNextSeasons`): whether Sonarr monitors each season announced
+later; the series and the seasons it has stay as they are, nothing is searched.
 _Avoid_: future seasons, new seasons
 
 **Request** (`MediaRequest`). A Seerr request for a title. The Requests flow and screen follow the

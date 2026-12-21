@@ -29,7 +29,7 @@ struct WhatsNew {
             id: "monitorSwitch",
             systemImage: "eye",
             title: "Monitor, on or off",
-            line: "A title's page has a Monitor switch, and a series one for each season and episode: off, nothing more downloads.",
+            line: "A title's page has a Monitor switch; a series one for each season and episode, and for its next seasons.",
             needsHome: "3.47.0"
         ),
         Novelty(

@@ -77,6 +77,12 @@ extension Connection {
         await loadFixes()
     }
 
+    /// A series' Next seasons switch: Sonarr monitors its seasons to come or stops, nothing else changed.
+    func setNextSeasons(_ id: String, _ monitored: Bool) async throws {
+        _ = try await requiredClient()
+            .setTitleNextSeasons(path: .init(id: id), body: .json(.init(monitored: monitored))).noContent
+    }
+
     /// Monitor, as above for an older Quai Home, for one season Sonarr doesn't monitor (`series:<id>:s<n>`).
     func monitorSeason(_ id: String) async throws {
         _ = try await requiredClient().monitorLibraryTitle(path: .init(id: id)).noContent

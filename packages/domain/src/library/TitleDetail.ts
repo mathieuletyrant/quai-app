@@ -176,6 +176,7 @@ export const seriesDetail = (
     ...(next === undefined ? {} : { next: row(next) }),
     searchable,
     monitored: series.monitored !== false,
+    nextSeasons: series.monitorNewItems === "all",
     interactiveSearch: searchable
   }
 }

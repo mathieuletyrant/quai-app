@@ -129,6 +129,7 @@ struct TitleDetailView: View {
                 }
                 ListRow(title: "In", value: item.serviceName)
                 monitorSwitch
+                nextSeasonsSwitch
             }
             if let file = detail?.file {
                 MediaFileSection(
@@ -260,6 +261,37 @@ struct TitleDetailView: View {
             ) { setMonitored(item.id, $0) }
                 .padding(.horizontal, 14)
                 .rowHeight(56)
+        }
+    }
+
+    /// A series' Next seasons switch: whether Sonarr monitors the seasons announced later. Not shown for a movie,
+    /// nor by a Quai Home older than it.
+    @ViewBuilder private var nextSeasonsSwitch: some View {
+        if let nextSeasons = detail?.nextSeasons {
+            MonitorToggle(
+                title: "Next seasons", line: MonitorSwitch.nextSeasonsLine, isOn: nextSeasons,
+                turningTo: switching[Self.nextSeasonsKey], serviceName: item.serviceName, identifier: "next-seasons-switch"
+            ) { setNextSeasons($0) }
+                .padding(.horizontal, 14)
+                .rowHeight(56)
+        }
+    }
+
+    /// Where the Next seasons switch waits among the switches being turned: no library id is that.
+    private static let nextSeasonsKey = "nextSeasons"
+
+    private func setNextSeasons(_ monitored: Bool) {
+        switching[Self.nextSeasonsKey] = monitored
+        notice = nil
+        Task {
+            do {
+                try await Felt.result(await connection.setNextSeasons(item.id, monitored))
+                await loadDetail()
+            } catch {
+                failureTitle = MonitorSwitch.nextSeasonsFailureTitle
+                failure = error.message(replacing: failure)
+            }
+            switching[Self.nextSeasonsKey] = nil
         }
     }
 

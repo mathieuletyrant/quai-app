@@ -44,6 +44,7 @@ import {
   FoundSeries,
   librarySeries,
   monitorEpisodes,
+  monitorNextSeasons,
   monitorSeason,
   monitorSeries,
   seasonsToAdd,
@@ -156,6 +157,8 @@ export class Library extends Context.Service<Library, {
    * seasons as they are). Nothing is searched. Turned off, its Not monitored fix is let go at once.
    */
   readonly setMonitored: (libraryId: LibraryId.LibraryId, monitored: boolean) => Effect.Effect<void, TitleError>
+  /** A series' Next seasons switch: Sonarr monitors its seasons to come or stops. Nothing else changes. */
+  readonly setNextSeasons: (libraryId: LibraryId.LibraryId, monitored: boolean) => Effect.Effect<void, TitleError>
 }>()("quai/Library") {
   static readonly layer = Layer.effect(
     Library,
@@ -601,6 +604,23 @@ export class Library extends Context.Service<Library, {
           if (!monitored && fix !== undefined) yield* fixes.letGoAhead(fix)
         })
 
+      const setNextSeasons = (libraryId: LibraryId.LibraryId, monitored: boolean) =>
+        Effect.gen(function*() {
+          const parsed = LibraryId.parse(libraryId)
+          if (parsed?.kind !== "series" || parsed.season !== undefined) return yield* new HttpApiError.NotFound()
+          const series = yield* seriesOf(parsed.id)
+          yield* journal.outcome(
+            {
+              level: "info",
+              source: "sonarr",
+              kind: "library.monitor",
+              text: `Next seasons ${monitored ? "monitored" : "no longer monitored"}: ${series.title}`,
+              title: series.title
+            },
+            reads.write(monitorNextSeasons(series.id, monitored), failed)
+          )
+        })
+
       return {
         list,
         title,
@@ -611,7 +631,8 @@ export class Library extends Context.Service<Library, {
         choices,
         add: (device, request) => changes.changing("titleAdded", add(device, request)),
         monitor,
-        setMonitored
+        setMonitored,
+        setNextSeasons
       }
     })
   ).pipe(Layer.provide(TitleReads.layer))

@@ -195,6 +195,11 @@ export const TitleDetail = Schema.Struct({
    */
   monitored: Schema.optionalKey(Schema.Boolean),
   /**
+   * A series: whether Sonarr monitors its next seasons, each as it is announced: the Title page's
+   * Next seasons switch. Absent for a movie, and from a Quai Home older than it.
+   */
+  nextSeasons: Schema.optionalKey(Schema.Boolean),
+  /**
    * Whether an interactive search can be run for it, or for a season or an episode it misses: as
    * `searchable`, and for a movie without its file that Radarr doesn't monitor or that isn't out (its
    * grab leaves it as it is). Absent from a Quai Home older than it.
@@ -211,7 +216,7 @@ export const TitleTorrent = Schema.Struct({
 }).annotate({ identifier: "TitleTorrent" })
 export type TitleTorrent = typeof TitleTorrent.Type
 
-/** A Monitor switch of the Title page (the title's, a season's, an episode's), turned on or off. */
+/** A Monitor switch of the Title page (the title's, a season's, an episode's, its next seasons'), turned on or off. */
 export const SetMonitored = Schema.Struct({
   monitored: Schema.Boolean
 }).annotate({ identifier: "SetMonitored" })
@@ -522,6 +527,15 @@ export class LibraryGroup extends HttpApiGroup.make("library")
       error: [LibraryFailed, HttpApiError.NotFound]
     })
       .annotate(OpenApi.Identifier, "setTitleMonitored")
+      .middleware(DeviceAuth),
+    // A series' Next seasons switch: Sonarr monitors the seasons to come, or not. The series and the
+    // seasons it has stay as they are; nothing is searched.
+    HttpApiEndpoint.put("setNextSeasons", "/library/:id/next-seasons", {
+      params: id,
+      payload: SetMonitored,
+      error: [LibraryFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "setTitleNextSeasons")
       .middleware(DeviceAuth),
     // What deleting it would take, for the confirmation: a title, or one season (`series:<id>:s<n>`).
     HttpApiEndpoint.get("deletion", "/library/:id/deletion", {

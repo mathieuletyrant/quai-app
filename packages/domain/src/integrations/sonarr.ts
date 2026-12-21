@@ -167,6 +167,8 @@ const LibrarySeries = Schema.Struct({
   titleSlug: Schema.optional(Schema.String),
   added: Schema.optional(Schema.String),
   monitored: Schema.optional(Schema.Boolean),
+  /** `all` or `none`: whether a season announced later is monitored. */
+  monitorNewItems: Schema.optional(Schema.String),
   /** continuing, ended, upcoming, deleted (from TheTVDB). */
   status: Schema.optional(Schema.String),
   /** The next monitored episode's air date, when one is coming. */
@@ -465,6 +467,14 @@ export const monitorEpisodes = (episodeIds: ReadonlyArray<number>, monitored: bo
   method: "PUT",
   path: "/api/v3/episode/monitor",
   body: { episodeIds: [...episodeIds], monitored }
+})
+
+/** Sonarr monitors the series' next seasons as they are announced, or stops; the series and its seasons as they are. */
+export const monitorNextSeasons = (id: number, monitored: boolean): CallRequest => ({
+  service: "sonarr",
+  method: "PUT",
+  path: "/api/v3/series/editor",
+  body: { seriesIds: [id], monitorNewItems: monitored ? "all" : "none" }
 })
 
 /** Sonarr follows the series: its seasons to come are monitored as they are announced. */

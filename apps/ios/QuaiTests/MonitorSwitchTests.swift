@@ -23,6 +23,8 @@ struct MonitorSwitchTests {
         #expect(MonitorSwitch.episodeLabel(on: false, episode: 3) == "Monitor episode 3")
         #expect(MonitorSwitch.seasonLabel(on: true, season: "Season 2") == "Stop monitoring Season 2")
         #expect(MonitorSwitch.seasonLabel(on: false, season: "Specials") == "Monitor Specials")
+        #expect(MonitorSwitch.nextSeasonsLine(on: true) == "Sonarr monitors each new season")
+        #expect(MonitorSwitch.nextSeasonsLine(on: false) == "Sonarr leaves new seasons not monitored")
     }
 
     /// A season's or an episode's switch shows what it is being turned to, and waits for its answer.

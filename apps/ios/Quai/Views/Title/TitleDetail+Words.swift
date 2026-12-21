@@ -107,6 +107,13 @@ enum MonitorSwitch {
         turningOn ? "Couldn't monitor it" : "Couldn't stop monitoring it"
     }
 
+    /// Under a series' Next seasons switch: what Sonarr does with a season announced later.
+    static func nextSeasonsLine(on: Bool) -> String {
+        on ? "Sonarr monitors each new season" : "Sonarr leaves new seasons not monitored"
+    }
+
+    static let nextSeasonsFailureTitle = "Couldn't change its next seasons"
+
     /// An episode's, a bookmark as in Sonarr, for VoiceOver: what a tap does.
     static func episodeLabel(on: Bool, episode: Int) -> String {
         on ? "Stop monitoring episode \(episode)" : "Monitor episode \(episode)"
@@ -174,8 +181,12 @@ extension LibraryItem {
     }
 }
 
-/// A Monitor switch of the Title page: "Monitor", and under it what Radarr or Sonarr does as it stands.
+/// A Monitor switch of the Title page: "Monitor", and under it what Radarr or Sonarr does as it stands. A series'
+/// Next seasons switch is one too, under its own name and line.
 struct MonitorToggle: View {
+    var title = "Monitor"
+    /// Its own line, from whether it is on; nil for Monitor's.
+    var line: ((Bool) -> String)?
     /// As Radarr or Sonarr says.
     let isOn: Bool
     /// What it is being turned to while the service is asked; nil otherwise.
@@ -187,8 +198,8 @@ struct MonitorToggle: View {
     var body: some View {
         Toggle(isOn: Binding(get: { turningTo ?? isOn }, set: set)) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Monitor").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
-                Text(MonitorSwitch.line(on: turningTo ?? isOn, serviceName: serviceName))
+                Text(title).font(QuaiFont.body).foregroundStyle(Palette.primaryText)
+                Text(line?(turningTo ?? isOn) ?? MonitorSwitch.line(on: turningTo ?? isOn, serviceName: serviceName))
                     .font(QuaiFont.caption)
                     .foregroundStyle(Palette.secondaryText)
             }
