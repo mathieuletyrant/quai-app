@@ -127,7 +127,7 @@ export class LocalHome extends Context.Service<LocalHome, {
               : Effect.succeed({ status: answer.status, body: answer.body })),
         readTracker: (tracker) => accounts.read(tracker),
         files: diskFiles(fs, downloadsDir),
-        setWatches: (list) => watcher.set(list),
+        setWatches: (list, again) => watcher.set(list, again),
         appendJournal: (entries) => journal.append(entries),
         readJournal: (query) => journal.read(query),
         documents: { homeId: key.homeId, ...documents },

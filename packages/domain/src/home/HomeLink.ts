@@ -97,6 +97,9 @@ export interface Watch {
   readonly everySeconds: number
 }
 
+/** The watches to read again at once when a list is set: those of some services, or all of them. */
+export type ReadAgain = ReadonlyArray<HomeService> | "all"
+
 export const minWatchSeconds = 5
 export const maxWatchSeconds = 3600
 
@@ -209,8 +212,8 @@ export class HomeLink extends Context.Service<HomeLink, {
    * it can't see (not mounted in Quai Home, or gone). It only looks: no file is opened or changed.
    */
   readonly files: (paths: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<DiskFile | undefined>, HomeError>
-  /** Replaces what Quai Home polls. */
-  readonly setWatches: (watches: ReadonlyArray<Watch>) => Effect.Effect<void, HomeError>
+  /** Replaces what Quai Home polls: what is new is read at once, and what is to be read `again`. */
+  readonly setWatches: (watches: ReadonlyArray<Watch>, again?: ReadAgain) => Effect.Effect<void, HomeError>
   /** Hands Quai Home lines for its journal. */
   readonly appendJournal: (entries: ReadonlyArray<JournalEntry>) => Effect.Effect<void, HomeError>
   /** A page of the journal Quai Home keeps. */

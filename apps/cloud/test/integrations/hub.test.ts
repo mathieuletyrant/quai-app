@@ -82,11 +82,17 @@ describe("hub", () => {
       yield* (yield* Hub).refresh("qbittorrent")
       yield* settle
       expect(setWatches(home)).toBe(3)
+      expect(home.received.at(-1)).toMatchObject({ _tag: "SetWatches", again: ["qbittorrent"] })
+
+      // A service set from the console, maybe the same at another address: every watch is read again.
+      yield* home.servicesChanged(home.state.services)
+      expect(home.received.filter((use) => use._tag === "SetWatches").at(-1)).toMatchObject({ again: "all" })
+      expect(setWatches(home)).toBe(4)
 
       // Imported: nothing shows progress anymore.
       yield* home.webhook("radarr", fixture("radarr/download.json"))
       expect(home.state.watches).toEqual([])
-      expect(setWatches(home)).toBe(4)
+      expect(setWatches(home)).toBe(5)
     }).pipe(Effect.provide(layer([radarr, qbittorrent]))))
 
   it.effect("watches what any iPhone's flows need, once: the union of their activities' watches", () =>

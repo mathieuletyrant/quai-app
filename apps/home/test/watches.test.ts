@@ -140,20 +140,76 @@ describe("watches", () => {
       })
     ))
 
-  it.effect("after a reset, every snapshot goes out again", () =>
+  it.effect("a watch added is read at once, and those that stay keep their pace", () =>
     withWatcher((watcher, sent) =>
       Effect.gen(function*() {
         answers["/Sessions"] = "[]"
+        answers["/api/v2/torrents/info?hashes=a"] = "[]"
         yield* watcher.set([sessions])
-        yield* after(0)
-        yield* watcher.reset
+        yield* after(10)
         polls.length = 0
-        yield* after(30)
-        expect(polls).toEqual([])
 
+        yield* watcher.set([sessions, torrents])
+        yield* after(0)
+        expect(polls).toEqual([torrents.path])
+        expect(sent).toHaveLength(2)
+
+        // 15 s after its own start, not after the list was set.
+        yield* after(4)
+        expect(polls).not.toContain(sessions.path)
+        yield* after(1)
+        expect(polls.filter((path) => path === sessions.path)).toHaveLength(1)
+      })
+    ))
+
+  it.effect("a watch that leaves a poll others share is told nothing more; the poll goes on", () =>
+    withWatcher((watcher, sent) =>
+      Effect.gen(function*() {
+        answers["/Sessions"] = "[]"
+        const other: Watch = { ...sessions, id: "other" }
+        yield* watcher.set([sessions, other])
+        yield* after(0)
+        sent.length = 0
+        polls.length = 0
+        yield* watcher.set([other])
+        yield* after(0)
+        expect(polls).toEqual([])
+        answers["/Sessions"] = "[1]"
+        yield* after(15)
+        expect(polls).toEqual(["/Sessions"])
+        expect(sent).toEqual([snapshot("other", "[1]")])
+      })
+    ))
+
+  it.effect("reads again at once the watches of the services asked, or all of them", () =>
+    withWatcher((watcher, sent) =>
+      Effect.gen(function*() {
+        answers["/Sessions"] = "[]"
+        answers["/api/v2/torrents/info?hashes=a"] = "[]"
+        yield* watcher.set([sessions, torrents])
+        yield* after(1)
+        polls.length = 0
+        yield* watcher.set([sessions, torrents], ["qbittorrent"])
+        yield* after(0)
+        expect(polls).toEqual([torrents.path])
+        polls.length = 0
+        yield* watcher.set([sessions, torrents], "all")
+        yield* after(0)
+        expect([...polls].sort()).toEqual([sessions.path, torrents.path].sort())
+        // Unchanged: read, not sent.
+        expect(sent).toHaveLength(2)
+      })
+    ))
+
+  it.effect("a failure is told once, even when another watch is added meanwhile", () =>
+    withWatcher((watcher, sent) =>
+      Effect.gen(function*() {
+        answers["/Sessions"] = null
         yield* watcher.set([sessions])
         yield* after(0)
-        expect(sent).toEqual([snapshot("w1", "[]"), snapshot("w1", "[]")])
+        yield* watcher.set([sessions, torrents])
+        yield* after(15)
+        expect(sent.filter((event) => event.watchId === sessions.id)).toHaveLength(1)
       })
     ))
 
