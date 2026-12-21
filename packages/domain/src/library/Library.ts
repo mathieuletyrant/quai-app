@@ -35,7 +35,8 @@ import {
   monitorMovie,
   movieFilesRead,
   type RadarrMovie,
-  radarrMoviesRead
+  radarrMoviesRead,
+  searchMovie
 } from "../integrations/radarr.ts"
 import {
   episodeFilesRead,
@@ -273,7 +274,7 @@ export class Library extends Context.Service<Library, {
               service,
               title: movie.title,
               text: `Searched for: ${movie.title}`,
-              body: { name: "MoviesSearch", movieIds: [movie.id] }
+              body: searchMovie(movie.id).body
             }
           }
           const { missing, series, service } = missed
@@ -549,6 +550,7 @@ export class Library extends Context.Service<Library, {
           const { episode: number, season } = parsed
           if (season === undefined) {
             return {
+              service: "sonarr" as const,
               title: series.title,
               calls: [monitorSeries(series.id, monitored)],
               fix: FixId.notMonitoredSeries(series.id)
@@ -560,6 +562,7 @@ export class Library extends Context.Service<Library, {
             if (!known) return yield* new HttpApiError.NotFound()
             const ids = episodes.filter((listed) => listed.seasonNumber === season).map((listed) => listed.id)
             return {
+              service: "sonarr" as const,
               title: `${series.title} · ${seasonName(season)}`,
               // The season, then its episodes: Sonarr's season pass leaves them as they were.
               calls: [
@@ -570,7 +573,11 @@ export class Library extends Context.Service<Library, {
           }
           const episode = episodes.find((listed) => listed.seasonNumber === season && listed.episodeNumber === number)
           if (episode === undefined) return yield* new HttpApiError.NotFound()
-          return { title: episodeLabel(series.title, [episode]), calls: [monitorEpisodes([episode.id], monitored)] }
+          return {
+            service: "sonarr" as const,
+            title: episodeLabel(series.title, [episode]),
+            calls: [monitorEpisodes([episode.id], monitored)]
+          }
         })
 
       /** What a Monitor switch writes, and the Not monitored fix a whole title turned off lets go. */
@@ -581,6 +588,7 @@ export class Library extends Context.Service<Library, {
           if (parsed.kind === "series") return yield* seriesMonitoring(parsed, monitored)
           const movie = yield* movieOf(parsed.id)
           return {
+            service: "radarr" as const,
             title: movie.title,
             calls: [monitorMovie(movie.id, monitored)],
             fix: FixId.notMonitoredMovie(movie.id)
@@ -589,11 +597,11 @@ export class Library extends Context.Service<Library, {
 
       const setMonitored = (libraryId: LibraryId.LibraryId, monitored: boolean) =>
         Effect.gen(function*() {
-          const { calls, fix, title } = yield* monitoring(libraryId, monitored)
+          const { calls, fix, service, title } = yield* monitoring(libraryId, monitored)
           yield* journal.outcome(
             {
               level: "info",
-              source: calls[0]!.service,
+              source: service,
               kind: "library.monitor",
               text: `${monitored ? "Monitored" : "Stopped monitoring"}: ${title}`,
               title

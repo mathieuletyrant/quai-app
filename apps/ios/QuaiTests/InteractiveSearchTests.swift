@@ -95,6 +95,10 @@ struct InteractiveSearchTests {
         var unmonitored = seasons[0]
         unmonitored.monitored = false
         #expect(!unmonitored.isSearched)
+        // An episode's own searches: one the season misses, not one on disk or to air, nor in a season not searched.
+        #expect(seasons[1].listed.map(seasons[1].searchableId) == ["series:3:s2:e1", "series:3:s2:e2", nil])
+        #expect(seasons[0].listed.map(seasons[0].searchableId) == [nil, "series:3:s1:e2"])
+        #expect(unmonitored.listed.map(unmonitored.searchableId) == [nil, nil])
         #expect([seasons[1].code, seasons[1].listed[0].code] == ["S02", "S02E01"])
     }
 

@@ -487,6 +487,27 @@ export const monitorSeason = (id: number, seasonNumber: number, monitored: boole
   body: { series: [{ id, seasons: [{ seasonNumber, monitored }] }] }
 })
 
+/**
+ * Sonarr monitors the series and these seasons of it, the others as they are. Their episodes with
+ * them: Sonarr monitors a season's episodes when the season becomes monitored along with its series.
+ */
+export const monitorSeasonsOf = (id: number, seasons: ReadonlyArray<number>): CallRequest => ({
+  service: "sonarr",
+  method: "POST",
+  path: "/api/v3/seasonpass",
+  body: {
+    series: [{ id, monitored: true, seasons: seasons.map((seasonNumber) => ({ seasonNumber, monitored: true })) }]
+  }
+})
+
+/** Sonarr's own search for one season, grabbing what it finds: only its monitored episodes. */
+export const searchSeason = (id: number, seasonNumber: number): CallRequest => ({
+  service: "sonarr",
+  method: "POST",
+  path: "/api/v3/command",
+  body: { name: "SeasonSearch", seriesId: id, seasonNumber }
+})
+
 /** Sonarr monitors these episodes or stops, by Sonarr's ids of them. */
 export const monitorEpisodes = (episodeIds: ReadonlyArray<number>, monitored: boolean): CallRequest => ({
   service: "sonarr",
@@ -503,8 +524,8 @@ export const monitorNextSeasons = (id: number, monitored: boolean): CallRequest 
   body: { seriesIds: [id], monitorNewItems: monitored ? "all" : "none" }
 })
 
-/** Sonarr follows the series: its seasons to come are monitored as they are announced. */
-export const monitorNewSeasons = (id: number): CallRequest => ({
+/** Sonarr follows the series: it is monitored, and so are its next seasons as they are announced. */
+export const followSeries = (id: number): CallRequest => ({
   service: "sonarr",
   method: "PUT",
   path: "/api/v3/series/editor",

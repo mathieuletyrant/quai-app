@@ -12,6 +12,28 @@ struct AddChoice: Equatable {
     var seasons: [Int] = []
     var qualityProfileId: Int?
     var rootFolderPath: String?
+
+    /// Neither monitored nor searched: in Radarr or Sonarr, and nothing more.
+    var asksNothing: Bool { !monitor && search == .none }
+
+    /// What an add sends, as the sheet settled it (`AddForm.sent`: its seasons only when they are chosen).
+    /// `mode` and `interactiveSearch` say the same to a Quai Home from before Monitor and Search, which the
+    /// sheet offers only what it can do (`AddForm.searches`).
+    func body(for result: SearchResult) -> Components.Schemas.AddTitle {
+        let nextSeasons = mode == .nextSeasons
+        return .init(
+            kind: result.kind,
+            tmdbId: result.tmdbId,
+            tvdbId: result.tvdbId,
+            mode: nextSeasons ? .nextSeasons : asksNothing ? .later : .now,
+            monitor: nextSeasons ? nil : monitor,
+            search: nextSeasons ? nil : search,
+            seasons: result.kind == .series && !seasons.isEmpty ? seasons : nil,
+            interactiveSearch: !nextSeasons && search == .interactive ? true : nil,
+            qualityProfileId: qualityProfileId,
+            rootFolderPath: rootFolderPath
+        )
+    }
 }
 
 /// What adding or requesting a title came to, for the screen that asked to show.

@@ -2,8 +2,8 @@ import type { AddSearch, AddTitle } from "@quai/api"
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
 import { epochSeconds, type QualityProfiles } from "../integrations/arr.ts"
-import { monitorMovie } from "../integrations/radarr.ts"
-import { monitorNewSeasons } from "../integrations/sonarr.ts"
+import { monitorMovie, searchMovie } from "../integrations/radarr.ts"
+import { followSeries, monitorSeasonsOf, searchSeason } from "../integrations/sonarr.ts"
 
 /**
  * Add (GLOSSARY): a title the *Search* found put straight into Radarr or Sonarr, with the options
@@ -273,14 +273,7 @@ const movieHeld = (id: number, hasFile: boolean, request: AddTitle): AddPlan => 
     id,
     calls: [
       ...(monitor ? [monitorMovie(id)] : []),
-      ...(search === "now" ?
-        [{
-          service: "radarr" as const,
-          method: "POST" as const,
-          path: "/api/v3/command",
-          body: { name: "MoviesSearch", movieIds: [id] }
-        }] :
-        [])
+      ...(search === "now" ? [searchMovie(id)] : [])
     ]
   }
 }
@@ -294,7 +287,7 @@ const seriesHeld = (id: number, request: AddTitle): AddPlan => {
     return {
       _tag: "Change",
       id,
-      calls: [monitorNewSeasons(id)]
+      calls: [followSeries(id)]
     }
   }
   const { monitor, search } = asked(request)
@@ -304,21 +297,8 @@ const seriesHeld = (id: number, request: AddTitle): AddPlan => {
     _tag: "Change",
     id,
     calls: [
-      // Sonarr monitors a season's episodes when the season becomes monitored.
-      {
-        service: "sonarr",
-        method: "POST",
-        path: "/api/v3/seasonpass",
-        body: {
-          series: [{ id, monitored: true, seasons: chosen.map((seasonNumber) => ({ seasonNumber, monitored: true })) }]
-        }
-      },
-      ...(search === "now" ? chosen : []).map((seasonNumber): CallRequest => ({
-        service: "sonarr",
-        method: "POST",
-        path: "/api/v3/command",
-        body: { name: "SeasonSearch", seriesId: id, seasonNumber }
-      }))
+      monitorSeasonsOf(id, chosen),
+      ...(search === "now" ? chosen : []).map((seasonNumber) => searchSeason(id, seasonNumber))
     ]
   }
 }

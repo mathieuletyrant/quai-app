@@ -24,7 +24,8 @@ import {
   radarrMissingPath,
   type RadarrMovie,
   radarrMoviesRead,
-  radarrQueuePath
+  radarrQueuePath,
+  searchMovie
 } from "../integrations/radarr.ts"
 import * as LibraryId from "../library/LibraryId.ts"
 import { type Detected, noSourceAfterMs } from "./Detected.ts"
@@ -242,11 +243,6 @@ export const movies: MediaFixes<MovieTarget> = {
   monitor: (target, seasons) =>
     seasons.length > 0 ? Result.fail(new InvalidFix({ message: "A movie has no seasons" })) : Result.succeed([
       monitorMovie(target.movieId),
-      {
-        service: "radarr",
-        method: "POST",
-        path: "/api/v3/command",
-        body: { name: "MoviesSearch", movieIds: [target.movieId] }
-      }
+      searchMovie(target.movieId)
     ])
 }

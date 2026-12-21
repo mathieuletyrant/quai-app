@@ -229,4 +229,37 @@ struct AddFormTests {
         form.choice.mode = .nextSeasons
         #expect(form.canSend)
     }
+
+    /// What is sent says it twice: as Monitor and Search, and as the mode a Quai Home from before them reads.
+    @Test func theBodySaysItToAnOlderHomeToo() {
+        let now = AddChoice(seasons: [1, 2]).body(for: station)
+        #expect(now.mode == .now)
+        #expect(now.monitor == true)
+        #expect(now.search == .now)
+        #expect(now.seasons == [1, 2])
+        #expect(now.interactiveSearch == nil)
+
+        let picked = AddChoice(monitor: false, search: .interactive).body(for: sintel)
+        #expect(picked.mode == .now)
+        #expect(picked.monitor == false)
+        #expect(picked.interactiveSearch == true)
+        #expect(picked.seasons == nil)
+
+        let neither = AddChoice(monitor: false, search: Components.Schemas.AddSearch.none).body(for: station)
+        #expect(neither.mode == .later)
+        #expect(neither.monitor == false)
+        #expect(neither.search == Components.Schemas.AddSearch.none)
+        #expect(neither.seasons == nil)
+    }
+
+    /// Next seasons are a mode of their own: no Monitor, no Search, no season, whatever the sheet held before.
+    @Test func theBodyOfNextSeasonsCarriesNoSetting() {
+        let body = AddChoice(mode: .nextSeasons, monitor: false, search: .interactive, qualityProfileId: 4).body(for: station)
+        #expect(body.mode == .nextSeasons)
+        #expect(body.monitor == nil)
+        #expect(body.search == nil)
+        #expect(body.seasons == nil)
+        #expect(body.interactiveSearch == nil)
+        #expect(body.qualityProfileId == 4)
+    }
 }

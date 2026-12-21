@@ -185,13 +185,13 @@ struct SeasonsSection: View {
 
     /// An episode's own interactive search: one its season lists as missing, when its Quai Home names episodes.
     private func interactiveSearch(for episode: SeasonEpisode, of season: SeasonDetail) -> (() -> Void)? {
-        guard let interactiveSearch, let id = episode.id, season.isSearched, season.misses(episode) else { return nil }
+        guard let interactiveSearch, let id = season.searchableId(of: episode) else { return nil }
         return { interactiveSearch(id, episode.code) }
     }
 
     /// An episode's own Search now, for the same ones: Sonarr picks what to grab for it alone.
     private func searchNow(for episode: SeasonEpisode, of season: SeasonDetail) -> (() -> Void)? {
-        guard let id = episode.id, season.isSearched, season.misses(episode) else { return nil }
+        guard let id = season.searchableId(of: episode) else { return nil }
         return { search(id) }
     }
 

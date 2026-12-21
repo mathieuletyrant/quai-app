@@ -24,10 +24,7 @@ struct AddForm {
     /// An add's two settings, Monitor and Search: not for a request, nor a series' next seasons.
     var choosesSettings: Bool { !requests && choice.mode != .nextSeasons }
     /// A series' seasons are chosen to monitor or search for them: not with neither.
-    var choosesSeasons: Bool {
-        guard isSeries, choice.mode != .nextSeasons else { return false }
-        return requests || sent.monitor || sent.search != .none
-    }
+    var choosesSeasons: Bool { isSeries && choice.mode != .nextSeasons && (requests || !settled.asksNothing) }
 
     /// A series' seasons chosen, or its next seasons; a movie has no such choice.
     var modes: [Components.Schemas.AddMode] { !requests && isSeries ? [.now, .nextSeasons] : [.now] }
@@ -61,21 +58,26 @@ struct AddForm {
     }
 
     /// Nothing to send for a title Radarr or Sonarr has when nothing is asked of it.
-    private var asksNothing: Bool { choosesSettings && !isNew && !sent.monitor && sent.search == .none }
+    private var asksNothing: Bool { choosesSettings && !isNew && settled.asksNothing }
 
     var canSend: Bool { isLoaded && (!choosesSeasons || !choice.seasons.isEmpty) && !asksNothing }
 
-    /// What is sent: the seasons only when they are chosen, a search the settings offer.
-    var sent: AddChoice {
-        var sent = choice
+    /// The choice with a search its settings offer: Monitor and Search now where they aren't chosen.
+    private var settled: AddChoice {
+        var settled = choice
         if !choosesSettings {
-            sent.monitor = true
-            sent.search = .now
-        } else if !searches.contains(sent.search) {
-            sent.search = searches[0]
+            settled.monitor = true
+            settled.search = .now
+        } else if !searches.contains(settled.search) {
+            settled.search = searches[0]
         }
-        let chooses = isSeries && sent.mode != .nextSeasons && (requests || sent.monitor || sent.search != .none)
-        if !chooses { sent.seasons = [] }
+        return settled
+    }
+
+    /// What is sent: settled, with the seasons only when they are chosen.
+    var sent: AddChoice {
+        var sent = settled
+        if !choosesSeasons { sent.seasons = [] }
         return sent
     }
 

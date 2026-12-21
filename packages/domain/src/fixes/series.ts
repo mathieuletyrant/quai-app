@@ -23,6 +23,8 @@ import {
   episodesPath,
   episodesRead,
   type MissingEpisode,
+  monitorSeasonsOf,
+  searchSeason,
   type SonarrEpisode,
   SonarrEpisodes,
   SonarrGrabs,
@@ -286,25 +288,8 @@ export const monitorSeasons = (
   }
   const chosen = [...new Set(seasons)].sort((left, right) => left - right)
   return Result.succeed([
-    // Sonarr monitors a season's episodes when the season becomes monitored.
-    {
-      service: "sonarr",
-      method: "POST",
-      path: "/api/v3/seasonpass",
-      body: {
-        series: [{
-          id: target.seriesId,
-          monitored: true,
-          seasons: chosen.map((seasonNumber) => ({ seasonNumber, monitored: true }))
-        }]
-      }
-    },
-    ...chosen.map((seasonNumber): CallRequest => ({
-      service: "sonarr",
-      method: "POST",
-      path: "/api/v3/command",
-      body: { name: "SeasonSearch", seriesId: target.seriesId, seasonNumber }
-    }))
+    monitorSeasonsOf(target.seriesId, chosen),
+    ...chosen.map((seasonNumber) => searchSeason(target.seriesId, seasonNumber))
   ])
 }
 

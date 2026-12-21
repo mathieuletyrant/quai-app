@@ -15,7 +15,7 @@ struct TitleDetailView: View {
     @State private var adding: SearchResult?
     /// The series' id while the add flow works on it.
     @State private var working: String?
-    @State private var monitoring = false
+    @State private var monitorButtonRunning = false
     /// What each Monitor switch is being turned to, by its id, while Radarr or Sonarr is asked.
     @State private var switching: [String: Bool] = [:]
     @State private var notice: String?
@@ -203,7 +203,7 @@ struct TitleDetailView: View {
         if let detail, item.kind == .movie, detail.interactiveSearch == true, !detail.searchable {
             if grabbed.has(allOf: detail) {
                 grabbedTile
-            } else if monitoring {
+            } else if monitorButtonRunning {
                 ProgressView().frame(maxWidth: .infinity)
             } else if hasMonitorSwitch {
                 interactiveSearchButton
@@ -227,7 +227,7 @@ struct TitleDetailView: View {
     /// The Monitor button of a Quai Home older than the switch: a title Radarr or Sonarr doesn't monitor,
     /// monitored and searched for: a series, every season with aired episodes missing.
     @ViewBuilder private var monitorButton: some View {
-        if monitoring {
+        if monitorButtonRunning {
             ProgressView().frame(maxWidth: .infinity)
         } else {
             Button("Monitor") { monitor() }
@@ -237,7 +237,7 @@ struct TitleDetailView: View {
     }
 
     private func monitor() {
-        monitoring = true
+        monitorButtonRunning = true
         notice = nil
         Task {
             do {
@@ -248,7 +248,7 @@ struct TitleDetailView: View {
                 failureTitle = "Couldn't monitor it"
                 failure = error.message(replacing: failure)
             }
-            monitoring = false
+            monitorButtonRunning = false
         }
     }
 
@@ -271,7 +271,11 @@ struct TitleDetailView: View {
             MonitorToggle(
                 title: "Next seasons", line: MonitorSwitch.nextSeasonsLine, isOn: nextSeasons,
                 turningTo: switching[Self.nextSeasonsKey], serviceName: item.serviceName, identifier: "next-seasons-switch"
-            ) { setNextSeasons($0) }
+            ) { monitored in
+                turn(Self.nextSeasonsKey, to: monitored, failureTitle: MonitorSwitch.nextSeasonsFailureTitle) {
+                    try await connection.setNextSeasons(item.id, monitored)
+                }
+            }
                 .padding(.horizontal, 14)
                 .rowHeight(56)
         }
@@ -280,34 +284,26 @@ struct TitleDetailView: View {
     /// Where the Next seasons switch waits among the switches being turned: no library id is that.
     private static let nextSeasonsKey = "nextSeasons"
 
-    private func setNextSeasons(_ monitored: Bool) {
-        switching[Self.nextSeasonsKey] = monitored
-        notice = nil
-        Task {
-            do {
-                try await Felt.result(await connection.setNextSeasons(item.id, monitored))
-                await loadDetail()
-            } catch {
-                failureTitle = MonitorSwitch.nextSeasonsFailureTitle
-                failure = error.message(replacing: failure)
-            }
-            switching[Self.nextSeasonsKey] = nil
+    /// A Monitor switch turned, by the id of what it is for: the title, a season or an episode.
+    private func setMonitored(_ id: String, _ monitored: Bool) {
+        turn(id, to: monitored, failureTitle: MonitorSwitch.failureTitle(turningOn: monitored)) {
+            try await connection.setMonitored(id, monitored)
         }
     }
 
-    /// A Monitor switch turned, by the id of what it is for: the title, a season or an episode.
-    private func setMonitored(_ id: String, _ monitored: Bool) {
-        switching[id] = monitored
+    /// A switch of the page turned: it shows where it goes while its service is asked, then the page reads again.
+    private func turn(_ key: String, to monitored: Bool, failureTitle title: String, _ write: @escaping @MainActor () async throws -> Void) {
+        switching[key] = monitored
         notice = nil
         Task {
             do {
-                try await Felt.result(await connection.setMonitored(id, monitored))
+                try await Felt.result(await write())
                 await loadDetail()
             } catch {
-                failureTitle = MonitorSwitch.failureTitle(turningOn: monitored)
+                failureTitle = title
                 failure = error.message(replacing: failure)
             }
-            switching[id] = nil
+            switching[key] = nil
         }
     }
 

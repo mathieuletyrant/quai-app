@@ -500,7 +500,7 @@ export class LibraryGroup extends HttpApiGroup.make("library")
     })
       .annotate(OpenApi.Identifier, "addChoices")
       .middleware(DeviceAuth),
-    // Adds a title to Radarr or Sonarr: now, for later, or a series for its next seasons. Not found:
+    // Adds a title to Radarr or Sonarr, with Monitor and Search as asked, or a series for its next seasons. Not found:
     // no Radarr or Sonarr for its kind, or a title it doesn't know.
     HttpApiEndpoint.post("add", "/library", {
       payload: AddTitle,
