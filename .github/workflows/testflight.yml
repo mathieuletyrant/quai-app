@@ -16,6 +16,8 @@ jobs:
     # screen, iOS shows it there in an iPhone-sized window.
     runs-on: xcode-27
     env:
+      # The Xcode the ios job builds with (ci.yml), not the image's default.
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
       # The key's ids aren't secret; only the .p8 is.
       ASC_KEY_ID: 4D6F68M2VA
       ASC_ISSUER_ID: 29a0b9aa-1e02-48d7-9695-190bf0d3a923

@@ -202,6 +202,8 @@ jobs:
       contents: write
       pull-requests: write
     env:
+      # Not the image's default, 27.1: its build froze the whole runner until the job's timeout.
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
       # No coverage, no index, one architecture (the runners are Apple silicon): nothing the CI reads.
       # The system git: Xcode's own took 6 minutes to resolve the three packages.
       XCODE_FLAGS: >-
