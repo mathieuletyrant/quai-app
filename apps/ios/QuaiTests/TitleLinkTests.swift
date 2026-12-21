@@ -88,6 +88,8 @@ struct SearchLinkTests {
     }
 
     @Test func twoTapsOnTheSameLinkAreTwoOpenings() throws {
-        #expect(try link("quai://search?query=Dune") != link("quai://search?query=Dune"))
+        let first = try link("quai://search?query=Dune")
+        let second = try link("quai://search?query=Dune")
+        #expect(first != second)
     }
 }
