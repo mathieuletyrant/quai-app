@@ -148,10 +148,9 @@ struct TrackerDownloadsTests {
         #expect(kept.shown == .ratio)
     }
 
-    @Test func thePeriodMenuSaysTheLastDays() {
+    @Test func thePeriodSaysTheLastDays() {
         #expect(StoragePeriod.week.lastTitle == "Last 7 days")
         #expect(StoragePeriod.month.lastTitle == "Last 30 days")
-        #expect(StoragePeriod.allCases.map(\.menuTitle) == ["7 days", "30 days", "Year", "All"])
     }
 }
 

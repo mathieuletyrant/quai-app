@@ -5,8 +5,7 @@ typealias TrackerRatio = Components.Schemas.TrackerRatio
 
 /// Trackers: one measure at a time for every tracker, Downloads first (GLOSSARY: Tracker
 /// downloads), then its ratio or its bonus points (GLOSSARY: Ratio readings), each line with its
-/// indexer's state and opening its page; then Prowlarr's other indexers. The period is a menu
-/// under the title, so the measures keep the one row of tabs.
+/// indexer's state and opening its page; then Prowlarr's other indexers.
 struct TrackersView: View {
     @Environment(Connection.self) private var connection
     @State private var period: StoragePeriod = .month
@@ -31,7 +30,7 @@ struct TrackersView: View {
             ScreenHeader(title: "Trackers", subtitle: shown?.subtitle()) { ProwlarrButton() }
         } content: {
             if !entries.isEmpty {
-                PeriodMenu(period: $period)
+                SegmentedPicker(title: "Period", selection: $period, options: StoragePeriod.allCases, label: \.title)
                 if let measures = shown?.measures, measures.count > 1 {
                     SegmentedPicker(title: "Show", selection: $measure, options: measures, label: \.title)
                 }
@@ -64,7 +63,7 @@ struct TrackersView: View {
 }
 
 extension StoragePeriod {
-    /// Under a title, opening the period's menu: "Last 30 days".
+    /// The period in a sentence: "Last 30 days".
     var lastTitle: String {
         switch self {
         case .week: "Last 7 days"
@@ -72,41 +71,6 @@ extension StoragePeriod {
         case .year: "Last year"
         case .all: "Since the first reading"
         }
-    }
-
-    /// In the period's menu: "30 days".
-    var menuTitle: String {
-        switch self {
-        case .week: "7 days"
-        case .month: "30 days"
-        case .year: "Year"
-        case .all: "All"
-        }
-    }
-}
-
-/// The period a screen shows, as a menu under its title: "Last 30 days ⌄". A choice of one kind
-/// that leaves the screen's one row of tabs to what it shows.
-struct PeriodMenu: View {
-    @Binding var period: StoragePeriod
-
-    var body: some View {
-        Menu {
-            Picker("Period", selection: $period) {
-                ForEach(StoragePeriod.allCases) { Text($0.menuTitle).tag($0) }
-            }
-        } label: {
-            HStack(spacing: 5) {
-                Text(period.lastTitle)
-                Image(systemName: "chevron.down").font(.system(.caption, weight: .bold))
-            }
-            .font(QuaiFont.subheadline.weight(.medium))
-            .foregroundStyle(Palette.accent)
-            .padding(.horizontal, 4)
-            .frame(minHeight: 32)
-        }
-        .accessibilityLabel("Period")
-        .accessibilityValue(period.lastTitle)
     }
 }
 

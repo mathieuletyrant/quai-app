@@ -24,7 +24,7 @@ struct TrackerPage: View {
         Screen {
             ScreenHeader(title: entry?.name ?? "", subtitle: entry?.ratio?.lastReadLine)
         } content: {
-            PeriodMenu(period: $period)
+            SegmentedPicker(title: "Period", selection: $period, options: StoragePeriod.allCases, label: \.title)
             if let tracker = entry?.ratio {
                 TrackerCard(tracker: tracker, period: shownPeriod, downloads: downloads, picked: $picked)
             }
