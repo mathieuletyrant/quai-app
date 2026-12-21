@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// One episode of an unfolded season: its number, its name, then its file (quality, size, the languages
-/// it is heard and read in, the subtitles it misses), or why it has none, with an interactive search for one missing.
+/// it is heard and read in, the subtitles it misses), or why it has none, with Search now and an interactive
+/// search for one missing.
 struct SeasonEpisodeRow: View {
     let episode: SeasonEpisode
     /// Its season's, with Bazarr's; nil when they weren't read.
@@ -10,6 +11,9 @@ struct SeasonEpisodeRow: View {
     let grabbed: Bool
     /// Opens its interactive search; nil when there is none to run.
     let interactiveSearch: (() -> Void)?
+    /// Its own Search now, and where it stands; nil when it misses nothing Sonarr looks for.
+    var search: (() -> Void)?
+    var searchState = SearchAction.State.idle
     /// Its Monitor switch; nil from a Quai Home older than it.
     var monitoring: SeasonsMonitoring?
 
@@ -18,6 +22,14 @@ struct SeasonEpisodeRow: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 facts
                 monitorBookmark
+            }
+            if let search, !grabbed {
+                SearchAction(
+                    title: "Search now", systemImage: "magnifyingglass", asked: "Sonarr is searching", state: searchState,
+                    identifier: "search-\(episode.code)", search: search
+                )
+                .accessibilityLabel("Search now, episode \(episode.episode)")
+                .padding(.leading, 36)
             }
             if let interactiveSearch, !grabbed {
                 SearchAction(

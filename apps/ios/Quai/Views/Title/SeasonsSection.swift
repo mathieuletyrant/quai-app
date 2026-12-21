@@ -71,7 +71,8 @@ struct SeasonsSection: View {
                         SeasonEpisodeRow(
                             episode: episode, subtitles: subtitles?.of(season.id),
                             grabbed: episode.id.map(grabbed.has) == true, interactiveSearch: interactiveSearch(for: episode, of: season),
-                            monitoring: monitoring
+                            search: searchNow(for: episode, of: season),
+                            searchState: episode.id.map(state(of:)) ?? .idle, monitoring: monitoring
                         )
                     }
                     filesSummary(season)
@@ -181,7 +182,16 @@ struct SeasonsSection: View {
         return { interactiveSearch(id, episode.code) }
     }
 
-    private func state(of season: SeasonDetail) -> SearchAction.State {
-        searched.contains(season.id) ? .asked : searching == season.id ? .running : .idle
+    /// An episode's own Search now, for the same ones: Sonarr picks what to grab for it alone.
+    private func searchNow(for episode: SeasonEpisode, of season: SeasonDetail) -> (() -> Void)? {
+        guard let id = episode.id, season.isSearched, season.misses(episode) else { return nil }
+        return { search(id) }
+    }
+
+    private func state(of season: SeasonDetail) -> SearchAction.State { state(of: season.id) }
+
+    /// Where the Search now of this id stands: a season's, or an episode's.
+    private func state(of id: String) -> SearchAction.State {
+        searched.contains(id) ? .asked : searching == id ? .running : .idle
     }
 }

@@ -570,8 +570,8 @@ next title watched or added taking its place, until it is brought back (`bring-b
 for its sources; the titles set aside are under the ideas. Kept on Quai Home (`suggestions/set-aside/`).
 _Avoid_: muted, blocked, excluded (for a source), seed
 
-**Search now**. Radarr or Sonarr looking on the indexers, at once, for what a title or one season
-misses, and grabbing what it finds as it would on its own: a movie monitored, out and without its
+**Search now**. Radarr or Sonarr looking on the indexers, at once, for what a title, one season or
+one episode misses, and grabbing what it finds as it would on its own: a movie monitored, out and without its
 file; a series' monitored aired episodes without theirs, by episode (a season or series search would
 look for upgrades too). Never for a file already on disk. Offered on the *Title page*; journaled.
 To pick the release oneself: an *interactive search*.
