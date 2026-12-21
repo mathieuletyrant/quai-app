@@ -15,7 +15,8 @@ private enum FixSheet: Identifiable {
     }
 }
 
-/// The To fix screen: one card per problem, each with its one-tap fixes.
+/// The To fix screen: one card per problem, each with its one-tap fixes; under them, those let go
+/// that can still be kept.
 struct FixesView: View {
     @Environment(Connection.self) private var connection
     @State private var sheet: FixSheet?
@@ -55,6 +56,9 @@ struct FixesView: View {
             ForEach(items) { fix in
                 FixCard(fix: fix, busy: working == fix.id) { action in perform(action, on: fix) }
             }
+            if let letGo = connection.fixes?.letGo, !letGo.isEmpty {
+                letGoMenu(letGo)
+            }
         }
         .refreshable { await connection.loadFixes(now: true) }
         .task { await connection.loadFixes() }
@@ -93,6 +97,23 @@ struct FixesView: View {
         case let .remove(blocklist): run(fix) { try await connection.removeDownload(fix, blocklist: blocklist) }
         case .disable, .enable: switchIndexer(action, of: fix)
         }
+    }
+
+    /// "2 let go", under the list, as For you's titles set aside: each kept after all from its menu.
+    private func letGoMenu(_ letGo: [Fix]) -> some View {
+        Menu {
+            Section("Keep") {
+                ForEach(letGo) { fix in
+                    Button(fix.title, systemImage: "arrow.uturn.backward") { run(fix) { try await connection.keep(fix) } }
+                }
+            }
+        } label: {
+            Label("\(letGo.count) let go", systemImage: "eye.slash")
+                .font(QuaiFont.caption)
+                .foregroundStyle(Palette.accent)
+                .frame(maxWidth: .infinity)
+        }
+        .disabled(working != nil)
     }
 
     /// Delete's confirmation, as on the title's page; an older Quai, which gives no library id, deletes it at once.

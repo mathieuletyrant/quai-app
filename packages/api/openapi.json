@@ -9013,6 +9013,12 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "letGo": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Fix"
+            }
+          },
           "unavailable": {
             "type": "array",
             "items": {

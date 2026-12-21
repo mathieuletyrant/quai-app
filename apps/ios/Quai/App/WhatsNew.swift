@@ -26,6 +26,13 @@ struct WhatsNew {
             needsHome: boardsHome
         ),
         Novelty(
+            id: "keepAfterAll",
+            systemImage: "arrow.uturn.backward",
+            title: "Change your mind",
+            line: "A deletion let go waits under To fix, to keep it after all. In Upcoming, a tap opens its title.",
+            needsHome: "3.45.0"
+        ),
+        Novelty(
             id: "silo",
             systemImage: "play.tv.fill",
             title: "Silo, beside Jellyfin and Plex",

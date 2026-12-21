@@ -326,19 +326,40 @@ describe("upcoming route", () => {
         services: [...everything],
         answer: recordedHome(realHome, {
           "reclaimerr GET /api/v1/candidates": () =>
-            silent ? { status: 500 } : { json: fixture("real/reclaimerr/candidates.json") }
+            silent ? { status: 500 } : { json: fixture("real/reclaimerr/candidates.json") },
+          // Runner in Radarr, by its TMDB id: the title its row opens.
+          "radarr GET /api/v3/movie": () => {
+            const movies = fixture("real/radarr/movies.json") as ReadonlyArray<Record<string, unknown>>
+            return { json: [...movies, { ...movies[0], id: 77, title: "Runner", year: 2026, tmdbId: 1377237 }] }
+          }
         })
       })
       yield* home.connect
       const api = yield* pairedApi
       const going = (items: ReadonlyArray<UpcomingItem>) =>
         items.filter((item) => item.kind === "plannedDeletion").map((item) => item.title)
-      const before = going((yield* api.upcoming.list({ query: {} })).items)
+      const listed = (yield* api.upcoming.list({ query: {} })).items
+      const before = going(listed)
       expect(before).toContain("Runner")
+      expect(listed.find((item) => item.title === "Runner")).toMatchObject({
+        libraryId: "movie:77",
+        fixId: "deletion-9"
+      })
 
-      // Let go in To fix: Reclaimerr deletes it all the same.
-      yield* (yield* Fixes).letGo("deletion-9")
-      expect(going((yield* api.upcoming.list({ query: {} })).items)).toEqual(before)
+      // Let go in To fix: Reclaimerr deletes it all the same. Its row still opens To fix, which
+      // shows it let go, to keep it after all.
+      const fixes = yield* Fixes
+      yield* fixes.letGo("deletion-9")
+      const runner = (items: ReadonlyArray<UpcomingItem>) => items.find((item) => item.title === "Runner")!
+      const after = (yield* api.upcoming.list({ query: {} })).items
+      expect(going(after)).toEqual(before)
+      expect(runner(after)).toMatchObject({ libraryId: "movie:77", fixId: "deletion-9" })
+      // Of a kind the home doesn't watch: To fix doesn't show it, the row opens its title alone.
+      const { watched } = yield* fixes.settings
+      yield* fixes.saveSettings({ watched: watched.filter((kind) => kind !== "plannedDeletion") })
+      const unwatched = runner((yield* api.upcoming.list({ query: {} })).items)
+      expect(unwatched.fixId).toBeUndefined()
+      expect(unwatched.libraryId).toBe("movie:77")
 
       silent = true
       yield* TestClock.adjust(workedOutEveryMs)

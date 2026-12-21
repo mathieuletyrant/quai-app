@@ -64,11 +64,27 @@ export const releaseItems = (
  */
 export const dueAt = (atSeconds: number, now: number): number => Math.max(atSeconds, Math.floor(now / 1000))
 
+/**
+ * What a deletion's or a removal's row opens: its title's page, when found, and To fix while it
+ * shows the fix (`listed`: on its list, or let go). Of a kind the home doesn't watch, or ignored
+ * for now, it still happens, but To fix doesn't show it.
+ */
+const opens = (found: Detected, listed: ReadonlySet<string>) => {
+  const libraryId = found.target.kind === "candidate" || found.target.kind === "removal"
+    ? found.target.libraryId
+    : undefined
+  return {
+    ...(libraryId === undefined ? {} : { libraryId }),
+    ...(listed.has(found.fix.id) ? { fixId: found.fix.id } : {})
+  }
+}
+
 /** Reclaimerr's planned deletions; one whose date passed goes at its next run, shown now. */
 export const plannedDeletionItems = (
   detected: ReadonlyArray<Detected>,
   now: number,
-  frees: ReadonlyMap<number, number>
+  frees: ReadonlyMap<number, number>,
+  listed: ReadonlySet<string>
 ): ReadonlyArray<UpcomingItem> =>
   detected.flatMap((found): ReadonlyArray<UpcomingItem> => {
     if (found.fix.deletion === undefined || found.target.kind !== "candidate") return []
@@ -83,12 +99,16 @@ export const plannedDeletionItems = (
       timed: found.fix.deletion.exact,
       earliest: !found.fix.deletion.exact,
       ...(freesBytes === undefined ? {} : { freesBytes }),
-      fixId: found.fix.id
+      ...opens(found, listed)
     }]
   })
 
 /** Cleanuparr's stuck removals: at its next queue cleaning, if the download is still stuck then. */
-export const stuckRemovalItems = (detected: ReadonlyArray<Detected>, now: number): ReadonlyArray<UpcomingItem> =>
+export const stuckRemovalItems = (
+  detected: ReadonlyArray<Detected>,
+  now: number,
+  listed: ReadonlySet<string>
+): ReadonlyArray<UpcomingItem> =>
   detected.flatMap((found): ReadonlyArray<UpcomingItem> =>
     found.fix.removal === undefined ? [] : [{
       id: found.fix.id,
@@ -100,7 +120,7 @@ export const stuckRemovalItems = (detected: ReadonlyArray<Detected>, now: number
       at: dueAt(found.fix.removal.removesAt ?? 0, now),
       timed: found.fix.removal.removesAt !== undefined && found.fix.removal.removesAt * 1000 >= now,
       earliest: true,
-      fixId: found.fix.id
+      ...opens(found, listed)
     }]
   )
 

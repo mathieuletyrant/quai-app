@@ -110,7 +110,9 @@ struct HomeView: View {
             Screen {
                 TabHeader(eyebrow: Date.now.eyebrow, title: Date.now.partOfDay) {
                     if !isLoading, pages.count > 1 {
-                        BoardDots(boards: boardsShown, new: newBoard, current: boardOnScreen, select: { show($0) }) {
+                        BoardDots(boards: boardsShown, new: newBoard, current: boardOnScreen) {
+                            show($0)
+                        } drop: {
                             edit(.moveToBoard($0, $1))
                         }
                         .transition(.opacity)
