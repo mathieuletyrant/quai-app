@@ -302,7 +302,8 @@ _Avoid_: page (a title's, a tracker's), screen, tab, dashboard
 **Transfers** (`Transfers`, `TransfersTile`, `TransfersView`). The Home tile of what the home's download clients take
 and send now: their speeds, down and up, added up over every client that answered, whatever the
 torrents are (one added by hand, with no **Download** behind it, counts). Idle when nothing moves;
-the client's name when none answers; no tile in a home without a download client. The one Home tile
+the client's name when none answers; no tile in a home without a download client. Large, it also
+counts their torrents by what each does now: downloading, seeding, *stopped*. The one Home tile
 that is followed (**Follow**). It opens the screen of the same name: every torrent of the download
 clients (`Torrent`), finished or not, each with what it does now (*downloading*, *seeding*, *paused*
 or *error*: queued, checked or stalled, it is still downloading or seeding), how far it is, its

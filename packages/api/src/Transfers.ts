@@ -10,13 +10,25 @@ export const TransferSpeeds = Schema.Struct({
 }).annotate({ identifier: "TransferSpeeds" })
 export type TransferSpeeds = typeof TransferSpeeds.Type
 
+/** How many torrents the download clients have, by what each does now: Transfers' own filters. */
+export const TorrentCounts = Schema.Struct({
+  downloading: Schema.Finite,
+  seeding: Schema.Finite,
+  /** Paused, or in error. */
+  stopped: Schema.Finite
+}).annotate({ identifier: "TorrentCounts" })
+export type TorrentCounts = typeof TorrentCounts.Type
+
 /**
- * The Home's Transfers tile (GLOSSARY): the speeds of the home's download clients, read now. With
- * neither speeds nor a client that didn't answer, the home has no download client: no tile.
+ * The Home's Transfers tile (GLOSSARY): the speeds of the home's download clients, read now, and
+ * how many torrents they have. With neither speeds nor a client that didn't answer, the home has no
+ * download client: no tile.
  */
 export const Transfers = Schema.Struct({
   /** Those of every download client that answered, added up. Absent when none did. */
   speeds: Schema.optionalKey(TransferSpeeds),
+  /** The torrents of every download client that listed them, counted together. Absent when none did. */
+  counts: Schema.optionalKey(TorrentCounts),
   /** The download clients Quai Home reaches that didn't answer. */
   notAnswering: Schema.Array(DownloadClientService)
 }).annotate({ identifier: "Transfers" })

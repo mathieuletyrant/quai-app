@@ -334,45 +334,6 @@ struct TileCount: View {
     }
 }
 
-/// One of a large tile's speeds, read at a glance: its arrow in the tile's color, its number large, its
-/// unit small after it ("12.4" then "MB/s"). Grey at zero. It rolls when it changes.
-struct TileSpeed: View {
-    let systemImage: String
-    /// "12.4 MB/s": cut at its last space into the number and the unit.
-    let speed: String
-    let color: Color
-    var moves = true
-
-    /// "12.4 MB/s" as "12.4" and "MB/s"; a speed without a space, whole as its number.
-    static func parts(of speed: String) -> (number: String, unit: String) {
-        guard let space = speed.lastIndex(where: \.isWhitespace) else { return (speed, "") }
-        return (String(speed[..<space]), String(speed[speed.index(after: space)...]))
-    }
-
-    private var parts: (number: String, unit: String) { Self.parts(of: speed) }
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: systemImage)
-                .font(TileFont.symbol)
-                .foregroundStyle(moves ? color : TileInk.faint)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(parts.number)
-                    .font(TileFont.reading)
-                    .foregroundStyle(moves ? TileInk.text : TileInk.muted)
-                    .rolls(with: parts.number)
-                Text(parts.unit)
-                    .font(TileFont.captionEmphasized)
-                    .foregroundStyle(TileInk.muted)
-            }
-            .monospacedDigit()
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
 /// A `TileCount` and what it counts under it, in the captions' grey.
 struct TileFigure: View {
     let count: Int

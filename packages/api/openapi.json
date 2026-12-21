@@ -7206,6 +7206,9 @@
           "speeds": {
             "$ref": "#/components/schemas/TransferSpeeds"
           },
+          "counts": {
+            "$ref": "#/components/schemas/TorrentCounts"
+          },
           "notAnswering": {
             "type": "array",
             "items": {
@@ -7221,6 +7224,26 @@
         },
         "required": [
           "notAnswering"
+        ],
+        "additionalProperties": false
+      },
+      "TorrentCounts": {
+        "type": "object",
+        "properties": {
+          "downloading": {
+            "type": "number"
+          },
+          "seeding": {
+            "type": "number"
+          },
+          "stopped": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "downloading",
+          "seeding",
+          "stopped"
         ],
         "additionalProperties": false
       },

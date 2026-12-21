@@ -4,6 +4,7 @@ import {
   type Torrent,
   type TorrentAction,
   TorrentActionFailed,
+  type TorrentCounts,
   type TorrentRef,
   type Torrents,
   type Transfers as TransfersRead
@@ -43,6 +44,25 @@ export const transfersOf = (
   }
 }
 
+/**
+ * How many torrents the download clients have, by what each does now (stopped: paused, or in
+ * error): those of each client that listed them, counted together. None when no client did.
+ */
+export const countsOf = (
+  said: ReadonlyArray<readonly [DownloadClient, Option.Option<ReadonlyArray<ListedTorrent>>]>
+): Option.Option<TorrentCounts> => {
+  const listed = said.flatMap(([, torrents]) => Option.toArray(torrents))
+  if (listed.length === 0) return Option.none()
+  const states = listed.flat().map(torrentStateOf)
+  const count = (...counted: ReadonlyArray<ReturnType<typeof torrentStateOf>>) =>
+    states.filter((state) => counted.includes(state)).length
+  return Option.some({
+    downloading: count("downloading"),
+    seeding: count("seeding"),
+    stopped: count("paused", "error")
+  })
+}
+
 /** A client's torrent as Transfers lists it: its time left only while it downloads and the client can tell. */
 export const torrentOf = (client: DownloadClient, torrent: ListedTorrent): Torrent => {
   const state = torrentStateOf(torrent)
@@ -79,8 +99,8 @@ export const torrentsOf = (
 })
 
 /**
- * Transfers (GLOSSARY): what the home's download clients take and send now, for the Home's tile,
- * and every torrent they have, for the screen it opens.
+ * Transfers (GLOSSARY): what the home's download clients take and send now and how many torrents
+ * they have, for the Home's tile, and every torrent, for the screen it opens.
  */
 export class Transfers extends Context.Service<Transfers, {
   readonly read: Effect.Effect<TransfersRead, HomeOffline>
@@ -162,7 +182,16 @@ export class Transfers extends Context.Service<Transfers, {
         })
 
       return {
-        read: Effect.map(ask((client) => client.transferRead), transfersOf),
+        // The speeds and the torrents, asked together: the tile says both.
+        read: Effect.map(
+          Effect.all([ask((client) => client.transferRead), ask((client) => client.torrentsRead)], {
+            concurrency: "unbounded"
+          }),
+          ([speeds, listed]) => ({
+            ...transfersOf(speeds),
+            ...Option.match(countsOf(listed), { onNone: () => ({}), onSome: (counts) => ({ counts }) })
+          })
+        ),
         torrents: Effect.map(ask((client) => client.torrentsRead), torrentsOf),
         act
       }

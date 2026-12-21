@@ -37,11 +37,6 @@ enum TransfersReading: Equatable {
         }
     }
 
-    /// The large tile's two speeds, without their arrows: "12.4 MB/s" and "1.1 MB/s"; nil when nothing moves.
-    var speeds: (down: String, up: String)? {
-        if case let .moving(down, up) = self { (Format.speed(down), Format.speed(up)) } else { nil }
-    }
-
     /// Under the download speed on the small tile, alone on the large one's line when nothing
     /// moves: "↑ 1.1 MB/s", "Idle", "qBittorrent down".
     var under: String {
@@ -50,6 +45,10 @@ enum TransfersReading: Equatable {
         case .idle: "Idle"
         case let .notAnswering(name): "\(name) down"
         }
+    }
+
+    var isMoving: Bool {
+        if case .moving = self { true } else { false }
     }
 
     /// Something comes down: the download speed is the reading, not a grey zero.
@@ -81,9 +80,19 @@ enum TransfersReading: Equatable {
     }
 }
 
+extension Components.Schemas.TorrentCounts {
+    /// "2 downloading · 8 seeding · 1 stopped", in Transfers' own filters' words: always the three,
+    /// a state none is in at zero, so the line never changes shape.
+    func line(locale: Locale = .current) -> String {
+        [(downloading, "downloading"), (seeding, "seeding"), (stopped, "stopped")]
+            .map { "\(Format.count($0.0, locale: locale)) \($0.1)" }
+            .joined(separator: " · ")
+    }
+}
+
 /// The Home's Transfers tile: what the download clients take and send now, followed (GLOSSARY:
 /// Follow) while the Home is shown, which its dot says. Large, its two speeds side by side under
-/// its header, sharing its width, each read whole; small, the download speed over the upload's. It opens Transfers,
+/// its header, each read whole, and under them how many torrents download, seed or are stopped; small, the download speed over the upload's. It opens Transfers,
 /// in a home whose Quai Home lists the torrents.
 struct TransfersTile: View {
     let reading: TransfersReading
@@ -92,6 +101,9 @@ struct TransfersTile: View {
     var small = false
     /// A tap opens Transfers.
     var opens = false
+    /// "2 downloading · 8 seeding · 0 stopped": under the large tile's speeds; nil from a Quai Home
+    /// that doesn't count them.
+    var counts: String?
 
     private var color: Color { reading.isNotAnswering ? Palette.alert : Palette.transfers }
     private var dotBeats: Bool { follows && !reading.isNotAnswering }
@@ -101,7 +113,7 @@ struct TransfersTile: View {
             if small { smallBody } else { largeBody }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(reading.spoken)
+        .accessibilityLabel([reading.spoken, small ? nil : counts].compactMap(\.self).joined(separator: ", "))
         .accessibilityHint(opens ? "Opens Transfers: every torrent" : "")
     }
 
@@ -123,10 +135,10 @@ struct TransfersTile: View {
     private var largeBody: some View {
         Tile {
             TileHeader(title: "Transfers", systemImage: "arrow.up.arrow.down", color: color, opens: opens, follows: dotBeats)
-            if let speeds = reading.speeds {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    TileSpeed(systemImage: "arrow.down", speed: speeds.down, color: color, moves: reading.downloads)
-                    TileSpeed(systemImage: "arrow.up", speed: speeds.up, color: color, moves: reading.uploads)
+            if reading.isMoving {
+                HStack(alignment: .firstTextBaseline, spacing: 16) {
+                    speed(reading.down, moves: reading.downloads)
+                    speed(reading.up, moves: reading.uploads)
                 }
             } else {
                 Text(reading.under)
@@ -134,7 +146,23 @@ struct TransfersTile: View {
                     .foregroundStyle(reading.isNotAnswering ? TileInk.alert : TileInk.muted)
                     .lineLimit(1)
             }
+            if let counts {
+                TileCaption(text: counts)
+                    .monospacedDigit()
+                    .rolls(with: counts)
+            }
         }
+    }
+
+    /// One of the large tile's two speeds: in the text color while it moves, grey at zero.
+    private func speed(_ text: String, moves: Bool) -> some View {
+        Text(text)
+            .font(TileFont.value)
+            .monospacedDigit()
+            .foregroundStyle(moves ? TileInk.text : TileInk.muted)
+            .rolls(with: text)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
     }
 
     /// The upload speed, in the text color when it is all that moves; "Idle"; the client down.

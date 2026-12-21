@@ -472,7 +472,10 @@ struct HomeView: View {
     @ViewBuilder private func transfersTile(small: Bool) -> some View {
         if let reading = transfersReading {
             let opens = connection.listsTorrents
-            let tile = TransfersTile(reading: reading, follows: connection.transfersAnswered, small: small, opens: opens)
+            let tile = TransfersTile(
+                reading: reading, follows: connection.transfersAnswered, small: small, opens: opens,
+                counts: connection.transfers?.counts?.line()
+            )
             Group {
                 if opens {
                     opening(.transfers) { TransfersView() } label: { tile }

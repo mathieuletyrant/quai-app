@@ -330,10 +330,58 @@ describe("GET /api/services", () => {
 describe("GET /api/transfers", () => {
   const stats = { arguments: { downloadSpeed: 2_500_000, uploadSpeed: 40_000 }, result: "success" }
   const transmission = { [transmissionRoute]: transmissionRpc({ "session-stats": { json: stats } }) }
+  const listing = { ...routes, "qbittorrent GET /api/v2/torrents/info": "qbittorrent/torrents-all.json" }
 
   it.effect("the download client's speeds, in bytes per second", () =>
     Effect.gen(function*() {
       const { transfers } = yield* phoneOn({ answer: recordedHome(routes) })
+      expect(yield* transfers.transfers()).toEqual({ speeds: { down: 12_400_000, up: 1_100_000 }, notAnswering: [] })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("how many torrents download, seed or are stopped (paused or in error), with the speeds", () =>
+    Effect.gen(function*() {
+      const { transfers } = yield* phoneOn({
+        answer: recordedHome({ ...routes, "qbittorrent GET /api/v2/torrents/info": "qbittorrent/torrents-all.json" }),
+        services: ["qbittorrent"]
+      })
+      expect(yield* transfers.transfers()).toEqual({
+        speeds: { down: 12_400_000, up: 1_100_000 },
+        counts: { downloading: 1, seeding: 1, stopped: 2 },
+        notAnswering: []
+      })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("several download clients: their torrents counted together", () =>
+    Effect.gen(function*() {
+      const { transfers } = yield* phoneOn({
+        answer: recordedHome({
+          ...routes,
+          "qbittorrent GET /api/v2/torrents/info": "qbittorrent/torrents-all.json",
+          [transmissionRoute]: transmissionRpc({
+            "session-stats": { json: stats },
+            "torrent-get": "transmission/torrent-get-all.json"
+          })
+        }),
+        services: ["qbittorrent", "transmission"]
+      })
+      expect((yield* transfers.transfers()).counts).toEqual({ downloading: 2, seeding: 2, stopped: 4 })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a client with no torrent counts none", () =>
+    Effect.gen(function*() {
+      const { transfers } = yield* phoneOn({
+        answer: recordedHome({ ...routes, "qbittorrent GET /api/v2/torrents/info": { json: [] } }),
+        services: ["qbittorrent"]
+      })
+      expect((yield* transfers.transfers()).counts).toEqual({ downloading: 0, seeding: 0, stopped: 0 })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a client that gives its speeds but doesn't list its torrents: the speeds, and no counts", () =>
+    Effect.gen(function*() {
+      const { transfers } = yield* phoneOn({
+        answer: recordedHome({ ...routes, "qbittorrent GET /api/v2/torrents/info": { status: 500 } }),
+        services: ["qbittorrent"]
+      })
       expect(yield* transfers.transfers()).toEqual({ speeds: { down: 12_400_000, up: 1_100_000 }, notAnswering: [] })
     }).pipe(Effect.provide(TestApp)))
 
@@ -377,25 +425,27 @@ describe("GET /api/transfers", () => {
       expect(yield* transfers.transfers()).toEqual({ speeds: { down: 12_400_000, up: 1_100_000 }, notAnswering: [] })
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("followed: asked again within the 5 s, one call; after them, the client is asked again", () =>
+  it.effect("followed: asked again within the 5 s, nothing more is asked; after them, the client is asked again", () =>
     Effect.gen(function*() {
-      const { home, transfers } = yield* phoneOn({ answer: recordedHome(routes), services: ["qbittorrent"] })
+      const { home, transfers } = yield* phoneOn({ answer: recordedHome(listing), services: ["qbittorrent"] })
       yield* transfers.transfers()
       yield* TestClock.adjust(answerKeptMs - 1)
       yield* transfers.transfers()
-      expect(home.calls).toHaveLength(1)
+      // Its speeds and its torrents: two calls a read.
+      expect(home.calls).toHaveLength(2)
       yield* TestClock.adjust(1)
       yield* transfers.transfers()
-      expect(home.calls).toHaveLength(2)
+      expect(home.calls).toHaveLength(4)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("the Services tile read a minute ago doesn't hold the speeds back", () =>
     Effect.gen(function*() {
-      const { api, home, transfers } = yield* phoneOn({ answer: recordedHome(routes), services: ["qbittorrent"] })
+      const { api, home, transfers } = yield* phoneOn({ answer: recordedHome(listing), services: ["qbittorrent"] })
       yield* api.overview()
       yield* TestClock.adjust(answerKeptMs)
       yield* transfers.transfers()
-      expect(home.calls).toHaveLength(2)
+      // The Services tile's call, then the speeds and the torrents.
+      expect(home.calls).toHaveLength(3)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Quai Home offline: 503", () =>
@@ -500,7 +550,7 @@ describe("GET /api/transfers/torrents", () => {
       expect((yield* silent.transfers.torrents()).unavailable).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("followed: asked again within the 5 s, one call; after them, the client is asked again", () =>
+  it.effect("followed: asked again within the 5 s, nothing more is asked; after them, the client is asked again", () =>
     Effect.gen(function*() {
       const { home, transfers } = yield* phoneOn({ answer: recordedHome(listed), services: ["qbittorrent"] })
       yield* transfers.torrents()
