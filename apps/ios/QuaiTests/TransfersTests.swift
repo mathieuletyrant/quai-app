@@ -17,17 +17,32 @@ struct TransfersTests {
 
     @Test func theLargeTileReadsBothSpeedsWholeEachGreyAtZero() throws {
         let both = try #require(TransfersReading(transfers(down: 12_400_000, up: 1_100_000)))
-        #expect(both.isMoving)
         #expect(both.up == "↑ \(Format.speed(1_100_000))")
         #expect(both.downloads && both.uploads)
         let seeds = try #require(TransfersReading(transfers(down: 0, up: 31_000)))
-        #expect(seeds.isMoving)
         #expect(!seeds.downloads && seeds.uploads)
         let takes = try #require(TransfersReading(transfers(down: 5000, up: 0)))
         #expect(takes.downloads && !takes.uploads)
+    }
+
+    @Test func theLargeTileHasItsTwoSpeedsOnlyWhileSomethingMoves() throws {
+        let both = try #require(TransfersReading(transfers(down: 12_400_000, up: 1_100_000)))
+        #expect(both.speeds?.down == Format.speed(12_400_000))
+        #expect(both.speeds?.up == Format.speed(1_100_000))
+        let seeds = try #require(TransfersReading(transfers(down: 0, up: 31_000)))
+        #expect(seeds.speeds?.down == Format.speed(0))
         // Idle or no client answering: one word in their place.
-        #expect(try !#require(TransfersReading(transfers(down: 0))).isMoving)
-        #expect(try !#require(TransfersReading(transfers(notAnswering: [.qbittorrent]))).isMoving)
+        #expect(try #require(TransfersReading(transfers(down: 0))).speeds == nil)
+        #expect(try #require(TransfersReading(transfers(notAnswering: [.qbittorrent]))).speeds == nil)
+    }
+
+    @Test func aSpeedIsCutIntoItsNumberAndItsUnit() {
+        #expect(TileSpeed.parts(of: "12.4 MB/s") == ("12.4", "MB/s"))
+        #expect(TileSpeed.parts(of: "0 bytes/s") == ("0", "bytes/s"))
+        // French groups thousands with a space: the number keeps it.
+        #expect(TileSpeed.parts(of: "1 024 kB/s") == ("1 024", "kB/s"))
+        #expect(TileSpeed.parts(of: "fast") == ("fast", ""))
+        #expect(TileSpeed.parts(of: "") == ("", ""))
     }
 
     @Test func seedingOnlyTheUploadIsWhatIsRead() throws {
