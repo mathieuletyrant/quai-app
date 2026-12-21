@@ -66,6 +66,18 @@ struct HomeView: View {
     @State private var editStatus: String?
     /// Free up space, opened from the large Storage tile's line.
     @State private var freesUpSpace = false
+    /// The board on screen, by its place among the iPhone's boards (GLOSSARY: Board).
+    @State private var board: Int? = 0
+    /// Where the boards' scroll is: `show` moves it by a board's width.
+    @State private var boardsPosition = ScrollPosition()
+    /// Each board's height: the Home is as tall as the one on screen.
+    @State private var boardHeights: [Int: CGFloat] = [:]
+    /// Where the boards are on the screen: a swipe there is theirs, one anywhere else on the Home is `swipe`'s.
+    @State private var boardsFrame = CGRect.zero
+    /// A swipe is taking the Home from a board to another.
+    @State private var boardsMoving = false
+    /// A tile just sent to another board: the Home goes there with it.
+    @State private var followed: HomeTile?
     /// Ties each tile to the screen it opens (`opening`).
     @Namespace private var zoom
 
@@ -96,7 +108,14 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             Screen {
-                TabHeader(eyebrow: Date.now.eyebrow, title: Date.now.partOfDay)
+                TabHeader(eyebrow: Date.now.eyebrow, title: Date.now.partOfDay) {
+                    if !isLoading, pages.count > 1 {
+                        BoardDots(boards: boardsShown, new: newBoard, current: boardOnScreen, select: { show($0) }) {
+                            edit(.moveToBoard($0, $1))
+                        }
+                        .transition(.opacity)
+                    }
+                }
             } content: {
                 VStack(alignment: .leading, spacing: Metrics.tileSpacing) {
                     if isLoading {
@@ -115,7 +134,7 @@ struct HomeView: View {
                             vpnTile(vpn)
                                 .transition(.opacity)
                         }
-                        tiles
+                        boards
                             .transition(.opacity)
                         if editing, !layout.hiddenTiles.isEmpty {
                             HiddenTilesBar(tiles: layout.hiddenTiles, edit: edit)
@@ -125,10 +144,13 @@ struct HomeView: View {
                 }
                 .animation(.smooth(duration: 0.35), value: isLoading)
                 .animation(.smooth(duration: 0.3), value: layout)
+                .animation(.smooth(duration: 0.3), value: boardOnScreen)
                 .animation(.smooth(duration: 0.25), value: editing)
                 .animation(.smooth(duration: 0.35), value: connection.library == nil)
                 .animation(.smooth(duration: 0.35), value: connection.services?.vpn?.up)
             }
+            // Beside the scroll: it would take the vertical drag with it.
+            .simultaneousGesture(boardSwipe, isEnabled: pages.count > 1)
             // A fix notified, tapped: its list.
             .navigationDestination(isPresented: $taps.opensFixes) { FixesView() }
             // The tiles are read each time the tab opens (`RootView`), not polled: Quai Home works the
@@ -149,12 +171,143 @@ struct HomeView: View {
         }
     }
 
-    /// The tiles once the first reads have answered, as this iPhone arranged them: each one only
+    /// The boards with something to show, left to right, by their place among the iPhone's boards.
+    private var boardsShown: [Int] { layout.boardsShown(showing: has) }
+
+    /// The new board's place, while the Home is edited: after the last one. None in a home that wouldn't keep it.
+    private var newBoard: Int? { editing && connection.keepsBoards ? layout.boards.count : nil }
+
+    /// What a swipe goes through: the boards, then the new one while the Home is edited.
+    private var pages: [Int] { boardsShown + (newBoard.map { [$0] } ?? []) }
+
+    /// The board on screen; the first one when the one it was on is gone.
+    private var boardOnScreen: Int? {
+        board.flatMap { pages.contains($0) ? $0 : nil } ?? pages.first
+    }
+
+    /// Goes with the tile just moved to this board, once the board is laid out with it: a board
+    /// just made isn't there to go to before.
+    private func follow(to laidOut: Int) {
+        guard let followed, layout.board(of: followed) == laidOut else { return }
+        self.followed = nil
+        Task { show(laidOut) }
+    }
+
+    /// Brings a board on screen. By its place times the page's width, not by its name: a board just
+    /// made, or one whose height is changing, is not yet one the scroll finds.
+    private func show(_ page: Int, animated: Bool = true) {
+        guard let place = pages.firstIndex(of: page) else { return }
+        board = page
+        withAnimation(animated ? .smooth(duration: 0.3) : nil) {
+            boardsPosition.scrollTo(x: CGFloat(place) * boardsFrame.width)
+        }
+    }
+
+    /// The Home's boards side by side, one on screen at a time: a swipe left or right changes it
+    /// (GLOSSARY: Board). With one board, nothing to swipe. While the Home is edited, the new board
+    /// comes last, and a tile dropped on an edge moves to the board on that side.
+    private var boards: some View {
+        let shown = boardsShown
+        // As tall as the board on screen; as the tallest one while a swipe brings another in, so none comes in cut.
+        let height = boardsMoving ? pages.compactMap { boardHeights[$0] }.max() : boardOnScreen.flatMap { boardHeights[$0] }
+        return ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(shown, id: \.self) { index in
+                    tiles(on: index)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                            boardHeights[index] = $0
+                            follow(to: index)
+                        }
+                        .boardPage(height: height)
+                }
+                if let newBoard {
+                    NewBoard { edit(.moveToBoard($0, newBoard)) }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { boardHeights[newBoard] = $0 }
+                        .boardPage(height: height)
+                        .id(newBoard)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollPosition($boardsPosition)
+        // A swipe's own: the board most of the page shows.
+        .onScrollGeometryChange(for: Int.self) { scroll in
+            Int((scroll.contentOffset.x / max(scroll.containerSize.width, 1)).rounded())
+        } action: { _, place in
+            if pages.indices.contains(place) { board = pages[place] }
+        }
+        .scrollIndicators(.hidden)
+        .scrollDisabled(pages.count < 2)
+        .onScrollPhaseChange { _, phase in boardsMoving = phase != .idle }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { boardsFrame = $0 }
+        .overlay { if editing { boardEdges } }
+        // A scroll shows its content under the bars beside it too (the tabs, on a wide screen): the next board stays out of there.
+        .clipped()
+        // Edge to edge: a board leaves by the page's edge, not the gutter's.
+        .padding(.horizontal, -Metrics.gutter)
+        // The room `boardPage` leaves around a board, taken back.
+        .padding(.vertical, -Metrics.boardMargin)
+        .onChange(of: layout) { before, _ in
+            // To a board that was there: at once. Its height may not change (a small tile beside another), so `follow` wouldn't hear of it.
+            guard let followed, let next = layout.board(of: followed), before.boards.indices.contains(next) else { return }
+            self.followed = nil
+            Task { show(next) }
+        }
+        .onChange(of: pages) {
+            // The board on screen may have changed place, or gone (emptied, or the new one once Done): then the nearest one left.
+            guard let board, let next = pages.contains(board) ? board : pages.last(where: { $0 < board }) ?? pages.first else { return }
+            show(next, animated: next != board)
+        }
+        // A page of another width (the iPhone turned, opened or closed): the same board, where it now is.
+        .onChange(of: boardsFrame.width) {
+            if let boardOnScreen { show(boardOnScreen, animated: false) }
+        }
+    }
+
+    /// A swipe left or right anywhere else on the Home (its title, the room under a short board)
+    /// changes the board too: on the boards themselves, the finger moves them.
+    private var boardSwipe: some Gesture {
+        DragGesture(minimumDistance: 24, coordinateSpace: .global).onEnded { drag in
+            guard let page = HomeLayout.boardSwiped(to: drag.translation, from: boardOnScreen, among: pages),
+                  !boardsFrame.contains(drag.startLocation) else { return }
+            show(page)
+        }
+    }
+
+    /// The Home's edges while it is edited, each only where a board is on that side.
+    private var boardEdges: some View {
+        let place = boardOnScreen.flatMap(pages.firstIndex(of:)) ?? 0
+        return HStack(spacing: 0) {
+            if place > 0 {
+                BoardEdge(edge: .leading) { edit(.moveToBoard($0, pages[place - 1])) }
+            }
+            Spacer(minLength: 0)
+            if place < pages.count - 1 {
+                BoardEdge(edge: .trailing) { edit(.moveToBoard($0, pages[place + 1])) }
+            }
+        }
+    }
+
+    /// A tile's other boards, for its menu, and a new one unless it is alone on its own.
+    private func boardMoves(_ tile: HomeTile) -> [BoardMove] {
+        let own = layout.board(of: tile)
+        let shown = boardsShown
+        var moves = shown.enumerated().filter { $0.element != own }.map {
+            BoardMove(label: "Move to Board \($0.offset + 1)", systemImage: "rectangle.on.rectangle", board: $0.element)
+        }
+        if connection.keepsBoards, layout.canStartBoard(with: tile) {
+            moves.append(BoardMove(label: "Move to New Board", systemImage: "plus.rectangle.on.rectangle", board: layout.boards.count))
+        }
+        return moves
+    }
+
+    /// A board's tiles once the first reads have answered, as this iPhone arranged them: each one only
     /// when it has something to show and isn't hidden; two small ones in a row side by side, and the
     /// rows in two columns on a wide screen.
-    private var tiles: some View {
+    private func tiles(on board: Int) -> some View {
         TileColumns {
-            ForEach(layout.rows(showing: has), id: \.self) { row in
+            ForEach(layout.rows(on: board, showing: has), id: \.self) { row in
                 if row.count == 1, let only = row.first, !layout.isSmall(only) {
                     cell(only)
                 } else {
@@ -184,7 +337,7 @@ struct HomeView: View {
 
     private func cell(_ tile: HomeTile) -> some View {
         let small = layout.isSmall(tile)
-        return HomeTileCell(tile: tile, small: small, editing: editing, edit: edit, showAs: showAs(tile)) {
+        return HomeTileCell(tile: tile, small: small, editing: editing, edit: edit, showAs: showAs(tile), boardMoves: boardMoves(tile)) {
             content(tile, small: small)
                 .matchedTransitionSource(id: tile, in: zoom) {
                     $0.clipShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
@@ -305,6 +458,9 @@ struct HomeView: View {
         case let .hide(tile): save(layout.hiding(tile))
         case let .show(tile): save(layout.showing(tile))
         case let .move(tile, target): save(layout.moving(tile, to: target))
+        case let .moveToBoard(tile, board):
+            followed = tile
+            save(layout.moving(tile, toBoard: board))
         }
     }
 
@@ -345,6 +501,18 @@ struct HomeView: View {
         libraryFilter = filter
         if let sort { librarySort = sort }
         tab = .library
+    }
+}
+
+private extension View {
+    /// One board of the Home: as wide as the screen, within its gutters, and as tall as the board
+    /// on screen, so the Home scrolls no further down than that one goes.
+    func boardPage(height: CGFloat?) -> some View {
+        padding(.horizontal, Metrics.gutter)
+            // The scroll cuts what leaves it: room for the corner buttons, which reach past the tiles.
+            .padding(.vertical, Metrics.boardMargin)
+            .containerRelativeFrame(.horizontal)
+            .frame(height: height.map { $0 + 2 * Metrics.boardMargin }, alignment: .top)
     }
 }
 

@@ -278,16 +278,26 @@ health*, *Not connectable*, *VPN down*; *Planned deletion*, *Import blocked*, *S
 *Planned deletion*, *Stuck removal*, *Seed cleanup* (gone).
 
 **Home tiles** (`homeTiles`, `HomeLayout`). The tiles of the app's Home tab (Upcoming, Recently
-added, Wanted, *For you*, Storage, Services, Trackers), in the order an iPhone chose, without the ones it hid,
+added, Wanted, *For you*, Storage, Services, Trackers), on the **Board** and in the order an iPhone chose, without the ones it hid,
 each *large* (the whole width) or *small* (half of it: two small tiles in a row share it, a small one
 before a large one stays alone on its half; Recently added and Wanted small until chosen otherwise).
 On a wide screen (iPhone Duo open, an iPhone on its side) the Home has two columns, and the whole width is a
 column's: the same order, left then right.
-Arranged on the Home itself: a tile's long press resizes or hides it, or edits the Home, where tiles
+Arranged on the Home itself: a tile's long press resizes or hides it, moves it to another board, or edits the Home, where tiles
 are dragged onto one another to move. The Upcoming tile's long press also chooses its view (list or calendar). Part of its preferences. A tile with nothing to show stays out wherever it is placed, but Services, which always
 has the services' state to show. To fix, Requests and Alerts aren't tiles: they are the Home counts.
 Nor is the VPN tile arranged: it is there only while the VPN is down, before the others (VPN).
 _Avoid_: dashboard, widgets
+
+**Board** (`HomeTiles.boards`, `HomeLayout.boards`). One screenful of **Home tiles**: the Home shows one board at a
+time, and a swipe left or right, anywhere on it, goes to the next or the one before. An iPhone has one board until it
+makes a second: a tile's long press moves it to a new board or to another one (*Move to New Board*, *Move to Board 2*);
+while the Home is edited, a tile dragged to an edge and dropped moves to the board on that side, the new board coming
+after the last. Dots beside the Home's title, one a board, once there are two: a tap goes to one, a tile dropped on
+one moves there. A board left with no tile shown goes, its hidden tiles kept on the board before it; one whose tiles
+have nothing to show isn't shown. The Home counts and the VPN tile are on no board: they stay over all of them. Boards
+have no name. This iPhone's, kept with its Home tiles by a Quai Home from 3.45.0; an older one keeps one board.
+_Avoid_: page (a title's, a tracker's), screen, tab, dashboard
 
 **Home counts** (`HomeCount`, `HomeCountsRow`). The row under the Home's title, only when something
 needs you: "2 to fix", "1 request", "1 alert", each a button to its screen (To fix, Requests,

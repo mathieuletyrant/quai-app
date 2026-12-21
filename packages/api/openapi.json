@@ -10687,6 +10687,15 @@
             "items": {
               "type": "string"
             }
+          },
+          "boards": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         },
         "required": [
