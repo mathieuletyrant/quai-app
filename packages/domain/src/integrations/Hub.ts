@@ -147,7 +147,7 @@ export class Hub extends Context.Service<Hub, {
       )
 
     const apply = (events: ReadonlyArray<FlowEvent>) =>
-      Effect.forEach(events, (event) => engine.handle(event, notifier.send), { discard: true })
+      events.length === 0 ? Effect.void : Effect.asVoid(engine.handle(events, notifier.send))
 
     /** Something gone is a disk mark, and a notification for the iPhones that want it. */
     const goneNow = (item: GoneItem) => Effect.andThen(diskReadings.gone(departureOf(item)), goneNotes.notify(item))
