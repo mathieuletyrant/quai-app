@@ -136,9 +136,13 @@ struct NotificationRowsTests {
             let counted = NotificationRows.count(page, preferences: preferences, services: services, alerts: home)
             return [counted.on, counted.of]
         }
-        #expect(count(.alerts, preferences, .standard) == [2, 3])
+        #expect(count(.alerts, preferences, .standard) == [2, 4])
+        // A Quai Home from before No webhook never raises it: out of the count.
+        var before = Components.Schemas.AlertSettings.standard
+        before.noWebhook = nil
+        #expect(count(.alerts, preferences, before) == [2, 3])
         // A kind the home doesn't watch can't notify: out of the count.
-        #expect(count(.alerts, preferences, Components.Schemas.AlertSettings.standard.watching(.arrHealth, false)) == [1, 2])
+        #expect(count(.alerts, preferences, Components.Schemas.AlertSettings.standard.watching(.arrHealth, false)) == [1, 3])
         #expect(count(.upcoming, preferences, nil) == [1, 3])
         // Nothing chosen: a planned deletion, an import blocked and a stuck removal.
         #expect(count(.toFix, preferences, nil) == [3, 5])
@@ -146,7 +150,7 @@ struct NotificationRowsTests {
         chosen.fixes = []
         #expect(count(.toFix, chosen, nil) == [0, 5])
         // Nothing chosen for alerts: every kind.
-        #expect(count(.alerts, .init(), nil) == [3, 3])
+        #expect(count(.alerts, .init(), nil) == [4, 4])
         // A fix the home doesn't watch can't notify either.
         let fixes = Components.Schemas.FixSettings.standard.watching(.importBlocked, false)
         let fixCount = NotificationRows.count(.toFix, preferences: preferences, services: services, fixes: fixes)

@@ -114,7 +114,7 @@ enum NotificationRows {
     ) -> (on: Int, of: Int) {
         switch page {
         case .alerts:
-            let offered = alerts(home: services).map(\.kind).filter { homeAlerts?.isWatched($0) ?? true }
+            let offered = alerts(home: services, settings: homeAlerts).map(\.kind).filter { homeAlerts?.isWatched($0) ?? true }
             let wanted = Set(preferences.notifiedAlertKinds)
             return (offered.filter(wanted.contains).count, offered.count)
         case .toFix:
