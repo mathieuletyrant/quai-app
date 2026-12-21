@@ -493,7 +493,7 @@ Sonarr doesn't monitor with nothing on disk says *Not monitored*, in Sonarr's wo
 *title's torrents*. In a home with Bazarr its subtitles are the *title's subtitles*; without it, only
 those inside its files. What it misses is looked for there, by *Search now* or an *interactive
 search*. *Delete* is offered there, for the title and for each season that can go alone; *Monitor*,
-for a season Sonarr doesn't monitor, and as a switch for the title itself. Under it, the title's *Title info*.
+for a season Sonarr doesn't monitor, as a switch for the title itself, and by a long press for one episode. Under it, the title's *Title info*.
 _Avoid_: detail (in words people read)
 
 **Title's subtitles** (`TitleSubtitles`, `GET /api/library/:id/subtitles`). The languages a movie's
@@ -863,6 +863,8 @@ one season Sonarr doesn't monitor that misses an aired episode (one *deleted*, o
 Also the *Title page*'s switch (`setMonitored`), for a movie or a whole series: turned off, Radarr or
 Sonarr stops monitoring it, its files and a series' seasons left as they are, and its *Not
 monitored* fix is let go at once; turned on, it is monitored again. Either way nothing is searched.
+One episode's monitoring is turned the same way, by a long press on its row there (*Monitor*, *Stop
+monitoring*): Sonarr's own monitoring of that episode, whatever its season says.
 
 **Delete** (`delete`). Taking a movie, or a whole series, out of the library with its files, from its
 *Title page*, a long press in the *Library* or a not monitored title's fix: from Radarr or Sonarr

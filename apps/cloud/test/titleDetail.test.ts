@@ -275,6 +275,47 @@ describe("GET /api/library/:id", () => {
     }).pipe(Effect.provide(TestApp)))
 })
 
+describe("PUT /api/library/:id/monitor, one episode", () => {
+  const editor = { "sonarr PUT /api/v3/episode/monitor": { json: [] } }
+
+  it.effect("an episode turned off, then on: Sonarr's own monitoring of it, nothing searched", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: answering(editor) })
+      yield* api.setMonitored({ params: { id: "series:3:s2:e2" }, payload: { monitored: false } })
+      yield* api.setMonitored({ params: { id: "series:3:s0:e1" }, payload: { monitored: true } })
+      expect(writes(home)).toEqual([
+        { service: "sonarr", path: "/api/v3/episode/monitor", body: { episodeIds: [3004], monitored: false } },
+        { service: "sonarr", path: "/api/v3/episode/monitor", body: { episodeIds: [3000], monitored: true } }
+      ])
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.slice(-2)).toMatchObject([
+        { source: "sonarr", kind: "library.monitor", text: "Stopped monitoring: Severance · S02E02" },
+        { source: "sonarr", kind: "library.monitor", text: "Monitored: Severance · S00E01" }
+      ])
+      // An episode has no Not monitored fix of its own to let go.
+      expect([...home.documents.keys()].filter((key) => key.startsWith("fixes/dismissed/"))).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an episode Sonarr doesn't know, or a season: not found, nothing asked", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: answering(editor) })
+      for (const id of ["series:3:s2:e99", "series:3:s9:e1", "series:999:s1:e1", "series:3:s2"]) {
+        expect((yield* Effect.flip(api.setMonitored({ params: { id }, payload: { monitored: false } })))._tag)
+          .toBe("NotFound")
+      }
+      expect(writes(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Sonarr refusing says why", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({
+        answer: answering({ "sonarr PUT /api/v3/episode/monitor": { status: 500, json: { message: "No" } } })
+      })
+      expect(yield* Effect.flip(api.setMonitored({ params: { id: "series:3:s2:e2" }, payload: { monitored: false } })))
+        .toMatchObject({ _tag: "LibraryFailed", message: "No" })
+    }).pipe(Effect.provide(TestApp)))
+})
+
 describe("POST /api/library/:id/monitor, one season", () => {
   /** Season 1 as Delete leaves it: not monitored, its episodes aired without their files. */
   const deleted = {

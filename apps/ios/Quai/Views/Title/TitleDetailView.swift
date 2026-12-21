@@ -141,6 +141,7 @@ struct TitleDetailView: View {
                     search: searchNow, grabbed: grabbed,
                     interactiveSearch: detail?.interactiveSearch == true ? { id, code in openInteractiveSearch(id, code: code) } : nil,
                     monitor: monitorSeason,
+                    setEpisodeMonitored: detail?.monitored == nil ? nil : { id, monitored in setMonitored(id, monitored) },
                     delete: { seasonToDelete = TitleToDelete(id: $0.id, title: item.title, seasonName: $0.name, titleId: item.id) },
                     subtitles: subtitles, subtitlesSearch: subtitlesSearch, searchSubtitles: searchSubtitles
                 )
@@ -246,7 +247,7 @@ struct TitleDetailView: View {
     /// nothing. Not shown by a Quai Home older than it.
     @ViewBuilder private var monitorSwitch: some View {
         if let monitored = detail?.monitored {
-            Toggle(isOn: Binding(get: { switching ?? monitored }, set: setMonitored)) {
+            Toggle(isOn: Binding(get: { switching ?? monitored }, set: { setMonitored(item.id, $0) })) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Monitor").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
                     Text(MonitorSwitch.line(on: switching ?? monitored, serviceName: item.serviceName))
@@ -262,12 +263,13 @@ struct TitleDetailView: View {
         }
     }
 
-    private func setMonitored(_ monitored: Bool) {
-        switching = monitored
+    /// The title's own switch, or one of its episodes' long press, by its id.
+    private func setMonitored(_ id: String, _ monitored: Bool) {
+        if id == item.id { switching = monitored }
         notice = nil
         Task {
             do {
-                try await Felt.result(await connection.setMonitored(item, monitored))
+                try await Felt.result(await connection.setMonitored(id, monitored))
                 await loadDetail()
             } catch {
                 failureTitle = MonitorSwitch.failureTitle(turningOn: monitored)

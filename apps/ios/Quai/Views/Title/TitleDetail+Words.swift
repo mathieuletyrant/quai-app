@@ -103,6 +103,11 @@ enum MonitorSwitch {
         on ? "\(serviceName) downloads what it misses" : "\(serviceName) downloads nothing for it"
     }
 
+    /// An episode's long press: what it would do, as Sonarr monitors it or not.
+    static func action(monitored: Bool) -> (title: String, systemImage: String) {
+        monitored ? ("Stop monitoring", "bookmark.slash") : ("Monitor", "bookmark")
+    }
+
     static func failureTitle(turningOn: Bool) -> String {
         turningOn ? "Couldn't monitor it" : "Couldn't stop monitoring it"
     }

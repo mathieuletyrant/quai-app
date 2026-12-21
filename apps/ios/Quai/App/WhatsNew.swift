@@ -22,7 +22,7 @@ struct WhatsNew {
             id: "monitorSwitch",
             systemImage: "eye",
             title: "Stop monitoring a title",
-            line: "A title's page has a Monitor switch: off, nothing more downloads for it; its files stay.",
+            line: "A title's page has a Monitor switch: off, nothing more downloads for it. Long-press an episode for it alone.",
             needsHome: "3.47.0"
         ),
         Novelty(

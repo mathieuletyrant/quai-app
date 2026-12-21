@@ -740,10 +740,10 @@ describe("PUT /api/library/:id/monitor, the Title page's Monitor switch", () => 
       expect(home.documents.has("fixes/dismissed/unmonitored-series-3")).toBe(true)
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("no such title, a season or an episode: not found, nothing asked", () =>
+  it.effect("no such title, or a season: not found, nothing asked", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: answering() })
-      for (const id of ["movie:999", "series:999", "series:3:s1", "series:3:s1:e1", "nothing"]) {
+      for (const id of ["movie:999", "series:999", "series:3:s1", "nothing"]) {
         expect((yield* Effect.flip(api.setMonitored({ params: { id }, payload: { monitored: false } })))._tag)
           .toBe("NotFound")
       }

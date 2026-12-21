@@ -248,6 +248,7 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   ...Object.fromEntries([12, 48, 51, 56, 57].map((id) => [`radarr DELETE /api/v3/movie/${id}`, { json: {} }])),
   ...Object.fromEntries([3, 7, 11, 13].map((id) => [`sonarr DELETE /api/v3/series/${id}`, { json: {} }])),
   "sonarr PUT /api/v3/series/editor": { json: {} },
+  "sonarr PUT /api/v3/episode/monitor": { json: [] },
   "sonarr POST /api/v3/seasonpass": { json: {} },
   "sonarr DELETE /api/v3/episodefile/bulk": { json: {} },
   "qbittorrent POST /api/v2/torrents/delete": { json: {} },

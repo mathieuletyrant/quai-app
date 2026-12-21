@@ -14,6 +14,8 @@ struct SeasonsSection: View {
     let interactiveSearch: ((_ id: String, _ code: String) -> Void)?
     /// Monitor, for a season Sonarr doesn't monitor, by its id: it runs and has run as a Search now does.
     let monitor: (String) -> Void
+    /// An episode's long press, by its id: Sonarr monitors it, or stops; nil from a Quai Home older than it.
+    var setEpisodeMonitored: ((String, Bool) -> Void)?
     /// Opens Delete's confirmation for a season.
     let delete: (SeasonDetail) -> Void
     /// Its subtitles with Bazarr's; nil when they weren't read (no Bazarr, or it didn't answer).
@@ -67,7 +69,8 @@ struct SeasonsSection: View {
                         if episode.episode != season.listed.first?.episode { rowSeparator }
                         SeasonEpisodeRow(
                             episode: episode, subtitles: subtitles?.of(season.id),
-                            grabbed: episode.id.map(grabbed.has) == true, interactiveSearch: interactiveSearch(for: episode, of: season)
+                            grabbed: episode.id.map(grabbed.has) == true, interactiveSearch: interactiveSearch(for: episode, of: season),
+                            setMonitored: setMonitored(of: episode)
                         )
                     }
                     filesSummary(season)
@@ -163,6 +166,11 @@ struct SeasonsSection: View {
                 }
             }
         }
+    }
+
+    private func setMonitored(of episode: SeasonEpisode) -> ((Bool) -> Void)? {
+        guard let setEpisodeMonitored, let id = episode.id else { return nil }
+        return { setEpisodeMonitored(id, $0) }
     }
 
     /// An episode's own interactive search: one its season lists as missing, when its Quai Home names episodes.

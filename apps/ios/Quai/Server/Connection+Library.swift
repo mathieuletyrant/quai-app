@@ -68,9 +68,10 @@ extension Connection {
     }
 
     /// The Title page's Monitor switch: Radarr or Sonarr monitors the title or stops, nothing searched.
-    func setMonitored(_ item: LibraryItem, _ monitored: Bool) async throws {
+    /// By its id: the title's, or one episode's (`series:<id>:s<n>:e<n>`).
+    func setMonitored(_ id: String, _ monitored: Bool) async throws {
         _ = try await requiredClient()
-            .setTitleMonitored(path: .init(id: item.id), body: .json(.init(monitored: monitored))).noContent
+            .setTitleMonitored(path: .init(id: id), body: .json(.init(monitored: monitored))).noContent
         await loadLibrary()
         await loadFixes()
     }

@@ -495,7 +495,8 @@ export class LibraryGroup extends HttpApiGroup.make("library")
       .annotate(OpenApi.Identifier, "monitorLibraryTitle")
       .middleware(DeviceAuth),
     // The Title page's Monitor switch: Radarr monitors the movie or not, Sonarr the series (its seasons
-    // as they are). Nothing is searched; turned off, the title's Not monitored fix is let go at once.
+    // as they are) or one episode (`series:<id>:s<n>:e<n>`). Nothing is searched; a title turned off,
+    // its Not monitored fix is let go at once. A season isn't found.
     HttpApiEndpoint.put("setMonitored", "/library/:id/monitor", {
       params: id,
       payload: SetMonitored,

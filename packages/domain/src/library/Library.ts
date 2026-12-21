@@ -26,7 +26,7 @@ import { movieKey, seriesKey, titleKeyOf } from "../flows/Events.ts"
 import { FlowStore } from "../flows/FlowStore.ts"
 import { isOwnedBy, runningFlow } from "../flows/Owned.ts"
 import { HomeChanges } from "../home/HomeChanges.ts"
-import { HomeLink, offlineMessage } from "../home/HomeLink.ts"
+import { type CallRequest, HomeLink, offlineMessage } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { lookupRead, qualityProfilesRead } from "../integrations/arr.ts"
 import { readJson } from "../integrations/Integration.ts"
@@ -43,6 +43,7 @@ import {
   episodesRead,
   FoundSeries,
   librarySeries,
+  monitorEpisodes,
   monitorSeries,
   seasonsToAdd,
   sonarrSeriesRead
@@ -150,7 +151,8 @@ export class Library extends Context.Service<Library, {
   readonly monitor: (libraryId: LibraryId.LibraryId) => Effect.Effect<void, TitleError | NothingToSearch>
   /**
    * The Title page's Monitor switch: Radarr monitors the movie or stops, Sonarr the series (its
-   * seasons as they are). Nothing is searched. Turned off, its Not monitored fix is let go at once.
+   * seasons as they are) or one episode. Nothing is searched. A title turned off: its Not monitored
+   * fix is let go at once.
    */
   readonly setMonitored: (libraryId: LibraryId.LibraryId, monitored: boolean) => Effect.Effect<void, TitleError>
 }>()("quai/Library") {
@@ -544,20 +546,49 @@ export class Library extends Context.Service<Library, {
           )
         })
 
+      /** The Monitor switch's entry in the journal, around what it asks of Radarr or Sonarr. */
+      const switched = (source: "radarr" | "sonarr", title: string, monitored: boolean, call: CallRequest) =>
+        journal.outcome(
+          {
+            level: "info",
+            source,
+            kind: "library.monitor",
+            text: `${monitored ? "Monitored" : "Stopped monitoring"}: ${title}`,
+            title
+          },
+          reads.write(call, failed)
+        )
+
+      /** One episode's monitoring (`series:<id>:s<n>:e<n>`): no fix is an episode's, none is let go. */
+      const setEpisodeMonitored = (seriesId: number, season: number, number: number, monitored: boolean) =>
+        Effect.gen(function*() {
+          const [series, episodes] = yield* Effect.all([seriesOf(seriesId), required(episodesRead(seriesId))], {
+            concurrency: "unbounded"
+          })
+          const episode = episodes.find((one) => one.seasonNumber === season && one.episodeNumber === number)
+          if (episode === undefined) return yield* new HttpApiError.NotFound()
+          yield* switched(
+            "sonarr",
+            episodeLabel(series.title, [episode]),
+            monitored,
+            monitorEpisodes([episode.id], monitored)
+          )
+        })
+
       const setMonitored = (libraryId: LibraryId.LibraryId, monitored: boolean) =>
         Effect.gen(function*() {
+          const one = LibraryId.parse(libraryId)
+          if (one?.season !== undefined && one.episode !== undefined) {
+            return yield* setEpisodeMonitored(one.id, one.season, one.episode, monitored)
+          }
           const parsed = yield* wholeTitle(libraryId)
           const isMovie = parsed.kind === "movie"
           const { title } = yield* (isMovie ? movieOf(parsed.id) : seriesOf(parsed.id))
-          yield* journal.outcome(
-            {
-              level: "info",
-              source: isMovie ? "radarr" : "sonarr",
-              kind: "library.monitor",
-              text: `${monitored ? "Monitored" : "Stopped monitoring"}: ${title}`,
-              title
-            },
-            reads.write(isMovie ? monitorMovie(parsed.id, monitored) : monitorSeries(parsed.id, monitored), failed)
+          yield* switched(
+            isMovie ? "radarr" : "sonarr",
+            title,
+            monitored,
+            isMovie ? monitorMovie(parsed.id, monitored) : monitorSeries(parsed.id, monitored)
           )
           if (!monitored) {
             // Not monitored on purpose, as one added so: its fix never shows.

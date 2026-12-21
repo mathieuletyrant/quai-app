@@ -17,6 +17,8 @@ struct MonitorSwitchTests {
     @Test func itSaysWhatTheServiceDoesWithTheTitle() {
         #expect(MonitorSwitch.line(on: true, serviceName: "Radarr") == "Radarr downloads what it misses")
         #expect(MonitorSwitch.line(on: false, serviceName: "Sonarr") == "Sonarr downloads nothing for it")
+        #expect(MonitorSwitch.action(monitored: true).title == "Stop monitoring")
+        #expect(MonitorSwitch.action(monitored: false).title == "Monitor")
         #expect(MonitorSwitch.failureTitle(turningOn: true) == "Couldn't monitor it")
         #expect(MonitorSwitch.failureTitle(turningOn: false) == "Couldn't stop monitoring it")
     }

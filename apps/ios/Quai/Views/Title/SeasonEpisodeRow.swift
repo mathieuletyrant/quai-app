@@ -10,6 +10,8 @@ struct SeasonEpisodeRow: View {
     let grabbed: Bool
     /// Opens its interactive search; nil when there is none to run.
     let interactiveSearch: (() -> Void)?
+    /// Its long press: Sonarr monitors it, or stops; nil from a Quai Home older than it.
+    var setMonitored: ((Bool) -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -26,6 +28,13 @@ struct SeasonEpisodeRow: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
+        .contentShape(Rectangle())
+        .contextMenu {
+            if let setMonitored {
+                let action = MonitorSwitch.action(monitored: episode.monitored)
+                Button(action.title, systemImage: action.systemImage) { setMonitored(!episode.monitored) }
+            }
+        }
     }
 
     private var facts: some View {
