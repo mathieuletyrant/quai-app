@@ -54,41 +54,33 @@ struct TrackerPage: View {
 }
 
 /// Every download of the period in one list, one standing at a time, owing first: those that cost
-/// the ratio most first. Tapped, a download is picked, its mark on the chart too; picked on the
-/// chart, the list turns to its standing.
+/// the ratio most first. Only the standings that have any are tabs, and none for just one. Tapped,
+/// a download is picked, its mark on the chart too; picked on the chart, the list turns to its
+/// standing.
 private struct DownloadsByStanding: View {
     let downloads: [TrackerDownload]
     @Binding var standing: DownloadStanding
     @Binding var picked: String?
 
-    private let standings: [DownloadStanding] = [.owing, .paidBack, .free]
+    private var shownStanding: DownloadStanding { downloads.shown(standing) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SegmentedPicker(title: "Downloads", selection: $standing, options: standings) {
-                "\($0.label) (\(downloads.of($0).count))"
-            }
-            let shown = downloads.of(standing)
-            if shown.isEmpty {
-                Text("None")
-                    .font(QuaiFont.caption)
-                    .foregroundStyle(Palette.tertiaryText)
-                    .padding(.horizontal, 4)
-            } else {
-                GroupedSection {
-                    ForEach(shown) { download in
-                        Button { picked = picked == download.hash ? nil : download.hash } label: {
-                            DownloadLine(download: download, isPicked: picked == download.hash)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(picked == download.hash ? .isSelected : [])
-                    }
+            let standings = downloads.standings
+            if standings.count > 1 {
+                SegmentedPicker(title: "Downloads", selection: $standing, options: standings) {
+                    "\($0.label) (\(downloads.of($0).count))"
                 }
             }
-        }
-        // Opened on the first standing that has any.
-        .onAppear {
-            if downloads.of(standing).isEmpty, let first = standings.first(where: { !downloads.of($0).isEmpty }) { standing = first }
+            GroupedSection {
+                ForEach(downloads.of(shownStanding)) { download in
+                    Button { picked = picked == download.hash ? nil : download.hash } label: {
+                        DownloadLine(download: download, isPicked: picked == download.hash)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(picked == download.hash ? .isSelected : [])
+                }
+            }
         }
         .onChange(of: picked) { _, hash in
             if let download = downloads.first(where: { $0.hash == hash }) { standing = download.standing }

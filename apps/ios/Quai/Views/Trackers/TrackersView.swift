@@ -74,8 +74,7 @@ extension StoragePeriod {
     }
 }
 
-/// The screen's lines, one card: each tracker's measure, a tap opening its page. Downloads have
-/// their colors' legend over them.
+/// The screen's lines, one card: each tracker's measure, a tap opening its page.
 private struct TrackerLines: View {
     let entries: [TrackerEntry]
     let measure: TrackersMeasure
@@ -83,19 +82,14 @@ private struct TrackerLines: View {
     @Binding var choose: StoragePeriod
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            GroupedSection {
-                ForEach(entries) { entry in
-                    NavigationLink {
-                        TrackerPage(id: entry.id, period: $choose)
-                    } label: {
-                        TrackerLine(entry: entry, measure: measure, period: period)
-                    }
-                    .buttonStyle(.plain)
+        GroupedSection {
+            ForEach(entries) { entry in
+                NavigationLink {
+                    TrackerPage(id: entry.id, period: $choose)
+                } label: {
+                    TrackerLine(entry: entry, measure: measure, period: period)
                 }
-            }
-            if measure == .downloads {
-                StandingLegend().padding(.horizontal, 4)
+                .buttonStyle(.plain)
             }
         }
     }

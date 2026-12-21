@@ -93,6 +93,19 @@ struct TrackerDownloadsTests {
         #expect(downloads.of(.free).map(\.hash) == ["large", "small"])
     }
 
+    @Test func onlyTheStandingsWithDownloadsAreTabs() throws {
+        let downloads = try [
+            download("paid", standing: "paidBack", ratio: 2),
+            download("owing"),
+        ]
+        #expect(downloads.standings == [.owing, .paidBack])
+        // Free has none: the list shows the first that has, owing.
+        #expect(downloads.shown(.free) == .owing)
+        #expect(downloads.shown(.paidBack) == .paidBack)
+        #expect(try [download("alone", standing: "paidBack", ratio: 2)].standings == [.paidBack])
+        #expect([TrackerDownload]().standings.isEmpty)
+    }
+
     @Test func theScreenOffersOnlyTheMeasuresWithSomethingToSay() throws {
         let everything = try trackers(#"""
         {"period":"30d","trackers":[{"tracker":"c411","name":"C411","bonusPoints":10,"readings":[{"at":0,"ratio":2}],"downloads":[]}],

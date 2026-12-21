@@ -38,7 +38,7 @@ enum RatioEffect {
 }
 
 extension Components.Schemas.DownloadStanding {
-    /// "Paid back", "Owing", "Free": the legend's words and the list's.
+    /// "Paid back", "Owing", "Free": the list's tabs.
     var label: String {
         switch self {
         case .paidBack: "Paid back"
@@ -66,6 +66,17 @@ extension Collection<Components.Schemas.TrackerDownload> {
         let owed = owedBytes
         if owed > 0 { return "\(Format.bytes(owed)) owed" }
         return contains { $0.standing == .paidBack } ? "All paid back" : nil
+    }
+
+    /// The standings that have any, owing first: the list's tabs.
+    var standings: [DownloadStanding] {
+        [DownloadStanding.owing, .paidBack, .free].filter { standing in contains { $0.standing == standing } }
+    }
+
+    /// The standing the list shows: the one picked while it has any, else the first that has.
+    func shown(_ picked: DownloadStanding) -> DownloadStanding {
+        let standings = standings
+        return standings.contains(picked) ? picked : standings.first ?? picked
     }
 
     /// Those of one standing, in the list's order: the ones that cost the ratio most first (those
@@ -238,24 +249,5 @@ private struct WrappingLayout: Layout {
             lineHeight = max(lineHeight, size.height)
             return frame
         }
-    }
-}
-
-/// The colors' legend under the downloads: "Paid back", "Owing", "Free".
-struct StandingLegend: View {
-    var body: some View {
-        HStack(spacing: 14) {
-            ForEach([DownloadStanding.paidBack, .owing, .free], id: \.self) { standing in
-                HStack(spacing: 5) {
-                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                        .fill(standing.color)
-                        .frame(width: 10, height: 10)
-                    Text(standing.label)
-                }
-            }
-        }
-        .font(QuaiFont.caption)
-        .foregroundStyle(Palette.secondaryText)
-        .accessibilityElement(children: .combine)
     }
 }
