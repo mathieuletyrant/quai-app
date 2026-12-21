@@ -146,8 +146,13 @@ struct TrackersTile: View {
                     case let .other(indexer):
                         HStack(spacing: 10) {
                             TileIndexerName(name: indexer.name, state: indexer.indexerState)
+                                .layoutPriority(1)
                             Spacer(minLength: 8)
-                            TileCaption(note: indexer.tileNote())
+                            // Until when it is left out where that fits beside its name, else "Failing".
+                            ViewThatFits(in: .horizontal) {
+                                TileCaption(note: indexer.tileNote())
+                                TileCaption(note: indexer.smallTileNote)
+                            }
                         }
                         .frame(minHeight: 40)
                     }

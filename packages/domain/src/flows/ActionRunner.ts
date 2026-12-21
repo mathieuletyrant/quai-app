@@ -16,12 +16,13 @@ import { Journal } from "../journal/Journal.ts"
 import { Activities } from "./Activities.ts"
 import { FlowStore } from "./FlowStore.ts"
 import { isOwnedBy, runningFlow } from "./Owned.ts"
+import { TestRunner } from "./TestRunner.ts"
 
 /**
  * Runs a button pressed on a Live Activity of the iPhone that pressed it (another iPhone's activity
  * is not found): checks the activity's current step offers it, hands
  * it to the service's integration, then has Quai Home read that service again so the new state
- * reaches the iPhone in a second.
+ * reaches the iPhone in a second. A button pressed on a flow's test is the test's (`TestRunner`).
  */
 export class ActionRunner extends Context.Service<ActionRunner, {
   readonly run: (
@@ -38,9 +39,12 @@ export class ActionRunner extends Context.Service<ActionRunner, {
       const integrations = yield* Integrations
       const hub = yield* Hub
       const journal = yield* Journal
+      const tests = yield* TestRunner
       return {
         run: (deviceId, key, action) =>
           Effect.gen(function*() {
+            // A flow's test has no service behind it: its own script answers the button.
+            if (yield* tests.press(deviceId, key, action)) return
             const activity = (yield* activities.snapshot).activities.get(key)
             if (activity === undefined || activity.endedAt !== null || !isOwnedBy(activity.flowId, deviceId)) {
               return yield* Effect.fail(new HttpApiError.NotFound())

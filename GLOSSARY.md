@@ -757,7 +757,9 @@ providers failing (indexers, indexer proxies, download clients): the *arr tests 
 that kind (`testall`); on an indexer alert, each *arr reached, Prowlarr first. One that passes
 is no longer failing, and the alert ends at the next read. Prowlarr's proxies keep no failure: its
 health check tests them live, on its own timer, so once they pass Prowlarr runs it now
-(`CheckHealth`), and Quai reads its health once that's done, or after a minute at most. Also on a
+(`CheckHealth`), and Quai reads its health once that's done, or after a minute at most. Any other
+*arr health alert (a download client it can't talk to, a folder missing) offers it too: the *arr only
+checks those again on its own timer (hours), so it runs its health check now, read the same way. Also on a
 *failing* indexer of the Trackers screen: every indexer is tested, and the answer is about that one.
 
 **To fix** (`Fixes`). The app's list of what needs a decision from someone, from fixed rules: a

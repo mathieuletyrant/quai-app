@@ -68,19 +68,23 @@ export const testAgainCall = (service: ArrService, source: string): CallRequest 
 }
 
 /**
- * The checks an *arr only runs again at its health check, whatever a test said: Prowlarr keeps no
- * failure for a proxy, and tests them live on its own timer (hours) or at startup. Radarr's and
- * Sonarr's indexers and download clients don't need it: a test that passes clears their failure,
+ * The provider checks an *arr only runs again at its health check, whatever a test said: Prowlarr
+ * keeps no failure for a proxy, and tests them live on its own timer (hours) or at startup. Radarr's
+ * and Sonarr's indexers and download clients don't need it: a test that passes clears their failure,
  * which runs their check again.
  */
 const checkedAtHealthOnly: ReadonlySet<string> = new Set(["IndexerProxyStatusCheck"])
 
 /**
- * The *arr whose health check runs again after *Test again* on an alert, in its scope: Prowlarr
- * alone; undefined when its tests suffice.
+ * The *arr whose health check runs again after *Test again* on an alert, in its scope: on a check
+ * about no provider (a download client it can't talk to, a root folder missing), which it only runs
+ * again on its own timer (hours), and on Prowlarr's proxies; undefined when its tests suffice.
  */
-export const healthCheckedAfter = (scope: string, what: string): ArrService | undefined =>
-  scope === "prowlarr" && checkedAtHealthOnly.has(what) ? scope : undefined
+export const healthCheckedAfter = (scope: string, what: string): ArrService | undefined => {
+  if (!isArr(scope)) return undefined
+  if (!Object.hasOwn(testedAgain, what)) return scope
+  return scope === "prowlarr" && checkedAtHealthOnly.has(what) ? scope : undefined
+}
 
 /** `CheckHealth`: the *arr runs every health check now, as its System > Tasks does. */
 export const checkHealthCall = (service: ArrService): CallRequest => ({
@@ -111,8 +115,8 @@ export const commandOver = (body: string): boolean =>
     onSome: (command) => command.status !== undefined && !["queued", "started"].includes(command.status)
   })
 
-const actionsOf = (service: ArrService, check: HealthCheck): ReadonlyArray<AlertAction> =>
-  check.source !== undefined && testAgainCall(service, check.source) !== undefined ? ["testAgain"] : []
+/** Every check offers *Test again*: its providers tested, or the *arr's health check run now. */
+const testAgainOffered: ReadonlyArray<AlertAction> = ["testAgain"]
 
 const reaches = (check: HealthCheck, level: AlertSettings["arrHealth"]["level"]) =>
   levels.indexOf(check.type.toLowerCase()) >= levels.indexOf(level)
@@ -142,7 +146,7 @@ const raisedOf = (service: ArrService, check: HealthCheck): Raised => {
     title: `${name} reports a problem`,
     detail: check.message,
     over: `${name}: fixed — ${check.message}`,
-    actions: actionsOf(service, check),
+    actions: testAgainOffered,
     measure: { _tag: "Level", level: levelOf(check) }
   }
 }

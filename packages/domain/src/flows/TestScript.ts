@@ -1,4 +1,4 @@
-import type { ActivityItem, Flow } from "@quai/api"
+import type { ActionType, ActivityItem, Flow } from "@quai/api"
 import { type Activity, activityKey, endsAtStep, type Push } from "./Engine.ts"
 import type { Values } from "./Events.ts"
 
@@ -100,4 +100,59 @@ export const testScript = (flow: Flow, now: number, id: string): ReadonlyArray<B
   })
   if (activity.endedAt === null) beat(8_000, "End", { endedAt: clock + 8_000, tone: "done" })
   return beats
+}
+
+/**
+ * What a button pressed on a test stands for, as its service would then say it: the event, and what
+ * it shows. A playback's buttons lead nowhere in a test: its script shows their two states itself.
+ */
+const pressed: Partial<Record<ActionType, { readonly event: string; readonly values?: Values }>> = {
+  "request.approve": { event: "request.approved" },
+  "request.decline": { event: "request.declined", values: { detail: "Declined" } }
+}
+
+/**
+ * The rest of a test once a button of the step it shows is pressed, played from `now`: the flow's
+ * end when the button's event ends it (Decline), else the script from the step that event leads to
+ * (Approve), without the wait. Undefined when the press changes nothing: the step doesn't offer the
+ * button, the test is over, or the event leads to no later step.
+ */
+export const afterPress = (
+  flow: Flow,
+  shown: Activity,
+  left: ReadonlyArray<Beat>,
+  press: { readonly action: ActionType; readonly now: number }
+): ReadonlyArray<Beat> | undefined => {
+  const outcome = pressed[press.action]
+  const offered = shown.endedAt === null && (flow.steps[shown.stepIndex]?.actions ?? []).includes(press.action)
+  if (outcome === undefined || !offered) return undefined
+  if (flow.endOn === outcome.event) {
+    const activity: Activity = {
+      ...shown,
+      values: { ...shown.values, ...outcome.values },
+      tone: "done",
+      endedAt: press.now
+    }
+    return [{ afterMs: 0, push: { _tag: "End", activity } }]
+  }
+  const index = flow.steps.findIndex((step) => step.on === outcome.event)
+  const from = left.findIndex((beat) => beat.push.activity.stepIndex >= index)
+  if (index <= shown.stepIndex || from < 0) return undefined
+  const rest = left.slice(from)
+  // The script's times were worked out with its waits: brought back to now.
+  const early = rest[0]!.push.activity.enteredAt - press.now
+  return rest.map((beat, position) => {
+    const { activity } = beat.push
+    return {
+      afterMs: position === 0 ? 0 : beat.afterMs,
+      push: {
+        ...beat.push,
+        activity: {
+          ...activity,
+          enteredAt: activity.enteredAt - early,
+          endedAt: activity.endedAt === null ? null : activity.endedAt - early
+        }
+      }
+    }
+  })
 }
