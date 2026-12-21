@@ -12,6 +12,7 @@ import { RadarrGrabs, RadarrMissing, RadarrMovies } from "@quai/domain/integrati
 import {
   CandidatePage,
   candidatePoster,
+  candidateTitle,
   plannedDeletionFixes,
   plannedDeletions
 } from "@quai/domain/integrations/reclaimerr.ts"
@@ -368,6 +369,23 @@ describe("To fix rules", () => {
     ])
     expect(candidatePoster(lost, { series })).toBe(lostPoster)
     expect(candidatePoster({ ...lost, tmdb_id: null }, { series })).toBe(lostPoster)
+    // The page its row opens: the whole series, even when a season goes.
+    expect(candidateTitle(lost, { series })).toBe("series:30")
+    expect(candidateTitle({ ...lost, scope: "season", season_number: 2 }, { series })).toBe("series:30")
+  })
+
+  it("scheduled deletion: the Radarr movie it is, the title its row opens; none when it isn't found", () => {
+    const candidates = decode(CandidatePage, "reclaimerr/candidates.json").items
+    const movies = Schema.decodeUnknownSync(RadarrMovies)(moviesWithCandidates())
+    const [up] = candidates
+    const radarrUp = movies.find((movie) => movie.title === "Up")!
+    expect(candidateTitle(up!, { movies })).toBe(`movie:${radarrUp.id}`)
+    expect(candidateTitle(up!, {})).toBeUndefined()
+    const deletions = plannedDeletionFixes(plannedDeletions(candidates, undefined), { movies })
+    expect(deletions.find((detected) => detected.fix.id === "deletion-42")?.target).toMatchObject({
+      libraryId: `movie:${radarrUp.id}`
+    })
+    expect(plannedDeletionFixes(plannedDeletions(candidates, undefined))[0]?.target).not.toHaveProperty("libraryId")
   })
 })
 

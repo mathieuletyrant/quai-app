@@ -6,6 +6,8 @@ import type { SeriesTarget } from "./series.ts"
 export interface CandidateTarget {
   readonly kind: "candidate"
   readonly candidateId: number
+  /** The Radarr movie or the Sonarr series it is, when found: the title its Upcoming row opens. */
+  readonly libraryId?: string | undefined
 }
 
 /** A download Cleanuparr is going to remove from a queue: the one it struck, and the *arr's id of it. */
@@ -13,6 +15,8 @@ export interface RemovalTarget {
   readonly kind: "removal"
   readonly downloadItemId: string
   readonly downloadId: string
+  /** The Radarr movie or the Sonarr series it downloads, when the *arr knows it: the title its Upcoming row opens. */
+  readonly libraryId?: string | undefined
 }
 
 /** A tracker whose indexer Quai disables or enables again. */

@@ -326,19 +326,34 @@ describe("upcoming route", () => {
         services: [...everything],
         answer: recordedHome(realHome, {
           "reclaimerr GET /api/v1/candidates": () =>
-            silent ? { status: 500 } : { json: fixture("real/reclaimerr/candidates.json") }
+            silent ? { status: 500 } : { json: fixture("real/reclaimerr/candidates.json") },
+          // Runner in Radarr, by its TMDB id: the title its row opens.
+          "radarr GET /api/v3/movie": () => {
+            const movies = fixture("real/radarr/movies.json") as ReadonlyArray<Record<string, unknown>>
+            return { json: [...movies, { ...movies[0], id: 77, title: "Runner", year: 2026, tmdbId: 1377237 }] }
+          }
         })
       })
       yield* home.connect
       const api = yield* pairedApi
       const going = (items: ReadonlyArray<UpcomingItem>) =>
         items.filter((item) => item.kind === "plannedDeletion").map((item) => item.title)
-      const before = going((yield* api.upcoming.list({ query: {} })).items)
+      const listed = (yield* api.upcoming.list({ query: {} })).items
+      const before = going(listed)
       expect(before).toContain("Runner")
+      expect(listed.find((item) => item.title === "Runner")).toMatchObject({
+        libraryId: "movie:77",
+        fixId: "deletion-9"
+      })
 
-      // Let go in To fix: Reclaimerr deletes it all the same.
+      // Let go in To fix: Reclaimerr deletes it all the same. Its row still opens its title, no
+      // longer its card, which To fix no longer lists.
       yield* (yield* Fixes).letGo("deletion-9")
-      expect(going((yield* api.upcoming.list({ query: {} })).items)).toEqual(before)
+      const after = (yield* api.upcoming.list({ query: {} })).items
+      expect(going(after)).toEqual(before)
+      const runner = after.find((item) => item.title === "Runner")!
+      expect(runner.fixId).toBeUndefined()
+      expect(runner.libraryId).toBe("movie:77")
 
       silent = true
       yield* TestClock.adjust(workedOutEveryMs)

@@ -353,13 +353,27 @@ export const candidateTitleKey = (
     : seriesTitleKey(candidate, scope, sources.series)
 }
 
-/** The candidate's poster, from the Radarr movie or Sonarr series it is. */
-export const candidatePoster = (candidate: Candidate, sources: PosterSources): string | undefined => {
+/** The Radarr movie or Sonarr series the candidate is, when found. */
+const listedOf = (candidate: Candidate, sources: PosterSources): Listed | undefined => {
   const listed = isMovie(candidate) ? sources.movies : sources.series
-  return listed === undefined ? undefined : posterOf(matching(candidate, listed)?.images)
+  return listed === undefined ? undefined : matching(candidate, listed)
 }
 
-/** Planned deletions as fixes, soonest first, with their posters when found. */
+/** The candidate's poster, from the Radarr movie or Sonarr series it is. */
+export const candidatePoster = (candidate: Candidate, sources: PosterSources): string | undefined =>
+  posterOf(listedOf(candidate, sources)?.images)
+
+/**
+ * The whole title the candidate is part of, `movie:<radarr id>` or `series:<sonarr id>`, even when
+ * only a season or an episode goes: the page its Upcoming row opens. Undefined when not found.
+ */
+export const candidateTitle = (candidate: Candidate, sources: PosterSources): LibraryId.LibraryId | undefined => {
+  const listed = listedOf(candidate, sources)
+  if (listed === undefined) return undefined
+  return isMovie(candidate) ? LibraryId.movie(listed.id) : LibraryId.series(listed.id)
+}
+
+/** Planned deletions as fixes, soonest first, with their posters and titles when found. */
 export const plannedDeletionFixes = (
   planned: ReadonlyArray<PlannedCandidate>,
   sources: PosterSources = {}
@@ -368,6 +382,7 @@ export const plannedDeletionFixes = (
     const year = knownYear(candidate.year ?? undefined)
     const since = epochSeconds(candidate.created_at)
     const posterUrl = candidatePoster(candidate, sources)
+    const libraryId = candidateTitle(candidate, sources)
     return {
       fix: {
         id: FixId.deletion(candidate.id),
@@ -381,7 +396,11 @@ export const plannedDeletionFixes = (
         actions: ["keep", "letGo"],
         deletion: { deletesAt, exact, operation }
       },
-      target: { kind: "candidate", candidateId: candidate.id }
+      target: {
+        kind: "candidate",
+        candidateId: candidate.id,
+        ...(libraryId === undefined ? {} : { libraryId })
+      }
     }
   })
 

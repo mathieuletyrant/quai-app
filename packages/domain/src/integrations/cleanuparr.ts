@@ -316,7 +316,12 @@ export const stuckRemovals = (input: RemovalInput): ReadonlyArray<Detected<Remov
           ...(input.nextRunAt === undefined ? {} : { removesAt: input.nextRunAt })
         }
       },
-      target: { kind: "removal", downloadItemId: download.downloadItemId, downloadId: download.downloadId }
+      target: {
+        kind: "removal",
+        downloadItemId: download.downloadItemId,
+        downloadId: download.downloadId,
+        ...(media.libraryId === undefined ? {} : { libraryId: media.libraryId })
+      }
     }]
   }).sort((left, right) => strikesLeft(left) - strikesLeft(right))
 

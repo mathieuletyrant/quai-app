@@ -41,7 +41,10 @@ export const UpcomingItem = Schema.Struct({
   /** "S02E05", "S01E07–E08" */
   episode: Schema.optionalKey(Schema.String),
   posterUrl: Schema.optionalKey(Schema.String),
-  /** The library title a release opens: `movie:<radarr id>`, `series:<sonarr id>`. */
+  /**
+   * The library title the row opens: `movie:<radarr id>`, `series:<sonarr id>`. A release's; a
+   * deletion's or a removal's when Radarr or Sonarr knows the title (a season's: its series).
+   */
   libraryId: Schema.optionalKey(Schema.String),
   /**
    * Epoch seconds it happens at. A movie's release is a day (its midnight, `timed` false). None for
@@ -61,7 +64,10 @@ export const UpcomingItem = Schema.Struct({
    * files goes (the library's and every torrent seeding them). None when nothing, or not sure.
    */
   freesBytes: Schema.optionalKey(Schema.Finite),
-  /** The To fix card it opens (a deletion, a stuck removal). */
+  /**
+   * Its To fix card (a deletion, a stuck removal), only while To fix lists it: one let go, or of a
+   * kind the home doesn't watch, happens all the same, with none.
+   */
   fixId: Schema.optionalKey(Schema.String)
 }).annotate({ identifier: "UpcomingItem" })
 export type UpcomingItem = typeof UpcomingItem.Type

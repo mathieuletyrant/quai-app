@@ -128,6 +128,8 @@ export class Fixes extends Context.Service<Fixes, {
    * and stuck removals. Worked out now on a `pull`, or when the last is `workedOutEveryMs` old or more.
    */
   readonly workedOut: (asked?: { readonly pull?: boolean }) => Effect.Effect<WorkedOut, HomeOffline>
+  /** The ids of a working out's fixes the list shows: of a kind the home watches, not hidden. */
+  readonly listedOf: (workedOut: WorkedOut) => Effect.Effect<ReadonlySet<string>, HomeOffline>
   /** Works the list out, as Quai Home does every 2 minutes. Never fails: offline, the next one. */
   readonly check: Effect.Effect<void>
   readonly remove: (id: string, blocklist: boolean) => Effect.Effect<void, FixError>
@@ -475,6 +477,7 @@ export class Fixes extends Context.Service<Fixes, {
         saveSettings: (next) => changing(saveSettings(next)),
         list,
         workedOut,
+        listedOf: (workedOut) => Effect.map(shownOf(workedOut), ({ list }) => new Set(list.items.map((fix) => fix.id))),
         check,
 
         remove: (id, blocklist) =>

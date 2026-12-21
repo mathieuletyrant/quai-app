@@ -33,6 +33,7 @@ import {
   type SonarrSeries,
   sonarrSeriesRead
 } from "../integrations/sonarr.ts"
+import * as LibraryId from "../library/LibraryId.ts"
 import { type Detected, noSourceAfterMs } from "./Detected.ts"
 import * as FixId from "./FixId.ts"
 import {
@@ -73,11 +74,14 @@ export type SeriesTarget =
 export const queuedEpisodes = (records: ReadonlyArray<QueueRecord>): QueuedMedia => {
   const record = records[0]
   const series = record?.series
+  // Its id only with its series: a release Sonarr couldn't place has no title to open.
+  const seriesId = series === undefined ? undefined : record?.seriesId ?? undefined
   const episodes = records.flatMap((entry) => entry.episode === undefined ? [] : [entry.episode])
   return {
     title: series === undefined ? record?.title ?? "Unknown download" : episodeLabel(series.title, episodes),
     year: knownYear(series?.year),
     posterUrl: posterOf(series?.images),
+    libraryId: seriesId === undefined ? undefined : LibraryId.series(seriesId),
     messages: [...new Set(records.flatMap(queueMessages))]
   }
 }

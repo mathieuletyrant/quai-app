@@ -201,6 +201,8 @@ export interface Gathered {
   /** Upcoming's own services that didn't answer its last working out: what `stack` holds of them is older. */
   readonly silent: ReadonlyArray<OwnService>
   readonly toFix: ToFix
+  /** The ids of the fixes on the To fix list (`Fixes.listedOf`): the rows that open their card. */
+  readonly listed: ReadonlySet<string>
   readonly plans: Plans
   /** Undefined when nothing frees space, so it wasn't read. */
   readonly library: LibraryReads | undefined
@@ -275,7 +277,7 @@ export const unavailableOf = (
 
 /** Upcoming's rows, by date, from what was read and the space back worked out from it. Pure. */
 export const upcomingOf = (gathered: Gathered, frees: SpaceBack = spaceFreed(gathered)): UpcomingList => {
-  const { now, plans, stack, toFix, today, zone } = gathered
+  const { listed, now, plans, stack, toFix, today, zone } = gathered
   const releases = rangeReleases(today, upcomingReleaseDays, zone, {
     episodes: Option.getOrUndefined(stack.calendars.values.episodes),
     movies: Option.getOrUndefined(stack.calendars.values.movies)
@@ -284,8 +286,8 @@ export const upcomingOf = (gathered: Gathered, frees: SpaceBack = spaceFreed(gat
     timeZone: zone,
     items: [
       ...releaseItems(releases, zone),
-      ...plannedDeletionItems(toFix.detected, now, frees.deletions),
-      ...stuckRemovalItems(toFix.detected, now),
+      ...plannedDeletionItems(toFix.detected, now, frees.deletions, listed),
+      ...stuckRemovalItems(toFix.detected, now, listed),
       ...seedItems(plans.cleanups, zone, frees.torrents)
     ].sort(byDate),
     unavailable: unavailableOf(gathered),
@@ -545,6 +547,7 @@ export class Upcoming extends Context.Service<Upcoming, {
           const toFix = yield* fixes.workedOut({ pull: asked?.pull === true }).pipe(
             Effect.provideService(ReaderSeesToFix, false)
           )
+          const listed = yield* fixes.listedOf(toFix)
           // A pull reads Upcoming's own services again, but what To fix just read again for it
           // (the libraries, megabytes) serves as it is.
           if (asked?.pull === true) {
@@ -570,6 +573,7 @@ export class Upcoming extends Context.Service<Upcoming, {
             stack: ownReads.stack,
             silent: ownReads.silent,
             toFix,
+            listed,
             plans,
             library,
             copies: shared
