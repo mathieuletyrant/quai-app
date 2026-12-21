@@ -180,7 +180,7 @@ struct RootView: View {
 }
 
 extension RootView {
-    /// A link opened the Search: its tab, over nothing.
+    /// Live now is a sheet over every tab: left open, it would hide the Search a link opens.
     private func openSearch() {
         showsLive = false
         tab = .search

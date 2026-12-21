@@ -9,6 +9,8 @@ final class TitleRequests {
     var working: String?
     /// The title to add: the add flow asks the rest (when, a series' seasons, the profile and folder).
     var adding: SearchResult?
+    /// Counts the times `close` asked the add flow to put its sheet away.
+    var closings = 0
     /// A title tapped that Radarr or Sonarr has: its library page.
     var opened: LibraryItem?
     /// A title tapped that isn't in the library yet: its preview.
@@ -48,6 +50,7 @@ final class TitleRequests {
         previewing = nil
         requestAfterPreview = nil
         adding = nil
+        closings += 1
         notice = nil
     }
 
@@ -96,6 +99,6 @@ private struct TitleRequestSheets: ViewModifier {
                 }
                 .presentationSizing(.page)
             })
-            .addFlow($requests.adding, working: $requests.working) { outcome in requests.added(outcome) }
+            .addFlow($requests.adding, working: $requests.working, closing: requests.closings) { outcome in requests.added(outcome) }
     }
 }
