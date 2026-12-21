@@ -186,8 +186,8 @@ struct TitleDetailView: View {
         .failureAlert(failureTitle, failure: $failure)
     }
 
-    /// A title Radarr or Sonarr doesn't monitor (one added for later): Monitor, and for a movie that is
-    /// out, an interactive search beside it, whose grab monitors it without searching on its own.
+    /// A title Radarr or Sonarr doesn't monitor (one added with Monitor off): Monitor, and for a movie that is
+    /// out, an interactive search beside it, whose grab leaves it not monitored.
     @ViewBuilder private var notMonitoredActions: some View {
         if let detail, item.kind == .movie, detail.interactiveSearch == true, !detail.searchable {
             if grabbed.has(allOf: detail) {
@@ -211,7 +211,7 @@ struct TitleDetailView: View {
         interactiveSearchButton
     }
 
-    /// Monitor (GLOSSARY): a title Radarr or Sonarr doesn't monitor (one added for later), monitored
+    /// Monitor (GLOSSARY): a title Radarr or Sonarr doesn't monitor (one added with Monitor off), monitored
     /// and searched for: a series, every season with aired episodes missing.
     @ViewBuilder private var monitorButton: some View {
         if monitoring {

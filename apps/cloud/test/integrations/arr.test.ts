@@ -125,13 +125,13 @@ describe("Radarr webhooks", () => {
       expect((yield* added({ json: announced })).types).toEqual([])
     }))
 
-  it.effect("a movie added not monitored (for later) starts nothing", () =>
+  it.effect("a movie added not monitored starts nothing", () =>
     Effect.gen(function*() {
-      const later = (fixture("radarr/movie-by-tmdb.json") as Array<object>).map((movie) => ({
+      const notMonitored = (fixture("radarr/movie-by-tmdb.json") as Array<object>).map((movie) => ({
         ...movie,
         monitored: false
       }))
-      expect((yield* added({ json: later })).types).toEqual([])
+      expect((yield* added({ json: notMonitored })).types).toEqual([])
     }))
 
   it.effect("a movie added for an interactive search starts nothing, once: added again as usual, a search starts", () =>

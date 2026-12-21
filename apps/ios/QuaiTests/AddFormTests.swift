@@ -7,14 +7,15 @@ struct AddFormTests {
     private let station = SearchResult(kind: .series, tmdbId: 90_228, tvdbId: 422_712, title: "The Quiet Station", state: .requestable)
     private let sintel = SearchResult(kind: .movie, tmdbId: 45_745, title: "Sintel", state: .requestable)
 
-    private func choices(seasons: [SeasonChoice] = [], interactiveSearch: Bool? = nil) -> Components.Schemas.AddChoices {
+    private func choices(seasons: [SeasonChoice] = [], interactiveSearch: Bool? = true, monitor: Bool? = true) -> Components.Schemas.AddChoices {
         .init(
             profiles: [.init(id: 4, name: "HD-1080p"), .init(id: 6, name: "Ultra-HD")],
             folders: ["/tv", "/tv-kids"],
             qualityProfileId: 4,
             rootFolderPath: "/tv",
             seasons: seasons,
-            interactiveSearch: interactiveSearch
+            interactiveSearch: interactiveSearch,
+            monitor: monitor
         )
     }
 
@@ -36,43 +37,94 @@ struct AddFormTests {
         #expect(outcome(sintel, nil).picks == nil)
     }
 
-    /// Added now, the release is Radarr's to pick, or the iPhone's: an interactive search.
-    @Test func anAddNowChoosesWhoPicksTheRelease() {
+    /// Two settings apart: Monitor on and Search now at first; monitored, every search.
+    @Test func anAddIsMonitoredAndSearchedNowAtFirst() {
         var form = AddForm(result: sintel, requests: false)
-        #expect(!form.choosesSearch)
-        form.read(choices(interactiveSearch: true))
-        #expect(form.choosesSearch)
+        form.read(choices())
+        #expect(form.choosesSettings)
+        #expect(form.monitor)
         #expect(form.sent.search == .now)
-        form.choice.search = .interactive
-        #expect(form.sent.search == .interactive)
-        #expect(AddSearch.interactive.label == "Interactive search")
+        #expect(form.searches == [.now, .interactive, .none])
+        #expect(form.searches.map(\.label) == ["Search now", "Interactive search", "None"])
+        form.choice.search = .none
+        #expect(form.sent.monitor)
+        #expect(form.sent.search == Components.Schemas.AddSearch.none)
+        #expect(form.canSend)
     }
 
-    /// Later, or a series' next seasons, search nothing: the choice goes, and isn't sent.
-    @Test func onlyAnAddNowIsForAnInteractiveSearch() {
+    /// Radarr searches nothing it doesn't monitor: Monitor off, no Search now. The release can still be picked.
+    @Test func aMovieNotMonitoredHasItsReleasePickedOrNothing() {
+        var form = AddForm(result: sintel, requests: false)
+        form.read(choices())
+        form.monitor = false
+        #expect(form.searches == [.interactive, .none])
+        #expect(form.choice.search == .interactive)
+        #expect(form.sent == AddChoice(monitor: false, search: .interactive, qualityProfileId: 4, rootFolderPath: "/tv"))
+        // Back on: the search chosen stays, it is still offered.
+        form.monitor = true
+        #expect(form.choice.search == .interactive)
+        form.choice.search = .none
+        form.monitor = false
+        #expect(form.choice.search == Components.Schemas.AddSearch.none)
+    }
+
+    /// Sonarr's releases are for the seasons it monitors: Monitor off, None alone, and no season to choose.
+    @Test func aSeriesNotMonitoredSearchesNothing() {
         var form = AddForm(result: station, requests: false)
-        form.read(choices(seasons: threeSeasons, interactiveSearch: true))
-        form.choice.search = .interactive
-        for mode in [Components.Schemas.AddMode.later, .nextSeasons] {
-            form.choice.mode = mode
-            #expect(!form.choosesSearch)
-            #expect(form.sent.search == .now)
-        }
-        form.choice.mode = .now
-        #expect(form.sent.search == .interactive)
+        form.read(choices(seasons: threeSeasons))
+        #expect(form.choosesSeasons)
+        form.monitor = false
+        #expect(form.searches == [.none])
+        #expect(!form.choosesSeasons)
+        #expect(form.canSend)
+        #expect(form.sent.seasons.isEmpty)
+        form.monitor = true
+        form.choice.search = .none
+        #expect(form.choosesSeasons)
         #expect(form.sent.seasons == [2])
     }
 
-    /// A Quai Home from before would search all the same: it isn't offered. Nor through Seerr.
-    @Test func anOlderHomeOrARequestOffersNoInteractiveSearch() {
+    /// A series' next seasons have neither setting; what was chosen isn't sent.
+    @Test func nextSeasonsHaveNoMonitorNorSearch() {
+        var form = AddForm(result: station, requests: false)
+        form.read(choices(seasons: threeSeasons))
+        form.monitor = false
+        form.choice.mode = .nextSeasons
+        #expect(!form.choosesSettings)
+        #expect(form.sent.monitor)
+        #expect(form.sent.search == .now)
+        form.choice.mode = .now
+        #expect(!form.sent.monitor)
+    }
+
+    /// A Quai Home from before Monitor and Search adds monitored and searched (its release to pick, from 3.46),
+    /// or neither: only those are offered. A request has neither setting.
+    @Test func anOlderHomeOffersOnlyWhatItCanDo() {
         var older = AddForm(result: sintel, requests: false)
-        older.read(choices())
-        older.choice.search = .interactive
-        #expect(!older.choosesSearch)
-        #expect(older.sent.search == .now)
+        older.read(choices(monitor: nil))
+        #expect(older.searches == [.now, .interactive])
+        older.monitor = false
+        #expect(older.searches == [.none])
+        #expect(older.sent.search == Components.Schemas.AddSearch.none)
+        var oldest = AddForm(result: sintel, requests: false)
+        oldest.read(choices(interactiveSearch: nil, monitor: nil))
+        oldest.choice.search = .interactive
+        #expect(oldest.searches == [.now])
+        #expect(oldest.sent.search == .now)
         var request = AddForm(result: station, requests: true)
         request.read(seasons: threeSeasons)
-        #expect(!request.choosesSearch)
+        #expect(!request.choosesSettings)
+    }
+
+    /// A title Radarr or Sonarr has, with nothing asked of it: nothing to send.
+    @Test func aTitleHeldWithNothingAskedSendsNothing() {
+        let held = SearchResult(kind: .movie, tmdbId: 1, title: "Harbor", state: .partial)
+        var form = AddForm(result: held, requests: false)
+        form.read(choices())
+        form.monitor = false
+        #expect(form.canSend)
+        form.choice.search = .none
+        #expect(!form.canSend)
     }
 
     private let threeSeasons: [SeasonChoice] = [
@@ -81,9 +133,10 @@ struct AddFormTests {
         .init(number: 3, state: .requestable),
     ]
 
-    @Test func aNewSeriesIsAddedNowNextSeasonsOrLater() {
+    @Test func aNewSeriesIsAddedForItsSeasonsOrItsNextOnes() {
         var form = AddForm(result: station, requests: false)
-        #expect(form.modes == [.now, .nextSeasons, .later])
+        #expect(form.modes == [.now, .nextSeasons])
+        #expect(form.modes.map(\.label) == ["Seasons", "Next seasons"])
         #expect(form.action == "Add to Sonarr")
         #expect(!form.canSend)
         form.read(choices(seasons: threeSeasons))
@@ -92,7 +145,7 @@ struct AddFormTests {
         #expect(form.profileName(6) == "Ultra-HD")
     }
 
-    /// Sonarr has it: no Later, no profile or folder, "Add".
+    /// Sonarr has it: no profile or folder, "Add".
     @Test func aSeriesSonarrHasGetsMoreSeasons() {
         let held = SearchResult(kind: .series, tvdbId: 1, title: "Harbor Lights", state: .partial)
         let form = AddForm(result: held, requests: false)
@@ -109,16 +162,16 @@ struct AddFormTests {
         #expect(onDisk.stateLabel(requesting: false) == "Partly in library")
     }
 
-    @Test func aMovieIsAddedNowOrLaterWithoutSeasons() {
+    @Test func aMovieIsAddedWithoutSeasonsNorNextSeasons() {
         var form = AddForm(result: sintel, requests: false)
         form.read(choices())
-        #expect(form.modes == [.now, .later])
+        #expect(form.modes == [.now])
         #expect(!form.choosesSeasons)
         #expect(form.canSend)
         #expect(form.action == "Add to Radarr")
     }
 
-    /// Through Seerr: its seasons, now only, no profile or folder.
+    /// Through Seerr: its seasons only, no profile or folder.
     @Test func aRequestTakesSeerrsSeasonsNowOnly() {
         var form = AddForm(result: station, requests: true)
         #expect(form.modes == [.now])
@@ -157,8 +210,8 @@ struct AddFormTests {
         #expect(form.isChosen(3))
     }
 
-    /// Next seasons or later: the seasons chosen aren't sent.
-    @Test func onlyNowSendsTheSeasons() {
+    /// Next seasons: the seasons chosen aren't sent.
+    @Test func nextSeasonsSendNoSeason() {
         var form = AddForm(result: station, requests: false)
         form.read(choices(seasons: threeSeasons))
         form.choice.mode = .nextSeasons
@@ -167,7 +220,7 @@ struct AddFormTests {
         #expect(form.sent.qualityProfileId == 4)
     }
 
-    /// Every season in or asked for: nothing chosen, Now can't send, Next seasons can.
+    /// Every season in or asked for: nothing chosen, its seasons can't be sent, Next seasons can.
     @Test func aSeriesWithNothingLeftCanStillFollowItsNextSeasons() {
         var form = AddForm(result: station, requests: false)
         form.read(choices(seasons: [.init(number: 1, state: .available)]))

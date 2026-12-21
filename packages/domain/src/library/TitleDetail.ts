@@ -32,7 +32,7 @@ export const movieDetail = (movie: RadarrMovie, files: ReadonlyArray<ArrFile>): 
     ...overviewOf(movie),
     ...(file === undefined ? {} : { file: mediaFile(file) }),
     searchable: movieSearchable(movie),
-    // Not monitored too (one added for later): the release picked is grabbed, then the movie monitored. Not out too.
+    // Not monitored too: the release picked is grabbed, the movie left as it is. Not out too.
     interactiveSearch: movieWanted(movie)
   }
 }

@@ -1,4 +1,4 @@
-import type { AddTitle } from "@quai/api"
+import type { AddSearch, AddTitle } from "@quai/api"
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
 import { epochSeconds, type QualityProfiles } from "../integrations/arr.ts"
@@ -6,9 +6,9 @@ import { monitorMovie } from "../integrations/radarr.ts"
 import { monitorNewSeasons } from "../integrations/sonarr.ts"
 
 /**
- * Add (GLOSSARY): a title the *Search* found put straight into Radarr or Sonarr, with every option
- * they have: searched for now (a series' chosen seasons), for later (not monitored), or a series
- * for its next seasons. Seerr has no part in it. The title gets the profile, folder and tags of the
+ * Add (GLOSSARY): a title the *Search* found put straight into Radarr or Sonarr, with the options
+ * they have: monitored or not, searched for now, by an interactive search or not at all (a series'
+ * chosen seasons), or a series for its next seasons. Seerr has no part in it. The title gets the profile, folder and tags of the
  * title last added there, by anyone (read from the service, never kept by Quai), unless the profile
  * and folder were chosen. Radarr's or Sonarr's own lookup is the rest of the body, as their sites
  * send it.
@@ -145,15 +145,34 @@ const common = (lookup: Lookup, settings: AddSettings) => ({
   tags: [...settings.tags]
 })
 
+/** The two settings of an add (GLOSSARY: Add): whether it is monitored, and what is searched at once. */
+export interface Asked {
+  readonly monitor: boolean
+  readonly search: AddSearch
+}
+
 /**
- * Radarr's body for a new movie: monitored and searched for now (not `searched`: its release is
- * picked from an interactive search), or not monitored for later.
+ * What an add asks: its `monitor` and `search`; else an older app's `mode`, which says both (now:
+ * monitored and searched for, its release picked with `interactiveSearch`; later: neither).
  */
-export const movieBody = (lookup: Lookup, settings: AddSettings, now: boolean, searched = now) => ({
+export const asked = (request: AddTitle): Asked => {
+  const now = request.mode !== "later"
+  const search = request.interactiveSearch === true ? "interactive" : now ? "now" : "none"
+  return { monitor: request.monitor ?? now, search: request.search ?? search }
+}
+
+/** Nothing asked of Radarr or Sonarr but to hold the title. */
+const neither = ({ monitor, search }: Asked) => !monitor && search === "none"
+
+/**
+ * Radarr's body for a new movie: monitored or not, and searched for only by `now` (Radarr skips
+ * that search for a movie it doesn't monitor: `misasked` refuses it).
+ */
+export const movieBody = (lookup: Lookup, settings: AddSettings, { monitor, search }: Asked) => ({
   ...common(lookup, settings),
   ...(settings.minimumAvailability === undefined ? {} : { minimumAvailability: settings.minimumAvailability }),
-  monitored: now,
-  addOptions: { monitor: now ? "movieOnly" : "none", searchForMovie: now && searched }
+  monitored: monitor,
+  addOptions: { monitor: monitor ? "movieOnly" : "none", searchForMovie: search === "now" }
 })
 
 /** A series' seasons, the chosen ones monitored; the specials never. */
@@ -170,9 +189,10 @@ const wholeSeries = (lookup: Lookup, chosen: ReadonlyArray<number>) => {
 }
 
 /**
- * Sonarr's body for a new series. Now: its chosen seasons monitored and searched for (not searched
- * for an interactive search), its new seasons too when every season is chosen. Later: not monitored. Next seasons: monitored, only the
- * episodes yet to air (Sonarr's `future`) and each season Sonarr finds later; what aired stays.
+ * Sonarr's body for a new series. Monitored: its chosen seasons, searched for by `now` only, its
+ * new seasons too when every season is chosen. Not monitored: no season is. Next seasons:
+ * monitored, only the episodes yet to air (Sonarr's `future`) and each season Sonarr finds later;
+ * what aired stays.
  */
 export const seriesBody = (lookup: Lookup, settings: AddSettings, request: AddTitle) => {
   const base = {
@@ -181,27 +201,23 @@ export const seriesBody = (lookup: Lookup, settings: AddSettings, request: AddTi
     seasonFolder: settings.seasonFolder ?? true
   }
   const noSearch = { searchForMissingEpisodes: false, searchForCutoffUnmetEpisodes: false }
-  switch (request.mode) {
-    case "now": {
-      const chosen = request.seasons ?? []
-      return {
-        ...base,
-        // No `monitor` option: Sonarr then keeps the seasons as they are sent.
-        seasons: seasonsChosen(lookup, chosen),
-        monitored: true,
-        monitorNewItems: wholeSeries(lookup, chosen) ? "all" : "none",
-        addOptions: { searchForMissingEpisodes: !picked(request), searchForCutoffUnmetEpisodes: false }
-      }
-    }
-    case "later":
-      return { ...base, monitored: false, monitorNewItems: "all", addOptions: { monitor: "none", ...noSearch } }
-    case "nextSeasons":
-      return { ...base, monitored: true, monitorNewItems: "all", addOptions: { monitor: "future", ...noSearch } }
+  if (request.mode === "nextSeasons") {
+    return { ...base, monitored: true, monitorNewItems: "all", addOptions: { monitor: "future", ...noSearch } }
+  }
+  const { monitor, search } = asked(request)
+  if (!monitor) {
+    return { ...base, monitored: false, monitorNewItems: "all", addOptions: { monitor: "none", ...noSearch } }
+  }
+  const chosen = request.seasons ?? []
+  return {
+    ...base,
+    // No `monitor` option: Sonarr then keeps the seasons as they are sent.
+    seasons: seasonsChosen(lookup, chosen),
+    monitored: true,
+    monitorNewItems: wholeSeries(lookup, chosen) ? "all" : "none",
+    addOptions: { searchForMissingEpisodes: search === "now", searchForCutoffUnmetEpisodes: false }
   }
 }
-
-/** Added for an interactive search (GLOSSARY: Add): monitored, nothing searched, its release picked in the app. */
-const picked = (request: AddTitle) => request.interactiveSearch === true
 
 /** What adding a title takes: a new one posted, one Radarr or Sonarr holds changed, or refused. */
 export type AddPlan =
@@ -209,52 +225,71 @@ export type AddPlan =
   | { readonly _tag: "Change"; readonly id: number; readonly calls: ReadonlyArray<CallRequest> }
   | { readonly _tag: "Refused"; readonly message: string }
 
+/** What the two settings can't be: neither Radarr nor Sonarr searches what it doesn't monitor. */
+const unsearchable = (request: AddTitle): string | undefined => {
+  const { monitor, search } = asked(request)
+  // An older app's, by its `mode`.
+  if (request.interactiveSearch === true && request.mode !== "now") {
+    return "An interactive search is for a title added now"
+  }
+  if (request.mode === "nextSeasons" || monitor) return undefined
+  if (search === "now") return "Search now is for a monitored title"
+  if (search === "interactive" && request.kind === "series") {
+    return "An interactive search of a series is for the seasons Sonarr monitors"
+  }
+  return undefined
+}
+
 /**
  * What the app asked doesn't fit the title: a movie without its TMDB id or with seasons, a series
- * without an id, or now without a season.
+ * without an id, seasons monitored or searched without one, or a search of what isn't monitored.
  */
 export const misasked = (request: AddTitle): string | undefined => {
   const seasons = request.seasons ?? []
-  if (picked(request) && request.mode !== "now") return "An interactive search is for a title added now"
+  const wrong = unsearchable(request)
+  if (wrong !== undefined) return wrong
   if (request.kind === "movie") {
     if (request.tmdbId === undefined) return "A movie is added by its TMDB id"
     if (request.mode === "nextSeasons" || seasons.length > 0) return "A movie has no seasons"
     return undefined
   }
   if (request.tvdbId === undefined && request.tmdbId === undefined) return "A series is added by its TVDB id"
-  if (request.mode === "now" && seasons.length === 0) return "Choose at least one season"
-  if (request.mode !== "now" && seasons.length > 0) return "Seasons are chosen only to search for them now"
+  const chooses = request.mode !== "nextSeasons" && !neither(asked(request))
+  if (chooses && seasons.length === 0) return "Choose at least one season"
+  if (!chooses && seasons.length > 0) return "Seasons are chosen only to monitor or search for them"
   return undefined
 }
 
 /**
- * A movie Radarr holds: now, monitored and searched for (not searched for an interactive search)
- * unless its file is there; never added again for later.
+ * A movie Radarr holds: monitored and searched for as asked, unless its file is there; never added
+ * again with nothing asked. Not monitored, its release to pick: nothing to change.
  */
 const movieHeld = (id: number, hasFile: boolean, request: AddTitle): AddPlan => {
-  if (request.mode !== "now") return { _tag: "Refused", message: "Radarr already has it" }
+  const { monitor, search } = asked(request)
+  if (neither({ monitor, search })) return { _tag: "Refused", message: "Radarr already has it" }
   if (hasFile) return { _tag: "Refused", message: "It's already on disk" }
   return {
     _tag: "Change",
     id,
     calls: [
-      monitorMovie(id),
-      ...(picked(request) ? [] : [{
-        service: "radarr" as const,
-        method: "POST" as const,
-        path: "/api/v3/command",
-        body: { name: "MoviesSearch", movieIds: [id] }
-      }])
+      ...(monitor ? [monitorMovie(id)] : []),
+      ...(search === "now" ?
+        [{
+          service: "radarr" as const,
+          method: "POST" as const,
+          path: "/api/v3/command",
+          body: { name: "MoviesSearch", movieIds: [id] }
+        }] :
+        [])
     ]
   }
 }
 
 /**
- * A series Sonarr holds: now, its chosen seasons monitored and searched for (more seasons; not
- * searched for an interactive search); its next seasons, followed; never added again for later.
+ * A series Sonarr holds: its chosen seasons monitored (more seasons), searched for by `now` only;
+ * its next seasons, followed; never added again with nothing asked.
  */
 const seriesHeld = (id: number, request: AddTitle): AddPlan => {
-  if (request.mode === "later") return { _tag: "Refused", message: "Sonarr already has it" }
   if (request.mode === "nextSeasons") {
     return {
       _tag: "Change",
@@ -262,6 +297,8 @@ const seriesHeld = (id: number, request: AddTitle): AddPlan => {
       calls: [monitorNewSeasons(id)]
     }
   }
+  const { monitor, search } = asked(request)
+  if (!monitor) return { _tag: "Refused", message: "Sonarr already has it" }
   const chosen = [...new Set(request.seasons ?? [])].sort((left, right) => left - right)
   return {
     _tag: "Change",
@@ -276,7 +313,7 @@ const seriesHeld = (id: number, request: AddTitle): AddPlan => {
           series: [{ id, monitored: true, seasons: chosen.map((seasonNumber) => ({ seasonNumber, monitored: true })) }]
         }
       },
-      ...(picked(request) ? [] : chosen).map((seasonNumber): CallRequest => ({
+      ...(search === "now" ? chosen : []).map((seasonNumber): CallRequest => ({
         service: "sonarr",
         method: "POST",
         path: "/api/v3/command",
@@ -297,7 +334,7 @@ export const addPlan = (lookup: Lookup, settings: AddSettings, request: AddTitle
         service: "radarr",
         method: "POST",
         path: "/api/v3/movie",
-        body: movieBody(lookup, settings, request.mode === "now", !picked(request))
+        body: movieBody(lookup, settings, asked(request))
       }
     }
   }
@@ -311,17 +348,19 @@ export const addPlan = (lookup: Lookup, settings: AddSettings, request: AddTitle
 /** What Radarr or Sonarr answers once it added the title: its id. */
 export const Added = Schema.Struct({ id: Schema.Number })
 
-/** The journal's line: "Added Dune for later from iPhone de Julie"; "…, its release to pick" for an interactive search. */
+/** What an add left out, for the journal: "not monitored", "its release to pick", "nothing searched". */
+const leftOut = ({ monitor, search }: Asked) => [
+  ...(monitor ? [] : ["not monitored"]),
+  ...(search === "interactive" ? ["its release to pick"] : search === "none" ? ["nothing searched"] : [])
+]
+
+/** The journal's line: "Added Dune from iPhone de Julie", then what was left out: "…, not monitored, its release to pick". */
 export const addedText = (request: AddTitle, title: string, from: string, held: boolean) => {
-  const how = request.mode === "later"
-    ? "for later"
-    : request.mode === "nextSeasons"
-    ? "for its next seasons"
-    : request.kind === "series"
-    ? `(${seasonsLabel(request.seasons ?? [])})`
-    : ""
-  const pick = picked(request) ? ", its release to pick" : ""
-  return `${held ? "Monitored" : "Added"} ${title}${how === "" ? "" : ` ${how}`} from ${from}${pick}`
+  const nextSeasons = request.mode === "nextSeasons"
+  const seasons = request.seasons ?? []
+  const how = nextSeasons ? " for its next seasons" : seasons.length > 0 ? ` (${seasonsLabel(seasons)})` : ""
+  const rest = nextSeasons ? [] : leftOut(asked(request))
+  return [`${held ? "Monitored" : "Added"} ${title}${how} from ${from}`, ...rest].join(", ")
 }
 
 /** "season 2", "seasons 1–3", "seasons 1, 3". */

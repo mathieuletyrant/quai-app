@@ -42,18 +42,23 @@ extension Connection {
         return created
     }
 
-    /// Adds a title to Radarr or Sonarr: now (a series: these seasons), for later, or a series for
-    /// its next seasons; with the profile and folder chosen, else those of the title last added. Now
-    /// for an interactive search: monitored, nothing searched.
+    /// Adds a title to Radarr or Sonarr: a movie, a series' seasons, with Monitor and Search as chosen, or a
+    /// series for its next seasons; with the profile and folder chosen, else those of the title last added.
+    /// `mode` and `interactiveSearch` say the same to a Quai Home from before Monitor and Search, which the
+    /// sheet offers only what it can do (`AddForm.searches`).
     /// Its library id, to open its page.
     func add(_ result: Components.Schemas.SearchResult, choice: AddChoice) async throws -> String {
+        let nextSeasons = choice.mode == .nextSeasons
+        let neither = !choice.monitor && choice.search == .none
         let body = Components.Schemas.AddTitle(
             kind: result.kind,
             tmdbId: result.tmdbId,
             tvdbId: result.tvdbId,
-            mode: choice.mode,
-            seasons: result.kind == .series && choice.mode == .now ? choice.seasons : nil,
-            interactiveSearch: choice.mode == .now && choice.search == .interactive ? true : nil,
+            mode: nextSeasons ? .nextSeasons : neither ? .later : .now,
+            monitor: nextSeasons ? nil : choice.monitor,
+            search: nextSeasons ? nil : choice.search,
+            seasons: result.kind == .series && !nextSeasons && !neither ? choice.seasons : nil,
+            interactiveSearch: !nextSeasons && choice.search == .interactive ? true : nil,
             qualityProfileId: choice.qualityProfileId,
             rootFolderPath: choice.rootFolderPath
         )

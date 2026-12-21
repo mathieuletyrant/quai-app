@@ -10397,6 +10397,12 @@
           "mode": {
             "$ref": "#/components/schemas/AddMode"
           },
+          "monitor": {
+            "type": "boolean"
+          },
+          "search": {
+            "$ref": "#/components/schemas/AddSearch"
+          },
           "seasons": {
             "type": "array",
             "items": {
@@ -10422,6 +10428,14 @@
           "mode"
         ],
         "additionalProperties": false
+      },
+      "AddSearch": {
+        "type": "string",
+        "enum": [
+          "now",
+          "interactive",
+          "none"
+        ]
       },
       "AddMode": {
         "type": "string",
@@ -10461,6 +10475,9 @@
             }
           },
           "interactiveSearch": {
+            "type": "boolean"
+          },
+          "monitor": {
             "type": "boolean"
           }
         },

@@ -1,11 +1,14 @@
 import SwiftUI
 
-/// What the iPhone chose for a title: when, a series' seasons, and for an add (GLOSSARY: Add) the
-/// profile and folder in Radarr or Sonarr, nil to keep those of the title last added.
+/// What the iPhone chose for a title: a series' seasons or its next ones, and for an add (GLOSSARY: Add)
+/// Monitor, Search, and the profile and folder in Radarr or Sonarr, nil to keep those of the title last added.
 struct AddChoice: Equatable {
+    /// `now` (a movie, a series' seasons chosen) or a series' `nextSeasons`.
     var mode: Components.Schemas.AddMode = .now
-    /// Added now, who picks the release: Radarr or Sonarr (Search now), or the iPhone (Interactive search).
-    var search: AddSearch = .now
+    /// Monitored by Radarr or Sonarr, else in it and nothing more.
+    var monitor = true
+    /// What is searched at once: Radarr's or Sonarr's own search, the iPhone's pick (Interactive search), nothing.
+    var search: Components.Schemas.AddSearch = .now
     var seasons: [Int] = []
     var qualityProfileId: Int?
     var rootFolderPath: String?
@@ -108,16 +111,20 @@ private struct AddFlow: ViewModifier {
         let id = try await connection.add(result, choice: choice)
         let service = result.kind.serviceName
         let state: TitleState = result.kind == .series ? .partial : .available
-        if choice.mode == .now, choice.search == .interactive {
+        if choice.mode == .nextSeasons {
+            return AddOutcome(result: result, state: state, title: "Following", notice: "\(result.title)'s next seasons download as they air.")
+        }
+        switch choice.search {
+        case .interactive:
             return AddOutcome(
                 result: result, state: state, title: "Added", notice: "\(result.title) is in \(service), its release to pick.",
                 opens: connection.library?.items.first { $0.id == id }, seasons: choice.seasons
             )
-        }
-        return switch choice.mode {
-        case .now: AddOutcome(result: result, state: state, title: "Added", notice: "\(service) is looking for \(result.title).")
-        case .later: AddOutcome(result: result, state: state, title: "Added for later", notice: "\(result.title) is in \(service), not monitored.")
-        case .nextSeasons: AddOutcome(result: result, state: state, title: "Following", notice: "\(result.title)'s next seasons download as they air.")
+        case .now:
+            return AddOutcome(result: result, state: state, title: "Added", notice: "\(service) is looking for \(result.title).")
+        case .none:
+            let monitored = choice.monitor ? "monitored" : "not monitored"
+            return AddOutcome(result: result, state: state, title: "Added", notice: "\(result.title) is in \(service), \(monitored).")
         }
     }
 }

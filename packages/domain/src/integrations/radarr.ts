@@ -116,9 +116,9 @@ export const movieAvailabilityRead = (
 /**
  * Radarr pushes: added, grabbed, imported and deleted come by webhook (an import is a disk mark too). It has no actions yet. A movie added
  * before it is out (Radarr lists it "Not Available") starts nothing: Radarr won't search it until
- * then, and its grab starts the activity on the day. Nor does one added not monitored (Add, for
- * later): nothing searches it until it is monitored. Nor one added for an interactive search (`AddedToPick`):
- * its grab starts the activity. When Radarr can't say, the activity starts.
+ * then, and its grab starts the activity on the day. Nor does one added not monitored (Add):
+ * nothing searches it until it is monitored. Nor one added with nothing searched (`AddedToPick`: an
+ * interactive search, or none): its grab starts the activity. When Radarr can't say, the activity starts.
  */
 export const radarr = Effect.gen(function*() {
   const reads = yield* HomeReads

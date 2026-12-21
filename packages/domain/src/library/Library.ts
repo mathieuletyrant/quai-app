@@ -30,13 +30,7 @@ import { HomeLink, offlineMessage } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { lookupRead, qualityProfilesRead } from "../integrations/arr.ts"
 import { readJson } from "../integrations/Integration.ts"
-import {
-  libraryMovie,
-  monitorMovie,
-  movieFilesRead,
-  type RadarrMovie,
-  radarrMoviesRead
-} from "../integrations/radarr.ts"
+import { libraryMovie, movieFilesRead, type RadarrMovie, radarrMoviesRead } from "../integrations/radarr.ts"
 import {
   episodeFilesRead,
   episodeLabel,
@@ -56,6 +50,7 @@ import {
   type AddedTitle,
   type AddPlan,
   addPlan,
+  asked,
   choicesOf,
   chosenSettings,
   looked,
@@ -135,8 +130,8 @@ export class Library extends Context.Service<Library, {
    */
   readonly choices: (title: TitleIds) => Effect.Effect<AddChoices, TitleError>
   /**
-   * Add: a title the *Search* found put in Radarr or Sonarr (`AddTitle.ts`). Added for later, its
-   * Not monitored fix is let go at once. Not found: as `choices`.
+   * Add: a title the *Search* found put in Radarr or Sonarr (`AddTitle.ts`). Added not monitored,
+   * its Not monitored fix is let go at once. Not found: as `choices`.
    */
   readonly add: (
     device: { readonly name: string },
@@ -290,8 +285,8 @@ export class Library extends Context.Service<Library, {
       const failed = (message: string) => new LibraryFailed({ message })
 
       /**
-       * What an interactive search for this id looks for: a movie not monitored too, then monitored once
-       * its release is grabbed. A whole series isn't found: the app asks season by season.
+       * What an interactive search for this id looks for: a movie not monitored too, left so once its
+       * release is grabbed. A whole series isn't found: the app asks season by season.
        */
       const wantedBy = (libraryId: LibraryId.LibraryId) =>
         Effect.gen(function*() {
@@ -301,8 +296,7 @@ export class Library extends Context.Service<Library, {
             return {
               service,
               title: movie.title,
-              wanted: { kind: "movie" as const, movieId: movie.id },
-              monitors: movie.monitored === false
+              wanted: { kind: "movie" as const, movieId: movie.id }
             }
           }
           const { episodes, missing, season, series, service } = missed
@@ -318,8 +312,7 @@ export class Library extends Context.Service<Library, {
               seasonNumber: season,
               episodeIds: missing.map((episode) => episode.id),
               missingIds: missingInSeason.map((episode) => episode.id)
-            },
-            monitors: false
+            }
           }
         })
 
@@ -328,24 +321,14 @@ export class Library extends Context.Service<Library, {
       const releases = (libraryId: LibraryId.LibraryId) =>
         Effect.flatMap(wantedBy(libraryId), ({ wanted }) => searchReleases(searcher, wanted))
 
-      /**
-       * Grabs the release picked. A movie not monitored (added for later) is monitored after it, not
-       * before: a grab refused leaves it as it was, and Radarr searches nothing on its own meanwhile.
-       * Its monitoring refused is the journal's: the release is grabbed all the same.
-       */
+      /** Grabs the release picked, and nothing else: a movie not monitored stays so (Add, Monitor off). */
       const grab = (libraryId: LibraryId.LibraryId, release: GrabRelease) =>
         Effect.gen(function*() {
-          const { monitors, service, title, wanted } = yield* wantedBy(libraryId)
+          const { service, title, wanted } = yield* wantedBy(libraryId)
           yield* journal.outcome(
             { level: "info", source: service, kind: "library.grab", text: `Grabbed a release: ${title}`, title },
             grabRelease(searcher, wanted, release)
           )
-          if (monitors && wanted.kind === "movie") {
-            yield* journal.outcome(
-              { level: "info", source: service, kind: "library.monitor", text: `Monitored: ${title}`, title },
-              reads.write(monitorMovie(wanted.movieId), failed)
-            ).pipe(Effect.ignore)
-          }
         })
 
       /** A lookup's answer: Radarr or Sonarr silent said in words, an unknown title not found. */
@@ -417,7 +400,8 @@ export class Library extends Context.Service<Library, {
             qualityProfileId: settings.qualityProfileId,
             rootFolderPath: settings.rootFolderPath,
             seasons: Option.match(series, { onNone: () => [], onSome: seasonsToAdd }),
-            interactiveSearch: true
+            interactiveSearch: true,
+            monitor: true
           }
         })
 
@@ -438,6 +422,8 @@ export class Library extends Context.Service<Library, {
             case "Refused":
               return yield* failed(plan.message)
             case "Change":
+              // Nothing to change (a movie held, its release to pick): nothing for the journal.
+              if (plan.calls.length === 0) return plan.id
               yield* logged(Effect.forEach(plan.calls, (call) => reads.write(call, failed), { discard: true }))
               return plan.id
             case "Post": {
@@ -463,15 +449,16 @@ export class Library extends Context.Service<Library, {
           const named = request.tvdbId === undefined ? `TMDB ${request.tmdbId}` : `TVDB ${request.tvdbId}`
           const { id: held, title = named } = looked(found)
           const plan = addPlan(found, settings, request)
+          const { monitor, search } = asked(request)
           // Radarr's webhook comes before its answer: said first, so it starts no Download in "Searching".
-          if (plan._tag === "Post" && request.interactiveSearch === true && request.tmdbId !== undefined) {
+          if (plan._tag === "Post" && request.kind === "movie" && search !== "now" && request.tmdbId !== undefined) {
             yield* toPick.mark(request.tmdbId)
           }
           const id = yield* run(plan, service, {
             title,
             text: addedText(request, title, device.name, held !== undefined)
           })
-          if (request.mode === "later") {
+          if (plan._tag === "Post" && request.mode !== "nextSeasons" && !monitor) {
             // Not monitored on purpose: its fix is let go before the To fix list ever shows it.
             yield* fixes.letGoAhead(
               request.kind === "movie" ? FixId.notMonitoredMovie(id) : FixId.notMonitoredSeries(id)

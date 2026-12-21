@@ -1015,7 +1015,7 @@ describe("not monitored", () => {
       const list = yield* api.list({ query: {} })
       expect(list.items.map((fix) => fix.id)).not.toContain("unmonitored-movie-60")
       expect(list.hidden).toBe(1)
-      // Nothing to keep: a title added for later isn't listed let go.
+      // Nothing to keep: a title added not monitored isn't listed let go.
       expect(list.letGo).toEqual([])
       expect(writes(home)).toEqual([])
     }).pipe(Effect.provide(TestApp)))

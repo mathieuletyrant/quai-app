@@ -191,8 +191,8 @@ export const TitleDetail = Schema.Struct({
   searchable: Schema.Boolean,
   /**
    * Whether an interactive search can be run for it, or for a season or an episode it misses: as
-   * `searchable`, and for a movie added for later that is out and without its file (its grab then
-   * monitors it). Absent from a Quai Home older than it.
+   * `searchable`, and for a movie without its file that Radarr doesn't monitor or that isn't out (its
+   * grab leaves it as it is). Absent from a Quai Home older than it.
    */
   interactiveSearch: Schema.optionalKey(Schema.Boolean)
 }).annotate({ identifier: "TitleDetail" })
@@ -329,28 +329,44 @@ export class LibraryFailed extends Schema.TaggedError<LibraryFailed>()("LibraryF
 
 /**
  * How a title is added to Radarr or Sonarr:
- * - `now`: monitored and searched for at once (a series: the seasons chosen);
- * - `later`: not monitored, nothing downloads until Monitor on its page; its *Not monitored* fix is
- *   let go at once;
+ * - `now`: a movie, or the seasons chosen of a series, as `monitor` and `search` say. From an app
+ *   older than them: monitored and searched for at once;
+ * - `later`: an older app's word for not monitored and nothing searched (`monitor` false, `search`
+ *   `none`);
  * - `nextSeasons` (a series): monitored, only the episodes yet to air, and every season that comes.
  */
 export const AddMode = Schema.Literals(["now", "later", "nextSeasons"]).annotate({ identifier: "AddMode" })
 export type AddMode = typeof AddMode.Type
+
+/**
+ * What is searched as a title is added:
+ * - `now`: Radarr or Sonarr searches and grabs. Only for a monitored title: neither searches one
+ *   it doesn't monitor;
+ * - `interactive`: nothing; the app opens the title's releases, to pick one there. A series: only
+ *   monitored, Sonarr's seasons are searched once it monitors them;
+ * - `none`: nothing.
+ */
+export const AddSearch = Schema.Literals(["now", "interactive", "none"]).annotate({ identifier: "AddSearch" })
+export type AddSearch = typeof AddSearch.Type
 
 const positive = Schema.Int.check(Schema.isGreaterThan(0))
 
 /**
  * A title added straight to Radarr or Sonarr: a movie by its TMDB id, a series by its TVDB id (or
  * its TMDB id, which Sonarr looks up). With the profile and folder chosen, else those of the title
- * last added there (`AddChoices`). A series added now names its seasons (at least one); one Sonarr
- * already has gets them monitored and searched for. `interactiveSearch` (now only): monitored, and
- * nothing searched: the app opens the title's page, to pick the release there.
+ * last added there (`AddChoices`). Two settings apart, but for a series' next seasons: `monitor`
+ * (monitored, else not: nothing downloads on its own, and its *Not monitored* fix is let go at
+ * once) and `search`. A series names the seasons they are for (at least one, none when neither is
+ * asked); one Sonarr already has gets them. From an older app, `mode` says both, and
+ * `interactiveSearch` its `interactive` search.
  */
 export const AddTitle = Schema.Struct({
   kind: TitleKind,
   tmdbId: Schema.optionalKey(positive),
   tvdbId: Schema.optionalKey(positive),
   mode: AddMode,
+  monitor: Schema.optionalKey(Schema.Boolean),
+  search: Schema.optionalKey(AddSearch),
   seasons: Schema.optionalKey(Schema.Array(positive)),
   interactiveSearch: Schema.optionalKey(Schema.Boolean),
   qualityProfileId: Schema.optionalKey(positive),
@@ -376,7 +392,9 @@ export const AddChoices = Schema.Struct({
   /** A series' seasons but the specials; none for a movie. */
   seasons: Schema.Array(SeasonChoice),
   /** This Quai Home adds a title now without searching for it (`AddTitle.interactiveSearch`). Absent from one older than it. */
-  interactiveSearch: Schema.optionalKey(Schema.Boolean)
+  interactiveSearch: Schema.optionalKey(Schema.Boolean),
+  /** This Quai Home takes `AddTitle.monitor` and `search`. Absent from one older than them. */
+  monitor: Schema.optionalKey(Schema.Boolean)
 }).annotate({ identifier: "AddChoices" })
 export type AddChoices = typeof AddChoices.Type
 
