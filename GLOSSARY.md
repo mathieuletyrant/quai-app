@@ -513,9 +513,16 @@ which of them were already requested.
 _Avoid_: discover, lookup (Radarr's and Sonarr's word for it)
 
 **Title preview**. What the app shows of a title the *Library* doesn't have, from what Radarr or
-Sonarr say of it, to *add* or request it: what a *Search*, a recommendation or a *Person page* opens.
-Its *Title info* comes under it in a home with Seerr.
+Sonarr say of it, to *add* or request it: what a *Search*, a recommendation, a *Person page* or a
+*Title link* opens. Its *Title info* comes under it in a home with Seerr.
 _Avoid_: Seerr's page, details
+
+**Title link** (`quai://movie/<TMDB id>`, `quai://series/<TVDB id>`). A link another app or a
+shortcut opens Quai with, naming one title by the id Radarr or Sonarr knows it by: its *Title page*
+if the *Library* has it, its *Title preview* if not. It adds nothing by itself. A title not found, or
+a home offline, opens the *Search*, empty; an iPhone not paired drops the link. An app that only
+knows a name opens the *Search* on it (`quai://search?query=`). No link names a season or an episode.
+_Avoid_: deep link, shortcut, universal link
 
 **Person page** (`Person`, `GET /api/people/:id`). Someone of a title's cast or crew, opened from
 their face: who they are, and their filmography, each title once with every part they had, the latest

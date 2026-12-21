@@ -42,6 +42,15 @@ final class TitleRequests {
         }
     }
 
+    /// A link opens another title: no page of the one before stays over it.
+    func close() {
+        opened = nil
+        previewing = nil
+        requestAfterPreview = nil
+        adding = nil
+        notice = nil
+    }
+
     /// The add flow takes it: straight to Radarr or Sonarr, or through Seerr (Add or request).
     func request(_ result: SearchResult, in connection: Connection) {
         notice = nil
