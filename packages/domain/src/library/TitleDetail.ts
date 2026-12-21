@@ -28,6 +28,7 @@ export const movieDetail = (movie: RadarrMovie, files: ReadonlyArray<ArrFile>): 
     ...overviewOf(movie),
     ...(file === undefined ? {} : { file: mediaFile(file) }),
     searchable: movieSearchable(movie),
+    monitored: movie.monitored !== false,
     // Not monitored too (one added for later): the release picked is grabbed, then the movie monitored.
     interactiveSearch: movieWanted(movie)
   }
@@ -170,6 +171,7 @@ export const seriesDetail = (
     seasons,
     ...(next === undefined ? {} : { next: row(next) }),
     searchable,
+    monitored: series.monitored !== false,
     interactiveSearch: searchable
   }
 }

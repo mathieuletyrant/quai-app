@@ -190,6 +190,11 @@ export const TitleDetail = Schema.Struct({
    */
   searchable: Schema.Boolean,
   /**
+   * Whether Radarr monitors the movie, or Sonarr the series (its seasons apart): the Title page's
+   * Monitor switch. Absent from a Quai Home older than it.
+   */
+  monitored: Schema.optionalKey(Schema.Boolean),
+  /**
    * Whether an interactive search can be run for it, or for a season or an episode it misses: as
    * `searchable`, and for a movie added for later that is out and without its file (its grab then
    * monitors it). Absent from a Quai Home older than it.
@@ -205,6 +210,12 @@ export const TitleTorrent = Schema.Struct({
   seasons: Schema.Array(Schema.Int)
 }).annotate({ identifier: "TitleTorrent" })
 export type TitleTorrent = typeof TitleTorrent.Type
+
+/** The Title page's Monitor switch, turned on or off. */
+export const SetMonitored = Schema.Struct({
+  monitored: Schema.Boolean
+}).annotate({ identifier: "SetMonitored" })
+export type SetMonitored = typeof SetMonitored.Type
 
 /** The torrents seeding the files a title has in the library now: only those Quai is sure of. */
 export const TitleTorrents = Schema.Struct({
@@ -482,6 +493,15 @@ export class LibraryGroup extends HttpApiGroup.make("library")
       error: [NothingToSearch, LibraryFailed, HttpApiError.NotFound]
     })
       .annotate(OpenApi.Identifier, "monitorLibraryTitle")
+      .middleware(DeviceAuth),
+    // The Title page's Monitor switch: Radarr monitors the movie or not, Sonarr the series (its seasons
+    // as they are). Nothing is searched; turned off, the title's Not monitored fix is let go at once.
+    HttpApiEndpoint.put("setMonitored", "/library/:id/monitor", {
+      params: id,
+      payload: SetMonitored,
+      error: [LibraryFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "setTitleMonitored")
       .middleware(DeviceAuth),
     // What deleting it would take, for the confirmation: a title, or one season (`series:<id>:s<n>`).
     HttpApiEndpoint.get("deletion", "/library/:id/deletion", {

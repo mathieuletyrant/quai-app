@@ -43,6 +43,7 @@ import {
   episodesRead,
   FoundSeries,
   librarySeries,
+  monitorSeries,
   seasonsToAdd,
   sonarrSeriesRead
 } from "../integrations/sonarr.ts"
@@ -146,6 +147,11 @@ export class Library extends Context.Service<Library, {
    * episodes missing, monitored and searched for: the To fix list's Monitor, on its fix.
    */
   readonly monitor: (libraryId: LibraryId.LibraryId) => Effect.Effect<void, TitleError | NothingToSearch>
+  /**
+   * The Title page's Monitor switch: Radarr monitors the movie or stops, Sonarr the series (its
+   * seasons as they are). Nothing is searched. Turned off, its Not monitored fix is let go at once.
+   */
+  readonly setMonitored: (libraryId: LibraryId.LibraryId, monitored: boolean) => Effect.Effect<void, TitleError>
 }>()("quai/Library") {
   static readonly layer = Layer.effect(
     Library,
@@ -532,6 +538,27 @@ export class Library extends Context.Service<Library, {
           )
         })
 
+      const setMonitored = (libraryId: LibraryId.LibraryId, monitored: boolean) =>
+        Effect.gen(function*() {
+          const parsed = yield* wholeTitle(libraryId)
+          const isMovie = parsed.kind === "movie"
+          const { title } = yield* (isMovie ? movieOf(parsed.id) : seriesOf(parsed.id))
+          yield* journal.outcome(
+            {
+              level: "info",
+              source: isMovie ? "radarr" : "sonarr",
+              kind: "library.monitor",
+              text: `${monitored ? "Monitored" : "Stopped monitoring"}: ${title}`,
+              title
+            },
+            reads.write(isMovie ? monitorMovie(parsed.id, monitored) : monitorSeries(parsed.id, monitored), failed)
+          )
+          if (!monitored) {
+            // Not monitored on purpose, as one added so: its fix never shows.
+            yield* fixes.letGoAhead(isMovie ? FixId.notMonitoredMovie(parsed.id) : FixId.notMonitoredSeries(parsed.id))
+          }
+        })
+
       return {
         list,
         title,
@@ -541,7 +568,8 @@ export class Library extends Context.Service<Library, {
         grab: (libraryId, release) => changes.changing("releaseGrabbed", grab(libraryId, release)),
         choices,
         add: (device, request) => changes.changing("titleAdded", add(device, request)),
-        monitor
+        monitor,
+        setMonitored
       }
     })
   ).pipe(Layer.provide(TitleReads.layer))

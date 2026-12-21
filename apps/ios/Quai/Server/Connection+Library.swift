@@ -67,6 +67,14 @@ extension Connection {
         await loadFixes()
     }
 
+    /// The Title page's Monitor switch: Radarr or Sonarr monitors the title or stops, nothing searched.
+    func setMonitored(_ item: LibraryItem, _ monitored: Bool) async throws {
+        _ = try await requiredClient()
+            .setTitleMonitored(path: .init(id: item.id), body: .json(.init(monitored: monitored))).noContent
+        await loadLibrary()
+        await loadFixes()
+    }
+
     /// Monitor, from a series' page, for one season Sonarr doesn't monitor (`series:<id>:s<n>`).
     func monitorSeason(_ id: String) async throws {
         _ = try await requiredClient().monitorLibraryTitle(path: .init(id: id)).noContent

@@ -82,6 +82,7 @@ describe("GET /api/library/:id", () => {
           sizeBytes: 18734029312
         },
         searchable: false,
+        monitored: true,
         interactiveSearch: false
       })
       expect(home.calls.map((call) => call.path)).toContain("/api/v3/moviefile?movieId=12")
@@ -102,6 +103,7 @@ describe("GET /api/library/:id", () => {
         id: "movie:48",
         overview: "A young runner chases one last race across the desert.",
         searchable: true,
+        monitored: true,
         interactiveSearch: true
       })
       expect(home.calls.some((call) => call.path.startsWith("/api/v3/moviefile"))).toBe(false)
@@ -116,6 +118,7 @@ describe("GET /api/library/:id", () => {
         id: "movie:48",
         overview: "A young runner chases one last race across the desert.",
         searchable: false,
+        monitored: false,
         interactiveSearch: true
       })
       // Not out yet, or on disk: nothing to pick, monitored or not.
@@ -237,6 +240,7 @@ describe("GET /api/library/:id", () => {
       const { api } = yield* phoneOn({ answer: answering({ "sonarr GET /api/v3/series": unmonitored }) })
       expect(yield* api.title({ params: { id: "series:3" } })).toMatchObject({
         searchable: false,
+        monitored: false,
         interactiveSearch: false
       })
     }).pipe(Effect.provide(TestApp)))

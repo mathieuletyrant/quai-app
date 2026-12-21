@@ -96,6 +96,18 @@ extension Components.Schemas.TitleDetail {
     var hasFiles: Bool { file != nil || seasons?.contains { $0.have > 0 } == true }
 }
 
+/// What the Title page's Monitor switch says.
+enum MonitorSwitch {
+    /// Under its name: what Radarr or Sonarr does with the title, as the switch stands.
+    static func line(on: Bool, serviceName: String) -> String {
+        on ? "\(serviceName) downloads what it misses" : "\(serviceName) downloads nothing for it"
+    }
+
+    static func failureTitle(turningOn: Bool) -> String {
+        turningOn ? "Couldn't monitor it" : "Couldn't stop monitoring it"
+    }
+}
+
 /// How much of a season, or of a whole series, is on disk.
 enum EpisodesOnDisk {
     /// "8 of 10 · 19 GB", "None of 10 on disk"; nil with no episode to count.
