@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.47.0](https://github.com/mathieuletyrant/quai-app/compare/v3.46.0...v3.47.0) (2026-12-21)
+
+
+### ✨ Features
+
+* Monitor and Search apart on the add sheet, and Monitor switches on a title's page ([#423](https://github.com/mathieuletyrant/quai-app/issues/423)) ([f39aa0b](https://github.com/mathieuletyrant/quai-app/commit/f39aa0b845c448c5b471cba880de3277d5a7aec3))
+* No webhook, an alert for Radarr or Sonarr without their webhook, and their history read in its place ([#420](https://github.com/mathieuletyrant/quai-app/issues/420)) ([8c0b2a2](https://github.com/mathieuletyrant/quai-app/commit/8c0b2a22bd0266b537f3856e216fb38e0366cf1b))
+
+
+### 🐛 Fixes
+
+* a title added for an interactive search opens its releases at once ([#421](https://github.com/mathieuletyrant/quai-app/issues/421)) ([6123983](https://github.com/mathieuletyrant/quai-app/commit/6123983d4cbb649deafe8c3e16b4d60b645a421c))
+
 ## [3.46.0](https://github.com/mathieuletyrant/quai-app/compare/v3.45.0...v3.46.0) (2026-12-21)
 
 
