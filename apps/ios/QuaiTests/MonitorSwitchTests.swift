@@ -21,6 +21,8 @@ struct MonitorSwitchTests {
         #expect(MonitorSwitch.failureTitle(turningOn: false) == "Couldn't stop monitoring it")
         #expect(MonitorSwitch.episodeLabel(on: true, episode: 3) == "Stop monitoring episode 3")
         #expect(MonitorSwitch.episodeLabel(on: false, episode: 3) == "Monitor episode 3")
+        #expect(MonitorSwitch.seasonLabel(on: true, season: "Season 2") == "Stop monitoring Season 2")
+        #expect(MonitorSwitch.seasonLabel(on: false, season: "Specials") == "Monitor Specials")
     }
 
     /// A season's or an episode's switch shows what it is being turned to, and waits for its answer.

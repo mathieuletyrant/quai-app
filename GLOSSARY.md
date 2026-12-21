@@ -866,8 +866,8 @@ disabled one at any time from the Trackers screen.
 **Monitor** (`setMonitored`). Whether Radarr or Sonarr monitors something, Radarr's and Sonarr's
 word: what it monitors, it downloads on its own. A switch, wherever it is, that searches nothing: on
 the add sheet (*Add*), and on the *Title page* for the movie or the whole series (among its facts;
-a series' seasons left as they are), for one season (with its episodes) and for one episode (a
-bookmark, as in Sonarr). A whole title turned off has its *Not monitored* fix let go at once; a
+a series' seasons left as they are), for one season (with its episodes) and for one episode (each
+a bookmark, as in Sonarr: a season's on its heading). A whole title turned off has its *Not monitored* fix let go at once; a
 season's and an episode's switches wait while Sonarr doesn't monitor the series, which downloads
 nothing of it. To get what is monitored now, *Search now*. The To fix list's *Monitor*, on a *Not
 monitored* fix (`monitor`), is the one that also searches: the movie, or the seasons chosen, monitored

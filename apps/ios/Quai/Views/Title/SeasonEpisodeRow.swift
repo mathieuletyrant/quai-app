@@ -83,17 +83,10 @@ struct SeasonEpisodeRow: View {
     /// Its Monitor switch, Sonarr's bookmark: filled when Sonarr monitors the episode.
     @ViewBuilder private var monitorBookmark: some View {
         if let monitoring, let id = episode.id {
-            let isOn = monitoring.isOn(id, episode.monitored)
-            Button { monitoring.set(id, !isOn) } label: {
-                Image(systemName: isOn ? "bookmark.fill" : "bookmark")
-                    .foregroundStyle(isOn ? Palette.accent : Palette.tertiaryText)
-                    .frame(width: 32, height: 32)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(!monitoring.canTurn(id))
-            .accessibilityLabel(MonitorSwitch.episodeLabel(on: isOn, episode: episode.episode))
-            .accessibilityIdentifier("monitor-\(episode.code)")
+            MonitorBookmark(
+                monitoring: monitoring, id: id, monitored: episode.monitored,
+                label: { MonitorSwitch.episodeLabel(on: $0, episode: episode.episode) }, identifier: "monitor-\(episode.code)"
+            )
         }
     }
 

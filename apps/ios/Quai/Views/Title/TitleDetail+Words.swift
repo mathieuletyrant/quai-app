@@ -111,6 +111,36 @@ enum MonitorSwitch {
     static func episodeLabel(on: Bool, episode: Int) -> String {
         on ? "Stop monitoring episode \(episode)" : "Monitor episode \(episode)"
     }
+
+    /// A season's, the same bookmark on its heading: a tap turns its episodes with it.
+    static func seasonLabel(on: Bool, season: String) -> String {
+        on ? "Stop monitoring \(season)" : "Monitor \(season)"
+    }
+}
+
+/// A season's or an episode's Monitor switch, Sonarr's bookmark: filled when Sonarr monitors it.
+struct MonitorBookmark: View {
+    let monitoring: SeasonsMonitoring
+    let id: String
+    /// As Sonarr says.
+    let monitored: Bool
+    /// For VoiceOver, what a tap does, from whether it is on.
+    let label: (Bool) -> String
+    let identifier: String
+
+    var body: some View {
+        let isOn = monitoring.isOn(id, monitored)
+        Button { monitoring.set(id, !isOn) } label: {
+            Image(systemName: isOn ? "bookmark.fill" : "bookmark")
+                .foregroundStyle(isOn ? Palette.accent : Palette.tertiaryText)
+                .frame(width: 32, height: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!monitoring.canTurn(id))
+        .accessibilityLabel(label(isOn))
+        .accessibilityIdentifier(identifier)
+    }
 }
 
 /// The Monitor switches of a series' seasons and episodes: Sonarr downloads nothing of a series it doesn't
