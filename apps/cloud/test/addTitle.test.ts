@@ -573,12 +573,13 @@ describe("POST /api/library/:id/monitor", () => {
       ])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("a movie already monitored: nothing to monitor; no such title, or a season: not found", () =>
+  it.effect("a movie already monitored: nothing to monitor; no such title, its season, or an episode: not found", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: answering() })
       expect((yield* Effect.flip(api.monitor({ params: { id: "movie:48" } })))._tag).toBe("NothingToSearch")
       expect((yield* Effect.flip(api.monitor({ params: { id: "movie:999" } })))._tag).toBe("NotFound")
-      expect((yield* Effect.flip(api.monitor({ params: { id: "series:7:s1" } })))._tag).toBe("NotFound")
+      expect((yield* Effect.flip(api.monitor({ params: { id: "series:999:s1" } })))._tag).toBe("NotFound")
+      expect((yield* Effect.flip(api.monitor({ params: { id: "series:7:s1:e1" } })))._tag).toBe("NotFound")
       expect(writes(home)).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 })

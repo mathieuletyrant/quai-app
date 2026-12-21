@@ -78,7 +78,9 @@ extension SeasonEpisode {
 
 extension SeasonDetail {
     /// "Season 2", or "Specials" for season 0.
-    var name: String { number == 0 ? "Specials" : "Season \(number)" }
+    var name: String { Self.name(number) }
+
+    static func name(_ number: Int) -> String { number == 0 ? "Specials" : "Season \(number)" }
 
     /// "S02"
     var code: String { String(format: "S%02d", number) }
@@ -97,9 +99,10 @@ extension SeasonDetail {
         }
     }
 
-    /// "8 of 10 · 19 GB"; "None on disk" with nothing yet.
+    /// "8 of 10 · 19 GB"; "None of 10 on disk" with nothing yet, "Not monitored" when Sonarr won't download it either.
     var summary: String {
-        EpisodesOnDisk.line(have: have, total: total, sizeBytes: sizeBytes) ?? "No episodes"
+        if !monitored, have == 0, total > 0 { return "Not monitored" }
+        return EpisodesOnDisk.line(have: have, total: total, sizeBytes: sizeBytes) ?? "No episodes"
     }
 }
 
@@ -162,6 +165,10 @@ struct SeasonsSection: View {
     let grabbed: Grabbed
     /// Opens an interactive search for a season or an episode, by its id and its code; nil from a Quai Home without them.
     let interactiveSearch: ((_ id: String, _ code: String) -> Void)?
+    /// Monitor, for a season Sonarr doesn't monitor, by its id: it runs and has run as a Search now does.
+    let monitor: (String) -> Void
+    /// Opens Delete's confirmation for a season.
+    let delete: (SeasonDetail) -> Void
     /// Its subtitles with Bazarr's; nil when they weren't read (no Bazarr, or it didn't answer).
     let subtitles: TitleSubtitles?
     let subtitlesSearch: SubtitlesSearch
@@ -209,12 +216,6 @@ struct SeasonsSection: View {
             if isOpen {
                 Rectangle().fill(Palette.separator).frame(height: 1)
                 VStack(alignment: .leading, spacing: 0) {
-                    if !season.monitored {
-                        Text("Sonarr doesn't monitor this season.")
-                            .font(QuaiFont.caption)
-                            .foregroundStyle(Palette.secondaryText)
-                            .padding(14)
-                    }
                     ForEach(season.listed, id: \.episode) { episode in
                         if episode.episode != season.listed.first?.episode { rowSeparator }
                         SeasonEpisodeRow(
@@ -223,7 +224,7 @@ struct SeasonsSection: View {
                         )
                     }
                     filesSummary(season)
-                    searches(season)
+                    wholeSeason(season)
                 }
             }
         }
@@ -258,12 +259,13 @@ struct SeasonsSection: View {
         }
     }
 
-    /// The searches for all the season misses, its episodes and its subtitles, each saying who picks:
-    /// side by side with one icon, nothing told them apart, nor from an episode's.
-    @ViewBuilder private func searches(_ season: SeasonDetail) -> some View {
+    /// What is done to the season whole: the searches for all it misses, its episodes and its subtitles,
+    /// each saying who picks (side by side with one icon, nothing told them apart, nor from an
+    /// episode's); Monitor for one Sonarr doesn't monitor; Delete for one that is over.
+    @ViewBuilder private func wholeSeason(_ season: SeasonDetail) -> some View {
         let missesEpisodes = season.isSearched
         let missesSubtitles = subtitles?.of(season.id)?.missing.isEmpty == false
-        if missesEpisodes || missesSubtitles {
+        if missesEpisodes || missesSubtitles || season.monitorable == true || season.deletable == true {
             rowSeparator
             VStack(alignment: .leading, spacing: 14) {
                 Text("Whole season")
@@ -275,6 +277,20 @@ struct SeasonsSection: View {
                     SearchSubtitles(
                         id: season.id, caption: "Bazarr looks for the missing ones", state: subtitlesSearch, search: searchSubtitles
                     )
+                }
+                if season.monitorable == true {
+                    SearchAction(
+                        title: "Monitor", caption: "Sonarr searches for it", systemImage: "bookmark",
+                        asked: "Sonarr is searching", state: state(of: season),
+                        identifier: "monitor-season-\(season.number)"
+                    ) { monitor(season.id) }
+                }
+                if season.deletable == true {
+                    Button { delete(season) } label: {
+                        SearchLabel(text: "Delete season", caption: Format.bytes(season.sizeBytes), systemImage: "trash", color: Palette.alert)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("delete-season-\(season.number)")
                 }
             }
             .padding(14)

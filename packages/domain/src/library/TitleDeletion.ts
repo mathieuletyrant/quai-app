@@ -2,6 +2,7 @@
  * Delete (GLOSSARY), worked out: the space surely back for each choice, and how a series stays for
  * its next seasons. Pure: `DeleteTitle.ts` reads and calls.
  */
+import type { TitleTorrent } from "@quai/api"
 import type { CallRequest, DiskFile } from "../home/HomeLink.ts"
 import type { ArrFile, ArrImports } from "../integrations/arr.ts"
 import { monitorNewSeasons } from "../integrations/sonarr.ts"
@@ -124,3 +125,42 @@ export const keepForNextSeasons = (id: number, files: ReadonlyArray<ArrFile>): R
 
 /** A series over, or gone from TheTVDB, has no next seasons. */
 export const hasNextSeasons = (status: string | undefined) => status !== "ended" && status !== "deleted"
+
+/**
+ * One season's share of its series: its files, its torrents that hold no other season (the only ones
+ * that may go with it), and those that hold another too, which keep seeding.
+ */
+export const seasonShare = (
+  series: { readonly files: ReadonlyArray<ArrFile>; readonly torrents: ReadonlyArray<TitleTorrent> },
+  season: number
+) => {
+  const holding = series.torrents.filter((one) => one.seasons.includes(season))
+  return {
+    files: series.files.filter((file) => file.seasonNumber === season),
+    torrents: holding.filter((one) => one.seasons.length === 1),
+    staying: holding.filter((one) => one.seasons.length > 1)
+  }
+}
+
+/**
+ * One season goes: Sonarr stops monitoring it, and its episodes with it, before its files go, so it
+ * downloads none of them again. The series' own monitoring is left as it is.
+ */
+export const deleteSeason = (
+  id: number,
+  season: number,
+  files: ReadonlyArray<ArrFile>
+): ReadonlyArray<CallRequest> => [
+  {
+    service: "sonarr",
+    method: "POST",
+    path: "/api/v3/seasonpass",
+    body: { series: [{ id, seasons: [{ seasonNumber: season, monitored: false }] }] }
+  },
+  {
+    service: "sonarr",
+    method: "DELETE",
+    path: "/api/v3/episodefile/bulk",
+    body: { episodeFileIds: files.map((file) => file.id) }
+  }
+]

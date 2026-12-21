@@ -263,7 +263,8 @@ struct LibraryQueryTests {
         """#.utf8))
         let seasons = try #require(detail.seasons)
         #expect(seasons.map(\.name) == ["Season 2", "Specials", "Season 4"])
-        #expect(seasons.map(\.summary) == ["1 of 3 · \(Format.bytes(1_900_000_000))", "None of 1 on disk", "No episodes"])
+        // Nothing on disk of a season Sonarr doesn't monitor: its words, not a count.
+        #expect(seasons.map(\.summary) == ["1 of 3 · \(Format.bytes(1_900_000_000))", "Not monitored", "No episodes"])
         let next = try #require(detail.next)
         #expect(next.code == "S02E03")
         #expect(next.name == "S02E03 · Who Is Alive?")

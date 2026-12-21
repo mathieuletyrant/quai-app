@@ -9727,10 +9727,21 @@
           "kind": {
             "$ref": "#/components/schemas/TitleKind"
           },
+          "season": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "sizeBytes": {
             "type": "number"
           },
           "torrents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TitleTorrent"
+            }
+          },
+          "staying": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/TitleTorrent"
@@ -10175,6 +10186,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "deletable": {
+            "type": "boolean"
+          },
+          "monitorable": {
+            "type": "boolean"
           }
         },
         "required": [

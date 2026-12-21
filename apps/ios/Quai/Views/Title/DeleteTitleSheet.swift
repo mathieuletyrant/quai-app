@@ -4,18 +4,29 @@ typealias TitleDeletion = Components.Schemas.TitleDeletion
 typealias TitleDeleted = Components.Schemas.TitleDeleted
 
 /// A title to delete (GLOSSARY: delete): the one its page shows, a long press in the Library chose,
-/// or a not monitored title's fix names.
+/// or a not monitored title's fix names; or one season of a series, from its page.
 struct TitleToDelete: Identifiable, Equatable {
-    /// Its library id.
+    /// Its library id: the title's, or the season's.
     let id: String
     let title: String
+    /// "Season 2", for a season.
+    var seasonName: String?
+    /// A season's series, by its library id.
+    var titleId: String?
 }
 
 /// What the confirmation says of a deletion, apart from its views.
 extension TitleDeletion {
     /// What will become of the title, place by place: nothing is done yet.
     func fates(keeping: Bool) -> [Fate] {
-        [
+        if let season {
+            // Its series stays, in Seerr too: only the season's monitoring changes.
+            return [
+                Fate(place: "Library files", symbol: "internaldrive", outcome: "\(Format.bytes(sizeBytes)) will be deleted", goes: true),
+                Fate(place: kind.serviceName, symbol: "tv", outcome: "\(SeasonDetail.name(season)) not monitored", goes: false),
+            ]
+        }
+        return [
             Fate(place: "Library files", symbol: "internaldrive", outcome: sizeBytes > 0 ? "\(Format.bytes(sizeBytes)) will be deleted" : "None", goes: sizeBytes > 0),
             Fate(place: kind.serviceName, symbol: kind == .movie ? "film" : "tv", outcome: keeping ? "Stays for next seasons" : "Will be removed", goes: !keeping),
             seerr ? Fate(place: "Seerr", symbol: "person.2", outcome: keeping ? "Stays" : "Will be removed, requests too", goes: !keeping) : nil,
@@ -31,11 +42,17 @@ extension TitleDeletion {
         var id: String { place }
     }
 
+    /// "Delete movie", "Delete series", or "Delete season".
+    var deleteLabel: String { season == nil ? kind.deleteLabel : "Delete season" }
+
+    /// A season's torrents that hold another season too.
+    var packsStaying: [TitleTorrent] { staying ?? [] }
+
     /// Whether there is a choice to make about its torrents.
     var asksAboutTorrents: Bool { !torrents.isEmpty && torrentsCanGo }
 
     /// More than where it is: a choice or a note the button would hide at half the screen's height.
-    var hasMoreToRead: Bool { !torrents.isEmpty || nextSeasons || !torrentsNotes.isEmpty }
+    var hasMoreToRead: Bool { !torrents.isEmpty || !packsStaying.isEmpty || nextSeasons || !torrentsNotes.isEmpty }
 
     /// Why there is no choice, or what Quai can't tell.
     var torrentsNotes: [String] {
@@ -87,7 +104,7 @@ struct DeleteTitleSheet: View {
     @State private var detent = PresentationDetent.medium
 
     /// The title in the Library, for its poster.
-    private var item: LibraryItem? { connection.library?.items.first { $0.id == target.id } }
+    private var item: LibraryItem? { connection.library?.items.first { $0.id == target.titleId ?? target.id } }
 
     var body: some View {
         ScrollView {
@@ -118,7 +135,7 @@ struct DeleteTitleSheet: View {
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaBar(edge: .bottom) { foot }
         .posterBackdrop(item?.posterThumbnail)
-        .sheetBar(deletion?.kind.deleteLabel ?? "Delete", subtitle: "")
+        .sheetBar(deletion?.deleteLabel ?? "Delete", subtitle: "")
         .interactiveDismissDisabled(deleting)
         .presentationDetents([.medium, .large], selection: $detent)
         .presentationDragIndicator(.visible)
@@ -134,7 +151,7 @@ struct DeleteTitleSheet: View {
                     .font(.system(.title2, weight: .bold))
                     .foregroundStyle(Palette.primaryText)
                     .fixedSize(horizontal: false, vertical: true)
-                if let caption = item?.caption {
+                if let caption = target.seasonName ?? item?.caption {
                     Text(caption).font(QuaiFont.subheadline).foregroundStyle(Palette.secondaryText)
                 }
             }
@@ -162,6 +179,11 @@ struct DeleteTitleSheet: View {
         if !deletion.torrents.isEmpty {
             GroupedSection(header: deletion.torrents.count == 1 ? "1 torrent seeds it" : "\(deletion.torrents.count) torrents seed it") {
                 ForEach(deletion.torrents, id: \.torrent.hash) { DeletionTorrentRow(torrent: $0.torrent) }
+            }
+        }
+        if !deletion.packsStaying.isEmpty {
+            GroupedSection(header: deletion.packsStaying.count == 1 ? "1 pack keeps seeding" : "\(deletion.packsStaying.count) packs keep seeding") {
+                ForEach(deletion.packsStaying, id: \.torrent.hash) { DeletionTorrentRow(torrent: $0.torrent) }
             }
         }
         ForEach(deletion.torrentsNotes, id: \.self) { note in
@@ -193,7 +215,7 @@ struct DeleteTitleSheet: View {
                     ) { delete(deletion.torrents.map(\.torrent.hash)) }
                         .accessibilityIdentifier("delete-with-torrents")
                 } else {
-                    Button(keeping ? "Delete its files" : deletion.kind.deleteLabel, role: .destructive) { delete([]) }
+                    Button(keeping ? "Delete its files" : deletion.deleteLabel, role: .destructive) { delete([]) }
                         .buttonStyle(PillButtonStyle(destructive: true))
                         .accessibilityIdentifier("delete")
                 }

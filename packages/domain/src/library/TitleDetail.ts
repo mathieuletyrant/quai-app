@@ -53,6 +53,22 @@ export const missingEpisodes = (
     return episode.hasFile !== true && episode.monitored !== false && at !== undefined && at <= nowSeconds
   }).sort((left, right) => left.seasonNumber - right.seasonNumber || left.episodeNumber - right.episodeNumber)
 
+/** A season's name: the specials are Sonarr's season 0. */
+export const seasonName = (number: number) => number === 0 ? "Specials" : `Season ${number}`
+
+/**
+ * Whether Sonarr still has an episode of these to download as it airs: monitored, without its file,
+ * and not aired by `nowSeconds`. Stopping their season's monitoring would cut them.
+ */
+export const awaitsEpisodes = (episodes: ReadonlyArray<SonarrEpisode>, nowSeconds: number) =>
+  episodes.some((episode) =>
+    episode.hasFile !== true && episode.monitored !== false && (airsAt(episode) ?? Infinity) > nowSeconds
+  )
+
+/** Whether an episode of these aired by `nowSeconds` without a file: what monitoring their season would look for. */
+const missesAired = (episodes: ReadonlyArray<SonarrEpisode>, nowSeconds: number) =>
+  episodes.some((episode) => episode.hasFile !== true && (airsAt(episode) ?? Infinity) <= nowSeconds)
+
 /** The first episode to air after `nowSeconds`, monitored or not. */
 const nextEpisode = (episodes: ReadonlyArray<SonarrEpisode>, nowSeconds: number) =>
   episodes
@@ -108,7 +124,9 @@ const season = (
     })),
     qualities: byCount(media.flatMap((file) => file.quality === undefined ? [] : [file.quality])),
     audioLanguages: inEvery(media.map((file) => file.audioLanguages)),
-    subtitleLanguages: inEvery(media.map((file) => file.subtitleLanguages))
+    subtitleLanguages: inEvery(media.map((file) => file.subtitleLanguages)),
+    deletable: files.length > 0 && !awaitsEpisodes(episodes, nowSeconds),
+    monitorable: !monitored && missesAired(episodes, nowSeconds)
   }
 }
 

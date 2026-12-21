@@ -31,6 +31,8 @@ struct TitleDetailView: View {
     @State private var subtitlesError: String?
     @State private var subtitlesSearch = SubtitlesSearch()
     @State private var toDelete: TitleToDelete?
+    /// One of its seasons, to delete alone: the page stays open.
+    @State private var seasonToDelete: TitleToDelete?
     /// The id (the title's, or a season's) whose Search now runs, and those that ran.
     @State private var searching: String?
     @State private var searched: Set<String> = []
@@ -130,6 +132,8 @@ struct TitleDetailView: View {
                     seasons: seasons, next: detail?.next, searching: searching, searched: searched,
                     search: searchNow, grabbed: grabbed,
                     interactiveSearch: detail?.interactiveSearch == true ? { id, code in openInteractiveSearch(id, code: code) } : nil,
+                    monitor: monitorSeason,
+                    delete: { seasonToDelete = TitleToDelete(id: $0.id, title: item.title, seasonName: $0.name, titleId: item.id) },
                     subtitles: subtitles, subtitlesSearch: subtitlesSearch, searchSubtitles: searchSubtitles
                 )
             }
@@ -161,6 +165,13 @@ struct TitleDetailView: View {
         .pushedInTitleSheet(closeSheet, shortcuts: shortcuts)
         // Gone from the library, or without its files: its page closes.
         .deleteTitleSheet($toDelete) { if let closeSheet { closeSheet() } else { dismiss() } }
+        // A season gone: its series' page says so.
+        .deleteTitleSheet($seasonToDelete) {
+            Task {
+                await loadDetail()
+                await loadTorrents()
+            }
+        }
         .task(id: item.id) { await loadDetail() }
         .task(id: item.id) { await loadTorrents() }
         .task(id: item.id) { await loadSubtitles() }
@@ -218,6 +229,22 @@ struct TitleDetailView: View {
                 failure = error.message(replacing: failure)
             }
             monitoring = false
+        }
+    }
+
+    /// Monitor for one season Sonarr doesn't monitor: once asked, the season says it is searched for.
+    private func monitorSeason(_ id: String) {
+        searching = id
+        Task {
+            do {
+                try await Felt.result(await connection.monitorSeason(id))
+                searched.insert(id)
+                await loadDetail()
+            } catch {
+                failureTitle = "Couldn't monitor it"
+                failure = error.message(replacing: failure)
+            }
+            searching = nil
         }
     }
 

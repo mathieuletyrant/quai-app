@@ -14,10 +14,11 @@ import {
   type TitleDetail,
   type TitleTorrents
 } from "@quai/api"
-import { Clock, Context, Effect, Layer, Option, Schema } from "effect"
+import { Clock, Context, Effect, Layer, Option, Result, Schema } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { Fixes } from "../fixes/Fixes.ts"
 import * as FixId from "../fixes/FixId.ts"
+import { monitorSeasons } from "../fixes/series.ts"
 import { Activities } from "../flows/Activities.ts"
 import type { Activity } from "../flows/Engine.ts"
 import { movieKey, seriesKey, titleKeyOf } from "../flows/Events.ts"
@@ -63,7 +64,7 @@ import {
   seriesLookupTerm
 } from "./AddTitle.ts"
 import * as LibraryId from "./LibraryId.ts"
-import { episodesToSearch, movieDetail, movieSearchable, movieWanted, seriesDetail } from "./TitleDetail.ts"
+import { episodesToSearch, movieDetail, movieSearchable, movieWanted, seasonName, seriesDetail } from "./TitleDetail.ts"
 import { serviceName, type TitleError, TitleReads, wholeTitle } from "./TitleReads.ts"
 
 /**
@@ -466,8 +467,42 @@ export class Library extends Context.Service<Library, {
           return { id: libraryIdOf(request, id) }
         })
 
+      /**
+       * Monitor for one season Sonarr doesn't monitor (one deleted, or never added): monitored and
+       * searched for, as a Not monitored fix does for the seasons chosen.
+       */
+      const monitorSeason = (seriesId: number, number: number) =>
+        Effect.gen(function*() {
+          const [series, episodes] = yield* Effect.all([seriesOf(seriesId), required(episodesRead(seriesId))], {
+            concurrency: "unbounded"
+          })
+          const season = seriesDetail(series, episodes, [], yield* nowSeconds).seasons?.find((known) =>
+            known.number === number
+          )
+          if (season === undefined) return yield* new HttpApiError.NotFound()
+          if (season.monitorable !== true) {
+            return yield* new NothingToSearch({ message: "Nothing to monitor: it's monitored, or misses nothing" })
+          }
+          const calls = monitorSeasons({ seriesId, seasons: [number] }, [number])
+          if (Result.isFailure(calls)) return yield* new NothingToSearch({ message: calls.failure.message })
+          yield* journal.outcome(
+            {
+              level: "info",
+              source: "sonarr",
+              kind: "library.monitor",
+              text: `Monitored ${seasonName(number)}: ${series.title}`,
+              title: series.title
+            },
+            Effect.forEach(calls.success, (call) => reads.write(call, failed), { discard: true })
+          )
+        })
+
       const monitor = (libraryId: LibraryId.LibraryId) =>
         Effect.gen(function*() {
+          const season = LibraryId.parse(libraryId)
+          if (season?.season !== undefined && season.episode === undefined) {
+            return yield* monitorSeason(season.id, season.season)
+          }
           const parsed = yield* wholeTitle(libraryId)
           const fixId = parsed.kind === "movie"
             ? FixId.notMonitoredMovie(parsed.id)

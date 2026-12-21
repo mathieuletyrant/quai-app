@@ -438,10 +438,12 @@ _Avoid_: score, note
 **Title page**. What the app shows of one title of the *Library*, opened from its poster or its
 card: where it stands; a movie's file (its quality, its video, the audio and subtitle languages read
 off it); a series' next episode and its seasons, each with what it has on disk and its episodes (each
-on disk, with its file's quality, size and languages, or missing, not monitored or to air); and the
+on disk, with its file's quality, size and languages, or missing, not monitored or to air; a season
+Sonarr doesn't monitor with nothing on disk says *Not monitored*, in Sonarr's word); and the
 *title's torrents*. In a home with Bazarr its subtitles are the *title's subtitles*; without it, only
 those inside its files. What it misses is looked for there, by *Search now* or an *interactive
-search*. *Delete* is offered there. Under it, the title's *Title info*.
+search*. *Delete* is offered there, for the title and for each season that can go alone; *Monitor*,
+for a season Sonarr doesn't monitor. Under it, the title's *Title info*.
 _Avoid_: detail (in words people read)
 
 **Title's subtitles** (`TitleSubtitles`, `GET /api/library/:id/subtitles`). The languages a movie's
@@ -792,7 +794,8 @@ disabled one at any time from the Trackers screen.
 
 **Monitor** (`monitor`). Monitoring a not monitored movie, or the seasons chosen of a series, and
 searching for them. From the To fix list, or from a not monitored title's *Title page* (one added
-for *later*): there, every season with aired episodes missing.
+for *later*): there, every season with aired episodes missing. On a series' *Title page*, also for
+one season Sonarr doesn't monitor that misses an aired episode (one *deleted*, or never added).
 
 **Delete** (`delete`). Taking a movie, or a whole series, out of the library with its files, from its
 *Title page*, a long press in the *Library* or a not monitored title's fix: from Radarr or Sonarr
@@ -800,7 +803,12 @@ first, then from Seerr with everyone's requests. Always confirmed, the confirmat
 *title's torrents* and asking whether to leave them seeding or delete them too. It can be added
 again. A series that isn't over can stay in Sonarr for its *next seasons*. Not offered while the
 title downloads. Its activities end with it, off the screen at once, whatever step they were on.
-_Avoid_: remove (that's a download, or Free up space's torrents), per-season delete
+One season of a series (*Delete season*, on the *Title page* only) goes the same way, the series
+staying: its files go, Sonarr stops monitoring it, and Seerr is left as it is. Only the torrents
+that hold no other season may go with it: a pack of several keeps seeding. Offered for a season
+with a file on disk and no episode Sonarr still has to download as it airs; refused while the
+season downloads. *Monitor* brings it back. Never one episode.
+_Avoid_: remove (that's a download, or Free up space's torrents), per-episode delete
 
 **Ignore and wait** (`ignoreAndWait`). Hiding a fix until a release is grabbed for it, or for some days.
 _Avoid_: snooze
