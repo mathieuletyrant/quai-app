@@ -18,6 +18,22 @@ extension Connection {
         transfersAnswered = true
     }
 
+    /// Whether this Quai Home lists its download clients' torrents: the Transfers tile opens them.
+    var listsTorrents: Bool { WhatsNew.home(health?.version, has: WhatsNew.torrentsHome) }
+
+    /// Transfers' torrents, every few seconds while its screen follows them: a failure keeps what
+    /// was shown, and is said only while there is nothing to show.
+    func loadTorrents() async {
+        do {
+            torrents = try await requiredClient().listTorrents().ok.body.json
+            torrentsError = nil
+        } catch where error.isCancellation {
+            return
+        } catch {
+            if torrents == nil { didFail(error, \.torrentsError) }
+        }
+    }
+
     /// Read with the Home's other tiles; a failure keeps what was shown.
     func loadAlerts() async {
         if let read = try? await requiredClient().listAlerts().ok.body.json { alerts = read }

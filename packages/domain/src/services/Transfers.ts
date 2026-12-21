@@ -1,9 +1,16 @@
-import { HomeOffline, type Transfers as TransfersRead } from "@quai/api"
+import { HomeOffline, type Torrent, type Torrents, type Transfers as TransfersRead } from "@quai/api"
 import { Context, Effect, Layer, Option } from "effect"
 import { HomeLink, offlineMessage } from "../home/HomeLink.ts"
-import { answerKeptMs, AnswersKeptFor, HomeReads } from "../home/HomeReads.ts"
-import type { DownloadClient, Transfer } from "../integrations/downloadClient.ts"
+import { answerKeptMs, AnswersKeptFor, HomeReads, type Read } from "../home/HomeReads.ts"
+import {
+  type DownloadClient,
+  type ListedTorrent,
+  torrentStateOf,
+  type Transfer,
+  unknownEta
+} from "../integrations/downloadClient.ts"
 import { downloadClientsOf } from "../integrations/downloadClients.ts"
+import { trackerHost } from "../storage/SeedingOnly.ts"
 
 /**
  * The download clients' speeds as one: those that answered added up, and the ones that didn't by
@@ -24,9 +31,47 @@ export const transfersOf = (
   }
 }
 
-/** The Home's Transfers tile (GLOSSARY): what the home's download clients take and send now. */
+/** A client's torrent as Transfers lists it: its time left only while it downloads and the client can tell. */
+export const torrentOf = (client: DownloadClient, torrent: ListedTorrent): Torrent => {
+  const state = torrentStateOf(torrent)
+  const tracker = trackerHost(torrent.tracker)
+  const remains = state === "downloading" && torrent.eta >= 0 && torrent.eta < unknownEta
+  return {
+    hash: torrent.hash.toLowerCase(),
+    name: torrent.name,
+    client: client.service,
+    state,
+    progress: Math.min(1, Math.max(0, torrent.progress)),
+    sizeBytes: torrent.size,
+    down: torrent.dlspeed,
+    up: torrent.upspeed,
+    ...(remains ? { remainingSeconds: torrent.eta } : {}),
+    ratio: torrent.ratio,
+    ...(tracker === undefined ? {} : { tracker }),
+    ...(torrent.added_on === undefined ? {} : { addedAt: torrent.added_on })
+  }
+}
+
+/**
+ * The download clients' torrents as one list: those of each that answered, and the ones that didn't
+ * by name.
+ */
+export const torrentsOf = (
+  said: ReadonlyArray<readonly [DownloadClient, Option.Option<ReadonlyArray<ListedTorrent>>]>
+): Torrents => ({
+  torrents: said.flatMap(([client, torrents]) =>
+    Option.getOrElse(torrents, () => []).map((torrent) => torrentOf(client, torrent))
+  ),
+  unavailable: said.filter(([, torrents]) => Option.isNone(torrents)).map(([client]) => client.service)
+})
+
+/**
+ * Transfers (GLOSSARY): what the home's download clients take and send now, for the Home's tile,
+ * and every torrent they have, for the screen it opens.
+ */
 export class Transfers extends Context.Service<Transfers, {
   readonly read: Effect.Effect<TransfersRead, HomeOffline>
+  readonly torrents: Effect.Effect<Torrents, HomeOffline>
 }>()("quai/Transfers") {
   static readonly layer = Layer.effect(
     Transfers,
@@ -34,19 +79,23 @@ export class Transfers extends Context.Service<Transfers, {
       const reads = yield* HomeReads
       const link = yield* HomeLink
 
-      const read = Effect.gen(function*() {
-        const home = yield* link.home
-        if (Option.isNone(home)) return yield* Effect.fail(new HomeOffline({ message: offlineMessage }))
-        const said = yield* Effect.forEach(
-          downloadClientsOf(home.value.services),
-          (client) => Effect.map(reads.read(client.transferRead), (transfer) => [client, transfer] as const),
-          { concurrency: "unbounded" }
-        )
-        return transfersOf(said)
-        // The app follows the tile: a speed of a minute ago, as a screen may be shown, would stand still.
-      }).pipe(Effect.provideService(AnswersKeptFor, answerKeptMs))
+      /** What each of the home's download clients says to `read`, asked together; none for one that didn't answer. */
+      const ask = <A>(read: (client: DownloadClient) => Read<A>) =>
+        Effect.gen(function*() {
+          const home = yield* link.home
+          if (Option.isNone(home)) return yield* Effect.fail(new HomeOffline({ message: offlineMessage }))
+          return yield* Effect.forEach(
+            downloadClientsOf(home.value.services),
+            (client) => Effect.map(reads.read(read(client)), (answer) => [client, answer] as const),
+            { concurrency: "unbounded" }
+          )
+          // The app follows both: a speed of a minute ago, as a screen may be shown, would stand still.
+        }).pipe(Effect.provideService(AnswersKeptFor, answerKeptMs))
 
-      return { read }
+      return {
+        read: Effect.map(ask((client) => client.transferRead), transfersOf),
+        torrents: Effect.map(ask((client) => client.torrentsRead), torrentsOf)
+      }
     })
   )
 }

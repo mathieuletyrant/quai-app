@@ -15,6 +15,21 @@ struct TransfersTests {
         #expect(!reading.onlySeeds)
     }
 
+    @Test func theLargeTileReadsBothSpeedsWholeEachGreyAtZero() throws {
+        let both = try #require(TransfersReading(transfers(down: 12_400_000, up: 1_100_000)))
+        #expect(both.isMoving)
+        #expect(both.up == "↑ \(Format.speed(1_100_000))")
+        #expect(both.downloads && both.uploads)
+        let seeds = try #require(TransfersReading(transfers(down: 0, up: 31_000)))
+        #expect(seeds.isMoving)
+        #expect(!seeds.downloads && seeds.uploads)
+        let takes = try #require(TransfersReading(transfers(down: 5000, up: 0)))
+        #expect(takes.downloads && !takes.uploads)
+        // Idle or no client answering: one word in their place.
+        #expect(try !#require(TransfersReading(transfers(down: 0))).isMoving)
+        #expect(try !#require(TransfersReading(transfers(notAnswering: [.qbittorrent]))).isMoving)
+    }
+
     @Test func seedingOnlyTheUploadIsWhatIsRead() throws {
         let reading = try #require(TransfersReading(transfers(down: 0, up: 2_300_000)))
         #expect(!reading.downloads)

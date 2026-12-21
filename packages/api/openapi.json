@@ -6585,6 +6585,69 @@
         }
       }
     },
+    "/api/transfers/torrents": {
+      "get": {
+        "tags": [
+          "transfers"
+        ],
+        "operationId": "listTorrents",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Torrents",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Torrents"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/report": {
       "get": {
         "tags": [
@@ -6877,6 +6940,102 @@
           "text"
         ],
         "additionalProperties": false
+      },
+      "Torrents": {
+        "type": "object",
+        "properties": {
+          "torrents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Torrent"
+            }
+          },
+          "unavailable": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "qbittorrent",
+                "transmission",
+                "deluge",
+                "rtorrent"
+              ]
+            }
+          }
+        },
+        "required": [
+          "torrents",
+          "unavailable"
+        ],
+        "additionalProperties": false
+      },
+      "Torrent": {
+        "type": "object",
+        "properties": {
+          "hash": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "client": {
+            "type": "string",
+            "enum": [
+              "qbittorrent",
+              "transmission",
+              "deluge",
+              "rtorrent"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/TorrentState"
+          },
+          "progress": {
+            "type": "number"
+          },
+          "sizeBytes": {
+            "type": "number"
+          },
+          "down": {
+            "type": "number"
+          },
+          "up": {
+            "type": "number"
+          },
+          "remainingSeconds": {
+            "type": "number"
+          },
+          "ratio": {
+            "type": "number"
+          },
+          "tracker": {
+            "type": "string"
+          },
+          "addedAt": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "hash",
+          "name",
+          "client",
+          "state",
+          "progress",
+          "sizeBytes",
+          "down",
+          "up",
+          "ratio"
+        ],
+        "additionalProperties": false
+      },
+      "TorrentState": {
+        "type": "string",
+        "enum": [
+          "downloading",
+          "seeding",
+          "paused",
+          "error"
+        ]
       },
       "Transfers": {
         "type": "object",

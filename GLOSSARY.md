@@ -299,15 +299,22 @@ have nothing to show isn't shown. The Home counts and the VPN tile are on no boa
 have no name. This iPhone's, kept with its Home tiles by a Quai Home from 3.45.0; an older one keeps one board.
 _Avoid_: page (a title's, a tracker's), screen, tab, dashboard
 
-**Transfers** (`Transfers`, `TransfersTile`). The Home tile of what the home's download clients take
+**Transfers** (`Transfers`, `TransfersTile`, `TransfersView`). The Home tile of what the home's download clients take
 and send now: their speeds, down and up, added up over every client that answered, whatever the
 torrents are (one added by hand, with no **Download** behind it, counts). Idle when nothing moves;
 the client's name when none answers; no tile in a home without a download client. The one Home tile
-that is followed (**Follow**), and it opens nothing.
+that is followed (**Follow**). It opens the screen of the same name: every torrent of the download
+clients (`Torrent`), finished or not, each with what it does now (*downloading*, *seeding*, *paused*
+or *error*: queued, checked or stalled, it is still downloading or seeding), how far it is, its
+speeds, the time left, its size, its ratio, its tracker, and its client in a home with several;
+shown all, or those downloading, seeding or *stopped* (paused or in error); sorted by activity
+(what comes down first, then what goes up) until the iPhone chooses another order; followed too.
+A row of a **title's torrents** opens it on that title's alone, a chip taking the title off. With
+a Quai Home before 3.46.0, the tile and those rows open nothing.
 _Avoid_: downloads (a **Download** is a title's), speeds (for the tile), traffic
 
 **Follow**. A screen reading something again every few seconds while it is shown, and only then: the
-Home follows its Transfers tile, every 5 seconds. What is followed stops being read once its screen
+Home follows its Transfers tile, and Transfers its torrents, every 5 seconds. What is followed stops being read once its screen
 is covered, its tab left or the app behind. A followed tile says so by the dot at the end of its
 header (`FollowDot`).
 _Avoid_: live (the Live Activities', the Live bar's), poll, watch (a **Watch** is Quai Home's)

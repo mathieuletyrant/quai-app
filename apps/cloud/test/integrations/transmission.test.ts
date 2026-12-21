@@ -230,3 +230,60 @@ describe("Transmission's connection (Not connectable)", () => {
       expect((yield* watcher.tick!(alertCtx()))[0]?.raised).toEqual([])
     }))
 })
+
+describe("Transmission's torrents, for Transfers", () => {
+  const read = transmissionClient.torrentsRead
+
+  it("every torrent asked in one call, with the fields read", () => {
+    expect(read.path).toBe("/transmission/rpc")
+    expect(read.body).toEqual({
+      method: "torrent-get",
+      arguments: {
+        fields: [
+          "hashString",
+          "name",
+          "percentDone",
+          "status",
+          "error",
+          "sizeWhenDone",
+          "uploadRatio",
+          "rateDownload",
+          "rateUpload",
+          "eta",
+          "addedDate",
+          "trackers"
+        ]
+      }
+    })
+  })
+
+  it("each as the others say it: stopped, unable to go on (a local error), an ETA it can't tell, a ratio it has none of", () => {
+    const torrents = Option.getOrThrow(readJson(read.schema, body("torrent-get-all")))
+    expect(torrents.map((torrent) => [torrent.state, torrent.progress, torrent.eta, torrent.ratio])).toEqual([
+      ["started", 0.42, 683, 0],
+      ["started", 1, 8_640_000, 2.41],
+      ["stopped", 1, 8_640_000, 0.53],
+      ["error", 0.5, 8_640_000, 0]
+    ])
+    expect(torrents[0]).toEqual({
+      hash: dune,
+      name: "Dune.Part.Two.2024.1080p.WEB-DL-FLUX",
+      progress: 0.42,
+      state: "started",
+      size: 3_000_007,
+      ratio: 0,
+      dlspeed: 8_388_608,
+      upspeed: 102_400,
+      eta: 683,
+      added_on: 1_797_320_710,
+      tracker: "https://tracker.aurora.example/announce/abc123"
+    })
+    expect(torrents[2]?.tracker).toBe("")
+  })
+
+  it("none: an empty list; an answer it refused isn't read", () => {
+    const none = JSON.stringify({ arguments: { torrents: [] }, result: "success" })
+    expect(Option.getOrThrow(readJson(read.schema, none))).toEqual([])
+    expect(Option.isNone(readJson(read.schema, refused))).toBe(true)
+  })
+})

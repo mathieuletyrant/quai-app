@@ -1,0 +1,71 @@
+{
+  "arguments": {
+    "torrents": [
+      {
+        "addedDate": 1797320710,
+        "error": 0,
+        "eta": 683,
+        "hashString": "8bb0fb90441a2c49557697a3f0b5ebf949cd540e",
+        "name": "Dune.Part.Two.2024.1080p.WEB-DL-FLUX",
+        "percentDone": 0.42,
+        "rateDownload": 8388608,
+        "rateUpload": 102400,
+        "sizeWhenDone": 3000007,
+        "status": 4,
+        "trackers": [
+          {
+            "announce": "https://tracker.aurora.example/announce/abc123"
+          }
+        ],
+        "uploadRatio": -1
+      },
+      {
+        "addedDate": 1797000000,
+        "error": 0,
+        "eta": -1,
+        "hashString": "c126d57d4aa3ef5f6e38df0b83de4732aa6b6c11",
+        "name": "Andor.S02E01.1080p.WEB-DL-NTb.mkv",
+        "percentDone": 1,
+        "rateDownload": 0,
+        "rateUpload": 31200,
+        "sizeWhenDone": 2000000,
+        "status": 6,
+        "trackers": [
+          {
+            "announce": "udp://tracker.lantern.example:1337/announce"
+          }
+        ],
+        "uploadRatio": 2.41
+      },
+      {
+        "addedDate": 1796000000,
+        "error": 0,
+        "eta": -1,
+        "hashString": "ac864973b4de4aaa51ff428870b97bb43517a778",
+        "name": "About Time 2013 MULTi VFF 1080p BluRay AC3 x265-Winks.mkv",
+        "percentDone": 1,
+        "rateDownload": 0,
+        "rateUpload": 0,
+        "sizeWhenDone": 5249489599,
+        "status": 0,
+        "trackers": [],
+        "uploadRatio": 0.53
+      },
+      {
+        "addedDate": 1795000000,
+        "error": 3,
+        "eta": -2,
+        "hashString": "0f1e2d3c4b5a69788796a5b4c3d2e1f001122334",
+        "name": "Lost.Files.2019.1080p.WEB.H264-MASKED",
+        "percentDone": 0.5,
+        "rateDownload": 0,
+        "rateUpload": 0,
+        "sizeWhenDone": 2000,
+        "status": 0,
+        "trackers": [],
+        "uploadRatio": 0
+      }
+    ]
+  },
+  "result": "success"
+}

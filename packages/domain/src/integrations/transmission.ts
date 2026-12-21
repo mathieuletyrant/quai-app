@@ -4,6 +4,7 @@ import {
   Connection,
   type DownloadClient,
   FinishedTorrent,
+  ListedTorrent,
   pausedByHand,
   TorrentFile,
   TorrentProgress,
@@ -127,6 +128,43 @@ const finished = torrentsAs(
     }))
 )
 
+const listed = torrentsAs(
+  {
+    hashString: Schema.String,
+    name: Schema.String,
+    percentDone: Schema.Number,
+    /** 0: stopped; 1 to 4: checking, downloading or waiting to; 5, 6: waiting to seed, seeding. */
+    status: Schema.Number,
+    /** 3: it can't go on (its files are missing, the disk is full); 1, 2: its tracker's own trouble. */
+    error: Schema.optional(Schema.Number),
+    sizeWhenDone: Schema.Number,
+    /** -1 while nothing was downloaded to compare with. */
+    uploadRatio: Schema.Number,
+    /** Bytes per second. */
+    rateDownload: Schema.Number,
+    rateUpload: Schema.Number,
+    /** Seconds; -1: not available, -2: unknown. */
+    eta: Schema.Number,
+    addedDate: Schema.optional(Schema.Number),
+    trackers: Schema.optional(Schema.Array(Schema.Struct({ announce: Schema.String })))
+  },
+  Schema.Array(ListedTorrent),
+  (torrents) =>
+    torrents.map((torrent) => ({
+      hash: torrent.hashString,
+      name: torrent.name,
+      progress: torrent.percentDone,
+      state: torrent.error === 3 ? "error" : torrent.status === 0 ? "stopped" : "started",
+      size: torrent.sizeWhenDone,
+      ratio: Math.max(0, torrent.uploadRatio),
+      dlspeed: torrent.rateDownload,
+      upspeed: torrent.rateUpload,
+      eta: torrent.eta < 0 ? unknownEta : torrent.eta,
+      ...(torrent.addedDate === undefined ? {} : { added_on: torrent.addedDate }),
+      tracker: torrent.trackers?.[0]?.announce ?? ""
+    }))
+)
+
 const files = torrentsAs(
   { files: Schema.Array(Schema.Struct({ name: Schema.String, length: Schema.Number })) },
   Schema.Array(TorrentFile),
@@ -168,6 +206,7 @@ export const transmissionClient = {
   service,
   progressRead: (hashes) => rpc("torrent-get", { ids: hashes, fields: progress.fields }, progress.schema),
   transferRead: rpc("session-stats", undefined, TransferOfStats),
+  torrentsRead: rpc("torrent-get", { fields: listed.fields }, listed.schema),
   seeding: {
     finishedRead: rpc("torrent-get", { fields: finished.fields }, finished.schema),
     filesRead: (hash) => rpc("torrent-get", { ids: [hash], fields: files.fields }, files.schema)

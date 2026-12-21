@@ -27,10 +27,20 @@ extension TitleTorrents {
     }
 }
 
+extension [TitleTorrent] {
+    /// These torrents alone in Transfers, under the title's name.
+    func focus(title: String) -> TorrentFocus {
+        TorrentFocus(title: title, hashes: Set(map { $0.torrent.hash.lowercased() }))
+    }
+}
+
 /// A title's torrents (GLOSSARY): where each seeds, its ratio, its seed time and, for a series, the
-/// seasons it holds. The first ones only of a long list, until asked for the others.
+/// seasons it holds. The first ones only of a long list, until asked for the others. A tap on one
+/// opens them in Transfers, where each says what it does now.
 struct TitleTorrentsSection: View {
     let torrents: [TitleTorrent]
+    /// The title's name, over its torrents in Transfers; nil with a Quai Home that doesn't list them: a row opens nothing.
+    var opensTransfersAs: String?
     @State private var showsAll = false
     private static let first = 3
 
@@ -41,10 +51,7 @@ struct TitleTorrentsSection: View {
                 ListRow(title: "None seeding its files")
             }
             ForEach(showsAll ? torrents : Array(torrents.prefix(Self.first)), id: \.torrent.hash) { one in
-                SeedingTorrentLines(torrent: one.torrent, note: one.seasonsLabel())
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                row(one)
             }
             if torrents.count > Self.first, !showsAll {
                 Button { withAnimation(.smooth(duration: 0.25)) { showsAll = true } } label: {
@@ -54,5 +61,32 @@ struct TitleTorrentsSection: View {
                 .accessibilityIdentifier("torrents-all")
             }
         }
+    }
+
+    @ViewBuilder private func row(_ one: TitleTorrent) -> some View {
+        if let title = opensTransfersAs {
+            NavigationLink {
+                TransfersView(focus: torrents.focus(title: title))
+            } label: {
+                HStack(spacing: 12) {
+                    lines(one)
+                    Image(systemName: "chevron.right")
+                        .font(.system(.footnote, weight: .semibold))
+                        .foregroundStyle(Palette.tertiaryText)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens the title's torrents in Transfers")
+        } else {
+            lines(one)
+        }
+    }
+
+    private func lines(_ one: TitleTorrent) -> some View {
+        SeedingTorrentLines(torrent: one.torrent, note: one.seasonsLabel())
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

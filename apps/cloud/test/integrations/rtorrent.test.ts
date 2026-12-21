@@ -158,3 +158,55 @@ describe("rTorrent's speeds, and what it doesn't do", () => {
       expect(watching.map((integration) => integration.service)).toEqual(["qbittorrent", "transmission", "deluge"])
     }))
 })
+
+describe("rTorrent's torrents, for Transfers", () => {
+  const read = rtorrentClient.torrentsRead
+
+  it("every torrent asked in one multicall", () => {
+    expect(read.path).toBe("/RPC2")
+    expect(read.body).toBe(xmlRpcCall("d.multicall2", [
+      "",
+      "main",
+      "d.hash=",
+      "d.name=",
+      "d.size_bytes=",
+      "d.completed_bytes=",
+      "d.ratio=",
+      "d.is_active=",
+      "d.down.rate=",
+      "d.up.rate=",
+      "d.load_date=",
+      "cat=\"$t.multicall=d.hash=,t.url=,cat=#\""
+    ]))
+  })
+
+  it("each as the others say it: its hash in small letters, its ratio out of 1, its ETA worked out, stopped when not active", () => {
+    const torrents = Option.getOrThrow(readBody(read, body("torrents-all")))
+    expect(torrents.map((torrent) => [torrent.state, torrent.progress, torrent.eta, torrent.ratio])).toEqual([
+      ["started", 0.25, 6, 0],
+      ["started", 1, 8_640_000, 2.41],
+      ["stopped", 1, 8_640_000, 0.53]
+    ])
+    expect(torrents[0]).toEqual({
+      hash: dune,
+      name: "Dune.Part.Two.2024.1080p.WEB-DL-FLUX",
+      progress: 0.25,
+      state: "started",
+      size: 4_000_000,
+      ratio: 0,
+      dlspeed: 500_000,
+      upspeed: 102_400,
+      eta: 6,
+      added_on: 1_797_320_710,
+      tracker: "https://tracker.aurora.example/announce/abc123"
+    })
+    expect(torrents[2]?.tracker).toBe("")
+  })
+
+  it("none: an empty list; a fault isn't read", () => {
+    const none =
+      `<?xml version="1.0"?><methodResponse><params><param><value><array><data></data></array></value></param></params></methodResponse>`
+    expect(Option.getOrThrow(readBody(read, none))).toEqual([])
+    expect(Option.isNone(readBody(read, body("fault")))).toBe(true)
+  })
+})

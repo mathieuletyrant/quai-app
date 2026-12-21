@@ -206,3 +206,56 @@ describe("Deluge's connection (Not connectable)", () => {
       expect(yield* read(answered({ payload_download_rate: 0, payload_upload_rate: 0 }))).toEqual([])
     }))
 })
+
+describe("Deluge's torrents, for Transfers", () => {
+  const read = delugeClient.torrentsRead
+
+  it("every torrent asked in one call, with the fields read", () => {
+    expect(read.path).toBe("/json")
+    expect(read.body).toEqual({
+      method: "core.get_torrents_status",
+      params: [{}, [
+        "name",
+        "progress",
+        "state",
+        "total_wanted",
+        "ratio",
+        "download_payload_rate",
+        "upload_payload_rate",
+        "eta",
+        "time_added",
+        "trackers"
+      ]],
+      id: 1
+    })
+  })
+
+  it("each as the others say it: its progress out of 1, its state in small letters, an ETA of 0 one it can't tell", () => {
+    const torrents = Option.getOrThrow(readJson(read.schema, body("torrents-status-all")))
+    expect(torrents.map((torrent) => [torrent.state, torrent.progress, torrent.eta, torrent.ratio])).toEqual([
+      ["downloading", 0.42, 683, 0],
+      ["seeding", 1, 8_640_000, 2.41],
+      ["paused", 1, 8_640_000, 0.53],
+      ["error", 0.5, 8_640_000, 0]
+    ])
+    expect(torrents[0]).toEqual({
+      hash: dune,
+      name: "Dune.Part.Two.2024.1080p.WEB-DL-FLUX",
+      progress: 0.42,
+      state: "downloading",
+      size: 3_000_007,
+      ratio: 0,
+      dlspeed: 8_388_608,
+      upspeed: 102_400,
+      eta: 683,
+      added_on: 1_797_320_710,
+      tracker: "https://tracker.aurora.example/announce/abc123"
+    })
+    expect(torrents[2]?.tracker).toBe("")
+  })
+
+  it("none: an empty list; an answer it refused isn't read", () => {
+    expect(Option.getOrThrow(readJson(read.schema, answered({})))).toEqual([])
+    expect(Option.isNone(readJson(read.schema, refused))).toBe(true)
+  })
+})

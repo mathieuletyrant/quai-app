@@ -240,3 +240,31 @@ describe("qBittorrent's finished torrents", () => {
     expect([silent?.downloaded, silent?.uploaded]).toEqual([undefined, undefined])
   })
 })
+
+describe("qBittorrent's torrents, for Transfers", () => {
+  const read = qbittorrentClient.torrentsRead
+
+  it("every torrent, in one call, read as qBittorrent says them", () => {
+    expect(read.path).toBe("/api/v2/torrents/info")
+    const torrents = Schema.decodeUnknownSync(read.schema)(fixture("qbittorrent/torrents-all.json"))
+    expect(torrents.map((torrent) => [torrent.state, torrent.progress, torrent.eta])).toEqual([
+      ["downloading", 0.4199, 683],
+      ["uploading", 1, 8_640_000],
+      ["stoppedUP", 1, 8_640_000],
+      ["missingFiles", 0.5, 8_640_000]
+    ])
+    expect(torrents[0]).toMatchObject({
+      hash: "8bb0fb90441a2c49557697a3f0b5ebf949cd540e",
+      size: 9_876_543_210,
+      ratio: 0.01,
+      dlspeed: 8_388_608,
+      upspeed: 102_400,
+      added_on: 1_797_320_710,
+      tracker: "https://tracker.aurora.example/announce/abc123"
+    })
+  })
+
+  it("none: an empty list", () => {
+    expect(Schema.decodeUnknownSync(read.schema)([])).toEqual([])
+  })
+})

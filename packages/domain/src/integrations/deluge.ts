@@ -3,6 +3,7 @@ import type { Read } from "../home/HomeReads.ts"
 import {
   type DownloadClient,
   FinishedTorrent,
+  ListedTorrent,
   TorrentFile,
   TorrentProgress,
   Transfer,
@@ -112,6 +113,43 @@ const finished = torrentsAs(
     }))
 )
 
+const listed = torrentsAs(
+  {
+    name: Schema.String,
+    /** 0 to 100. */
+    progress: Schema.Number,
+    /** `Downloading`, `Seeding`, `Paused`, `Queued`, `Checking`, `Error`… */
+    state: Schema.String,
+    /** Bytes of the files wanted. */
+    total_wanted: Schema.Number,
+    /** -1 while nothing was downloaded to compare with. */
+    ratio: Schema.Number,
+    /** Bytes per second. */
+    download_payload_rate: Schema.Number,
+    upload_payload_rate: Schema.Number,
+    /** Seconds; 0 while it can't tell. */
+    eta: Schema.Number,
+    time_added: Schema.optional(Schema.Number),
+    trackers: Schema.optional(Schema.Array(Schema.Struct({ url: Schema.String })))
+  },
+  Schema.Array(ListedTorrent),
+  (torrents) =>
+    torrents.map(([hash, torrent]) => ({
+      hash,
+      name: torrent.name,
+      progress: torrent.progress / 100,
+      // `Paused` and `Error` as the others say them.
+      state: torrent.state.toLowerCase(),
+      size: torrent.total_wanted,
+      ratio: Math.max(0, torrent.ratio),
+      dlspeed: torrent.download_payload_rate,
+      upspeed: torrent.upload_payload_rate,
+      eta: torrent.eta <= 0 ? unknownEta : torrent.eta,
+      ...(torrent.time_added === undefined ? {} : { added_on: torrent.time_added }),
+      tracker: torrent.trackers?.[0]?.url ?? ""
+    }))
+)
+
 /** `core.get_torrent_status`; a torrent Deluge no longer has is an empty answer: no file. */
 const Files = readAs(
   answer(
@@ -162,6 +200,7 @@ export const delugeClient = {
   service,
   progressRead: (hashes) => rpc("core.get_torrents_status", [{ id: hashes }, progress.fields], progress.schema),
   transferRead: sessionRead,
+  torrentsRead: rpc("core.get_torrents_status", [{}, listed.fields], listed.schema),
   seeding: {
     finishedRead: rpc("core.get_torrents_status", [{}, finished.fields], finished.schema),
     filesRead: (hash) => rpc("core.get_torrent_status", [hash, ["files"]], Files)

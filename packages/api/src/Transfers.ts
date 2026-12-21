@@ -22,11 +22,59 @@ export const Transfers = Schema.Struct({
 }).annotate({ identifier: "Transfers" })
 export type Transfers = typeof Transfers.Type
 
-/** The app's Transfers tile, which it follows: asked every few seconds while the Home is shown. */
+/** What a torrent does now, as Transfers says it. Queued, checked or stalled, it is still downloading or seeding. */
+export const TorrentState = Schema.Literals(["downloading", "seeding", "paused", "error"]).annotate({
+  identifier: "TorrentState"
+})
+export type TorrentState = typeof TorrentState.Type
+
+/** A torrent of a download client, finished or not, as Transfers lists it. */
+export const Torrent = Schema.Struct({
+  /** Lowercase: the download id of a **Download**, the hash of a title's torrent. */
+  hash: Schema.String,
+  /** As the download client names it: the release. */
+  name: Schema.String,
+  /** The download client that has it. */
+  client: DownloadClientService,
+  state: TorrentState,
+  /** 0 to 1. */
+  progress: Schema.Finite,
+  /** Bytes of the files it holds. */
+  sizeBytes: Schema.Finite,
+  /** What it takes and sends now, in bytes per second. */
+  down: Schema.Finite,
+  up: Schema.Finite,
+  /** Seconds left to download; absent once it has everything, and while the client can't tell. */
+  remainingSeconds: Schema.optionalKey(Schema.Finite),
+  ratio: Schema.Finite,
+  /** The host of the tracker it announces to ("c411.org"); absent while no tracker works for it. */
+  tracker: Schema.optionalKey(Schema.String),
+  /** Epoch seconds it was added to the client; absent when the client doesn't say. */
+  addedAt: Schema.optionalKey(Schema.Finite)
+}).annotate({ identifier: "Torrent" })
+export type Torrent = typeof Torrent.Type
+
+/** Transfers' list (GLOSSARY): every torrent of the home's download clients, read now. */
+export const Torrents = Schema.Struct({
+  /** In each client's own order, the clients one after the other: the app sorts them. */
+  torrents: Schema.Array(Torrent),
+  /** The download clients that didn't answer: their torrents are missing. */
+  unavailable: Schema.Array(DownloadClientService)
+}).annotate({ identifier: "Torrents" })
+export type Torrents = typeof Torrents.Type
+
+/**
+ * The app's Transfers tile and the screen it opens, both followed: asked every few seconds while
+ * the one or the other is shown.
+ */
 export class TransfersGroup extends HttpApiGroup.make("transfers")
   .add(
     HttpApiEndpoint.get("transfers", "/transfers", { success: Transfers })
       .annotate(OpenApi.Identifier, "getTransfers")
+  )
+  .add(
+    HttpApiEndpoint.get("torrents", "/transfers/torrents", { success: Torrents })
+      .annotate(OpenApi.Identifier, "listTorrents")
   )
   .middleware(DeviceAuth)
   .middleware(HomeRequired)

@@ -108,7 +108,8 @@ describe("the demo home", () => {
         "storage",
         "alerts",
         "servicesTile",
-        "trackers"
+        "trackers",
+        "transfers"
       ]).pipe(
         Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
           next(HttpClientRequest.bearerToken(request, token))))
@@ -146,6 +147,10 @@ describe("the demo home", () => {
       const services = yield* api.servicesTile.overview()
       expect(services.items.filter((item) => !item.answers).map((item) => item.service)).toEqual([])
       expect(services.items).toHaveLength(8)
+      // Transfers: every torrent of the demo's qBittorrent, each with what it does now.
+      const listed = yield* api.transfers.torrents()
+      expect([listed.torrents.length > 0, listed.unavailable]).toEqual([true, []])
+      expect(listed.torrents.every((torrent) => torrent.client === "qbittorrent")).toBe(true)
       // The Trackers tile, on made-up trackers: no real site is named.
       const { otherIndexers, trackers } = yield* api.trackers.trackers({ query: {} })
       expect(otherIndexers?.map((indexer) => [indexer.name, indexer.kind, indexer.indexerState?.state])).toEqual([

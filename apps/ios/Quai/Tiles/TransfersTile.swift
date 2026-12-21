@@ -29,18 +29,36 @@ enum TransfersReading: Equatable {
         }
     }
 
-    /// Under the download speed: "↑ 1.1 MB/s", "Idle", "qBittorrent down".
-    var under: String {
+    /// "↑ 1.1 MB/s", beside the download speed on the large tile.
+    var up: String {
         switch self {
         case let .moving(_, up): "↑ \(Format.speed(up))"
+        case .idle, .notAnswering: "↑ \(Format.speed(0))"
+        }
+    }
+
+    /// Under the download speed on the small tile, alone on the large one's line when nothing
+    /// moves: "↑ 1.1 MB/s", "Idle", "qBittorrent down".
+    var under: String {
+        switch self {
+        case .moving: up
         case .idle: "Idle"
         case let .notAnswering(name): "\(name) down"
         }
     }
 
+    var isMoving: Bool {
+        if case .moving = self { true } else { false }
+    }
+
     /// Something comes down: the download speed is the reading, not a grey zero.
     var downloads: Bool {
         if case let .moving(down, _) = self { down > 0 } else { false }
+    }
+
+    /// Something goes up.
+    var uploads: Bool {
+        if case let .moving(_, up) = self { up > 0 } else { false }
     }
 
     /// Only the upload moves: it is what is read.
@@ -63,13 +81,16 @@ enum TransfersReading: Equatable {
 }
 
 /// The Home's Transfers tile: what the download clients take and send now, followed (GLOSSARY:
-/// Follow) while the Home is shown, which its dot says. Large, both speeds on one low line,
-/// as the Storage tile. It opens nothing.
+/// Follow) while the Home is shown, which its dot says. Large, its two speeds side by side under
+/// its header, each read whole; small, the download speed over the upload's. It opens Transfers,
+/// in a home whose Quai Home lists the torrents.
 struct TransfersTile: View {
     let reading: TransfersReading
     /// The last read answered: the dot beats.
     var follows = true
     var small = false
+    /// A tap opens Transfers.
+    var opens = false
 
     private var color: Color { reading.isNotAnswering ? Palette.alert : Palette.transfers }
     private var dotBeats: Bool { follows && !reading.isNotAnswering }
@@ -80,6 +101,7 @@ struct TransfersTile: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(reading.spoken)
+        .accessibilityHint(opens ? "Opens Transfers: every torrent" : "")
     }
 
     private var smallBody: some View {
@@ -99,21 +121,30 @@ struct TransfersTile: View {
 
     private var largeBody: some View {
         Tile {
-            HStack(spacing: 10) {
-                TileLabel(title: "Transfers", systemImage: "arrow.up.arrow.down", color: color)
-                Spacer(minLength: 0)
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(reading.down)
-                        .font(TileFont.value)
-                        .monospacedDigit()
-                        .foregroundStyle(reading.downloads ? TileInk.text : TileInk.muted)
-                        .rolls(with: reading.down)
-                        .fixedSize()
-                    under
+            TileHeader(title: "Transfers", systemImage: "arrow.up.arrow.down", color: color, opens: opens, follows: dotBeats)
+            if reading.isMoving {
+                HStack(alignment: .firstTextBaseline, spacing: 16) {
+                    speed(reading.down, moves: reading.downloads)
+                    speed(reading.up, moves: reading.uploads)
                 }
-                FollowDot(follows: dotBeats, color: color)
+            } else {
+                Text(reading.under)
+                    .font(TileFont.value)
+                    .foregroundStyle(reading.isNotAnswering ? TileInk.alert : TileInk.muted)
+                    .lineLimit(1)
             }
         }
+    }
+
+    /// One of the large tile's two speeds: in the text color while it moves, grey at zero.
+    private func speed(_ text: String, moves: Bool) -> some View {
+        Text(text)
+            .font(TileFont.value)
+            .monospacedDigit()
+            .foregroundStyle(moves ? TileInk.text : TileInk.muted)
+            .rolls(with: text)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
     }
 
     /// The upload speed, in the text color when it is all that moves; "Idle"; the client down.

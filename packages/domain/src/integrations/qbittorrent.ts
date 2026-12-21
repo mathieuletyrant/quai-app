@@ -4,6 +4,7 @@ import {
   Connection,
   type DownloadClient,
   FinishedTorrent,
+  ListedTorrent,
   ListenPort,
   TorrentFile,
   TorrentProgress,
@@ -67,6 +68,7 @@ export const qbittorrentClient = {
     schema: Torrents
   }),
   transferRead,
+  torrentsRead: { service, path: "/api/v2/torrents/info", schema: Schema.Array(ListedTorrent) },
   seeding: { finishedRead: finishedTorrentsRead, filesRead: torrentFilesRead },
   // Its transfer info says it, from what it sees itself: every minute costs nothing.
   connection: { read: { service, path: transferRead.path, schema: ConnectionOfTransfer }, everySeconds: 60 },

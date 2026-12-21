@@ -467,11 +467,20 @@ struct HomeView: View {
 
     private var transfersReading: TransfersReading? { connection.transfers.flatMap(TransfersReading.init) }
 
-    /// It opens nothing: no button, so nothing gives under the finger.
+    /// It opens Transfers; with a Quai Home from before the torrents' list, nothing: no button, so
+    /// nothing gives under the finger.
     @ViewBuilder private func transfersTile(small: Bool) -> some View {
         if let reading = transfersReading {
-            TransfersTile(reading: reading, follows: connection.transfersAnswered, small: small)
-                .accessibilityIdentifier("transfers-tile")
+            let opens = connection.listsTorrents
+            let tile = TransfersTile(reading: reading, follows: connection.transfersAnswered, small: small, opens: opens)
+            Group {
+                if opens {
+                    opening(.transfers) { TransfersView() } label: { tile }
+                } else {
+                    tile
+                }
+            }
+            .accessibilityIdentifier("transfers-tile")
         }
     }
 
