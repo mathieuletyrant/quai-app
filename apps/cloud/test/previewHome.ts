@@ -112,6 +112,15 @@ const previewTorrentsOn = (days: number) =>
     if (tracker === undefined || added_on === undefined) return torrent
     return { ...torrent, added_on: added_on + days * dayMs / 1000 }
   })
+/** The torrent that downloads: Big Buck Bunny, the one the watch's snapshots follow. */
+export const previewDownloading = (fixture("demo/qbittorrent/torrents-info.json") as Array<object>).slice(0, 1)
+/**
+ * What qBittorrent lists: asked for the finished ones or for given hashes, the finished torrents;
+ * asked for all (Transfers), the one that downloads too, so its counts agree with its speeds.
+ */
+const previewListedOn = (days: number) => (call: { readonly path: string }) => ({
+  json: call.path.includes("?") ? previewTorrentsOn(days) : [...previewDownloading, ...previewTorrentsOn(days)]
+})
 /** Harbor Lights' files in a torrent of its seasons: 9 episodes, then 8. */
 const harborFiles = (name: string) =>
   [[1, 9], [2, 8]].flatMap(([season, episodes]) =>
@@ -302,8 +311,8 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "cleanuparr GET /api/jobs/DownloadCleaner": shifted("demo/cleanuparr/job-download-cleaner.json", days),
   "radarr GET /api/v3/config/mediamanagement": "demo/radarr/mediamanagement.json",
   "sonarr GET /api/v3/config/mediamanagement": "demo/radarr/mediamanagement.json",
-  // Upcoming's finished torrents; the download's progress comes from the watch's snapshots below.
-  "qbittorrent GET /api/v2/torrents/info": { json: previewTorrentsOn(days) },
+  // The download's progress in Activity comes from the watch's snapshots below.
+  "qbittorrent GET /api/v2/torrents/info": previewListedOn(days),
   "qbittorrent GET /api/v2/torrents/files": previewTorrentFiles,
   "qbittorrent GET /api/v2/transfer/info": "demo/qbittorrent/transfer-info.json",
   "prowlarr GET /api/v1/health": "demo/prowlarr/health.json",
@@ -425,7 +434,7 @@ export const downloading = (home: FakeHome) =>
   Effect.gen(function*() {
     yield* home.webhook("radarr", fixture("demo/radarr/movie-added.json"))
     yield* home.webhook("radarr", fixture("demo/radarr/grab.json"))
-    yield* home.snapshot(torrentsWatchId, (fixture("demo/qbittorrent/torrents-info.json") as Array<object>).slice(0, 1))
+    yield* home.snapshot(torrentsWatchId, previewDownloading)
   })
 
 /** An indexer failing in Prowlarr, left out for the next 6 hours: an indexer alert on the Home, with its Test again. */

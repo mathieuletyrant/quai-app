@@ -11,6 +11,7 @@
     "num_leechs": 3,
     "num_seeds": 41,
     "progress": 0.4199,
+    "ratio": 0.02,
     "save_path": "/downloads/complete/radarr",
     "size": 9876543210,
     "state": "downloading",

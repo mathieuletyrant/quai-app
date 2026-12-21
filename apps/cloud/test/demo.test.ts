@@ -151,6 +151,10 @@ describe("the demo home", () => {
       const listed = yield* api.transfers.torrents()
       expect([listed.torrents.length > 0, listed.unavailable]).toEqual([true, []])
       expect(listed.torrents.every((torrent) => torrent.client === "qbittorrent")).toBe(true)
+      // The one that downloads is among them, so the tile's counts agree with its speeds.
+      expect(listed.torrents.filter((torrent) => torrent.state === "downloading").map((torrent) => torrent.name))
+        .toEqual(["Big.Buck.Bunny.2024.MULTi.1080p.BluRay.x264"])
+      expect((yield* api.transfers.transfers()).counts).toEqual({ downloading: 1, seeding: 10, stopped: 0 })
       // The Trackers tile, on made-up trackers: no real site is named.
       const { otherIndexers, trackers } = yield* api.trackers.trackers({ query: {} })
       expect(otherIndexers?.map((indexer) => [indexer.name, indexer.kind, indexer.indexerState?.state])).toEqual([
