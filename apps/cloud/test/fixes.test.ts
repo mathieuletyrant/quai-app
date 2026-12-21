@@ -12,6 +12,7 @@ import { RadarrGrabs, RadarrMissing, RadarrMovies } from "@quai/domain/integrati
 import {
   CandidatePage,
   candidatePoster,
+  candidateTitle,
   plannedDeletionFixes,
   plannedDeletions
 } from "@quai/domain/integrations/reclaimerr.ts"
@@ -368,6 +369,23 @@ describe("To fix rules", () => {
     ])
     expect(candidatePoster(lost, { series })).toBe(lostPoster)
     expect(candidatePoster({ ...lost, tmdb_id: null }, { series })).toBe(lostPoster)
+    // The page its row opens: the whole series, even when a season goes.
+    expect(candidateTitle(lost, { series })).toBe("series:30")
+    expect(candidateTitle({ ...lost, scope: "season", season_number: 2 }, { series })).toBe("series:30")
+  })
+
+  it("scheduled deletion: the Radarr movie it is, the title its row opens; none when it isn't found", () => {
+    const candidates = decode(CandidatePage, "reclaimerr/candidates.json").items
+    const movies = Schema.decodeUnknownSync(RadarrMovies)(moviesWithCandidates())
+    const [up] = candidates
+    const radarrUp = movies.find((movie) => movie.title === "Up")!
+    expect(candidateTitle(up!, { movies })).toBe(`movie:${radarrUp.id}`)
+    expect(candidateTitle(up!, {})).toBeUndefined()
+    const deletions = plannedDeletionFixes(plannedDeletions(candidates, undefined), { movies })
+    expect(deletions.find((detected) => detected.fix.id === "deletion-42")?.target).toMatchObject({
+      libraryId: `movie:${radarrUp.id}`
+    })
+    expect(plannedDeletionFixes(plannedDeletions(candidates, undefined))[0]?.target).not.toHaveProperty("libraryId")
   })
 })
 
@@ -747,6 +765,50 @@ describe("ignore and wait, let go", () => {
       expect(writes(home)).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("a deletion let go is listed let go, and Keep there changes the mind: it leaves for good", () =>
+    Effect.gen(function*() {
+      let isProtected = false
+      const { home, api } = yield* setUp({
+        answer: (call) => {
+          if (call.method === "POST" && call.path === "/api/v1/candidates/42/protect") isProtected = true
+          if (!isProtected || call.service !== "reclaimerr" || !call.path.startsWith("/api/v1/candidates")) {
+            return recorded()(call)
+          }
+          const page = fixture("reclaimerr/candidates.json") as { items: Array<{ id: number }> }
+          return {
+            json: {
+              ...page,
+              items: page.items.map((item) => item.id === 42 ? { ...item, blockers: ["protected"] } : item)
+            }
+          }
+        }
+      })
+      expect((yield* api.list({ query: {} })).letGo).toEqual([])
+      yield* api.letGo({ params: { id: "deletion-42" } })
+      const list = yield* api.list({ query: {} })
+      expect(list.letGo?.map((fix) => fix.id)).toEqual(["deletion-42"])
+      expect(list.hidden).toBe(1)
+
+      yield* api.keep({ params: { id: "deletion-42" } })
+      expect(writes(home).map((write) => write.path)).toEqual(["/api/v1/candidates/42/protect"])
+      // Reclaimerr protects it: no longer a candidate, its fix goes, and what hid it with it.
+      const after = yield* api.list({ query: {} })
+      expect(after.letGo).toEqual([])
+      expect(after.items.map((fix) => fix.id)).not.toContain("deletion-42")
+      expect(home.documents.has("fixes/dismissed/deletion-42")).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("ignored for now, it isn't let go; nor is a deletion of a kind the home doesn't watch", () =>
+    Effect.gen(function*() {
+      const { api } = yield* setUp()
+      yield* api.ignoreAndWait({ params: { id: "missing-movie-48" }, payload: {} })
+      yield* api.letGo({ params: { id: "deletion-42" } })
+      expect((yield* api.list({ query: {} })).letGo?.map((fix) => fix.id)).toEqual(["deletion-42"])
+      const { watched } = yield* api.settings()
+      yield* api.saveSettings({ payload: { watched: watched.filter((kind) => kind !== "plannedDeletion") } })
+      expect((yield* api.list({ query: {} })).letGo).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("an action the problem doesn't offer is refused; an unknown problem is a 404", () =>
     Effect.gen(function*() {
       const { home, api } = yield* setUp()
@@ -953,6 +1015,8 @@ describe("not monitored", () => {
       const list = yield* api.list({ query: {} })
       expect(list.items.map((fix) => fix.id)).not.toContain("unmonitored-movie-60")
       expect(list.hidden).toBe(1)
+      // Nothing to keep: a title added for later isn't listed let go.
+      expect(list.letGo).toEqual([])
       expect(writes(home)).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 })

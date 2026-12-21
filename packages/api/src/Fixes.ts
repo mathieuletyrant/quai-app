@@ -167,6 +167,11 @@ export const Fixes = Schema.Struct({
   /** How many fixes are hidden for now (ignored for now, or let go). */
   hidden: Schema.Int,
   /**
+   * The fixes let go that Keep still applies to (a planned deletion, a stuck removal): they happen
+   * all the same, unless someone changes their mind. Counted in `hidden` too.
+   */
+  letGo: Schema.optionalKey(Schema.Array(Fix)),
+  /**
    * Services Quai Home reaches that didn't answer the last working out: their problems are those
    * they gave last, if any.
    */

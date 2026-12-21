@@ -25,13 +25,13 @@ extension Components.Schemas.UpcomingItem {
         }
     }
 
-    /// A deletion or a stuck removal opens its To fix card.
+    /// A deletion or a stuck removal opens To fix, while it lists its card.
     var opensFix: Bool { fixId != nil }
 
     /// After the date: "· +24.49 GB", when the space surely comes back.
     var freedText: String? { freesBytes.map { "· +" + Format.bytes($0) } }
 
-    /// A row opens something: To fix, or the title of a release.
+    /// A row opens something: its title, or To fix.
     var opens: Bool { opensFix || libraryId != nil }
 }
 
