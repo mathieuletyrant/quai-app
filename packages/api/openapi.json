@@ -6765,6 +6765,7 @@
           "rtorrent",
           "jellyfin",
           "plex",
+          "silo",
           "seerr",
           "reclaimerr",
           "cleanuparr",
@@ -7122,6 +7123,7 @@
           "rtorrent",
           "jellyfin",
           "plex",
+          "silo",
           "reclaimerr",
           "seerr",
           "cleanuparr",
@@ -7630,6 +7632,7 @@
           "rtorrent",
           "jellyfin",
           "plex",
+          "silo",
           "seerr",
           "quai"
         ]

@@ -1,0 +1,25 @@
+{
+  "items": [
+    {
+      "library_ids": [
+        "1"
+      ],
+      "added_at": "2025-12-10T09:00:00.000Z",
+      "versions": [
+        {
+          "file_id": "9001",
+          "container": "mkv"
+        }
+      ],
+      "content_id": "movie-tmdb-693134",
+      "type": "movie",
+      "title": "Dune : Deuxième partie",
+      "tmdb_id": "693134",
+      "imdb_id": "tt15239678",
+      "year": 2024
+    }
+  ],
+  "page": {
+    "has_more": false
+  }
+}

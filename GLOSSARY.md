@@ -29,7 +29,7 @@ _Avoid_: the backend, the server (when it could be Quai Home)
 alert settings, the To fix kinds watched, hidden fixes), stored by Quai Home and read by the domain through its home link.
 
 **Service**. One app of the media stack Quai talks to: Radarr, Sonarr, Prowlarr, qBittorrent,
-Transmission, Deluge, rTorrent, Jellyfin, Plex, Seerr, Reclaimerr, Cleanuparr, Gluetun,
+Transmission, Deluge, rTorrent, Jellyfin, Plex, Silo, Seerr, Reclaimerr, Cleanuparr, Gluetun,
 Bazarr.
 _Avoid_: app, integration (that is the domain's module for a service)
 
@@ -59,18 +59,25 @@ the rows that name them out for the others.
 _Avoid_: torrent client, downloader, qBittorrent (for whichever the home has)
 
 **Media server** (`MediaServer`, `packages/domain/src/integrations/mediaServer.ts`). The service the
-home watches its titles on: Jellyfin or Plex. A home may have both: Quai reads every one Quai Home
-reaches (`mediaServersOf`), Jellyfin first. Everything Quai reads of a server and asks of it goes
-through one interface, each server answering in its own API and in the same words: what plays on it
-now, the players it has seen, its remote control, the titles it got last and a series' episodes
-(what makes a download *Ready to watch*: with two servers, once either has the title), and what the
-home watched on it (For you). Adding a server is writing that interface for it; what a server can't
-do, it refuses in words. A playback's key names Plex (`playback:plex:<session>:<item>`), Jellyfin's
-names none: its buttons go to the server it plays on. Plex takes a key like the others: its owner's
-token. It has no Play/Pause toggle, so Quai sends the one the playback as last read calls for, to
-the player through the server (a player that takes no remote control refuses it); its Stop ends the
-session from the server, which Plex does with a Plex Pass only. An app from before Plex reads the
-services' names strictly: Quai names Plex only to an app that says it reads it (`AppReads`).
+home watches its titles on: Jellyfin, Plex or Silo. A home may have several: Quai reads every one
+Quai Home reaches (`mediaServersOf`), Jellyfin first, then Plex, then Silo. Everything Quai reads of
+a server and asks of it goes through one interface, each server answering in its own API and in the
+same words: what plays on it now, the players it has seen, its remote control, the titles it got
+last and a series' episodes (what makes a download *Ready to watch*: with several servers, once any
+has the title), and what the home watched on it (For you). Adding a server is writing that interface
+for it; what a server can't do, it refuses in words. A playback's key names Plex
+(`playback:plex:<session>:<item>`) or Silo (`playback:silo:<session>:<item>`), Jellyfin's names
+none: its buttons go to the server it plays on. Plex takes a key like the others: its owner's token.
+It has no Play/Pause toggle, so Quai sends the one the playback as last read calls for, to the player
+through the server (a player that takes no remote control refuses it); its Stop ends the session
+from the server, which Plex does with a Plex Pass only. Silo takes an administrator's API key, and is
+read through its own API, not its Jellyfin-compatible one (which shows the key's own plays alone,
+and has no remote control): Silo names a title by the id it is known by (`movie-tmdb-603`,
+`series-tvdb-371980`, `episode-tvdb-371980-2-3`), so Quai asks for the title of a lookup by those
+ids rather than among the latest. It has no toggle either: Pause or Resume, as the playback last
+read calls for, and Stop, each an administrator's command applied once. An app from before Plex
+reads the services' names strictly: Quai names Plex only to an app that says it reads the media
+servers after Jellyfin, and Silo only to one that also says it reads Silo (`AppReads`).
 _Avoid_: player (that is what a server plays on), streaming server, Jellyfin (for whichever the home has)
 
 **VPN** (`VpnService`, `packages/domain/src/integrations/gluetun.ts`). The tunnel a home's download
@@ -298,10 +305,10 @@ never a fix. One that came with a Quai Home version (`needsHome`) isn't told bef
 _Avoid_: feature (what it tells about), announcement, tip
 
 **Player** (`Player`). A TV, a box, a browser a media server plays on, by the name the server gives
-it (Jellyfin's devices, Plex's). A playback flow's filter lists the ones it follows (`filter.devices`,
+it (Jellyfin's devices, Plex's; Silo's apps, as its plays name them). A playback flow's filter lists the ones it follows (`filter.devices`,
 its name on the wire from when Jellyfin was the only server); a home with two servers lists the
 players of both, a name both know once. Jellyfin says who last played on each, and lists the most
-recently used first; Plex says neither. Never an iPhone of Quai's.
+recently used first, and so does Silo, from its last plays; Plex says neither. Never an iPhone of Quai's.
 _Avoid_: Jellyfin device, device (an iPhone's word in code), client
 
 **Appearance** (`Appearance`). How the app is drawn on an iPhone: *Automatic* (as the iPhone is,

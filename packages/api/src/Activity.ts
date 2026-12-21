@@ -103,6 +103,7 @@ export const ServiceName = Schema.Literals([
     "rtorrent",
     "jellyfin",
     "plex",
+    "silo",
     "seerr"
   ])
     .literals,
