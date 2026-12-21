@@ -99,18 +99,20 @@ struct TransfersTile: View {
 
     private var largeBody: some View {
         Tile {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: "arrow.up.arrow.down")
-                    .font(TileFont.symbol)
-                    .foregroundStyle(color)
-                Text(reading.down)
-                    .font(TileFont.value)
-                    .monospacedDigit()
-                    .foregroundStyle(reading.downloads ? TileInk.text : TileInk.muted)
-                    .rolls(with: reading.down)
-                    .fixedSize()
-                under
-                Spacer(minLength: 8)
+            // The tile's name stands between its symbol and the speeds' own arrows; the dot is
+            // centered on the line's height, where on the text's baseline it would sit low.
+            HStack(spacing: 10) {
+                TileLabel(title: "Transfers", systemImage: "arrow.up.arrow.down", color: color)
+                Spacer(minLength: 0)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(reading.down)
+                        .font(TileFont.value)
+                        .monospacedDigit()
+                        .foregroundStyle(reading.downloads ? TileInk.text : TileInk.muted)
+                        .rolls(with: reading.down)
+                        .fixedSize()
+                    under
+                }
                 FollowDot(follows: dotBeats, color: color)
             }
         }
