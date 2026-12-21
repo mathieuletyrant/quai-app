@@ -1,5 +1,21 @@
 # Changelog
 
+## [3.46.0](https://github.com/mathieuletyrant/quai-app/compare/v3.45.0...v3.46.0) (2026-12-21)
+
+
+### ✨ Features
+
+* a title link: another app opens a movie or a series in Quai ([#418](https://github.com/mathieuletyrant/quai-app/issues/418)) ([12a943f](https://github.com/mathieuletyrant/quai-app/commit/12a943fc9fdb1eb8fba67053f1183bb60137a9b4))
+* pick the release of a title added now, or of a request approved, by an interactive search ([#419](https://github.com/mathieuletyrant/quai-app/issues/419)) ([fcac165](https://github.com/mathieuletyrant/quai-app/commit/fcac165ee02be30502eb2ad048bbf5408c4b9944))
+* Remove, a long press in Live now, takes a title on its way off this iPhone ([#414](https://github.com/mathieuletyrant/quai-app/issues/414)) ([5d889a3](https://github.com/mathieuletyrant/quai-app/commit/5d889a379ec1014c79b0fca50d99df44d757015d))
+* Transfers opens every torrent, live, and its tile reads both speeds whole ([#415](https://github.com/mathieuletyrant/quai-app/issues/415)) ([2ca6fb6](https://github.com/mathieuletyrant/quai-app/commit/2ca6fb63cdd9e684c5257a9f27f4d06bec08b153))
+
+
+### 🐛 Fixes
+
+* a pull on Trackers reads everything again; a download's line on one line ([#413](https://github.com/mathieuletyrant/quai-app/issues/413)) ([4db9de2](https://github.com/mathieuletyrant/quai-app/commit/4db9de23cae4ec77d2d5b3281f394b7b96171538))
+* **ios:** Quai fills the iPhone Duo's screen: the App Store build is made with Xcode 27 ([#416](https://github.com/mathieuletyrant/quai-app/issues/416)) ([9608386](https://github.com/mathieuletyrant/quai-app/commit/9608386338ea4dc89efabd55eef6f7a34620085b))
+
 ## [3.45.0](https://github.com/mathieuletyrant/quai-app/compare/v3.44.1...v3.45.0) (2026-12-21)
 
 
