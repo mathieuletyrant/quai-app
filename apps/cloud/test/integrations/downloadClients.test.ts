@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { delugeClient } from "@quai/domain/integrations/deluge.ts"
+import { type ListedTorrent, pausedByHand, torrentStateOf } from "@quai/domain/integrations/downloadClient.ts"
 import {
   canRemove,
   downloadClientIntegrations,
@@ -10,10 +11,10 @@ import {
 } from "@quai/domain/integrations/downloadClients.ts"
 import type { WatchContext } from "@quai/domain/integrations/Integration.ts"
 import { transmissionClient } from "@quai/domain/integrations/transmission.ts"
-import { transfersOf } from "@quai/domain/services/Transfers.ts"
+import { torrentOf, torrentsOf, transfersOf } from "@quai/domain/services/Transfers.ts"
 import { Effect, Option } from "effect"
 import { TestClock } from "effect/testing"
-import { fixture } from "../fixtures.ts"
+import { fixture, fixtureText } from "../fixtures.ts"
 import { activity, ctx, dune } from "./clients.ts"
 
 describe("the home's download clients", () => {
@@ -154,5 +155,128 @@ describe("the Transfers tile, with several download clients", () => {
     expect(transfersOf([[downloadClients.qbittorrent, Option.none()], [downloadClients.deluge, Option.none()]]))
       .toEqual({ notAnswering: ["qbittorrent", "deluge"] })
     expect(transfersOf([])).toEqual({ notAnswering: [] })
+  })
+})
+
+describe("Transfers' torrents", () => {
+  const listed = (change: Partial<ListedTorrent> = {}): ListedTorrent => ({
+    hash: "ABCDEF",
+    name: "Dune.Part.Two.2024.1080p.WEB-DL-FLUX",
+    progress: 0.42,
+    state: "downloading",
+    size: 3_000_007,
+    ratio: 0.01,
+    dlspeed: 8_388_608,
+    upspeed: 102_400,
+    eta: 683,
+    added_on: 1_797_320_710,
+    tracker: "https://tracker.aurora.example/announce/abc123",
+    ...change
+  })
+
+  it("what a torrent does now: stopped, unable to go on, else seeding once it has everything", () => {
+    const state = (said: string, progress: number) => torrentStateOf({ state: said, progress })
+    expect(state("downloading", 0.4)).toBe("downloading")
+    // Queued, stalled or checked, it is still downloading or seeding.
+    expect(state("stalledDL", 0)).toBe("downloading")
+    expect(state("queuedUP", 1)).toBe("seeding")
+    expect(state("uploading", 1)).toBe("seeding")
+    expect(state("started", 1)).toBe("seeding")
+    expect(state("pausedDL", 0.4)).toBe("paused")
+    expect(state("stoppedUP", 1)).toBe("paused")
+    expect(state("stopped", 1)).toBe("paused")
+    expect(state(pausedByHand, 1)).toBe("paused")
+    expect(state("error", 0.4)).toBe("error")
+    expect(state("missingFiles", 1)).toBe("error")
+  })
+
+  it("a torrent as the app lists it: its hash in small letters, its tracker's host, its time left", () => {
+    expect(torrentOf(downloadClients.qbittorrent, listed())).toEqual({
+      hash: "abcdef",
+      name: "Dune.Part.Two.2024.1080p.WEB-DL-FLUX",
+      client: "qbittorrent",
+      state: "downloading",
+      progress: 0.42,
+      sizeBytes: 3_000_007,
+      down: 8_388_608,
+      up: 102_400,
+      remainingSeconds: 683,
+      ratio: 0.01,
+      tracker: "tracker.aurora.example",
+      addedAt: 1_797_320_710,
+      removable: true
+    })
+    // rTorrent deletes no file: its torrents can't be removed.
+    expect(torrentOf(downloadClients.rtorrent, listed()).removable).toBe(false)
+  })
+
+  it("no time left once it seeds, while paused, or when the client can't tell; no tracker when none works; no date when none is said", () => {
+    const of = (change: Partial<ListedTorrent>) => torrentOf(downloadClients.deluge, listed(change))
+    expect(of({ progress: 1, state: "seeding", eta: 0 })).not.toHaveProperty("remainingSeconds")
+    expect(of({ state: "paused" })).not.toHaveProperty("remainingSeconds")
+    expect(of({ eta: 8_640_000 })).not.toHaveProperty("remainingSeconds")
+    expect(of({ eta: -1 })).not.toHaveProperty("remainingSeconds")
+    expect(of({ tracker: "" })).not.toHaveProperty("tracker")
+    const { added_on: _, tracker: __, ...bare } = listed()
+    expect(torrentOf(downloadClients.deluge, bare)).not.toHaveProperty("addedAt")
+    expect(torrentOf(downloadClients.deluge, bare)).not.toHaveProperty("tracker")
+    // A progress past its ends (a client's rounding) stays within them.
+    expect(of({ progress: 1.0001 }).progress).toBe(1)
+    expect(of({ progress: -0.1 }).progress).toBe(0)
+  })
+
+  it("several clients: their torrents one after the other; one that didn't answer is named", () => {
+    const read = torrentsOf([
+      [downloadClients.qbittorrent, Option.some([listed({ hash: "a" }), listed({ hash: "b" })])],
+      [downloadClients.transmission, Option.none()],
+      [downloadClients.deluge, Option.some([listed({ hash: "c" })])]
+    ])
+    expect(read.torrents.map((torrent) => [torrent.client, torrent.hash])).toEqual([
+      ["qbittorrent", "a"],
+      ["qbittorrent", "b"],
+      ["deluge", "c"]
+    ])
+    expect(read.unavailable).toEqual(["transmission"])
+  })
+
+  it("a client with none: nothing listed; none answering: all named; no client: nothing", () => {
+    expect(torrentsOf([[downloadClients.qbittorrent, Option.some([])]])).toEqual({ torrents: [], unavailable: [] })
+    expect(torrentsOf([[downloadClients.rtorrent, Option.none()]])).toEqual({ torrents: [], unavailable: ["rtorrent"] })
+    expect(torrentsOf([])).toEqual({ torrents: [], unavailable: [] })
+  })
+})
+
+describe("pausing and resuming a torrent, in each client's own words", () => {
+  it("Deluge: its torrents paused and resumed by its RPC; an error is its refusal", () => {
+    expect(delugeClient.pausing.pause(["a", "b"])).toEqual([{
+      service: "deluge",
+      method: "POST",
+      path: "/json",
+      body: { method: "core.pause_torrents", params: [["a", "b"]], id: 1 }
+    }])
+    expect(delugeClient.pausing.resume(["a"])[0]?.body).toEqual({
+      method: "core.resume_torrents",
+      params: [["a"]],
+      id: 1
+    })
+    expect(delugeClient.pausing.refusal(JSON.stringify({ result: null, error: null, id: 1 }))).toBeUndefined()
+    expect(delugeClient.pausing.refusal(JSON.stringify({ result: null, error: { message: "Unknown method" }, id: 1 })))
+      .toBe("Deluge: Unknown method")
+    expect(delugeClient.pausing.refusal("<html>")).toBe("Deluge's answer can't be read")
+  })
+
+  it("Transmission: a 200 that isn't a success is its refusal", () => {
+    expect(transmissionClient.pausing.pause(["a"])[0]?.body).toEqual({
+      method: "torrent-stop",
+      arguments: { ids: ["a"] }
+    })
+    expect(transmissionClient.pausing.refusal(JSON.stringify({ arguments: {}, result: "success" }))).toBeUndefined()
+    expect(transmissionClient.pausing.refusal(JSON.stringify({ arguments: {}, result: "no such torrent" })))
+      .toBe("Transmission: no such torrent")
+  })
+
+  it("rTorrent: a fault in its answer is its refusal", () => {
+    expect(downloadClients.rtorrent.pausing.refusal(fixtureText("rtorrent/fault.xml"))).toBe("rTorrent refused it")
+    expect(downloadClients.rtorrent.pausing.refusal(fixtureText("rtorrent/speeds.xml"))).toBeUndefined()
   })
 })

@@ -25,7 +25,7 @@ struct FreeUpSpaceTests {
         ],"sizeBytes":26449489600,"unavailable":[]}
         """#)
         #expect(seeding.items[0].detail() == "2 torrents")
-        #expect(seeding.items[0].torrents.map { $0.detail(locale: english) } == ["tracker.c411.org · ratio 0.53", "ratio 0.00"])
+        #expect(seeding.items[0].torrents.map { $0.detail(locale: english) } == ["ratio 0.53 · tracker.c411.org", "ratio 0.00"])
         #expect(seeding.items[1].detail() == "2 torrents · Cleanuparr found it unlinked")
         // One torrent alike: where it seeds unfolds.
         #expect(seeding.items[2].detail() == "1 torrent · in the library without a file")
@@ -46,8 +46,8 @@ struct FreeUpSpaceTests {
         // The cross-seed added 3 days ago, not the original's 7 months: the one a tracker may still count on.
         #expect(seeding.items[0].seedTime == 259_200)
         #expect(seeding.items[0].torrents.map { $0.detail(locale: english) } == [
-            "c411.org · ratio 2.10 · seeded 7 months",
-            "lantern.example · ratio 0.04 · seeded 3 days",
+            "ratio 2.10 · seeded 7 months · c411.org",
+            "ratio 0.04 · seeded 3 days · lantern.example",
         ])
         // The shortest even when it isn't the newest: an older torrent paused for months has seeded less.
         let paused = try list(#"""

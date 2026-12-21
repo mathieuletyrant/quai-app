@@ -1,8 +1,10 @@
 import { Schema } from "effect"
+import type { CallRequest } from "../home/HomeLink.ts"
 import type { Read } from "../home/HomeReads.ts"
 import {
   type DownloadClient,
   FinishedTorrent,
+  ListedTorrent,
   TorrentFile,
   TorrentProgress,
   Transfer,
@@ -124,6 +126,41 @@ const Finished = readAs(Rows, Schema.Array(FinishedTorrent), (rows) =>
     }]
   }))
 
+/** What `d.multicall2` is asked of every torrent Transfers lists, in the order its rows are read. */
+const listedFields = [
+  "d.hash=",
+  "d.name=",
+  "d.size_bytes=",
+  "d.completed_bytes=",
+  "d.ratio=",
+  "d.is_active=",
+  "d.down.rate=",
+  "d.up.rate=",
+  "d.load_date=",
+  "cat=\"$t.multicall=d.hash=,t.url=,cat=#\""
+]
+
+const Listed = readAs(Rows, Schema.Array(ListedTorrent), (rows) =>
+  rows.map((row) => {
+    const [hash, name, size, done, ratio, active, down, up, loadedAt, trackers] = row
+    const left = Number(size) - Number(done)
+    return {
+      hash: String(hash).toLowerCase(),
+      name: String(name),
+      progress: Number(size) > 0 ? Number(done) / Number(size) : 0,
+      state: active === 1 ? "started" : "stopped",
+      size: Number(size),
+      // Per mille.
+      ratio: Number(ratio) / 1000,
+      dlspeed: Number(down),
+      upspeed: Number(up),
+      // rTorrent tells no ETA: what is left at the speed it goes.
+      eta: Number(down) > 0 && left > 0 ? Math.round(left / Number(down)) : unknownEta,
+      added_on: Number(loadedAt),
+      tracker: String(trackers ?? "").split("#")[0] ?? ""
+    }
+  }))
+
 const Files = readAs(
   Rows,
   Schema.Array(TorrentFile),
@@ -134,6 +171,14 @@ const TransferOfThrottle = readAs(Answers, Transfer, (answers) => ({
   dl_info_speed: numberAt(answers, 0) ?? 0,
   up_info_speed: numberAt(answers, 1) ?? 0
 }))
+
+/** One call for each of these torrents, in one multicall, their hashes in rTorrent's capitals. */
+const each = (method: string, hashes: ReadonlyArray<string>): CallRequest => ({
+  service,
+  method: "POST",
+  path: rpcPath,
+  body: xmlRpcMulticall(hashes.map((hash) => ({ method, params: [hash.toUpperCase()] })))
+})
 
 /**
  * rTorrent, through its XML-RPC at `/RPC2` (as the web server in front of it serves it): a POST of
@@ -158,9 +203,16 @@ export const rtorrentClient = {
     ]),
     TransferOfThrottle
   ),
+  torrentsRead: call("d.multicall2", ["", "main", ...listedFields], Listed),
   seeding: {
     finishedRead: call("d.multicall2", ["", "main", ...finishedFields], Finished),
     filesRead: (hash) => call("f.multicall", [hash.toUpperCase(), "", "f.path=", "f.size_bytes="], Files)
+  },
+  pausing: {
+    pause: (hashes) => [each("d.stop", hashes)],
+    resume: (hashes) => [each("d.start", hashes)],
+    // A hash it doesn't have, or a call it doesn't know: a fault in its answer.
+    refusal: (body) => body.includes("faultCode") ? "rTorrent refused it" : undefined
   },
   notConnectable: {}
 } satisfies DownloadClient

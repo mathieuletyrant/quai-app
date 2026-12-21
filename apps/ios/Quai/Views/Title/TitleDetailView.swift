@@ -139,7 +139,7 @@ struct TitleDetailView: View {
                 )
             }
             if detail?.hasFiles == true, let torrents = torrents?.shown(hasDownloadClient: connection.hasDownloadClient) {
-                TitleTorrentsSection(torrents: torrents)
+                TitleTorrentsSection(torrents: torrents, opensTransfersAs: connection.listsTorrents ? item.title : nil)
             }
             ForEach([detailError, torrentsError ?? torrents?.unavailableLine, subtitlesError].compactMap(\.self), id: \.self) { problem in
                 ScreenNote(problem)

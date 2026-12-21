@@ -12,8 +12,15 @@ import { limitedToOneHome } from "../src/home/HomeChannels.ts"
 import { PublicAccessLive } from "../src/PublicAccess.ts"
 import { apnsHosts, credentialsFromEnvironment, makeApns } from "../src/push/ApnsClient.ts"
 import { makeFakeHome, testLink } from "./fakeHome.ts"
-import { fixture } from "./fixtures.ts"
-import { dayMs, downloading, indexerFailing, previewDocuments, previewHomeOptions, recordedDay } from "./previewHome.ts"
+import {
+  dayMs,
+  downloading,
+  indexerFailing,
+  previewDocuments,
+  previewDownloading,
+  previewHomeOptions,
+  recordedDay
+} from "./previewHome.ts"
 import { PreviewRequestsLive } from "./previewRequests.ts"
 
 /**
@@ -36,7 +43,7 @@ const FakeHomeLinked = Layer.effectDiscard(
       Effect.forever(
         Effect.andThen(
           Effect.sleep("5 seconds"),
-          home.snapshot(torrentsWatchId, (fixture("demo/qbittorrent/torrents-info.json") as Array<object>).slice(0, 1))
+          home.snapshot(torrentsWatchId, previewDownloading)
         )
       )
     )

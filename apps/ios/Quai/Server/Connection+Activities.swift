@@ -6,12 +6,18 @@ import OpenAPIRuntime
 extension Connection {
     func refresh() async {
         guard isPaired else { return }
+        // Paired a moment ago, or Quai Home offline at launch: what its version opens (Transfers'
+        // torrents) would stay shut until the next launch.
+        if Self.healthIsOwed(isPaired: isPaired, version: health?.version) { await loadHealth() }
         do {
             try await readActivities()
         } catch {
             lastError = error.message(replacing: lastError)
         }
     }
+
+    /// Whether Quai Home's health is still to read: paired, and its version not known yet.
+    nonisolated static func healthIsOwed(isPaired: Bool, version: String?) -> Bool { isPaired && version == nil }
 
     private func readActivities() async throws {
         let read = try await pendingPlayback.apply(to: reading { try await $0.listActivities().ok.body.json })

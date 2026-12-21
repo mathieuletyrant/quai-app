@@ -87,6 +87,9 @@ final class Connection {
     var transfers: Components.Schemas.Transfers?
     /// The last read of the transfers answered.
     var transfersAnswered = true
+    /// Transfers' torrents (GLOSSARY: Transfers), as last read.
+    var torrents: Components.Schemas.Torrents?
+    var torrentsError: String?
     /// The alerts going on, and the kinds turned on.
     var alerts: Components.Schemas.ActiveAlerts?
     /// The journal, newest first: the first page, then the older ones the Activity tab asked for.
@@ -264,6 +267,8 @@ final class Connection {
         servicesError = nil
         transfers = nil
         transfersAnswered = true
+        torrents = nil
+        torrentsError = nil
         alerts = nil
         homeLayout = .standard
         flows = nil

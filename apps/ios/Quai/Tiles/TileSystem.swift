@@ -6,7 +6,8 @@ import SwiftUI
 //
 // A tile, top to bottom:
 //   TileHeader   the label (symbol in the tile's color, title in grey), "· detail" in the faint
-//                grey, and on a large tile the chevron (a tap opens it); on a followed tile, its dot.
+//                grey, and on a large tile the chevron (a tap opens it); on a followed tile, its dot
+//                before it.
 //   content      a small tile: a TileFigure (count, "/total", caption) or a reading; a large one:
 //                rows, each a name (`TileFont.name`) and a value (`TileFont.value`).
 //   TileFootnote "+ 2 more", a service down: the faint grey, or the alert red.
@@ -259,13 +260,15 @@ struct TileHeader: View {
                     .foregroundStyle(TileInk.faint)
                     .lineLimit(1)
             }
-            if opens {
+            if opens || follows != nil {
                 Spacer(minLength: 8)
-                TileChevron()
             }
+            // A followed tile that opens: its dot, then the chevron, together at the end.
             if let follows {
-                Spacer(minLength: 8)
                 FollowDot(follows: follows, color: color)
+            }
+            if opens {
+                TileChevron()
             }
         }
     }

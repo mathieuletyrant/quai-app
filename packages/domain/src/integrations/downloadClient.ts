@@ -1,4 +1,4 @@
-import type { DownloadClientService } from "@quai/api"
+import type { DownloadClientService, TorrentState } from "@quai/api"
 import { Schema } from "effect"
 import type { FlowEvent } from "../flows/Events.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
@@ -62,6 +62,49 @@ export const FinishedTorrent = Schema.Struct({
 })
 export type FinishedTorrent = typeof FinishedTorrent.Type
 
+/**
+ * A torrent as Transfers lists it, finished or not: what it does now. Named as qBittorrent names
+ * them; another client's are read into them.
+ */
+export const ListedTorrent = Schema.Struct({
+  hash: Schema.String,
+  name: Schema.String,
+  /** 0 to 1. */
+  progress: Schema.Number,
+  /**
+   * As the client says it; `paused…` or `stopped…` when it neither downloads nor seeds, `error` or
+   * `missingFiles` when it can't (`torrentStateOf`).
+   */
+  state: Schema.String,
+  /** Bytes of the files it holds (those selected). */
+  size: Schema.Number,
+  ratio: Schema.Number,
+  /** Bytes per second. */
+  dlspeed: Schema.Number,
+  upspeed: Schema.Number,
+  /** Seconds left; `unknownEta` or more, or negative, when the client can't tell. */
+  eta: Schema.Number,
+  /** Epoch seconds it was added. */
+  added_on: Schema.optional(Schema.Number),
+  /** The first tracker that works for it (its announce URL); empty when none does. */
+  tracker: Schema.optional(Schema.String)
+})
+export type ListedTorrent = typeof ListedTorrent.Type
+
+/**
+ * What a torrent does now, from the state its client says and how far it is: stopped by hand or by
+ * its limits, unable to go on, else seeding once it has all its files and downloading until then
+ * (queued, checked or stalled, it is still one or the other).
+ */
+export const torrentStateOf = (torrent: Pick<ListedTorrent, "state" | "progress">): TorrentState =>
+  /^(error|missingFiles)$/.test(torrent.state)
+    ? "error"
+    : /^(paused|stopped)/i.test(torrent.state)
+    ? "paused"
+    : torrent.progress >= 1
+    ? "seeding"
+    : "downloading"
+
 export const TorrentFile = Schema.Struct({
   /** Its path under the torrent's folder. */
   name: Schema.String,
@@ -112,6 +155,8 @@ export interface DownloadClient {
    */
   readonly progressRead: (ids: ReadonlyArray<string>) => Read<ReadonlyArray<TorrentProgress>>
   readonly transferRead: Read<Transfer>
+  /** Every torrent it has, finished or not, with its speeds: what Transfers lists. */
+  readonly torrentsRead: Read<ReadonlyArray<ListedTorrent>>
   /** What it says of the torrents it finished, which it seeds. */
   readonly seeding: {
     /** Every finished torrent. */
@@ -132,6 +177,14 @@ export interface DownloadClient {
   readonly listenPortRead?: Read<ListenPort>
   /** The statuses that aren't `connected`, in words; another one is said as the client says it. */
   readonly notConnectable: Readonly<Record<string, NotConnectableWords>>
+  /** Pausing torrents and resuming them, from Transfers. */
+  readonly pausing: {
+    /** The calls that pause, tried in order until the client takes one: a client may have renamed its route. */
+    readonly pause: (hashes: ReadonlyArray<string>) => ReadonlyArray<CallRequest>
+    readonly resume: (hashes: ReadonlyArray<string>) => ReadonlyArray<CallRequest>
+    /** Why the client refused a call it answered 2xx, in its words. */
+    readonly refusal: (body: string) => string | undefined
+  }
   /** Taking torrents out with their files, for a client that can; without it, no Free up space. */
   readonly removal?: {
     readonly call: (hashes: ReadonlyArray<string>) => CallRequest

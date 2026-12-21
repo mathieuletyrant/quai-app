@@ -1,0 +1,211 @@
+import Foundation
+
+typealias Torrent = Components.Schemas.Torrent
+typealias Torrents = Components.Schemas.Torrents
+typealias TorrentAction = Components.Schemas.TorrentAction
+
+/// What Transfers asks of a torrent, in its row's menu.
+extension TorrentAction {
+    var label: String {
+        switch self {
+        case .pause: "Pause"
+        case .resume: "Resume"
+        case .remove: "Remove"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .pause: "pause.fill"
+        case .resume: "play.fill"
+        case .remove: "trash"
+        }
+    }
+
+    /// Over why it wasn't done.
+    var failureTitle: String {
+        switch self {
+        case .pause: "Can't pause the torrent"
+        case .resume: "Can't resume the torrent"
+        case .remove: "Can't remove the torrent"
+        }
+    }
+}
+
+/// Which torrents Transfers shows: a choice among a few.
+enum TorrentFilter: String, CaseIterable, Identifiable {
+    case all, downloading, seeding, stopped
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .all: "All"
+        case .downloading: "Downloading"
+        case .seeding: "Seeding"
+        case .stopped: "Stopped"
+        }
+    }
+
+    /// Stopped: paused, or unable to go on.
+    func keeps(_ torrent: Torrent) -> Bool {
+        switch self {
+        case .all: true
+        case .downloading: torrent.state == .downloading
+        case .seeding: torrent.state == .seeding
+        case .stopped: torrent.state == .paused || torrent.state == .error
+        }
+    }
+
+    /// What Transfers says when it keeps none, or none the search finds.
+    func noneLine(search: String = "") -> String {
+        let text = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.isEmpty { return "No torrent matches \u{201C}\(text)\u{201D}." }
+        return switch self {
+        case .all: "The download clients have no torrent."
+        case .downloading: "Nothing downloads right now."
+        case .seeding: "Nothing seeds right now."
+        case .stopped: "Nothing is stopped."
+        }
+    }
+}
+
+/// The order Transfers lists its torrents in, kept on the iPhone.
+enum TorrentSort: String, CaseIterable, Identifiable {
+    case activity, added, name, size, ratio, progress
+    static let storageKey = "torrentSort"
+    var id: Self { self }
+
+    var label: String {
+        switch self {
+        case .activity: "Activity"
+        case .added: "Recently added"
+        case .name: "Name"
+        case .size: "Size"
+        case .ratio: "Ratio"
+        case .progress: "Progress"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .activity: "arrow.up.arrow.down"
+        case .added: "clock"
+        case .name: "textformat"
+        case .size: "internaldrive"
+        case .ratio: "divide"
+        case .progress: "chart.bar.fill"
+        }
+    }
+
+    /// What a torrent is sorted by, the smallest first. Activity: what comes down, the fastest first,
+    /// then what goes up, then what still has to download, the stopped last. Progress: the least done first.
+    func keys(_ torrent: Torrent) -> [Double] {
+        switch self {
+        case .activity: [Double(torrent.activityRank), -torrent.activitySpeed, -(torrent.addedAt ?? 0)]
+        case .added: [-(torrent.addedAt ?? 0)]
+        case .name: []
+        case .size: [-torrent.sizeBytes]
+        case .ratio: [-torrent.ratio]
+        case .progress: [torrent.progress]
+        }
+    }
+}
+
+/// One title's torrents, shown alone in Transfers: opened from its page.
+struct TorrentFocus: Hashable {
+    let title: String
+    /// Lowercase, as Quai Home gives them.
+    let hashes: Set<String>
+}
+
+extension Torrent: Identifiable {
+    /// A hash may be in two download clients.
+    var id: String { "\(client.rawValue):\(hash)" }
+
+    fileprivate var activityRank: Int {
+        if down > 0 { return 0 }
+        if up > 0 { return 1 }
+        switch state {
+        case .downloading: return 2
+        case .seeding: return 3
+        case .paused, .error: return 4
+        }
+    }
+
+    /// The speed its rank goes by: down while it takes, up while it only sends.
+    fileprivate var activitySpeed: Double { down > 0 ? down : up }
+
+    /// What it does now: "42% · ↓ 8.4 MB/s · ≈ 12 min", "Seeding · ↑ 31 kB/s", "Paused · 42%", "Error".
+    var stateLine: String {
+        let done = progress < 1 ? Format.percent(progress) : nil
+        let takes = down > 0 ? "↓ \(Format.speed(down))" : nil
+        let sends = up > 0 ? "↑ \(Format.speed(up))" : nil
+        let parts: [String?] = switch state {
+        case .downloading: [Format.percent(progress), takes, sends, remainingSeconds.map(Format.remaining)]
+        case .seeding: ["Seeding", sends]
+        case .paused: ["Paused", done]
+        case .error: ["Error", done]
+        }
+        return parts.compactMap(\.self).joined(separator: " · ")
+    }
+
+    /// "9.2 GB · ratio 2.41 · c411.org", and the download client's name in a home with several.
+    func detail(namesClient: Bool, locale: Locale = .current) -> String {
+        let parts = [
+            Format.bytes(sizeBytes),
+            "ratio " + Format.ratio(ratio, locale: locale),
+            tracker,
+            namesClient ? ServiceLook.name(client.rawValue) : nil,
+        ]
+        return parts.compactMap(\.self).joined(separator: " · ")
+    }
+
+    /// Whether a search typed in Transfers finds it: in its name or its tracker, any case or accent.
+    func matches(_ search: String) -> Bool {
+        let text = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty { return true }
+        return [name, tracker].contains { $0?.range(of: text, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+    }
+
+    /// Pause while it downloads or seeds, Resume once it is stopped; Remove where its client takes a
+    /// torrent out with its files.
+    var actions: [TorrentAction] {
+        [state == .paused || state == .error ? .resume : .pause] + (removable ? [.remove] : [])
+    }
+
+    /// Its bar is drawn while it hasn't everything.
+    var showsProgress: Bool { progress < 1 }
+}
+
+extension [Torrent] {
+    /// The ones a filter keeps and the search finds, of a title's alone when one is in focus, in the order
+    /// chosen. Ties go by name, then by hash: the list never shuffles between two reads.
+    func shown(_ filter: TorrentFilter, focus: TorrentFocus? = nil, search: String = "", by sort: TorrentSort) -> [Torrent] {
+        self.filter { filter.keeps($0) && (focus?.hashes.contains($0.hash) ?? true) && $0.matches(search) }
+            .map { (keys: sort.keys($0), torrent: $0) }
+            .sorted { one, other in
+                if one.keys != other.keys { return one.keys.lexicographicallyPrecedes(other.keys) }
+                let names = one.torrent.name.localizedStandardCompare(other.torrent.name)
+                return names == .orderedSame ? one.torrent.id < other.torrent.id : names == .orderedAscending
+            }
+            .map(\.torrent)
+    }
+
+    /// "214 torrents · ↓ 12.4 MB/s · ↑ 1.1 MB/s": how many, and what they take and send together.
+    var summary: String {
+        let down = reduce(0) { $0 + $1.down }, up = reduce(0) { $0 + $1.up }
+        return "\(count) torrent\(count == 1 ? "" : "s") · ↓ \(Format.speed(down)) · ↑ \(Format.speed(up))"
+    }
+
+    /// Several download clients have them: each row says which.
+    var namesClient: Bool { Set(map(\.client)).count > 1 }
+}
+
+extension Torrents {
+    /// "Deluge didn't answer: the torrents it has aren't shown."; nil when every client answered.
+    var unavailableLine: String? {
+        guard !unavailable.isEmpty else { return nil }
+        let names = unavailable.map { ServiceLook.name($0.rawValue) }
+        return "\(names.joined(separator: ", ")) didn't answer: the torrents \(names.count == 1 ? "it has" : "they have") aren't shown."
+    }
+}

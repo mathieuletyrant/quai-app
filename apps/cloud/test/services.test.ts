@@ -1,6 +1,8 @@
 import { describe, expect, it } from "@effect/vitest"
 import { type ActiveAlert, appReads, appReadsHeader, DeviceAuth, type HomeProtocol, QuaiApi } from "@quai/api"
 import { answerKeptMs } from "@quai/domain/home/HomeReads.ts"
+import { xmlRpcMulticall } from "@quai/domain/integrations/xmlRpc.ts"
+import { Journal } from "@quai/domain/journal/Journal.ts"
 import { serviceState, siteOf } from "@quai/domain/services/Services.ts"
 import { Effect, Exit } from "effect"
 import { HttpClientRequest } from "effect/http"
@@ -14,6 +16,7 @@ import {
   transmissionRoute,
   transmissionRpc
 } from "./fakeHome.ts"
+import { fixtureText } from "./fixtures.ts"
 import { TestApp } from "./testApp.ts"
 
 describe("a service on the tile", () => {
@@ -327,10 +330,58 @@ describe("GET /api/services", () => {
 describe("GET /api/transfers", () => {
   const stats = { arguments: { downloadSpeed: 2_500_000, uploadSpeed: 40_000 }, result: "success" }
   const transmission = { [transmissionRoute]: transmissionRpc({ "session-stats": { json: stats } }) }
+  const listing = { ...routes, "qbittorrent GET /api/v2/torrents/info": "qbittorrent/torrents-all.json" }
 
   it.effect("the download client's speeds, in bytes per second", () =>
     Effect.gen(function*() {
       const { transfers } = yield* phoneOn({ answer: recordedHome(routes) })
+      expect(yield* transfers.transfers()).toEqual({ speeds: { down: 12_400_000, up: 1_100_000 }, notAnswering: [] })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("how many torrents download, seed or are stopped (paused or in error), with the speeds", () =>
+    Effect.gen(function*() {
+      const { transfers } = yield* phoneOn({
+        answer: recordedHome({ ...routes, "qbittorrent GET /api/v2/torrents/info": "qbittorrent/torrents-all.json" }),
+        services: ["qbittorrent"]
+      })
+      expect(yield* transfers.transfers()).toEqual({
+        speeds: { down: 12_400_000, up: 1_100_000 },
+        counts: { downloading: 1, seeding: 1, stopped: 2 },
+        notAnswering: []
+      })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("several download clients: their torrents counted together", () =>
+    Effect.gen(function*() {
+      const { transfers } = yield* phoneOn({
+        answer: recordedHome({
+          ...routes,
+          "qbittorrent GET /api/v2/torrents/info": "qbittorrent/torrents-all.json",
+          [transmissionRoute]: transmissionRpc({
+            "session-stats": { json: stats },
+            "torrent-get": "transmission/torrent-get-all.json"
+          })
+        }),
+        services: ["qbittorrent", "transmission"]
+      })
+      expect((yield* transfers.transfers()).counts).toEqual({ downloading: 2, seeding: 2, stopped: 4 })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a client with no torrent counts none", () =>
+    Effect.gen(function*() {
+      const { transfers } = yield* phoneOn({
+        answer: recordedHome({ ...routes, "qbittorrent GET /api/v2/torrents/info": { json: [] } }),
+        services: ["qbittorrent"]
+      })
+      expect((yield* transfers.transfers()).counts).toEqual({ downloading: 0, seeding: 0, stopped: 0 })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a client that gives its speeds but doesn't list its torrents: the speeds, and no counts", () =>
+    Effect.gen(function*() {
+      const { transfers } = yield* phoneOn({
+        answer: recordedHome({ ...routes, "qbittorrent GET /api/v2/torrents/info": { status: 500 } }),
+        services: ["qbittorrent"]
+      })
       expect(yield* transfers.transfers()).toEqual({ speeds: { down: 12_400_000, up: 1_100_000 }, notAnswering: [] })
     }).pipe(Effect.provide(TestApp)))
 
@@ -374,25 +425,27 @@ describe("GET /api/transfers", () => {
       expect(yield* transfers.transfers()).toEqual({ speeds: { down: 12_400_000, up: 1_100_000 }, notAnswering: [] })
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("followed: asked again within the 5 s, one call; after them, the client is asked again", () =>
+  it.effect("followed: asked again within the 5 s, nothing more is asked; after them, the client is asked again", () =>
     Effect.gen(function*() {
-      const { home, transfers } = yield* phoneOn({ answer: recordedHome(routes), services: ["qbittorrent"] })
+      const { home, transfers } = yield* phoneOn({ answer: recordedHome(listing), services: ["qbittorrent"] })
       yield* transfers.transfers()
       yield* TestClock.adjust(answerKeptMs - 1)
       yield* transfers.transfers()
-      expect(home.calls).toHaveLength(1)
+      // Its speeds and its torrents: two calls a read.
+      expect(home.calls).toHaveLength(2)
       yield* TestClock.adjust(1)
       yield* transfers.transfers()
-      expect(home.calls).toHaveLength(2)
+      expect(home.calls).toHaveLength(4)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("the Services tile read a minute ago doesn't hold the speeds back", () =>
     Effect.gen(function*() {
-      const { api, home, transfers } = yield* phoneOn({ answer: recordedHome(routes), services: ["qbittorrent"] })
+      const { api, home, transfers } = yield* phoneOn({ answer: recordedHome(listing), services: ["qbittorrent"] })
       yield* api.overview()
       yield* TestClock.adjust(answerKeptMs)
       yield* transfers.transfers()
-      expect(home.calls).toHaveLength(2)
+      // The Services tile's call, then the speeds and the torrents.
+      expect(home.calls).toHaveLength(3)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Quai Home offline: 503", () =>
@@ -400,5 +453,268 @@ describe("GET /api/transfers", () => {
       const { home, transfers } = yield* phoneOn({ answer: recordedHome(routes) })
       yield* home.disconnect
       expect(Exit.isFailure(yield* Effect.exit(transfers.transfers()))).toBe(true)
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("GET /api/transfers/torrents", () => {
+  const listed = { "qbittorrent GET /api/v2/torrents/info": "qbittorrent/torrents-all.json" } as const
+  const inTransmission = {
+    [transmissionRoute]: transmissionRpc({ "torrent-get": "transmission/torrent-get-all.json" })
+  }
+
+  it.effect("every torrent of the download client: what it does now, its speeds, its time left, its tracker", () =>
+    Effect.gen(function*() {
+      const { transfers } = yield* phoneOn({ answer: recordedHome(listed), services: ["qbittorrent"] })
+      const read = yield* transfers.torrents()
+      expect(read.unavailable).toEqual([])
+      expect(read.torrents.map((torrent) => [torrent.state, torrent.down, torrent.up])).toEqual([
+        ["downloading", 8_388_608, 102_400],
+        ["seeding", 0, 31_200],
+        ["paused", 0, 0],
+        ["error", 0, 0]
+      ])
+      expect(read.torrents[0]).toEqual({
+        hash: "8bb0fb90441a2c49557697a3f0b5ebf949cd540e",
+        name: "Dune.Part.Two.2024.MULTi.1080p.BluRay.x264-MASKED",
+        client: "qbittorrent",
+        state: "downloading",
+        progress: 0.4199,
+        sizeBytes: 9_876_543_210,
+        down: 8_388_608,
+        up: 102_400,
+        remainingSeconds: 683,
+        ratio: 0.01,
+        tracker: "tracker.aurora.example",
+        addedAt: 1_797_320_710,
+        removable: true
+      })
+      // Seeding, it has no time left; with no tracker working, none is said.
+      expect(read.torrents[1]).not.toHaveProperty("remainingSeconds")
+      expect(read.torrents[2]).not.toHaveProperty("tracker")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("several download clients: the torrents of each, with which has it", () =>
+    Effect.gen(function*() {
+      const { transfers } = yield* phoneOn({
+        answer: recordedHome({ ...listed, ...inTransmission }),
+        services: ["qbittorrent", "transmission"]
+      })
+      const read = yield* transfers.torrents()
+      expect(read.torrents.map((torrent) => torrent.client)).toEqual([
+        ...Array.from({ length: 4 }, () => "qbittorrent"),
+        ...Array.from({ length: 4 }, () => "transmission")
+      ])
+      expect(read.unavailable).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("one that didn't answer is named, the other's torrents stay", () =>
+    Effect.gen(function*() {
+      const { transfers } = yield* phoneOn({
+        answer: recordedHome(inTransmission),
+        services: ["qbittorrent", "transmission"]
+      })
+      const read = yield* transfers.torrents()
+      expect(read.torrents).toHaveLength(4)
+      expect(read.unavailable).toEqual(["qbittorrent"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a client with no torrent: an empty list, and nothing missing", () =>
+    Effect.gen(function*() {
+      const { transfers } = yield* phoneOn({
+        answer: recordedHome({ "qbittorrent GET /api/v2/torrents/info": { json: [] } }),
+        services: ["qbittorrent"]
+      })
+      expect(yield* transfers.torrents()).toEqual({ torrents: [], unavailable: [] })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a home without a download client: nothing listed, and no service asked", () =>
+    Effect.gen(function*() {
+      const { home, transfers } = yield* phoneOn({ answer: recordedHome(listed), services: ["radarr", "jellyfin"] })
+      expect(yield* transfers.torrents()).toEqual({ torrents: [], unavailable: [] })
+      expect(home.calls).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an app from before Transmission can't read its name: its torrents and its name are left out", () =>
+    Effect.gen(function*() {
+      const before = yield* phoneOn({
+        answer: recordedHome({ ...listed, ...inTransmission }),
+        services: ["qbittorrent", "transmission"]
+      }, "before")
+      expect((yield* before.transfers.torrents()).torrents.map((torrent) => torrent.client)).toEqual(
+        Array.from({ length: 4 }, () => "qbittorrent")
+      )
+      const silent = yield* phoneOn(
+        { answer: recordedHome(listed), services: ["qbittorrent", "transmission"] },
+        "before"
+      )
+      expect((yield* silent.transfers.torrents()).unavailable).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("followed: asked again within the 5 s, nothing more is asked; after them, the client is asked again", () =>
+    Effect.gen(function*() {
+      const { home, transfers } = yield* phoneOn({ answer: recordedHome(listed), services: ["qbittorrent"] })
+      yield* transfers.torrents()
+      yield* TestClock.adjust(answerKeptMs - 1)
+      yield* transfers.torrents()
+      expect(home.calls).toHaveLength(1)
+      yield* TestClock.adjust(1)
+      yield* transfers.torrents()
+      expect(home.calls).toHaveLength(2)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Quai Home offline: 503", () =>
+    Effect.gen(function*() {
+      const { home, transfers } = yield* phoneOn({ answer: recordedHome(listed) })
+      yield* home.disconnect
+      expect(Exit.isFailure(yield* Effect.exit(transfers.torrents()))).toBe(true)
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("POST /api/transfers/torrents/:action", () => {
+  const dune = "8bb0fb90441a2c49557697a3f0b5ebf949cd540e"
+  const listed = { "qbittorrent GET /api/v2/torrents/info": "qbittorrent/torrents-all.json" } as const
+  const done = { status: 200, body: "" }
+  const posts = (home: { readonly calls: ReadonlyArray<{ readonly method: string; readonly path: string }> }) =>
+    home.calls.filter((call) => call.method === "POST").map((call) => call.path)
+  const on = (routes: Readonly<Record<string, Recording>>, services: ReadonlyArray<string> = ["qbittorrent"]) =>
+    phoneOn({ answer: recordedHome({ ...listed, ...routes }), services: [...services] as never })
+
+  it.effect("pause and resume: qBittorrent 5 stops and starts the torrent, by its hash", () =>
+    Effect.gen(function*() {
+      const { home, transfers } = yield* on({
+        "qbittorrent POST /api/v2/torrents/stop": done,
+        "qbittorrent POST /api/v2/torrents/start": done
+      })
+      yield* transfers.act({
+        params: { action: "pause" },
+        payload: { client: "qbittorrent", hash: dune.toUpperCase() }
+      })
+      yield* transfers.act({ params: { action: "resume" }, payload: { client: "qbittorrent", hash: dune } })
+      expect(posts(home)).toEqual(["/api/v2/torrents/stop", "/api/v2/torrents/start"])
+      expect(home.calls.filter((call) => call.method === "POST").map((call) => call.body)).toEqual([
+        { hashes: dune },
+        { hashes: dune }
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a qBittorrent before 5 has no stop: it is asked to pause, and to resume", () =>
+    Effect.gen(function*() {
+      const { home, transfers } = yield* on({
+        "qbittorrent POST /api/v2/torrents/pause": done,
+        "qbittorrent POST /api/v2/torrents/resume": done
+      })
+      yield* transfers.act({ params: { action: "pause" }, payload: { client: "qbittorrent", hash: dune } })
+      yield* transfers.act({ params: { action: "resume" }, payload: { client: "qbittorrent", hash: dune } })
+      expect(posts(home)).toEqual([
+        "/api/v2/torrents/stop",
+        "/api/v2/torrents/pause",
+        "/api/v2/torrents/start",
+        "/api/v2/torrents/resume"
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("after it, the torrents are read anew: the list asked next says what it does now", () =>
+    Effect.gen(function*() {
+      const { home, transfers } = yield* on({ "qbittorrent POST /api/v2/torrents/stop": done })
+      yield* transfers.torrents()
+      yield* transfers.act({ params: { action: "pause" }, payload: { client: "qbittorrent", hash: dune } })
+      yield* transfers.torrents()
+      expect(home.calls.filter((call) => call.method === "GET")).toHaveLength(2)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("remove: out of the client with its files, and in the journal by its name", () =>
+    Effect.gen(function*() {
+      const { home, transfers } = yield* on({ "qbittorrent POST /api/v2/torrents/delete": done })
+      yield* transfers.act({ params: { action: "remove" }, payload: { client: "qbittorrent", hash: dune } })
+      expect(home.calls.filter((call) => call.method === "POST")).toMatchObject([{
+        path: "/api/v2/torrents/delete",
+        body: { hashes: dune, deleteFiles: "true" }
+      }])
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.filter((entry) => entry.kind === "transfers.remove").map((entry) => [entry.level, entry.text]))
+        .toEqual([["info", "Removed a torrent with its files: Dune.Part.Two.2024.MULTi.1080p.BluRay.x264-MASKED"]])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a torrent the client no longer has: 404, and nothing asked of it", () =>
+    Effect.gen(function*() {
+      const { home, transfers } = yield* on({ "qbittorrent POST /api/v2/torrents/delete": done })
+      const error = yield* Effect.flip(
+        transfers.act({ params: { action: "remove" }, payload: { client: "qbittorrent", hash: "gone" } })
+      )
+      expect(error._tag).toBe("NotFound")
+      expect(posts(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the client refusing: said in its words; not reached, or not answering: said too", () =>
+    Effect.gen(function*() {
+      const refusing = yield* on({})
+      const refused = yield* Effect.flip(
+        refusing.transfers.act({ params: { action: "pause" }, payload: { client: "qbittorrent", hash: dune } })
+      )
+      expect(refused._tag).toBe("TorrentActionFailed")
+      expect(refused.message).not.toBe("nothing to ask")
+      const other = yield* Effect.flip(
+        refusing.transfers.act({ params: { action: "pause" }, payload: { client: "deluge", hash: dune } })
+      )
+      expect(other).toMatchObject({ _tag: "TorrentActionFailed", message: "Deluge isn't reached" })
+      // Past what was kept of its torrents: it is asked again, and doesn't answer.
+      yield* TestClock.adjust(answerKeptMs)
+      const silent = yield* phoneOn({ answer: recordedHome({}), services: ["qbittorrent"] })
+      const unanswered = yield* Effect.flip(
+        silent.transfers.act({ params: { action: "pause" }, payload: { client: "qbittorrent", hash: dune } })
+      )
+      expect(unanswered).toMatchObject({ _tag: "TorrentActionFailed", message: "qBittorrent didn't answer" })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Transmission: stopped and started by its RPC; one it refuses is said in its words", () =>
+    Effect.gen(function*() {
+      const rpc = (answers: Parameters<typeof transmissionRpc>[0]) => ({
+        [transmissionRoute]: transmissionRpc({ "torrent-get": "transmission/torrent-get-all.json", ...answers })
+      })
+      const ok = { json: { arguments: {}, result: "success" } }
+      const taking = yield* phoneOn({
+        answer: recordedHome(rpc({ "torrent-stop": ok, "torrent-start": ok })),
+        services: ["transmission"]
+      })
+      yield* taking.transfers.act({ params: { action: "pause" }, payload: { client: "transmission", hash: dune } })
+      yield* taking.transfers.act({ params: { action: "resume" }, payload: { client: "transmission", hash: dune } })
+      expect(taking.home.calls.map((call) => (call.body as { readonly method: string }).method)).toEqual([
+        "torrent-get",
+        "torrent-stop",
+        "torrent-get",
+        "torrent-start"
+      ])
+      const refusing = yield* phoneOn({ answer: recordedHome(rpc({})), services: ["transmission"] })
+      const refused = yield* Effect.flip(
+        refusing.transfers.act({ params: { action: "pause" }, payload: { client: "transmission", hash: dune } })
+      )
+      expect(refused._tag).toBe("TorrentActionFailed")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("rTorrent deletes no file: its torrents say so, and Remove is refused; it stops and starts them", () =>
+    Effect.gen(function*() {
+      const { home, transfers } = yield* phoneOn({
+        answer: recordedHome({
+          "rtorrent POST /RPC2": { status: 200, body: fixtureText("rtorrent/torrents-all.xml") }
+        }),
+        services: ["rtorrent"]
+      })
+      expect((yield* transfers.torrents()).torrents.map((torrent) => torrent.removable)).toEqual([false, false, false])
+      const refused = yield* Effect.flip(
+        transfers.act({ params: { action: "remove" }, payload: { client: "rtorrent", hash: dune } })
+      )
+      expect(refused).toMatchObject({ message: "rTorrent can't remove a torrent with its files" })
+      yield* transfers.act({ params: { action: "pause" }, payload: { client: "rtorrent", hash: dune } })
+      expect(home.calls.at(-1)?.body).toBe(xmlRpcMulticall([{ method: "d.stop", params: [dune.toUpperCase()] }]))
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Quai Home offline: 503", () =>
+    Effect.gen(function*() {
+      const { home, transfers } = yield* on({})
+      yield* home.disconnect
+      const error = yield* Effect.flip(
+        transfers.act({ params: { action: "pause" }, payload: { client: "qbittorrent", hash: dune } })
+      )
+      expect(error._tag).toBe("HomeOffline")
     }).pipe(Effect.provide(TestApp)))
 })

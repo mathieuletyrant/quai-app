@@ -4,6 +4,7 @@ import {
   Connection,
   type DownloadClient,
   FinishedTorrent,
+  ListedTorrent,
   pausedByHand,
   TorrentFile,
   TorrentProgress,
@@ -127,6 +128,43 @@ const finished = torrentsAs(
     }))
 )
 
+const listed = torrentsAs(
+  {
+    hashString: Schema.String,
+    name: Schema.String,
+    percentDone: Schema.Number,
+    /** 0: stopped; 1 to 4: checking, downloading or waiting to; 5, 6: waiting to seed, seeding. */
+    status: Schema.Number,
+    /** 3: it can't go on (its files are missing, the disk is full); 1, 2: its tracker's own trouble. */
+    error: Schema.optional(Schema.Number),
+    sizeWhenDone: Schema.Number,
+    /** -1 while nothing was downloaded to compare with. */
+    uploadRatio: Schema.Number,
+    /** Bytes per second. */
+    rateDownload: Schema.Number,
+    rateUpload: Schema.Number,
+    /** Seconds; -1: not available, -2: unknown. */
+    eta: Schema.Number,
+    addedDate: Schema.optional(Schema.Number),
+    trackers: Schema.optional(Schema.Array(Schema.Struct({ announce: Schema.String })))
+  },
+  Schema.Array(ListedTorrent),
+  (torrents) =>
+    torrents.map((torrent) => ({
+      hash: torrent.hashString,
+      name: torrent.name,
+      progress: torrent.percentDone,
+      state: torrent.error === 3 ? "error" : torrent.status === 0 ? "stopped" : "started",
+      size: torrent.sizeWhenDone,
+      ratio: Math.max(0, torrent.uploadRatio),
+      dlspeed: torrent.rateDownload,
+      upspeed: torrent.rateUpload,
+      eta: torrent.eta < 0 ? unknownEta : torrent.eta,
+      ...(torrent.addedDate === undefined ? {} : { added_on: torrent.addedDate }),
+      tracker: torrent.trackers?.[0]?.announce ?? ""
+    }))
+)
+
 const files = torrentsAs(
   { files: Schema.Array(Schema.Struct({ name: Schema.String, length: Schema.Number })) },
   Schema.Array(TorrentFile),
@@ -158,6 +196,13 @@ const ConnectionOfPortTest = answer({ "port-is-open": Schema.optional(Schema.Boo
   })
 )
 
+/** Why Transmission refused what it answered 200 to, in its words. */
+const refusal = (body: string) =>
+  Option.match(readJson(Result, body), {
+    onNone: () => "Transmission's answer can't be read",
+    onSome: ({ result }) => result === "success" ? undefined : `Transmission: ${result}`
+  })
+
 /**
  * Transmission, through its RPC (the one of 3 and 4): a POST per question, answered 200 with
  * `result: "success"` or why not. Quai Home holds its session id and login. It has no category: a
@@ -168,6 +213,7 @@ export const transmissionClient = {
   service,
   progressRead: (hashes) => rpc("torrent-get", { ids: hashes, fields: progress.fields }, progress.schema),
   transferRead: rpc("session-stats", undefined, TransferOfStats),
+  torrentsRead: rpc("torrent-get", { fields: listed.fields }, listed.schema),
   seeding: {
     finishedRead: rpc("torrent-get", { fields: finished.fields }, finished.schema),
     filesRead: (hash) => rpc("torrent-get", { ids: [hash], fields: files.fields }, files.schema)
@@ -179,6 +225,21 @@ export const transmissionClient = {
       detail: "Its port is closed: peers can't reach it, so it hardly seeds. Check the port forwarded to it."
     }
   },
+  pausing: {
+    pause: (hashes) => [{
+      service,
+      method: "POST",
+      path: rpcPath,
+      body: { method: "torrent-stop", arguments: { ids: hashes } }
+    }],
+    resume: (hashes) => [{
+      service,
+      method: "POST",
+      path: rpcPath,
+      body: { method: "torrent-start", arguments: { ids: hashes } }
+    }],
+    refusal
+  },
   removal: {
     call: (hashes) => ({
       service,
@@ -186,10 +247,6 @@ export const transmissionClient = {
       path: rpcPath,
       body: { method: "torrent-remove", arguments: { ids: hashes, "delete-local-data": true } }
     }),
-    refusal: (body) =>
-      Option.match(readJson(Result, body), {
-        onNone: () => "Transmission's answer can't be read",
-        onSome: ({ result }) => result === "success" ? undefined : `Transmission: ${result}`
-      })
+    refusal
   }
 } satisfies DownloadClient
