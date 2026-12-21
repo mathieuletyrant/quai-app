@@ -20,6 +20,18 @@ const fromStored = (value: unknown): EngineState => {
   return { activities }
 }
 
+/** Several events as one change: each one on what the one before left, their pushes in order. */
+const onEvents = (
+  state: EngineState,
+  flows: Parameters<typeof onEvent>[1],
+  events: ReadonlyArray<FlowEvent>,
+  now: number
+): Result =>
+  events.reduce<Result>((before, event) => {
+    const { pushes, state: after } = onEvent(before.state, flows, event, now)
+    return { state: after, pushes: [...before.pushes, ...pushes] }
+  }, { state, pushes: [] })
+
 type Send = (pushes: ReadonlyArray<Push>) => Effect.Effect<void>
 
 const keep: Send = () => Effect.void
@@ -31,10 +43,11 @@ const keep: Send = () => Effect.void
  */
 export class Activities extends Context.Service<Activities, {
   /**
-   * `send` runs before the next change can be computed, so pushes leave in the order the engine
-   * made them, whichever fiber made them (the Hub's events and its heartbeat).
+   * What one event does, or all those of one snapshot, in order: one change, so written once however
+   * many downloads moved. `send` runs before the next change can be computed, so pushes leave in
+   * the order the engine made them, whichever fiber made them (the Hub's events and its heartbeat).
    */
-  readonly handle: (event: FlowEvent, send?: Send) => Effect.Effect<ReadonlyArray<Push>>
+  readonly handle: (events: FlowEvent | ReadonlyArray<FlowEvent>, send?: Send) => Effect.Effect<ReadonlyArray<Push>>
   readonly tick: (send?: Send) => Effect.Effect<ReadonlyArray<Push>>
   /** The title of this key (`movieKey`, `seriesKey`) was deleted: its activities end and are forgotten. */
   readonly deleted: (titleKey: string, send?: Send) => Effect.Effect<ReadonlyArray<Push>>
@@ -75,7 +88,7 @@ export class Activities extends Context.Service<Activities, {
           })
         )
       return {
-        handle: (event, send = keep) => run((state, flows, now) => onEvent(state, flows, event, now), send),
+        handle: (events, send = keep) => run((state, flows, now) => onEvents(state, flows, [events].flat(), now), send),
         tick: (send = keep) => run(onTick, send),
         deleted: (titleKey, send = keep) => run((state, _flows, now) => onDeleted(state, titleKey, now), send),
         removed: (key, send = keep) => run((state, _flows, now) => onRemoved(state, key, now), send),

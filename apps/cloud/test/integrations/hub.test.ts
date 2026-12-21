@@ -89,6 +89,33 @@ describe("hub", () => {
       expect(setWatches(home)).toBe(4)
     }).pipe(Effect.provide(layer([radarr, qbittorrent]))))
 
+  it.effect("a snapshot that moves several downloads writes the activities once", () =>
+    Effect.gen(function*() {
+      const home = yield* makeFakeHome()
+      yield* home.connect
+      const grab = fixture("radarr/grab.json") as { readonly movie: object }
+      const hashes = ["a", "b", "c"].map((letter) => letter.repeat(40))
+      for (const [index, downloadId] of hashes.entries()) {
+        yield* home.webhook("radarr", {
+          ...grab,
+          downloadId,
+          movie: { ...grab.movie, id: 900 + index, tmdbId: 900 + index }
+        })
+      }
+      const [torrent] = fixture("qbittorrent/torrents-info.json") as ReadonlyArray<object>
+      const moved = (progress: number) => hashes.map((of) => ({ ...torrent, hash: of, progress }))
+      yield* home.snapshot("qbittorrent:torrents", moved(0.2))
+
+      const before = home.received.length
+      yield* home.snapshot("qbittorrent:torrents", moved(0.6))
+      const { activities } = yield* (yield* Activities).snapshot
+      expect([...activities.values()].map((activity) => activity.values.progress)).toEqual([0.6, 0.6, 0.6])
+      const written = home.received.slice(before).filter((use) =>
+        use._tag === "StorePut" && use.key === "state/activities"
+      )
+      expect(written).toHaveLength(1)
+    }).pipe(Effect.provide(layer([radarr, qbittorrent]))))
+
   it.effect("watches what any iPhone's flows need, once: the union of their activities' watches", () =>
     Effect.gen(function*() {
       const home = yield* makeFakeHome()
