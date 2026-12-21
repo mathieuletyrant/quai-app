@@ -51,9 +51,7 @@ export const ServicesOverview = Schema.Struct({
   /** The services Quai Home reaches, in the tile's order. */
   items: Schema.Array(ServiceState),
   /** The home's VPN, when it has Gluetun and Gluetun said its status. */
-  vpn: Schema.optionalKey(VpnState),
-  /** The tile's line of figures: "↓ 12.4 MB/s · ↑ 1.1 MB/s · 2 playing". */
-  glance: Schema.optionalKey(Schema.String)
+  vpn: Schema.optionalKey(VpnState)
 }).annotate({ identifier: "ServicesOverview" })
 export type ServicesOverview = typeof ServicesOverview.Type
 

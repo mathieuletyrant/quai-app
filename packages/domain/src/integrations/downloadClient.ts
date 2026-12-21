@@ -70,7 +70,7 @@ export const TorrentFile = Schema.Struct({
 })
 export type TorrentFile = typeof TorrentFile.Type
 
-/** The client's speeds now, for the Home's Services tile. */
+/** The client's speeds now, for the Home's Transfers tile. */
 export const Transfer = Schema.Struct({
   /** Bytes per second. */
   dl_info_speed: Schema.Number,
@@ -93,8 +93,6 @@ export type ListenPort = typeof ListenPort.Type
 
 /** A way a client isn't connectable, in the app's words. */
 export interface NotConnectableWords {
-  /** Before the speeds on the Services tile: "Firewalled". */
-  readonly word: string
   /** The alert's text. */
   readonly detail: string
 }
@@ -140,19 +138,6 @@ export interface DownloadClient {
     /** Why the client refused a call it answered 2xx, in its words (Transmission answers 200 to everything). */
     readonly refusal: (body: string) => string | undefined
   }
-}
-
-/** "12.4 MB/s", "850 KB/s": decimal units, as qBittorrent's own web UI rounds them. */
-export const speed = (bytesPerSecond: number) => {
-  if (bytesPerSecond >= 1e6) return `${(bytesPerSecond / 1e6).toFixed(1)} MB/s`
-  return `${Math.round(bytesPerSecond / 1e3)} KB/s`
-}
-
-/** "↓ 12.4 MB/s · ↑ 1.1 MB/s"; "Firewalled · ↓ 12.4 MB/s · ↑ 3 KB/s" while peers can't reach it. */
-export const speeds = (client: Pick<DownloadClient, "notConnectable">, transfer: Transfer) => {
-  const status = client.notConnectable[transfer.connection_status ?? "connected"]?.word
-  const figures = `↓ ${speed(transfer.dl_info_speed)} · ↑ ${speed(transfer.up_info_speed)}`
-  return status === undefined ? figures : `${status} · ${figures}`
 }
 
 export const progressEvent = (torrent: TorrentProgress): FlowEvent => ({

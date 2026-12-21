@@ -48,12 +48,30 @@ extension RunningActivity {
     var tint: Color { Palette.tint(tone: content.tone.rawValue, color: attributes.color) }
 }
 
+/// Whether the Home follows its Transfers tile (GLOSSARY: Follow): only while that tile can be
+/// seen, on the Home tab with no screen over it and the app in front.
+struct HomeFollow: Equatable {
+    /// Between two reads: what Quai Home keeps a download client's answer for.
+    static let period = Duration.seconds(5)
+
+    let tab: AppTab
+    /// The app is in front.
+    let active: Bool
+    /// The Home itself is on screen, not a screen it opened.
+    let shown: Bool
+    /// This iPhone hid the tile.
+    let hidden: Bool
+
+    var follows: Bool { tab == .home && active && shown && !hidden }
+}
+
 /// The Home tab: what needs you (to fix, requests, alerts) as counts under the title, the VPN while
 /// it is down, then the tiles that are always there (Upcoming, the library's highlights, the disk,
 /// the services, the trackers).
 /// What plays and what's on its way (searched, downloading, importing) is in the live bar, over the tabs.
 struct HomeView: View {
     @Environment(Connection.self) private var connection
+    @Environment(\.scenePhase) private var scenePhase
     @Binding var tab: AppTab
     @Binding var libraryFilter: LibraryFilter
     @AppStorage(LibrarySort.storageKey) private var librarySort = LibrarySort.standard
@@ -66,6 +84,8 @@ struct HomeView: View {
     @State private var editStatus: String?
     /// Free up space, opened from the large Storage tile's line.
     @State private var freesUpSpace = false
+    /// The Home itself is on screen: not while a screen it opened covers it.
+    @State private var isShown = false
     /// Ties each tile to the screen it opens (`opening`).
     @Namespace private var zoom
 
@@ -76,6 +96,10 @@ struct HomeView: View {
     }
 
     private var layout: HomeLayout { connection.homeLayout }
+
+    private var follow: HomeFollow {
+        HomeFollow(tab: tab, active: scenePhase == .active, shown: isShown, hidden: layout.hidden.contains(.transfers))
+    }
 
     private var highlights: LibraryHighlights? { connection.library.map { LibraryHighlights($0.items) } }
     private var today: Today { Today(connection.activities, subjects: connection.flowSubjects) }
@@ -129,10 +153,12 @@ struct HomeView: View {
                 .animation(.smooth(duration: 0.35), value: connection.library == nil)
                 .animation(.smooth(duration: 0.35), value: connection.services?.vpn?.up)
             }
+            .onAppear { isShown = true }
+            .onDisappear { isShown = false }
             // A fix notified, tapped: its list.
             .navigationDestination(isPresented: $taps.opensFixes) { FixesView() }
-            // The tiles are read each time the tab opens (`RootView`), not polled: Quai Home works the
-            // To fix list out every 2 minutes; a pull has it worked out again.
+            // The tiles are read each time the tab opens (`RootView`), not polled, but Transfers, which
+            // is followed: Quai Home works the To fix list out every 2 minutes; a pull has it worked out again.
             .refreshable {
                 async let activities: Void = connection.refresh()
                 async let alerts: Void = connection.loadAlerts()
@@ -144,6 +170,14 @@ struct HomeView: View {
                 while !Task.isCancelled {
                     await connection.loadAlerts()
                     try? await Task.sleep(for: .seconds(15))
+                }
+            }
+            // The Transfers tile is followed: read again every few seconds, only while it can be seen.
+            .task(id: follow) {
+                guard follow.follows else { return }
+                while !Task.isCancelled {
+                    await connection.loadTransfers()
+                    try? await Task.sleep(for: HomeFollow.period)
                 }
             }
         }
@@ -177,6 +211,8 @@ struct HomeView: View {
         case .storage: connection.library?.disk != nil
         // Always there once read: the one tile that says all is well.
         case .services: !(connection.services?.items.isEmpty ?? true)
+        // A home without a download client has none.
+        case .transfers: transfersReading != nil
         case .trackers: !(connection.trackersTile?.rows.isEmpty ?? true)
         case .forYou: !(connection.suggestions?.items.isEmpty ?? true)
         }
@@ -209,6 +245,7 @@ struct HomeView: View {
         case .wanted: libraryTile(.wanted, small: small)
         case .storage: storageTile(small: small)
         case .services: servicesTile(small: small)
+        case .transfers: transfersTile(small: small)
         case .trackers: trackersTile(small: small)
         case .forYou: forYouTile(small: small)
         }
@@ -270,6 +307,16 @@ struct HomeView: View {
         if let services = connection.services {
             opening(.services) { ServicesView() } label: { ServicesTile(overview: services, small: small) }
                 .accessibilityIdentifier("services-tile")
+        }
+    }
+
+    private var transfersReading: TransfersReading? { connection.transfers.flatMap(TransfersReading.init) }
+
+    /// It opens nothing: no button, so nothing gives under the finger.
+    @ViewBuilder private func transfersTile(small: Bool) -> some View {
+        if let reading = transfersReading {
+            TransfersTile(reading: reading, follows: connection.transfersAnswered, small: small)
+                .accessibilityIdentifier("transfers-tile")
         }
     }
 

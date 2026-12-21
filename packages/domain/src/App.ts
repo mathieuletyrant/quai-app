@@ -25,6 +25,7 @@ import { Channels } from "./push/Channels.ts"
 import { Notifier } from "./push/Notifier.ts"
 import { Requests } from "./requests/Requests.ts"
 import { Services } from "./services/Services.ts"
+import { Transfers } from "./services/Transfers.ts"
 import { DiskReadings } from "./storage/DiskReadings.ts"
 import { FinishedTorrents } from "./storage/FinishedTorrents.ts"
 import { FreeUpSpace } from "./storage/FreeUpSpace.ts"
@@ -62,7 +63,8 @@ export const HomeServices = Layer.mergeAll(
         Storage.layer,
         FreeUpSpace.layer,
         Upcoming.layer,
-        Services.layer
+        Services.layer,
+        Transfers.layer
       )
     ),
     // Upcoming's planned deletions and stuck removals are the To fix list's.

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "@effect/vitest"
-import { speeds } from "@quai/domain/integrations/downloadClient.ts"
 import { downloadClientIntegrations, downloadProgress } from "@quai/domain/integrations/downloadClients.ts"
 import { readBody } from "@quai/domain/integrations/Integration.ts"
 import { rtorrentClient } from "@quai/domain/integrations/rtorrent.ts"
@@ -144,11 +143,11 @@ describe("rTorrent's finished torrents", () => {
 })
 
 describe("rTorrent's speeds, and what it doesn't do", () => {
-  it("its two speeds, for the Services tile; one it didn't answer counts for none", () => {
+  it("its two speeds, for the Transfers tile; one it didn't answer counts for none", () => {
     const transfer = Option.getOrThrow(readBody(rtorrentClient.transferRead, body("speeds")))
     expect(transfer).toEqual({ dl_info_speed: 0, up_info_speed: 0 })
     const going = Option.getOrThrow(readBody(rtorrentClient.transferRead, answers([12_400_000, "fault"])))
-    expect(speeds(rtorrentClient, going)).toBe("↓ 12.4 MB/s · ↑ 0 KB/s")
+    expect(going).toEqual({ dl_info_speed: 12_400_000, up_info_speed: 0 })
   })
 
   it.effect("it deletes no file and doesn't tell whether peers reach it: no removal, no connection watched", () =>
