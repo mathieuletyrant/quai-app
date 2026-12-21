@@ -887,12 +887,13 @@ describe("PUT /api/library/:id/monitor, the Title page's Monitor switch", () => 
       expect(home.documents.has("fixes/dismissed/unmonitored-series-3")).toBe(true)
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("a season: Sonarr's monitoring of it and of its episodes, the series and its fix left as they are", () =>
+  it.effect("a season: Sonarr's monitoring of it, then of each of its episodes; the series and its fix left as they are", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({
         answer: answering({
           "sonarr GET /api/v3/episode": "sonarr/episodes-severance.json",
-          "sonarr POST /api/v3/seasonpass": { json: {} }
+          "sonarr POST /api/v3/seasonpass": { json: {} },
+          "sonarr PUT /api/v3/episode/monitor": { status: 202, json: [] }
         })
       })
       yield* api.setMonitored({ params: { id: "series:3:s2" }, payload: { monitored: false } })
@@ -903,7 +904,14 @@ describe("PUT /api/library/:id/monitor, the Title page's Monitor switch", () => 
         path: "/api/v3/seasonpass",
         body: { series: [{ id: 3, seasons: [{ seasonNumber: 2, monitored }] }] }
       })
-      expect(writes(home)).toEqual([pass(false), pass(true)])
+      // Sonarr's season pass alone leaves the episodes as they were: they are sent too.
+      const episodes = (monitored: boolean) => ({
+        service: "sonarr",
+        method: "PUT",
+        path: "/api/v3/episode/monitor",
+        body: { episodeIds: [3003, 3004, 3005], monitored }
+      })
+      expect(writes(home)).toEqual([pass(false), episodes(false), pass(true), episodes(true)])
       expect([...home.documents.keys()].filter((key) => key.startsWith("fixes/dismissed/"))).toEqual([])
       const { entries } = yield* (yield* Journal).since(undefined)
       expect(entries.slice(-2)).toMatchObject([

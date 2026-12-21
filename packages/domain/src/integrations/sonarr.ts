@@ -446,7 +446,12 @@ export const monitorSeries = (id: number, monitored: boolean): CallRequest => ({
   body: { seriesIds: [id], monitored }
 })
 
-/** Sonarr monitors one season or stops, its episodes with it; the series and its other seasons as they are. */
+/**
+ * Sonarr monitors one season or stops; the series and its other seasons as they are. Its episodes
+ * too: Sonarr's season pass leaves them as they were unless it is sent monitoring options
+ * (`SetEpisodeMonitoredStatus`: "Update the series without changing the episodes"), so a switch
+ * sends `monitorEpisodes` after it.
+ */
 export const monitorSeason = (id: number, seasonNumber: number, monitored: boolean): CallRequest => ({
   service: "sonarr",
   method: "POST",
@@ -454,12 +459,12 @@ export const monitorSeason = (id: number, seasonNumber: number, monitored: boole
   body: { series: [{ id, seasons: [{ seasonNumber, monitored }] }] }
 })
 
-/** Sonarr monitors one episode or stops, by Sonarr's id of it. */
-export const monitorEpisode = (episodeId: number, monitored: boolean): CallRequest => ({
+/** Sonarr monitors these episodes or stops, by Sonarr's ids of them. */
+export const monitorEpisodes = (episodeIds: ReadonlyArray<number>, monitored: boolean): CallRequest => ({
   service: "sonarr",
   method: "PUT",
   path: "/api/v3/episode/monitor",
-  body: { episodeIds: [episodeId], monitored }
+  body: { episodeIds: [...episodeIds], monitored }
 })
 
 /** Sonarr follows the series: its seasons to come are monitored as they are announced. */
