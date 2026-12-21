@@ -44,6 +44,15 @@ struct TransfersTests {
         #expect(transfers(down: 12_400_000).counts == nil)
     }
 
+    @Test func aHomeJustPairedOwesItsHealthSoItsTileOpensWithoutARelaunch() {
+        // No version read yet: the tile doesn't open, and the next refresh reads it.
+        #expect(!WhatsNew.home(nil, has: WhatsNew.torrentsHome))
+        #expect(Connection.healthIsOwed(isPaired: true, version: nil))
+        // Read, it isn't asked again; not paired, there is no home to ask.
+        #expect(!Connection.healthIsOwed(isPaired: true, version: "1.0.0"))
+        #expect(!Connection.healthIsOwed(isPaired: false, version: nil))
+    }
+
     @Test func seedingOnlyTheUploadIsWhatIsRead() throws {
         let reading = try #require(TransfersReading(transfers(down: 0, up: 2_300_000)))
         #expect(!reading.downloads)
