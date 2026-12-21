@@ -55,6 +55,8 @@ export class HomeConfig extends Context.Service<HomeConfig, {
   readonly jellyfin: ServiceEndpoint | null
   /** Plex: its key is the owner's token (`X-Plex-Token`). */
   readonly plex: ServiceEndpoint | null
+  /** Silo: an administrator's API key (`sa_…`), from its Admin → Sign-in & Security → API Keys. */
+  readonly silo: ServiceEndpoint | null
   /** Reclaimerr's external API: a token from its Settings > Integrations, with `candidates:manage`. */
   readonly reclaimerr: ServiceEndpoint | null
   /** Seerr (Jellyseerr, Overseerr): its API key, from Settings > General. */
@@ -97,6 +99,7 @@ export class HomeConfig extends Context.Service<HomeConfig, {
         "sonarr",
         "jellyfin",
         "plex",
+        "silo",
         "reclaimerr",
         "seerr",
         "cleanuparr",
@@ -158,6 +161,7 @@ export class HomeConfig extends Context.Service<HomeConfig, {
         sonarr: yield* endpoint("SONARR"),
         jellyfin: yield* endpoint("JELLYFIN"),
         plex: yield* endpoint("PLEX"),
+        silo: yield* endpoint("SILO"),
         reclaimerr: yield* endpoint("RECLAIMERR"),
         seerr: yield* endpoint("SEERR"),
         cleanuparr: yield* endpoint("CLEANUPARR"),

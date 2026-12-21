@@ -525,6 +525,14 @@ describe("services page", () => {
     })
     expect(verdict("plex", 200, "<MediaContainer/>")).toEqual({ outcome: "ok", message: "Plex reached" })
     expect(verdict("plex", 401, "")).toEqual({ outcome: "refused", message: "Plex refused the key (HTTP 401)" })
+    // Silo has no release yet: its build, as its images are tagged; a key that isn't an administrator's is refused.
+    expect(verdict("silo", 200, JSON.stringify({ display: "build 2069", build_number: 2069, available: true })))
+      .toEqual({ outcome: "ok", message: "Silo build-2069", version: "build-2069" })
+    expect(verdict("silo", 200, JSON.stringify({ build_number: 0, available: false }))).toEqual({
+      outcome: "ok",
+      message: "Silo reached"
+    })
+    expect(verdict("silo", 403, "")).toEqual({ outcome: "refused", message: "Silo refused the key (HTTP 403)" })
     // Gluetun says no version: reached; a key its role doesn't allow the route with is refused.
     expect(verdict("gluetun", 200, JSON.stringify({ status: "running" }))).toEqual({
       outcome: "ok",

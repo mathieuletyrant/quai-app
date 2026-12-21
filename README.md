@@ -4,7 +4,7 @@
 
 # Quai
 
-**Your Radarr, Sonarr and Jellyfin or Plex, live on your iPhone's Lock Screen.**
+**Your Radarr, Sonarr and Jellyfin, Plex or Silo, live on your iPhone's Lock Screen.**
 
 [![Image](https://img.shields.io/badge/ghcr.io-mathieuletyrant%2Fquai-6FD3C2?logo=docker&logoColor=white)](https://github.com/mathieuletyrant/quai-app/pkgs/container/quai)
 ![Effect](https://img.shields.io/badge/Effect-4.1-14161c)
@@ -29,7 +29,7 @@ ready to watch.
 
 **Live Activities**
 - ⬇️ **Download**: from the request to "ready to watch", with live progress from qBittorrent, Transmission, Deluge or rTorrent.
-- ▶️ **Playback**: what's playing on Jellyfin or Plex, time left, and Play/Pause from the Lock Screen.
+- ▶️ **Playback**: what's playing on Jellyfin, Plex or Silo, time left, and Play/Pause from the Lock Screen.
 - 🙋 **Requests**: a Seerr request waiting for your approval, with Approve and Decline buttons.
 - 🗓️ **Upcoming**: what your stack will do on its own, by date: the releases Radarr and Sonarr will grab, the deletions Reclaimerr plans, what Cleanuparr will remove, and the space that really comes back.
 - 📅 **Today**: one activity for the day, ticking off today's episodes and movies as they arrive.
@@ -83,7 +83,7 @@ Quai has two parts.
 └───────────────────────────────┘
 ```
 
-A Play/Pause tap on the Lock Screen goes iPhone → Cloud → Home, and Home calls Jellyfin or Plex.
+A Play/Pause tap on the Lock Screen goes iPhone → Cloud → Home, and Home calls Jellyfin, Plex or Silo.
 
 Use our hosted Quai Cloud and you only run Quai Home; or run your own Cloud too.
 
@@ -168,6 +168,7 @@ app's own developer account: a Cloud of your own means building the app with you
 | `QUAI_<SERVICE>_WEB_URL`, `QUAI_<SERVICE>_PUBLIC_URL` | Optional, for each service (`QUAI_RADARR_WEB_URL`, `QUAI_JELLYFIN_PUBLIC_URL`…): its web addresses, where an iPhone opens its site, at home and from outside. The app's Services screen (tap the Services tile) opens a service's site in one tap, and the Library links each movie or series to its page in Radarr or Sonarr: at the address at home when it answers, else the one from outside. Also set in the console's Services page (Sites); a variable set here wins |
 | `QUAI_JELLYFIN_URL`, `QUAI_JELLYFIN_API_KEY` | Jellyfin (Dashboard → API Keys) |
 | `QUAI_PLEX_URL`, `QUAI_PLEX_API_KEY` | Plex, instead of Jellyfin or beside it: its key is the server owner's token (`X-Plex-Token`) |
+| `QUAI_SILO_URL`, `QUAI_SILO_API_KEY` | Silo, instead of Jellyfin or beside it: its web address (port 8090, not its Jellyfin-compatible 8096), and an administrator's API key (Admin → Sign-in & Security → API Keys) |
 | `QUAI_QBITTORRENT_URL`, `QUAI_QBITTORRENT_USERNAME`, `QUAI_QBITTORRENT_PASSWORD` | qBittorrent Web UI |
 | `QUAI_TRANSMISSION_URL`, `QUAI_TRANSMISSION_USERNAME`, `QUAI_TRANSMISSION_PASSWORD` | Transmission, for a home that downloads with it, instead of qBittorrent or beside it (Quai reads every download client set): its address (`http://transmission:9091`; Quai Home calls its `/transmission/rpc`), and its remote access login when it asks for one |
 | `QUAI_DELUGE_URL`, `QUAI_DELUGE_PASSWORD` | Deluge (2.x), for a home that downloads with it: the address of its Web UI (`http://deluge:8112`; Quai Home calls its `/json`) and the Web UI's password. Quai Home has the Web UI connect to its daemon when it isn't |

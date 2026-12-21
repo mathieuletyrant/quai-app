@@ -1,0 +1,38 @@
+{
+  "items": [
+    {
+      "library_ids": [
+        "1"
+      ],
+      "added_at": "2025-12-10T09:00:00.000Z",
+      "versions": [
+        {
+          "file_id": "9001",
+          "container": "mkv"
+        }
+      ],
+      "content_id": "movie-tmdb-693134",
+      "type": "movie",
+      "title": "Dune : Deuxième partie",
+      "tmdb_id": "693134",
+      "imdb_id": "tt15239678",
+      "year": 2024
+    },
+    {
+      "library_ids": [
+        "2"
+      ],
+      "added_at": "2025-12-10T09:00:00.000Z",
+      "versions": [],
+      "content_id": "series-tvdb-407046",
+      "type": "series",
+      "title": "Notre maison",
+      "tmdb_id": "157014",
+      "tvdb_id": "407046",
+      "year": 2022
+    }
+  ],
+  "page": {
+    "has_more": false
+  }
+}

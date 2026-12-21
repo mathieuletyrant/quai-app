@@ -83,6 +83,11 @@ const about: Record<
       "The owner's token: in Plex Web, a title's ⋯ → Get Info → View XML, the X-Plex-Token at the end of the address.",
     example: "http://plex:32400"
   },
+  silo: {
+    use: "The same, for a home that watches on Silo, instead of Jellyfin or beside it.",
+    key: "An administrator's API key: in Silo, Admin → Sign-in & Security → API Keys → Create Key.",
+    example: "http://silo:8090"
+  },
   seerr: {
     use: "Requests to approve or decline from the app.",
     key: "Seerr, Settings → General → API Key.",

@@ -65,7 +65,7 @@ export const narrowsLookup = (current: MediaLookup | null, incoming: MediaLookup
 
 /**
  * What one activity follows. `key` is unique per subject: `movie:tmdb:1`, `playback:<session>:<item>`
- * (Plex's: `playback:plex:<session>:<item>`), `request:12`.
+ * (Plex's: `playback:plex:<session>:<item>`, Silo's: `playback:silo:<session>:<item>`), `request:12`.
  */
 export type Subject =
   | {

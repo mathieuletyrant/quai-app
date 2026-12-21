@@ -24,6 +24,8 @@ export const checkPaths: Record<HomeProtocol.HomeService, string | { readonly pa
     jellyfin: "/System/Info",
     // The server's own description: its version, which needs the token.
     plex: "/",
+    // Its build, which only an administrator reads: Quai reads Silo with an administrator's key.
+    silo: "/api/v2/admin/system/build",
     reclaimerr: "/api/v1/system",
     seerr: "/api/v1/auth/me",
     cleanuparr: "/api/jobs/QueueCleaner",
@@ -42,6 +44,11 @@ const decodeRpcVersion = Schema.decodeUnknownOption(
 /** Plex's `/`: "1.41.3.9314-a0bfb8370", its build left out. */
 const decodePlexVersion = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ MediaContainer: Schema.Struct({ version: Schema.String }) }))
+)
+
+/** Silo's build: it has no release yet, its images are tagged by it (`build-2069`). */
+const decodeSiloBuild = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ build_number: Schema.Number }))
 )
 
 const decodeResultVersion = Schema.decodeUnknownOption(
@@ -65,6 +72,11 @@ const versionOf = (service: HomeProtocol.HomeService, body: string): Option.Opti
       return Option.filter(xmlRpcAnswer(body), (version) => typeof version === "string") as Option.Option<string>
     case "plex":
       return Option.map(decodePlexVersion(body), (decoded) => decoded.MediaContainer.version.split("-")[0]!)
+    case "silo":
+      return decodeSiloBuild(body).pipe(
+        Option.filter((decoded) => decoded.build_number > 0),
+        Option.map((decoded) => `build-${decoded.build_number}`)
+      )
     case "bazarr":
       return Option.map(decodeBazarrVersion(body), (decoded) => decoded.data.bazarr_version)
     default:

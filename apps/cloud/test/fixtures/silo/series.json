@@ -1,0 +1,20 @@
+{
+  "items": [
+    {
+      "library_ids": [
+        "2"
+      ],
+      "added_at": "2025-12-10T09:00:00.000Z",
+      "versions": [],
+      "content_id": "series-tvdb-407046",
+      "type": "series",
+      "title": "Notre maison",
+      "tmdb_id": "157014",
+      "tvdb_id": "407046",
+      "year": 2022
+    }
+  ],
+  "page": {
+    "has_more": false
+  }
+}
