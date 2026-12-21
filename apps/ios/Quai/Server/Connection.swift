@@ -1,5 +1,6 @@
 import ActivityKit
 import Foundation
+import Network
 import Observation
 import OpenAPIRuntime
 import OpenAPIURLSession
@@ -100,8 +101,9 @@ final class Connection {
     private(set) var health: Components.Schemas.Health?
     private var session: ServerSession?
     var pendingPlayback = PendingPlayback()
-    /// The search for an address that answers, while one runs.
-    private var connecting: Task<(url: URL, client: Client), any Error>?
+    /// The server at the address that answers, kept until a call can't reach it, the network changes or
+    /// the app comes back in front.
+    private let server = KeptSearch<(url: URL, client: Client)>()
     /// Reads waiting to try again: still looking for the server.
     private var retries = 0
     /// Arrives from ActivityKit at any time, before or after pairing.
@@ -124,7 +126,7 @@ final class Connection {
         return .connecting
     }
     /// Looking for an address that answers, or about to try again.
-    var isSearching: Bool { connecting != nil || retries > 0 }
+    var isSearching: Bool { server.isSearching || retries > 0 }
     /// Every address this iPhone may reach the server at, the local one first.
     var serverURLs: [URL] { session?.urls ?? [] }
     /// Quai Home's console addresses, as the pairing code gave them: Quai Cloud serves none.
@@ -205,7 +207,7 @@ final class Connection {
         session.save()
         self.session = session
         serverURL = url
-        connecting = nil
+        server.forget()
         lastError = nil
         await refresh()
     }
@@ -216,7 +218,7 @@ final class Connection {
         session.accessHeaders = headers
         session.save()
         self.session = session
-        connecting = nil
+        server.forget()
         await refresh()
     }
 
@@ -239,7 +241,7 @@ final class Connection {
         ServerSession.clear()
         PendingReports.clear()
         session = nil
-        connecting = nil
+        server.forget()
         serverURL = nil
         pairingError = nil
         hasAnswered = false
@@ -313,28 +315,36 @@ final class Connection {
         session.map { [$0.token] } ?? []
     }
 
-    /// The app is back in front: a search started before it was suspended has had its requests
-    /// frozen past their timeout, so the next call starts a new one.
+    /// The app is back in front: the iPhone may be elsewhere, and a search started before it was
+    /// suspended has had its requests frozen past their timeout. The next call searches anew.
     func didBecomeActive() {
-        connecting = nil
+        server.forget()
+    }
+
+    /// Searches again each time the network changes (home's Wi-Fi left for mobile data, a VPN turned
+    /// on): the address kept may no longer be reached, and would only fail at its timeout.
+    func watchNetwork() async {
+        var isFirst = true
+        for await _ in NWPathMonitor() {
+            // The first one is the network as it is, not a change.
+            if !isFirst { server.forget() }
+            isFirst = false
+        }
     }
 
     // MARK: Plumbing, for the extensions in Connection+*.swift
 
-    /// A client on the address that answers first. The calls made together (the app coming to the
-    /// front starts several) share one search rather than each asking every address.
+    /// A client on the address that answers first, the same until it no longer does.
     func requiredClient() async throws -> Client {
         guard let session else { throw ConnectionError.unreachable }
         #if DEBUG
         if let readDelay { try await Task.sleep(for: readDelay) }
         #endif
-        // swiftlint:disable:next unhandled_throwing_task - its error is thrown by `search.value` below
-        let search = connecting ?? Task { try await session.connect() }
-        connecting = search
-        defer { if connecting == search { connecting = nil } }
         let found: (url: URL, client: Client)
         do {
-            found = try await search.value
+            found = try await server.value { [server] in
+                try await session.connect(lost: { [weak server] in server?.forget() })
+            }
         } catch {
             if !error.isCancellation { AppLog.error("Quai Cloud not reached: \(error.quaiMessage)", .connection) }
             throw error
@@ -367,8 +377,6 @@ final class Connection {
         try await Self.retrying(after: Self.retryDelays) {
             try await call(requiredClient())
         } beforeRetry: {
-            // Look for the server again: the address that answered may be the one that went away.
-            connecting = nil
             retries += 1
         } afterRetry: {
             retries -= 1

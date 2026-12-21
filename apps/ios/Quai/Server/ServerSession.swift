@@ -76,10 +76,12 @@ struct ServerSession: Sendable, Equatable {
     }
 
     /// An authenticated client on the first address that answers. Throws
-    /// `ConnectionError.blockedByProxy` when only a proxy answered, `.unreachable` otherwise.
-    func connect() async throws -> (url: URL, client: Client) {
+    /// `ConnectionError.blockedByProxy` when only a proxy answered, `.unreachable` otherwise. `lost`:
+    /// a call of this client didn't reach the server.
+    func connect(lost: @escaping @MainActor @Sendable () -> Void = {}) async throws -> (url: URL, client: Client) {
         let url = try await Self.firstReachable(urls, accessHeaders: accessHeaders)
         var middlewares: [any ClientMiddleware] = [
+            ReachabilityMiddleware(lost: lost),
             RequestLogMiddleware(),
             QuaiErrorsMiddleware(),
             AccessHeadersMiddleware(headers: accessHeaders),
