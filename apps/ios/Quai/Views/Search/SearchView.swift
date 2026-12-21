@@ -1,10 +1,14 @@
 import SwiftUI
 
 /// The Search tab: a title typed or dictated, Radarr's and Sonarr's results, and the one to add or request. Opened by
-/// the Lock Screen widget (keyboard up) and the control (already listening).
+/// the Lock Screen widget (keyboard up) and the control (already listening), and by another app: on a text, or on
+/// one title's page (GLOSSARY: Title link).
 struct SearchView: View {
     @Environment(Connection.self) private var connection
     @Binding var link: SearchLink?
+    @Binding var titleLink: TitleLink?
+    /// The title a link named, while Radarr and Sonarr are asked for it.
+    @State private var named: TitleLink?
     @State private var query: String
     @State private var results: Components.Schemas.SearchResults?
     /// All results, or the movies or series only, when they are of both kinds.
@@ -15,8 +19,9 @@ struct SearchView: View {
     @State private var dictation = Dictation()
     @FocusState private var fieldFocused: Bool
 
-    init(link: Binding<SearchLink?>, query: String = "") {
+    init(link: Binding<SearchLink?>, titleLink: Binding<TitleLink?> = .constant(nil), query: String = "") {
         _link = link
+        _titleLink = titleLink
         _query = State(initialValue: query)
     }
 
@@ -62,8 +67,26 @@ struct SearchView: View {
         .onChange(of: link, initial: true) { _, opened in
             guard let opened else { return }
             link = nil
-            if opened.listen { listen() } else { fieldFocused = true }
+            if let text = opened.query {
+                // Its results, not the keyboard over them.
+                requests.close()
+                query = text
+            } else if opened.listen {
+                listen()
+            } else {
+                fieldFocused = true
+            }
         }
+        .onChange(of: titleLink, initial: true) { _, opened in
+            guard let opened else { return }
+            titleLink = nil
+            dictation.cancel()
+            fieldFocused = false
+            requests.close()
+            query = ""
+            named = opened
+        }
+        .task(id: named) { await open(named) }
         .onAppear {
             dictation.finished = { text in query = text }
         }
@@ -93,7 +116,11 @@ struct SearchView: View {
             MessageTile.failure("Can't search", error)
         }
         if trimmed.isEmpty {
-            if !dictation.isListening { SearchHint(listen: listen) }
+            if named != nil {
+                ScreenLoading()
+            } else if !dictation.isListening {
+                SearchHint(listen: listen)
+            }
         } else if let results {
             switch results.status {
             case .notConfigured:
@@ -129,6 +156,16 @@ struct SearchView: View {
         fieldFocused = false
         requests.notice = nil
         Task { await dictation.start() }
+    }
+
+    /// The page of the title a link named. One Radarr and Sonarr don't know, or a home that doesn't answer, leaves
+    /// the Search as it opens: there to type the title instead.
+    private func open(_ link: TitleLink?) async {
+        guard let link else { return }
+        let found = try? await connection.search(link.searchText)
+        guard !Task.isCancelled else { return }
+        named = nil
+        if let result = found.flatMap({ link.title(among: $0.items) }) { requests.open(result, in: connection) }
     }
 
     private func search(_ text: String) async {

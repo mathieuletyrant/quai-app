@@ -19,6 +19,12 @@ struct WhatsNew {
     /// changed `packages/domain` or `apps/home` too has `needsHome`, the release it ships in: the next minor.
     static let current = WhatsNew(novelties: [
         Novelty(
+            id: "titleLink",
+            systemImage: "link",
+            title: "Open a title from another app",
+            line: "A link opens a movie or a series in Quai, to add it: quai://movie/ and its TMDB id, quai://series/ and its TVDB id."
+        ),
+        Novelty(
             id: "addForInteractiveSearch",
             systemImage: "list.bullet",
             title: "Add, and pick the release",

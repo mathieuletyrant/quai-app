@@ -26,13 +26,14 @@ struct AddOutcome {
 extension View {
     /// Adds the title set in `adding`: straight to Radarr or Sonarr (GLOSSARY: Add), or through Seerr
     /// when this iPhone requests as someone (Settings → Add or request), a movie then at once.
-    /// `working` holds its id meanwhile.
+    /// `working` holds its id meanwhile. A change of `closing` closes its sheet, unanswered.
     func addFlow(
         _ adding: Binding<SearchResult?>,
         working: Binding<String?> = .constant(nil),
+        closing: Int = 0,
         done: @escaping @MainActor (AddOutcome) -> Void
     ) -> some View {
-        modifier(AddFlow(adding: adding, working: working, done: done))
+        modifier(AddFlow(adding: adding, working: working, closing: closing, done: done))
     }
 }
 
@@ -40,6 +41,7 @@ private struct AddFlow: ViewModifier {
     @Environment(Connection.self) private var connection
     @Binding var adding: SearchResult?
     @Binding var working: String?
+    let closing: Int
     let done: @MainActor (AddOutcome) -> Void
     /// The title whose add (or request) sheet is open.
     @State private var asking: SearchResult?
@@ -58,6 +60,8 @@ private struct AddFlow: ViewModifier {
                     asking = result
                 }
             }
+            // The sheet is this flow's own: whoever set `adding` can't take it back by clearing it.
+            .onChange(of: closing) { asking = nil }
             .sheet(item: $asking) { result in
                 AddSheet(result: result, requests: requests) { choice in send(result, choice) }
                     .presentationDetents([.medium, .large])

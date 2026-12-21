@@ -51,7 +51,9 @@ The app is for living with Quai and shaping it (the home's alerts, each iPhone's
 - 🔎 **Search**: type or say a title, pick it among Radarr's and Sonarr's results, add it straight
   to them with the profile and folder of the title added last (a series asks which seasons), no
   Seerr needed. A Lock Screen control opens it already listening, a Lock Screen widget with the
-  keyboard up. With Seerr, each iPhone can request as one of its users instead, in Settings → Add
+  keyboard up. Another app opens a title straight in Quai, to add it: `quai://movie/<TMDB id>`,
+  `quai://series/<TVDB id>` (in Reeel, Open In actions `quai://movie/{tmdbId}` and
+  `quai://series/{tvdbId}`), or the search on a text, `quai://search?query=<text>`. With Seerr, each iPhone can request as one of its users instead, in Settings → Add
   or request.
 - ✨ **For you**: ideas of what to add next, from what the home added last (TMDB's recommendations,
   through Seerr), filtered by kind, genre, rating or to the ideas from what the home watched, each
