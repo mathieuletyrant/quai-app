@@ -7,7 +7,7 @@ import {
   QuaiApi
 } from "@quai/api"
 import { Effect, Option } from "effect"
-import { HttpApiBuilder } from "effect/http-api"
+import { HttpApiBuilder, HttpApiError } from "effect/http-api"
 import { Alerts } from "../alerts/Alerts.ts"
 import { notifiedByPerIphoneSettings, olderAppSettings } from "../alerts/Decision.ts"
 import { ActionRunner } from "../flows/ActionRunner.ts"
@@ -122,6 +122,33 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
         }))
       .handle("action", ({ payload }) =>
         Effect.flatMap(CurrentDevice, (device) => actions.run(device.id, payload.key, payload.action)))
+      // Remove: a title on its way, of this iPhone's own flows. Whatever else has its own end
+      // (a playback its Stop, a request its answer) and would start again at the next reading.
+      .handle("removeActivity", ({ payload }) =>
+        Effect.gen(function*() {
+          const device = yield* CurrentDevice
+          const activity = (yield* activities.snapshot).activities.get(payload.key)
+          const flow = (yield* flowStore.all).find((candidate) =>
+            candidate.id === activity?.flowId
+          )
+          if (
+            activity === undefined || activity.endedAt !== null || flow?.subject !== "media" ||
+            ownerOf(flow.id)?.deviceId !== device.id
+          ) {
+            return yield* Effect.fail(new HttpApiError.NotFound())
+          }
+          yield* activities.removed(activity.key, notifier.send)
+          yield* journal.log({
+            level: "info",
+            source: "home",
+            kind: "activity.removed",
+            text: `${activity.title} removed from Live now on ${device.name}`,
+            subject: activity.subjectKey,
+            title: activity.title,
+            flowId: activity.flowId,
+            deviceName: device.name
+          })
+        }))
       // This iPhone's activities: those of its own flows.
       .handle("activities", () =>
         Effect.gen(function*() {

@@ -385,6 +385,13 @@ _Avoid_: intent, command
 its step, its values, its tone (*active*, *stalled*, *done*). At most one per flow and subject,
 so one per iPhone whose flow follows it.
 
+**Remove** (`removeActivity`). Taking a title on its way out of *Live now*, from its long press, on
+the iPhone that asks alone: its activity ends off the screen at once and is forgotten, the title and
+its download left as they are. For one nothing will end (a title deleted while Quai Home was away).
+Its next step (grabbed, imported) starts a new one. Not for a playback or a request, which end on
+their own buttons.
+_Avoid_: delete (a title's, from the library), dismiss, let go (a fix's)
+
 **Live Activity**. An activity as its iPhone shows it, on the Lock Screen and in the Dynamic
 Island, kept up to date by pushes.
 
