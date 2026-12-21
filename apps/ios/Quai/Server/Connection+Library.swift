@@ -8,12 +8,10 @@ extension Connection {
     func loadLibrary() async {
         let held = library
         await read(\.library, failure: \.libraryError) { client in
-            if let held, let version = held.version,
-               case .notModified = try await client.getLibrary(query: .init(unless: version))
-            {
-                return held
-            }
-            return try await client.getLibrary().ok.body.json
+            let answer = try await client.getLibrary(query: .init(unless: held?.version))
+            // Still the library held: nothing came. Any other answer is read once, never asked twice.
+            if let held, case .notModified = answer { return held }
+            return try answer.ok.body.json
         }
     }
 
