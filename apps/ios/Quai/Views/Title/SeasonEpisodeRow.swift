@@ -10,10 +10,15 @@ struct SeasonEpisodeRow: View {
     let grabbed: Bool
     /// Opens its interactive search; nil when there is none to run.
     let interactiveSearch: (() -> Void)?
+    /// Its Monitor switch; nil from a Quai Home older than it.
+    var monitoring: SeasonsMonitoring?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            facts
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                facts
+                monitorBookmark
+            }
             if let interactiveSearch, !grabbed {
                 SearchAction(
                     title: "Interactive search", systemImage: "list.bullet",
@@ -61,6 +66,23 @@ struct SeasonEpisodeRow: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// Its Monitor switch, Sonarr's bookmark: filled when Sonarr monitors the episode.
+    @ViewBuilder private var monitorBookmark: some View {
+        if let monitoring, let id = episode.id {
+            let isOn = monitoring.isOn(id, episode.monitored)
+            Button { monitoring.set(id, !isOn) } label: {
+                Image(systemName: isOn ? "bookmark.fill" : "bookmark")
+                    .foregroundStyle(isOn ? Palette.accent : Palette.tertiaryText)
+                    .frame(width: 32, height: 32)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!monitoring.canTurn(id))
+            .accessibilityLabel(MonitorSwitch.episodeLabel(on: isOn, episode: episode.episode))
+            .accessibilityIdentifier("monitor-\(episode.code)")
+        }
     }
 
     @ViewBuilder private func languages(_ file: Components.Schemas.MediaFile) -> some View {

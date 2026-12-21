@@ -16,8 +16,8 @@ struct TitleDetailView: View {
     /// The series' id while the add flow works on it.
     @State private var working: String?
     @State private var monitoring = false
-    /// What the Monitor switch is being turned to, while Radarr or Sonarr is asked.
-    @State private var switching: Bool?
+    /// What each Monitor switch is being turned to, by its id, while Radarr or Sonarr is asked.
+    @State private var switching: [String: Bool] = [:]
     @State private var notice: String?
     @State private var noticeTitle = "Added"
     @State private var failure: String?
@@ -141,6 +141,9 @@ struct TitleDetailView: View {
                     search: searchNow, grabbed: grabbed,
                     interactiveSearch: detail?.interactiveSearch == true ? { id, code in openInteractiveSearch(id, code: code) } : nil,
                     monitor: monitorSeason,
+                    monitoring: hasMonitorSwitch ? SeasonsMonitoring(
+                        series: detail?.monitored == true, switching: switching, set: setMonitored
+                    ) : nil,
                     delete: { seasonToDelete = TitleToDelete(id: $0.id, title: item.title, seasonName: $0.name, titleId: item.id) },
                     subtitles: subtitles, subtitlesSearch: subtitlesSearch, searchSubtitles: searchSubtitles
                 )
@@ -189,14 +192,20 @@ struct TitleDetailView: View {
         .failureAlert(failureTitle, failure: $failure)
     }
 
-    /// A title Radarr or Sonarr doesn't monitor (one added with Monitor off): Monitor, and for a movie that is
-    /// out, an interactive search beside it, whose grab leaves it not monitored.
+    /// The Monitor switch replaces the Monitor button; a Quai Home older than it keeps the button.
+    private var hasMonitorSwitch: Bool { detail?.monitored != nil }
+
+    /// A title Radarr or Sonarr doesn't monitor (one added with Monitor off): for a movie, an interactive
+    /// search, whose grab leaves it not monitored. Its Monitor switch is among its facts; a Quai Home older
+    /// than the switch shows the Monitor button here instead, which also searches.
     @ViewBuilder private var notMonitoredActions: some View {
         if let detail, item.kind == .movie, detail.interactiveSearch == true, !detail.searchable {
             if grabbed.has(allOf: detail) {
                 grabbedTile
             } else if monitoring {
                 ProgressView().frame(maxWidth: .infinity)
+            } else if hasMonitorSwitch {
+                interactiveSearchButton
             } else {
                 // One under the other where the page is too narrow (its left column on a wide screen) or the text too large.
                 ViewThatFits(in: .horizontal) {
@@ -204,7 +213,7 @@ struct TitleDetailView: View {
                     VStack(spacing: 10) { monitorOrPick }
                 }
             }
-        } else {
+        } else if !hasMonitorSwitch {
             monitorButton
         }
     }
@@ -214,8 +223,8 @@ struct TitleDetailView: View {
         interactiveSearchButton
     }
 
-    /// Monitor (GLOSSARY): a title Radarr or Sonarr doesn't monitor (one added with Monitor off), monitored
-    /// and searched for: a series, every season with aired episodes missing.
+    /// The Monitor button of a Quai Home older than the switch: a title Radarr or Sonarr doesn't monitor,
+    /// monitored and searched for: a series, every season with aired episodes missing.
     @ViewBuilder private var monitorButton: some View {
         if monitoring {
             ProgressView().frame(maxWidth: .infinity)
@@ -242,42 +251,36 @@ struct TitleDetailView: View {
         }
     }
 
-    /// The Monitor switch: whether Radarr monitors the movie, or Sonarr the series. Turning it searches
+    /// The title's Monitor switch: whether Radarr monitors the movie, or Sonarr the series. Turning it searches
     /// nothing. Not shown by a Quai Home older than it.
     @ViewBuilder private var monitorSwitch: some View {
         if let monitored = detail?.monitored {
-            Toggle(isOn: Binding(get: { switching ?? monitored }, set: setMonitored)) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Monitor").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
-                    Text(MonitorSwitch.line(on: switching ?? monitored, serviceName: item.serviceName))
-                        .font(QuaiFont.caption)
-                        .foregroundStyle(Palette.secondaryText)
-                }
-            }
-            .tint(.quaiAccent)
-            .disabled(switching != nil)
-            .padding(.horizontal, 14)
-            .rowHeight(56)
-            .accessibilityIdentifier("monitor-switch")
+            MonitorToggle(
+                isOn: monitored, turningTo: switching[item.id], serviceName: item.serviceName, identifier: "monitor-switch"
+            ) { setMonitored(item.id, $0) }
+                .padding(.horizontal, 14)
+                .rowHeight(56)
         }
     }
 
-    private func setMonitored(_ monitored: Bool) {
-        switching = monitored
+    /// A Monitor switch turned, by the id of what it is for: the title, a season or an episode.
+    private func setMonitored(_ id: String, _ monitored: Bool) {
+        switching[id] = monitored
         notice = nil
         Task {
             do {
-                try await Felt.result(await connection.setMonitored(item, monitored))
+                try await Felt.result(await connection.setMonitored(id, monitored))
                 await loadDetail()
             } catch {
                 failureTitle = MonitorSwitch.failureTitle(turningOn: monitored)
                 failure = error.message(replacing: failure)
             }
-            switching = nil
+            switching[id] = nil
         }
     }
 
-    /// Monitor for one season Sonarr doesn't monitor: once asked, the season says it is searched for.
+    /// The Monitor button of an older Quai Home for one season Sonarr doesn't monitor: once asked, the season says
+    /// it is searched for.
     private func monitorSeason(_ id: String) {
         searching = id
         Task {

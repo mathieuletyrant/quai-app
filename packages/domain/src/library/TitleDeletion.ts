@@ -5,7 +5,7 @@
 import type { TitleTorrent } from "@quai/api"
 import type { CallRequest, DiskFile } from "../home/HomeLink.ts"
 import type { ArrFile, ArrImports } from "../integrations/arr.ts"
-import { monitorNewSeasons } from "../integrations/sonarr.ts"
+import { monitorNewSeasons, monitorSeason } from "../integrations/sonarr.ts"
 import type { OnDisk } from "../storage/Copies.ts"
 import { baseName, importedFiles } from "./TorrentImports.ts"
 
@@ -151,12 +151,7 @@ export const deleteSeason = (
   season: number,
   files: ReadonlyArray<ArrFile>
 ): ReadonlyArray<CallRequest> => [
-  {
-    service: "sonarr",
-    method: "POST",
-    path: "/api/v3/seasonpass",
-    body: { series: [{ id, seasons: [{ seasonNumber: season, monitored: false }] }] }
-  },
+  monitorSeason(id, season, false),
   {
     service: "sonarr",
     method: "DELETE",

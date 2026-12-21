@@ -887,10 +887,58 @@ describe("PUT /api/library/:id/monitor, the Title page's Monitor switch", () => 
       expect(home.documents.has("fixes/dismissed/unmonitored-series-3")).toBe(true)
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("no such title, a season or an episode: not found, nothing asked", () =>
+  it.effect("a season: Sonarr's monitoring of it and of its episodes, the series and its fix left as they are", () =>
     Effect.gen(function*() {
-      const { api, home } = yield* phoneOn({ answer: answering() })
-      for (const id of ["movie:999", "series:999", "series:3:s1", "series:3:s1:e1", "nothing"]) {
+      const { api, home } = yield* phoneOn({
+        answer: answering({
+          "sonarr GET /api/v3/episode": "sonarr/episodes-severance.json",
+          "sonarr POST /api/v3/seasonpass": { json: {} }
+        })
+      })
+      yield* api.setMonitored({ params: { id: "series:3:s2" }, payload: { monitored: false } })
+      yield* api.setMonitored({ params: { id: "series:3:s2" }, payload: { monitored: true } })
+      const pass = (monitored: boolean) => ({
+        service: "sonarr",
+        method: "POST",
+        path: "/api/v3/seasonpass",
+        body: { series: [{ id: 3, seasons: [{ seasonNumber: 2, monitored }] }] }
+      })
+      expect(writes(home)).toEqual([pass(false), pass(true)])
+      expect([...home.documents.keys()].filter((key) => key.startsWith("fixes/dismissed/"))).toEqual([])
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.slice(-2)).toMatchObject([
+        { source: "sonarr", kind: "library.monitor", text: "Stopped monitoring: Severance · Season 2" },
+        { source: "sonarr", kind: "library.monitor", text: "Monitored: Severance · Season 2" }
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an episode: Sonarr's monitoring of it alone, by Sonarr's id of it", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({
+        answer: answering({
+          "sonarr GET /api/v3/episode": "sonarr/episodes-severance.json",
+          "sonarr PUT /api/v3/episode/monitor": { status: 202, json: [] }
+        })
+      })
+      yield* api.setMonitored({ params: { id: "series:3:s2:e2" }, payload: { monitored: false } })
+      expect(writes(home)).toEqual([
+        {
+          service: "sonarr",
+          method: "PUT",
+          path: "/api/v3/episode/monitor",
+          body: { episodeIds: [3004], monitored: false }
+        }
+      ])
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.at(-1)).toMatchObject({ kind: "library.monitor", text: "Stopped monitoring: Severance · S02E02" })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("no such title, season or episode: not found, nothing asked", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({
+        answer: answering({ "sonarr GET /api/v3/episode": "sonarr/episodes-severance.json" })
+      })
+      for (const id of ["movie:999", "series:999", "series:3:s9", "series:3:s2:e9", "nothing"]) {
         expect((yield* Effect.flip(api.setMonitored({ params: { id }, payload: { monitored: false } })))._tag)
           .toBe("NotFound")
       }

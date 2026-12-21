@@ -30,13 +30,21 @@ import { HomeLink, offlineMessage } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { lookupRead, qualityProfilesRead } from "../integrations/arr.ts"
 import { readJson } from "../integrations/Integration.ts"
-import { libraryMovie, movieFilesRead, type RadarrMovie, radarrMoviesRead } from "../integrations/radarr.ts"
+import {
+  libraryMovie,
+  monitorMovie,
+  movieFilesRead,
+  type RadarrMovie,
+  radarrMoviesRead
+} from "../integrations/radarr.ts"
 import {
   episodeFilesRead,
   episodeLabel,
   episodesRead,
   FoundSeries,
   librarySeries,
+  monitorEpisode,
+  monitorSeason,
   monitorSeries,
   seasonsToAdd,
   sonarrSeriesRead
@@ -477,7 +485,7 @@ export class Library extends Context.Service<Library, {
        * Monitor for one season Sonarr doesn't monitor (one deleted, or never added): monitored and
        * searched for, as a Not monitored fix does for the seasons chosen.
        */
-      const monitorSeason = (seriesId: number, number: number) =>
+      const monitorAndSearchSeason = (seriesId: number, number: number) =>
         Effect.gen(function*() {
           const [series, episodes] = yield* Effect.all([seriesOf(seriesId), required(episodesRead(seriesId))], {
             concurrency: "unbounded"
@@ -507,7 +515,7 @@ export class Library extends Context.Service<Library, {
         Effect.gen(function*() {
           const season = LibraryId.parse(libraryId)
           if (season?.season !== undefined && season.episode === undefined) {
-            return yield* monitorSeason(season.id, season.season)
+            return yield* monitorAndSearchSeason(season.id, season.season)
           }
           const parsed = yield* wholeTitle(libraryId)
           const fixId = parsed.kind === "movie"
@@ -531,25 +539,61 @@ export class Library extends Context.Service<Library, {
           )
         })
 
+      /** What a series' Monitor switch writes: the series' (its seasons as they are), one season's, one episode's. */
+      const seriesMonitoring = (parsed: LibraryId.Parsed, monitored: boolean) =>
+        Effect.gen(function*() {
+          const series = yield* seriesOf(parsed.id)
+          const { episode: number, season } = parsed
+          if (season === undefined) {
+            return {
+              title: series.title,
+              call: monitorSeries(series.id, monitored),
+              fix: FixId.notMonitoredSeries(series.id)
+            }
+          }
+          const episodes = yield* required(episodesRead(series.id))
+          if (number === undefined) {
+            const known = (series.seasons ?? []).some((listed) => listed.seasonNumber === season)
+            if (!known) return yield* new HttpApiError.NotFound()
+            return {
+              title: `${series.title} · ${seasonName(season)}`,
+              call: monitorSeason(series.id, season, monitored)
+            }
+          }
+          const episode = episodes.find((listed) => listed.seasonNumber === season && listed.episodeNumber === number)
+          if (episode === undefined) return yield* new HttpApiError.NotFound()
+          return { title: episodeLabel(series.title, [episode]), call: monitorEpisode(episode.id, monitored) }
+        })
+
+      /** What a Monitor switch writes, and the Not monitored fix a whole title turned off lets go. */
+      const monitoring = (libraryId: LibraryId.LibraryId, monitored: boolean) =>
+        Effect.gen(function*() {
+          const parsed = LibraryId.parse(libraryId)
+          if (parsed === undefined) return yield* new HttpApiError.NotFound()
+          if (parsed.kind === "series") return yield* seriesMonitoring(parsed, monitored)
+          const movie = yield* movieOf(parsed.id)
+          return {
+            title: movie.title,
+            call: monitorMovie(movie.id, monitored),
+            fix: FixId.notMonitoredMovie(movie.id)
+          }
+        })
+
       const setMonitored = (libraryId: LibraryId.LibraryId, monitored: boolean) =>
         Effect.gen(function*() {
-          const parsed = yield* wholeTitle(libraryId)
-          const isMovie = parsed.kind === "movie"
-          const { title } = yield* (isMovie ? movieOf(parsed.id) : seriesOf(parsed.id))
+          const { call, fix, title } = yield* monitoring(libraryId, monitored)
           yield* journal.outcome(
             {
               level: "info",
-              source: isMovie ? "radarr" : "sonarr",
+              source: call.service,
               kind: "library.monitor",
               text: `${monitored ? "Monitored" : "Stopped monitoring"}: ${title}`,
               title
             },
-            reads.write(isMovie ? monitorMovie(parsed.id, monitored) : monitorSeries(parsed.id, monitored), failed)
+            reads.write(call, failed)
           )
-          if (!monitored) {
-            // Not monitored on purpose, as one added so: its fix never shows.
-            yield* fixes.letGoAhead(isMovie ? FixId.notMonitoredMovie(parsed.id) : FixId.notMonitoredSeries(parsed.id))
-          }
+          // Not monitored on purpose, as one added so: its fix never shows.
+          if (!monitored && fix !== undefined) yield* fixes.letGoAhead(fix)
         })
 
       return {

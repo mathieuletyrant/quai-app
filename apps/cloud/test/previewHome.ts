@@ -260,6 +260,9 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   ...Object.fromEntries([3, 7, 11, 13].map((id) => [`sonarr DELETE /api/v3/series/${id}`, { json: {} }])),
   "sonarr PUT /api/v3/series/editor": { json: {} },
   "sonarr POST /api/v3/seasonpass": { json: {} },
+  // The Monitor switches: taken, and each stays as recorded.
+  "radarr PUT /api/v3/movie/editor": { json: {} },
+  "sonarr PUT /api/v3/episode/monitor": { status: 202, json: [] },
   "sonarr DELETE /api/v3/episodefile/bulk": { json: {} },
   "qbittorrent POST /api/v2/torrents/delete": { json: {} },
   // Transfers' Pause and Resume: taken, the recorded torrents staying as they are.

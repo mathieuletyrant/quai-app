@@ -493,7 +493,7 @@ Sonarr doesn't monitor with nothing on disk says *Not monitored*, in Sonarr's wo
 *title's torrents*. In a home with Bazarr its subtitles are the *title's subtitles*; without it, only
 those inside its files. What it misses is looked for there, by *Search now* or an *interactive
 search*. *Delete* is offered there, for the title and for each season that can go alone; *Monitor*,
-for a season Sonarr doesn't monitor, and as a switch for the title itself. Under it, the title's *Title info*.
+as a switch for the title itself, for each season and for each episode. Under it, the title's *Title info*.
 _Avoid_: detail (in words people read)
 
 **Title's subtitles** (`TitleSubtitles`, `GET /api/library/:id/subtitles`). The languages a movie's
@@ -863,13 +863,16 @@ stop downloading from it. Quai remembers it disabled it.
 **Enable** (`enable`). Turning an indexer back on in Prowlarr: a tracker's from a ratio back, any
 disabled one at any time from the Trackers screen.
 
-**Monitor** (`monitor`). Monitoring a not monitored movie, or the seasons chosen of a series, and
-searching for them. From the To fix list, or from a not monitored title's *Title page* (one *added*
-with Monitor off): there, every season with aired episodes missing. On a series' *Title page*, also for
-one season Sonarr doesn't monitor that misses an aired episode (one *deleted*, or never added).
-Also the *Title page*'s switch (`setMonitored`), for a movie or a whole series: turned off, Radarr or
-Sonarr stops monitoring it, its files and a series' seasons left as they are, and its *Not
-monitored* fix is let go at once; turned on, it is monitored again. Either way nothing is searched.
+**Monitor** (`setMonitored`). Whether Radarr or Sonarr monitors something, Radarr's and Sonarr's
+word: what it monitors, it downloads on its own. A switch, wherever it is, that searches nothing: on
+the add sheet (*Add*), and on the *Title page* for the movie or the whole series (among its facts;
+a series' seasons left as they are), for one season (with its episodes) and for one episode (a
+bookmark, as in Sonarr). A whole title turned off has its *Not monitored* fix let go at once; a
+season's and an episode's switches wait while Sonarr doesn't monitor the series, which downloads
+nothing of it. To get what is monitored now, *Search now*. The To fix list's *Monitor*, on a *Not
+monitored* fix (`monitor`), is the one that also searches: the movie, or the seasons chosen, monitored
+and searched for. A Quai Home from before the switches has that same button on the *Title page*
+instead.
 
 **Delete** (`delete`). Taking a movie, or a whole series, out of the library with its files, from its
 *Title page*, a long press in the *Library* or a not monitored title's fix: from Radarr or Sonarr

@@ -211,7 +211,7 @@ export const TitleTorrent = Schema.Struct({
 }).annotate({ identifier: "TitleTorrent" })
 export type TitleTorrent = typeof TitleTorrent.Type
 
-/** The Title page's Monitor switch, turned on or off. */
+/** A Monitor switch of the Title page (the title's, a season's, an episode's), turned on or off. */
 export const SetMonitored = Schema.Struct({
   monitored: Schema.Boolean
 }).annotate({ identifier: "SetMonitored" })
@@ -512,8 +512,10 @@ export class LibraryGroup extends HttpApiGroup.make("library")
     })
       .annotate(OpenApi.Identifier, "monitorLibraryTitle")
       .middleware(DeviceAuth),
-    // The Title page's Monitor switch: Radarr monitors the movie or not, Sonarr the series (its seasons
-    // as they are). Nothing is searched; turned off, the title's Not monitored fix is let go at once.
+    // A Monitor switch of the Title page: Radarr monitors the movie or not; Sonarr the series (its
+    // seasons as they are), one season with its episodes (`series:<id>:s<n>`) or one episode
+    // (`series:<id>:s<n>:e<n>`). Nothing is searched; a whole title turned off has its Not monitored
+    // fix let go at once.
     HttpApiEndpoint.put("setMonitored", "/library/:id/monitor", {
       params: id,
       payload: SetMonitored,

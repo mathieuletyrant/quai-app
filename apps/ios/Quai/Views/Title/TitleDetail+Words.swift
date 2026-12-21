@@ -96,7 +96,7 @@ extension Components.Schemas.TitleDetail {
     var hasFiles: Bool { file != nil || seasons?.contains { $0.have > 0 } == true }
 }
 
-/// What the Title page's Monitor switch says.
+/// What a Monitor switch of the Title page says: the title's, a season's.
 enum MonitorSwitch {
     /// Under its name: what Radarr or Sonarr does with the title, as the switch stands.
     static func line(on: Bool, serviceName: String) -> String {
@@ -106,6 +106,25 @@ enum MonitorSwitch {
     static func failureTitle(turningOn: Bool) -> String {
         turningOn ? "Couldn't monitor it" : "Couldn't stop monitoring it"
     }
+
+    /// An episode's, a bookmark as in Sonarr, for VoiceOver: what a tap does.
+    static func episodeLabel(on: Bool, episode: Int) -> String {
+        on ? "Stop monitoring episode \(episode)" : "Monitor episode \(episode)"
+    }
+}
+
+/// The Monitor switches of a series' seasons and episodes: Sonarr downloads nothing of a series it doesn't
+/// monitor, so they wait for the series' own.
+struct SeasonsMonitoring {
+    /// Whether Sonarr monitors the series.
+    let series: Bool
+    /// What each switch is being turned to, by its id.
+    let switching: [String: Bool]
+    let set: (_ id: String, _ monitored: Bool) -> Void
+
+    /// Where the switch of this id stands: as it is being turned, else as Sonarr says.
+    func isOn(_ id: String, _ monitored: Bool) -> Bool { switching[id] ?? monitored }
+    func canTurn(_ id: String) -> Bool { series && switching[id] == nil }
 }
 
 /// How much of a season, or of a whole series, is on disk.
@@ -122,5 +141,30 @@ extension LibraryItem {
     /// file), and what they weigh; nil for a movie, whose file says its size.
     var episodesLine: String? {
         episodes.flatMap { EpisodesOnDisk.line(have: $0.have, total: $0.total, sizeBytes: sizeBytes) }
+    }
+}
+
+/// A Monitor switch of the Title page: "Monitor", and under it what Radarr or Sonarr does as it stands.
+struct MonitorToggle: View {
+    /// As Radarr or Sonarr says.
+    let isOn: Bool
+    /// What it is being turned to while the service is asked; nil otherwise.
+    let turningTo: Bool?
+    let serviceName: String
+    let identifier: String
+    let set: (Bool) -> Void
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { turningTo ?? isOn }, set: set)) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Monitor").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
+                Text(MonitorSwitch.line(on: turningTo ?? isOn, serviceName: serviceName))
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.secondaryText)
+            }
+        }
+        .tint(.quaiAccent)
+        .disabled(turningTo != nil)
+        .accessibilityIdentifier(identifier)
     }
 }

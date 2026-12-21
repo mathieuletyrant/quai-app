@@ -12,8 +12,11 @@ struct SeasonsSection: View {
     let grabbed: Grabbed
     /// Opens an interactive search for a season or an episode, by its id and its code; nil from a Quai Home without them.
     let interactiveSearch: ((_ id: String, _ code: String) -> Void)?
-    /// Monitor, for a season Sonarr doesn't monitor, by its id: it runs and has run as a Search now does.
+    /// The Monitor button of a Quai Home older than the switches, for a season Sonarr doesn't monitor, by its id:
+    /// it runs and has run as a Search now does.
     let monitor: (String) -> Void
+    /// The seasons' and episodes' Monitor switches; nil from a Quai Home older than them.
+    let monitoring: SeasonsMonitoring?
     /// Opens Delete's confirmation for a season.
     let delete: (SeasonDetail) -> Void
     /// Its subtitles with Bazarr's; nil when they weren't read (no Bazarr, or it didn't answer).
@@ -67,7 +70,8 @@ struct SeasonsSection: View {
                         if episode.episode != season.listed.first?.episode { rowSeparator }
                         SeasonEpisodeRow(
                             episode: episode, subtitles: subtitles?.of(season.id),
-                            grabbed: episode.id.map(grabbed.has) == true, interactiveSearch: interactiveSearch(for: episode, of: season)
+                            grabbed: episode.id.map(grabbed.has) == true, interactiveSearch: interactiveSearch(for: episode, of: season),
+                            monitoring: monitoring
                         )
                     }
                     filesSummary(season)
@@ -108,11 +112,11 @@ struct SeasonsSection: View {
 
     /// What is done to the season whole: the searches for all it misses, its episodes and its subtitles,
     /// each saying who picks (side by side with one icon, nothing told them apart, nor from an
-    /// episode's); Monitor for one Sonarr doesn't monitor; Delete for one that is over.
+    /// episode's); its Monitor switch; Delete for one that is over.
     @ViewBuilder private func wholeSeason(_ season: SeasonDetail) -> some View {
         let missesEpisodes = season.isSearched
         let missesSubtitles = subtitles?.of(season.id)?.missing.isEmpty == false
-        if missesEpisodes || missesSubtitles || season.monitorable == true || season.deletable == true {
+        if missesEpisodes || missesSubtitles || season.monitorable == true || season.deletable == true || monitoring != nil {
             rowSeparator
             VStack(alignment: .leading, spacing: 14) {
                 Text("Whole season")
@@ -125,7 +129,13 @@ struct SeasonsSection: View {
                         id: season.id, caption: "Bazarr looks for the missing ones", state: subtitlesSearch, search: searchSubtitles
                     )
                 }
-                if season.monitorable == true {
+                if let monitoring {
+                    MonitorToggle(
+                        isOn: monitoring.isOn(season.id, season.monitored), turningTo: monitoring.switching[season.id],
+                        serviceName: "Sonarr", identifier: "monitor-season-\(season.number)"
+                    ) { monitoring.set(season.id, $0) }
+                        .disabled(!monitoring.series)
+                } else if season.monitorable == true {
                     SearchAction(
                         title: "Monitor", caption: "Sonarr searches for it", systemImage: "bookmark",
                         asked: "Sonarr is searching", state: state(of: season),
