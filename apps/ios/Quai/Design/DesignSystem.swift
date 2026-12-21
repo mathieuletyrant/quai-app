@@ -24,6 +24,8 @@ enum Metrics {
     static let tilePadding: CGFloat = 16
     static let cardRadius: CGFloat = 22
     static let tileSpacing: CGFloat = 12
+    /// Over and under a board of the Home, inside its scroll: what a tile's corner buttons reach past it.
+    static let boardMargin: CGFloat = 14
     /// Room under the scroll content for the floating tab bar.
     static let tabBarClearance: CGFloat = 24
 

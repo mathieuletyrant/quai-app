@@ -51,11 +51,19 @@ extension ScreenHeader where Trailing == EmptyView {
     }
 }
 
+extension TabHeader where Trailing == EmptyView {
+    init(eyebrow: String, title: String) {
+        self.init(eyebrow: eyebrow, title: title) { EmptyView() }
+    }
+}
+
 /// A tab's large title, the same on every tab so it never moves when switching: one eyebrow
 /// line, always there (the date, a count, the connection), then the title.
-struct TabHeader: View {
+struct TabHeader<Trailing: View>: View {
     let eyebrow: String
     let title: String
+    /// Beside the title, on its right: the Home's boards.
+    @ViewBuilder var trailing: Trailing
     @Environment(Connection.self) private var connection
     @State private var showsSearching = false
 
@@ -66,7 +74,7 @@ struct TabHeader: View {
     }
 
     var body: some View {
-        ScreenHeader(eyebrow: eyebrow.isEmpty ? " " : eyebrow.uppercased(), title: title, subtitle: nil, trailing: { EmptyView() }, mark: mark)
+        ScreenHeader(eyebrow: eyebrow.isEmpty ? " " : eyebrow.uppercased(), title: title, subtitle: nil, trailing: { trailing }, mark: mark)
             // At home the server answers at once: the spinner only shows a search that takes a while.
             .task(id: connection.isSearching) {
                 guard connection.isSearching else {

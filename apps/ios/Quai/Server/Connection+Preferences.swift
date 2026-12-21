@@ -3,6 +3,9 @@ import OpenAPIRuntime
 
 // This iPhone's preferences: the Home's tiles, its notifications, the Seerr user it requests as.
 extension Connection {
+    /// Whether this Quai Home keeps an iPhone's boards: one from before would drop a second board at the next read.
+    var keepsBoards: Bool { WhatsNew.home(health?.version, has: WhatsNew.boardsHome) }
+
     func preferences() async throws -> Components.Schemas.DevicePreferences {
         try await reading { try await $0.getPreferences().ok.body.json }
     }
