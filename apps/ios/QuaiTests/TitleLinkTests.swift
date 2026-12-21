@@ -1,6 +1,6 @@
 import Foundation
-@testable import Quai
 import Testing
+@testable import Quai
 
 struct TitleLinkTests {
     private func link(_ string: String) throws -> TitleLink? {
