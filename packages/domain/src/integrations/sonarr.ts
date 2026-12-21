@@ -26,7 +26,7 @@ import {
   ratingOf,
   runtimeAndGenres
 } from "./arr.ts"
-import type { Integration } from "./Integration.ts"
+import type { Integration, TitleDeleted } from "./Integration.ts"
 
 const Series = Schema.Struct({
   title: Schema.String,
@@ -115,6 +115,12 @@ export const sonarrEvents = (payload: SonarrWebhook): ReadonlyArray<FlowEvent> =
 
 export const decodeSonarrWebhook = Schema.decodeUnknownEffect(SonarrWebhook)
 
+/** A whole series deleted in Sonarr (`SeriesDelete`, with its files or not); none for any other event. */
+export const sonarrDeletion = (payload: SonarrWebhook): TitleDeleted | undefined =>
+  payload.eventType !== "SeriesDelete" || payload.series === undefined
+    ? undefined
+    : { _tag: "TitleDeleted", titleKey: seriesKey(payload.series.tvdbId) }
+
 /** A series' episodes imported, as their disk mark; none for any other event. */
 export const sonarrArrival = (payload: SonarrWebhook, at: number): Arrival | undefined => {
   if (payload.eventType !== "Download" || payload.series === undefined) return undefined
@@ -140,7 +146,8 @@ export const sonarr = Effect.gen(function*() {
           const payload = yield* decodeSonarrWebhook(body)
           const arrival = sonarrArrival(payload, yield* Clock.currentTimeMillis)
           if (arrival !== undefined) yield* readings.arrived(arrival)
-          return sonarrEvents(payload)
+          const deleted = sonarrDeletion(payload)
+          return deleted === undefined ? sonarrEvents(payload) : [deleted]
         })
     },
     actions: {}

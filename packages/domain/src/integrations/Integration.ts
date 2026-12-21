@@ -32,12 +32,30 @@ export interface WatchContext {
   readonly gone: ReadonlyArray<GoneKind>
 }
 
-/** What a reading means: catalog events for the flows, the state of an alert, or something gone. */
-export type Signal = FlowEvent | AlertState | GoneItem
+/**
+ * A title deleted in Radarr or Sonarr itself (GLOSSARY: Delete): its activities end with it, as
+ * after Quai's own Delete. `titleKey`: `movieKey`, `seriesKey`.
+ */
+export interface TitleDeleted {
+  readonly _tag: "TitleDeleted"
+  readonly titleKey: string
+}
+
+/**
+ * What a reading means: catalog events for the flows, the state of an alert, something gone, or a
+ * title deleted.
+ */
+export type Signal = FlowEvent | AlertState | GoneItem | TitleDeleted
 
 export const isAlertState = (signal: Signal): signal is AlertState => "_tag" in signal && signal._tag === "AlertState"
 
 export const isGone = (signal: Signal): signal is GoneItem => "_tag" in signal && signal._tag === "Gone"
+
+export const isTitleDeleted = (signal: Signal): signal is TitleDeleted =>
+  "_tag" in signal && signal._tag === "TitleDeleted"
+
+/** A flow event, none of the other signals. */
+export const isFlowEvent = (signal: Signal): signal is FlowEvent => !("_tag" in signal)
 
 /** What Quai Home read for one watch, sent because it changed (or is the first read). */
 export interface Snapshot {
@@ -68,9 +86,9 @@ export interface Watcher<S extends Signal = FlowEvent> {
   readonly tick?: (context: WatchContext) => Effect.Effect<ReadonlyArray<S>>
 }
 
-/** A service that pushes: its payloads, forwarded by Quai Home, read as catalog events. */
+/** A service that pushes: its payloads, forwarded by Quai Home, read as catalog events or a title deleted. */
 export interface Webhook {
-  readonly read: (body: unknown) => Effect.Effect<ReadonlyArray<FlowEvent>, Schema.SchemaError>
+  readonly read: (body: unknown) => Effect.Effect<ReadonlyArray<FlowEvent | TitleDeleted>, Schema.SchemaError>
 }
 
 /** Runs a Live Activity button for the activity it was pressed on. */
