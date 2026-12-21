@@ -111,6 +111,16 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home-upcoming-light")
     }
 
+    /// Requests: those waiting, and under them one approved on the screen, with Open.
+    @Test func requestsApproved() async throws {
+        let connection = try await Self.pairedConnection()
+        let approved = MediaRequest(id: 0, kind: .series, title: "The Quiet Station", year: 2024, requester: "Julie", seasons: [1], is4k: false)
+        let window = try Self.show(NavigationStack { RequestsView(approved: [approved]) }.tint(.quaiAccent), connection)
+        try await Self.until("the requests waiting") { connection.requests != nil }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-requests-approved")
+    }
+
     /// For you: the ideas from the titles the demo home added last.
     @Test func forYou() async throws {
         let connection = try await Self.pairedConnection()

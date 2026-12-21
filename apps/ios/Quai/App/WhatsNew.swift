@@ -19,6 +19,12 @@ struct WhatsNew {
     /// changed `packages/domain` or `apps/home` too has `needsHome`, the release it ships in: the next minor.
     static let current = WhatsNew(novelties: [
         Novelty(
+            id: "openApprovedRequest",
+            systemImage: "checkmark.seal",
+            title: "From a request to its release",
+            line: "A request you approve stays in Requests with Open: its title's page, Interactive search included."
+        ),
+        Novelty(
             id: "removeFromLiveNow",
             systemImage: "minus.circle",
             title: "Clear what's stuck in Live now",

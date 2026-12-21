@@ -644,7 +644,9 @@ _Avoid_: future seasons, new seasons
 
 **Request** (`MediaRequest`). A Seerr request for a title. The Requests flow and screen follow the
 ones *pending*: waiting for an approval. One Seerr approved on its own never waits and isn't shown.
-The screen's are a worked-out list, every 2 minutes.
+The screen's are a worked-out list, every 2 minutes. One approved on the screen stays under them, *Approved*,
+until the screen is left: **Open** goes to its *Title page* (*Search now* and *Interactive search* are there),
+once Seerr has sent the title to Radarr or Sonarr.
 
 **Download**. A release grabbed for a title, in the download client and in Radarr's or Sonarr's
 queue until it is imported. Its download id is the torrent's hash (or the SABnzbd job).

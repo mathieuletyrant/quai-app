@@ -13,6 +13,18 @@ extension MediaRequest {
         if is4k { parts.append("4K") }
         return parts.joined(separator: " · ")
     }
+
+    /// The title it asked for, as Radarr or Sonarr has it once it is approved: found as a search
+    /// result is, by its TMDB id. Nil while Seerr hasn't sent it there, or for one it can't name.
+    func title(in library: Components.Schemas.Library?) -> LibraryItem? {
+        guard let tmdbId else { return nil }
+        return SearchResult(kind: kind, tmdbId: tmdbId, title: title, state: .requested).match(in: library)
+    }
+
+    /// Why an approved request's page can't open yet: Seerr adds the title a moment after its approval.
+    var notInLibraryYet: String {
+        "Seerr hasn't sent \(title) to \(kind == .movie ? "Radarr" : "Sonarr") yet. Try again in a moment."
+    }
 }
 
 /// A request's poster; a symbol on its square without one.
@@ -28,11 +40,21 @@ struct RequestPoster: View {
     }
 }
 
-/// Seerr's requests waiting for approval: Approve or Decline each one (Decline asks first).
+/// Seerr's requests waiting for approval: Approve or Decline each one (Decline asks first). One
+/// approved here stays under them until the screen is left, to open its title's page.
 struct RequestsView: View {
     @Environment(Connection.self) private var connection
     @State private var working: Int?
     @State private var failure: String?
+    @State private var failureTitle = "Couldn't do it"
+    /// The requests approved on this screen, the latest first.
+    @State private var approved: [MediaRequest]
+    @State private var opened: LibraryItem?
+
+    /// `approved`: requests already approved, for a screenshot.
+    init(approved: [MediaRequest] = []) {
+        _approved = State(initialValue: approved)
+    }
 
     private var items: [MediaRequest] { connection.requests?.items ?? [] }
 
@@ -53,7 +75,7 @@ struct RequestsView: View {
             }
             if connection.awaits(connection.requests, failure: connection.requestsError) {
                 ScreenLoading()
-            } else if connection.requests?.status == .ok, items.isEmpty {
+            } else if connection.requests?.status == .ok, items.isEmpty, approved.isEmpty {
                 MessageTile(
                     title: "All answered",
                     message: "No request waits for your approval.",
@@ -65,20 +87,53 @@ struct RequestsView: View {
                 RequestCard(
                     request: request,
                     busy: working == request.id,
-                    approve: { run(request) { try await connection.approve(request) } },
+                    approve: {
+                        run(request) {
+                            try await connection.approve(request)
+                            approved.insert(request, at: 0)
+                        }
+                    },
                     decline: { run(request) { try await connection.decline(request) } }
                 )
             }
+            ForEach(approved, id: \.id) { request in
+                ApprovedCard(request: request, busy: working == request.id) { open(request) }
+            }
+        }
+        .sheet(item: $opened) { item in
+            TitleSheet { TitleDetailView(item: item) }
+                .presentationSizing(.page)
         }
         .refreshable { await connection.loadRequests(now: true) }
         .task { await connection.loadRequests() }
-        .failureAlert("Couldn't do it", failure: $failure)
+        .failureAlert(failureTitle, failure: $failure)
     }
 
     private func run(_ request: MediaRequest, _ work: @escaping @MainActor () async throws -> Void) {
         working = request.id
+        failureTitle = "Couldn't do it"
         Task {
             do { try await Felt.result(await work()) } catch { failure = error.message(replacing: failure) }
+            working = nil
+        }
+    }
+
+    /// An approved request's title page (Search now and Interactive search are there). The library
+    /// is read again when it doesn't have the title: Seerr adds it a moment after the approval.
+    private func open(_ request: MediaRequest) {
+        if let item = request.title(in: connection.library) {
+            opened = item
+            return
+        }
+        working = request.id
+        Task {
+            await connection.loadLibrary()
+            if let item = request.title(in: connection.library) {
+                opened = item
+            } else {
+                failureTitle = "Not in the library yet"
+                failure = request.notInLibraryYet
+            }
             working = nil
         }
     }
@@ -91,6 +146,55 @@ struct RequestsView: View {
     }
 }
 
+/// A request's poster, title and facts, as both its cards head them; `approved` says so under them.
+private struct RequestHeading: View {
+    let request: MediaRequest
+    let busy: Bool
+    var approved = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            RequestPoster(request: request)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(request.title)
+                    .font(.system(.callout, weight: .semibold))
+                    .foregroundStyle(Palette.primaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(request.facts)
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                if approved {
+                    Badge(text: "Approved", fill: Palette.ok.opacity(0.18), color: Palette.ok)
+                        .padding(.top, 3)
+                }
+            }
+            Spacer(minLength: 0)
+            if busy { ProgressView() }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A request approved on this screen: Open goes to its title's page.
+private struct ApprovedCard: View {
+    let request: MediaRequest
+    let busy: Bool
+    let open: () -> Void
+
+    var body: some View {
+        Card(spacing: 12) {
+            RequestHeading(request: request, busy: busy, approved: true)
+            ButtonRow {
+                Button("Open", action: open)
+                    .buttonStyle(FixButtonStyle(prominent: false))
+                    .accessibilityIdentifier("open-approved-\(request.id)")
+            }
+            .disabled(busy)
+        }
+    }
+}
+
 private struct RequestCard: View {
     let request: MediaRequest
     let busy: Bool
@@ -100,22 +204,7 @@ private struct RequestCard: View {
 
     var body: some View {
         Card(spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
-                RequestPoster(request: request)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(request.title)
-                        .font(.system(.callout, weight: .semibold))
-                        .foregroundStyle(Palette.primaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(request.facts)
-                        .font(QuaiFont.caption)
-                        .foregroundStyle(Palette.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-                if busy { ProgressView() }
-            }
-            .accessibilityElement(children: .combine)
+            RequestHeading(request: request, busy: busy)
             ButtonRow {
                 Button("Approve", action: approve).buttonStyle(FixButtonStyle())
                 // On the button itself: on iOS 26 the dialog is a popover pointing at the view it hangs on.
