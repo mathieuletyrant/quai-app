@@ -195,7 +195,8 @@ jobs:
     needs: [changes, ios-client]
     if: >
       needs.changes.outputs.ios == 'true'
-    runs-on: macos-26
+    # The Xcode the App Store build is made with (testflight.yml).
+    runs-on: xcode-27
     timeout-minutes: 30
     permissions:
       contents: write
@@ -261,11 +262,12 @@ jobs:
           restore-keys: |
             ios-compilation-cache-${{ steps.xcode.outputs.version }}-${{ steps.xcode.outputs.month }}-
       # Runner images don't always ship the same simulators (some had none): use any available
-      # iPhone, else create one, downloading the iOS runtime if it's missing.
+      # iPhone, else create one, downloading the iOS runtime if it's missing. Not an iPhone Duo: the
+      # screenshots are an iPhone's.
       - name: Pick a simulator
         id: simulator
         run: |
-          pick() { xcrun simctl list devices available -j | jq -r '[.devices[] | .[] | select(.name | startswith("iPhone"))][0].udid // empty'; }
+          pick() { xcrun simctl list devices available -j | jq -r '[.devices[] | .[] | select((.name | startswith("iPhone")) and (.name | contains("Duo") | not))][0].udid // empty'; }
           udid=$(pick)
           if [ -z "$udid" ]; then
             runtime=$(xcrun simctl list runtimes available -j | jq -r '[.runtimes[] | select(.platform == "iOS")] | last | .identifier // empty')
@@ -273,7 +275,7 @@ jobs:
               xcodebuild -downloadPlatform iOS
               runtime=$(xcrun simctl list runtimes available -j | jq -r '[.runtimes[] | select(.platform == "iOS")] | last | .identifier')
             fi
-            type=$(xcrun simctl list devicetypes -j | jq -r '[.devicetypes[] | select(.name | startswith("iPhone"))] | last | .identifier')
+            type=$(xcrun simctl list devicetypes -j | jq -r '[.devicetypes[] | select((.name | startswith("iPhone")) and (.name | contains("Duo") | not))] | last | .identifier')
             udid=$(xcrun simctl create "Quai CI" "$type" "$runtime")
           fi
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
