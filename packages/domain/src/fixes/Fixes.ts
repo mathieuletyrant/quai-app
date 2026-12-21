@@ -138,7 +138,7 @@ export class Fixes extends Context.Service<Fixes, {
   readonly keep: (id: string) => Effect.Effect<void, FixError>
   readonly letGo: (id: string) => Effect.Effect<void, FixError>
   /**
-   * Lets a fix go before it is on the list: a title added not monitored on purpose (Add, later).
+   * Lets a fix go before it is on the list: a title added not monitored on purpose (Add, Monitor off).
    * The list is worked out again at once, so the fix comes on it hidden and nobody is notified.
    */
   readonly letGoAhead: (id: string) => Effect.Effect<void, HomeOffline>

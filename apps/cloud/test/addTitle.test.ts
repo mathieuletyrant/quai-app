@@ -4,7 +4,9 @@ import { Activities } from "@quai/domain/flows/Activities.ts"
 import { RadarrMovies } from "@quai/domain/integrations/radarr.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import {
+  addedText,
   addPlan,
+  asked,
   choicesOf,
   chosenSettings,
   lastAdded,
@@ -133,12 +135,12 @@ describe("what a title is added with", () => {
 describe("what Radarr and Sonarr are sent", () => {
   const defaults = { qualityProfileId: 9, rootFolderPath: "/downloads/shows", tags: [] }
 
-  it("a movie for later: its lookup whole, not monitored, nothing searched", () => {
+  it("a movie not monitored, nothing searched: its lookup whole", () => {
     const body = movieBody(arrival(), {
       ...defaults,
       rootFolderPath: "/downloads/movies",
       minimumAvailability: "released"
-    }, false)
+    }, { monitor: false, search: "none" })
     expect(body).toMatchObject({
       title: "Arrival",
       tmdbId: 329865,
@@ -168,7 +170,7 @@ describe("what Radarr and Sonarr are sent", () => {
   })
 
   it("a movie now: monitored and searched for", () => {
-    expect(movieBody(arrival(), defaults, true)).toMatchObject({
+    expect(movieBody(arrival(), defaults, { monitor: true, search: "now" })).toMatchObject({
       monitored: true,
       addOptions: { monitor: "movieOnly", searchForMovie: true }
     })
@@ -188,7 +190,7 @@ describe("what Radarr and Sonarr are sent", () => {
   })
 
   it("now, for an interactive search: monitored the same, nothing searched", () => {
-    expect(movieBody(arrival(), defaults, true, false)).toMatchObject({
+    expect(movieBody(arrival(), defaults, { monitor: true, search: "interactive" })).toMatchObject({
       monitored: true,
       addOptions: { monitor: "movieOnly", searchForMovie: false }
     })
@@ -205,6 +207,61 @@ describe("what Radarr and Sonarr are sent", () => {
       seasons: [{ seasonNumber: 1, monitored: false }, { seasonNumber: 2, monitored: true }],
       addOptions: { searchForMissingEpisodes: false, searchForCutoffUnmetEpisodes: false }
     })
+  })
+
+  it("an older app's mode says both settings; monitor and search, when sent, say them apart", () => {
+    const movie = { kind: "movie", tmdbId: 1 } as const
+    expect(asked({ ...movie, mode: "now" })).toEqual({ monitor: true, search: "now" })
+    expect(asked({ ...movie, mode: "later" })).toEqual({ monitor: false, search: "none" })
+    expect(asked({ ...movie, mode: "now", interactiveSearch: true })).toEqual({ monitor: true, search: "interactive" })
+    expect(asked({ ...movie, mode: "later", monitor: true, search: "none" })).toEqual({ monitor: true, search: "none" })
+    // A series' next seasons are an add of their own: neither setting, whatever was sent with it.
+    expect(asked({ kind: "series", tvdbId: 1, mode: "nextSeasons", monitor: false, search: "none" })).toBeUndefined()
+    expect(asked({ ...movie, mode: "now", monitor: false, search: "interactive" }))
+      .toEqual({ monitor: false, search: "interactive" })
+    // The new app says the interactive search both ways, for a Quai Home older than `search`.
+    expect(asked({ ...movie, mode: "now", monitor: true, search: "interactive", interactiveSearch: true }))
+      .toEqual({ monitor: true, search: "interactive" })
+  })
+
+  it("a movie not monitored, its release to pick, or monitored with nothing searched: Radarr searches nothing", () => {
+    expect(movieBody(arrival(), defaults, { monitor: false, search: "interactive" })).toMatchObject({
+      monitored: false,
+      addOptions: { monitor: "none", searchForMovie: false }
+    })
+    expect(movieBody(arrival(), defaults, { monitor: true, search: "none" })).toMatchObject({
+      monitored: true,
+      addOptions: { monitor: "movieOnly", searchForMovie: false }
+    })
+  })
+
+  it("a series' seasons monitored with nothing searched; not monitored: no season is", () => {
+    const series = { kind: "series", tmdbId: 95396, mode: "now" } as const
+    expect(seriesBody(severance(), defaults, { ...series, seasons: [2], monitor: true, search: "none" })).toMatchObject(
+      {
+        monitored: true,
+        seasons: [{ seasonNumber: 1, monitored: false }, { seasonNumber: 2, monitored: true }],
+        addOptions: { searchForMissingEpisodes: false, searchForCutoffUnmetEpisodes: false }
+      }
+    )
+    expect(seriesBody(severance(), defaults, { ...series, monitor: false, search: "none" })).toMatchObject({
+      monitored: false,
+      addOptions: { monitor: "none", searchForMissingEpisodes: false }
+    })
+  })
+
+  it("the journal says what was left out: not monitored, its release to pick, nothing searched", () => {
+    const movie = { kind: "movie", tmdbId: 1, mode: "now" } as const
+    const text = (monitor: boolean, search: "now" | "interactive" | "none") =>
+      addedText({ ...movie, monitor, search }, "Dune", "iPhone de Julie", false)
+    expect(text(true, "now")).toBe("Added Dune from iPhone de Julie")
+    expect(text(true, "none")).toBe("Added Dune from iPhone de Julie, nothing searched")
+    expect(text(false, "interactive")).toBe("Added Dune from iPhone de Julie, not monitored, its release to pick")
+    expect(text(false, "none")).toBe("Added Dune from iPhone de Julie, not monitored, nothing searched")
+    expect(addedText({ ...movie, monitor: true, search: "none" }, "Dune", "iPhone de Julie", true))
+      .toBe("Monitored Dune from iPhone de Julie, nothing searched")
+    expect(addedText({ kind: "series", tvdbId: 1, mode: "nextSeasons" }, "Severance", "iPhone de Julie", false))
+      .toBe("Added Severance for its next seasons from iPhone de Julie")
   })
 
   it("a lookup names the title, its id once Radarr or Sonarr holds it, and a movie's file", () => {
@@ -225,6 +282,21 @@ describe("what Radarr and Sonarr are sent", () => {
     expect(misasked({ kind: "movie", tmdbId: 1, mode: "now" })).toBeUndefined()
     expect(misasked({ kind: "movie", tmdbId: 1, mode: "now", interactiveSearch: true })).toBeUndefined()
     expect(misasked({ kind: "movie", tmdbId: 1, mode: "now", interactiveSearch: false })).toBeUndefined()
+    // Neither Radarr nor Sonarr searches a title it doesn't monitor.
+    expect(misasked({ kind: "movie", tmdbId: 1, mode: "now", monitor: false, search: "now" }))
+      .toBe("Search now is for a monitored title")
+    expect(misasked({ kind: "movie", tmdbId: 1, mode: "now", monitor: false, search: "interactive" })).toBeUndefined()
+    expect(misasked({ kind: "movie", tmdbId: 1, mode: "now", monitor: true, search: "none" })).toBeUndefined()
+    // Sonarr's releases are for the seasons it monitors.
+    expect(misasked({ kind: "series", tvdbId: 1, mode: "now", seasons: [1], monitor: false, search: "interactive" }))
+      .toBe("An interactive search of a series is for the seasons Sonarr monitors")
+    expect(misasked({ kind: "series", tvdbId: 1, mode: "now", monitor: true, search: "none" }))
+      .toBe("Choose at least one season")
+    expect(misasked({ kind: "series", tvdbId: 1, mode: "now", seasons: [1], monitor: true, search: "none" }))
+      .toBeUndefined()
+    expect(misasked({ kind: "series", tvdbId: 1, mode: "now", monitor: false, search: "none" })).toBeUndefined()
+    expect(misasked({ kind: "series", tvdbId: 1, mode: "now", seasons: [1], monitor: false, search: "none" }))
+      .toBeDefined()
     expect(misasked({ kind: "movie", tmdbId: 1, mode: "later", interactiveSearch: true }))
       .toBe("An interactive search is for a title added now")
     expect(misasked({ kind: "series", tvdbId: 1, mode: "nextSeasons", interactiveSearch: true }))
@@ -235,7 +307,7 @@ describe("what Radarr and Sonarr are sent", () => {
 describe("a title Radarr or Sonarr already holds", () => {
   const defaults = { qualityProfileId: 9, rootFolderPath: "/downloads", tags: [] }
 
-  it("a movie now: monitored and searched for, unless its file is there; never added again for later", () => {
+  it("a movie now: monitored and searched for, unless its file is there; never added again with nothing asked", () => {
     expect(addPlan({ ...arrival(), id: 500 }, defaults, { kind: "movie", tmdbId: 329865, mode: "now" })).toEqual({
       _tag: "Change",
       id: 500,
@@ -248,6 +320,35 @@ describe("a title Radarr or Sonarr already holds", () => {
       .toEqual({ _tag: "Refused", message: "It's already on disk" })
     expect(addPlan({ ...arrival(), id: 500 }, defaults, { kind: "movie", tmdbId: 1, mode: "later" }))
       .toEqual({ _tag: "Refused", message: "Radarr already has it" })
+  })
+
+  it("a movie Radarr holds: only what is asked; not monitored, its release to pick: nothing to change", () => {
+    const held = { ...arrival(), id: 500 }
+    const movie = { kind: "movie", tmdbId: 329865, mode: "now" } as const
+    const monitoring = {
+      service: "radarr",
+      method: "PUT",
+      path: "/api/v3/movie/editor",
+      body: { movieIds: [500], monitored: true }
+    }
+    expect(addPlan(held, defaults, { ...movie, monitor: true, search: "none" }))
+      .toEqual({ _tag: "Change", id: 500, calls: [monitoring] })
+    expect(addPlan(held, defaults, { ...movie, monitor: false, search: "interactive" }))
+      .toEqual({ _tag: "Change", id: 500, calls: [] })
+    expect(addPlan(held, defaults, { ...movie, monitor: false, search: "none" }))
+      .toEqual({ _tag: "Refused", message: "Radarr already has it" })
+  })
+
+  it("a series Sonarr holds, its seasons monitored with nothing searched: no search asked", () => {
+    const plan = addPlan({ ...severance(), id: 3 }, defaults, {
+      kind: "series",
+      tmdbId: 95396,
+      mode: "now",
+      seasons: [2],
+      monitor: true,
+      search: "none"
+    })
+    expect(plan._tag === "Change" ? plan.calls.map((call) => call.path) : plan).toEqual(["/api/v3/seasonpass"])
   })
 
   it("now, for an interactive search: monitored, no search of Radarr's or Sonarr's own", () => {
@@ -314,7 +415,7 @@ describe("a title Radarr or Sonarr already holds", () => {
 })
 
 describe("POST /api/library", () => {
-  it.effect("a movie for later: in Radarr not monitored, its fix let go before anyone sees it", () =>
+  it.effect("a movie not monitored, nothing searched (an older app's later): its fix let go before anyone sees it", () =>
     Effect.gen(function*() {
       const { api, fixes, home } = yield* phoneOn({ answer: answering() })
       expect(yield* api.add({ payload: { kind: "movie", tmdbId: 329865, mode: "later" } })).toEqual({ id: "movie:500" })
@@ -339,7 +440,9 @@ describe("POST /api/library", () => {
       expect(list.items.map((fix) => fix.id)).not.toContain("unmonitored-movie-500")
       expect(list.hidden).toBe(1)
       const { entries } = yield* (yield* Journal).since(undefined)
-      expect(entries.map((entry) => entry.text)).toContain("Added Arrival for later from iPhone de Julie")
+      expect(entries.map((entry) => entry.text)).toContain(
+        "Added Arrival from iPhone de Julie, not monitored, nothing searched"
+      )
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a series for its next seasons: monitored in Sonarr from its TVDB id, no fix to let go", () =>
@@ -362,7 +465,7 @@ describe("POST /api/library", () => {
           addOptions: { monitor: "future" }
         }
       }])
-      expect([...home.documents.keys()].filter((key) => key.startsWith("fixes/dismissed/"))).toEqual([])
+      expect(home.documents.has("fixes/dismissed/unmonitored-movie-500")).toBe(false)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a movie now: monitored and searched for, no fix let go", () =>
@@ -373,7 +476,7 @@ describe("POST /api/library", () => {
         path: "/api/v3/movie",
         body: { monitored: true, addOptions: { searchForMovie: true } }
       }])
-      expect([...home.documents.keys()].filter((key) => key.startsWith("fixes/dismissed/"))).toEqual([])
+      expect(home.documents.has("fixes/dismissed/unmonitored-movie-500")).toBe(false)
       const { entries } = yield* (yield* Journal).since(undefined)
       expect(entries.map((entry) => entry.text)).toContain("Added Arrival from iPhone de Julie")
     }).pipe(Effect.provide(TestApp)))
@@ -387,7 +490,7 @@ describe("POST /api/library", () => {
         path: "/api/v3/movie",
         body: { monitored: true, addOptions: { monitor: "movieOnly", searchForMovie: false } }
       }])
-      expect([...home.documents.keys()].filter((key) => key.startsWith("fixes/dismissed/"))).toEqual([])
+      expect(home.documents.has("fixes/dismissed/unmonitored-movie-500")).toBe(false)
       const { entries } = yield* (yield* Journal).since(undefined)
       expect(entries.map((entry) => entry.text)).toContain("Added Arrival from iPhone de Julie, its release to pick")
       const refused = yield* Effect.flip(
@@ -412,6 +515,51 @@ describe("POST /api/library", () => {
       expect(yield* downloads).toBe(0)
       yield* told("grab")
       expect(yield* downloads).toBe(1)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a movie not monitored, its release to pick: Radarr searches nothing, its fix let go", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: answering() })
+      const payload = { kind: "movie", tmdbId: 329865, mode: "now", monitor: false, search: "interactive" } as const
+      expect(yield* api.add({ payload })).toEqual({ id: "movie:500" })
+      expect(writes(home)).toMatchObject([{
+        path: "/api/v3/movie",
+        body: { monitored: false, addOptions: { monitor: "none", searchForMovie: false } }
+      }])
+      expect(home.documents.get("fixes/dismissed/unmonitored-movie-500")).toEqual({ at: now })
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.map((entry) => entry.text))
+        .toContain("Added Arrival from iPhone de Julie, not monitored, its release to pick")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a movie Radarr holds, not monitored, its release to pick: nothing written, nothing in the journal", () =>
+    Effect.gen(function*() {
+      const held = { json: { ...arrival(), id: 500, monitored: false, hasFile: false } }
+      const { api, home } = yield* phoneOn({ answer: answering({ "radarr GET /api/v3/movie/lookup/tmdb": held }) })
+      const payload = { kind: "movie", tmdbId: 329865, mode: "now", monitor: false, search: "interactive" } as const
+      expect(yield* api.add({ payload })).toEqual({ id: "movie:500" })
+      expect(writes(home)).toEqual([])
+      expect([...home.documents.keys()].filter((key) => key.startsWith("fixes/dismissed/"))).toEqual([])
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.filter((entry) => entry.kind.startsWith("library."))).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a movie monitored, nothing searched: no Download in Searching; Search now not monitored: refused", () =>
+    Effect.gen(function*() {
+      const arrived = { json: [{ ...arrival(), id: 500, monitored: true, hasFile: false, isAvailable: true }] }
+      const { api, home } = yield* phoneOn({ answer: answering({ "radarr GET /api/v3/movie": arrived }) })
+      const movie = { kind: "movie", tmdbId: 329865, mode: "now" } as const
+      const refused = yield* Effect.flip(api.add({ payload: { ...movie, monitor: false, search: "now" } }))
+      expect(refused).toMatchObject({ message: "Search now is for a monitored title" })
+      expect(writes(home)).toEqual([])
+      yield* api.add({ payload: { ...movie, monitor: true, search: "none" } })
+      expect(writes(home)).toMatchObject([{
+        path: "/api/v3/movie",
+        body: { monitored: true, addOptions: { monitor: "movieOnly", searchForMovie: false } }
+      }])
+      const payload = fixture("radarr/movie-added.json") as { readonly movie: object }
+      yield* home.webhook("radarr", { ...payload, movie: { ...payload.movie, tmdbId: 329865, title: "Arrival" } })
+      expect((yield* (yield* Activities).snapshot).activities.size).toBe(0)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a movie added now, searched for: its Download starts in Searching", () =>
@@ -441,7 +589,7 @@ describe("POST /api/library", () => {
       expect(entries.map((entry) => entry.text)).toContain("Monitored Severance (season 2) from iPhone de Julie")
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("a series for later: not monitored, its fix let go too", () =>
+  it.effect("a series not monitored, nothing searched: its fix let go too", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: answering() })
       expect(yield* api.add({ payload: { kind: "series", tmdbId: 95396, mode: "later" } })).toEqual({ id: "series:9" })
@@ -536,7 +684,7 @@ describe("POST /api/library", () => {
       })
       const refused = yield* Effect.flip(api.add({ payload: { kind: "movie", tmdbId: 329865, mode: "later" } }))
       expect(refused._tag).toBe("LibraryFailed")
-      expect([...home.documents.keys()].filter((key) => key.startsWith("fixes/dismissed/"))).toEqual([])
+      expect(home.documents.has("fixes/dismissed/unmonitored-movie-500")).toBe(false)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("without Seerr: added all the same; without Sonarr, a series: not found", () =>
@@ -563,7 +711,8 @@ describe("GET /api/library/add-choices", () => {
         qualityProfileId: 4,
         rootFolderPath: "/downloads/shows",
         seasons: [{ number: 1, state: "requestable" }, { number: 2, state: "requestable" }],
-        interactiveSearch: true
+        interactiveSearch: true,
+        monitor: true
       })
     }).pipe(Effect.provide(TestApp)))
 
@@ -588,7 +737,7 @@ describe("GET /api/library/add-choices", () => {
 })
 
 describe("POST /api/library/:id/monitor", () => {
-  it.effect("a movie added for later: monitored and searched for, as To fix's Monitor", () =>
+  it.effect("a movie added not monitored: monitored and searched for, as To fix's Monitor", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: answering() })
       yield* api.add({ payload: { kind: "movie", tmdbId: 329865, mode: "later" } })
@@ -604,7 +753,7 @@ describe("POST /api/library/:id/monitor", () => {
       ])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("a series added for later: every season with aired episodes missing, monitored and searched for", () =>
+  it.effect("a series added not monitored: every season with aired episodes missing, monitored and searched for", () =>
     Effect.gen(function*() {
       const shows = fixture("sonarr/series.json") as Array<Record<string, unknown>>
       const theBear = {
@@ -671,6 +820,212 @@ describe("POST /api/library/:id/monitor", () => {
       expect((yield* Effect.flip(api.monitor({ params: { id: "series:999:s1" } })))._tag).toBe("NotFound")
       expect((yield* Effect.flip(api.monitor({ params: { id: "series:7:s1:e1" } })))._tag).toBe("NotFound")
       expect(writes(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("PUT /api/library/:id/monitor, the Title page's Monitor switch", () => {
+  it.effect("a movie turned off: Radarr stops monitoring it, nothing searched, its Not monitored fix let go", () =>
+    Effect.gen(function*() {
+      // Radarr's library says Runner as its editor last left it.
+      const runner = { monitored: true }
+      const { api, home } = yield* phoneOn({
+        answer: answering({
+          "radarr GET /api/v3/movie": () => ({
+            json: (fixture("radarr/movies.json") as Array<Record<string, unknown>>).map((movie) =>
+              movie["id"] === 48 ? { ...movie, monitored: runner.monitored } : movie
+            )
+          }),
+          "radarr PUT /api/v3/movie/editor": () => {
+            runner.monitored = false
+            return { json: {} }
+          }
+        })
+      })
+      expect(yield* api.title({ params: { id: "movie:48" } })).toMatchObject({ monitored: true })
+      yield* api.setMonitored({ params: { id: "movie:48" }, payload: { monitored: false } })
+      expect(writes(home)).toEqual([
+        { service: "radarr", method: "PUT", path: "/api/v3/movie/editor", body: { movieIds: [48], monitored: false } }
+      ])
+      expect(home.documents.has("fixes/dismissed/unmonitored-movie-48")).toBe(true)
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.at(-1)).toMatchObject({
+        source: "radarr",
+        kind: "library.monitor",
+        text: "Stopped monitoring: Runner"
+      })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a movie added for later turned on: monitored, nothing searched, no fix let go", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: answering() })
+      yield* api.add({ payload: { kind: "movie", tmdbId: 329865, mode: "later" } })
+      expect(yield* api.title({ params: { id: "movie:500" } })).toMatchObject({ monitored: false })
+      home.documents.delete("fixes/dismissed/unmonitored-movie-500")
+      yield* api.setMonitored({ params: { id: "movie:500" }, payload: { monitored: true } })
+      expect(writes(home).slice(1)).toEqual([
+        { service: "radarr", method: "PUT", path: "/api/v3/movie/editor", body: { movieIds: [500], monitored: true } }
+      ])
+      expect(home.documents.has("fixes/dismissed/unmonitored-movie-500")).toBe(false)
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.at(-1)).toMatchObject({ kind: "library.monitor", text: "Monitored: Arrival" })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a series: Sonarr's own monitoring of it, off then on, its seasons left as they are", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({
+        answer: answering({
+          "sonarr GET /api/v3/episode": "sonarr/episodes-severance.json",
+          "sonarr GET /api/v3/episodefile": { json: [] },
+          "sonarr PUT /api/v3/series/editor": { json: {} }
+        })
+      })
+      expect(yield* api.title({ params: { id: "series:3" } })).toMatchObject({ monitored: true })
+      yield* api.setMonitored({ params: { id: "series:3" }, payload: { monitored: false } })
+      yield* api.setMonitored({ params: { id: "series:3" }, payload: { monitored: true } })
+      expect(writes(home)).toEqual([
+        { service: "sonarr", method: "PUT", path: "/api/v3/series/editor", body: { seriesIds: [3], monitored: false } },
+        { service: "sonarr", method: "PUT", path: "/api/v3/series/editor", body: { seriesIds: [3], monitored: true } }
+      ])
+      expect(home.documents.has("fixes/dismissed/unmonitored-series-3")).toBe(true)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a series' next seasons: Sonarr's monitoring of its seasons to come, off then on, the series as it is", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({
+        answer: answering({
+          "sonarr GET /api/v3/episode": "sonarr/episodes-severance.json",
+          "sonarr GET /api/v3/episodefile": { json: [] },
+          "sonarr PUT /api/v3/series/editor": { json: {} }
+        })
+      })
+      expect(yield* api.title({ params: { id: "series:3" } })).toMatchObject({ nextSeasons: true })
+      yield* api.setNextSeasons({ params: { id: "series:3" }, payload: { monitored: false } })
+      yield* api.setNextSeasons({ params: { id: "series:3" }, payload: { monitored: true } })
+      const editor = (monitorNewItems: string) => ({
+        service: "sonarr",
+        method: "PUT",
+        path: "/api/v3/series/editor",
+        body: { seriesIds: [3], monitorNewItems }
+      })
+      expect(writes(home)).toEqual([editor("none"), editor("all")])
+      expect([...home.documents.keys()].filter((key) => key.startsWith("fixes/dismissed/"))).toEqual([])
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.slice(-2)).toMatchObject([
+        { source: "sonarr", kind: "library.monitor", text: "Next seasons no longer monitored: Severance" },
+        { source: "sonarr", kind: "library.monitor", text: "Next seasons monitored: Severance" }
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a series Sonarr follows no further, or that doesn't say: its next seasons are off", () =>
+    Effect.gen(function*() {
+      const series = fixture("sonarr/series.json") as ReadonlyArray<{ readonly monitorNewItems?: string }>
+      for (const monitorNewItems of ["none", undefined]) {
+        const { api } = yield* phoneOn({
+          answer: answering({
+            "sonarr GET /api/v3/series": { json: series.map((one) => ({ ...one, monitorNewItems })) },
+            "sonarr GET /api/v3/episode": "sonarr/episodes-severance.json",
+            "sonarr GET /api/v3/episodefile": { json: [] }
+          })
+        })
+        expect(yield* api.title({ params: { id: "series:3" } })).toMatchObject({ nextSeasons: false })
+      }
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("next seasons are a series': a movie, a season, an episode or no such series is not found, nothing asked", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: answering() })
+      expect(yield* api.title({ params: { id: "movie:48" } })).not.toHaveProperty("nextSeasons")
+      for (const id of ["movie:48", "series:3:s2", "series:3:s2:e2", "series:999", "nothing"]) {
+        const exit = yield* Effect.exit(api.setNextSeasons({ params: { id }, payload: { monitored: false } }))
+        expect(exit._tag, id).toBe("Failure")
+      }
+      expect(writes(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a season: Sonarr's monitoring of it, then of each of its episodes; the series and its fix left as they are", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({
+        answer: answering({
+          "sonarr GET /api/v3/episode": "sonarr/episodes-severance.json",
+          "sonarr POST /api/v3/seasonpass": { json: {} },
+          "sonarr PUT /api/v3/episode/monitor": { status: 202, json: [] }
+        })
+      })
+      yield* api.setMonitored({ params: { id: "series:3:s2" }, payload: { monitored: false } })
+      yield* api.setMonitored({ params: { id: "series:3:s2" }, payload: { monitored: true } })
+      const pass = (monitored: boolean) => ({
+        service: "sonarr",
+        method: "POST",
+        path: "/api/v3/seasonpass",
+        body: { series: [{ id: 3, seasons: [{ seasonNumber: 2, monitored }] }] }
+      })
+      // Sonarr's season pass alone leaves the episodes as they were: they are sent too.
+      const episodes = (monitored: boolean) => ({
+        service: "sonarr",
+        method: "PUT",
+        path: "/api/v3/episode/monitor",
+        body: { episodeIds: [3003, 3004, 3005], monitored }
+      })
+      expect(writes(home)).toEqual([pass(false), episodes(false), pass(true), episodes(true)])
+      expect([...home.documents.keys()].filter((key) => key.startsWith("fixes/dismissed/"))).toEqual([])
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.slice(-2)).toMatchObject([
+        { source: "sonarr", kind: "library.monitor", text: "Stopped monitoring: Severance · Season 2" },
+        { source: "sonarr", kind: "library.monitor", text: "Monitored: Severance · Season 2" }
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an episode: Sonarr's monitoring of it alone, by Sonarr's id of it", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({
+        answer: answering({
+          "sonarr GET /api/v3/episode": "sonarr/episodes-severance.json",
+          "sonarr PUT /api/v3/episode/monitor": { status: 202, json: [] }
+        })
+      })
+      yield* api.setMonitored({ params: { id: "series:3:s2:e2" }, payload: { monitored: false } })
+      expect(writes(home)).toEqual([
+        {
+          service: "sonarr",
+          method: "PUT",
+          path: "/api/v3/episode/monitor",
+          body: { episodeIds: [3004], monitored: false }
+        }
+      ])
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.at(-1)).toMatchObject({ kind: "library.monitor", text: "Stopped monitoring: Severance · S02E02" })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("no such title, season or episode: not found, nothing asked", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({
+        answer: answering({ "sonarr GET /api/v3/episode": "sonarr/episodes-severance.json" })
+      })
+      for (const id of ["movie:999", "series:999", "series:3:s9", "series:3:s2:e9", "nothing"]) {
+        expect((yield* Effect.flip(api.setMonitored({ params: { id }, payload: { monitored: false } })))._tag)
+          .toBe("NotFound")
+      }
+      expect(writes(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Radarr refusing says why, and no fix is let go", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({
+        answer: answering({
+          "radarr PUT /api/v3/movie/editor": { status: 500, json: { message: "Database is locked" } }
+        })
+      })
+      expect(yield* Effect.flip(api.setMonitored({ params: { id: "movie:48" }, payload: { monitored: false } })))
+        .toMatchObject({ _tag: "LibraryFailed", message: "Database is locked" })
+      expect(home.documents.has("fixes/dismissed/unmonitored-movie-48")).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Quai Home offline: said so", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: answering() })
+      yield* home.disconnect
+      expect((yield* Effect.flip(api.setMonitored({ params: { id: "movie:48" }, payload: { monitored: false } })))._tag)
+        .toBe("HomeOffline")
     }).pipe(Effect.provide(TestApp)))
 })
 

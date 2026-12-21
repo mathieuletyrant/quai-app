@@ -20,7 +20,7 @@ const routes = {
   "sonarr POST /api/v3/command": { json: { id: 2, name: "EpisodeSearch" } },
   "sonarr POST /api/v3/seasonpass": { json: {} }
 }
-/** Radarr's movies, none of them monitored: added for later. */
+/** Radarr's movies, none of them monitored. */
 const notMonitored = {
   json: (fixture("radarr/movies.json") as ReadonlyArray<object>).map((movie) => ({ ...movie, monitored: false }))
 }
@@ -82,6 +82,7 @@ describe("GET /api/library/:id", () => {
           sizeBytes: 18734029312
         },
         searchable: false,
+        monitored: true,
         interactiveSearch: false
       })
       expect(home.calls.map((call) => call.path)).toContain("/api/v3/moviefile?movieId=12")
@@ -102,6 +103,7 @@ describe("GET /api/library/:id", () => {
         id: "movie:48",
         overview: "A young runner chases one last race across the desert.",
         searchable: true,
+        monitored: true,
         interactiveSearch: true
       })
       expect(home.calls.some((call) => call.path.startsWith("/api/v3/moviefile"))).toBe(false)
@@ -112,13 +114,14 @@ describe("GET /api/library/:id", () => {
       })
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("a movie added for later: no Search now, an interactive search all the same", () =>
+  it.effect("a movie not monitored: no Search now, an interactive search all the same", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ answer: answering({ "radarr GET /api/v3/movie": notMonitored }) })
       expect(yield* api.title({ params: { id: "movie:48" } })).toEqual({
         id: "movie:48",
         overview: "A young runner chases one last race across the desert.",
         searchable: false,
+        monitored: false,
         interactiveSearch: true
       })
       // Not out yet: to pick all the same. On disk: nothing to pick, monitored or not.
@@ -240,6 +243,7 @@ describe("GET /api/library/:id", () => {
       const { api } = yield* phoneOn({ answer: answering({ "sonarr GET /api/v3/series": unmonitored }) })
       expect(yield* api.title({ params: { id: "series:3" } })).toMatchObject({
         searchable: false,
+        monitored: false,
         interactiveSearch: false
       })
     }).pipe(Effect.provide(TestApp)))
@@ -381,7 +385,7 @@ describe("POST /api/library/:id/search", () => {
       expect(writes(home)).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("a movie added for later: refused, Monitor or an interactive search is the way", () =>
+  it.effect("a movie not monitored: refused, Monitor or an interactive search is the way", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: answering({ "radarr GET /api/v3/movie": notMonitored }) })
       expect(yield* Effect.flip(api.search({ params: { id: "movie:48" } }))).toMatchObject({

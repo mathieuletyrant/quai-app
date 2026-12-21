@@ -86,6 +86,28 @@ struct ListRow<Trailing: View>: View {
     }
 }
 
+/// A row of a grouped section that turns something on or off: its title, and under it a caption when it has one.
+struct ToggleRow: View {
+    let title: String
+    /// Under the title; an empty one keeps its room and shows nothing.
+    var caption: String?
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(QuaiFont.body).foregroundStyle(Palette.primaryText)
+                if let caption, !caption.isEmpty {
+                    Text(caption).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
+                }
+            }
+        }
+        .tint(.quaiAccent)
+        .padding(.horizontal, 14)
+        .rowHeight(caption == nil ? 48 : 56)
+    }
+}
+
 extension ListRow where Trailing == Text {
     init(title: String, systemImage: String? = nil, iconColor: Color = Palette.accent, value: String, chevron: Bool = false) {
         self.init(title: title, systemImage: systemImage, iconColor: iconColor, chevron: chevron) { Text(value) }

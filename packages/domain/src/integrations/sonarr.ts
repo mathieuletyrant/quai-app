@@ -193,6 +193,8 @@ const LibrarySeries = Schema.Struct({
   titleSlug: Schema.optional(Schema.String),
   added: Schema.optional(Schema.String),
   monitored: Schema.optional(Schema.Boolean),
+  /** `all` or `none`: whether a season announced later is monitored. */
+  monitorNewItems: Schema.optional(Schema.String),
   /** continuing, ended, upcoming, deleted (from TheTVDB). */
   status: Schema.optional(Schema.String),
   /** The next monitored episode's air date, when one is coming. */
@@ -464,8 +466,66 @@ export const deleteSeries = (id: number, { files }: { readonly files: boolean })
   path: `/api/v3/series/${id}?deleteFiles=${files}&addImportListExclusion=false`
 })
 
-/** Sonarr follows the series: its seasons to come are monitored as they are announced. */
-export const monitorNewSeasons = (id: number): CallRequest => ({
+/** Sonarr monitors the series or stops, its seasons' own monitoring left as it is; nothing is searched. */
+export const monitorSeries = (id: number, monitored: boolean): CallRequest => ({
+  service: "sonarr",
+  method: "PUT",
+  path: "/api/v3/series/editor",
+  body: { seriesIds: [id], monitored }
+})
+
+/**
+ * Sonarr monitors one season or stops; the series and its other seasons as they are. Its episodes
+ * too: Sonarr's season pass leaves them as they were unless it is sent monitoring options
+ * (`SetEpisodeMonitoredStatus`: "Update the series without changing the episodes"), so a switch
+ * sends `monitorEpisodes` after it.
+ */
+export const monitorSeason = (id: number, seasonNumber: number, monitored: boolean): CallRequest => ({
+  service: "sonarr",
+  method: "POST",
+  path: "/api/v3/seasonpass",
+  body: { series: [{ id, seasons: [{ seasonNumber, monitored }] }] }
+})
+
+/**
+ * Sonarr monitors the series and these seasons of it, the others as they are. Their episodes with
+ * them: Sonarr monitors a season's episodes when the season becomes monitored along with its series.
+ */
+export const monitorSeasonsOf = (id: number, seasons: ReadonlyArray<number>): CallRequest => ({
+  service: "sonarr",
+  method: "POST",
+  path: "/api/v3/seasonpass",
+  body: {
+    series: [{ id, monitored: true, seasons: seasons.map((seasonNumber) => ({ seasonNumber, monitored: true })) }]
+  }
+})
+
+/** Sonarr's own search for one season, grabbing what it finds: only its monitored episodes. */
+export const searchSeason = (id: number, seasonNumber: number): CallRequest => ({
+  service: "sonarr",
+  method: "POST",
+  path: "/api/v3/command",
+  body: { name: "SeasonSearch", seriesId: id, seasonNumber }
+})
+
+/** Sonarr monitors these episodes or stops, by Sonarr's ids of them. */
+export const monitorEpisodes = (episodeIds: ReadonlyArray<number>, monitored: boolean): CallRequest => ({
+  service: "sonarr",
+  method: "PUT",
+  path: "/api/v3/episode/monitor",
+  body: { episodeIds: [...episodeIds], monitored }
+})
+
+/** Sonarr monitors the series' next seasons as they are announced, or stops; the series and its seasons as they are. */
+export const monitorNextSeasons = (id: number, monitored: boolean): CallRequest => ({
+  service: "sonarr",
+  method: "PUT",
+  path: "/api/v3/series/editor",
+  body: { seriesIds: [id], monitorNewItems: monitored ? "all" : "none" }
+})
+
+/** Sonarr follows the series: it is monitored, and so are its next seasons as they are announced. */
+export const followSeries = (id: number): CallRequest => ({
   service: "sonarr",
   method: "PUT",
   path: "/api/v3/series/editor",

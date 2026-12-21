@@ -42,22 +42,11 @@ extension Connection {
         return created
     }
 
-    /// Adds a title to Radarr or Sonarr: now (a series: these seasons), for later, or a series for
-    /// its next seasons; with the profile and folder chosen, else those of the title last added. Now
-    /// for an interactive search: monitored, nothing searched.
+    /// Adds a title to Radarr or Sonarr: a movie, a series' seasons, with Monitor and Search as chosen, or a
+    /// series for its next seasons; with the profile and folder chosen, else those of the title last added.
     /// Its library id, to open its page.
     func add(_ result: Components.Schemas.SearchResult, choice: AddChoice) async throws -> String {
-        let body = Components.Schemas.AddTitle(
-            kind: result.kind,
-            tmdbId: result.tmdbId,
-            tvdbId: result.tvdbId,
-            mode: choice.mode,
-            seasons: result.kind == .series && choice.mode == .now ? choice.seasons : nil,
-            interactiveSearch: choice.mode == .now && choice.search == .interactive ? true : nil,
-            qualityProfileId: choice.qualityProfileId,
-            rootFolderPath: choice.rootFolderPath
-        )
-        let added = try await requiredClient().addTitle(body: .json(body)).ok.body.json
+        let added = try await requiredClient().addTitle(body: .json(choice.body(for: result))).ok.body.json
         await loadLibrary()
         return added.id
     }

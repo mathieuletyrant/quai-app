@@ -493,7 +493,7 @@ Sonarr doesn't monitor with nothing on disk says *Not monitored*, in Sonarr's wo
 *title's torrents*. In a home with Bazarr its subtitles are the *title's subtitles*; without it, only
 those inside its files. What it misses is looked for there, by *Search now* or an *interactive
 search*. *Delete* is offered there, for the title and for each season that can go alone; *Monitor*,
-for a season Sonarr doesn't monitor. Under it, the title's *Title info*.
+as a switch for the title itself, for each season and for each episode. Under it, the title's *Title info*.
 _Avoid_: detail (in words people read)
 
 **Title's subtitles** (`TitleSubtitles`, `GET /api/library/:id/subtitles`). The languages a movie's
@@ -570,8 +570,8 @@ next title watched or added taking its place, until it is brought back (`bring-b
 for its sources; the titles set aside are under the ideas. Kept on Quai Home (`suggestions/set-aside/`).
 _Avoid_: muted, blocked, excluded (for a source), seed
 
-**Search now**. Radarr or Sonarr looking on the indexers, at once, for what a title or one season
-misses, and grabbing what it finds as it would on its own: a movie monitored, out and without its
+**Search now**. Radarr or Sonarr looking on the indexers, at once, for what a title, one season or
+one episode misses, and grabbing what it finds as it would on its own: a movie monitored, out and without its
 file; a series' monitored aired episodes without theirs, by episode (a season or series search would
 look for upgrades too). Never for a file already on disk. Offered on the *Title page*; journaled.
 To pick the release oneself: an *interactive search*.
@@ -581,8 +581,8 @@ _Avoid_: re-download, refresh, automatic search
 a season or one episode misses, to pick the one to grab; Radarr's and Sonarr's word. Offered on the
 *Title page* wherever *Search now* is (and on each missing episode, never for a whole series), for any
 movie without its file, one Radarr doesn't see out yet too (its `isAvailable` is a guess from TMDB's
-dates, the indexers say what there is), beside *Monitor* for a movie added for *later* (its grab then
-monitors the movie, with no search of Radarr's own), and by a *no source* fix. A release Radarr or Sonarr rejects is listed too, and asks before it is
+dates, the indexers say what there is), beside *Monitor* for a movie Radarr doesn't monitor (its grab leaves
+the movie not monitored: Radarr does nothing else), and by a *no source* fix. A release Radarr or Sonarr rejects is listed too, and asks before it is
 grabbed; so does any release while what it is for already downloads. *Best first*, as Radarr or Sonarr
 ranks them with the rejected last, or sorted by score, quality, seeders, size or age. A *pack left out*
 isn't listed, only counted.
@@ -647,20 +647,29 @@ _Avoid_: seeding time, age, uptime
 
 **Add** (`AddTitle`, `POST /api/library`). A title found by the *Search* put straight into Radarr or
 Sonarr, with the profile, folder and tags of the title last added there (the profile and folder can
-be changed when adding), by an iPhone with no *Requester*; Seerr has no part in it: *now*
-(monitored and searched for; a series, the seasons chosen, its new seasons too when every season
-is; or, the sheet's *Interactive search* chosen over *Search now*, monitored with nothing searched, its
-*interactive search* opening at once, a movie's or the one season's chosen, and for several seasons its
-*Title page* with each season's; its **Download** starts with the release grabbed, not in "Searching"), *later* (not monitored, its *Not monitored* fix let go at once: nothing downloads until
-*Monitor* on its *Title page*, or for a movie, a release grabbed from an *interactive search* there) or a series' *next seasons* (monitored, only the episodes yet to air,
+be changed when adding), by an iPhone with no *Requester*; Seerr has no part in it. Two settings
+apart, Radarr's and Sonarr's own. **Monitor**, on at first: monitored (a series, the seasons chosen,
+its new seasons too when every season is), else not, its *Not monitored* fix let go at once: nothing
+downloads on its own until *Monitor* on its *Title page*. **Search**: *Search now* at first (searched
+for at once); *Interactive search* (nothing searched, its *interactive search* opening at once, a
+movie's or the one season's chosen, and for several seasons its *Title page* with each season's; the
+release grabbed leaves a movie not monitored as it is); or *None* (nothing searched: monitored,
+Radarr or Sonarr takes it when a release comes by). Searched by anything but *Search now*, a movie's
+**Download** starts with the release grabbed, not in "Searching". Not monitored, no *Search now*
+(neither Radarr nor Sonarr searches what it doesn't monitor), and for a series no *Interactive
+search* either (Sonarr's is for the seasons it monitors): *None* alone. A series' sheet asks
+first which: *Seasons* (the ones chosen, with the two settings) or, beside them, its
+*next seasons* (monitored, only the episodes yet to air,
 and every season that comes; what aired stays as it is). A title Radarr or Sonarr already has gets
-its seasons chosen, or its next seasons, monitored instead. Seerr's requests can't do the last two,
+its seasons chosen, or its next seasons, monitored instead. Seerr's requests can do none of this,
 nor name a season TMDB doesn't list yet.
 _Avoid_: import, track, watchlist
 
 **Next seasons** (`nextSeasons`). The *Add* that follows a series from now on: what aired stays as
 it is (seen elsewhere, say), and each new season downloads as it airs. Also what *Delete* can leave a
-series that isn't over for: its files go, the series stays in Sonarr.
+series that isn't over for: its files go, the series stays in Sonarr. And a switch on a series'
+*Title page*, under its *Monitor* (`setNextSeasons`): whether Sonarr monitors each season announced
+later; the series and the seasons it has stay as they are, nothing is searched.
 _Avoid_: future seasons, new seasons
 
 **Request** (`MediaRequest`). A Seerr request for a title. The Requests flow and screen follow the
@@ -868,10 +877,16 @@ stop downloading from it. Quai remembers it disabled it.
 **Enable** (`enable`). Turning an indexer back on in Prowlarr: a tracker's from a ratio back, any
 disabled one at any time from the Trackers screen.
 
-**Monitor** (`monitor`). Monitoring a not monitored movie, or the seasons chosen of a series, and
-searching for them. From the To fix list, or from a not monitored title's *Title page* (one added
-for *later*): there, every season with aired episodes missing. On a series' *Title page*, also for
-one season Sonarr doesn't monitor that misses an aired episode (one *deleted*, or never added).
+**Monitor** (`setMonitored`). Whether Radarr or Sonarr monitors something, Radarr's and Sonarr's
+word: what it monitors, it downloads on its own. A switch, wherever it is, that searches nothing: on
+the add sheet (*Add*), and on the *Title page* for the movie or the whole series (among its facts;
+a series' seasons left as they are), for one season (with its episodes) and for one episode (each
+a bookmark, as in Sonarr: a season's on its heading). A whole title turned off has its *Not monitored* fix let go at once; a
+season's and an episode's switches wait while Sonarr doesn't monitor the series, which downloads
+nothing of it. To get what is monitored now, *Search now*. The To fix list's *Monitor*, on a *Not
+monitored* fix (`monitor`), is the one that also searches: the movie, or the seasons chosen, monitored
+and searched for. A Quai Home from before the switches has that same button on the *Title page*
+instead.
 
 **Delete** (`delete`). Taking a movie, or a whole series, out of the library with its files, from its
 *Title page*, a long press in the *Library* or a not monitored title's fix: from Radarr or Sonarr
@@ -893,7 +908,7 @@ _Avoid_: snooze
 **Let it go** (`letGo`). Letting a planned deletion or a stuck removal happen, or a movie stay not
 monitored, and hiding its fix for good. What was let go that *Keep* still applies to (a planned
 deletion, a stuck removal) is listed under the To fix list ("2 let go", `Fixes.letGo`), each kept
-after all from its menu; not what is ignored for now, nor a not monitored title added for later.
+after all from its menu; not what is ignored for now, nor a title added not monitored.
 _Avoid_: dismiss
 
 **Keep**. Stopping a planned deletion (Reclaimerr protects the title) or a stuck removal (Cleanuparr

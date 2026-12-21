@@ -15,7 +15,9 @@ struct TitleDetailView: View {
     @State private var adding: SearchResult?
     /// The series' id while the add flow works on it.
     @State private var working: String?
-    @State private var monitoring = false
+    @State private var monitorButtonRunning = false
+    /// What each Monitor switch is being turned to, by its id, while Radarr or Sonarr is asked.
+    @State private var switching: [String: Bool] = [:]
     @State private var notice: String?
     @State private var noticeTitle = "Added"
     @State private var failure: String?
@@ -126,6 +128,8 @@ struct TitleDetailView: View {
                     ListRow(title: "Added", value: Date(timeIntervalSince1970: addedAt).formatted(date: .abbreviated, time: .omitted))
                 }
                 ListRow(title: "In", value: item.serviceName)
+                monitorSwitch
+                nextSeasonsSwitch
             }
             if let file = detail?.file {
                 MediaFileSection(
@@ -138,6 +142,9 @@ struct TitleDetailView: View {
                     search: searchNow, grabbed: grabbed,
                     interactiveSearch: detail?.interactiveSearch == true ? { id, code in openInteractiveSearch(id, code: code) } : nil,
                     monitor: monitorSeason,
+                    monitoring: hasMonitorSwitch ? SeasonsMonitoring(
+                        series: detail?.monitored == true, switching: switching, set: setMonitored
+                    ) : nil,
                     delete: { seasonToDelete = TitleToDelete(id: $0.id, title: item.title, seasonName: $0.name, titleId: item.id) },
                     subtitles: subtitles, subtitlesSearch: subtitlesSearch, searchSubtitles: searchSubtitles
                 )
@@ -186,14 +193,20 @@ struct TitleDetailView: View {
         .failureAlert(failureTitle, failure: $failure)
     }
 
-    /// A title Radarr or Sonarr doesn't monitor (one added for later): Monitor, and for a movie that is
-    /// out, an interactive search beside it, whose grab monitors it without searching on its own.
+    /// The Monitor switch replaces the Monitor button; a Quai Home older than it keeps the button.
+    private var hasMonitorSwitch: Bool { detail?.monitored != nil }
+
+    /// A title Radarr or Sonarr doesn't monitor (one added with Monitor off): for a movie, an interactive
+    /// search, whose grab leaves it not monitored. Its Monitor switch is among its facts; a Quai Home older
+    /// than the switch shows the Monitor button here instead, which also searches.
     @ViewBuilder private var notMonitoredActions: some View {
         if let detail, item.kind == .movie, detail.interactiveSearch == true, !detail.searchable {
             if grabbed.has(allOf: detail) {
                 grabbedTile
-            } else if monitoring {
+            } else if monitorButtonRunning {
                 ProgressView().frame(maxWidth: .infinity)
+            } else if hasMonitorSwitch {
+                interactiveSearchButton
             } else {
                 // One under the other where the page is too narrow (its left column on a wide screen) or the text too large.
                 ViewThatFits(in: .horizontal) {
@@ -201,7 +214,7 @@ struct TitleDetailView: View {
                     VStack(spacing: 10) { monitorOrPick }
                 }
             }
-        } else {
+        } else if !hasMonitorSwitch {
             monitorButton
         }
     }
@@ -211,10 +224,10 @@ struct TitleDetailView: View {
         interactiveSearchButton
     }
 
-    /// Monitor (GLOSSARY): a title Radarr or Sonarr doesn't monitor (one added for later), monitored
-    /// and searched for: a series, every season with aired episodes missing.
+    /// The Monitor button of a Quai Home older than the switch: a title Radarr or Sonarr doesn't monitor,
+    /// monitored and searched for: a series, every season with aired episodes missing.
     @ViewBuilder private var monitorButton: some View {
-        if monitoring {
+        if monitorButtonRunning {
             ProgressView().frame(maxWidth: .infinity)
         } else {
             Button("Monitor") { monitor() }
@@ -224,7 +237,7 @@ struct TitleDetailView: View {
     }
 
     private func monitor() {
-        monitoring = true
+        monitorButtonRunning = true
         notice = nil
         Task {
             do {
@@ -235,11 +248,63 @@ struct TitleDetailView: View {
                 failureTitle = "Couldn't monitor it"
                 failure = error.message(replacing: failure)
             }
-            monitoring = false
+            monitorButtonRunning = false
         }
     }
 
-    /// Monitor for one season Sonarr doesn't monitor: once asked, the season says it is searched for.
+    /// The title's Monitor switch: whether Radarr monitors the movie, or Sonarr the series. Turning it searches
+    /// nothing. Not shown by a Quai Home older than it.
+    @ViewBuilder private var monitorSwitch: some View {
+        if let monitored = detail?.monitored {
+            MonitorToggle(
+                isOn: monitored, turningTo: switching[item.id], serviceName: item.serviceName, identifier: "monitor-switch"
+            ) { setMonitored(item.id, $0) }
+        }
+    }
+
+    /// A series' Next seasons switch: whether Sonarr monitors the seasons announced later. Not shown for a movie,
+    /// nor by a Quai Home older than it.
+    @ViewBuilder private var nextSeasonsSwitch: some View {
+        if let nextSeasons = detail?.nextSeasons {
+            MonitorToggle(
+                title: "Next seasons", line: MonitorSwitch.nextSeasonsLine, isOn: nextSeasons,
+                turningTo: switching[Self.nextSeasonsKey], serviceName: item.serviceName, identifier: "next-seasons-switch"
+            ) { monitored in
+                turn(Self.nextSeasonsKey, to: monitored, failureTitle: MonitorSwitch.nextSeasonsFailureTitle) {
+                    try await connection.setNextSeasons(item.id, monitored)
+                }
+            }
+        }
+    }
+
+    /// Where the Next seasons switch waits among the switches being turned: no library id is that.
+    private static let nextSeasonsKey = "nextSeasons"
+
+    /// A Monitor switch turned, by the id of what it is for: the title, a season or an episode.
+    private func setMonitored(_ id: String, _ monitored: Bool) {
+        turn(id, to: monitored, failureTitle: MonitorSwitch.failureTitle(turningOn: monitored)) {
+            try await connection.setMonitored(id, monitored)
+        }
+    }
+
+    /// A switch of the page turned: it shows where it goes while its service is asked, then the page reads again.
+    private func turn(_ key: String, to monitored: Bool, failureTitle title: String, _ write: @escaping @MainActor () async throws -> Void) {
+        switching[key] = monitored
+        notice = nil
+        Task {
+            do {
+                try await Felt.result(await write())
+                await loadDetail()
+            } catch {
+                failureTitle = title
+                failure = error.message(replacing: failure)
+            }
+            switching[key] = nil
+        }
+    }
+
+    /// The Monitor button of an older Quai Home for one season Sonarr doesn't monitor: once asked, the season says
+    /// it is searched for.
     private func monitorSeason(_ id: String) {
         searching = id
         Task {

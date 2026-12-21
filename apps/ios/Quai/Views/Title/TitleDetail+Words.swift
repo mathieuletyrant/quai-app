@@ -76,6 +76,10 @@ extension SeasonDetail {
     /// Whether an episode of it is one of those missing, as its Quai Home says.
     func misses(_ episode: SeasonEpisode) -> Bool { missing.contains { $0.episode == episode.episode } }
 
+    /// The id an episode's own searches go by (Search now, an interactive search): one the season misses, in a
+    /// season that is searched, from a Quai Home that names episodes; nil otherwise.
+    func searchableId(of episode: SeasonEpisode) -> String? { isSearched && misses(episode) ? episode.id : nil }
+
     /// The episodes an unfolded season lists: every one, from a Quai Home that sends them; else only
     /// those missing, as an older one did.
     var listed: [SeasonEpisode] {
@@ -94,6 +98,35 @@ extension SeasonDetail {
 extension Components.Schemas.TitleDetail {
     /// Whether anything of it is on disk, for a torrent to seed.
     var hasFiles: Bool { file != nil || seasons?.contains { $0.have > 0 } == true }
+}
+
+/// What a Monitor switch of the Title page says: the title's, a season's.
+enum MonitorSwitch {
+    /// Under its name: what Radarr or Sonarr does with the title, as the switch stands.
+    static func line(on: Bool, serviceName: String) -> String {
+        on ? "\(serviceName) downloads what it misses" : "\(serviceName) downloads nothing for it"
+    }
+
+    static func failureTitle(turningOn: Bool) -> String {
+        turningOn ? "Couldn't monitor it" : "Couldn't stop monitoring it"
+    }
+
+    /// Under a series' Next seasons switch: what Sonarr does with a season announced later.
+    static func nextSeasonsLine(on: Bool) -> String {
+        on ? "Sonarr monitors each new season" : "Sonarr leaves new seasons not monitored"
+    }
+
+    static let nextSeasonsFailureTitle = "Couldn't change its next seasons"
+
+    /// An episode's, a bookmark as in Sonarr, for VoiceOver: what a tap does.
+    static func episodeLabel(on: Bool, episode: Int) -> String {
+        on ? "Stop monitoring episode \(episode)" : "Monitor episode \(episode)"
+    }
+
+    /// A season's, the same bookmark on its heading: a tap turns its episodes with it.
+    static func seasonLabel(on: Bool, season: String) -> String {
+        on ? "Stop monitoring \(season)" : "Monitor \(season)"
+    }
 }
 
 /// How much of a season, or of a whole series, is on disk.

@@ -129,9 +129,9 @@ export const movieAvailabilityRead = (
 /**
  * Radarr pushes: added, grabbed, imported and deleted come by webhook (an import is a disk mark too). It has no actions yet. A movie added
  * before it is out (Radarr lists it "Not Available") starts nothing: Radarr won't search it until
- * then, and its grab starts the activity on the day. Nor does one added not monitored (Add, for
- * later): nothing searches it until it is monitored. Nor one added for an interactive search (`AddedToPick`):
- * its grab starts the activity. When Radarr can't say, the activity starts.
+ * then, and its grab starts the activity on the day. Nor does one added not monitored (Add):
+ * nothing searches it until it is monitored. Nor one added with nothing searched (`AddedToPick`: an
+ * interactive search, or none): its grab starts the activity. When Radarr can't say, the activity starts.
  * With no webhook to Quai Home (GLOSSARY: No webhook), its history is read instead, every minute.
  */
 export const radarr = Effect.gen(function*() {
@@ -386,10 +386,18 @@ export const deleteMovie = (id: number, { files }: { readonly files: boolean }):
   path: `/api/v3/movie/${id}?deleteFiles=${files}&addImportExclusion=false`
 })
 
-/** Radarr monitors the movie, and searches nothing for it until it is asked to. */
-export const monitorMovie = (id: number): CallRequest => ({
+/** Radarr's own search for the movie, grabbing what it finds: only for one it monitors. */
+export const searchMovie = (id: number): CallRequest => ({
+  service: "radarr",
+  method: "POST",
+  path: "/api/v3/command",
+  body: { name: "MoviesSearch", movieIds: [id] }
+})
+
+/** Radarr monitors the movie (or stops), and searches nothing for it until it is asked to. */
+export const monitorMovie = (id: number, monitored = true): CallRequest => ({
   service: "radarr",
   method: "PUT",
   path: "/api/v3/movie/editor",
-  body: { movieIds: [id], monitored: true }
+  body: { movieIds: [id], monitored }
 })

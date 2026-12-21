@@ -190,9 +190,19 @@ export const TitleDetail = Schema.Struct({
    */
   searchable: Schema.Boolean,
   /**
+   * Whether Radarr monitors the movie, or Sonarr the series (its seasons apart): the Title page's
+   * Monitor switch. Absent from a Quai Home older than it.
+   */
+  monitored: Schema.optionalKey(Schema.Boolean),
+  /**
+   * A series: whether Sonarr monitors its next seasons, each as it is announced: the Title page's
+   * Next seasons switch. Absent for a movie, and from a Quai Home older than it.
+   */
+  nextSeasons: Schema.optionalKey(Schema.Boolean),
+  /**
    * Whether an interactive search can be run for it, or for a season or an episode it misses: as
-   * `searchable`, and for a movie added for later that is out and without its file (its grab then
-   * monitors it). Absent from a Quai Home older than it.
+   * `searchable`, and for a movie without its file that Radarr doesn't monitor or that isn't out (its
+   * grab leaves it as it is). Absent from a Quai Home older than it.
    */
   interactiveSearch: Schema.optionalKey(Schema.Boolean)
 }).annotate({ identifier: "TitleDetail" })
@@ -205,6 +215,12 @@ export const TitleTorrent = Schema.Struct({
   seasons: Schema.Array(Schema.Int)
 }).annotate({ identifier: "TitleTorrent" })
 export type TitleTorrent = typeof TitleTorrent.Type
+
+/** A Monitor switch of the Title page (the title's, a season's, an episode's, its next seasons'), turned on or off. */
+export const SetMonitored = Schema.Struct({
+  monitored: Schema.Boolean
+}).annotate({ identifier: "SetMonitored" })
+export type SetMonitored = typeof SetMonitored.Type
 
 /** The torrents seeding the files a title has in the library now: only those Quai is sure of. */
 export const TitleTorrents = Schema.Struct({
@@ -329,28 +345,44 @@ export class LibraryFailed extends Schema.TaggedError<LibraryFailed>()("LibraryF
 
 /**
  * How a title is added to Radarr or Sonarr:
- * - `now`: monitored and searched for at once (a series: the seasons chosen);
- * - `later`: not monitored, nothing downloads until Monitor on its page; its *Not monitored* fix is
- *   let go at once;
+ * - `now`: a movie, or the seasons chosen of a series, as `monitor` and `search` say. From an app
+ *   older than them: monitored and searched for at once;
+ * - `later`: an older app's word for not monitored and nothing searched (`monitor` false, `search`
+ *   `none`);
  * - `nextSeasons` (a series): monitored, only the episodes yet to air, and every season that comes.
  */
 export const AddMode = Schema.Literals(["now", "later", "nextSeasons"]).annotate({ identifier: "AddMode" })
 export type AddMode = typeof AddMode.Type
+
+/**
+ * What is searched as a title is added:
+ * - `now`: Radarr or Sonarr searches and grabs. Only for a monitored title: neither searches one
+ *   it doesn't monitor;
+ * - `interactive`: nothing; the app opens the title's releases, to pick one there. A series: only
+ *   monitored, Sonarr's seasons are searched once it monitors them;
+ * - `none`: nothing.
+ */
+export const AddSearch = Schema.Literals(["now", "interactive", "none"]).annotate({ identifier: "AddSearch" })
+export type AddSearch = typeof AddSearch.Type
 
 const positive = Schema.Int.check(Schema.isGreaterThan(0))
 
 /**
  * A title added straight to Radarr or Sonarr: a movie by its TMDB id, a series by its TVDB id (or
  * its TMDB id, which Sonarr looks up). With the profile and folder chosen, else those of the title
- * last added there (`AddChoices`). A series added now names its seasons (at least one); one Sonarr
- * already has gets them monitored and searched for. `interactiveSearch` (now only): monitored, and
- * nothing searched: the app opens the title's page, to pick the release there.
+ * last added there (`AddChoices`). Two settings apart, but for a series' next seasons: `monitor`
+ * (monitored, else not: nothing downloads on its own, and its *Not monitored* fix is let go at
+ * once) and `search`. A series names the seasons they are for (at least one, none when neither is
+ * asked); one Sonarr already has gets them. From an older app, `mode` says both, and
+ * `interactiveSearch` its `interactive` search.
  */
 export const AddTitle = Schema.Struct({
   kind: TitleKind,
   tmdbId: Schema.optionalKey(positive),
   tvdbId: Schema.optionalKey(positive),
   mode: AddMode,
+  monitor: Schema.optionalKey(Schema.Boolean),
+  search: Schema.optionalKey(AddSearch),
   seasons: Schema.optionalKey(Schema.Array(positive)),
   interactiveSearch: Schema.optionalKey(Schema.Boolean),
   qualityProfileId: Schema.optionalKey(positive),
@@ -376,7 +408,9 @@ export const AddChoices = Schema.Struct({
   /** A series' seasons but the specials; none for a movie. */
   seasons: Schema.Array(SeasonChoice),
   /** This Quai Home adds a title now without searching for it (`AddTitle.interactiveSearch`). Absent from one older than it. */
-  interactiveSearch: Schema.optionalKey(Schema.Boolean)
+  interactiveSearch: Schema.optionalKey(Schema.Boolean),
+  /** This Quai Home takes `AddTitle.monitor` and `search`. Absent from one older than them. */
+  monitor: Schema.optionalKey(Schema.Boolean)
 }).annotate({ identifier: "AddChoices" })
 export type AddChoices = typeof AddChoices.Type
 
@@ -466,7 +500,7 @@ export class LibraryGroup extends HttpApiGroup.make("library")
     })
       .annotate(OpenApi.Identifier, "addChoices")
       .middleware(DeviceAuth),
-    // Adds a title to Radarr or Sonarr: now, for later, or a series for its next seasons. Not found:
+    // Adds a title to Radarr or Sonarr, with Monitor and Search as asked, or a series for its next seasons. Not found:
     // no Radarr or Sonarr for its kind, or a title it doesn't know.
     HttpApiEndpoint.post("add", "/library", {
       payload: AddTitle,
@@ -482,6 +516,26 @@ export class LibraryGroup extends HttpApiGroup.make("library")
       error: [NothingToSearch, LibraryFailed, HttpApiError.NotFound]
     })
       .annotate(OpenApi.Identifier, "monitorLibraryTitle")
+      .middleware(DeviceAuth),
+    // A Monitor switch of the Title page: Radarr monitors the movie or not; Sonarr the series (its
+    // seasons as they are), one season with its episodes (`series:<id>:s<n>`) or one episode
+    // (`series:<id>:s<n>:e<n>`). Nothing is searched; a whole title turned off has its Not monitored
+    // fix let go at once.
+    HttpApiEndpoint.put("setMonitored", "/library/:id/monitor", {
+      params: id,
+      payload: SetMonitored,
+      error: [LibraryFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "setTitleMonitored")
+      .middleware(DeviceAuth),
+    // A series' Next seasons switch: Sonarr monitors the seasons to come, or not. The series and the
+    // seasons it has stay as they are; nothing is searched.
+    HttpApiEndpoint.put("setNextSeasons", "/library/:id/next-seasons", {
+      params: id,
+      payload: SetMonitored,
+      error: [LibraryFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "setTitleNextSeasons")
       .middleware(DeviceAuth),
     // What deleting it would take, for the confirmation: a title, or one season (`series:<id>:s<n>`).
     HttpApiEndpoint.get("deletion", "/library/:id/deletion", {

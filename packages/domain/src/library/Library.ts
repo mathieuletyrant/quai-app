@@ -35,7 +35,8 @@ import {
   monitorMovie,
   movieFilesRead,
   type RadarrMovie,
-  radarrMoviesRead
+  radarrMoviesRead,
+  searchMovie
 } from "../integrations/radarr.ts"
 import {
   episodeFilesRead,
@@ -43,6 +44,10 @@ import {
   episodesRead,
   FoundSeries,
   librarySeries,
+  monitorEpisodes,
+  monitorNextSeasons,
+  monitorSeason,
+  monitorSeries,
   seasonsToAdd,
   sonarrSeriesRead
 } from "../integrations/sonarr.ts"
@@ -56,6 +61,7 @@ import {
   type AddedTitle,
   type AddPlan,
   addPlan,
+  asked,
   choicesOf,
   chosenSettings,
   looked,
@@ -135,8 +141,8 @@ export class Library extends Context.Service<Library, {
    */
   readonly choices: (title: TitleIds) => Effect.Effect<AddChoices, TitleError>
   /**
-   * Add: a title the *Search* found put in Radarr or Sonarr (`AddTitle.ts`). Added for later, its
-   * Not monitored fix is let go at once. Not found: as `choices`.
+   * Add: a title the *Search* found put in Radarr or Sonarr (`AddTitle.ts`). Added not monitored,
+   * its Not monitored fix is let go at once. Not found: as `choices`.
    */
   readonly add: (
     device: { readonly name: string },
@@ -147,6 +153,13 @@ export class Library extends Context.Service<Library, {
    * episodes missing, monitored and searched for: the To fix list's Monitor, on its fix.
    */
   readonly monitor: (libraryId: LibraryId.LibraryId) => Effect.Effect<void, TitleError | NothingToSearch>
+  /**
+   * The Title page's Monitor switch: Radarr monitors the movie or stops, Sonarr the series (its
+   * seasons as they are). Nothing is searched. Turned off, its Not monitored fix is let go at once.
+   */
+  readonly setMonitored: (libraryId: LibraryId.LibraryId, monitored: boolean) => Effect.Effect<void, TitleError>
+  /** A series' Next seasons switch: Sonarr monitors its seasons to come or stops. Nothing else changes. */
+  readonly setNextSeasons: (libraryId: LibraryId.LibraryId, monitored: boolean) => Effect.Effect<void, TitleError>
 }>()("quai/Library") {
   static readonly layer = Layer.effect(
     Library,
@@ -261,7 +274,7 @@ export class Library extends Context.Service<Library, {
               service,
               title: movie.title,
               text: `Searched for: ${movie.title}`,
-              body: { name: "MoviesSearch", movieIds: [movie.id] }
+              body: searchMovie(movie.id).body
             }
           }
           const { missing, series, service } = missed
@@ -290,8 +303,8 @@ export class Library extends Context.Service<Library, {
       const failed = (message: string) => new LibraryFailed({ message })
 
       /**
-       * What an interactive search for this id looks for: a movie not monitored too, then monitored once
-       * its release is grabbed. A whole series isn't found: the app asks season by season.
+       * What an interactive search for this id looks for: a movie not monitored too, left so once its
+       * release is grabbed. A whole series isn't found: the app asks season by season.
        */
       const wantedBy = (libraryId: LibraryId.LibraryId) =>
         Effect.gen(function*() {
@@ -301,8 +314,7 @@ export class Library extends Context.Service<Library, {
             return {
               service,
               title: movie.title,
-              wanted: { kind: "movie" as const, movieId: movie.id },
-              monitors: movie.monitored === false
+              wanted: { kind: "movie" as const, movieId: movie.id }
             }
           }
           const { episodes, missing, season, series, service } = missed
@@ -318,8 +330,7 @@ export class Library extends Context.Service<Library, {
               seasonNumber: season,
               episodeIds: missing.map((episode) => episode.id),
               missingIds: missingInSeason.map((episode) => episode.id)
-            },
-            monitors: false
+            }
           }
         })
 
@@ -328,24 +339,14 @@ export class Library extends Context.Service<Library, {
       const releases = (libraryId: LibraryId.LibraryId) =>
         Effect.flatMap(wantedBy(libraryId), ({ wanted }) => searchReleases(searcher, wanted))
 
-      /**
-       * Grabs the release picked. A movie not monitored (added for later) is monitored after it, not
-       * before: a grab refused leaves it as it was, and Radarr searches nothing on its own meanwhile.
-       * Its monitoring refused is the journal's: the release is grabbed all the same.
-       */
+      /** Grabs the release picked, and nothing else: a movie not monitored stays so (Add, Monitor off). */
       const grab = (libraryId: LibraryId.LibraryId, release: GrabRelease) =>
         Effect.gen(function*() {
-          const { monitors, service, title, wanted } = yield* wantedBy(libraryId)
+          const { service, title, wanted } = yield* wantedBy(libraryId)
           yield* journal.outcome(
             { level: "info", source: service, kind: "library.grab", text: `Grabbed a release: ${title}`, title },
             grabRelease(searcher, wanted, release)
           )
-          if (monitors && wanted.kind === "movie") {
-            yield* journal.outcome(
-              { level: "info", source: service, kind: "library.monitor", text: `Monitored: ${title}`, title },
-              reads.write(monitorMovie(wanted.movieId), failed)
-            ).pipe(Effect.ignore)
-          }
         })
 
       /** A lookup's answer: Radarr or Sonarr silent said in words, an unknown title not found. */
@@ -417,7 +418,8 @@ export class Library extends Context.Service<Library, {
             qualityProfileId: settings.qualityProfileId,
             rootFolderPath: settings.rootFolderPath,
             seasons: Option.match(series, { onNone: () => [], onSome: seasonsToAdd }),
-            interactiveSearch: true
+            interactiveSearch: true,
+            monitor: true
           }
         })
 
@@ -438,6 +440,8 @@ export class Library extends Context.Service<Library, {
             case "Refused":
               return yield* failed(plan.message)
             case "Change":
+              // Nothing to change (a movie held, its release to pick): nothing for the journal.
+              if (plan.calls.length === 0) return plan.id
               yield* logged(Effect.forEach(plan.calls, (call) => reads.write(call, failed), { discard: true }))
               return plan.id
             case "Post": {
@@ -463,15 +467,17 @@ export class Library extends Context.Service<Library, {
           const named = request.tvdbId === undefined ? `TMDB ${request.tmdbId}` : `TVDB ${request.tvdbId}`
           const { id: held, title = named } = looked(found)
           const plan = addPlan(found, settings, request)
+          const settled = asked(request)
+          const posted = plan._tag === "Post" && settled !== undefined
           // Radarr's webhook comes before its answer: said first, so it starts no Download in "Searching".
-          if (plan._tag === "Post" && request.interactiveSearch === true && request.tmdbId !== undefined) {
+          if (posted && request.kind === "movie" && settled.search !== "now" && request.tmdbId !== undefined) {
             yield* toPick.mark(request.tmdbId)
           }
           const id = yield* run(plan, service, {
             title,
             text: addedText(request, title, device.name, held !== undefined)
           })
-          if (request.mode === "later") {
+          if (posted && !settled.monitor) {
             // Not monitored on purpose: its fix is let go before the To fix list ever shows it.
             yield* fixes.letGoAhead(
               request.kind === "movie" ? FixId.notMonitoredMovie(id) : FixId.notMonitoredSeries(id)
@@ -484,7 +490,7 @@ export class Library extends Context.Service<Library, {
        * Monitor for one season Sonarr doesn't monitor (one deleted, or never added): monitored and
        * searched for, as a Not monitored fix does for the seasons chosen.
        */
-      const monitorSeason = (seriesId: number, number: number) =>
+      const monitorAndSearchSeason = (seriesId: number, number: number) =>
         Effect.gen(function*() {
           const [series, episodes] = yield* Effect.all([seriesOf(seriesId), required(episodesRead(seriesId))], {
             concurrency: "unbounded"
@@ -514,7 +520,7 @@ export class Library extends Context.Service<Library, {
         Effect.gen(function*() {
           const season = LibraryId.parse(libraryId)
           if (season?.season !== undefined && season.episode === undefined) {
-            return yield* monitorSeason(season.id, season.season)
+            return yield* monitorAndSearchSeason(season.id, season.season)
           }
           const parsed = yield* wholeTitle(libraryId)
           const fixId = parsed.kind === "movie"
@@ -538,6 +544,92 @@ export class Library extends Context.Service<Library, {
           )
         })
 
+      /** What a series' Monitor switch writes: the series' (its seasons as they are), one season's, one episode's. */
+      const seriesMonitoring = (parsed: LibraryId.Parsed, monitored: boolean) =>
+        Effect.gen(function*() {
+          const series = yield* seriesOf(parsed.id)
+          const { episode: number, season } = parsed
+          if (season === undefined) {
+            return {
+              service: "sonarr" as const,
+              title: series.title,
+              calls: [monitorSeries(series.id, monitored)],
+              fix: FixId.notMonitoredSeries(series.id)
+            }
+          }
+          const episodes = yield* required(episodesRead(series.id))
+          if (number === undefined) {
+            const known = (series.seasons ?? []).some((listed) => listed.seasonNumber === season)
+            if (!known) return yield* new HttpApiError.NotFound()
+            const ids = episodes.filter((listed) => listed.seasonNumber === season).map((listed) => listed.id)
+            return {
+              service: "sonarr" as const,
+              title: `${series.title} · ${seasonName(season)}`,
+              // The season, then its episodes: Sonarr's season pass leaves them as they were.
+              calls: [
+                monitorSeason(series.id, season, monitored),
+                ...(ids.length === 0 ? [] : [monitorEpisodes(ids, monitored)])
+              ]
+            }
+          }
+          const episode = episodes.find((listed) => listed.seasonNumber === season && listed.episodeNumber === number)
+          if (episode === undefined) return yield* new HttpApiError.NotFound()
+          return {
+            service: "sonarr" as const,
+            title: episodeLabel(series.title, [episode]),
+            calls: [monitorEpisodes([episode.id], monitored)]
+          }
+        })
+
+      /** What a Monitor switch writes, and the Not monitored fix a whole title turned off lets go. */
+      const monitoring = (libraryId: LibraryId.LibraryId, monitored: boolean) =>
+        Effect.gen(function*() {
+          const parsed = LibraryId.parse(libraryId)
+          if (parsed === undefined) return yield* new HttpApiError.NotFound()
+          if (parsed.kind === "series") return yield* seriesMonitoring(parsed, monitored)
+          const movie = yield* movieOf(parsed.id)
+          return {
+            service: "radarr" as const,
+            title: movie.title,
+            calls: [monitorMovie(movie.id, monitored)],
+            fix: FixId.notMonitoredMovie(movie.id)
+          }
+        })
+
+      const setMonitored = (libraryId: LibraryId.LibraryId, monitored: boolean) =>
+        Effect.gen(function*() {
+          const { calls, fix, service, title } = yield* monitoring(libraryId, monitored)
+          yield* journal.outcome(
+            {
+              level: "info",
+              source: service,
+              kind: "library.monitor",
+              text: `${monitored ? "Monitored" : "Stopped monitoring"}: ${title}`,
+              title
+            },
+            Effect.forEach(calls, (call) => reads.write(call, failed), { discard: true })
+          )
+          // Not monitored on purpose, as one added so: its fix never shows.
+          if (!monitored && fix !== undefined) yield* fixes.letGoAhead(fix)
+        })
+
+      const setNextSeasons = (libraryId: LibraryId.LibraryId, monitored: boolean) =>
+        Effect.gen(function*() {
+          const parsed = LibraryId.parse(libraryId)
+          if (parsed?.kind !== "series" || parsed.season !== undefined) return yield* new HttpApiError.NotFound()
+          const series = yield* seriesOf(parsed.id)
+          yield* journal.outcome(
+            {
+              level: "info",
+              source: "sonarr",
+              kind: "library.monitor",
+              text: `Next seasons ${monitored ? "monitored" : "no longer monitored"}: ${series.title}`,
+              title: series.title
+            },
+            reads.write(monitorNextSeasons(series.id, monitored), failed)
+          )
+        })
+
       return {
         list,
         title,
@@ -547,7 +639,9 @@ export class Library extends Context.Service<Library, {
         grab: (libraryId, release) => changes.changing("releaseGrabbed", grab(libraryId, release)),
         choices,
         add: (device, request) => changes.changing("titleAdded", add(device, request)),
-        monitor
+        monitor,
+        setMonitored,
+        setNextSeasons
       }
     })
   ).pipe(Layer.provide(TitleReads.layer))

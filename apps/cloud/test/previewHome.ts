@@ -60,6 +60,13 @@ const lookedUp = (service: keyof typeof searchFixtures, path?: string): Recordin
   return { json: path === undefined ? [] : titles(path).filter((title) => bare(title.title) === named) }
 }
 
+/** Radarr's lookup of one movie by its TMDB id (adding it): the search's movie, a 404 for any other. */
+const movieByTmdbId: Recording = (call) => {
+  const tmdbId = Number(new URL(call.path, "http://home").searchParams.get("tmdbId"))
+  const movie = (fixture(searchFixtures.radarr) as ReadonlyArray<Looked>).find((title) => title.tmdbId === tmdbId)
+  return movie === undefined ? { status: 404, json: { message: "NotFound" } } : { json: movie }
+}
+
 /**
  * What answers a query by its parent (`?movieId=12`, `?seriesId=3`): the fixture's rows of that
  * parent, their dates moved to today.
@@ -225,6 +232,10 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   // and Half Light, not (their symbol).
   "radarr GET /api/v3/movie/lookup": lookedUp("radarr", "demo/radarr/movie-lookup.json"),
   "sonarr GET /api/v3/series/lookup": lookedUp("sonarr"),
+  "radarr GET /api/v3/movie/lookup/tmdb": movieByTmdbId,
+  // Add: said done, and the library stays as it is (the demo is one home for everyone).
+  "radarr POST /api/v3/movie": { status: 201, json: { id: 9001 } },
+  "sonarr POST /api/v3/series": { status: 201, json: { id: 9001 } },
   // What a title is added with.
   "radarr GET /api/v3/qualityprofile": "demo/radarr/qualityprofile.json",
   "sonarr GET /api/v3/qualityprofile": "demo/sonarr/qualityprofile.json",
@@ -249,6 +260,9 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   ...Object.fromEntries([3, 7, 11, 13].map((id) => [`sonarr DELETE /api/v3/series/${id}`, { json: {} }])),
   "sonarr PUT /api/v3/series/editor": { json: {} },
   "sonarr POST /api/v3/seasonpass": { json: {} },
+  // The Monitor switches (a series' and its next seasons' go to the editor above): taken, and each stays as recorded.
+  "radarr PUT /api/v3/movie/editor": { json: {} },
+  "sonarr PUT /api/v3/episode/monitor": { status: 202, json: [] },
   "sonarr DELETE /api/v3/episodefile/bulk": { json: {} },
   "qbittorrent POST /api/v2/torrents/delete": { json: {} },
   // Transfers' Pause and Resume: taken, the recorded torrents staying as they are.

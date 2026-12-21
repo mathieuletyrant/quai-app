@@ -60,14 +60,30 @@ extension Connection {
         })
     }
 
-    /// Monitor, from a title's page: a not monitored title monitored and searched for.
+    /// Monitor, the button a Quai Home older than the Monitor switch still has: a not monitored title monitored
+    /// and searched for.
     func monitor(_ item: LibraryItem) async throws {
         _ = try await requiredClient().monitorLibraryTitle(path: .init(id: item.id)).noContent
         await loadLibrary()
         await loadFixes()
     }
 
-    /// Monitor, from a series' page, for one season Sonarr doesn't monitor (`series:<id>:s<n>`).
+    /// A Monitor switch of the Title page, by the id of what it is for (the title, a season, an episode): Radarr
+    /// or Sonarr monitors it or stops, nothing searched.
+    func setMonitored(_ id: String, _ monitored: Bool) async throws {
+        _ = try await requiredClient()
+            .setTitleMonitored(path: .init(id: id), body: .json(.init(monitored: monitored))).noContent
+        await loadLibrary()
+        await loadFixes()
+    }
+
+    /// A series' Next seasons switch: Sonarr monitors its seasons to come or stops, nothing else changed.
+    func setNextSeasons(_ id: String, _ monitored: Bool) async throws {
+        _ = try await requiredClient()
+            .setTitleNextSeasons(path: .init(id: id), body: .json(.init(monitored: monitored))).noContent
+    }
+
+    /// Monitor, as above for an older Quai Home, for one season Sonarr doesn't monitor (`series:<id>:s<n>`).
     func monitorSeason(_ id: String) async throws {
         _ = try await requiredClient().monitorLibraryTitle(path: .init(id: id)).noContent
         await loadLibrary()

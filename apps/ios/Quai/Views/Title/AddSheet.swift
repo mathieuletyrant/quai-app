@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// What the add sheet offers and sends, apart from how it shows it (GLOSSARY: Add, Requester): an add
-/// reads Radarr's or Sonarr's choices (when, the seasons, the profile and folder of the title last
-/// added), a request Seerr's seasons. A series' first season free is chosen; "All" takes them all.
+/// reads Radarr's or Sonarr's choices (Monitor and Search, the seasons, the profile and folder of the
+/// title last added), a request Seerr's seasons. A series' first season free is chosen; "All" takes them all.
 struct AddForm {
     let result: SearchResult
     /// Requested through Seerr, else added straight to Radarr or Sonarr.
@@ -18,18 +18,37 @@ struct AddForm {
     }
 
     var isSeries: Bool { result.kind == .series }
-    /// Not in Radarr or Sonarr yet: its profile and folder to choose, and Later.
+    /// Not in Radarr or Sonarr yet: its profile and folder to choose.
     var isNew: Bool { result.state == .requestable }
     var isLoaded: Bool { requests ? seasons != nil : choices != nil }
-    /// A series' seasons are chosen only to get them now.
-    var choosesSeasons: Bool { isSeries && choice.mode == .now }
-    /// An add now chooses who picks the release, with a Quai Home that adds without searching.
-    var choosesSearch: Bool { !requests && choice.mode == .now && choices?.interactiveSearch == true }
+    /// An add's two settings, Monitor and Search: not for a request, nor a series' next seasons.
+    var choosesSettings: Bool { !requests && !choice.nextSeasons }
+    /// A series' seasons are chosen to monitor or search for them: not with neither.
+    var choosesSeasons: Bool { isSeries && !choice.nextSeasons && (requests || !settled.asksNothing) }
 
-    var modes: [Components.Schemas.AddMode] {
-        if requests { return [.now] }
-        if !isSeries { return [.now, .later] }
-        return isNew ? [.now, .nextSeasons, .later] : [.now, .nextSeasons]
+    /// A series is added for seasons chosen, or for its next seasons; a movie and a request have no such choice.
+    var offersNextSeasons: Bool { !requests && isSeries }
+
+    /// Monitor: changing it keeps a search it still offers, else its first one.
+    var monitor: Bool {
+        get { choice.monitor }
+        set {
+            choice.monitor = newValue
+            if !searches.contains(choice.search) { choice.search = searches[0] }
+        }
+    }
+
+    /// The searches offered. Not monitored: no Search now (neither Radarr nor Sonarr searches what it doesn't
+    /// monitor), and for a series no interactive search either (Sonarr's is for the seasons it monitors). A Quai
+    /// Home from before Monitor and Search only adds monitored and searched (or, a newer one, its release to
+    /// pick), or neither.
+    var searches: [Components.Schemas.AddSearch] {
+        guard choices?.monitor == true else {
+            if !choice.monitor { return [.none] }
+            return choices?.interactiveSearch == true ? [.now, .interactive] : [.now]
+        }
+        if choice.monitor { return [.now, .interactive, .none] }
+        return isSeries ? [.none] : [.interactive, .none]
     }
 
     /// "Request", "Add to Sonarr"; "Add" for a series Sonarr already has.
@@ -38,13 +57,27 @@ struct AddForm {
         return isNew ? "Add to \(result.kind.serviceName)" : "Add"
     }
 
-    var canSend: Bool { isLoaded && (!choosesSeasons || !choice.seasons.isEmpty) }
+    /// Nothing to send for a title Radarr or Sonarr has when nothing is asked of it.
+    private var asksNothing: Bool { choosesSettings && !isNew && settled.asksNothing }
 
-    /// What is sent: the seasons and the search only when they are chosen.
+    var canSend: Bool { isLoaded && (!choosesSeasons || !choice.seasons.isEmpty) && !asksNothing }
+
+    /// The choice with a search its settings offer: Monitor and Search now where they aren't chosen.
+    private var settled: AddChoice {
+        var settled = choice
+        if !choosesSettings {
+            settled.monitor = true
+            settled.search = .now
+        } else if !searches.contains(settled.search) {
+            settled.search = searches[0]
+        }
+        return settled
+    }
+
+    /// What is sent: settled, with the seasons only when they are chosen.
     var sent: AddChoice {
-        var sent = choice
+        var sent = settled
         if !choosesSeasons { sent.seasons = [] }
-        if !choosesSearch { sent.search = .now }
         return sent
     }
 
@@ -86,26 +119,13 @@ struct AddForm {
     }
 }
 
-extension Components.Schemas.AddMode {
-    /// "Now", "Next seasons", "Later".
-    var label: String {
-        switch self {
-        case .now: "Now"
-        case .nextSeasons: "Next seasons"
-        case .later: "Later"
-        }
-    }
-}
-
-/// Who picks the release of a title added now (GLOSSARY: Search now, Interactive search).
-enum AddSearch: Hashable {
-    case now
-    case interactive
-
+extension Components.Schemas.AddSearch {
+    /// "Search now", "Interactive search", "None" (GLOSSARY: Add).
     var label: String {
         switch self {
         case .now: "Search now"
         case .interactive: "Interactive search"
+        case .none: "None"
         }
     }
 }
@@ -130,11 +150,13 @@ struct AddSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    if form.modes.count > 1 {
-                        SegmentedPicker(title: "When", selection: $form.choice.mode, options: form.modes, label: \.label)
+                    if form.offersNextSeasons {
+                        SegmentedPicker(title: "Add", selection: $form.choice.nextSeasons, options: [false, true]) {
+                            $0 ? "Next seasons" : "Seasons"
+                        }
                     }
-                    if form.choosesSearch {
-                        SegmentedPicker(title: "Search", selection: $form.choice.search, options: [.now, .interactive], label: \.label)
+                    if form.choosesSettings, form.isLoaded {
+                        monitorAndSearch
                     }
                     loading
                     if form.choosesSeasons, let seasons = form.seasons {
@@ -172,6 +194,15 @@ struct AddSheet: View {
                     set: { form.choose(season.number, $0) }
                 ))
             }
+        }
+    }
+
+    /// The two settings of an add, Radarr's and Sonarr's own words.
+    private var monitorAndSearch: some View {
+        GroupedSection {
+            ToggleRow(title: "Monitor", isOn: $form.monitor)
+            MenuPickerRow(title: "Search", selection: $form.choice.search, options: form.searches, label: \.label)
+                .disabled(form.searches.count < 2)
         }
     }
 
@@ -232,17 +263,7 @@ private struct SeasonRow: View {
 
     var body: some View {
         if season.state == .requestable {
-            Toggle(isOn: $isOn) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(season.label).font(QuaiFont.body).foregroundStyle(Palette.primaryText)
-                    if !stateLabel.isEmpty {
-                        Text(stateLabel).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
-                    }
-                }
-            }
-            .tint(.quaiAccent)
-            .padding(.horizontal, 14)
-            .rowHeight(56)
+            ToggleRow(title: season.label, caption: stateLabel, isOn: $isOn)
         } else {
             ListRow(title: season.label, value: stateLabel)
         }

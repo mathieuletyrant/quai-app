@@ -1,13 +1,14 @@
 import { Clock, Context, Effect, Layer } from "effect"
 
-/** How long a movie added for an interactive search waits for Radarr's webhook: it comes at once, or never. */
+/** How long a movie added with nothing searched waits for Radarr's webhook: it comes at once, or never. */
 export const toPickKeptMs = 60_000
 
 /**
- * The movies just added for an interactive search (GLOSSARY: Add), by TMDB id. Radarr tells of each (its
- * `MovieAdded` webhook, sent before it answers the add), and that starts a Download in "Searching": not for
- * these, nothing searches them until a release is picked, whose grab starts the Download. In memory: a Quai
- * that restarts in between starts one Download too many, no more.
+ * The movies just added with nothing searched (GLOSSARY: Add; an interactive search, or none), by TMDB id.
+ * Radarr tells of each (its `MovieAdded` webhook, sent before it answers the add), and that starts a
+ * Download in "Searching": not for these, nothing searches them until a release is grabbed (picked, or
+ * Radarr's own find later), and that grab starts the Download. In memory: a Quai that restarts in between
+ * starts one Download too many, no more.
  */
 export class AddedToPick extends Context.Service<AddedToPick, {
   /** Before Radarr is asked to add it. */

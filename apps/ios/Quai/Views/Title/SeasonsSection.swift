@@ -12,8 +12,11 @@ struct SeasonsSection: View {
     let grabbed: Grabbed
     /// Opens an interactive search for a season or an episode, by its id and its code; nil from a Quai Home without them.
     let interactiveSearch: ((_ id: String, _ code: String) -> Void)?
-    /// Monitor, for a season Sonarr doesn't monitor, by its id: it runs and has run as a Search now does.
+    /// The Monitor button of a Quai Home older than the switches, for a season Sonarr doesn't monitor, by its id:
+    /// it runs and has run as a Search now does.
     let monitor: (String) -> Void
+    /// The seasons' and episodes' Monitor switches; nil from a Quai Home older than them.
+    let monitoring: SeasonsMonitoring?
     /// Opens Delete's confirmation for a season.
     let delete: (SeasonDetail) -> Void
     /// Its subtitles with Bazarr's; nil when they weren't read (no Bazarr, or it didn't answer).
@@ -40,26 +43,38 @@ struct SeasonsSection: View {
     private func seasonCard(_ season: SeasonDetail) -> some View {
         let isOpen = open.contains(season.id)
         return VStack(alignment: .leading, spacing: 0) {
-            Button {
-                withAnimation(.smooth(duration: 0.25)) {
-                    if isOpen { open.remove(season.id) } else { open.insert(season.id) }
+            HStack(spacing: 0) {
+                // As in Sonarr: the season's bookmark before its name, turning its episodes with it.
+                if let monitoring {
+                    MonitorBookmark(
+                        monitoring: monitoring, id: season.id, monitored: season.monitored,
+                        label: { MonitorSwitch.seasonLabel(on: $0, season: season.name) }, identifier: "monitor-season-\(season.number)"
+                    )
+                    // Into the row's own margin: the heading keeps room for what the season has, on one line.
+                    .padding(.leading, 6)
+                    .padding(.trailing, -10)
                 }
-            } label: {
-                ListRow(title: season.name, chevron: false) {
-                    HStack(spacing: 8) {
-                        if !season.missing.isEmpty {
-                            Badge(text: "\(season.missing.count) missing", fill: Palette.wantedFill, color: Palette.wantedText)
+                Button {
+                    withAnimation(.smooth(duration: 0.25)) {
+                        if isOpen { open.remove(season.id) } else { open.insert(season.id) }
+                    }
+                } label: {
+                    ListRow(title: season.name, chevron: false) {
+                        HStack(spacing: 8) {
+                            if !season.missing.isEmpty {
+                                Badge(text: "\(season.missing.count) missing", fill: Palette.wantedFill, color: Palette.wantedText)
+                            }
+                            Text(season.summary).lineLimit(1).minimumScaleFactor(0.8)
+                            Image(systemName: "chevron.down")
+                                .font(.system(.footnote, weight: .semibold))
+                                .foregroundStyle(Palette.tertiaryText)
+                                .rotationEffect(.degrees(isOpen ? 180 : 0))
                         }
-                        Text(season.summary)
-                        Image(systemName: "chevron.down")
-                            .font(.system(.footnote, weight: .semibold))
-                            .foregroundStyle(Palette.tertiaryText)
-                            .rotationEffect(.degrees(isOpen ? 180 : 0))
                     }
                 }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("season-\(season.number)")
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("season-\(season.number)")
             if isOpen {
                 Rectangle().fill(Palette.separator).frame(height: 1)
                 VStack(alignment: .leading, spacing: 0) {
@@ -67,7 +82,9 @@ struct SeasonsSection: View {
                         if episode.episode != season.listed.first?.episode { rowSeparator }
                         SeasonEpisodeRow(
                             episode: episode, subtitles: subtitles?.of(season.id),
-                            grabbed: episode.id.map(grabbed.has) == true, interactiveSearch: interactiveSearch(for: episode, of: season)
+                            grabbed: episode.id.map(grabbed.has) == true, interactiveSearch: interactiveSearch(for: episode, of: season),
+                            search: searchNow(for: episode, of: season),
+                            searchState: episode.id.map(state(of:)) ?? .idle, monitoring: monitoring
                         )
                     }
                     filesSummary(season)
@@ -108,11 +125,12 @@ struct SeasonsSection: View {
 
     /// What is done to the season whole: the searches for all it misses, its episodes and its subtitles,
     /// each saying who picks (side by side with one icon, nothing told them apart, nor from an
-    /// episode's); Monitor for one Sonarr doesn't monitor; Delete for one that is over.
+    /// episode's); the Monitor button of an older Quai Home; Delete for one that is over.
     @ViewBuilder private func wholeSeason(_ season: SeasonDetail) -> some View {
         let missesEpisodes = season.isSearched
         let missesSubtitles = subtitles?.of(season.id)?.missing.isEmpty == false
-        if missesEpisodes || missesSubtitles || season.monitorable == true || season.deletable == true {
+        let monitorButton = monitoring == nil && season.monitorable == true
+        if missesEpisodes || missesSubtitles || monitorButton || season.deletable == true {
             rowSeparator
             VStack(alignment: .leading, spacing: 14) {
                 Text("Whole season")
@@ -125,7 +143,7 @@ struct SeasonsSection: View {
                         id: season.id, caption: "Bazarr looks for the missing ones", state: subtitlesSearch, search: searchSubtitles
                     )
                 }
-                if season.monitorable == true {
+                if monitorButton {
                     SearchAction(
                         title: "Monitor", caption: "Sonarr searches for it", systemImage: "bookmark",
                         asked: "Sonarr is searching", state: state(of: season),
@@ -167,11 +185,20 @@ struct SeasonsSection: View {
 
     /// An episode's own interactive search: one its season lists as missing, when its Quai Home names episodes.
     private func interactiveSearch(for episode: SeasonEpisode, of season: SeasonDetail) -> (() -> Void)? {
-        guard let interactiveSearch, let id = episode.id, season.isSearched, season.misses(episode) else { return nil }
+        guard let interactiveSearch, let id = season.searchableId(of: episode) else { return nil }
         return { interactiveSearch(id, episode.code) }
     }
 
-    private func state(of season: SeasonDetail) -> SearchAction.State {
-        searched.contains(season.id) ? .asked : searching == season.id ? .running : .idle
+    /// An episode's own Search now, for the same ones: Sonarr picks what to grab for it alone.
+    private func searchNow(for episode: SeasonEpisode, of season: SeasonDetail) -> (() -> Void)? {
+        guard let id = season.searchableId(of: episode) else { return nil }
+        return { search(id) }
+    }
+
+    private func state(of season: SeasonDetail) -> SearchAction.State { state(of: season.id) }
+
+    /// Where the Search now of this id stands: a season's, or an episode's.
+    private func state(of id: String) -> SearchAction.State {
+        searched.contains(id) ? .asked : searching == id ? .running : .idle
     }
 }
