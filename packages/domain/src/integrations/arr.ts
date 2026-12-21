@@ -1,8 +1,6 @@
 import type { JournalMetadatum, MediaFile, Release } from "@quai/api"
-import { Effect, Option, Schema } from "effect"
-import { titleKeyOf } from "../flows/Events.ts"
+import { Schema } from "effect"
 import type { Read } from "../home/HomeReads.ts"
-import { readSnapshot, type TitleDeleted, type Watcher, watchOf } from "./Integration.ts"
 
 /**
  * What Radarr and Sonarr share: they run on the same framework, so their images, dates, queue,
@@ -545,41 +543,4 @@ export const grabMetadata = (
     { label: "Quality", value: release?.quality }
   ].flatMap(({ label, value }) => value === undefined || value === "" ? [] : [{ label, value }])
   return metadata.length === 0 ? {} : { metadata }
-}
-
-/** How often a title an activity follows is looked for: its deletion comes by webhook, this is for one missed. */
-export const titleWatchSeconds = 300
-
-/**
- * Whether Radarr or Sonarr still holds the titles the running activities follow: each is read by
- * the id its key carries (`prefix`: `movie:tmdb:`, `series:tvdb:`), a series once for all its
- * torrents. A title it no longer lists was deleted while its webhook didn't reach Quai Home (down,
- * or set up since): the activity would wait for ever for a grab that can't come. Only a 200 with an
- * empty list says so; an answer that isn't one ends nothing.
- */
-export const titleWatcher = <S extends "radarr" | "sonarr">(
-  service: S,
-  prefix: string,
-  heldRead: (id: number) => Read<ReadonlyArray<unknown>> & { readonly service: S }
-): Watcher<TitleDeleted> => {
-  const idPrefix = `${service}:title:`
-  const idOf = (titleKey: string) => Number(titleKey.slice(prefix.length))
-  return {
-    watches: (context) => {
-      const followed = context.running.map((activity) => titleKeyOf(activity.subjectKey))
-      return [...new Set(followed)]
-        .filter((titleKey) => titleKey.startsWith(prefix) && Number.isSafeInteger(idOf(titleKey)))
-        .map((titleKey) => watchOf(`${idPrefix}${titleKey}`, heldRead(idOf(titleKey)), titleWatchSeconds))
-    },
-    read: (snapshot) => {
-      const titleKey = snapshot.watch.id.slice(idPrefix.length)
-      return Effect.map(
-        readSnapshot(heldRead(idOf(titleKey)), snapshot),
-        Option.match({
-          onNone: () => [],
-          onSome: (held) => held.length === 0 ? [{ _tag: "TitleDeleted" as const, titleKey }] : []
-        })
-      )
-    }
-  }
 }
