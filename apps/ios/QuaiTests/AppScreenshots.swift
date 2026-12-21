@@ -352,6 +352,19 @@ struct AppScreenshots {
             try await Self.settle()
             Self.screenshot(window, "\(name)-bottom")
         }
+
+        // A download picked, in light: its mark joined to the curve, its row filled edge to edge and
+        // square (the second of its list), its caption on one line.
+        let downloads = connection.trackers?.entry("tracker-demo-lantern")?.downloads ?? []
+        let owing = downloads.of(.owing)
+        try #require(owing.count > 1, "Fewer than two owing downloads on the preview's Lantern")
+        let picked = try Self.show(
+            NavigationStack { TrackerPage(id: "tracker-demo-lantern", period: .constant(.month), picked: owing[1].hash) }
+                .tint(.quaiAccent).preferredColorScheme(.light),
+            connection
+        )
+        try await Self.settle()
+        Self.screenshot(picked, "01-home-tracker-page-picked")
     }
 
     /// The Services screen behind the tile: each service's state, and its site a tap away.
