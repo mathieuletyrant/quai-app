@@ -50,6 +50,8 @@ struct TrackerDownloadsTests {
         let free = try download("f", standing: "free", ratio: nil)
         #expect(free.effectText(locale: english) == nil)
         #expect(free.standing.color == Palette.tertiaryText)
+        // It took nothing worth saying: its size, not "Zero kB down".
+        #expect(free.caption(locale: english, timeZone: .gmt) == "Jan 1 · \(Format.bytes(10 * gb)) · \(Format.bytes(0)) up")
     }
 
     @Test func theBarFillsUpToARatioOfOne() throws {

@@ -56,7 +56,7 @@ struct TrackerPage: View {
 /// Every download of the period in one list, one standing at a time, owing first: those that cost
 /// the ratio most first. Only the standings that have any are tabs, and none for just one. Tapped,
 /// a download is picked, its mark on the chart too; picked on the chart, the list turns to its
-/// standing.
+/// standing; another standing picked, it is let go.
 private struct DownloadsByStanding: View {
     let downloads: [TrackerDownload]
     @Binding var standing: DownloadStanding
@@ -84,6 +84,10 @@ private struct DownloadsByStanding: View {
         }
         .onChange(of: picked) { _, hash in
             if let download = downloads.first(where: { $0.hash == hash }) { standing = download.standing }
+        }
+        // Another standing picked by hand: the download picked isn't in its list, its mark is let go.
+        .onChange(of: standing) { _, standing in
+            if let download = downloads.first(where: { $0.hash == picked }), download.standing != standing { picked = nil }
         }
     }
 }
