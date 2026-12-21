@@ -10075,6 +10075,9 @@
               "exclusiveMinimum": 0
             }
           },
+          "interactiveSearch": {
+            "type": "boolean"
+          },
           "qualityProfileId": {
             "type": "integer",
             "maximum": 9007199254740991,
@@ -10126,6 +10129,9 @@
             "items": {
               "$ref": "#/components/schemas/SeasonChoice"
             }
+          },
+          "interactiveSearch": {
+            "type": "boolean"
           }
         },
         "required": [

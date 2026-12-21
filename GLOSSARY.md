@@ -630,7 +630,8 @@ _Avoid_: seeding time, age, uptime
 Sonarr, with the profile, folder and tags of the title last added there (the profile and folder can
 be changed when adding), by an iPhone with no *Requester*; Seerr has no part in it: *now*
 (monitored and searched for; a series, the seasons chosen, its new seasons too when every season
-is), *later* (not monitored, its *Not monitored* fix let go at once: nothing downloads until
+is; or, the sheet's *Interactive search* chosen over *Search now*, monitored with nothing searched, its
+*Title page* opening at once to pick the release there), *later* (not monitored, its *Not monitored* fix let go at once: nothing downloads until
 *Monitor* on its *Title page*, or for a movie, a release grabbed from an *interactive search* there) or a series' *next seasons* (monitored, only the episodes yet to air,
 and every season that comes; what aired stays as it is). A title Radarr or Sonarr already has gets
 its seasons chosen, or its next seasons, monitored instead. Seerr's requests can't do the last two,
@@ -644,7 +645,9 @@ _Avoid_: future seasons, new seasons
 
 **Request** (`MediaRequest`). A Seerr request for a title. The Requests flow and screen follow the
 ones *pending*: waiting for an approval. One Seerr approved on its own never waits and isn't shown.
-The screen's are a worked-out list, every 2 minutes.
+The screen's are a worked-out list, every 2 minutes. One approved on the screen stays under them, *Approved*,
+until the screen is left: **Open** goes to its *Title page* (*Search now* and *Interactive search* are there),
+once Seerr has sent the title to Radarr or Sonarr.
 
 **Download**. A release grabbed for a title, in the download client and in Radarr's or Sonarr's
 queue until it is imported. Its download id is the torrent's hash (or the SABnzbd job).

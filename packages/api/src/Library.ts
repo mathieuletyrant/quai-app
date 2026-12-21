@@ -343,7 +343,8 @@ const positive = Schema.Int.check(Schema.isGreaterThan(0))
  * A title added straight to Radarr or Sonarr: a movie by its TMDB id, a series by its TVDB id (or
  * its TMDB id, which Sonarr looks up). With the profile and folder chosen, else those of the title
  * last added there (`AddChoices`). A series added now names its seasons (at least one); one Sonarr
- * already has gets them monitored and searched for.
+ * already has gets them monitored and searched for. `interactiveSearch` (now only): monitored, and
+ * nothing searched: the app opens the title's page, to pick the release there.
  */
 export const AddTitle = Schema.Struct({
   kind: TitleKind,
@@ -351,6 +352,7 @@ export const AddTitle = Schema.Struct({
   tvdbId: Schema.optionalKey(positive),
   mode: AddMode,
   seasons: Schema.optionalKey(Schema.Array(positive)),
+  interactiveSearch: Schema.optionalKey(Schema.Boolean),
   qualityProfileId: Schema.optionalKey(positive),
   rootFolderPath: Schema.optionalKey(Schema.String)
 }).annotate({ identifier: "AddTitle" })
@@ -372,7 +374,9 @@ export const AddChoices = Schema.Struct({
   qualityProfileId: Schema.Int,
   rootFolderPath: Schema.String,
   /** A series' seasons but the specials; none for a movie. */
-  seasons: Schema.Array(SeasonChoice)
+  seasons: Schema.Array(SeasonChoice),
+  /** This Quai Home adds a title now without searching for it (`AddTitle.interactiveSearch`). Absent from one older than it. */
+  interactiveSearch: Schema.optionalKey(Schema.Boolean)
 }).annotate({ identifier: "AddChoices" })
 export type AddChoices = typeof AddChoices.Type
 
