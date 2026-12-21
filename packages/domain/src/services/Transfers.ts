@@ -1,6 +1,16 @@
-import { HomeOffline, type Torrent, type Torrents, type Transfers as TransfersRead } from "@quai/api"
+import {
+  HomeOffline,
+  journalSourceNames,
+  type Torrent,
+  type TorrentAction,
+  TorrentActionFailed,
+  type TorrentRef,
+  type Torrents,
+  type Transfers as TransfersRead
+} from "@quai/api"
 import { Context, Effect, Layer, Option } from "effect"
-import { HomeLink, offlineMessage } from "../home/HomeLink.ts"
+import { HttpApiError } from "effect/http-api"
+import { type CallRequest, HomeLink, offlineMessage } from "../home/HomeLink.ts"
 import { answerKeptMs, AnswersKeptFor, HomeReads, type Read } from "../home/HomeReads.ts"
 import {
   type DownloadClient,
@@ -9,8 +19,10 @@ import {
   type Transfer,
   unknownEta
 } from "../integrations/downloadClient.ts"
-import { downloadClientsOf } from "../integrations/downloadClients.ts"
+import { canRemove, downloadClientsOf } from "../integrations/downloadClients.ts"
+import { Journal } from "../journal/Journal.ts"
 import { trackerHost } from "../storage/SeedingOnly.ts"
+import { removeWithFiles } from "../storage/TorrentRemoval.ts"
 
 /**
  * The download clients' speeds as one: those that answered added up, and the ones that didn't by
@@ -48,7 +60,8 @@ export const torrentOf = (client: DownloadClient, torrent: ListedTorrent): Torre
     ...(remains ? { remainingSeconds: torrent.eta } : {}),
     ratio: torrent.ratio,
     ...(tracker === undefined ? {} : { tracker }),
-    ...(torrent.added_on === undefined ? {} : { addedAt: torrent.added_on })
+    ...(torrent.added_on === undefined ? {} : { addedAt: torrent.added_on }),
+    removable: canRemove(client)
   }
 }
 
@@ -72,12 +85,22 @@ export const torrentsOf = (
 export class Transfers extends Context.Service<Transfers, {
   readonly read: Effect.Effect<TransfersRead, HomeOffline>
   readonly torrents: Effect.Effect<Torrents, HomeOffline>
+  /**
+   * Pauses a torrent, resumes it, or removes it from its client with its files. Not found: a
+   * torrent its client no longer has; failed: a client that isn't reached, that refused, or that
+   * can't remove with the files.
+   */
+  readonly act: (
+    action: TorrentAction,
+    torrent: TorrentRef
+  ) => Effect.Effect<void, HomeOffline | TorrentActionFailed | HttpApiError.NotFound>
 }>()("quai/Transfers") {
   static readonly layer = Layer.effect(
     Transfers,
     Effect.gen(function*() {
       const reads = yield* HomeReads
       const link = yield* HomeLink
+      const journal = yield* Journal
 
       /** What each of the home's download clients says to `read`, asked together; none for one that didn't answer. */
       const ask = <A>(read: (client: DownloadClient) => Read<A>) =>
@@ -92,9 +115,56 @@ export class Transfers extends Context.Service<Transfers, {
           // The app follows both: a speed of a minute ago, as a screen may be shown, would stand still.
         }).pipe(Effect.provideService(AnswersKeptFor, answerKeptMs))
 
+      const failed = (message: string) => new TorrentActionFailed({ message })
+
+      /** The first of these calls the client takes; refused by all, the last one's refusal. */
+      const firstTaken = (
+        client: DownloadClient,
+        calls: ReadonlyArray<CallRequest>
+      ): Effect.Effect<void, HomeOffline | TorrentActionFailed> => {
+        const [call, ...others] = calls
+        if (call === undefined) return Effect.fail(failed("nothing to ask"))
+        const asked = Effect.flatMap(reads.write(call, failed), (answer) => {
+          const refusal = client.pausing.refusal(answer)
+          return refusal === undefined ? Effect.void : Effect.fail(failed(refusal))
+        })
+        return others.length === 0
+          ? asked
+          : Effect.catchTag(asked, "TorrentActionFailed", () => firstTaken(client, others))
+      }
+
+      const act = (action: TorrentAction, ref: TorrentRef) =>
+        Effect.gen(function*() {
+          const said = (yield* ask((client) => client.torrentsRead)).find(([client]) => client.service === ref.client)
+          const name = journalSourceNames[ref.client]
+          if (said === undefined) return yield* Effect.fail(failed(`${name} isn't reached`))
+          const [client, listed] = said
+          if (Option.isNone(listed)) return yield* Effect.fail(failed(`${name} didn't answer`))
+          const hash = ref.hash.toLowerCase()
+          const torrent = listed.value.find((candidate) => candidate.hash.toLowerCase() === hash)
+          if (torrent === undefined) return yield* Effect.fail(new HttpApiError.NotFound())
+          if (action === "remove") {
+            if (!canRemove(client)) return yield* Effect.fail(failed(`${name} can't remove a torrent with its files`))
+            yield* journal.outcome(
+              {
+                level: "info",
+                source: client.service,
+                kind: "transfers.remove",
+                text: `Removed a torrent with its files: ${torrent.name}`
+              },
+              removeWithFiles(reads, client, [torrent.hash], failed)
+            )
+          } else {
+            yield* firstTaken(client, client.pausing[action]([torrent.hash]))
+          }
+          // What it does now is read anew: the list the app asks next says it.
+          yield* reads.forget(client.service)
+        })
+
       return {
         read: Effect.map(ask((client) => client.transferRead), transfersOf),
-        torrents: Effect.map(ask((client) => client.torrentsRead), torrentsOf)
+        torrents: Effect.map(ask((client) => client.torrentsRead), torrentsOf),
+        act
       }
     })
   )

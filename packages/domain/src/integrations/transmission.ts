@@ -196,6 +196,13 @@ const ConnectionOfPortTest = answer({ "port-is-open": Schema.optional(Schema.Boo
   })
 )
 
+/** Why Transmission refused what it answered 200 to, in its words. */
+const refusal = (body: string) =>
+  Option.match(readJson(Result, body), {
+    onNone: () => "Transmission's answer can't be read",
+    onSome: ({ result }) => result === "success" ? undefined : `Transmission: ${result}`
+  })
+
 /**
  * Transmission, through its RPC (the one of 3 and 4): a POST per question, answered 200 with
  * `result: "success"` or why not. Quai Home holds its session id and login. It has no category: a
@@ -218,6 +225,21 @@ export const transmissionClient = {
       detail: "Its port is closed: peers can't reach it, so it hardly seeds. Check the port forwarded to it."
     }
   },
+  pausing: {
+    pause: (hashes) => [{
+      service,
+      method: "POST",
+      path: rpcPath,
+      body: { method: "torrent-stop", arguments: { ids: hashes } }
+    }],
+    resume: (hashes) => [{
+      service,
+      method: "POST",
+      path: rpcPath,
+      body: { method: "torrent-start", arguments: { ids: hashes } }
+    }],
+    refusal
+  },
   removal: {
     call: (hashes) => ({
       service,
@@ -225,10 +247,6 @@ export const transmissionClient = {
       path: rpcPath,
       body: { method: "torrent-remove", arguments: { ids: hashes, "delete-local-data": true } }
     }),
-    refusal: (body) =>
-      Option.match(readJson(Result, body), {
-        onNone: () => "Transmission's answer can't be read",
-        onSome: ({ result }) => result === "success" ? undefined : `Transmission: ${result}`
-      })
+    refusal
   }
 } satisfies DownloadClient

@@ -11,7 +11,7 @@ struct TorrentsTests {
     ) throws -> Torrent {
         let json = """
         {"hash":"\(name.lowercased())","name":"\(name)","client":"qbittorrent","state":"\(state)","progress":\(progress),
-         "sizeBytes":1000,"down":\(speeds[0]),"up":\(speeds[1]),"ratio":1\(more)}
+         "sizeBytes":1000,"down":\(speeds[0]),"up":\(speeds[1]),"ratio":1,"removable":true\(more)}
         """
         return try JSONDecoder().decode(Torrent.self, from: Data(json.utf8))
     }
@@ -57,8 +57,8 @@ struct TorrentsTests {
         #expect(names(all.shown(.all, by: .added)) == ["New", "Old", "Undated"])
         #expect(names(all.shown(.all, by: .progress)) == ["New", "Undated", "Old"])
         let sized = try JSONDecoder().decode([Torrent].self, from: Data(#"""
-        [{"hash":"s","name":"Small","client":"deluge","state":"seeding","progress":1,"sizeBytes":10,"down":0,"up":0,"ratio":3},
-         {"hash":"l","name":"Large","client":"deluge","state":"seeding","progress":1,"sizeBytes":900,"down":0,"up":0,"ratio":0.5}]
+        [{"hash":"s","name":"Small","client":"deluge","state":"seeding","progress":1,"sizeBytes":10,"down":0,"up":0,"ratio":3,"removable":true},
+         {"hash":"l","name":"Large","client":"deluge","state":"seeding","progress":1,"sizeBytes":900,"down":0,"up":0,"ratio":0.5,"removable":true}]
         """#.utf8))
         #expect(names(sized.shown(.all, by: .size)) == ["Large", "Small"])
         #expect(names(sized.shown(.all, by: .ratio)) == ["Small", "Large"])
@@ -103,12 +103,25 @@ struct TorrentsTests {
         // No tracker working for it: none is said.
         #expect(try torrent("A").detail(namesClient: false, locale: english) == "\(Format.bytes(1000)) · ratio 1.00")
         let other = try JSONDecoder().decode(Torrent.self, from: Data(
-            #"{"hash":"a","name":"A","client":"deluge","state":"seeding","progress":1,"sizeBytes":1,"down":0,"up":0,"ratio":1}"#.utf8
+            #"{"hash":"a","name":"A","client":"deluge","state":"seeding","progress":1,"sizeBytes":1,"down":0,"up":0,"ratio":1,"removable":false}"#.utf8
         ))
         #expect(![one].namesClient)
         #expect([one, other].namesClient)
         // The same hash in two clients: two rows.
         #expect(one.id != other.id)
+    }
+
+    @Test func aTorrentIsPausedWhileItGoesResumedOnceStoppedAndRemovedWhereItsClientCan() throws {
+        #expect(try torrent("A", "downloading", progress: 0.4).actions == [.pause, .remove])
+        #expect(try torrent("A").actions == [.pause, .remove])
+        #expect(try torrent("A", "paused").actions == [.resume, .remove])
+        #expect(try torrent("A", "error").actions == [.resume, .remove])
+        // rTorrent deletes no file: no Remove.
+        let kept = try JSONDecoder().decode(Torrent.self, from: Data(
+            #"{"hash":"a","name":"A","client":"rtorrent","state":"seeding","progress":1,"sizeBytes":1,"down":0,"up":0,"ratio":1,"removable":false}"#.utf8
+        ))
+        #expect(kept.actions == [.pause])
+        #expect(TorrentAction.remove.failureTitle == "Can't remove the torrent")
     }
 
     @Test func theHeaderCountsThemAndAddsTheirSpeedsUp() throws {

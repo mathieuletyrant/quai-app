@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
+import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
 import { DownloadClientService } from "./Service.ts"
 
@@ -50,7 +50,9 @@ export const Torrent = Schema.Struct({
   /** The host of the tracker it announces to ("c411.org"); absent while no tracker works for it. */
   tracker: Schema.optionalKey(Schema.String),
   /** Epoch seconds it was added to the client; absent when the client doesn't say. */
-  addedAt: Schema.optionalKey(Schema.Finite)
+  addedAt: Schema.optionalKey(Schema.Finite),
+  /** Its client takes a torrent out with its files (not rTorrent): Remove is offered. */
+  removable: Schema.Boolean
 }).annotate({ identifier: "Torrent" })
 export type Torrent = typeof Torrent.Type
 
@@ -62,6 +64,22 @@ export const Torrents = Schema.Struct({
   unavailable: Schema.Array(DownloadClientService)
 }).annotate({ identifier: "Torrents" })
 export type Torrents = typeof Torrents.Type
+
+/** One torrent, in the download client that has it: what Pause, Resume and Remove are asked of. */
+export const TorrentRef = Schema.Struct({
+  client: DownloadClientService,
+  hash: Schema.String
+}).annotate({ identifier: "TorrentRef" })
+export type TorrentRef = typeof TorrentRef.Type
+
+/** What Transfers asks of a torrent: pause it, resume it, or remove it from its client with its files. */
+export const TorrentAction = Schema.Literals(["pause", "resume", "remove"]).annotate({ identifier: "TorrentAction" })
+export type TorrentAction = typeof TorrentAction.Type
+
+/** The download client didn't do what was asked of a torrent, or wasn't reached: the message says why. */
+export class TorrentActionFailed extends Schema.TaggedError<TorrentActionFailed>()("TorrentActionFailed", {
+  message: Schema.String
+}, { httpApiStatus: 502 }) {}
 
 /**
  * The app's Transfers tile and the screen it opens, both followed: asked every few seconds while
@@ -75,6 +93,15 @@ export class TransfersGroup extends HttpApiGroup.make("transfers")
   .add(
     HttpApiEndpoint.get("torrents", "/transfers/torrents", { success: Torrents })
       .annotate(OpenApi.Identifier, "listTorrents")
+  )
+  .add(
+    HttpApiEndpoint.post("act", "/transfers/torrents/:action", {
+      params: { action: TorrentAction },
+      payload: TorrentRef,
+      // Not found: a torrent its client no longer has.
+      error: [TorrentActionFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "actOnTorrent")
   )
   .middleware(DeviceAuth)
   .middleware(HomeRequired)

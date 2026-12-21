@@ -22,7 +22,7 @@ struct WhatsNew {
             id: "torrents",
             systemImage: "arrow.up.arrow.down",
             title: "Every torrent, live",
-            line: "Tap the Transfers tile: what each torrent takes and sends now, filtered and sorted your way.",
+            line: "Tap the Transfers tile: what each torrent takes and sends now. Tap one to pause, resume or remove it.",
             needsHome: torrentsHome
         ),
         Novelty(

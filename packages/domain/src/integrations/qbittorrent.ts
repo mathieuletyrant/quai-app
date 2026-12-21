@@ -1,4 +1,5 @@
 import { Schema, SchemaGetter } from "effect"
+import type { CallRequest } from "../home/HomeLink.ts"
 import type { Read } from "../home/HomeReads.ts"
 import {
   Connection,
@@ -56,6 +57,14 @@ export const listenPortRead: Read<ListenPort> = {
   schema: ListenPortOfPreferences
 }
 
+/** A POST on these torrents. qBittorrent 5 stops and starts what the ones before paused and resumed: a route it doesn't have is a 404. */
+const torrentsCall = (route: string, hashes: ReadonlyArray<string>): CallRequest => ({
+  service,
+  method: "POST",
+  path: `/api/v2/torrents/${route}`,
+  body: { hashes: hashes.join("|") }
+})
+
 /**
  * qBittorrent, through its Web API (v2). It doesn't push: Quai Home reads it, and logs in to it
  * itself. A POST's parameters go as a form, which Quai Home makes of the body.
@@ -80,6 +89,11 @@ export const qbittorrentClient = {
     disconnected: {
       detail: "Disconnected: it reaches no peer, so it neither downloads nor seeds."
     }
+  },
+  pausing: {
+    pause: (hashes) => ["stop", "pause"].map((route) => torrentsCall(route, hashes)),
+    resume: (hashes) => ["start", "resume"].map((route) => torrentsCall(route, hashes)),
+    refusal: () => undefined
   },
   removal: {
     call: (hashes) => ({

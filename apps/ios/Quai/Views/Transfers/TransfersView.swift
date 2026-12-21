@@ -2,13 +2,20 @@ import SwiftUI
 
 /// Transfers (GLOSSARY): every torrent of the home's download clients, with what each does now,
 /// followed (GLOSSARY: Follow) while the screen is shown. Filtered to what downloads, seeds or is
-/// stopped, sorted from its menu; opened from a title's page, on that title's torrents alone.
+/// stopped, sorted from its menu; opened from a title's page, on that title's torrents alone. A tap
+/// on a torrent pauses it, resumes it, or removes it from its client with its files.
 struct TransfersView: View {
     @Environment(Connection.self) private var connection
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(TorrentSort.storageKey) private var sort = TorrentSort.activity
     @State private var filter = TorrentFilter.all
     @State private var focus: TorrentFocus?
+    /// The torrent an action is asked of, until its download client answered.
+    @State private var working: String?
+    /// The torrent Remove was chosen for, until confirmed.
+    @State private var removing: Torrent?
+    @State private var failureTitle = ""
+    @State private var failure: String?
 
     /// `focus`: the title whose torrents are shown alone, until its chip is taken off.
     init(focus: TorrentFocus? = nil) { _focus = State(initialValue: focus) }
@@ -44,7 +51,18 @@ struct TransfersView: View {
                 LazyVStack(spacing: 0) {
                     ForEach(shown) { torrent in
                         if torrent.id != shown.first?.id { Rectangle().fill(Palette.separator).frame(height: 1) }
-                        TorrentRow(torrent: torrent, namesClient: torrents.namesClient)
+                        Menu {
+                            ForEach(torrent.actions, id: \.self) { action in
+                                Button(action.label, systemImage: action.systemImage, role: action == .remove ? .destructive : nil) {
+                                    if action == .remove { removing = torrent } else { act(action, on: torrent) }
+                                }
+                            }
+                        } label: {
+                            TorrentRow(torrent: torrent, namesClient: torrents.namesClient)
+                                .opacity(working == torrent.id ? 0.4 : 1)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(working != nil)
                     }
                 }
                 .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
@@ -60,6 +78,30 @@ struct TransfersView: View {
             }
         }
         .refreshable { await connection.loadTorrents() }
+        .confirmationDialog(
+            "Remove “\(removing?.name ?? "")” from \(ServiceLook.name(removing?.client.rawValue ?? ""))?",
+            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+            titleVisibility: .visible,
+            presenting: removing
+        ) { torrent in
+            Button("Remove with its files", role: .destructive) { act(.remove, on: torrent) }
+            Button("Cancel", role: .cancel) {}
+        }
+        .failureAlert(failureTitle, failure: $failure)
+    }
+
+    /// Asks the torrent's download client, its row dimmed meanwhile; refused, why is said.
+    private func act(_ action: TorrentAction, on torrent: Torrent) {
+        working = torrent.id
+        Task {
+            do {
+                try await connection.act(action, on: torrent)
+            } catch {
+                failureTitle = action.failureTitle
+                failure = error.quaiMessage
+            }
+            working = nil
+        }
     }
 
     private var sortMenu: some View {
@@ -74,7 +116,7 @@ struct TransfersView: View {
     }
 }
 
-/// One torrent: its name, its bar while it hasn't everything, what it does now, then its size, its
+/// One torrent, the label of its menu: its name, its bar while it hasn't everything, what it does now, then its size, its
 /// ratio and where it announces.
 private struct TorrentRow: View {
     let torrent: Torrent
@@ -94,7 +136,7 @@ private struct TorrentRow: View {
                 .font(QuaiFont.caption)
                 .foregroundStyle(Palette.primaryText)
                 .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
+                .multilineTextAlignment(.leading)
             if torrent.showsProgress {
                 ProgressBar(value: torrent.progress, color: color, height: 4)
                     .padding(.vertical, 2)
@@ -112,6 +154,7 @@ private struct TorrentRow: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 }

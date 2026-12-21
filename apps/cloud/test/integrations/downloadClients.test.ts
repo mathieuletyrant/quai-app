@@ -14,7 +14,7 @@ import { transmissionClient } from "@quai/domain/integrations/transmission.ts"
 import { torrentOf, torrentsOf, transfersOf } from "@quai/domain/services/Transfers.ts"
 import { Effect, Option } from "effect"
 import { TestClock } from "effect/testing"
-import { fixture } from "../fixtures.ts"
+import { fixture, fixtureText } from "../fixtures.ts"
 import { activity, ctx, dune } from "./clients.ts"
 
 describe("the home's download clients", () => {
@@ -203,8 +203,11 @@ describe("Transfers' torrents", () => {
       remainingSeconds: 683,
       ratio: 0.01,
       tracker: "tracker.aurora.example",
-      addedAt: 1_797_320_710
+      addedAt: 1_797_320_710,
+      removable: true
     })
+    // rTorrent deletes no file: its torrents can't be removed.
+    expect(torrentOf(downloadClients.rtorrent, listed()).removable).toBe(false)
   })
 
   it("no time left once it seeds, while paused, or when the client can't tell; no tracker when none works; no date when none is said", () => {
@@ -240,5 +243,40 @@ describe("Transfers' torrents", () => {
     expect(torrentsOf([[downloadClients.qbittorrent, Option.some([])]])).toEqual({ torrents: [], unavailable: [] })
     expect(torrentsOf([[downloadClients.rtorrent, Option.none()]])).toEqual({ torrents: [], unavailable: ["rtorrent"] })
     expect(torrentsOf([])).toEqual({ torrents: [], unavailable: [] })
+  })
+})
+
+describe("pausing and resuming a torrent, in each client's own words", () => {
+  it("Deluge: its torrents paused and resumed by its RPC; an error is its refusal", () => {
+    expect(delugeClient.pausing.pause(["a", "b"])).toEqual([{
+      service: "deluge",
+      method: "POST",
+      path: "/json",
+      body: { method: "core.pause_torrents", params: [["a", "b"]], id: 1 }
+    }])
+    expect(delugeClient.pausing.resume(["a"])[0]?.body).toEqual({
+      method: "core.resume_torrents",
+      params: [["a"]],
+      id: 1
+    })
+    expect(delugeClient.pausing.refusal(JSON.stringify({ result: null, error: null, id: 1 }))).toBeUndefined()
+    expect(delugeClient.pausing.refusal(JSON.stringify({ result: null, error: { message: "Unknown method" }, id: 1 })))
+      .toBe("Deluge: Unknown method")
+    expect(delugeClient.pausing.refusal("<html>")).toBe("Deluge's answer can't be read")
+  })
+
+  it("Transmission: a 200 that isn't a success is its refusal", () => {
+    expect(transmissionClient.pausing.pause(["a"])[0]?.body).toEqual({
+      method: "torrent-stop",
+      arguments: { ids: ["a"] }
+    })
+    expect(transmissionClient.pausing.refusal(JSON.stringify({ arguments: {}, result: "success" }))).toBeUndefined()
+    expect(transmissionClient.pausing.refusal(JSON.stringify({ arguments: {}, result: "no such torrent" })))
+      .toBe("Transmission: no such torrent")
+  })
+
+  it("rTorrent: a fault in its answer is its refusal", () => {
+    expect(downloadClients.rtorrent.pausing.refusal(fixtureText("rtorrent/fault.xml"))).toBe("rTorrent refused it")
+    expect(downloadClients.rtorrent.pausing.refusal(fixtureText("rtorrent/speeds.xml"))).toBeUndefined()
   })
 })

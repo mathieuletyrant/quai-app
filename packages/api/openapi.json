@@ -6648,6 +6648,101 @@
         }
       }
     },
+    "/api/transfers/torrents/{action}": {
+      "post": {
+        "tags": [
+          "transfers"
+        ],
+        "operationId": "actOnTorrent",
+        "parameters": [
+          {
+            "name": "action",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/TorrentAction"
+            },
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "TorrentActionFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TorrentActionFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TorrentRef"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/api/report": {
       "get": {
         "tags": [
@@ -6941,6 +7036,70 @@
         ],
         "additionalProperties": false
       },
+      "effect_HttpApiError_NotFoundEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": {
+            "type": "string",
+            "enum": [
+              "NotFound"
+            ]
+          }
+        },
+        "required": [
+          "_tag"
+        ],
+        "additionalProperties": false
+      },
+      "TorrentActionFailedEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": {
+            "type": "string",
+            "enum": [
+              "TorrentActionFailed"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "_tag",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "TorrentAction": {
+        "type": "string",
+        "enum": [
+          "pause",
+          "resume",
+          "remove"
+        ]
+      },
+      "TorrentRef": {
+        "type": "object",
+        "properties": {
+          "client": {
+            "type": "string",
+            "enum": [
+              "qbittorrent",
+              "transmission",
+              "deluge",
+              "rtorrent"
+            ]
+          },
+          "hash": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "client",
+          "hash"
+        ],
+        "additionalProperties": false
+      },
       "Torrents": {
         "type": "object",
         "properties": {
@@ -7013,6 +7172,9 @@
           },
           "addedAt": {
             "type": "number"
+          },
+          "removable": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -7024,7 +7186,8 @@
           "sizeBytes",
           "down",
           "up",
-          "ratio"
+          "ratio",
+          "removable"
         ],
         "additionalProperties": false
       },
@@ -7074,21 +7237,6 @@
         "required": [
           "down",
           "up"
-        ],
-        "additionalProperties": false
-      },
-      "effect_HttpApiError_NotFoundEncoded": {
-        "type": "object",
-        "properties": {
-          "_tag": {
-            "type": "string",
-            "enum": [
-              "NotFound"
-            ]
-          }
-        },
-        "required": [
-          "_tag"
         ],
         "additionalProperties": false
       },

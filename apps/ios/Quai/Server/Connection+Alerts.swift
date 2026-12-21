@@ -34,6 +34,15 @@ extension Connection {
         }
     }
 
+    /// Pauses a torrent, resumes it, or removes it from its download client with its files; then
+    /// reads the torrents again, so its row says what it does now.
+    func act(_ action: Components.Schemas.TorrentAction, on torrent: Components.Schemas.Torrent) async throws {
+        guard let client = Components.Schemas.TorrentRef.ClientPayload(rawValue: torrent.client.rawValue) else { return }
+        _ = try await requiredClient()
+            .actOnTorrent(path: .init(action: action), body: .json(.init(client: client, hash: torrent.hash))).noContent
+        await loadTorrents()
+    }
+
     /// Read with the Home's other tiles; a failure keeps what was shown.
     func loadAlerts() async {
         if let read = try? await requiredClient().listAlerts().ok.body.json { alerts = read }

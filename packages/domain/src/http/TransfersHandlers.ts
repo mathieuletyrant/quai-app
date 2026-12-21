@@ -22,5 +22,5 @@ export const TransfersHandlers = HttpApiBuilder.group(QuaiApi, "transfers", (han
             torrents: read.torrents.filter((torrent) => readable(reads)(torrent.client)),
             unavailable: read.unavailable.filter(readable(reads))
           }
-        }))
+        })).handle("act", ({ params, payload }) => transfers.act(params.action, payload))
   }))

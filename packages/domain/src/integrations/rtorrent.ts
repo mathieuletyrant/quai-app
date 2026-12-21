@@ -1,4 +1,5 @@
 import { Schema } from "effect"
+import type { CallRequest } from "../home/HomeLink.ts"
 import type { Read } from "../home/HomeReads.ts"
 import {
   type DownloadClient,
@@ -171,6 +172,14 @@ const TransferOfThrottle = readAs(Answers, Transfer, (answers) => ({
   up_info_speed: numberAt(answers, 1) ?? 0
 }))
 
+/** One call for each of these torrents, in one multicall, their hashes in rTorrent's capitals. */
+const each = (method: string, hashes: ReadonlyArray<string>): CallRequest => ({
+  service,
+  method: "POST",
+  path: rpcPath,
+  body: xmlRpcMulticall(hashes.map((hash) => ({ method, params: [hash.toUpperCase()] })))
+})
+
 /**
  * rTorrent, through its XML-RPC at `/RPC2` (as the web server in front of it serves it): a POST of
  * XML per question, a fault for one it refuses. A torrent's category is its label (`custom1`); it
@@ -198,6 +207,12 @@ export const rtorrentClient = {
   seeding: {
     finishedRead: call("d.multicall2", ["", "main", ...finishedFields], Finished),
     filesRead: (hash) => call("f.multicall", [hash.toUpperCase(), "", "f.path=", "f.size_bytes="], Files)
+  },
+  pausing: {
+    pause: (hashes) => [each("d.stop", hashes)],
+    resume: (hashes) => [each("d.start", hashes)],
+    // A hash it doesn't have, or a call it doesn't know: a fault in its answer.
+    refusal: (body) => body.includes("faultCode") ? "rTorrent refused it" : undefined
   },
   notConnectable: {}
 } satisfies DownloadClient

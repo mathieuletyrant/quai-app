@@ -177,6 +177,14 @@ export interface DownloadClient {
   readonly listenPortRead?: Read<ListenPort>
   /** The statuses that aren't `connected`, in words; another one is said as the client says it. */
   readonly notConnectable: Readonly<Record<string, NotConnectableWords>>
+  /** Pausing torrents and resuming them, from Transfers. */
+  readonly pausing: {
+    /** The calls that pause, tried in order until the client takes one: a client may have renamed its route. */
+    readonly pause: (hashes: ReadonlyArray<string>) => ReadonlyArray<CallRequest>
+    readonly resume: (hashes: ReadonlyArray<string>) => ReadonlyArray<CallRequest>
+    /** Why the client refused a call it answered 2xx, in its words. */
+    readonly refusal: (body: string) => string | undefined
+  }
   /** Taking torrents out with their files, for a client that can; without it, no Free up space. */
   readonly removal?: {
     readonly call: (hashes: ReadonlyArray<string>) => CallRequest

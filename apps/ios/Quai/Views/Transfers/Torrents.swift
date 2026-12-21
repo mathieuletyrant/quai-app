@@ -2,6 +2,35 @@ import Foundation
 
 typealias Torrent = Components.Schemas.Torrent
 typealias Torrents = Components.Schemas.Torrents
+typealias TorrentAction = Components.Schemas.TorrentAction
+
+/// What Transfers asks of a torrent, in its row's menu.
+extension TorrentAction {
+    var label: String {
+        switch self {
+        case .pause: "Pause"
+        case .resume: "Resume"
+        case .remove: "Remove"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .pause: "pause.fill"
+        case .resume: "play.fill"
+        case .remove: "trash"
+        }
+    }
+
+    /// Over why it wasn't done.
+    var failureTitle: String {
+        switch self {
+        case .pause: "Can't pause the torrent"
+        case .resume: "Can't resume the torrent"
+        case .remove: "Can't remove the torrent"
+        }
+    }
+}
 
 /// Which torrents Transfers shows: a choice among a few.
 enum TorrentFilter: String, CaseIterable, Identifiable {
@@ -127,6 +156,12 @@ extension Torrent: Identifiable {
             namesClient ? ServiceLook.name(client.rawValue) : nil,
         ]
         return parts.compactMap(\.self).joined(separator: " · ")
+    }
+
+    /// Pause while it downloads or seeds, Resume once it is stopped; Remove where its client takes a
+    /// torrent out with its files.
+    var actions: [TorrentAction] {
+        [state == .paused || state == .error ? .resume : .pause] + (removable ? [.remove] : [])
     }
 
     /// Its bar is drawn while it hasn't everything.

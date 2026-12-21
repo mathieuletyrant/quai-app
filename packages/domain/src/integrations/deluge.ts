@@ -188,6 +188,11 @@ const ConnectionOfSession = readAs(TransferOfSession, Schema.Struct({ status: Sc
 /** `core.remove_torrents`: the torrents it couldn't take out, each with why. */
 const Removed = answer(Schema.Array(Schema.Tuple([Schema.String, Schema.String])))
 
+/** Any answer, read for its `error` alone: what Deluge says of a call it didn't take. */
+const Refused = Schema.Struct({
+  error: Schema.NullOr(Schema.Struct({ message: Schema.optional(Schema.String) }))
+})
+
 const sessionRead = rpc("core.get_session_status", [sessionFields], TransferOfSession)
 
 /**
@@ -211,6 +216,15 @@ export const delugeClient = {
     [noIncoming]: {
       detail: "No peer reaches it, so it hardly seeds. Check the port forwarded to it."
     }
+  },
+  pausing: {
+    pause: (hashes) => [{ service, method: "POST", path: rpcPath, body: rpcBody("core.pause_torrents", [hashes]) }],
+    resume: (hashes) => [{ service, method: "POST", path: rpcPath, body: rpcBody("core.resume_torrents", [hashes]) }],
+    refusal: (body) =>
+      Option.match(readJson(Refused, body), {
+        onNone: () => "Deluge's answer can't be read",
+        onSome: ({ error }) => error === null ? undefined : `Deluge: ${error.message ?? "refused"}`
+      })
   },
   removal: {
     call: (hashes) => ({
