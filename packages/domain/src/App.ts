@@ -18,6 +18,7 @@ import { HomeTime } from "./home/HomeTime.ts"
 import { IntegrationsLive } from "./integrations/All.ts"
 import { Hub } from "./integrations/Hub.ts"
 import { Journal } from "./journal/Journal.ts"
+import { AddedToPick } from "./library/AddedToPick.ts"
 import { DeleteTitle } from "./library/DeleteTitle.ts"
 import { Library } from "./library/Library.ts"
 import { TitleSubtitles } from "./library/TitleSubtitles.ts"
@@ -72,7 +73,9 @@ export const HomeServices = Layer.mergeAll(
     Layer.provideMerge(Layer.mergeAll(Notifier.layer, Alerts.layer, Gone.layer, FixNotices.layer)),
     Layer.provideMerge(Layer.mergeAll(Activities.layer, Channels.layer)),
     Layer.provideMerge(IntegrationsLive),
-    Layer.provideMerge(Layer.mergeAll(DiskReadings.layer, ShownSpaceBack.layer, FinishedTorrents.layer)),
+    Layer.provideMerge(
+      Layer.mergeAll(DiskReadings.layer, ShownSpaceBack.layer, FinishedTorrents.layer, AddedToPick.layer)
+    ),
     Layer.provideMerge(HomeTime.layer),
     Layer.provideMerge(HomeData)
   )

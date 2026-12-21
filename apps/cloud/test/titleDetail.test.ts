@@ -105,8 +105,11 @@ describe("GET /api/library/:id", () => {
         interactiveSearch: true
       })
       expect(home.calls.some((call) => call.path.startsWith("/api/v3/moviefile"))).toBe(false)
-      // Not out yet: nothing to search for.
-      expect((yield* api.title({ params: { id: "movie:51" } })).searchable).toBe(false)
+      // Not out yet as Radarr sees it: no Search now, its releases to pick all the same.
+      expect(yield* api.title({ params: { id: "movie:51" } })).toMatchObject({
+        searchable: false,
+        interactiveSearch: true
+      })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a movie added for later: no Search now, an interactive search all the same", () =>
@@ -118,8 +121,8 @@ describe("GET /api/library/:id", () => {
         searchable: false,
         interactiveSearch: true
       })
-      // Not out yet, or on disk: nothing to pick, monitored or not.
-      expect((yield* api.title({ params: { id: "movie:51" } })).interactiveSearch).toBe(false)
+      // Not out yet: to pick all the same. On disk: nothing to pick, monitored or not.
+      expect((yield* api.title({ params: { id: "movie:51" } })).interactiveSearch).toBe(true)
       expect((yield* api.title({ params: { id: "movie:12" } })).interactiveSearch).toBe(false)
     }).pipe(Effect.provide(TestApp)))
 

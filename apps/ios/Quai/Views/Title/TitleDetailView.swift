@@ -94,7 +94,11 @@ struct TitleDetailView: View {
             if let notice {
                 MessageTile(title: noticeTitle, message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
             }
-            if let detail, detail.searchable { searches(detail) }
+            if let detail, detail.searchable {
+                searches(detail)
+            } else if let detail, picksOnly(detail) {
+                if grabbed.has(allOf: detail) { grabbedTile } else { interactiveSearchButton }
+            }
             if item.status == .notMonitored {
                 notMonitoredActions
             }
@@ -323,6 +327,11 @@ struct TitleDetailView: View {
         } else {
             searchNowButton
         }
+    }
+
+    /// A monitored movie Radarr doesn't see out yet: it won't search it, the indexers may have it all the same.
+    private func picksOnly(_ detail: TitleDetail) -> Bool {
+        item.kind == .movie && detail.interactiveSearch == true && item.status != .notMonitored
     }
 
     private var grabbedTile: some View {

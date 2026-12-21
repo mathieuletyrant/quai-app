@@ -4,6 +4,7 @@ import type { FlowEvent } from "../flows/Events.ts"
 import { knownId, movieKey } from "../flows/Events.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
+import { AddedToPick } from "../library/AddedToPick.ts"
 import * as LibraryId from "../library/LibraryId.ts"
 import { type Arrival, DiskReadings } from "../storage/DiskReadings.ts"
 import {
@@ -116,11 +117,13 @@ export const movieAvailabilityRead = (
  * Radarr pushes: added, grabbed, imported and deleted come by webhook (an import is a disk mark too). It has no actions yet. A movie added
  * before it is out (Radarr lists it "Not Available") starts nothing: Radarr won't search it until
  * then, and its grab starts the activity on the day. Nor does one added not monitored (Add, for
- * later): nothing searches it until it is monitored. When Radarr can't say, the activity starts.
+ * later): nothing searches it until it is monitored. Nor one added for an interactive search (`AddedToPick`):
+ * its grab starts the activity. When Radarr can't say, the activity starts.
  */
 export const radarr = Effect.gen(function*() {
   const reads = yield* HomeReads
   const readings = yield* DiskReadings
+  const toPick = yield* AddedToPick
 
   const notSearchedYet = (tmdbId: number) =>
     reads.read(movieAvailabilityRead(tmdbId)).pipe(
@@ -143,6 +146,7 @@ export const radarr = Effect.gen(function*() {
           if (deleted !== undefined) return [deleted]
           const events = radarrEvents(payload)
           if (payload.eventType !== "MovieAdded" || payload.movie === undefined) return events
+          if (yield* toPick.take(payload.movie.tmdbId)) return []
           return (yield* notSearchedYet(payload.movie.tmdbId)) ? [] : events
         })
     },
