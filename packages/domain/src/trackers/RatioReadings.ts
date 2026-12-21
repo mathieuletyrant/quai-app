@@ -14,12 +14,21 @@ import { readFixSettings } from "../fixes/settings.ts"
 import { HomeDocuments, HomeLink, offlineMessage, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { HomeTime } from "../home/HomeTime.ts"
+import { downloadClientsOf } from "../integrations/downloadClients.ts"
 import { indexerState } from "../integrations/indexerAlert.ts"
 import { Journal } from "../journal/Journal.ts"
 import { hourMs, monthOf, periodStart, resolution } from "../storage/DiskReadings.ts"
+import { allFinished, FinishedTorrents } from "../storage/FinishedTorrents.ts"
 import { inPriorityOrder, trackerAdapters } from "./All.ts"
 import { type TrackerAccount, type TrackerAdapter, type TrackerRead, trackerRead } from "./TrackerAdapter.ts"
-import { disabledByQuai, indexerOf, otherIndexers, prowlarrIndexersAndStatuses } from "./TrackerIndexers.ts"
+import { downloadsOf, siteOfUrl, withRatioEffects } from "./TrackerDownloads.ts"
+import {
+  disabledByQuai,
+  indexerOf,
+  otherIndexers,
+  prowlarrIndexersAndStatuses,
+  sitesOfIndexer
+} from "./TrackerIndexers.ts"
 
 // Documents: `trackers/status/<id>` (the last read and what it gave), `trackers/readings/<id>/<yyyy-mm>`
 // (a month of hourly ratios, with the bonus points when the tracker gives them). A month is a few KB.
@@ -183,6 +192,7 @@ export class RatioReadings extends Context.Service<RatioReadings, {
     const store = yield* HomeDocuments
     const journal = yield* Journal
     const time = yield* HomeTime
+    const finishedTorrents = yield* FinishedTorrents
     const lock = yield* Semaphore.make(1)
 
     const followed = Effect.map(
@@ -241,12 +251,22 @@ export class RatioReadings extends Context.Service<RatioReadings, {
             .map(ratioReading)
       )
 
+    /** Every download client's finished torrents; None without a client, or while one didn't answer. */
+    const finished = Effect.gen(function*() {
+      const clients = downloadClientsOf(yield* reads.services)
+      if (clients.length === 0) return Option.none()
+      return allFinished(yield* finishedTorrents.read(clients))
+    })
+
     const read = (period: StoragePeriod) =>
       Effect.gen(function*() {
         const ids = yield* followed
         if (ids === undefined) return yield* Effect.fail(new HomeOffline({ message: offlineMessage }))
         // Prowlarr not reached or not answering: no order, no state said.
-        const { indexers: listed, statuses } = yield* prowlarrIndexersAndStatuses(reads)
+        const [{ indexers: listed, statuses }, torrents] = yield* Effect.all(
+          [prowlarrIndexersAndStatuses(reads), finished],
+          { concurrency: "unbounded" }
+        )
         const indexers = listed ?? []
         const ordered = inPriorityOrder(followedAdapters(ids), indexers)
         const { ratioThresholds } = yield* readFixSettings(store)
@@ -254,6 +274,8 @@ export class RatioReadings extends Context.Service<RatioReadings, {
         const now = yield* Clock.currentTimeMillis
         const from = periodStart(period, now)
         const timeZone = yield* time.zone
+        // The sites each tracker's torrents announce to: its own, and its indexer's addresses.
+        const claimed = new Set<string>()
         const shown = yield* Effect.forEach(ordered, (adapter) =>
           Effect.gen(function*() {
             const readings = yield* readingsOf(adapter.id, from)
@@ -261,12 +283,23 @@ export class RatioReadings extends Context.Service<RatioReadings, {
             const disabledAt = disabled.get(adapter.id)
             const indexer = indexerOf(adapter.id, indexers)
             const state = indexer === undefined ? undefined : indexerState(indexer, statuses, now)
-            return trackerRatio(adapter, status, resolution(readings, period, timeZone), {
+            const sites = new Set(
+              [siteOfUrl(adapter.origin) ?? "", ...sitesOfIndexer(indexer)].filter((site) => site !== "")
+            )
+            for (const site of sites) claimed.add(site)
+            const tracker = trackerRatio(adapter, status, resolution(readings, period, timeZone), {
               threshold: thresholdOf(adapter.id, status, ratioThresholds),
               ...(disabledAt === undefined ? {} : { disabledAt }),
               ...(indexer === undefined ? {} : { indexerId: indexer.id }),
               ...(state === undefined ? {} : { indexerState: state })
             })
+            if (Option.isNone(torrents)) return tracker
+            const downloads = withRatioEffects(downloadsOf(torrents.value, sites, from), {
+              ratio: status?.ratio,
+              downloadedBytes: status?.downloadedBytes,
+              readings
+            })
+            return { ...tracker, downloads }
           }))
         if (listed === undefined) return { period, trackers: shown }
         return {
@@ -275,7 +308,16 @@ export class RatioReadings extends Context.Service<RatioReadings, {
           otherIndexers: otherIndexers(listed, statuses, {
             shown: shown.flatMap((tracker) => tracker.indexerId === undefined ? [] : [tracker.indexerId]),
             followed: ids,
-            now
+            now,
+            ...(Option.isNone(torrents) ? {} : {
+              // A followed tracker's second indexer: its downloads are already the tracker's.
+              downloadsOf: (indexer) =>
+                downloadsOf(
+                  torrents.value,
+                  new Set(sitesOfIndexer(indexer).filter((site) => !claimed.has(site))),
+                  from
+                )
+            })
           })
         }
       }).pipe(Effect.catchTag("HomeError", (error) => Effect.fail(toOffline(error))))

@@ -10,8 +10,39 @@ enum HomeEdit {
     case move(HomeTile, to: HomeTile)
 }
 
+/// A tile's "Show as" choices in its menu, kept on the iPhone: Upcoming as a list or a calendar,
+/// Trackers as downloads or ratio.
+struct TileShowAs {
+    struct Choice: Identifiable {
+        let id: String
+        let label: String
+        let systemImage: String
+    }
+
+    let choices: [Choice]
+    let selection: Binding<String>
+
+    init<Shown: RawRepresentable & CaseIterable>(
+        _ shown: Binding<Shown>,
+        label: (Shown) -> String,
+        systemImage: (Shown) -> String
+    ) where Shown.RawValue == String {
+        choices = Shown.allCases.map { Choice(id: $0.rawValue, label: label($0), systemImage: systemImage($0)) }
+        // Through a key path, not closures: a generic binding can't be captured in a Sendable one.
+        selection = shown.tileChoice
+    }
+}
+
+private extension RawRepresentable where Self: CaseIterable, RawValue == String {
+    /// Its name, as the menu tags it; an unknown name keeps the choice.
+    var tileChoice: String {
+        get { rawValue }
+        set { self = Self(rawValue: newValue) ?? self }
+    }
+}
+
 /// One tile on the Home. Long-pressed, its menu resizes or hides it, or edits the Home (and shows
-/// Upcoming as a list or as a calendar). While the
+/// Upcoming as a list or as a calendar, Trackers as downloads or ratio). While the
 /// Home is edited, it wobbles, can't be opened, hides with −, resizes with its corner arrows, and
 /// is dragged onto another tile to take its place.
 struct HomeTileCell<Content: View>: View {
@@ -19,8 +50,8 @@ struct HomeTileCell<Content: View>: View {
     let small: Bool
     let editing: Bool
     let edit: (HomeEdit) -> Void
-    /// The Upcoming tile's view, chosen from its menu; the other tiles have none.
-    var shownAs: Binding<UpcomingShownAs>?
+    /// The tile's view, chosen from its menu: Upcoming's and Trackers'; the other tiles have none.
+    var showAs: TileShowAs?
     @ViewBuilder var content: Content
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -34,9 +65,9 @@ struct HomeTileCell<Content: View>: View {
                     .contextMenu {
                         Button("Edit Home", systemImage: "square.grid.2x2") { edit(.start) }
                         Button(small ? "Make Large" : "Make Small", systemImage: resizeSymbol) { edit(.resize(tile)) }
-                        if let shownAs {
-                            Picker("Show as", selection: shownAs) {
-                                ForEach(UpcomingShownAs.allCases) { Label("Show as \($0.label)", systemImage: $0.systemImage).tag($0) }
+                        if let showAs {
+                            Picker("Show as", selection: showAs.selection) {
+                                ForEach(showAs.choices) { Label("Show as \($0.label)", systemImage: $0.systemImage).tag($0.id) }
                             }
                         }
                         Button("Hide", systemImage: "eye.slash", role: .destructive) { edit(.hide(tile)) }

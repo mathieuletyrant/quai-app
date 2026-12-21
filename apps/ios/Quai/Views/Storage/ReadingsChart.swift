@@ -32,9 +32,9 @@ struct ChartScale: Equatable {
         )
     }
 
-    /// A tracker's ratio: no marks, so no lane.
-    init(ratios: [Double]) {
-        self.init(values: ratios, divisor: 1, unit: "", fractionDigits: 2, minimumPadding: 0.05, lane: 0)
+    /// A tracker's ratio; with the lane under it when its downloads are marked there.
+    init(ratios: [Double], marked: Bool = false) {
+        self.init(values: ratios, divisor: 1, unit: "", fractionDigits: 2, minimumPadding: 0.05, lane: marked ? Self.lane : 0)
     }
 
     /// A count, a tracker's bonus points: whole values, no marks' lane, never under 0.
@@ -81,6 +81,25 @@ struct ChartScale: Equatable {
     /// "840" in GB; "1.4" in TB; "2.25" for a ratio; "18,000" for a count.
     func label(_ value: Double) -> String {
         value.formatted(.number.precision(.fractionLength(0...fractionDigits)))
+    }
+}
+
+/// A mark in the lane under a chart's curve: a disk mark (GLOSSARY), or one of a tracker's
+/// downloads. Shown, its badge says it in its color.
+struct ChartTick: Identifiable, Equatable {
+    let id: String
+    let date: Date
+    let color: Color
+    /// The badge's symbol: "arrow.down".
+    let symbol: String
+    /// The symbol's color on the badge.
+    let ink: Color
+}
+
+extension [ChartTick] {
+    /// The mark nearest a date: what a tap on the chart picks.
+    func nearest(to date: Date) -> ChartTick? {
+        self.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
     }
 }
 
@@ -158,7 +177,7 @@ struct ReadingsChart: View {
     var threshold: Double?
     /// Where a tracker's bonus points dropped (GLOSSARY: Bonus points): a hollow round on the curve.
     var spends: [ChartPoint] = []
-    var marks: [DiskMark] = []
+    var marks: [ChartTick] = []
     /// The mark to show.
     var selected: String?
     /// A tap on the chart, at its date.
@@ -167,7 +186,7 @@ struct ReadingsChart: View {
     /// Where the cursor is, while a finger holds it.
     @State private var cursor: Date?
 
-    private var shown: DiskMark? { cursor == nil ? marks.first { $0.id == selected } : nil }
+    private var shown: ChartTick? { cursor == nil ? marks.first { $0.id == selected } : nil }
 
     /// From the first reading (or an earlier mark) to the last one.
     private var dates: ClosedRange<Date> {
@@ -331,7 +350,7 @@ private struct CursorReadout: View {
 
 /// A mark shown on the chart: a round in its service's color, its arrow inside.
 private struct MarkBadge: View {
-    let mark: DiskMark
+    let mark: ChartTick
 
     var body: some View {
         ZStack {

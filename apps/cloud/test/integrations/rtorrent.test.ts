@@ -112,6 +112,20 @@ describe("rTorrent's finished torrents", () => {
     expect([torrent?.ratio, torrent?.state, torrent?.tracker, torrent?.seeding_time]).toEqual([1.5, "stopped", "", 0])
   })
 
+  it("what it took and sent, asked last: an answer without them reads as before", () => {
+    const asked = String(read.body)
+    expect(asked.indexOf("d.up.total=")).toBeGreaterThan(asked.indexOf("system.time="))
+    // Dune's row with its two totals after rTorrent's clock, its last value.
+    const counted = body("torrents").replace(
+      "<value><i8>1797321884</i8></value>",
+      "<value><i8>1797321884</i8></value><value><i8>3000007</i8></value><value><i8>1500000</i8></value>"
+    )
+    const [torrent] = Option.getOrThrow(readBody(read, counted))
+    expect([torrent?.downloaded, torrent?.uploaded]).toEqual([3_000_007, 1_500_000])
+    const [before] = Option.getOrThrow(readBody(read, body("torrents")))
+    expect([before?.downloaded, before?.uploaded]).toEqual([undefined, undefined])
+  })
+
   it("no torrent: none; a fault can't be read", () => {
     const none =
       "<?xml version=\"1.0\"?><methodResponse><params><param><value><array><data></data></array></value></param></params></methodResponse>"

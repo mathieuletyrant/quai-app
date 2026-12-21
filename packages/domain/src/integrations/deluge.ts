@@ -86,7 +86,9 @@ const finished = torrentsAs(
     completed_time: Schema.Number,
     /** The Label plugin's; left out when it isn't enabled. */
     label: Schema.optional(Schema.String),
-    trackers: Schema.Array(Schema.Struct({ url: Schema.String }))
+    trackers: Schema.Array(Schema.Struct({ url: Schema.String })),
+    all_time_download: Schema.optional(Schema.Number),
+    total_uploaded: Schema.optional(Schema.Number)
   },
   Schema.Array(FinishedTorrent),
   (torrents) =>
@@ -104,7 +106,9 @@ const finished = torrentsAs(
       save_path: torrent.download_location,
       added_on: torrent.time_added,
       completion_on: torrent.completed_time,
-      tracker: torrent.trackers[0]?.url ?? ""
+      tracker: torrent.trackers[0]?.url ?? "",
+      ...(torrent.all_time_download === undefined ? {} : { downloaded: torrent.all_time_download }),
+      ...(torrent.total_uploaded === undefined ? {} : { uploaded: torrent.total_uploaded })
     }))
 )
 

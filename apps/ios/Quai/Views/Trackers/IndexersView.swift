@@ -203,14 +203,15 @@ struct IndexerButton: View {
     }
 }
 
-/// Prowlarr's indexers without a ratio (GLOSSARY: Other indexers), each with its state.
+/// Prowlarr's indexers without a ratio (GLOSSARY: Other indexers), each with its state; those
+/// with downloads over the period are lines of the screen instead.
 struct OtherIndexersSection: View {
     let trackers: Components.Schemas.Trackers
 
     var body: some View {
         // Alone on the screen, they need no title.
         GroupedSection(header: trackers.trackers.isEmpty ? nil : "Other indexers", footer: trackers.othersNote) {
-            ForEach(trackers.others) { OtherIndexerRow(indexer: $0) }
+            ForEach(trackers.othersWithoutDownloads) { OtherIndexerRow(indexer: $0) }
         }
         .accessibilityIdentifier("other-indexers")
     }

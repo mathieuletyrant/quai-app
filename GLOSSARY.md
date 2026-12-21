@@ -637,7 +637,8 @@ _Avoid_: status, online, down
 
 **Other indexers** (`otherIndexers`). Prowlarr's indexers whose ratio Quai doesn't show: the public
 ones, which have no account, Usenet's, and the private ones without a key in the console or that Quai
-can't read yet. Listed with their state after the ratios, on the Trackers screen and its tile.
+can't read yet. Listed with their state after the ratios, on the Trackers screen and its tile; a
+private one with **Tracker downloads** over the period is a line of its own there.
 _Avoid_: public trackers
 
 **Freeleech**. A **Tracker** not counting, for now, what the account downloads, whether the whole
@@ -655,9 +656,32 @@ every hour for each torrent seeded, whether or not anyone downloads it. Read wit
 tracker gives them, with what they earn an hour when it says (V3X) and how many torrents it counts
 seeded. Over a period, *earned* is the sum of their rises from one reading to the next, *spent* the
 sum of their drops of a point or more (under one is the tracker's rounding): a spend doesn't hide
-what was earned. On the Trackers screen, a tracker that gives them has two tabs, Ratio and Bonus
-points, each with its figure and its change, the one picked drawing the chart.
+what was earned. On the Trackers screen, Bonus points is the third measure, after Downloads and
+Ratio, once a tracker gives them; on a tracker's card, its figure and its change sit next to the
+ratio's, the one picked drawing the chart.
 _Avoid_: BON, seed bonus, zen, points alone (a tracker's XP and levels are points too)
+
+**Tracker downloads** (`downloads`). The finished torrents a **Tracker** gave over a period, read from
+the download clients (any of them: each says what a torrent took and sent): those announcing to its
+site, the public ones left out. A torrent removed from its client is no longer one. The Trackers
+screen's first measure, the tile's when it shows Downloads; a tracker's page marks each one under its
+ratio's curve.
+_Avoid_: grabs (the *arr's history), snatches
+
+**Standing** (`DownloadStanding`). Where one of the **Tracker downloads** stands with the tracker, by its
+own ratio (what it sent over what it took): *paid back* (`paidBack`, 1 or more), *owing* (`owing`, under 1),
+or *free* (it took almost nothing from peers: a cross-seed, files already on the disk). A freeleech the client can't tell is counted as taken.
+_Avoid_: health, good/bad, 1 or more, below 1
+
+**Owed** (`owedBytes`). What an *owing* download still has to send to reach a ratio of 1; a tracker's is
+the sum of its downloads'.
+_Avoid_: debt, to upload, missing upload
+
+**Ratio effect** (`ratioEffect`). What one download did to its tracker's ratio when it was taken: the
+ratio then, times what it took, over what the tracker had counted down with it, a drop. Needs the
+tracker's own count of what it downloaded; none for a free one. A tracker's page lists its downloads
+the costliest first ("−0.06 ratio").
+_Avoid_: impact, ratio cost
 
 **Release day**. The day a title comes out: an episode airing, a movie out digitally or on disc (a
 cinema release doesn't count). What Today's releases and Upcoming's *coming* rows are made of.
