@@ -284,6 +284,9 @@ jobs:
       # as annotations on the files.
       - name: Build, and boot the simulator
         working-directory: apps/ios
+        # About 8 minutes with the caches. A build that hangs writes to build.log only: stopped here,
+        # the next step shows where it was.
+        timeout-minutes: 20
         env:
           UDID: ${{ steps.simulator.outputs.udid }}
         run: |
@@ -299,6 +302,13 @@ jobs:
           status=0; wait "$build" || status=$?
           xcbeautify --renderer github-actions < build.log
           exit "$status"
+      - name: Where the build stopped
+        if: failure()
+        working-directory: apps/ios
+        run: |
+          tail -n 80 build.log || true
+          cat simulator-boot.log || true
+          ps -Ao etime,pcpu,command | grep -iE 'xcodebuild|swift|clang|simctl|XCBBuildService|SWBBuildService' | grep -v grep | cut -c1-200 || true
       - name: Wait for the simulator and the preview server
         run: |
           xcrun simctl bootstatus ${{ steps.simulator.outputs.udid }} -b
