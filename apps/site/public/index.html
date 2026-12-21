@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <title>Quai: know what your media server is doing, and what it needs from you</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Quai is an iPhone app for Radarr, Sonarr and Jellyfin or Plex. It tells you what your server is doing and when it needs you, on your Lock Screen.">
+<meta name="description" content="Quai is an iPhone app for Radarr, Sonarr and Jellyfin, Plex or Silo. It tells you what your server is doing and when it needs you, on your Lock Screen.">
 <meta name="theme-color" content="#0B0B0E">
 <meta name="color-scheme" content="dark">
 <meta property="og:title" content="Quai: know what your media server is doing, and what it needs from you">
-<meta property="og:description" content="Quai is an iPhone app for Radarr, Sonarr and Jellyfin or Plex. It tells you what your server is doing and when it needs you, on your Lock Screen.">
+<meta property="og:description" content="Quai is an iPhone app for Radarr, Sonarr and Jellyfin, Plex or Silo. It tells you what your server is doing and when it needs you, on your Lock Screen.">
 <meta property="og:type" content="website">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="apple-itunes-app" content="app-id=6836390669">
@@ -181,6 +181,7 @@
 <li><img src="logos/rtorrent.svg" alt="" width="40" height="40">rTorrent</li>
 <li><img src="logos/jellyfin.svg" alt="" width="40" height="40">Jellyfin</li>
 <li><img src="logos/plex.svg" alt="" width="40" height="40">Plex</li>
+<li><img src="logos/silo.png" alt="" width="40" height="40">Silo</li>
 <li><img src="logos/cleanuparr.png" alt="" width="40" height="40">Cleanuparr</li>
 <li><img src="logos/reclaimerr.svg" alt="" width="40" height="40">Reclaimerr</li>
 <li><img src="logos/gluetun.png" alt="" width="40" height="40">Gluetun</li>
@@ -216,7 +217,7 @@
 </div>
 </div>
 <div style="padding: 22px 24px 26px; display: flex; flex-direction: column; gap: 8px;">
-<h3 style="margin: 0; font-size: 20px; font-weight: 700;">What’s playing on Jellyfin or Plex</h3>
+<h3 style="margin: 0; font-size: 20px; font-weight: 700;">What’s playing on Jellyfin, Plex or Silo</h3>
 <p style="margin: 0; font-size: 15px; line-height: 1.55; color: #A1A1A6;">What’s on the TV and when it ends. Pause it from the Lock Screen when someone talks to you.</p>
 </div>
 </div>
@@ -517,11 +518,11 @@
 <h2 data-reveal style="margin: 0; font-size: clamp(26px, 3vw, 34px); font-weight: 800; letter-spacing: -0.5px;">Questions</h2>
 <div style="display: flex; flex-direction: column; border-top: 1px solid #222228;">
 <details style="border-bottom: 1px solid #222228; padding: 18px 0;"><summary style="font-size: 17px; font-weight: 600;">Can I try it without a server?</summary><p style="margin: 10px 0 0; font-size: 15px; line-height: 1.6; color: #A1A1A6;">Yes. In the app, type the address <code>https://demo.quai.stream</code> and the code <code>QUAIDEMO</code>: it pairs with a made-up home.</p></details>
-<details style="border-bottom: 1px solid #222228; padding: 18px 0;"><summary style="font-size: 17px; font-weight: 600;">Does it replace Jellyfin or Seerr?</summary><p style="margin: 10px 0 0; font-size: 15px; line-height: 1.6; color: #A1A1A6;">No. You still watch in Jellyfin or Plex and request in Seerr. Quai covers the part in between, where you used to wait and wonder.</p></details>
+<details style="border-bottom: 1px solid #222228; padding: 18px 0;"><summary style="font-size: 17px; font-weight: 600;">Does it replace Jellyfin or Seerr?</summary><p style="margin: 10px 0 0; font-size: 15px; line-height: 1.6; color: #A1A1A6;">No. You still watch in Jellyfin, Plex or Silo and request in Seerr. Quai covers the part in between, where you used to wait and wonder.</p></details>
 <details style="border-bottom: 1px solid #222228; padding: 18px 0;"><summary style="font-size: 17px; font-weight: 600;">Why Quai Cloud, if Quai Home is on my server?</summary><p style="margin: 10px 0 0; font-size: 15px; line-height: 1.6; color: #A1A1A6;">Because of Apple: it only delivers a Live Activity update signed with the app’s push key. Quai Home keeps your data, Quai Cloud signs and sends. Use the hosted one, or run your own with an Apple developer account.</p></details>
 <details style="border-bottom: 1px solid #222228; padding: 18px 0;"><summary style="font-size: 17px; font-weight: 600;">Does it work with the app closed?</summary><p style="margin: 10px 0 0; font-size: 15px; line-height: 1.6; color: #A1A1A6;">Yes, that’s the point. Live Activities start and update by push.</p></details>
 <details style="border-bottom: 1px solid #222228; padding: 18px 0;"><summary style="font-size: 17px; font-weight: 600;">Can the whole household use it?</summary><p style="margin: 10px 0 0; font-size: 15px; line-height: 1.6; color: #A1A1A6;">Yes. Each iPhone pairs with its own QR code and picks its own Live Activities and alerts.</p></details>
-<details style="border-bottom: 1px solid #222228; padding: 18px 0;"><summary style="font-size: 17px; font-weight: 600;">Plex, Emby, Android?</summary><p style="margin: 10px 0 0; font-size: 15px; line-height: 1.6; color: #A1A1A6;">Plex, yes: instead of Jellyfin or beside it. On Plex, Stop needs a Plex Pass, and Play/Pause only reaches a player that takes remote control. Emby and Android, not for now.</p></details>
+<details style="border-bottom: 1px solid #222228; padding: 18px 0;"><summary style="font-size: 17px; font-weight: 600;">Plex, Silo, Emby, Android?</summary><p style="margin: 10px 0 0; font-size: 15px; line-height: 1.6; color: #A1A1A6;">Plex and Silo, yes: instead of Jellyfin or beside it. On Plex, Stop needs a Plex Pass, and Play/Pause only reaches a player that takes remote control. On Silo, Play/Pause reaches Silo’s own apps. Emby and Android, not for now.</p></details>
 <details style="border-bottom: 1px solid #222228; padding: 18px 0;"><summary style="font-size: 17px; font-weight: 600;">Who’s behind it?</summary><p style="margin: 10px 0 0; font-size: 15px; line-height: 1.6; color: #A1A1A6;">One developer, Mathieu, in France. The code is on GitHub, the answers on Discord.</p></details>
 </div>
 </section>
@@ -531,7 +532,7 @@
 <div style="max-width: 1200px; margin: 0 auto; padding: 36px 24px 48px; display: flex; flex-wrap: wrap; gap: 20px 40px; align-items: flex-start;">
 <div style="display: flex; flex-direction: column; gap: 8px; flex: 1 1 320px;">
 <div style="display: flex; align-items: center; gap: 10px;"><span style="width: 28px; height: 28px; border-radius: 8px; background: #6FD3C2; display: grid; place-items: center;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0B0B0E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15h18l-2.5 4.5h-13z"></path><path d="M7 15v-4h10v4"></path><path d="M12 11V5l4 2.5"></path></svg></span><span style="font-weight: 700;">Quai</span></div>
-<p style="margin: 0; font-size: 13px; line-height: 1.6; color: #8E8E93;">© 2026 Mathieu Le Tyrant. Quai is an independent app, not affiliated with Radarr, Sonarr, Jellyfin, Plex or Seerr. iPhone, App Store and TestFlight are trademarks of Apple Inc.</p>
+<p style="margin: 0; font-size: 13px; line-height: 1.6; color: #8E8E93;">© 2026 Mathieu Le Tyrant. Quai is an independent app, not affiliated with Radarr, Sonarr, Jellyfin, Plex, Silo or Seerr. iPhone, App Store and TestFlight are trademarks of Apple Inc.</p>
 <p style="margin: 0; font-size: 12px; line-height: 1.6; color: #8E8E93;">Posters in the app’s screens: the Blender open movies <a href="https://studio.blender.org/films/" style="color: #A1A1A6;">Big Buck Bunny, Sintel, Cosmos Laundromat, Spring, Coffee Run, Charge and Sprite Fright</a>, by the Blender Foundation and Blender Studio, under <a href="https://creativecommons.org/licenses/by/3.0/" style="color: #A1A1A6;">CC BY 3.0</a> (Big Buck Bunny, Sintel) and <a href="https://creativecommons.org/licenses/by/4.0/" style="color: #A1A1A6;">CC BY 4.0</a>, cropped and resized.</p>
 </div>
 <nav aria-label="Footer" style="display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px; font-weight: 500;">

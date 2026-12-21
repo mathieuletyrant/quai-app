@@ -97,6 +97,16 @@ describe("HomeConfig", () => {
       expect((yield* configFrom({})).plex).toBeNull()
     }))
 
+  it.effect("Silo takes its address and an administrator's API key", () =>
+    Effect.gen(function*() {
+      const config = yield* configFrom({ QUAI_SILO_URL: "http://silo:8090/", QUAI_SILO_API_KEY: "sa_key" })
+      expect(config.silo?.url).toBe("http://silo:8090")
+      expect((yield* configFrom({ QUAI_SILO_URL: "http://silo:8090" })).silo).toBeNull()
+      expect((yield* configFrom({ QUAI_SILO_URL: "http://silo:8090" })).suggestedUrls).toEqual({
+        silo: "http://silo:8090"
+      })
+    }))
+
   it.effect("a download client takes its address alone: its user name and password only when it asks for them", () =>
     Effect.gen(function*() {
       const open = yield* configFrom({ QUAI_TRANSMISSION_URL: "http://transmission:9091/" })

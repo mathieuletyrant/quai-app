@@ -10,14 +10,16 @@ export const appReadsHeader = "x-quai-reads"
 
 /**
  * The download clients added after qBittorrent (`downloadClients`): Transmission and the ones after
- * it. The media servers added after Jellyfin (`mediaServers`): Plex. The VPN (`vpn`): Gluetun, the
+ * it. The media servers added after Jellyfin (`mediaServers`): Plex, and the ones after it. Silo (`silo`),
+ * added after Plex. The VPN (`vpn`): Gluetun, the
  * VPN down alert and its button. The subtitles (`subtitles`): Bazarr.
  */
 export const appReads = {
   downloadClients: "downloadClients",
   mediaServers: "mediaServers",
   vpn: "vpn",
-  subtitles: "subtitles"
+  subtitles: "subtitles",
+  silo: "silo"
 } as const
 
 /** A download client an app from before `appReads.downloadClients` can't read: every one but qBittorrent. */
@@ -27,6 +29,9 @@ export const isLaterDownloadClient = (service: string): boolean =>
 /** A media server an app from before `appReads.mediaServers` can't read: every one but Jellyfin. */
 export const isLaterMediaServer = (service: string): boolean =>
   service !== "jellyfin" && MediaServerService.literals.some((server) => server === service)
+
+/** A media server an app from before `appReads.silo` can't read, though it reads Plex: Silo. */
+export const isSiloService = (service: string): boolean => service === "silo"
 
 /** A service that keeps the VPN, which an app from before `appReads.vpn` can't read: Gluetun. */
 export const isVpnService = (service: string): boolean => VpnService.literals.some((vpn) => vpn === service)

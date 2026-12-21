@@ -239,3 +239,19 @@ describe("qBittorrent's connection (Not connectable)", () => {
     expect(speeds({ dl_info_speed: 0, up_info_speed: 0 })).toBe("↓ 0 KB/s · ↑ 0 KB/s")
   })
 })
+
+describe("qBittorrent's finished torrents", () => {
+  it("what each took and sent, as it answered them: its own words, read as they come", () => {
+    // Recorded, its tracker left out of the recording.
+    const [recorded] = fixture("real/qbittorrent/torrents-info.json") as Array<Record<string, unknown>>
+    const [torrent] = Schema.decodeUnknownSync(qbittorrentClient.seeding.finishedRead.schema)([
+      { ...recorded, tracker: "" }
+    ])
+    expect([torrent?.downloaded, torrent?.uploaded, torrent?.size]).toEqual([3_074_398_132, 944_656_277, 3_069_933_130])
+    const { downloaded: _downloaded, uploaded: _uploaded, ...without } = recorded!
+    const [silent] = Schema.decodeUnknownSync(qbittorrentClient.seeding.finishedRead.schema)([
+      { ...without, tracker: "" }
+    ])
+    expect([silent?.downloaded, silent?.uploaded]).toEqual([undefined, undefined])
+  })
+})

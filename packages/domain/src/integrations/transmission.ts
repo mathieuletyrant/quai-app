@@ -100,7 +100,9 @@ const finished = torrentsAs(
     addedDate: Schema.Number,
     doneDate: Schema.Number,
     labels: Schema.optional(Schema.Array(Schema.String)),
-    trackers: Schema.Array(Schema.Struct({ announce: Schema.String }))
+    trackers: Schema.Array(Schema.Struct({ announce: Schema.String })),
+    downloadedEver: Schema.optional(Schema.Number),
+    uploadedEver: Schema.optional(Schema.Number)
   },
   Schema.Array(FinishedTorrent),
   (torrents) =>
@@ -119,7 +121,9 @@ const finished = torrentsAs(
       save_path: torrent.downloadDir,
       added_on: torrent.addedDate,
       completion_on: torrent.doneDate,
-      tracker: torrent.trackers[0]?.announce ?? ""
+      tracker: torrent.trackers[0]?.announce ?? "",
+      ...(torrent.downloadedEver === undefined ? {} : { downloaded: torrent.downloadedEver }),
+      ...(torrent.uploadedEver === undefined ? {} : { uploaded: torrent.uploadedEver })
     }))
 )
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { builtInFlows } from "@quai/api"
-import { testScript } from "@quai/domain/flows/TestScript.ts"
-import { download, playback } from "./helpers.ts"
+import { afterPress, testScript } from "@quai/domain/flows/TestScript.ts"
+import { download, playback, requestFlow } from "./helpers.ts"
 
 describe("test script", () => {
   it("plays every step in order, starts and ends, with fake progress where a step shows it", () => {
@@ -51,5 +51,53 @@ describe("test script", () => {
       "waiting",
       "waiting"
     ])
+  })
+
+  describe("a button pressed on a test", () => {
+    const beats = testScript(requestFlow, 0, "t")
+    const toApprove = beats[0]!.push.activity
+    const press = (
+      action: "request.approve" | "request.decline" | "playback.stop",
+      shown = toApprove,
+      left = beats.slice(1)
+    ) => afterPress(requestFlow, shown, left, { action, now: 2_000 })
+
+    it("Decline ends it at once, saying so, as Seerr's own event would", () => {
+      const rest = press("request.decline")
+      expect(rest?.map((beat) => [beat.afterMs, beat.push._tag])).toEqual([[0, "End"]])
+      expect(rest?.[0]?.push.activity).toMatchObject({
+        stepIndex: 0,
+        tone: "done",
+        endedAt: 2_000,
+        values: { detail: "Declined" }
+      })
+    })
+
+    it("Approve moves it to Approved without the wait, at the time of the press", () => {
+      const rest = press("request.approve")
+      expect(rest?.map((beat) => [beat.afterMs, beat.push._tag, beat.push.activity.stepIndex])).toEqual([[0, "End", 1]])
+      expect(rest?.[0]?.push.activity).toMatchObject({ enteredAt: 2_000, endedAt: 2_000, values: { detail: "Julie" } })
+    })
+
+    it("changes nothing: a button the step doesn't offer, a test already over, nothing left to play", () => {
+      expect(press("playback.stop")).toBeUndefined()
+      const approved = beats[1]!.push.activity
+      expect(press("request.decline", approved, [])).toBeUndefined()
+      expect(press("request.approve", approved, [])).toBeUndefined()
+      // Approved already on its way out of the script: no step left to move to.
+      expect(press("request.approve", toApprove, [])).toBeUndefined()
+    })
+
+    it("a playback's buttons lead nowhere in a test: its script goes on", () => {
+      const playing = testScript(playback, 0, "t")
+      expect(afterPress(playback, playing[0]!.push.activity, playing.slice(1), { action: "playback.stop", now: 1 }))
+        .toBeUndefined()
+    })
+
+    it("a flow edited so that Decline ends nothing: the press changes nothing", () => {
+      const { endOn: _, ...neverDeclined } = requestFlow
+      expect(afterPress(neverDeclined, toApprove, beats.slice(1), { action: "request.decline", now: 1 }))
+        .toBeUndefined()
+    })
   })
 })

@@ -29,6 +29,7 @@ export const testConfig = {
   rtorrent: null,
   jellyfin: { url: "http://jellyfin:8096", apiKey: key },
   plex: null,
+  silo: null,
   reclaimerr: { url: "http://reclaimerr:8000", apiKey: key },
   seerr: { url: "http://seerr:5055", apiKey: key },
   cleanuparr: { url: "http://cleanuparr:11011", apiKey: key },

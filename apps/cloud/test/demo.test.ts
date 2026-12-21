@@ -158,6 +158,22 @@ describe("the demo home", () => {
         ["Lantern", 1.12, undefined],
         ["Old Reel", 1.87, "Key refused (HTTP 403)"]
       ])
+      // Each tracker's downloads, its own only: Lantern's Sintel and Cosmos Laundromat owing.
+      expect(trackers.map((tracker) => tracker.downloads?.map((download) => [download.name, download.standing])))
+        .toEqual([
+          [
+            ["Cosmos.Laundromat.2015.MULTi.1080p.WEB.H264-DEMO.mkv", "paidBack"],
+            ["Sintel.2010.MULTi.1080p.BluRay.x264-DEMO.mkv", "paidBack"],
+            ["Harbor.Lights.S02.MULTi.1080p.WEB.H264-DEMO", "owing"],
+            ["Harbor.Lights.S01.MULTi.1080p.WEB.H264-DEMO", "paidBack"]
+          ],
+          [
+            ["Cosmos Laundromat.mkv", "owing"],
+            ["Sintel 2010 1080p", "owing"],
+            ["Harbor.Lights.S01-S02.MULTi.1080p.WEB.H264-PACK", "paidBack"]
+          ],
+          [["Agent.327.Operation.Barbershop.2017.MULTi.2160p.WEB.H265-DEMO.mkv", "paidBack"]]
+        ])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("opens every title's page: a movie's file, a series' seasons, and Search now", () =>

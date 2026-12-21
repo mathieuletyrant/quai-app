@@ -29,7 +29,7 @@ _Avoid_: the backend, the server (when it could be Quai Home)
 alert settings, the To fix kinds watched, hidden fixes), stored by Quai Home and read by the domain through its home link.
 
 **Service**. One app of the media stack Quai talks to: Radarr, Sonarr, Prowlarr, qBittorrent,
-Transmission, Deluge, rTorrent, Jellyfin, Plex, Seerr, Reclaimerr, Cleanuparr, Gluetun,
+Transmission, Deluge, rTorrent, Jellyfin, Plex, Silo, Seerr, Reclaimerr, Cleanuparr, Gluetun,
 Bazarr.
 _Avoid_: app, integration (that is the domain's module for a service)
 
@@ -59,18 +59,25 @@ the rows that name them out for the others.
 _Avoid_: torrent client, downloader, qBittorrent (for whichever the home has)
 
 **Media server** (`MediaServer`, `packages/domain/src/integrations/mediaServer.ts`). The service the
-home watches its titles on: Jellyfin or Plex. A home may have both: Quai reads every one Quai Home
-reaches (`mediaServersOf`), Jellyfin first. Everything Quai reads of a server and asks of it goes
-through one interface, each server answering in its own API and in the same words: what plays on it
-now, the players it has seen, its remote control, the titles it got last and a series' episodes
-(what makes a download *Ready to watch*: with two servers, once either has the title), and what the
-home watched on it (For you). Adding a server is writing that interface for it; what a server can't
-do, it refuses in words. A playback's key names Plex (`playback:plex:<session>:<item>`), Jellyfin's
-names none: its buttons go to the server it plays on. Plex takes a key like the others: its owner's
-token. It has no Play/Pause toggle, so Quai sends the one the playback as last read calls for, to
-the player through the server (a player that takes no remote control refuses it); its Stop ends the
-session from the server, which Plex does with a Plex Pass only. An app from before Plex reads the
-services' names strictly: Quai names Plex only to an app that says it reads it (`AppReads`).
+home watches its titles on: Jellyfin, Plex or Silo. A home may have several: Quai reads every one
+Quai Home reaches (`mediaServersOf`), Jellyfin first, then Plex, then Silo. Everything Quai reads of
+a server and asks of it goes through one interface, each server answering in its own API and in the
+same words: what plays on it now, the players it has seen, its remote control, the titles it got
+last and a series' episodes (what makes a download *Ready to watch*: with several servers, once any
+has the title), and what the home watched on it (For you). Adding a server is writing that interface
+for it; what a server can't do, it refuses in words. A playback's key names Plex
+(`playback:plex:<session>:<item>`) or Silo (`playback:silo:<session>:<item>`), Jellyfin's names
+none: its buttons go to the server it plays on. Plex takes a key like the others: its owner's token.
+It has no Play/Pause toggle, so Quai sends the one the playback as last read calls for, to the player
+through the server (a player that takes no remote control refuses it); its Stop ends the session
+from the server, which Plex does with a Plex Pass only. Silo takes an administrator's API key, and is
+read through its own API, not its Jellyfin-compatible one (which shows the key's own plays alone,
+and has no remote control): Silo names a title by the id it is known by (`movie-tmdb-603`,
+`series-tvdb-371980`, `episode-tvdb-371980-2-3`), so Quai asks for the title of a lookup by those
+ids rather than among the latest. It has no toggle either: Pause or Resume, as the playback last
+read calls for, and Stop, each an administrator's command applied once. An app from before Plex
+reads the services' names strictly: Quai names Plex only to an app that says it reads the media
+servers after Jellyfin, and Silo only to one that also says it reads Silo (`AppReads`).
 _Avoid_: player (that is what a server plays on), streaming server, Jellyfin (for whichever the home has)
 
 **VPN** (`VpnService`, `packages/domain/src/integrations/gluetun.ts`). The tunnel a home's download
@@ -298,10 +305,10 @@ never a fix. One that came with a Quai Home version (`needsHome`) isn't told bef
 _Avoid_: feature (what it tells about), announcement, tip
 
 **Player** (`Player`). A TV, a box, a browser a media server plays on, by the name the server gives
-it (Jellyfin's devices, Plex's). A playback flow's filter lists the ones it follows (`filter.devices`,
+it (Jellyfin's devices, Plex's; Silo's apps, as its plays name them). A playback flow's filter lists the ones it follows (`filter.devices`,
 its name on the wire from when Jellyfin was the only server); a home with two servers lists the
 players of both, a name both know once. Jellyfin says who last played on each, and lists the most
-recently used first; Plex says neither. Never an iPhone of Quai's.
+recently used first, and so does Silo, from its last plays; Plex says neither. Never an iPhone of Quai's.
 _Avoid_: Jellyfin device, device (an iPhone's word in code), client
 
 **Appearance** (`Appearance`). How the app is drawn on an iPhone: *Automatic* (as the iPhone is,
@@ -630,7 +637,8 @@ _Avoid_: status, online, down
 
 **Other indexers** (`otherIndexers`). Prowlarr's indexers whose ratio Quai doesn't show: the public
 ones, which have no account, Usenet's, and the private ones without a key in the console or that Quai
-can't read yet. Listed with their state after the ratios, on the Trackers screen and its tile.
+can't read yet. Listed with their state after the ratios, on the Trackers screen and its tile; a
+private one with **Tracker downloads** over the period is a line of its own there.
 _Avoid_: public trackers
 
 **Freeleech**. A **Tracker** not counting, for now, what the account downloads, whether the whole
@@ -648,9 +656,32 @@ every hour for each torrent seeded, whether or not anyone downloads it. Read wit
 tracker gives them, with what they earn an hour when it says (V3X) and how many torrents it counts
 seeded. Over a period, *earned* is the sum of their rises from one reading to the next, *spent* the
 sum of their drops of a point or more (under one is the tracker's rounding): a spend doesn't hide
-what was earned. On the Trackers screen, a tracker that gives them has two tabs, Ratio and Bonus
-points, each with its figure and its change, the one picked drawing the chart.
+what was earned. On the Trackers screen, Bonus points is the third measure, after Downloads and
+Ratio, once a tracker gives them; on a tracker's card, its figure and its change sit next to the
+ratio's, the one picked drawing the chart.
 _Avoid_: BON, seed bonus, zen, points alone (a tracker's XP and levels are points too)
+
+**Tracker downloads** (`downloads`). The finished torrents a **Tracker** gave over a period, read from
+the download clients (any of them: each says what a torrent took and sent): those announcing to its
+site, the public ones left out. A torrent removed from its client is no longer one. The Trackers
+screen's first measure, the tile's when it shows Downloads; a tracker's page marks each one under its
+ratio's curve.
+_Avoid_: grabs (the *arr's history), snatches
+
+**Standing** (`DownloadStanding`). Where one of the **Tracker downloads** stands with the tracker, by its
+own ratio (what it sent over what it took): *paid back* (`paidBack`, 1 or more), *owing* (`owing`, under 1),
+or *free* (it took almost nothing from peers: a cross-seed, files already on the disk). A freeleech the client can't tell is counted as taken.
+_Avoid_: health, good/bad, 1 or more, below 1
+
+**Owed** (`owedBytes`). What an *owing* download still has to send to reach a ratio of 1; a tracker's is
+the sum of its downloads'.
+_Avoid_: debt, to upload, missing upload
+
+**Ratio effect** (`ratioEffect`). What one download did to its tracker's ratio when it was taken: the
+ratio then, times what it took, over what the tracker had counted down with it, a drop. Needs the
+tracker's own count of what it downloaded; none for a free one. A tracker's page lists its downloads
+the costliest first ("−0.06 ratio").
+_Avoid_: impact, ratio cost
 
 **Release day**. The day a title comes out: an episode airing, a movie out digitally or on disc (a
 cinema release doesn't count). What Today's releases and Upcoming's *coming* rows are made of.
@@ -726,7 +757,9 @@ providers failing (indexers, indexer proxies, download clients): the *arr tests 
 that kind (`testall`); on an indexer alert, each *arr reached, Prowlarr first. One that passes
 is no longer failing, and the alert ends at the next read. Prowlarr's proxies keep no failure: its
 health check tests them live, on its own timer, so once they pass Prowlarr runs it now
-(`CheckHealth`), and Quai reads its health once that's done, or after a minute at most. Also on a
+(`CheckHealth`), and Quai reads its health once that's done, or after a minute at most. Any other
+*arr health alert (a download client it can't talk to, a folder missing) offers it too: the *arr only
+checks those again on its own timer (hours), so it runs its health check now, read the same way. Also on a
 *failing* indexer of the Trackers screen: every indexer is tested, and the answer is about that one.
 
 **To fix** (`Fixes`). The app's list of what needs a decision from someone, from fixed rules: a

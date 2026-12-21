@@ -117,6 +117,16 @@ describe("Deluge's finished torrents", () => {
     expect(finished(answered({}))).toEqual([])
   })
 
+  it("what it took and sent, every session counted, when it says them", () => {
+    const [counted] = finished(withDune("torrents-status", { all_time_download: 3_000_007, total_uploaded: 1_500_000 }))
+    expect([counted?.downloaded, counted?.uploaded]).toEqual([3_000_007, 1_500_000])
+    const [silent] = finished(body("torrents-status"))
+    expect([silent?.downloaded, silent?.uploaded]).toEqual([undefined, undefined])
+    expect(delugeClient.seeding.finishedRead.body).toMatchObject({
+      params: [{}, expect.arrayContaining(["all_time_download", "total_uploaded"])]
+    })
+  })
+
   it("a refused answer can't be read", () => {
     expect(Option.isNone(readJson(delugeClient.seeding.finishedRead.schema, refused))).toBe(true)
   })

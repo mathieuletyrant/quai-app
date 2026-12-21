@@ -126,6 +126,16 @@ describe("Transmission's finished torrents", () => {
     expect(stopped?.state).toBe("stoppedFinished")
   })
 
+  it("what it took and sent ever, when it says them", () => {
+    const [counted] = finished(withFirst("torrent-get", { downloadedEver: 3_000_007, uploadedEver: 0 }))
+    expect([counted?.downloaded, counted?.uploaded]).toEqual([3_000_007, 0])
+    const [silent] = finished(body("torrent-get"))
+    expect([silent?.downloaded, silent?.uploaded]).toEqual([undefined, undefined])
+    expect(transmissionClient.seeding.finishedRead.body).toMatchObject({
+      arguments: { fields: expect.arrayContaining(["downloadedEver", "uploadedEver"]) }
+    })
+  })
+
   it("the category is the last folder it downloads to", () => {
     expect([categoryOf("/downloads/radarr"), categoryOf("/downloads/tv-sonarr/"), categoryOf("")]).toEqual([
       "radarr",

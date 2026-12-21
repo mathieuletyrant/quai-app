@@ -74,6 +74,27 @@ describe("calls", () => {
     )
   })
 
+  it.effect("Silo is called with its administrator's key as a bearer token, a command's identity as JSON", () => {
+    const seen: Array<Seen> = []
+    return Effect.gen(function*() {
+      const calls = yield* Calls
+      const body = { command_id: "0b9f6c3e-6c1b-4a51-9b9e-2f4f5f0a8d11", sequence: 1766300000000, reason: "From Quai" }
+      yield* calls.run(request({ service: "silo", method: "POST", path: "/api/v2/admin/sessions/s1/pause", body }))
+      expect(seen[0]!.url.href).toBe("http://silo:8090/api/v2/admin/sessions/s1/pause")
+      expect(seen[0]!.headers["authorization"]).toBe("Bearer masked")
+      expect(seen[0]!.headers["x-api-key"]).toBeUndefined()
+      expect(JSON.parse(seen[0]!.body!)).toEqual(body)
+    }).pipe(
+      Effect.provide(
+        callsWith(
+          () => ({ json: { command_id: "x", sequence: 1, outcome: "applied", delivery: "dispatched" } }),
+          seen,
+          configLayer({ silo: { url: "http://silo:8090", apiKey: Redacted.make("masked") } })
+        )
+      )
+    )
+  })
+
   it.effect("Gluetun is called with its role's key, and told to restart its VPN by PUT, as JSON", () => {
     const seen: Array<Seen> = []
     return Effect.gen(function*() {

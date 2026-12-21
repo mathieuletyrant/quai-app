@@ -433,7 +433,7 @@ struct FlowLayout: Layout {
         for row in rows(width: bounds.width, subviews: subviews) {
             var left = bounds.minX
             for index in row.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
+                let size = size(of: subviews[index], in: bounds.width)
                 subviews[index].place(at: CGPoint(x: left, y: top), proposal: ProposedViewSize(size))
                 left += size.width + spacing
             }
@@ -447,11 +447,17 @@ struct FlowLayout: Layout {
         var height: CGFloat = 0
     }
 
+    /// A view's own size; one wider than a row (a long line of languages) is wrapped to the row's width.
+    private func size(of subview: LayoutSubview, in width: CGFloat) -> CGSize {
+        let own = subview.sizeThatFits(.unspecified)
+        return own.width > width ? subview.sizeThatFits(ProposedViewSize(width: width, height: nil)) : own
+    }
+
     private func rows(width: CGFloat, subviews: Subviews) -> [Row] {
         var rows: [Row] = []
         var row = Row()
         for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
+            let size = size(of: subviews[index], in: width)
             let needed = row.indices.isEmpty ? size.width : row.width + spacing + size.width
             if needed > width, !row.indices.isEmpty {
                 rows.append(row)

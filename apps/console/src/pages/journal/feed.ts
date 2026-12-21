@@ -101,6 +101,7 @@ export const sourceIcon: Record<JournalSource, IconName> = {
   rtorrent: "download",
   jellyfin: "play",
   plex: "play",
+  silo: "play",
   seerr: "person",
   reclaimerr: "trash",
   cleanuparr: "broom",

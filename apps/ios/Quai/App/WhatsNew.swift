@@ -26,6 +26,20 @@ struct WhatsNew {
             needsHome: "3.45.0"
         ),
         Novelty(
+            id: "silo",
+            systemImage: "play.tv.fill",
+            title: "Silo, beside Jellyfin and Plex",
+            line: "What plays on Silo, Play/Pause and Stop from the Lock Screen, ready to watch, and For you.",
+            needsHome: "3.45.0"
+        ),
+        Novelty(
+            id: "trackerDownloads",
+            systemImage: "arrow.down.to.line",
+            title: "What each tracker gave you",
+            line: "Trackers counts each tracker's downloads, what they still owe, and the ones that cost its ratio most.",
+            needsHome: "3.45.0"
+        ),
+        Novelty(
             id: "pickForLater",
             systemImage: "hand.point.up.left.fill",
             title: "Add now, pick the release",

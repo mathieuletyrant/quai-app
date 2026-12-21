@@ -29,6 +29,8 @@ export const probes: Record<
   jellyfin: { title: "Jellyfin", path: "/System/Info/Public" },
   // Public: answers without the token.
   plex: { title: "Plex", path: "/identity" },
+  // Public: answers without the key.
+  silo: { title: "Silo", path: "/api/v2/system/info" },
   // Needs the `system:read` scope; without it Reclaimerr answers 403, which still says it's up.
   reclaimerr: { title: "Reclaimerr", path: "/api/v1/system" },
   // Public: answers without the key.

@@ -3,12 +3,15 @@ import SwiftUI
 
 /// The Home's Trackers tile: a row per indexer, up to `rows`, the failing ones first: its state, then
 /// its curve over `period` and its ratio, or what it is when it has none ("Public"). The header says
-/// the period once, for every row. When they were read is the Trackers screen's to say. Opens
-/// Trackers (GLOSSARY: Ratio readings, Indexer state).
+/// the period once, for every row. When they were read is the Trackers screen's to say. Shown as
+/// downloads (chosen from its menu, once a download client counts them): each tracker's downloads
+/// of the week, a block a download on its day, how many and what they still owe. Opens
+/// Trackers (GLOSSARY: Ratio readings, Indexer state, Tracker downloads).
 struct TrackersTile: View {
     let trackers: Components.Schemas.Trackers
-    /// Small: the ratios alone, without curves, up to `smallRows`.
+    /// Small: the ratios (or the counts) alone, without curves, up to `smallRows`.
     var small = false
+    var shownAs = TrackersShownAs.downloads
 
     /// At most this many rows: the others are counted under them.
     static let rows = 4
@@ -16,13 +19,67 @@ struct TrackersTile: View {
     /// What the curves and the changes are over: the last week, the Trackers screen for longer.
     nonisolated static let period = StoragePeriod.week
     nonisolated static let periodLabel = "7 days"
+    /// The days the downloads' columns span: the period's.
+    nonisolated static let days = 7
 
     private var indexers: [TrackersRow] { trackers.rows }
     private var hasRatios: Bool { !trackers.trackers.isEmpty }
     private var hint: String { hasRatios ? "Opens Trackers: the ratios over time" : "Opens Trackers: the indexers' states" }
 
+    /// Its downloads, while a download client counts them; else its ratios.
+    private var showsDownloads: Bool { shownAs == .downloads && trackers.countsDownloads }
+    private var entries: [TrackerEntry] { trackers.entries }
+
     var body: some View {
-        if small { smallBody } else { largeBody }
+        switch (small, showsDownloads) {
+        case (false, false): largeBody
+        case (true, false): smallBody
+        case (false, true): largeDownloads
+        case (true, true): smallDownloads
+        }
+    }
+
+    /// Each tracker's downloads of the week: a block a download on its day, how many, what they still owe.
+    private var largeDownloads: some View {
+        Tile {
+            TileHeader(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers, detail: Self.periodLabel, opens: true)
+            VStack(spacing: 4) {
+                ForEach(entries.prefix(Self.rows)) { TrackerDownloadsTileRow(entry: $0) }
+            }
+            if entries.count > Self.rows {
+                TileFootnote(text: "+ \(entries.count - Self.rows) more")
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens Trackers: each tracker's downloads")
+    }
+
+    /// How many each tracker gave this week.
+    private var smallDownloads: some View {
+        SquareTile {
+            TileHeader(title: "Trackers", systemImage: "arrow.up.arrow.down", color: Palette.trackers)
+            Spacer(minLength: 8)
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(entries.prefix(Self.smallRows)) { entry in
+                    HStack(spacing: 6) {
+                        TileIndexerName(name: entry.name, state: entry.state, spoken: true)
+                        Spacer(minLength: 4)
+                        Text((entry.downloads?.count ?? 0).formatted())
+                            .font(TileFont.value)
+                            .monospacedDigit()
+                            .foregroundStyle(TileInk.text)
+                            .accessibilityLabel("\(entry.downloads?.count ?? 0) downloads")
+                    }
+                }
+            }
+            if entries.count > Self.smallRows {
+                TileFootnote(text: "+ \(entries.count - Self.smallRows) more")
+                    .padding(.top, 4)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens Trackers: each tracker's downloads")
     }
 
     /// Each tracker's ratio, with how it moved this week: what the large tile's curves say, in a word.
@@ -89,8 +146,13 @@ struct TrackersTile: View {
                     case let .other(indexer):
                         HStack(spacing: 10) {
                             TileIndexerName(name: indexer.name, state: indexer.indexerState)
+                                .layoutPriority(1)
                             Spacer(minLength: 8)
-                            TileCaption(note: indexer.tileNote())
+                            // Until when it is left out where that fits beside its name, else "Failing".
+                            ViewThatFits(in: .horizontal) {
+                                TileCaption(note: indexer.tileNote())
+                                TileCaption(note: indexer.smallTileNote)
+                            }
                         }
                         .frame(minHeight: 40)
                     }
@@ -207,8 +269,82 @@ private struct TrackerTileRow: View {
     }
 }
 
-/// The curve on the tile: the ratio readings, without axis, on the readings' own scale.
-private struct RatioSparkline: View {
+/// One tracker on the tile shown as downloads: its name and state, its week's blocks, how many, and
+/// what they still owe.
+private struct TrackerDownloadsTileRow: View {
+    let entry: TrackerEntry
+
+    private var downloads: [TrackerDownload] { entry.downloads ?? [] }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            TileIndexerName(name: entry.name, state: entry.state)
+            if let state = entry.state, state.isFailing {
+                Text(state.word).font(TileFont.note).foregroundStyle(TileInk.alert)
+            }
+            Spacer(minLength: 8)
+            DownloadsHistogram(downloads: downloads)
+                .frame(width: 72, height: 22)
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(downloads.count.formatted())
+                    .font(TileFont.value)
+                    .monospacedDigit()
+                    .foregroundStyle(TileInk.text)
+                if downloads.owedBytes > 0 {
+                    Text("\(Format.bytes(downloads.owedBytes)) owed")
+                        .font(TileFont.note)
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.toFix)
+                        .lineLimit(1)
+                }
+            }
+            .frame(minWidth: 100, alignment: .trailing)
+        }
+        .frame(minHeight: 40)
+    }
+}
+
+/// A week of downloads on a tile: a column a day, today last, a block a download in its
+/// standing's color, stacked from the bottom.
+struct DownloadsHistogram: View {
+    let downloads: [TrackerDownload]
+    var now = Date.now
+
+    var body: some View {
+        let columns = Self.columns(downloads, days: TrackersTile.days, now: now)
+        Canvas { context, size in
+            let gap: CGFloat = 2
+            let days = CGFloat(columns.count)
+            let width = (size.width - gap * (days - 1)) / days
+            let tallest = CGFloat(max(columns.map(\.count).max() ?? 0, 2))
+            let height = (size.height - gap * (tallest - 1)) / tallest
+            for (column, colors) in columns.enumerated() {
+                for (row, color) in colors.enumerated() {
+                    let rect = CGRect(
+                        x: CGFloat(column) * (width + gap),
+                        y: size.height - CGFloat(row + 1) * height - CGFloat(row) * gap,
+                        width: width,
+                        height: height
+                    )
+                    context.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(color))
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// The colors of each day's downloads, oldest first, from `days - 1` days ago to today.
+    nonisolated static func columns(_ downloads: [TrackerDownload], days: Int, now: Date, calendar: Calendar = .current) -> [[Color]] {
+        let today = calendar.startOfDay(for: now)
+        return (0..<days).map { offset in
+            let day = calendar.date(byAdding: .day, value: offset - (days - 1), to: today) ?? today
+            return downloads.filter { calendar.isDate($0.date, inSameDayAs: day) }.sorted { $0.addedAt < $1.addedAt }.map(\.standing.color)
+        }
+    }
+}
+
+/// The curve on the tile and on the Trackers screen's lines: the ratio readings, without axis, on the readings' own scale.
+struct RatioSparkline: View {
     let points: [ChartPoint]
     let color: Color
 
