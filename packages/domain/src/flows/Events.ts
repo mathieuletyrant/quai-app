@@ -118,8 +118,11 @@ export interface FlowEvent {
   readonly values?: Values
 }
 
-export const movieKey = (tmdbId: number) => `movie:tmdb:${tmdbId}`
-export const seriesKey = (tvdbId: number) => `series:tvdb:${tvdbId}`
+/** What a movie's key starts with, before its TMDB id; a series', before its TVDB id. */
+export const movieKeyPrefix = "movie:tmdb:"
+export const seriesKeyPrefix = "series:tvdb:"
+export const movieKey = (tmdbId: number) => `${movieKeyPrefix}${tmdbId}`
+export const seriesKey = (tvdbId: number) => `${seriesKeyPrefix}${tvdbId}`
 /** The title a media subject is about: a series' activities are one per torrent (`series:tvdb:1:dl:<hash>`). */
 export const titleKeyOf = (subjectKey: string) => subjectKey.split(":dl:")[0]!
 export const requestKey = (requestId: number) => `request:${requestId}`

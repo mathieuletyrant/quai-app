@@ -1,7 +1,7 @@
 import type { LibraryItem, SearchResult, SeasonChoice } from "@quai/api"
 import { Clock, Effect, Schema } from "effect"
 import type { FlowEvent } from "../flows/Events.ts"
-import { knownId, seriesKey } from "../flows/Events.ts"
+import { knownId, seriesKey, seriesKeyPrefix } from "../flows/Events.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
 import type { Read } from "../home/HomeReads.ts"
 import * as LibraryId from "../library/LibraryId.ts"
@@ -24,7 +24,8 @@ import {
   QueuePage,
   queuePageSize,
   ratingOf,
-  runtimeAndGenres
+  runtimeAndGenres,
+  titleWatcher
 } from "./arr.ts"
 import type { Integration, TitleDeleted } from "./Integration.ts"
 
@@ -135,7 +136,20 @@ export const sonarrArrival = (payload: SonarrWebhook, at: number): Arrival | und
   }
 }
 
-/** Sonarr pushes: grabbed and imported come by webhook (an import is a disk mark too). It has no actions yet. */
+/** A series by its TVDB id: none once Sonarr no longer holds it. */
+export const seriesHeldRead = (
+  tvdbId: number
+): Read<ReadonlyArray<unknown>> & { readonly service: "sonarr" } => ({
+  service: "sonarr",
+  path: `/api/v3/series?tvdbId=${tvdbId}`,
+  schema: Schema.Array(Schema.Unknown)
+})
+
+/**
+ * Sonarr pushes: grabbed, imported and deleted come by webhook (an import is a disk mark too); a
+ * series an activity follows is also looked for now and then, for a deletion whose webhook was
+ * missed. It has no actions yet.
+ */
 export const sonarr = Effect.gen(function*() {
   const readings = yield* DiskReadings
   const integration: Integration = {
@@ -150,6 +164,7 @@ export const sonarr = Effect.gen(function*() {
           return deleted === undefined ? sonarrEvents(payload) : [deleted]
         })
     },
+    titleWatcher: titleWatcher("sonarr", seriesKeyPrefix, seriesHeldRead),
     actions: {}
   }
   return integration

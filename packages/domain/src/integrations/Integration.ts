@@ -33,8 +33,9 @@ export interface WatchContext {
 }
 
 /**
- * A title deleted in Radarr or Sonarr itself (GLOSSARY: Delete): its activities end with it, as
- * after Quai's own Delete. `titleKey`: `movieKey`, `seriesKey`.
+ * A title deleted in Radarr or Sonarr itself (GLOSSARY: Delete), told by their webhook or, that
+ * missed, found no longer there: its activities end with it, as after Quai's own Delete.
+ * `titleKey`: `movieKey`, `seriesKey`.
  */
 export interface TitleDeleted {
   readonly _tag: "TitleDeleted"
@@ -124,6 +125,8 @@ export interface Integration {
   readonly alertWatcher?: Watcher<AlertState>
   /** Readings of what the service did on its own (gone/Gone.ts): logged by the integration, notified by Gone. */
   readonly goneWatcher?: Watcher<GoneItem>
+  /** Whether the titles its running activities follow are still in it (integrations/arr.ts). */
+  readonly titleWatcher?: Watcher<TitleDeleted>
   readonly actions: Partial<Record<ActionType, ActionHandler>>
 }
 

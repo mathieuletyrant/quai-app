@@ -73,9 +73,10 @@ interface Sent {
   readonly owners: ReadonlyMap<string, Owner>
 }
 
-/** An integration's watchers: its flow events', its alerts', then what it says is gone. */
+/** An integration's watchers: its flow events', its alerts', what it says is gone, then its titles deleted. */
 const watchersOf = (integration: Integration): ReadonlyArray<Watcher<Signal>> =>
-  [integration.watcher, integration.alertWatcher, integration.goneWatcher].filter((watcher) => watcher !== undefined)
+  [integration.watcher, integration.alertWatcher, integration.goneWatcher, integration.titleWatcher]
+    .filter((watcher) => watcher !== undefined)
 
 /** A watch's owner, for the watches of the services Quai Home reaches; the first integration to ask wins. */
 const watchOwners = (integrations: ReadonlyArray<Integration>, ctx: WatchContext): Map<string, Owner> => {

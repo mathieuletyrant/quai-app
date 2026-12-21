@@ -1,7 +1,7 @@
 import type { LibraryItem, SearchResult } from "@quai/api"
 import { Clock, Effect, Option, Schema } from "effect"
 import type { FlowEvent } from "../flows/Events.ts"
-import { knownId, movieKey } from "../flows/Events.ts"
+import { knownId, movieKey, movieKeyPrefix } from "../flows/Events.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
 import * as LibraryId from "../library/LibraryId.ts"
@@ -25,7 +25,8 @@ import {
   QueuePage,
   queuePageSize,
   ratingOf,
-  runtimeAndGenres
+  runtimeAndGenres,
+  titleWatcher
 } from "./arr.ts"
 import type { Integration, TitleDeleted } from "./Integration.ts"
 
@@ -101,19 +102,21 @@ export const radarrArrival = (payload: RadarrWebhook, at: number): Arrival | und
 /** A movie by its TMDB id, for Radarr's own verdict on it ("Missing" or "Not Available") and whether it monitors it. */
 export const movieAvailabilityRead = (
   tmdbId: number
-): Read<
-  ReadonlyArray<{ readonly isAvailable?: boolean | undefined; readonly monitored?: boolean | undefined }>
-> => ({
-  service: "radarr",
-  path: `/api/v3/movie?tmdbId=${tmdbId}`,
-  schema: Schema.Array(Schema.Struct({
-    isAvailable: Schema.optional(Schema.Boolean),
-    monitored: Schema.optional(Schema.Boolean)
-  }))
-})
+):
+  & Read<ReadonlyArray<{ readonly isAvailable?: boolean | undefined; readonly monitored?: boolean | undefined }>>
+  & { readonly service: "radarr" } => ({
+    service: "radarr",
+    path: `/api/v3/movie?tmdbId=${tmdbId}`,
+    schema: Schema.Array(Schema.Struct({
+      isAvailable: Schema.optional(Schema.Boolean),
+      monitored: Schema.optional(Schema.Boolean)
+    }))
+  })
 
 /**
- * Radarr pushes: added, grabbed, imported and deleted come by webhook (an import is a disk mark too). It has no actions yet. A movie added
+ * Radarr pushes: added, grabbed, imported and deleted come by webhook (an import is a disk mark
+ * too); a movie an activity follows is also looked for now and then, for a deletion whose webhook
+ * was missed. It has no actions yet. A movie added
  * before it is out (Radarr lists it "Not Available") starts nothing: Radarr won't search it until
  * then, and its grab starts the activity on the day. Nor does one added not monitored (Add, for
  * later): nothing searches it until it is monitored. When Radarr can't say, the activity starts.
@@ -146,6 +149,7 @@ export const radarr = Effect.gen(function*() {
           return (yield* notSearchedYet(payload.movie.tmdbId)) ? [] : events
         })
     },
+    titleWatcher: titleWatcher("radarr", movieKeyPrefix, movieAvailabilityRead),
     actions: {}
   }
   return integration

@@ -18,6 +18,8 @@ import { cloud, makeFakeHome, settle } from "../fakeHome.ts"
 import { fixture } from "../fixtures.ts"
 
 const hash = "8f1c0e3a9b7d6c5e4f3a2b1c0d9e8f7a6b5c4d3e"
+/** The movie's own watch, while an activity follows it: whether Radarr still holds it. */
+const duneWatch = "radarr:title:movie:tmdb:693134"
 
 /** Fails and ticks recorded, from a watch that is always on. */
 const failures: Array<string> = []
@@ -58,10 +60,10 @@ describe("hub", () => {
       expect(setWatches(home)).toBe(1)
 
       yield* home.webhook("radarr", fixture("radarr/grab.json"))
-      expect(home.state.watches.map((watch) => [watch.id, watch.path])).toEqual([[
-        "qbittorrent:torrents",
-        `/api/v2/torrents/info?hashes=${hash}`
-      ]])
+      expect(home.state.watches.map((watch) => [watch.id, watch.path])).toEqual([
+        ["qbittorrent:torrents", `/api/v2/torrents/info?hashes=${hash}`],
+        [duneWatch, "/api/v3/movie?tmdbId=693134"]
+      ])
       expect(setWatches(home)).toBe(2)
 
       yield* home.snapshot(
@@ -79,9 +81,9 @@ describe("hub", () => {
       yield* settle
       expect(setWatches(home)).toBe(3)
 
-      // Imported: nothing shows progress anymore.
+      // Imported: nothing shows progress anymore; the movie is followed until it is ready to watch.
       yield* home.webhook("radarr", fixture("radarr/download.json"))
-      expect(home.state.watches).toEqual([])
+      expect(home.state.watches.map((watch) => watch.id)).toEqual([duneWatch])
       expect(setWatches(home)).toBe(4)
     }).pipe(Effect.provide(layer([radarr, qbittorrent]))))
 
@@ -102,12 +104,12 @@ describe("hub", () => {
       yield* store.save(julie, { ...download, steps: download.steps.map((step) => ({ ...step, show: {} })) })
       yield* home.webhook("radarr", fixture("radarr/grab.json"))
       expect((yield* (yield* Activities).snapshot).activities.size).toBe(2)
-      expect(home.state.watches.map((watch) => watch.id)).toEqual(["qbittorrent:torrents"])
+      expect(home.state.watches.map((watch) => watch.id)).toEqual(["qbittorrent:torrents", duneWatch])
 
-      // Mathieu wants no download flow anymore: nothing needs the torrent.
+      // Mathieu wants no download flow anymore: nothing needs the torrent; Julie's still follows the movie.
       yield* store.remove(mathieu, "download")
       yield* (yield* Hub).beat
-      expect(home.state.watches).toEqual([])
+      expect(home.state.watches.map((watch) => watch.id)).toEqual([duneWatch])
     }).pipe(Effect.provide(layer([radarr, qbittorrent]))))
 
   it.effect("follows flow edits, sends the watches again to a home that reconnects, and only those it reaches", () =>
