@@ -43,6 +43,8 @@ export type AppRelayRequest = Omit<HomeProtocol.AppRequest, "_tag" | "id">
 export interface AppRelayResponse {
   readonly status: number
   readonly contentType?: string
+  /** `gzip`: the body is compressed, in base64, as the home sent it. */
+  readonly encoding?: "gzip"
   readonly body: string
 }
 /** Relays one request to a home. */
@@ -199,7 +201,8 @@ export class HomeLinks extends Context.Service<HomeLinks, {
         return {
           status: response.status,
           body: response.body,
-          ...(response.contentType === undefined ? {} : { contentType: response.contentType })
+          ...(response.contentType === undefined ? {} : { contentType: response.contentType }),
+          ...(response.encoding === undefined ? {} : { encoding: response.encoding })
         }
       })
 

@@ -33,6 +33,8 @@ export interface RelayedAnswer {
   readonly status: number
   /** Set when there is a body and it isn't JSON. */
   readonly contentType?: string
+  /** `gzip`: the body is compressed, in base64, as Quai Home sends it over its link to an app that accepts it. */
+  readonly encoding?: "gzip"
   readonly body: string
 }
 

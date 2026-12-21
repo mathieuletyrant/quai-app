@@ -109,7 +109,8 @@ struct TitleDetailView: View {
                 }
             }
         } details: {
-            StoryCard(overview: item.overview)
+            // Its page's; its library row's from a Quai Home older than that.
+            StoryCard(overview: detail?.overview ?? item.overview)
             GroupedSection {
                 if let episodesLine = item.episodesLine {
                     ListRow(title: "Episodes", value: episodesLine)

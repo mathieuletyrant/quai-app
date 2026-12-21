@@ -1,67 +1,70 @@
 import SwiftUI
 
-/// A title as a card: its poster with where it stands and its quality, then its year, length,
-/// story and genres.
+/// A title as a card, a few lines high: its poster, then its title, its year and length, its genres,
+/// and where it stands with its quality. What it is about is its page's.
 struct LibraryCard: View {
     let item: LibraryItem
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            VStack(spacing: 8) {
-                Poster(url: item.posterThumbnail, title: item.title, cornerRadius: 14)
-                StatusPill(item: item)
-                if let quality = item.quality {
-                    Text(quality)
-                        .font(.system(.caption, weight: .bold))
-                        .foregroundStyle(Palette.primaryText)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .frame(maxWidth: .infinity, minHeight: 26)
-                        .background(Palette.raised, in: Capsule())
-                }
-            }
-            .frame(width: 108)
-            .largestTextSizeInFixedRoom()
-            VStack(alignment: .leading, spacing: 5) {
+        HStack(alignment: .top, spacing: 12) {
+            Poster(url: item.posterThumbnail, title: item.title, cornerRadius: 10)
+                .frame(width: 64)
+                .largestTextSizeInFixedRoom()
+            VStack(alignment: .leading, spacing: 4) {
                 Text(item.title)
-                    .font(.system(.title3, weight: .bold))
-                    .tracking(-0.3)
+                    .font(.system(.headline, weight: .bold))
+                    .tracking(-0.2)
                     .foregroundStyle(Palette.primaryText)
                     .lineLimit(2)
-                if let year = item.year {
-                    Text(String(year))
+                if let facts = item.cardFacts {
+                    Text(facts)
                         .font(QuaiFont.subheadline)
                         .foregroundStyle(Palette.secondaryText)
-                }
-                if let runtime = item.runtimeLabel {
-                    Label(runtime, systemImage: "film")
-                        .font(QuaiFont.subheadline)
-                        .foregroundStyle(Palette.primaryText)
-                }
-                if let overview = item.overview {
-                    Text(overview)
-                        .font(QuaiFont.caption)
-                        .foregroundStyle(Palette.secondaryText)
-                        .lineLimit(5)
-                        .padding(.top, 2)
+                        .oneLineUnlessLarge()
                 }
                 if let genres = item.genres, !genres.isEmpty {
                     Text(genres.prefix(3).joined(separator: ", "))
                         .font(.system(.footnote, weight: .semibold))
                         .foregroundStyle(Palette.secondaryText)
                         .oneLineUnlessLarge()
-                        .padding(.top, 2)
                 }
+                // Side by side where they fit; at the largest text sizes, one under the other.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) { pills }
+                    VStack(alignment: .leading, spacing: 6) { pills }
+                }
+                .padding(.top, 4)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(14)
+        .padding(12)
         .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
         .accessibilityElement(children: .combine)
     }
+
+    @ViewBuilder private var pills: some View {
+        StatusPill(item: item)
+        if let quality = item.quality {
+            Text(quality)
+                .font(.system(.caption, weight: .bold))
+                .foregroundStyle(Palette.primaryText)
+                .lineLimit(1)
+                .padding(.horizontal, 10)
+                .frame(minHeight: 24)
+                .background(Palette.raised, in: Capsule())
+        }
+    }
 }
 
-/// Where a title stands, under its poster on a card: "Complete", "8 of 10", "Wanted"…
+extension LibraryItem {
+    /// "2024 · 2h 47m": a card's year and length; nil when Radarr or Sonarr know neither.
+    var cardFacts: String? {
+        let facts = [year.map { String($0) }, runtimeLabel].compactMap(\.self)
+        return facts.isEmpty ? nil : facts.joined(separator: " · ")
+    }
+}
+
+/// Where a title stands, on its card: "Complete", "8 of 10", "Wanted"…
 struct StatusPill: View {
     let item: LibraryItem
 
@@ -75,7 +78,8 @@ struct StatusPill: View {
         .font(.system(.caption, weight: .bold))
         .foregroundStyle(pill.color)
         .lineLimit(1)
-        .frame(maxWidth: .infinity, minHeight: 26)
+        .padding(.horizontal, 10)
+        .frame(minHeight: 24)
         .background(pill.color.opacity(0.18), in: Capsule())
     }
 }

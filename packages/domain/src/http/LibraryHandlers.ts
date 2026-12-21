@@ -11,7 +11,13 @@ export const LibraryHandlers = HttpApiBuilder.group(QuaiApi, "library", (handler
     const deleteTitle = yield* DeleteTitle
     const subtitles = yield* TitleSubtitles
     return handlers
-      .handle("library", () => Effect.flatMap(CurrentDevice, (device) => library.list(device.id)))
+      .handle("library", ({ query }) =>
+        Effect.gen(function*() {
+          const device = yield* CurrentDevice
+          const answer = yield* library.list(device.id)
+          // The library the app holds is still this one: 304, nothing is sent again.
+          return query.unless === answer.version ? undefined : answer
+        }))
       .handle("title", ({ params }) => library.title(params.id))
       .handle("torrents", ({ params }) => library.torrents(params.id))
       .handle("subtitles", ({ params }) => subtitles.read(params.id))

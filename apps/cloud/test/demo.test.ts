@@ -113,8 +113,8 @@ describe("the demo home", () => {
         Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
           next(HttpClientRequest.bearerToken(request, token))))
       )
-      const library = yield* api.library.library()
-      expect([library.items.length > 0, library.unavailable]).toEqual([true, []])
+      const library = yield* api.library.library({ query: {} })
+      expect([(library?.items.length ?? 0) > 0, library?.unavailable]).toEqual([true, []])
       const upcoming = yield* api.upcoming.list({ query: {} })
       expect(upcoming.unavailable).toEqual([])
       const fixes = yield* api.fixes.list({ query: {} })
@@ -190,7 +190,8 @@ describe("the demo home", () => {
       const { library } = yield* HttpApiTest.groups(QuaiApi, ["library"]).pipe(
         Effect.provide(iPhoneAuth(token, { privateKey: key.privateKey }))
       )
-      const items = (yield* library.library()).items
+      const items = (yield* library.library({ query: {} }))?.items ?? []
+      expect(items.length).toBeGreaterThan(0)
       const pages = yield* Effect.forEach(items, (item) => library.title({ params: { id: item.id } }))
       const byId = new Map(pages.map((page) => [page.id, page]))
       expect(byId.get("movie:57")?.file).toMatchObject({ quality: "Bluray-1080p", audioLanguages: ["fr", "en"] })
@@ -244,7 +245,7 @@ describe("the demo home", () => {
         })
         expect([id, done.notFollowed]).toEqual([id, []])
       }
-      expect((yield* library.library()).items).toHaveLength(items.length)
+      expect((yield* library.library({ query: {} }))?.items).toHaveLength(items.length)
       yield* library.search({ params: { id: "series:3:s2" } })
       yield* library.search({ params: { id: "movie:48" } })
       // An interactive search, and the grab: the movie, the season, the episode.

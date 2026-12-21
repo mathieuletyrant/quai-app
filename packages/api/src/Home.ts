@@ -56,6 +56,11 @@ export const AppResponse = Schema.TaggedStruct("AppResponse", {
   id: Schema.String,
   status: Schema.Number,
   contentType: Schema.optionalKey(Schema.String),
+  /**
+   * `gzip`: the body is compressed, in base64, for an app that said it accepts it (`accept-encoding`,
+   * one of the `relayedHeaders`); the Cloud passes it on as it is. Absent: the body as it reads.
+   */
+  encoding: Schema.optionalKey(Schema.Literal("gzip")),
   body: Schema.String
 })
 export type AppResponse = typeof AppResponse.Type
@@ -187,12 +192,14 @@ export const Ping = Schema.TaggedStruct("Ping", {
 
 /**
  * The headers of the app's request the Cloud passes on with it; any other stays at the Cloud: the
- * iPhone's token, the body's type, the language, the request's signature, and what the app reads.
+ * iPhone's token, the body's type, the language, whether it takes a compressed answer, the
+ * request's signature, and what the app reads.
  */
 export const relayedHeaders: ReadonlyArray<string> = [
   "authorization",
   "content-type",
   "accept-language",
+  "accept-encoding",
   ...Object.values(signatureHeaders),
   appReadsHeader
 ]

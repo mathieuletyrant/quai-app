@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
+import { HttpApiEndpoint, HttpApiError, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
 import { GrabRelease, Releases } from "./Releases.ts"
 import { SeedingTorrent } from "./SeedingTorrent.ts"
@@ -30,7 +30,10 @@ export const EpisodeCount = Schema.Struct({
   total: Schema.Int
 }).annotate({ identifier: "EpisodeCount" })
 
-/** One title of the library, as the app's Library grid shows it. */
+/**
+ * One title of the library, as the app's Library shows it: only what its poster, its card, the sorts
+ * and the search read, so a large library stays light. What only its page says is `TitleDetail`'s.
+ */
 export const LibraryItem = Schema.Struct({
   /** `movie:<radarr id>` or `series:<sonarr id>`: unique in the list. */
   id: Schema.String,
@@ -51,6 +54,7 @@ export const LibraryItem = Schema.Struct({
   /** A movie's release day ("2026-11-17"): its first home release, digital or on disc, as Radarr dates it. */
   releaseDay: Schema.optionalKey(Schema.String),
   sizeBytes: Schema.Finite,
+  /** Only from a Quai Home older than `TitleDetail`'s: a title's overview is its page's, not its row's. */
   overview: Schema.optionalKey(Schema.String),
   /** A movie's file quality, as Radarr names it: "Bluray-1080p", "WEBRip-2160p". */
   quality: Schema.optionalKey(Schema.String),
@@ -84,7 +88,12 @@ export const Library = Schema.Struct({
   items: Schema.Array(LibraryItem),
   disk: Schema.optionalKey(DiskSpace),
   /** Services Quai Home reaches that couldn't be read this time: their titles are missing. */
-  unavailable: Schema.Array(LibraryService)
+  unavailable: Schema.Array(LibraryService),
+  /**
+   * What names this answer: the same library read again has the same. Sent back as `unless`, the
+   * library that hasn't changed isn't sent again. Absent from a Quai Home older than it.
+   */
+  version: Schema.optionalKey(Schema.String)
 }).annotate({ identifier: "Library" })
 export type Library = typeof Library.Type
 
@@ -167,6 +176,8 @@ export type SeasonDetail = typeof SeasonDetail.Type
 /** What a title's page shows beyond its library row: its file, or its seasons. */
 export const TitleDetail = Schema.Struct({
   id: Schema.String,
+  /** What the title is about, as Radarr or Sonarr say it. Absent from a Quai Home older than it. */
+  overview: Schema.optionalKey(Schema.String),
   /** A movie's file, once on disk. */
   file: Schema.optionalKey(MediaFile),
   /** A series' seasons, the specials last. */
@@ -374,7 +385,11 @@ const id = { id: Schema.String }
 /** The home's movies and series, for the app's Library tab. */
 export class LibraryGroup extends HttpApiGroup.make("library")
   .add(
-    HttpApiEndpoint.get("library", "/library", { success: Library })
+    // `unless`: the `version` of the library the app holds. Still the same: 304, and nothing is sent.
+    HttpApiEndpoint.get("library", "/library", {
+      query: { unless: Schema.optionalKey(Schema.String) },
+      success: [Library, HttpApiSchema.Empty(304)]
+    })
       .annotate(OpenApi.Identifier, "getLibrary")
       .middleware(DeviceAuth),
     // `id`: a library id, `movie:<id>` or `series:<id>`.

@@ -16,6 +16,7 @@ import {
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Result, Schema } from "effect"
 import { HttpApiError } from "effect/http-api"
+import { createHash } from "node:crypto"
 import { Fixes } from "../fixes/Fixes.ts"
 import * as FixId from "../fixes/FixId.ts"
 import { monitorSeasons } from "../fixes/series.ts"
@@ -92,6 +93,10 @@ const downloading = (item: LibraryItem, progress: number | undefined): LibraryIt
 
 const newestFirst = (left: LibraryItem, right: LibraryItem) =>
   (right.addedAt ?? 0) - (left.addedAt ?? 0) || left.title.localeCompare(right.title)
+
+/** What names a library's answer: the same answer, the same version. */
+export const versionOf = (library: Omit<LibraryList, "version">) =>
+  createHash("sha256").update(JSON.stringify(library)).digest("hex").slice(0, 16)
 
 /** A title as the app names it to add it: a movie by its TMDB id, a series by its TVDB or TMDB id. */
 type TitleIds = Pick<AddTitle, "kind" | "tmdbId" | "tvdbId">
@@ -186,7 +191,8 @@ export class Library extends Context.Service<Library, {
           const disk = fullest === undefined
             ? undefined
             : { freeBytes: fullest.freeBytes, totalBytes: fullest.totalBytes }
-          return { items, ...(disk === undefined ? {} : { disk }), unavailable }
+          const library = { items, ...(disk === undefined ? {} : { disk }), unavailable }
+          return { ...library, version: versionOf(library) }
         })
 
       const nowSeconds = Effect.map(Clock.currentTimeMillis, (ms) => Math.floor(ms / 1000))

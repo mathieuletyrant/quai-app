@@ -3,8 +3,17 @@ import OpenAPIRuntime
 
 // The Library and a title's page: its files, torrents and subtitles, its searches, its deletion.
 extension Connection {
+    /// The library, read again. Quai Home is told which one this iPhone holds (its `version`): while
+    /// it is still that one, nothing is sent again, and a large library costs a few bytes.
     func loadLibrary() async {
-        await read(\.library, failure: \.libraryError) { try await $0.getLibrary().ok.body.json }
+        let held = library
+        await read(\.library, failure: \.libraryError) { client in
+            if let held, let version = held.version,
+               case .notModified = try await client.getLibrary(query: .init(unless: version)) {
+                return held
+            }
+            return try await client.getLibrary().ok.body.json
+        }
     }
 
     /// A title's page beyond its library row: a movie's file, a series' seasons. Read each time it opens.

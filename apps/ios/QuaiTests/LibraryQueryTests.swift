@@ -20,6 +20,18 @@ struct LibraryQueryTests {
         """#)
     }
 
+    @Test func aCardSaysItsYearAndLengthOnOneLineAndNothingWithoutEither() throws {
+        let titles = try items(#"""
+        [
+          {"id":"movie:1","kind":"movie","title":"Dune","year":2024,"runtimeMinutes":167,"status":"available","sizeBytes":1},
+          {"id":"movie:2","kind":"movie","title":"Nero","year":2027,"status":"notAvailable","sizeBytes":0},
+          {"id":"movie:3","kind":"movie","title":"Runner","runtimeMinutes":45,"status":"wanted","sizeBytes":0},
+          {"id":"movie:4","kind":"movie","title":"Unknown","status":"wanted","sizeBytes":0}
+        ]
+        """#)
+        #expect(titles.map(\.cardFacts) == ["2024 · 2h 47m", "2027", "45m", nil])
+    }
+
     @Test func aToZUntilTheIPhoneChoosesSoTheIndexShows() {
         #expect(LibrarySort.standard == .title)
     }
