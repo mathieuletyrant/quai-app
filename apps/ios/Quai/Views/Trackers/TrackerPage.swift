@@ -49,7 +49,7 @@ struct TrackerPage: View {
         .task(id: period) {
             if connection.trackers?.period.rawValue != period.rawValue { await connection.loadTrackers(period) }
         }
-        .refreshable { await connection.loadTrackers(period) }
+        .refreshable { await connection.loadTrackers(period, now: true) }
     }
 }
 

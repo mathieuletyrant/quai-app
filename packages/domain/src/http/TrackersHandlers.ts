@@ -19,7 +19,7 @@ export const TrackersHandlers = HttpApiBuilder.group(QuaiApi, "trackers", (handl
     const journal = yield* Journal
     const hub = yield* Hub
     return handlers
-      .handle("trackers", ({ query }) => readings.read(query.period ?? "30d"))
+      .handle("trackers", ({ query }) => readings.read(query.period ?? "30d", { now: query.read === "now" }))
       .handle("enable", ({ params }) =>
         trackerAdapter(params.tracker) === undefined
           ? Effect.fail(new HttpApiError.NotFound())
