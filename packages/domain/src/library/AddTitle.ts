@@ -2,6 +2,7 @@ import type { AddTitle } from "@quai/api"
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
 import { epochSeconds, type QualityProfiles } from "../integrations/arr.ts"
+import { monitorMovie } from "../integrations/radarr.ts"
 import { monitorNewSeasons } from "../integrations/sonarr.ts"
 
 /**
@@ -230,7 +231,7 @@ const movieHeld = (id: number, hasFile: boolean, request: AddTitle): AddPlan => 
     _tag: "Change",
     id,
     calls: [
-      { service: "radarr", method: "PUT", path: "/api/v3/movie/editor", body: { movieIds: [id], monitored: true } },
+      monitorMovie(id),
       { service: "radarr", method: "POST", path: "/api/v3/command", body: { name: "MoviesSearch", movieIds: [id] } }
     ]
   }

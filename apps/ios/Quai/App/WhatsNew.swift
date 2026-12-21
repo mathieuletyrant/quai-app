@@ -26,6 +26,13 @@ struct WhatsNew {
             needsHome: "3.45.0"
         ),
         Novelty(
+            id: "pickForLater",
+            systemImage: "hand.point.up.left.fill",
+            title: "Add now, pick the release",
+            line: "A movie added for later offers Interactive search on its page: no search of Radarr's own.",
+            needsHome: "3.45.0"
+        ),
+        Novelty(
             id: "addWithoutSeerr",
             systemImage: "magnifyingglass",
             title: "Search and add without Seerr",

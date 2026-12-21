@@ -170,7 +170,8 @@ export const TitleDetail = Schema.Struct({
   searchable: Schema.Boolean,
   /**
    * Whether an interactive search can be run for it, or for a season or an episode it misses: as
-   * `searchable`. Absent from a Quai Home older than it.
+   * `searchable`, and for a movie added for later that is out and without its file (its grab then
+   * monitors it). Absent from a Quai Home older than it.
    */
   interactiveSearch: Schema.optionalKey(Schema.Boolean)
 }).annotate({ identifier: "TitleDetail" })
