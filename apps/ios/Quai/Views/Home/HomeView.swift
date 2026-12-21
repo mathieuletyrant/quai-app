@@ -58,6 +58,7 @@ struct HomeView: View {
     @Binding var libraryFilter: LibraryFilter
     @AppStorage(LibrarySort.storageKey) private var librarySort = LibrarySort.standard
     @AppStorage(UpcomingShownAs.tileStorageKey) private var upcomingTileShownAs = UpcomingShownAs.list
+    @AppStorage(TrackersShownAs.tileStorageKey) private var trackersTileShownAs = TrackersShownAs.downloads
     @State private var taps = NotificationTaps.shared
     /// The Home is being arranged: its tiles wobble, move, resize and hide (GLOSSARY: Home tiles).
     @State private var editing: Bool
@@ -183,13 +184,21 @@ struct HomeView: View {
 
     private func cell(_ tile: HomeTile) -> some View {
         let small = layout.isSmall(tile)
-        // Only Upcoming has two views to choose from.
-        let shownAs = tile == .upcoming ? $upcomingTileShownAs : nil
-        return HomeTileCell(tile: tile, small: small, editing: editing, edit: edit, shownAs: shownAs) {
+        return HomeTileCell(tile: tile, small: small, editing: editing, edit: edit, showAs: showAs(tile)) {
             content(tile, small: small)
                 .matchedTransitionSource(id: tile, in: zoom) {
                     $0.clipShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
                 }
+        }
+    }
+
+    /// Upcoming and Trackers have two views to choose from; Trackers only once its downloads are counted.
+    private func showAs(_ tile: HomeTile) -> TileShowAs? {
+        switch tile {
+        case .upcoming: TileShowAs($upcomingTileShownAs, label: \.label, systemImage: \.systemImage)
+        case .trackers where connection.trackersTile?.countsDownloads == true:
+            TileShowAs($trackersTileShownAs, label: \.label, systemImage: \.systemImage)
+        default: nil
         }
     }
 
@@ -281,7 +290,7 @@ struct HomeView: View {
 
     @ViewBuilder private func trackersTile(small: Bool) -> some View {
         if let trackers = connection.trackersTile {
-            opening(.trackers) { TrackersView() } label: { TrackersTile(trackers: trackers, small: small) }
+            opening(.trackers) { TrackersView() } label: { TrackersTile(trackers: trackers, small: small, shownAs: trackersTileShownAs) }
                 .accessibilityIdentifier("trackers-tile")
         }
     }

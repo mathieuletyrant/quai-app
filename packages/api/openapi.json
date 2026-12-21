@@ -6891,6 +6891,12 @@
           },
           "indexerState": {
             "$ref": "#/components/schemas/IndexerState"
+          },
+          "downloads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackerDownload"
+            }
           }
         },
         "required": [
@@ -6898,6 +6904,60 @@
           "name"
         ],
         "additionalProperties": false
+      },
+      "TrackerDownload": {
+        "type": "object",
+        "properties": {
+          "hash": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "addedAt": {
+            "type": "number"
+          },
+          "sizeBytes": {
+            "type": "number"
+          },
+          "downloadedBytes": {
+            "type": "number"
+          },
+          "uploadedBytes": {
+            "type": "number"
+          },
+          "standing": {
+            "$ref": "#/components/schemas/DownloadStanding"
+          },
+          "ratio": {
+            "type": "number"
+          },
+          "owedBytes": {
+            "type": "number"
+          },
+          "ratioEffect": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "hash",
+          "name",
+          "addedAt",
+          "sizeBytes",
+          "downloadedBytes",
+          "uploadedBytes",
+          "standing",
+          "owedBytes"
+        ],
+        "additionalProperties": false
+      },
+      "DownloadStanding": {
+        "type": "string",
+        "enum": [
+          "paidBack",
+          "owing",
+          "free"
+        ]
       },
       "IndexerState": {
         "type": "object",
@@ -6977,6 +7037,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RatioReading"
+            }
+          },
+          "downloads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackerDownload"
             }
           }
         },

@@ -102,6 +102,16 @@ const previewTorrents = [
   ...fixture("demo/qbittorrent/torrents-real.json") as ReadonlyArray<PreviewTorrent>,
   ...libraryTorrents
 ]
+/**
+ * The torrents, those of the demo's trackers added `days` later than recorded, as the rest of the
+ * demo moves to today: each tracker's downloads fall in its last days.
+ */
+const previewTorrentsOn = (days: number) =>
+  previewTorrents.map((torrent) => {
+    const { added_on, tracker } = torrent as { readonly tracker?: string; readonly added_on?: number }
+    if (tracker === undefined || added_on === undefined) return torrent
+    return { ...torrent, added_on: added_on + days * dayMs / 1000 }
+  })
 /** Harbor Lights' files in a torrent of its seasons: 9 episodes, then 8. */
 const harborFiles = (name: string) =>
   [[1, 9], [2, 8]].flatMap(([season, episodes]) =>
@@ -290,7 +300,7 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "radarr GET /api/v3/config/mediamanagement": "demo/radarr/mediamanagement.json",
   "sonarr GET /api/v3/config/mediamanagement": "demo/radarr/mediamanagement.json",
   // Upcoming's finished torrents; the download's progress comes from the watch's snapshots below.
-  "qbittorrent GET /api/v2/torrents/info": { json: previewTorrents },
+  "qbittorrent GET /api/v2/torrents/info": { json: previewTorrentsOn(days) },
   "qbittorrent GET /api/v2/torrents/files": previewTorrentFiles,
   "qbittorrent GET /api/v2/transfer/info": "demo/qbittorrent/transfer-info.json",
   "prowlarr GET /api/v1/health": "demo/prowlarr/health.json",
@@ -511,7 +521,13 @@ export const previewTrackerIndexers = [
   { id: 7, name: "Aurora", definitionName: "quai-demo-aurora", priority: 2, enable: false },
   { id: 8, name: "Lantern", definitionName: "quai-demo-lantern", priority: 3, enable: true },
   { id: 2, name: "Old Reel", definitionName: "quai-demo-oldreel", priority: 4, enable: true }
-].map((indexer) => ({ ...indexer, privacy: "private", protocol: "torrent" }))
+].map((indexer) => ({
+  ...indexer,
+  privacy: "private",
+  protocol: "torrent",
+  // Where its torrents announce (`torrents-library.json`): each tracker's downloads are its own.
+  indexerUrls: [`https://${indexer.definitionName.replace("quai-demo-", "")}.demo.quai.stream/`]
+}))
 
 /** All of Prowlarr's: the trackers', then made-up ones without a ratio, Harbour failing. */
 const previewIndexers = [

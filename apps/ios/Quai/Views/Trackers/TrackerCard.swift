@@ -11,9 +11,14 @@ enum TrackerCurve {
 /// that picks the chart, when the tracker gives them), why it wasn't read, its chart (the ratio's with
 /// its Low ratio threshold, or the bonus points' with their spends), its upload and download, what it
 /// spent, earns an hour and seeds; at its foot, what its indexer's state calls for (Test again, Enable).
+/// On its page, its downloads are marked under the ratio's curve, a tap picking the nearest.
 struct TrackerCard: View {
     let tracker: TrackerRatio
     let period: StoragePeriod
+    /// Marked under the ratio's curve (GLOSSARY: Tracker downloads).
+    var downloads: [TrackerDownload] = []
+    /// The download picked on the chart, by its hash.
+    var picked: Binding<String?>?
     @Environment(Connection.self) private var connection
     @State private var curve = TrackerCurve.ratio
 
@@ -150,14 +155,18 @@ struct TrackerCard: View {
                     .foregroundStyle(Palette.tertiaryText)
             }
         } else if tracker.readings.count > 1 {
+            let ticks = downloads.map(\.tick)
             ReadingsChart(
                 points: tracker.points,
                 // The threshold in the range, so its line shows.
-                scale: ChartScale(ratios: tracker.readings.map(\.ratio) + [tracker.threshold].compactMap(\.self)),
+                scale: ChartScale(ratios: tracker.readings.map(\.ratio) + [tracker.threshold].compactMap(\.self), marked: !ticks.isEmpty),
                 period: period,
                 tint: curveTint,
                 readout: { Format.ratio($0) },
-                threshold: tracker.threshold
+                threshold: tracker.threshold,
+                marks: ticks,
+                selected: picked?.wrappedValue,
+                tapped: { date in picked?.wrappedValue = ticks.nearest(to: date)?.id }
             )
             .frame(height: 150)
             .accessibilityLabel("\(tracker.name): ratio over time")

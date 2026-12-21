@@ -14,6 +14,9 @@ extension Components.Schemas.DiskMark: Identifiable {
     /// The service's color: who did it.
     var color: Color { ServiceLook.color(service.rawValue) }
 
+    /// On the chart's lane.
+    var tick: ChartTick { ChartTick(id: id, date: date, color: color, symbol: symbol, ink: ink) }
+
     /// What it did to the free space: "−11 GB" taken, "+6 GB" surely back; nothing when Quai can't say.
     var sizeText: String? {
         guard let bytes, bytes > 0 else { return nil }
@@ -263,7 +266,7 @@ struct DiskCard: View {
                     tint: tint,
                     readout: { Format.bytes($0) },
                     threshold: disk.chartThreshold,
-                    marks: disk.marks,
+                    marks: disk.marks.map(\.tick),
                     selected: mark,
                     tapped: { date in pick(disk.nearestMark(to: date)?.id) }
                 )

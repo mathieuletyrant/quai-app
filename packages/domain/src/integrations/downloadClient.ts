@@ -51,7 +51,14 @@ export const FinishedTorrent = Schema.Struct({
   /** Epoch seconds it finished downloading; 0 or less while it hasn't. */
   completion_on: Schema.optional(Schema.Number),
   /** The first tracker that works for it (its announce URL); empty when none does. */
-  tracker: Schema.optional(Schema.String)
+  tracker: Schema.optional(Schema.String),
+  /**
+   * Bytes it downloaded from peers, as its tracker counts them against the ratio: next to none for
+   * a cross-seed, whose files were on the disk already. Absent when the client doesn't say.
+   */
+  downloaded: Schema.optional(Schema.Number),
+  /** Bytes it sent to peers, every session counted. Absent when the client doesn't say. */
+  uploaded: Schema.optional(Schema.Number)
 })
 export type FinishedTorrent = typeof FinishedTorrent.Type
 

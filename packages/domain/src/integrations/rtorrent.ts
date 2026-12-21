@@ -75,7 +75,10 @@ const finishedFields = [
   // Its trackers' addresses, each followed by `#`.
   "cat=\"$t.multicall=d.hash=,t.url=,cat=#\"",
   // rTorrent's own clock, which its timestamps are read against.
-  "system.time="
+  "system.time=",
+  // Last, so a row read without them (an older answer) keeps every other value where it was.
+  "d.down.total=",
+  "d.up.total="
 ]
 
 const Finished = readAs(Rows, Schema.Array(FinishedTorrent), (rows) =>
@@ -93,7 +96,9 @@ const Finished = readAs(Rows, Schema.Array(FinishedTorrent), (rows) =>
       finishedAt,
       loadedAt,
       trackers,
-      now
+      now,
+      downloaded,
+      uploaded
     ] = row
     if (complete !== 1) return []
     return [{
@@ -113,7 +118,9 @@ const Finished = readAs(Rows, Schema.Array(FinishedTorrent), (rows) =>
       save_path: String(directory),
       added_on: Number(loadedAt),
       completion_on: Number(finishedAt),
-      tracker: String(trackers ?? "").split("#")[0] ?? ""
+      tracker: String(trackers ?? "").split("#")[0] ?? "",
+      ...(downloaded === undefined ? {} : { downloaded: Number(downloaded) }),
+      ...(uploaded === undefined ? {} : { uploaded: Number(uploaded) })
     }]
   }))
 
