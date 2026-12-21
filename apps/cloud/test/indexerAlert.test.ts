@@ -208,12 +208,17 @@ describe("indexer alerts", () => {
     expect(paths("prowlarr", "UpdateCheck", allThree)).toEqual([])
   })
 
-  it("the health check runs again after Test again on Prowlarr's proxies alone", () => {
+  it("the health check runs again after Test again on Prowlarr's proxies, and on a check about no provider", () => {
     expect(healthCheckedAfter("prowlarr", "IndexerProxyStatusCheck")).toBe("prowlarr")
     // Radarr's and Sonarr's tests clear their failures themselves.
     expect(healthCheckedAfter("radarr", "IndexerProxyStatusCheck")).toBeUndefined()
-    expect(healthCheckedAfter("sonarr", "IndexerProxyStatusCheck")).toBeUndefined()
+    expect(healthCheckedAfter("sonarr", "DownloadClientStatusCheck")).toBeUndefined()
     expect(healthCheckedAfter("prowlarr", "IndexerStatusCheck")).toBeUndefined()
+    // No provider to test: only the *arr's health check says it again.
+    expect(healthCheckedAfter("sonarr", "DownloadClientCheck")).toBe("sonarr")
+    expect(healthCheckedAfter("radarr", "RootFolderCheck")).toBe("radarr")
+    // A check without a source, told apart by its message, whatever it reads like.
+    expect(healthCheckedAfter("prowlarr", "constructor")).toBe("prowlarr")
     expect(healthCheckedAfter("indexers", "prowlarr-5")).toBeUndefined()
   })
 })
