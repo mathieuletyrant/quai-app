@@ -162,7 +162,15 @@ export class TrackerActionFailed extends Schema.TaggedError<TrackerActionFailed>
 export class TrackersGroup extends HttpApiGroup.make("trackers")
   .add(
     HttpApiEndpoint.get("trackers", "/trackers", {
-      query: { period: Schema.optionalKey(StoragePeriod) },
+      query: {
+        period: Schema.optionalKey(StoragePeriod),
+        /**
+         * Read now, as on a pull: Prowlarr's indexers and the download clients' torrents anew, and each
+         * tracker's ratio again unless it was tried in the last 5 minutes. Otherwise answers up to a
+         * minute old, and the ratios of the hour.
+         */
+        read: Schema.optionalKey(Schema.Literal("now"))
+      },
       success: Trackers
     })
       .annotate(OpenApi.Identifier, "getTrackers")
