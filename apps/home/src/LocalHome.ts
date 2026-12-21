@@ -8,7 +8,8 @@ import {
   type HomeEvent,
   type HomeLink,
   type LinkedHome,
-  makeDocuments
+  makeDocuments,
+  type WebhookService
 } from "@quai/domain/home/HomeLink.ts"
 import { Clock, Context, Effect, FileSystem, Layer, Option, PubSub, Queue, Ref, Schema } from "effect"
 import { Calls } from "./Calls.ts"
@@ -48,6 +49,8 @@ export class LocalHome extends Context.Service<LocalHome, {
   readonly link: HomeLink["Service"]
   /** A webhook a service sent: an event for the domain. */
   readonly webhook: (service: Service, receivedAt: number, body: unknown) => Effect.Effect<void>
+  /** What became of a service's webhook to Quai Home: `missing`, why it has none. An event for the domain. */
+  readonly webhookSetup: (service: WebhookService, missing?: string) => Effect.Effect<void>
   /** One of the console's requests, answered by the domain's routes; 503 until they are up. */
   readonly console: (request: ConsoleRequest) => Effect.Effect<RelayedAnswer>
   /** The hashes of the pairing codes open now. */
@@ -136,6 +139,10 @@ export class LocalHome extends Context.Service<LocalHome, {
         link,
         webhook: (service, receivedAt, body) =>
           Effect.asVoid(Queue.offer(events, { _tag: "Webhook", service, receivedAt, body })),
+        webhookSetup: (service, missing) =>
+          Effect.asVoid(
+            Queue.offer(events, { _tag: "WebhookSetup", service, ...(missing === undefined ? {} : { missing }) })
+          ),
         console: (request) =>
           Effect.flatMap(Ref.get(consoleHandler), (handler) =>
             handler === null

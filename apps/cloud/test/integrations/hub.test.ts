@@ -10,6 +10,7 @@ import { qbittorrentClient } from "@quai/domain/integrations/qbittorrent.ts"
 
 const qbittorrent = downloadProgress(qbittorrentClient)
 import { radarr } from "@quai/domain/integrations/radarr.ts"
+import { Journal } from "@quai/domain/journal/Journal.ts"
 import { AddedToPick } from "@quai/domain/library/AddedToPick.ts"
 import { Apns } from "@quai/domain/push/Apns.ts"
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
@@ -35,7 +36,9 @@ const probe: Integration = {
 }
 
 const layer = (
-  integrations: ReadonlyArray<Integration | Effect.Effect<Integration, never, HomeReads | DiskReadings | AddedToPick>>
+  integrations: ReadonlyArray<
+    Integration | Effect.Effect<Integration, never, HomeReads | DiskReadings | Journal | AddedToPick>
+  >
 ) =>
   cloud(
     Layer.effect(

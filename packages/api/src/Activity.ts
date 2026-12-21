@@ -4,13 +4,16 @@ import { Service } from "./Service.ts"
 /** What one activity follows. */
 /**
  * What an alert is about (Alerts.ts): a service down, the media disk low, a problem an *arr reports,
- * the download client not connectable.
+ * the download client not connectable, the VPN down, Radarr or Sonarr with no webhook to Quai Home.
  */
-export const AlertKind = Schema.Literals(["serviceDown", "diskLow", "arrHealth", "notConnectable", "vpnDown"]).annotate(
-  {
-    identifier: "AlertKind"
-  }
-)
+export const AlertKind = Schema.Literals([
+  "serviceDown",
+  "diskLow",
+  "arrHealth",
+  "notConnectable",
+  "vpnDown",
+  "noWebhook"
+]).annotate({ identifier: "AlertKind" })
 export type AlertKind = typeof AlertKind.Type
 
 /**
@@ -298,7 +301,12 @@ export const AlertSettings = Schema.Struct({
     enabled: Schema.Boolean,
     /** The VPN not running for this long, while Gluetun answers: what goes out through it neither downloads nor seeds. */
     afterMinutes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 240 }))
-  }))
+  })),
+  /**
+   * Radarr or Sonarr with no webhook to Quai Home: an alert at once, with no threshold. Absent to and
+   * from an app that doesn't read it (`appReads.noWebhook`): the home's stays as it is.
+   */
+  noWebhook: Schema.optionalKey(Schema.Struct({ enabled: Schema.Boolean }))
 }).annotate({ identifier: "AlertSettings" })
 export type AlertSettings = typeof AlertSettings.Type
 
@@ -320,7 +328,8 @@ export const defaultAlertSettings: HomeAlertSettings = {
   diskLow: { enabled: true, belowPercent: 10 },
   arrHealth: { enabled: true, level: "error" },
   notConnectable: { enabled: true, afterMinutes: 15 },
-  vpnDown: { enabled: true, afterMinutes: 5 }
+  vpnDown: { enabled: true, afterMinutes: 5 },
+  noWebhook: { enabled: true }
 }
 
 /** The free space, in points above the threshold, at which a low disk is over: it doesn't flap around it. */

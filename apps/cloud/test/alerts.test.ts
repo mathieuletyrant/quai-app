@@ -8,6 +8,7 @@ import { arrHealthState, HealthChecks } from "@quai/domain/integrations/arrHealt
 import { diskDetail, diskState, diskStates, mountsWatchId } from "@quai/domain/integrations/disk.ts"
 import { makeConnectionState } from "@quai/domain/integrations/downloadClients.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
+import { makeWebhookSetups, noWebhookState } from "@quai/domain/integrations/noWebhook.ts"
 import { qbittorrentClient } from "@quai/domain/integrations/qbittorrent.ts"
 import { reasonSummary } from "@quai/domain/integrations/reclaimerr.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
@@ -54,6 +55,86 @@ const diskAt = (
 
 /** A home's one media disk; tests set its space. */
 const mediaDisk = { id: "d1000", name: "Movies", holds: ["movies" as const] }
+
+describe("no webhook", () => {
+  const urlNotSet = "QUAI_INTERNAL_URL isn't set"
+
+  it("a service Quai Home set no webhook in: one alert, saying why; set up, or not the home's, none", () => {
+    expect(noWebhookState("sonarr", urlNotSet)).toEqual(alertState("noWebhook", "sonarr", [{
+      what: "missing",
+      title: "Sonarr has no webhook to Quai Home",
+      detail: urlNotSet,
+      over: "Sonarr's webhook to Quai Home is set up"
+    }]))
+    expect(noWebhookState("radarr", undefined)).toEqual(alertState("noWebhook", "radarr", []))
+  })
+
+  it("what Quai Home said last of each service stands: the ones without a webhook, and their alerts", () => {
+    const setups = makeWebhookSetups()
+    expect([setups.services(), setups.states()]).toEqual([[], []])
+    setups.heard("radarr", urlNotSet)
+    setups.heard("sonarr", undefined)
+    expect(setups.services()).toEqual(["radarr"])
+    setups.heard("radarr", "Unable to send test message")
+    expect(setups.states().map((state) => state.raised[0]?.detail)).toEqual(["Unable to send test message"])
+    expect(setups.heard("radarr", undefined).raised).toEqual([])
+    expect([setups.services(), setups.states()]).toEqual([[], []])
+  })
+
+  it.effect("Quai Home says a webhook is missing: an alert at once, notified once, over when it is set up", () =>
+    Effect.gen(function*() {
+      const apple = yield* fakeApns
+      const apns = yield* makeApns({
+        teamId: "TEAM123456",
+        keyId: "KEY1234567",
+        keyPem: Redacted.make(keyPem),
+        topic: "com.mathieuletyrant.quai"
+      }, { development: apple.url, production: apple.url })
+      yield* Effect.gen(function*() {
+        const home = yield* makeFakeHome({ services: ["radarr", "sonarr"] })
+        yield* home.connect
+        yield* pairIphone("Mathieu", "note-mathieu")
+        const alerts = yield* Alerts
+        const hub = yield* Hub
+        yield* home.webhookSetup("sonarr")
+        expect((yield* alerts.active).items).toEqual([])
+
+        yield* home.webhookSetup("radarr", urlNotSet)
+        expect((yield* alerts.active).items).toEqual([{
+          id: "noWebhook:radarr:missing",
+          kind: "noWebhook",
+          title: "Radarr has no webhook to Quai Home",
+          detail: urlNotSet,
+          source: "radarr",
+          since: 0
+        }])
+        expect(apple.hits).toHaveLength(1)
+        // Said again at each heartbeat, and by Quai Home after a restart: nothing new.
+        yield* hub.beat
+        yield* home.webhookSetup("radarr", urlNotSet)
+        expect(apple.hits).toHaveLength(1)
+
+        // The home stops watching the kind: gone without a word; back on, the next heartbeat finds it.
+        yield* alerts.saveSettings({ ...defaultAlertSettings, noWebhook: { enabled: false } })
+        yield* hub.beat
+        expect((yield* alerts.active).items).toEqual([])
+        yield* alerts.saveSettings(defaultAlertSettings)
+        yield* hub.beat
+        expect((yield* alerts.active).items.map((alert) => alert.id)).toEqual(["noWebhook:radarr:missing"])
+
+        yield* home.webhookSetup("radarr")
+        expect((yield* alerts.active).items).toEqual([])
+        const lines = (yield* (yield* Journal).history({ limit: 50 })).entries
+        expect(lines.filter((entry) => entry.kind === "alert.over").map((entry) => [entry.source, entry.text])).toEqual(
+          [
+            ["radarr", "Radarr's webhook to Quai Home is set up"]
+          ]
+        )
+        yield* hub.beat
+        expect((yield* alerts.active).items).toEqual([])
+      }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.succeed(Apns, apns)))))
+    }))
+})
 
 describe("alerts", () => {
   it("a reading starts what's new, ends what's gone, keeps the rest with its first time", () => {
@@ -178,7 +259,7 @@ describe("alerts", () => {
         expect(health()).toEqual([])
         expect(yield* alerts.active).toMatchObject({
           items: [],
-          enabled: ["diskLow", "arrHealth", "notConnectable", "vpnDown"]
+          enabled: ["diskLow", "arrHealth", "notConnectable", "vpnDown", "noWebhook"]
         })
         expect(home.documents.get("alerts/active")).toEqual([])
         // Not over, only no longer looked at: no notification, no journal line.

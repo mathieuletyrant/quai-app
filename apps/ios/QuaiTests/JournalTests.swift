@@ -81,7 +81,7 @@ struct AlertTests {
         let alerts = try JSONDecoder().decode(Components.Schemas.ActiveAlerts.self, from: Data(json.utf8))
         #expect(alerts.items.map(\.kind) == [.diskLow])
         #expect(alerts.enabled == [.serviceDown, .diskLow])
-        #expect(AlertKind.allCases.count == 5)
+        #expect(AlertKind.allCases.count == 6)
     }
 
     @Test func namesWhatEachNotificationIsAbout() {
@@ -103,8 +103,14 @@ struct NotificationRowsTests {
     @Test func offersOnlyWhatCanHappen() {
         let home = ["radarr", "prowlarr", "cleanuparr"]
         let alerts = NotificationRows.alerts(home: home)
-        #expect(alerts.map(\.kind) == [.serviceDown, .diskLow, .arrHealth])
-        #expect(alerts.map(\.services) == [[], ["radarr"], ["radarr", "prowlarr"]])
+        #expect(alerts.map(\.kind) == [.serviceDown, .diskLow, .arrHealth, .noWebhook])
+        #expect(alerts.map(\.services) == [[], ["radarr"], ["radarr", "prowlarr"], ["radarr"]])
+        // No webhook: Radarr's or Sonarr's; not on offer from a Quai Home that says nothing of it.
+        #expect(NotificationRows.alerts(home: ["sonarr", "seerr"]).map(\.kind) == [.serviceDown, .diskLow, .arrHealth, .noWebhook])
+        #expect(NotificationRows.alerts(home: home, settings: .standard).map(\.kind).contains(.noWebhook))
+        var before = Components.Schemas.AlertSettings.standard
+        before.noWebhook = nil
+        #expect(NotificationRows.alerts(home: home, settings: before).map(\.kind) == [.serviceDown, .diskLow, .arrHealth])
         // qBittorrent reached: Not connectable is on offer.
         #expect(NotificationRows.alerts(home: ["qbittorrent"]).map(\.kind) == [.serviceDown, .notConnectable])
         // Transmission is a download client too.
@@ -130,9 +136,13 @@ struct NotificationRowsTests {
             let counted = NotificationRows.count(page, preferences: preferences, services: services, alerts: home)
             return [counted.on, counted.of]
         }
-        #expect(count(.alerts, preferences, .standard) == [2, 3])
+        #expect(count(.alerts, preferences, .standard) == [2, 4])
+        // A Quai Home from before No webhook never raises it: out of the count.
+        var before = Components.Schemas.AlertSettings.standard
+        before.noWebhook = nil
+        #expect(count(.alerts, preferences, before) == [2, 3])
         // A kind the home doesn't watch can't notify: out of the count.
-        #expect(count(.alerts, preferences, Components.Schemas.AlertSettings.standard.watching(.arrHealth, false)) == [1, 2])
+        #expect(count(.alerts, preferences, Components.Schemas.AlertSettings.standard.watching(.arrHealth, false)) == [1, 3])
         #expect(count(.upcoming, preferences, nil) == [1, 3])
         // Nothing chosen: a planned deletion, an import blocked and a stuck removal.
         #expect(count(.toFix, preferences, nil) == [3, 5])
@@ -140,7 +150,7 @@ struct NotificationRowsTests {
         chosen.fixes = []
         #expect(count(.toFix, chosen, nil) == [0, 5])
         // Nothing chosen for alerts: every kind.
-        #expect(count(.alerts, .init(), nil) == [3, 3])
+        #expect(count(.alerts, .init(), nil) == [4, 4])
         // A fix the home doesn't watch can't notify either.
         let fixes = Components.Schemas.FixSettings.standard.watching(.importBlocked, false)
         let fixCount = NotificationRows.count(.toFix, preferences: preferences, services: services, fixes: fixes)
@@ -182,7 +192,7 @@ struct NotificationRowsTests {
     }
 
     @Test func eachKindHasOneName() {
-        #expect(AlertKind.allCases.map(\.label) == ["Service down", "Disk low", "*arr health", "Not connectable", "VPN down"])
+        #expect(AlertKind.allCases.map(\.label) == ["Service down", "Disk low", "*arr health", "Not connectable", "VPN down", "No webhook"])
         #expect(FixKind.plannedDeletion.label == GoneKind.plannedDeletion.label)
         #expect(GoneKind.seedCleanup.label == "Seed cleanup")
     }

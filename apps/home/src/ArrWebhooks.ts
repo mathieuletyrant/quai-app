@@ -1,10 +1,11 @@
 import type { HomeProtocol } from "@quai/api"
-import { Effect, Layer, PubSub, Schema } from "effect"
+import { Data, Effect, Layer, Option, PubSub, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HomeConfig } from "./Config.ts"
 import { ServiceError } from "./Errors.ts"
 import { HomeKey } from "./HomeKey.ts"
 import { Journal } from "./Journal.ts"
+import { LocalHome } from "./LocalHome.ts"
 import { ensureSeerrWebhook } from "./SeerrWebhook.ts"
 import { ServiceAuth } from "./ServiceAuth.ts"
 import { ServiceSettings } from "./ServiceSettings.ts"
@@ -15,6 +16,28 @@ const Notifications = Schema.Array(Schema.Struct({
   name: Schema.String,
   implementation: Schema.String
 }))
+
+/** Radarr or Sonarr answered, and didn't take the webhook: `reason`, in its words when it has some. */
+export class WebhookRefused extends Data.TaggedError("WebhookRefused")<{ readonly reason: string }> {}
+
+const Validation = Schema.Array(Schema.Struct({ errorMessage: Schema.String }))
+const decodeValidation = Schema.decodeUnknownOption(Schema.fromJsonString(Validation))
+
+/** A reason no longer than an alert's line. */
+const reasonAtMost = 160
+
+/**
+ * Why Radarr or Sonarr didn't take the webhook: what it says of the URL it tried (it posts a test to
+ * it before saving), else its status.
+ */
+export const refusal = (status: number, body: string): string => {
+  const said = Option.getOrUndefined(decodeValidation(body))?.[0]?.errorMessage.trim()
+  const reason = said === undefined || said === "" ? `HTTP ${status}` : said
+  return reason.length > reasonAtMost ? `${reason.slice(0, reasonAtMost - 1)}…` : reason
+}
+
+/** What the No webhook alert says while `QUAI_INTERNAL_URL` isn't set. */
+export const urlNotSet = "QUAI_INTERNAL_URL isn't set"
 
 /** The name Quai's webhook carries in Radarr and Sonarr, so it finds (and later removes) its own. */
 export const webhookName = "Quai"
@@ -62,15 +85,21 @@ export const ensureWebhook = (service: "radarr" | "sonarr", url: string) =>
       request.pipe(HttpClientRequest.bodyJsonUnsafe(mine === undefined ? body : { ...body, id: mine.id }))
     )
     if (response.status >= 300) {
-      return yield* Effect.fail(new Error(`HTTP ${response.status}: ${yield* response.text}`))
+      return yield* new WebhookRefused({ reason: refusal(response.status, yield* response.text) })
     }
     return mine === undefined ? "created" as const : "updated" as const
   }).pipe(Effect.mapError((cause) => new ServiceError({ service, message: "could not set up the webhook", cause })))
 
+/** Why a service has no webhook after a failed setup; undefined when it didn't answer, which says nothing of it. */
+export const missingAfter = (error: ServiceError): string | undefined =>
+  error.cause instanceof WebhookRefused ? error.cause.reason : undefined
+
 /**
  * Makes sure Radarr, Sonarr and Seerr post their webhooks to Quai Home: on start, and again for a
- * service whose address or key changes on the Services page. A service that doesn't answer is
- * logged and skipped: the next start or change tries again.
+ * service whose address or key changes on the Services page. Radarr or Sonarr that doesn't answer is
+ * logged once and asked again every minute until it does. The domain hears what became of
+ * Radarr's and Sonarr's (GLOSSARY: No webhook): set up, or missing and why. Seerr's isn't said: its
+ * requests are polled all the same.
  */
 export const WebhookSetupLive = Layer.effectDiscard(
   Effect.gen(function*() {
@@ -79,6 +108,7 @@ export const WebhookSetupLive = Layer.effectDiscard(
     const auth = yield* ServiceAuth
     const { webhookToken: token } = yield* HomeKey
     const journal = yield* Journal
+    const local = yield* LocalHome
     const internalUrl = config.internalUrl
     if (internalUrl === null) {
       yield* Effect.logInfo("QUAI_INTERNAL_URL not set: not setting up the Radarr, Sonarr and Seerr webhooks")
@@ -86,9 +116,8 @@ export const WebhookSetupLive = Layer.effectDiscard(
         level: "info",
         source: "home",
         kind: "webhook.skipped",
-        text: "Webhooks not set up: QUAI_INTERNAL_URL isn't set"
+        text: `Webhooks not set up: ${urlNotSet}`
       })
-      return
     }
     const name = { radarr: "Radarr", sonarr: "Sonarr", seerr: "Seerr" } as const
     const done = (service: keyof typeof name, result: "created" | "updated") =>
@@ -108,18 +137,35 @@ export const WebhookSetupLive = Layer.effectDiscard(
           level: "error",
           source: service,
           kind: "webhook.failed",
-          text: `${name[service]}: ${error.message}`
+          // With what the service said of the address, when it answered: what to put right.
+          text: `${name[service]}: ${error.message}${
+            missingAfter(error) === undefined ? "" : ` (${missingAfter(error)})`
+          }`
         })
       )
+    /** Radarr or Sonarr that didn't answer the last setup: asked again every minute. */
+    const unanswered = new Set<"radarr" | "sonarr">()
     const setUp = (service: HomeProtocol.HomeService) =>
       Effect.gen(function*() {
-        if (!(yield* auth.configured).includes(service)) return
+        const configured = (yield* auth.configured).includes(service)
         if (service === "radarr" || service === "sonarr") {
+          // Not one of the home's (any more): it has no webhook to miss.
+          const again = unanswered.delete(service)
+          if (!configured) return yield* local.webhookSetup(service)
+          if (internalUrl === null) return yield* local.webhookSetup(service, urlNotSet)
           yield* ensureWebhook(service, webhookUrl(internalUrl, service, token)).pipe(
-            Effect.tap((result) => done(service, result)),
-            Effect.catchTag("ServiceError", (error) => refused(service, error))
+            Effect.tap((result) => Effect.andThen(done(service, result), local.webhookSetup(service))),
+            Effect.catchTag("ServiceError", (error) => {
+              const missing = missingAfter(error)
+              if (missing !== undefined) {
+                return Effect.andThen(refused(service, error), local.webhookSetup(service, missing))
+              }
+              unanswered.add(service)
+              // Still not answering: said once, not every minute.
+              return again ? Effect.void : refused(service, error)
+            })
           )
-        } else if (service === "seerr") {
+        } else if (service === "seerr" && configured && internalUrl !== null) {
           yield* ensureSeerrWebhook(webhookUrl(internalUrl, "seerr", token), token).pipe(
             Effect.tap((result) =>
               result === "taken"
@@ -143,6 +189,14 @@ export const WebhookSetupLive = Layer.effectDiscard(
       })
     const changes = yield* settings.changes
     for (const service of ["radarr", "sonarr", "seerr"] as const) yield* setUp(service)
-    yield* Effect.forever(Effect.flatMap(PubSub.take(changes), setUp))
+    yield* Effect.forever(
+      PubSub.take(changes).pipe(
+        Effect.timeoutOption("1 minute"),
+        Effect.flatMap(Option.match({
+          onNone: () => Effect.forEach([...unanswered], setUp, { discard: true }),
+          onSome: setUp
+        }))
+      )
+    )
   }).pipe(Effect.forkScoped)
 )

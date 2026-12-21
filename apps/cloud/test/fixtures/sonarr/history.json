@@ -1,0 +1,321 @@
+{
+  "page": 1,
+  "pageSize": 100,
+  "sortKey": "date",
+  "sortDirection": "descending",
+  "totalRecords": 5,
+  "records": [
+    {
+      "languages": [
+        {
+          "id": 2,
+          "name": "French"
+        }
+      ],
+      "customFormats": [],
+      "customFormatScore": 0,
+      "qualityCutoffNotMet": false,
+      "episodeId": 5011,
+      "seriesId": 77,
+      "sourceTitle": "Severance.S02E03.MULTi.1080p.WEB.H264-MASKED",
+      "quality": {
+        "quality": {
+          "id": 7,
+          "name": "WEBDL-1080p",
+          "source": "web",
+          "resolution": 1080
+        },
+        "revision": {
+          "version": 1,
+          "real": 0,
+          "isRepack": false
+        }
+      },
+      "date": "2026-12-21T15:55:40Z",
+      "downloadId": "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678",
+      "eventType": "downloadFolderImported",
+      "data": {
+        "fileId": "7301",
+        "downloadClient": "qBittorrent VPN",
+        "releaseGroup": "MASKED",
+        "size": "2147483648"
+      },
+      "series": {
+        "title": "Severance",
+        "sortTitle": "severance",
+        "status": "continuing",
+        "year": 2022,
+        "tvdbId": 371980,
+        "tvMazeId": 41212,
+        "tmdbId": 95396,
+        "imdbId": "tt11280740",
+        "titleSlug": "severance",
+        "monitored": true,
+        "id": 77
+      },
+      "episode": {
+        "seriesId": 77,
+        "tvdbId": 10476233,
+        "episodeFileId": 0,
+        "seasonNumber": 2,
+        "episodeNumber": 3,
+        "title": "Episode 3",
+        "airDate": "2025-01-37",
+        "hasFile": false,
+        "monitored": true,
+        "id": 5011
+      },
+      "id": 44120
+    },
+    {
+      "languages": [
+        {
+          "id": 2,
+          "name": "French"
+        }
+      ],
+      "customFormats": [],
+      "customFormatScore": 0,
+      "qualityCutoffNotMet": false,
+      "episodeId": 5011,
+      "seriesId": 77,
+      "sourceTitle": "Severance.S02E03.MULTi.1080p.WEB.H264-MASKED",
+      "quality": {
+        "quality": {
+          "id": 7,
+          "name": "WEBDL-1080p",
+          "source": "web",
+          "resolution": 1080
+        },
+        "revision": {
+          "version": 1,
+          "real": 0,
+          "isRepack": false
+        }
+      },
+      "date": "2026-12-21T15:31:02Z",
+      "downloadId": "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678",
+      "eventType": "grabbed",
+      "data": {
+        "indexer": "The Old School (Prowlarr)",
+        "releaseGroup": "MASKED",
+        "downloadClient": "qBittorrent VPN",
+        "size": "6442450944",
+        "protocol": "2",
+        "releaseSource": "Search"
+      },
+      "series": {
+        "title": "Severance",
+        "sortTitle": "severance",
+        "status": "continuing",
+        "year": 2022,
+        "tvdbId": 371980,
+        "tvMazeId": 41212,
+        "tmdbId": 95396,
+        "imdbId": "tt11280740",
+        "titleSlug": "severance",
+        "monitored": true,
+        "id": 77
+      },
+      "episode": {
+        "seriesId": 77,
+        "tvdbId": 10476233,
+        "episodeFileId": 0,
+        "seasonNumber": 2,
+        "episodeNumber": 3,
+        "title": "Episode 3",
+        "airDate": "2025-01-37",
+        "hasFile": false,
+        "monitored": true,
+        "id": 5011
+      },
+      "id": 44117
+    },
+    {
+      "languages": [
+        {
+          "id": 2,
+          "name": "French"
+        }
+      ],
+      "customFormats": [],
+      "customFormatScore": 0,
+      "qualityCutoffNotMet": false,
+      "episodeId": 5010,
+      "seriesId": 77,
+      "sourceTitle": "Severance.S02.MULTi.1080p.WEB.H264-MASKED",
+      "quality": {
+        "quality": {
+          "id": 7,
+          "name": "WEBDL-1080p",
+          "source": "web",
+          "resolution": 1080
+        },
+        "revision": {
+          "version": 1,
+          "real": 0,
+          "isRepack": false
+        }
+      },
+      "date": "2026-12-21T15:05:00Z",
+      "downloadId": "B2C3D4E5F60718293A4B5C6D7E8F9012345678A1",
+      "eventType": "grabbed",
+      "data": {
+        "indexer": "C411 (Prowlarr)",
+        "releaseGroup": "MASKED",
+        "downloadClient": "qBittorrent VPN",
+        "size": "6442450944",
+        "protocol": "2",
+        "releaseSource": "Search"
+      },
+      "series": {
+        "title": "Severance",
+        "sortTitle": "severance",
+        "status": "continuing",
+        "year": 2022,
+        "tvdbId": 371980,
+        "tvMazeId": 41212,
+        "tmdbId": 95396,
+        "imdbId": "tt11280740",
+        "titleSlug": "severance",
+        "monitored": true,
+        "id": 77
+      },
+      "episode": {
+        "seriesId": 77,
+        "tvdbId": 10476232,
+        "episodeFileId": 0,
+        "seasonNumber": 2,
+        "episodeNumber": 2,
+        "title": "Episode 2",
+        "airDate": "2025-01-30",
+        "hasFile": false,
+        "monitored": true,
+        "id": 5010
+      },
+      "id": 44112
+    },
+    {
+      "languages": [
+        {
+          "id": 2,
+          "name": "French"
+        }
+      ],
+      "customFormats": [],
+      "customFormatScore": 0,
+      "qualityCutoffNotMet": false,
+      "episodeId": 5009,
+      "seriesId": 77,
+      "sourceTitle": "Severance.S02.MULTi.1080p.WEB.H264-MASKED",
+      "quality": {
+        "quality": {
+          "id": 7,
+          "name": "WEBDL-1080p",
+          "source": "web",
+          "resolution": 1080
+        },
+        "revision": {
+          "version": 1,
+          "real": 0,
+          "isRepack": false
+        }
+      },
+      "date": "2026-12-21T15:05:00Z",
+      "downloadId": "B2C3D4E5F60718293A4B5C6D7E8F9012345678A1",
+      "eventType": "grabbed",
+      "data": {
+        "indexer": "C411 (Prowlarr)",
+        "releaseGroup": "MASKED",
+        "downloadClient": "qBittorrent VPN",
+        "size": "6442450944",
+        "protocol": "2",
+        "releaseSource": "Search"
+      },
+      "series": {
+        "title": "Severance",
+        "sortTitle": "severance",
+        "status": "continuing",
+        "year": 2022,
+        "tvdbId": 371980,
+        "tvMazeId": 41212,
+        "tmdbId": 95396,
+        "imdbId": "tt11280740",
+        "titleSlug": "severance",
+        "monitored": true,
+        "id": 77
+      },
+      "episode": {
+        "seriesId": 77,
+        "tvdbId": 10476231,
+        "episodeFileId": 0,
+        "seasonNumber": 2,
+        "episodeNumber": 1,
+        "title": "Episode 1",
+        "airDate": "2025-01-23",
+        "hasFile": false,
+        "monitored": true,
+        "id": 5009
+      },
+      "id": 44111
+    },
+    {
+      "languages": [
+        {
+          "id": 2,
+          "name": "French"
+        }
+      ],
+      "customFormats": [],
+      "customFormatScore": 0,
+      "qualityCutoffNotMet": false,
+      "episodeId": 4990,
+      "seriesId": 77,
+      "sourceTitle": "Severance.S01E09.1080p.WEB.H264-MASKED",
+      "quality": {
+        "quality": {
+          "id": 7,
+          "name": "WEBDL-1080p",
+          "source": "web",
+          "resolution": 1080
+        },
+        "revision": {
+          "version": 1,
+          "real": 0,
+          "isRepack": false
+        }
+      },
+      "date": "2026-12-21T14:00:00Z",
+      "eventType": "episodeFileDeleted",
+      "data": {
+        "reason": "Upgrade"
+      },
+      "series": {
+        "title": "Severance",
+        "sortTitle": "severance",
+        "status": "continuing",
+        "year": 2022,
+        "tvdbId": 371980,
+        "tvMazeId": 41212,
+        "tmdbId": 95396,
+        "imdbId": "tt11280740",
+        "titleSlug": "severance",
+        "monitored": true,
+        "id": 77
+      },
+      "episode": {
+        "seriesId": 77,
+        "tvdbId": 10476239,
+        "episodeFileId": 0,
+        "seasonNumber": 1,
+        "episodeNumber": 9,
+        "title": "Episode 9",
+        "airDate": "2025-01-79",
+        "hasFile": false,
+        "monitored": true,
+        "id": 4990
+      },
+      "id": 44100
+    }
+  ]
+}
