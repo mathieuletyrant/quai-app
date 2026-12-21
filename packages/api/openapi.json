@@ -8028,6 +8028,18 @@
               "afterMinutes"
             ],
             "additionalProperties": false
+          },
+          "noWebhook": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -8073,7 +8085,8 @@
           "diskLow",
           "arrHealth",
           "notConnectable",
-          "vpnDown"
+          "vpnDown",
+          "noWebhook"
         ]
       },
       "ActiveAlert": {
@@ -11603,6 +11616,18 @@
             "required": [
               "enabled",
               "afterMinutes"
+            ],
+            "additionalProperties": false
+          },
+          "noWebhook": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled"
             ],
             "additionalProperties": false
           }

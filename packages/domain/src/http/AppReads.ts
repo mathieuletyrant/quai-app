@@ -6,6 +6,7 @@ import {
   type HomeAlertSettings,
   isLaterDownloadClient,
   isLaterMediaServer,
+  isNoWebhookAlertKind,
   isSiloService,
   isSubtitlesService,
   isVpnAlertKind,
@@ -25,10 +26,19 @@ export interface AppReads {
   readonly subtitles: boolean
   /** Silo, a media server added after Plex. */
   readonly silo: boolean
+  /** The No webhook alert. */
+  readonly noWebhook: boolean
 }
 
 export const AppReads = Context.Reference<AppReads>("quai/AppReads", {
-  defaultValue: () => ({ downloadClients: true, mediaServers: true, vpn: true, subtitles: true, silo: true })
+  defaultValue: () => ({
+    downloadClients: true,
+    mediaServers: true,
+    vpn: true,
+    subtitles: true,
+    silo: true,
+    noWebhook: true
+  })
 })
 
 /** What a request's header says the app reads; an app from before sends none. */
@@ -39,7 +49,8 @@ export const appReadsOf = (header: string | undefined): AppReads => {
     mediaServers: named.includes(appReads.mediaServers),
     vpn: named.includes(appReads.vpn),
     subtitles: named.includes(appReads.subtitles),
-    silo: named.includes(appReads.silo)
+    silo: named.includes(appReads.silo),
+    noWebhook: named.includes(appReads.noWebhook)
   }
 }
 
@@ -52,7 +63,8 @@ export const readable = (reads: AppReads) => (service: string): boolean =>
   (reads.silo || !isSiloService(service))
 
 /** Whether the app can read this kind of alert among a list's values. */
-export const readableKind = (reads: AppReads) => (kind: AlertKind): boolean => reads.vpn || !isVpnAlertKind(kind)
+export const readableKind = (reads: AppReads) => (kind: AlertKind): boolean =>
+  (reads.vpn || !isVpnAlertKind(kind)) && (reads.noWebhook || !isNoWebhookAlertKind(kind))
 
 /** The entries whose service the app can read: one it can't would fail its whole answer. */
 export const readableOnly = <A extends { readonly service: string }>(
@@ -63,7 +75,7 @@ export const readableOnly = <A extends { readonly service: string }>(
 /**
  * The alerts as the app can read them: an alert about a service it can't read stays, without its
  * source (its title says it); the services reached, without those. An alert of a kind it can't read
- * (VPN down) is left out, and that kind from the ones the home watches.
+ * (VPN down, No webhook) is left out, and that kind from the ones the home watches.
  */
 export const readableAlerts = (reads: AppReads, alerts: ActiveAlerts): ActiveAlerts => ({
   ...alerts,
@@ -76,9 +88,8 @@ export const readableAlerts = (reads: AppReads, alerts: ActiveAlerts): ActiveAle
 
 /** The home's alert settings as the app can read them: without a kind it doesn't read, which would fail its answer. */
 export const readableAlertSettings = (reads: AppReads, settings: HomeAlertSettings): AlertSettings => {
-  if (reads.vpn) return settings
-  const { vpnDown: _, ...read } = settings
-  return read
+  const { noWebhook, vpnDown, ...read } = settings
+  return { ...read, ...(reads.vpn ? { vpnDown } : {}), ...(reads.noWebhook ? { noWebhook } : {}) }
 }
 
 /**

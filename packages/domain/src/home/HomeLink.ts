@@ -39,6 +39,9 @@ export interface LinkedHome {
   readonly trackers?: ReadonlyArray<TrackerId>
 }
 
+/** The services whose webhook starts and moves a download's activity: without it, Quai follows their history. */
+export type WebhookService = "radarr" | "sonarr"
+
 /** What Quai Home tells, in the order it told it. */
 export type HomeEvent =
   | { readonly _tag: "Ready"; readonly home: LinkedHome }
@@ -48,6 +51,11 @@ export type HomeEvent =
   | { readonly _tag: "Snapshot"; readonly watchId: string; readonly status: number; readonly body: string }
   | { readonly _tag: "WatchFailed"; readonly watchId: string; readonly reason: string }
   | { readonly _tag: "Webhook"; readonly service: HomeService; readonly receivedAt: number; readonly body: unknown }
+  /**
+   * What became of a service's webhook when Quai Home set it up: `missing`, why it has none (GLOSSARY:
+   * No webhook); without it, the webhook is there, or the service isn't one of the home's.
+   */
+  | { readonly _tag: "WebhookSetup"; readonly service: WebhookService; readonly missing?: string }
   /** Lines Quai Home wrote to its journal itself. */
   | { readonly _tag: "Journal"; readonly entries: ReadonlyArray<JournalEntry> }
 

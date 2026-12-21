@@ -25,35 +25,53 @@ const current = appReadsOf(appReads.downloadClients)
 describe("what the app says it reads", () => {
   it("named in a header the Cloud passes on to the home; an app from before sends none", () => {
     expect(HomeProtocol.relayedHeaders).toContain(appReadsHeader)
-    expect(before).toEqual({ downloadClients: false, mediaServers: false, vpn: false, subtitles: false, silo: false })
-    expect(current).toEqual({ downloadClients: true, mediaServers: false, vpn: false, subtitles: false, silo: false })
+    expect(before).toEqual({
+      downloadClients: false,
+      mediaServers: false,
+      vpn: false,
+      subtitles: false,
+      silo: false,
+      noWebhook: false
+    })
+    expect(current).toEqual({
+      downloadClients: true,
+      mediaServers: false,
+      vpn: false,
+      subtitles: false,
+      silo: false,
+      noWebhook: false
+    })
     expect(appReadsOf(" other , downloadClients ")).toEqual({
       downloadClients: true,
       mediaServers: false,
       vpn: false,
       subtitles: false,
-      silo: false
+      silo: false,
+      noWebhook: false
     })
     expect(appReadsOf("")).toEqual({
       downloadClients: false,
       mediaServers: false,
       vpn: false,
       subtitles: false,
-      silo: false
+      silo: false,
+      noWebhook: false
     })
     expect(appReadsOf("downloadclients")).toEqual({
       downloadClients: false,
       mediaServers: false,
       vpn: false,
       subtitles: false,
-      silo: false
+      silo: false,
+      noWebhook: false
     })
     expect(appReadsOf("downloadClients,mediaServers")).toEqual({
       downloadClients: true,
       mediaServers: true,
       vpn: false,
       subtitles: false,
-      silo: false
+      silo: false,
+      noWebhook: false
     })
   })
 
@@ -65,7 +83,7 @@ describe("what the app says it reads", () => {
     expect(["jellyfin", "plex", "silo"].filter(readable(appReadsOf("mediaServers,silo")))).toHaveLength(3)
     // Silo alone, without the media servers after Jellyfin, isn't enough.
     expect(["jellyfin", "plex", "silo"].filter(readable(appReadsOf("silo")))).toEqual(["jellyfin"])
-    expect(appReadsOf("mediaServers,silo")).toMatchObject({ mediaServers: true, silo: true })
+    expect(appReadsOf("mediaServers,silo")).toMatchObject({ mediaServers: true, silo: true, noWebhook: false })
   })
 
   it("the later media servers are every one but Jellyfin: Plex, which an app reads only once it says so", () => {
@@ -137,13 +155,21 @@ describe("what the app says it reads", () => {
   const readsVpn = appReadsOf("downloadClients,mediaServers,vpn")
 
   it("the VPN: Gluetun, which an app reads only once it says so", () => {
-    expect(readsVpn).toEqual({ downloadClients: true, mediaServers: true, vpn: true, subtitles: false, silo: false })
+    expect(readsVpn).toEqual({
+      downloadClients: true,
+      mediaServers: true,
+      vpn: true,
+      subtitles: false,
+      silo: false,
+      noWebhook: false
+    })
     expect(appReadsOf("vpn")).toEqual({
       downloadClients: false,
       mediaServers: false,
       vpn: true,
       subtitles: false,
-      silo: false
+      silo: false,
+      noWebhook: false
     })
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(before))).toEqual(["qbittorrent", "radarr"])
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(appReadsOf("downloadClients,mediaServers")))).toEqual([
@@ -197,7 +223,61 @@ describe("what the app says it reads", () => {
       "arrHealth",
       "notConnectable"
     ])
-    expect(readableAlertSettings(readsVpn, defaultAlertSettings)).toEqual(defaultAlertSettings)
+    const { noWebhook: _, ...withVpn } = defaultAlertSettings
+    expect(readableAlertSettings(readsVpn, defaultAlertSettings)).toEqual(withVpn)
+  })
+
+  const readsNoWebhook = appReadsOf("downloadClients,mediaServers,vpn,noWebhook")
+
+  it("No webhook: an alert kind an app reads only once it says so, whatever else it reads", () => {
+    expect(readsNoWebhook.noWebhook).toBe(true)
+    expect(appReadsOf("noWebhook")).toMatchObject({ vpn: false, noWebhook: true })
+    expect((["serviceDown", "vpnDown", "noWebhook"] as const).filter(readableKind(readsVpn))).toEqual([
+      "serviceDown",
+      "vpnDown"
+    ])
+    expect((["vpnDown", "noWebhook"] as const).filter(readableKind(appReadsOf("noWebhook")))).toEqual(["noWebhook"])
+    expect((["serviceDown", "vpnDown", "noWebhook"] as const).filter(readableKind(readsNoWebhook))).toHaveLength(3)
+    const alerts: ActiveAlerts = {
+      items: [
+        {
+          id: "noWebhook:radarr:missing",
+          kind: "noWebhook",
+          title: "Radarr has no webhook to Quai Home",
+          detail: "QUAI_INTERNAL_URL isn't set",
+          source: "radarr",
+          since: 1
+        },
+        {
+          id: "serviceDown:sonarr:down",
+          kind: "serviceDown",
+          title: "Sonarr isn't answering",
+          source: "sonarr",
+          since: 2
+        }
+      ],
+      enabled: ["serviceDown", "noWebhook"],
+      services: ["radarr", "sonarr"]
+    }
+    // An app from before: the alert and its kind are left out, the rest is as it was.
+    expect(readableAlerts(readsVpn, alerts)).toEqual({
+      items: [alerts.items[1]],
+      enabled: ["serviceDown"],
+      services: ["radarr", "sonarr"]
+    })
+    expect(readableAlerts(readsNoWebhook, alerts)).toEqual(alerts)
+    // Its settings: without the kind for the one, whole for the other, and VPN down on its own say.
+    expect(readableAlertSettings(readsNoWebhook, defaultAlertSettings)).toEqual(defaultAlertSettings)
+    expect(Object.keys(readableAlertSettings(appReadsOf("noWebhook"), defaultAlertSettings))).toEqual([
+      "serviceDown",
+      "diskLow",
+      "arrHealth",
+      "notConnectable",
+      "noWebhook"
+    ])
+    // What an iPhone is notified of, sent by an app that can't read it: that kind stays as it was.
+    expect(notifiedWithUnread(readsVpn, ["diskLow"], ["noWebhook"])).toEqual(["diskLow", "noWebhook"])
+    expect(notifiedWithUnread(readsNoWebhook, ["diskLow"], ["noWebhook"])).toEqual(["diskLow"])
   })
 
   it("an iPhone's notifications sent by an app that can't read VPN down: that kind stays as it was", () => {
@@ -217,7 +297,8 @@ describe("what the app says it reads", () => {
       mediaServers: false,
       vpn: false,
       subtitles: true,
-      silo: false
+      silo: false,
+      noWebhook: false
     })
     expect(["bazarr", "gluetun", "radarr"].filter(readable(readsVpn))).toEqual(["gluetun", "radarr"])
     expect(["bazarr", "gluetun", "radarr"].filter(readable(appReadsOf("vpn,subtitles")))).toHaveLength(3)

@@ -780,7 +780,7 @@ _Avoid_: details, facts
 may last: a service that stopped answering (*service down*), the media disk under a share of free
 space (*disk low*), a problem Radarr, Sonarr or Prowlarr report on their System > Status page (*arr
 health*), the download client that peers can't reach (*not connectable*), the VPN not running (*VPN
-down*). Not a Live Activity: one notification when it starts, one when it's
+down*), Radarr or Sonarr that Quai Home set no webhook in (*no webhook*). Not a Live Activity: one notification when it starts, one when it's
 over. What is an alert is the home's (Settings → Alerts → This home): which kinds Quai watches and
 their thresholds, the same on every iPhone. Each iPhone only chooses which kinds notify it (This
 iPhone · Notify me when); an alert not notified still shows on its Home.
@@ -811,6 +811,18 @@ _Avoid_: VPN disconnected, tunnel down, Gluetun down (that is its service down)
 then starts it again, each once the one before is done. Running again, the alert ends at the next
 read. Refused when the role of Quai's key doesn't allow `PUT /v1/vpn/status`: Gluetun's reason.
 _Avoid_: reconnect, reset
+
+**No webhook** (`noWebhook`, `packages/domain/src/integrations/noWebhook.ts`). Radarr or Sonarr (each its
+own alert) with no webhook to Quai Home, as Quai Home says when it sets them up, at its start and when
+the service's address or key changes: `QUAI_INTERNAL_URL` isn't set, or the service refused the
+webhook, in its words (it posts a test to the address before saving it). An alert at once, with no
+threshold; over when Quai Home sets the webhook up. A service that didn't answer says nothing of its
+webhook: that is its *service down*. Not Seerr's, whose requests are polled all the same. While it
+lasts, the service's *history* is read in its place (`arrHistory.ts`), every minute while a flow
+follows downloads: a grab or an import found there is the event the webhook would have sent, up to
+that minute late, and without what the history doesn't say (a title added, so no Searching step; one
+deleted; an import that waits for someone; a disk mark).
+_Avoid_: webhook missing, not set up, unreachable (Quai Home reaches the service: it is the service that doesn't reach Quai Home)
 
 **Indexer alert** (`indexerAlerts`, `packages/domain/src/integrations/indexerAlert.ts`). An *arr health
 alert about one indexer Prowlarr leaves out after failures (`arrHealth:indexers:prowlarr-<id>`),

@@ -12,14 +12,16 @@ export const appReadsHeader = "x-quai-reads"
  * The download clients added after qBittorrent (`downloadClients`): Transmission and the ones after
  * it. The media servers added after Jellyfin (`mediaServers`): Plex, and the ones after it. Silo (`silo`),
  * added after Plex. The VPN (`vpn`): Gluetun, the
- * VPN down alert and its button. The subtitles (`subtitles`): Bazarr.
+ * VPN down alert and its button. The subtitles (`subtitles`): Bazarr. The No webhook alert
+ * (`noWebhook`).
  */
 export const appReads = {
   downloadClients: "downloadClients",
   mediaServers: "mediaServers",
   vpn: "vpn",
   subtitles: "subtitles",
-  silo: "silo"
+  silo: "silo",
+  noWebhook: "noWebhook"
 } as const
 
 /** A download client an app from before `appReads.downloadClients` can't read: every one but qBittorrent. */
@@ -42,3 +44,6 @@ export const isSubtitlesService = (service: string): boolean =>
 
 /** The alert kinds an app from before `appReads.vpn` can't read. */
 export const isVpnAlertKind = (kind: string): boolean => kind === "vpnDown"
+
+/** The alert kind an app from before `appReads.noWebhook` can't read. */
+export const isNoWebhookAlertKind = (kind: string): boolean => kind === "noWebhook"

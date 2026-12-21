@@ -33,8 +33,8 @@ const signedInTo = <const Groups extends ReadonlyArray<"devices" | "flows" | "al
   )
 const signedIn = (token: string) => signedInTo(["devices"], token)
 
-/** The home's alert settings as an app from before the VPN reads them: without VPN down. */
-const { vpnDown: _vpnDown, ...settingsBeforeVpn } = defaultAlertSettings
+/** The home's alert settings as an app from before the VPN reads them: without VPN down, nor No webhook after it. */
+const { noWebhook: _noWebhook, vpnDown: _vpnDown, ...settingsBeforeVpn } = defaultAlertSettings
 
 const iphone = { name: "iPhone de Mathieu", apnsEnvironment: "development" as const, pushToStartToken: "pts-1" }
 
@@ -342,7 +342,7 @@ describe("alerts: the home's settings, each iPhone's notifications", () => {
   it.effect("an app that reads the VPN reads and sets VPN down; one from before leaves it as the home has it", () =>
     Effect.gen(function*() {
       yield* connectedHome
-      const current = yield* pairedPhone("Mathieu", appReads.vpn)
+      const current = yield* pairedPhone("Mathieu", `${appReads.vpn},${appReads.noWebhook}`)
       const before = yield* pairedPhone("Julie")
       expect(yield* current.alerts.settings()).toEqual(defaultAlertSettings)
       const ten = { ...defaultAlertSettings, vpnDown: { enabled: true, afterMinutes: 10 } }

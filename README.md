@@ -161,7 +161,7 @@ app's own developer account: a Cloud of your own means building the app with you
 | `QUAI_HOME_PASSWORD` | The console's password. Without it the console stays locked |
 | `QUAI_HOME_PORT` | The console, the webhooks and `/health` (default `8788`) |
 | `QUAI_CONSOLE_PUBLIC_URL` | The console's address from outside, behind your own proxy or tunnel. Added to the pairing QR code: the app's "Open the console" opens it when the console's address at home doesn't answer |
-| `QUAI_INTERNAL_URL` | How Radarr and Sonarr reach Home, for the webhooks it sets up |
+| `QUAI_INTERNAL_URL` | How Radarr and Sonarr reach Home, for the webhooks it sets up. Not set, or not reachable by them: a No webhook alert, and their history read every minute instead |
 | `QUAI_DATA_DIR` | Where Home keeps its data (default `./data`, `/data` in the image) |
 | `QUAI_DOWNLOADS_DIR` | Where the downloads are mounted, read-only, at the path the download client (qBittorrent, Transmission, Deluge) has them (default `/downloads`): the only folder Quai Home looks at, for Free up space, for the cross-seeds on a title's page, and for the space Upcoming and Delete say comes back |
 | `QUAI_TZ` | Time zone for "today", until an iPhone reports its own (default `UTC`) |
