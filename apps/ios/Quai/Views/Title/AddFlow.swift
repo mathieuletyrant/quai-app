@@ -3,8 +3,9 @@ import SwiftUI
 /// What the iPhone chose for a title: a series' seasons or its next ones, and for an add (GLOSSARY: Add)
 /// Monitor, Search, and the profile and folder in Radarr or Sonarr, nil to keep those of the title last added.
 struct AddChoice: Equatable {
-    /// `now` (a movie, a series' seasons chosen) or a series' `nextSeasons`.
-    var mode: Components.Schemas.AddMode = .now
+    /// A series added for its next seasons (GLOSSARY: Next seasons), an add of its own: neither Monitor, Search
+    /// nor a season is chosen with it.
+    var nextSeasons = false
     /// Monitored by Radarr or Sonarr, else in it and nothing more.
     var monitor = true
     /// What is searched at once: Radarr's or Sonarr's own search, the iPhone's pick (Interactive search), nothing.
@@ -20,8 +21,7 @@ struct AddChoice: Equatable {
     /// `mode` and `interactiveSearch` say the same to a Quai Home from before Monitor and Search, which the
     /// sheet offers only what it can do (`AddForm.searches`).
     func body(for result: SearchResult) -> Components.Schemas.AddTitle {
-        let nextSeasons = mode == .nextSeasons
-        return .init(
+        .init(
             kind: result.kind,
             tmdbId: result.tmdbId,
             tvdbId: result.tvdbId,
@@ -33,6 +33,16 @@ struct AddChoice: Equatable {
             qualityProfileId: qualityProfileId,
             rootFolderPath: rootFolderPath
         )
+    }
+
+    /// What the app says once the title is added: "Added" or "Following", and where it stands in its service.
+    func said(of title: String, in service: String) -> (title: String, notice: String) {
+        if nextSeasons { return ("Following", "\(title)'s next seasons download as they air.") }
+        switch search {
+        case .interactive: return ("Added", "\(title) is in \(service), its release to pick.")
+        case .now: return ("Added", "\(service) is looking for \(title).")
+        case .none: return ("Added", "\(title) is in \(service), \(monitor ? "monitored" : "not monitored").")
+        }
     }
 }
 
@@ -133,20 +143,13 @@ private struct AddFlow: ViewModifier {
         let id = try await connection.add(result, choice: choice)
         let service = result.kind.serviceName
         let state: TitleState = result.kind == .series ? .partial : .available
-        if choice.mode == .nextSeasons {
-            return AddOutcome(result: result, state: state, title: "Following", notice: "\(result.title)'s next seasons download as they air.")
+        let (title, notice) = choice.said(of: result.title, in: service)
+        guard !choice.nextSeasons, choice.search == .interactive else {
+            return AddOutcome(result: result, state: state, title: title, notice: notice)
         }
-        switch choice.search {
-        case .interactive:
-            return AddOutcome(
-                result: result, state: state, title: "Added", notice: "\(result.title) is in \(service), its release to pick.",
-                opens: connection.library?.items.first { $0.id == id }, seasons: choice.seasons
-            )
-        case .now:
-            return AddOutcome(result: result, state: state, title: "Added", notice: "\(service) is looking for \(result.title).")
-        case .none:
-            let monitored = choice.monitor ? "monitored" : "not monitored"
-            return AddOutcome(result: result, state: state, title: "Added", notice: "\(result.title) is in \(service), \(monitored).")
-        }
+        return AddOutcome(
+            result: result, state: state, title: title, notice: notice,
+            opens: connection.library?.items.first { $0.id == id }, seasons: choice.seasons
+        )
     }
 }

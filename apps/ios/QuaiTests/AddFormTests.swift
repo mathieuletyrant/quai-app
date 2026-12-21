@@ -89,11 +89,11 @@ struct AddFormTests {
         var form = AddForm(result: station, requests: false)
         form.read(choices(seasons: threeSeasons))
         form.monitor = false
-        form.choice.mode = .nextSeasons
+        form.choice.nextSeasons = true
         #expect(!form.choosesSettings)
         #expect(form.sent.monitor)
         #expect(form.sent.search == .now)
-        form.choice.mode = .now
+        form.choice.nextSeasons = false
         #expect(!form.sent.monitor)
     }
 
@@ -135,12 +135,11 @@ struct AddFormTests {
 
     @Test func aNewSeriesIsAddedForItsSeasonsOrItsNextOnes() {
         var form = AddForm(result: station, requests: false)
-        #expect(form.modes == [.now, .nextSeasons])
-        #expect(form.modes.map(\.label) == ["Seasons", "Next seasons"])
+        #expect(form.offersNextSeasons)
         #expect(form.action == "Add to Sonarr")
         #expect(!form.canSend)
         form.read(choices(seasons: threeSeasons))
-        #expect(form.choice == AddChoice(mode: .now, seasons: [2], qualityProfileId: 4, rootFolderPath: "/tv"))
+        #expect(form.choice == AddChoice(seasons: [2], qualityProfileId: 4, rootFolderPath: "/tv"))
         #expect(form.canSend)
         #expect(form.profileName(6) == "Ultra-HD")
     }
@@ -149,7 +148,7 @@ struct AddFormTests {
     @Test func aSeriesSonarrHasGetsMoreSeasons() {
         let held = SearchResult(kind: .series, tvdbId: 1, title: "Harbor Lights", state: .partial)
         let form = AddForm(result: held, requests: false)
-        #expect(form.modes == [.now, .nextSeasons])
+        #expect(form.offersNextSeasons)
         #expect(!form.isNew)
         #expect(form.action == "Add")
     }
@@ -165,7 +164,7 @@ struct AddFormTests {
     @Test func aMovieIsAddedWithoutSeasonsNorNextSeasons() {
         var form = AddForm(result: sintel, requests: false)
         form.read(choices())
-        #expect(form.modes == [.now])
+        #expect(!form.offersNextSeasons)
         #expect(!form.choosesSeasons)
         #expect(form.canSend)
         #expect(form.action == "Add to Radarr")
@@ -174,11 +173,11 @@ struct AddFormTests {
     /// Through Seerr: its seasons only, no profile or folder.
     @Test func aRequestTakesSeerrsSeasonsNowOnly() {
         var form = AddForm(result: station, requests: true)
-        #expect(form.modes == [.now])
+        #expect(!form.offersNextSeasons)
         form.read(seasons: threeSeasons)
         #expect(form.isLoaded)
         #expect(form.action == "Request")
-        #expect(form.sent == AddChoice(mode: .now, seasons: [2]))
+        #expect(form.sent == AddChoice(seasons: [2]))
     }
 
     @Test func allTakesEverySeasonFreeThenBackToOne() {
@@ -214,7 +213,7 @@ struct AddFormTests {
     @Test func nextSeasonsSendNoSeason() {
         var form = AddForm(result: station, requests: false)
         form.read(choices(seasons: threeSeasons))
-        form.choice.mode = .nextSeasons
+        form.choice.nextSeasons = true
         #expect(form.canSend)
         #expect(form.sent.seasons.isEmpty)
         #expect(form.sent.qualityProfileId == 4)
@@ -226,7 +225,7 @@ struct AddFormTests {
         form.read(choices(seasons: [.init(number: 1, state: .available)]))
         #expect(form.choice.seasons.isEmpty)
         #expect(!form.canSend)
-        form.choice.mode = .nextSeasons
+        form.choice.nextSeasons = true
         #expect(form.canSend)
     }
 
@@ -254,12 +253,22 @@ struct AddFormTests {
 
     /// Next seasons are a mode of their own: no Monitor, no Search, no season, whatever the sheet held before.
     @Test func theBodyOfNextSeasonsCarriesNoSetting() {
-        let body = AddChoice(mode: .nextSeasons, monitor: false, search: .interactive, qualityProfileId: 4).body(for: station)
+        let body = AddChoice(nextSeasons: true, monitor: false, search: .interactive, qualityProfileId: 4).body(for: station)
         #expect(body.mode == .nextSeasons)
         #expect(body.monitor == nil)
         #expect(body.search == nil)
         #expect(body.seasons == nil)
         #expect(body.interactiveSearch == nil)
         #expect(body.qualityProfileId == 4)
+    }
+
+    /// What the app says once added: who looks for it, or where it was left.
+    @Test func anAddSaysWhereItLeftTheTitle() {
+        #expect(AddChoice().said(of: "Sintel", in: "Radarr") == ("Added", "Radarr is looking for Sintel."))
+        #expect(AddChoice(search: .interactive).said(of: "Sintel", in: "Radarr") == ("Added", "Sintel is in Radarr, its release to pick."))
+        let none = Components.Schemas.AddSearch.none
+        #expect(AddChoice(search: none).said(of: "Sintel", in: "Radarr") == ("Added", "Sintel is in Radarr, monitored."))
+        #expect(AddChoice(monitor: false, search: none).said(of: "Sintel", in: "Radarr") == ("Added", "Sintel is in Radarr, not monitored."))
+        #expect(AddChoice(nextSeasons: true, search: none).said(of: "Harbor", in: "Sonarr") == ("Following", "Harbor's next seasons download as they air."))
     }
 }

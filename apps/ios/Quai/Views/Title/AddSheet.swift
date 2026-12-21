@@ -22,12 +22,12 @@ struct AddForm {
     var isNew: Bool { result.state == .requestable }
     var isLoaded: Bool { requests ? seasons != nil : choices != nil }
     /// An add's two settings, Monitor and Search: not for a request, nor a series' next seasons.
-    var choosesSettings: Bool { !requests && choice.mode != .nextSeasons }
+    var choosesSettings: Bool { !requests && !choice.nextSeasons }
     /// A series' seasons are chosen to monitor or search for them: not with neither.
-    var choosesSeasons: Bool { isSeries && choice.mode != .nextSeasons && (requests || !settled.asksNothing) }
+    var choosesSeasons: Bool { isSeries && !choice.nextSeasons && (requests || !settled.asksNothing) }
 
-    /// A series' seasons chosen, or its next seasons; a movie has no such choice.
-    var modes: [Components.Schemas.AddMode] { !requests && isSeries ? [.now, .nextSeasons] : [.now] }
+    /// A series is added for seasons chosen, or for its next seasons; a movie and a request have no such choice.
+    var offersNextSeasons: Bool { !requests && isSeries }
 
     /// Monitor: changing it keeps a search it still offers, else its first one.
     var monitor: Bool {
@@ -119,16 +119,6 @@ struct AddForm {
     }
 }
 
-extension Components.Schemas.AddMode {
-    /// "Seasons" (the ones chosen), "Next seasons". `later` is an older app's word, never shown.
-    var label: String {
-        switch self {
-        case .now, .later: "Seasons"
-        case .nextSeasons: "Next seasons"
-        }
-    }
-}
-
 extension Components.Schemas.AddSearch {
     /// "Search now", "Interactive search", "None" (GLOSSARY: Add).
     var label: String {
@@ -160,8 +150,10 @@ struct AddSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    if form.modes.count > 1 {
-                        SegmentedPicker(title: "Add", selection: $form.choice.mode, options: form.modes, label: \.label)
+                    if form.offersNextSeasons {
+                        SegmentedPicker(title: "Add", selection: $form.choice.nextSeasons, options: [false, true]) {
+                            $0 ? "Next seasons" : "Seasons"
+                        }
                     }
                     if form.choosesSettings, form.isLoaded {
                         monitorAndSearch
@@ -208,12 +200,7 @@ struct AddSheet: View {
     /// The two settings of an add, Radarr's and Sonarr's own words.
     private var monitorAndSearch: some View {
         GroupedSection {
-            Toggle(isOn: $form.monitor) {
-                Text("Monitor").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
-            }
-            .tint(.quaiAccent)
-            .padding(.horizontal, 14)
-            .rowHeight(48)
+            ToggleRow(title: "Monitor", isOn: $form.monitor)
             MenuPickerRow(title: "Search", selection: $form.choice.search, options: form.searches, label: \.label)
                 .disabled(form.searches.count < 2)
         }
@@ -276,17 +263,7 @@ private struct SeasonRow: View {
 
     var body: some View {
         if season.state == .requestable {
-            Toggle(isOn: $isOn) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(season.label).font(QuaiFont.body).foregroundStyle(Palette.primaryText)
-                    if !stateLabel.isEmpty {
-                        Text(stateLabel).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
-                    }
-                }
-            }
-            .tint(.quaiAccent)
-            .padding(.horizontal, 14)
-            .rowHeight(56)
+            ToggleRow(title: season.label, caption: stateLabel, isOn: $isOn)
         } else {
             ListRow(title: season.label, value: stateLabel)
         }

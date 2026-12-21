@@ -54,15 +54,11 @@ struct MonitorToggle: View {
     let set: (Bool) -> Void
 
     var body: some View {
-        Toggle(isOn: Binding(get: { turningTo ?? isOn }, set: { set($0) })) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(QuaiFont.body).foregroundStyle(Palette.primaryText)
-                Text(line?(turningTo ?? isOn) ?? MonitorSwitch.line(on: turningTo ?? isOn, serviceName: serviceName))
-                    .font(QuaiFont.caption)
-                    .foregroundStyle(Palette.secondaryText)
-            }
-        }
-        .tint(.quaiAccent)
+        let shown = turningTo ?? isOn
+        ToggleRow(
+            title: title, caption: line?(shown) ?? MonitorSwitch.line(on: shown, serviceName: serviceName),
+            isOn: Binding(get: { shown }, set: { set($0) })
+        )
         .disabled(turningTo != nil)
         .accessibilityIdentifier(identifier)
     }

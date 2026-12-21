@@ -259,8 +259,6 @@ struct TitleDetailView: View {
             MonitorToggle(
                 isOn: monitored, turningTo: switching[item.id], serviceName: item.serviceName, identifier: "monitor-switch"
             ) { setMonitored(item.id, $0) }
-                .padding(.horizontal, 14)
-                .rowHeight(56)
         }
     }
 
@@ -276,8 +274,6 @@ struct TitleDetailView: View {
                     try await connection.setNextSeasons(item.id, monitored)
                 }
             }
-                .padding(.horizontal, 14)
-                .rowHeight(56)
         }
     }
 

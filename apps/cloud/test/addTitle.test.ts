@@ -215,6 +215,8 @@ describe("what Radarr and Sonarr are sent", () => {
     expect(asked({ ...movie, mode: "later" })).toEqual({ monitor: false, search: "none" })
     expect(asked({ ...movie, mode: "now", interactiveSearch: true })).toEqual({ monitor: true, search: "interactive" })
     expect(asked({ ...movie, mode: "later", monitor: true, search: "none" })).toEqual({ monitor: true, search: "none" })
+    // A series' next seasons are an add of their own: neither setting, whatever was sent with it.
+    expect(asked({ kind: "series", tvdbId: 1, mode: "nextSeasons", monitor: false, search: "none" })).toBeUndefined()
     expect(asked({ ...movie, mode: "now", monitor: false, search: "interactive" }))
       .toEqual({ monitor: false, search: "interactive" })
     // The new app says the interactive search both ways, for a Quai Home older than `search`.

@@ -467,16 +467,17 @@ export class Library extends Context.Service<Library, {
           const named = request.tvdbId === undefined ? `TMDB ${request.tmdbId}` : `TVDB ${request.tvdbId}`
           const { id: held, title = named } = looked(found)
           const plan = addPlan(found, settings, request)
-          const { monitor, search } = asked(request)
+          const settled = asked(request)
+          const posted = plan._tag === "Post" && settled !== undefined
           // Radarr's webhook comes before its answer: said first, so it starts no Download in "Searching".
-          if (plan._tag === "Post" && request.kind === "movie" && search !== "now" && request.tmdbId !== undefined) {
+          if (posted && request.kind === "movie" && settled.search !== "now" && request.tmdbId !== undefined) {
             yield* toPick.mark(request.tmdbId)
           }
           const id = yield* run(plan, service, {
             title,
             text: addedText(request, title, device.name, held !== undefined)
           })
-          if (plan._tag === "Post" && request.mode !== "nextSeasons" && !monitor) {
+          if (posted && !settled.monitor) {
             // Not monitored on purpose: its fix is let go before the To fix list ever shows it.
             yield* fixes.letGoAhead(
               request.kind === "movie" ? FixId.notMonitoredMovie(id) : FixId.notMonitoredSeries(id)
