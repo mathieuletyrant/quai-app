@@ -706,7 +706,16 @@
           "library"
         ],
         "operationId": "getLibrary",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "unless",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
         "security": [
           {
             "bearer": []
@@ -722,6 +731,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "<No Content>"
           },
           "401": {
             "description": "Unauthorized",
@@ -10188,6 +10200,9 @@
           "id": {
             "type": "string"
           },
+          "overview": {
+            "type": "string"
+          },
           "file": {
             "$ref": "#/components/schemas/MediaFile"
           },
@@ -10406,6 +10421,9 @@
             "items": {
               "$ref": "#/components/schemas/LibraryService"
             }
+          },
+          "version": {
+            "type": "string"
           }
         },
         "required": [

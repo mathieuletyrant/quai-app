@@ -1,10 +1,10 @@
 import { describe, expect, it } from "@effect/vitest"
-import { builtInFlows, DeviceAuth, type DeviceId, QuaiApi } from "@quai/api"
+import { builtInFlows, DeviceAuth, type DeviceId, type Library, QuaiApi } from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
 import type { Activity } from "@quai/domain/flows/Engine.ts"
 import { libraryMovie, RadarrMovies } from "@quai/domain/integrations/radarr.ts"
 import { decodeSonarrWebhook, librarySeries, sonarrEvents, SonarrSeries } from "@quai/domain/integrations/sonarr.ts"
-import { downloadsOf } from "@quai/domain/library/Library.ts"
+import { downloadsOf, versionOf } from "@quai/domain/library/Library.ts"
 import { Effect, Exit } from "effect"
 import { Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
@@ -25,6 +25,8 @@ const routes = {
 }
 const recorded = recordedHome(routes)
 
+const movies = Schema.decodeUnknownEffect(RadarrMovies)(fixture("radarr/movies.json"))
+
 /** Connects a fake home, pairs an iPhone, and returns its signed-in client. */
 const phoneOn = (options: FakeHomeOptions) =>
   Effect.gen(function*() {
@@ -43,6 +45,19 @@ const phoneOn = (options: FakeHomeOptions) =>
     return { home, api }
   })
 
+type LibraryApi = Effect.Success<ReturnType<typeof phoneOn>>["api"]
+
+/** The library as the app reads it; `unless`: the version it holds. Nothing: 304, it hasn't changed. */
+const readLibrary = (api: LibraryApi, unless?: string) =>
+  api.library.library({ query: unless === undefined ? {} : { unless } })
+
+/** The library, sent. */
+const listed = (api: LibraryApi) =>
+  Effect.map(readLibrary(api), (library): Library => {
+    if (library === undefined) throw new Error("the library wasn't sent")
+    return library
+  })
+
 describe("library adapters", () => {
   it.effect("reads Radarr's movies: file or not, the public poster, never the key-bound one", () =>
     Effect.gen(function*() {
@@ -59,7 +74,6 @@ describe("library adapters", () => {
           addedAt: 1717357267,
           releaseDay: "2024-04-16",
           sizeBytes: 18734029312,
-          overview: expect.stringContaining("Paul Atreides"),
           runtimeMinutes: 167,
           genres: ["Science Fiction", "Adventure"],
           rating: 8.1
@@ -75,7 +89,6 @@ describe("library adapters", () => {
           addedAt: 1795035524,
           releaseDay: "2026-11-17",
           sizeBytes: 0,
-          overview: "A young runner chases one last race across the desert.",
           runtimeMinutes: 104,
           genres: ["Drama"],
           rating: 7.2
@@ -220,7 +233,7 @@ describe("GET /api/library", () => {
       const grab = yield* decodeSonarrWebhook(fixture("sonarr/grab.json"))
       for (const event of sonarrEvents(grab)) yield* (yield* Activities).handle(event)
 
-      const library = yield* api.library.library()
+      const library = yield* listed(api)
       expect(library.items.map((item) => [item.id, item.status])).toEqual([
         ["movie:48", "wanted"],
         ["movie:51", "notAvailable"],
@@ -249,7 +262,7 @@ describe("GET /api/library", () => {
           sonarr: ["https://sonarr.example.com"]
         }
       })
-      const items = (yield* api.library.library()).items
+      const items = (yield* listed(api)).items
       expect(items.find((item) => item.id === "movie:12")?.webUrls).toEqual([
         "http://umbrel.local:7878/movie/693134",
         "https://radarr.example.com/movie/693134"
@@ -272,15 +285,49 @@ describe("GET /api/library", () => {
   it.effect("no link when Quai Home gave no address", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ answer: recorded })
-      expect((yield* api.library.library()).items.every((item) => item.webUrls === undefined)).toBe(true)
+      expect((yield* listed(api)).items.every((item) => item.webUrls === undefined)).toBe(true)
     }).pipe(Effect.provide(TestApp)))
+
+  it.effect("no title carries its overview: it is its page's", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ answer: recorded })
+      expect((yield* listed(api)).items.every((item) => !("overview" in item))).toBe(true)
+      expect(libraryMovie({ ...(yield* movies)[0]!, overview: "A story" })).not.toHaveProperty("overview")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the library that hasn't changed isn't sent again; one that has, or another version, is", () =>
+    Effect.gen(function*() {
+      const { home, api } = yield* phoneOn({ answer: recorded })
+      const first = yield* listed(api)
+      expect(first.version).toMatch(/^[0-9a-f]{16}$/)
+      expect(yield* readLibrary(api, first.version)).toBeUndefined()
+      expect(yield* readLibrary(api, "another")).toEqual(first)
+      expect(yield* readLibrary(api, "")).toEqual(first)
+
+      // Sonarr grabbed an episode of Severance: the library changed.
+      const grab = yield* decodeSonarrWebhook(fixture("sonarr/grab.json"))
+      for (const event of sonarrEvents(grab)) yield* (yield* Activities).handle(event)
+      const changed = yield* readLibrary(api, first.version)
+      expect(changed?.version).not.toBe(first.version)
+      expect(changed?.items.find((item) => item.id === "series:3")?.status).toBe("downloading")
+      expect(home.calls.length).toBeGreaterThan(0)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the same library has the same version; one with a service that didn't answer, its own", () =>
+    Effect.gen(function*() {
+      const library = { items: [libraryMovie((yield* movies)[0]!)], unavailable: [] }
+      expect(versionOf(library)).toBe(versionOf({ ...library }))
+      // Read again with the whole library's version, its titles come back.
+      expect(versionOf({ ...library, unavailable: ["sonarr"] })).not.toBe(versionOf(library))
+      expect(versionOf({ items: [], unavailable: [] })).not.toBe(versionOf(library))
+    }))
 
   it.effect("a service that doesn't answer is unavailable; the others still show", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({
         answer: recordedHome(routes, { "sonarr GET /api/v3/series": { failed: "sonarr is not configured" } })
       })
-      const library = yield* api.library.library()
+      const library = yield* listed(api)
       expect(library.unavailable).toEqual(["sonarr"])
       expect(library.items.map((item) => item.kind)).toEqual(["movie", "movie", "movie"])
     }).pipe(Effect.provide(TestApp)))
@@ -288,7 +335,7 @@ describe("GET /api/library", () => {
   it.effect("Quai Home dropping while the library is read is 503 HomeOffline, not a service unavailable", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ answer: recorded })
-      expect((yield* Effect.flip(api.library.library()))._tag).toBe("HomeOffline")
+      expect((yield* Effect.flip(listed(api)))._tag).toBe("HomeOffline")
     }).pipe(Effect.provide(testAppDroppingOn("sonarr GET /api/v3/series"))))
 
   it.effect("only asks the services Quai Home reaches; the disk falls back to Sonarr", () =>
@@ -297,7 +344,7 @@ describe("GET /api/library", () => {
         services: ["sonarr", "qbittorrent"],
         answer: recordedHome(routes, { "sonarr GET /api/v3/diskspace": "radarr/diskspace.json" })
       })
-      const library = yield* api.library.library()
+      const library = yield* listed(api)
       expect(library.items.map((item) => item.id)).toEqual(["series:3", "series:7"])
       expect(library.disk?.totalBytes).toBe(1800360124416)
       expect(home.calls.every((call) => call.service === "sonarr")).toBe(true)
@@ -308,7 +355,7 @@ describe("GET /api/library", () => {
       const home = yield* makeFakeHome({ answer: recorded })
       yield* home.connect
       const anonymous = yield* HttpApiTest.groups(QuaiApi, ["library"])
-      expect(Exit.isFailure(yield* Effect.exit(anonymous.library.library()))).toBe(true)
+      expect(Exit.isFailure(yield* Effect.exit(anonymous.library.library({ query: {} })))).toBe(true)
       expect(home.calls).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 })

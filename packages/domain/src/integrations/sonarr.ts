@@ -304,7 +304,6 @@ export const librarySeries = (series: SonarrSeries, webBases: ReadonlyArray<stri
     status: seriesStatus(series, have, total),
     ...(addedAt === undefined ? {} : { addedAt }),
     sizeBytes: series.statistics?.sizeOnDisk ?? 0,
-    ...(series.overview === undefined || series.overview === "" ? {} : { overview: series.overview }),
     ...runtimeAndGenres(series),
     episodes: { have, total },
     ...(rating === undefined ? {} : { rating }),

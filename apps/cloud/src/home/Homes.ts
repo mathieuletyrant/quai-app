@@ -4,7 +4,7 @@ import { offlineMessage } from "@quai/domain/home/HomeLink.ts"
 import { ServerInfo } from "@quai/domain/Version.ts"
 import { Clock, Context, Effect, Layer, Option } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { type AppRelay, HomeLinks } from "./HomeLinks.ts"
+import { type AppRelay, type AppRelayResponse, HomeLinks } from "./HomeLinks.ts"
 import { type Refusal, updateMessage } from "./Refusals.ts"
 
 type HomeHttp = Effect.Effect<HttpServerResponse.HttpServerResponse, never, HttpServerRequest.HttpServerRequest>
@@ -53,6 +53,22 @@ const updateRequired = (refusal: Refusal, cloudVersion: string) =>
   }, { status: 503 })
 
 /**
+ * What the home answered, as the app gets it. A body the home compressed goes on as it is: the app
+ * asked for it (`accept-encoding` is relayed), and the Cloud never reads it.
+ */
+const answered = (answer: AppRelayResponse) => {
+  if (answer.body === "") return HttpServerResponse.empty({ status: answer.status })
+  const contentType = answer.contentType ?? "application/json"
+  return answer.encoding === "gzip"
+    ? HttpServerResponse.uint8Array(Buffer.from(answer.body, "base64"), {
+      status: answer.status,
+      contentType,
+      headers: { "content-encoding": "gzip", vary: "accept-encoding" }
+    })
+    : HttpServerResponse.text(answer.body, { status: answer.status, contentType })
+}
+
+/**
  * The app's request, passed to its home and answered with what it answered. The Cloud reads the
  * path, to relay the API's routes only, and nothing else.
  */
@@ -69,14 +85,7 @@ export const relayed = (relay: AppRelay): HomeHttp =>
       headers: relayedHeadersOf(request),
       ...(body === "" ? {} : { body })
     }).pipe(
-      Effect.map((answer) =>
-        answer.body === ""
-          ? HttpServerResponse.empty({ status: answer.status })
-          : HttpServerResponse.text(answer.body, {
-            status: answer.status,
-            contentType: answer.contentType ?? "application/json"
-          })
-      ),
+      Effect.map(answered),
       Effect.catchTag("HomeError", (error) =>
         Effect.succeed(homeOffline(error.reason === "offline" ? offlineMessage : `Quai Home: ${error.message}`)))
     )

@@ -9,6 +9,7 @@ import { ServerInfo } from "@quai/domain/Version.ts"
 import { Effect, Fiber, Layer, Option, Redacted } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http"
 import { TestClock } from "effect/testing"
+import { gzipSync } from "node:zlib"
 import { maxChannelsPerHome } from "../../src/home/HomeChannels.ts"
 import { HomeLinks, HomeRoute, pushLimit, Timing } from "../../src/home/HomeLinks.ts"
 import { Homes, HomesRoute } from "../../src/home/Homes.ts"
@@ -102,7 +103,12 @@ const request = (
     if (options.body !== undefined) req = HttpClientRequest.bodyJsonUnsafe(req, options.body)
     const response = yield* Effect.orDie(client.execute(req))
     const text = yield* Effect.orDie(response.text)
-    return { status: response.status, text, contentType: response.headers["content-type"] }
+    return {
+      status: response.status,
+      text,
+      contentType: response.headers["content-type"],
+      encoding: response.headers["content-encoding"]
+    }
   })
 
 const json = (text: string) => JSON.parse(text) as Record<string, any>
@@ -142,6 +148,7 @@ describe("the app relay", () => {
         body: { note: "ok" },
         headers: {
           "accept-language": "fr-FR",
+          "accept-encoding": "gzip, deflate",
           "x-forwarded-for": "203.0.113.7",
           cookie: "session=1",
           "x-quai-time": "1795780000000",
@@ -154,12 +161,13 @@ describe("the app relay", () => {
       expect(json(answer.text)).toEqual({
         method: "POST",
         path: "/api/requests/12/approve?season=2",
-        // The token, the body's type, the language and the request's signature: nothing else of the
-        // app's request reaches the home.
+        // The token, the body's type, the language, whether it takes a compressed answer and the
+        // request's signature: nothing else of the app's request reaches the home.
         headers: {
           authorization: `Bearer ${token}`,
           "content-type": "application/json",
           "accept-language": "fr-FR",
+          "accept-encoding": "gzip, deflate",
           "x-quai-time": "1795780000000",
           "x-quai-nonce": "n-1",
           "x-quai-signature": "c2lnbmVk"
@@ -187,6 +195,29 @@ describe("the app relay", () => {
         status: 200,
         text: "openapi",
         contentType: "text/plain"
+      })
+    }).pipe(Effect.provide(Cloud)))
+
+  it.effect("passes on a body the home compressed as it is, said gzip; any other as it reads", () =>
+    Effect.gen(function*() {
+      const library = JSON.stringify({ items: Array.from({ length: 200 }, (_, id) => ({ id: `movie:${id}` })) })
+      const answers: Record<string, AppAnswer> = {
+        "/api/library": { status: 200, body: gzipSync(library).toString("base64"), encoding: "gzip" },
+        "/api/health": { status: 200, body: "{\"status\":\"ok\"}" }
+      }
+      const home = yield* homeRunningQuai({ answerApp: (asked) => answers[asked.path] ?? { status: 500 } })
+      const token = DeviceToken.make(home.homeId)
+      // The test's client reads a gzip body as the app does: what it reads is the library.
+      expect(yield* request("GET", "/api/library", { token })).toEqual({
+        status: 200,
+        text: library,
+        contentType: "application/json",
+        encoding: "gzip"
+      })
+      expect(yield* request("GET", "/api/health", { token })).toMatchObject({
+        status: 200,
+        text: "{\"status\":\"ok\"}",
+        encoding: undefined
       })
     }).pipe(Effect.provide(Cloud)))
 

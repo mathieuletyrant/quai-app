@@ -20,6 +20,7 @@ export interface AppAnswer {
   readonly status: number
   readonly body?: string
   readonly contentType?: string
+  readonly encoding?: "gzip"
 }
 
 export interface LinkedHomeOptions {
@@ -97,7 +98,8 @@ export const makeLinkedHome = (options: LinkedHomeOptions = {}) =>
           id: message.id,
           status: answer.status,
           body: answer.body ?? "",
-          ...(answer.contentType === undefined ? {} : { contentType: answer.contentType })
+          ...(answer.contentType === undefined ? {} : { contentType: answer.contentType }),
+          ...(answer.encoding === undefined ? {} : { encoding: answer.encoding })
         })
       },
       PushResponse: (message) => {

@@ -275,7 +275,6 @@ export const libraryMovie = (movie: RadarrMovie, webBases: ReadonlyArray<string>
     ...(addedAt === undefined ? {} : { addedAt }),
     ...(releaseDay === undefined ? {} : { releaseDay }),
     sizeBytes: movie.sizeOnDisk ?? 0,
-    ...(movie.overview === undefined || movie.overview === "" ? {} : { overview: movie.overview }),
     ...(quality === undefined ? {} : { quality }),
     ...runtimeAndGenres(movie),
     ...(rating === undefined ? {} : { rating }),

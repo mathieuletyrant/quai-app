@@ -6,6 +6,7 @@ import { Apns } from "@quai/domain/push/Apns.ts"
 import { ServerInfo } from "@quai/domain/Version.ts"
 import { Effect, Layer, Option, Redacted } from "effect"
 import { HttpRouter } from "effect/http"
+import { compressed } from "./Compressed.ts"
 import { redactedLogs } from "./HomeLogs.ts"
 import { Link } from "./Link.ts"
 import { LocalHome } from "./LocalHome.ts"
@@ -81,7 +82,9 @@ export const DomainLive = Layer.effectDiscard(
   Effect.gen(function*() {
     const router = yield* HttpRouter.HttpRouter
     const link = yield* Link
-    yield* link.answerApp((request) => answerRelayed(router, request, { fromConsole: false }))
+    yield* link.answerApp((request) =>
+      Effect.flatMap(answerRelayed(router, request, { fromConsole: false }), (answer) => compressed(request, answer))
+    )
   })
 ).pipe(
   Layer.provideMerge(HomeApp),

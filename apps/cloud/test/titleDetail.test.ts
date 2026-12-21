@@ -73,6 +73,7 @@ describe("GET /api/library/:id", () => {
       const { api, home } = yield* phoneOn({ answer: answering() })
       expect(yield* api.title({ params: { id: "movie:12" } })).toEqual({
         id: "movie:12",
+        overview: expect.stringContaining("Paul Atreides"),
         file: {
           quality: "WEBDL-2160p",
           videoCodec: "x265",
@@ -86,11 +87,20 @@ describe("GET /api/library/:id", () => {
       expect(home.calls.map((call) => call.path)).toContain("/api/v3/moviefile?movieId=12")
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("says what the title is about, a series' too; nothing when Radarr has no overview", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ answer: answering() })
+      expect((yield* api.title({ params: { id: "series:3" } })).overview).toEqual(expect.any(String))
+      // Nero, not out yet: Radarr holds no overview of it.
+      expect("overview" in (yield* api.title({ params: { id: "movie:51" } }))).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("a movie Radarr waits for: no file to read, Search now offered", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({ answer: answering() })
       expect(yield* api.title({ params: { id: "movie:48" } })).toEqual({
         id: "movie:48",
+        overview: "A young runner chases one last race across the desert.",
         searchable: true,
         interactiveSearch: true
       })
@@ -104,6 +114,7 @@ describe("GET /api/library/:id", () => {
       const { api } = yield* phoneOn({ answer: answering({ "radarr GET /api/v3/movie": notMonitored }) })
       expect(yield* api.title({ params: { id: "movie:48" } })).toEqual({
         id: "movie:48",
+        overview: "A young runner chases one last race across the desert.",
         searchable: false,
         interactiveSearch: true
       })

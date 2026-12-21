@@ -446,7 +446,9 @@ by its TMDB, TVDB or IMDb id.
 _Avoid_: media, item (in words people read)
 
 **Library** (`Library`). The titles Radarr and Sonarr hold, with their status (available,
-downloading, wanted…), read in the app.
+downloading, wanted…), read in the app. Each title's row holds only what its poster, its card, the
+sorts and the search read; the library has a `version`, and the app holding that one isn't sent it
+again (304).
 
 **Small posters** (`LibraryLayout.smallPosters`). One of the Library's three layouts, chosen on each iPhone
 from its menu, beside the posters (the one it starts with) and the list of cards: four posters in a row on an
@@ -466,7 +468,7 @@ its *Title info*'s. Everywhere else TMDB's average, from Seerr.
 _Avoid_: score, note
 
 **Title page**. What the app shows of one title of the *Library*, opened from its poster or its
-card: where it stands; a movie's file (its quality, its video, the audio and subtitle languages read
+card: where it stands; what it is about (its row in the *Library* doesn't carry it); a movie's file (its quality, its video, the audio and subtitle languages read
 off it); a series' next episode and its seasons, each with what it has on disk and its episodes (each
 on disk, with its file's quality, size and languages, or missing, not monitored or to air; a season
 Sonarr doesn't monitor with nothing on disk says *Not monitored*, in Sonarr's word); and the

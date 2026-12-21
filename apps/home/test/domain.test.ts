@@ -7,6 +7,7 @@ import { Socket } from "effect/socket"
 import { TestClock } from "effect/testing"
 import type { KeyObject } from "node:crypto"
 import { join } from "node:path"
+import { gunzipSync } from "node:zlib"
 import { Calls } from "../src/Calls.ts"
 import { CloudSeen } from "../src/CloudSeen.ts"
 import { DomainLive } from "../src/Domain.ts"
@@ -218,6 +219,31 @@ describe("Quai, run by Quai Home", () => {
         const flows = yield* app(connection, "GET", "/api/flows", { token })
         expect(flows.json.map((flow: { id: string }) => flow.id)).toEqual(["download", "playback", "request", "today"])
         expect((yield* app(connection, "GET", "/api/health")).json).toMatchObject({ status: "ok" })
+      })
+    ))
+
+  it.effect("compresses a large answer for an app that accepts gzip, across the link; a small one stays as it reads", () =>
+    linkedHome((connection) =>
+      Effect.gen(function*() {
+        const ask = (path: string, id: string) =>
+          Effect.gen(function*() {
+            yield* cloud(connection, {
+              _tag: "AppRequest",
+              id,
+              method: "GET",
+              path,
+              headers: { "accept-encoding": "gzip" }
+            })
+            return yield* nextOf(connection, "AppResponse")
+          })
+        const document = yield* ask("/api/openapi.json", "gz-1")
+        expect(document).toMatchObject({ id: "gz-1", status: 200, encoding: "gzip" })
+        expect(JSON.parse(gunzipSync(Buffer.from(document.body as string, "base64")).toString())).toHaveProperty(
+          "paths"
+        )
+        const health = yield* ask("/api/health", "gz-2")
+        expect(health).not.toHaveProperty("encoding")
+        expect(JSON.parse(health.body as string)).toMatchObject({ status: "ok" })
       })
     ))
 

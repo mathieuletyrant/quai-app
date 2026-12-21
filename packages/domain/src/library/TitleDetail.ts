@@ -17,10 +17,15 @@ export const movieWanted = (movie: RadarrMovie) => movie.hasFile !== true && mov
 /** Wanted and monitored: what Radarr's Wanted lists, and what Search now looks for. */
 export const movieSearchable = (movie: RadarrMovie) => movieWanted(movie) && movie.monitored !== false
 
+/** What the title is about, when Radarr or Sonarr say it. */
+const overviewOf = ({ overview }: { readonly overview?: string | undefined }) =>
+  overview === undefined || overview === "" ? {} : { overview }
+
 export const movieDetail = (movie: RadarrMovie, files: ReadonlyArray<ArrFile>): TitleDetail => {
   const file = movie.hasFile === true ? files[0] : undefined
   return {
     id: LibraryId.movie(movie.id),
+    ...overviewOf(movie),
     ...(file === undefined ? {} : { file: mediaFile(file) }),
     searchable: movieSearchable(movie),
     // Not monitored too (one added for later): the release picked is grabbed, then the movie monitored.
@@ -161,6 +166,7 @@ export const seriesDetail = (
   const searchable = series.monitored !== false && seasons.some((known) => known.missing.length > 0)
   return {
     id: LibraryId.series(series.id),
+    ...overviewOf(series),
     seasons,
     ...(next === undefined ? {} : { next: row(next) }),
     searchable,
