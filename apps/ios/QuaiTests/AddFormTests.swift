@@ -42,6 +42,14 @@ struct AddFormTests {
         #expect(form.action == "Add")
     }
 
+    /// Sonarr's season is monitored, whatever is on disk; Seerr's is in the library.
+    @Test func aSeasonSaysWhereItStandsInItsService() {
+        #expect(threeSeasons.map { $0.stateLabel(requesting: false) } == ["Monitored", "8 episodes", ""])
+        #expect(threeSeasons.map { $0.stateLabel(requesting: true) } == ["In library", "8 episodes", ""])
+        let onDisk = SeasonChoice(number: 4, state: .partial)
+        #expect(onDisk.stateLabel(requesting: false) == "Partly in library")
+    }
+
     @Test func aMovieIsAddedNowOrLaterWithoutSeasons() {
         var form = AddForm(result: sintel, requests: false)
         form.read(choices())
