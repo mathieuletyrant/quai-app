@@ -6510,6 +6510,69 @@
         }
       }
     },
+    "/api/transfers": {
+      "get": {
+        "tags": [
+          "transfers"
+        ],
+        "operationId": "getTransfers",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Transfers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transfers"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/report": {
       "get": {
         "tags": [
@@ -6800,6 +6863,46 @@
           "at",
           "level",
           "text"
+        ],
+        "additionalProperties": false
+      },
+      "Transfers": {
+        "type": "object",
+        "properties": {
+          "speeds": {
+            "$ref": "#/components/schemas/TransferSpeeds"
+          },
+          "notAnswering": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "qbittorrent",
+                "transmission",
+                "deluge",
+                "rtorrent"
+              ]
+            }
+          }
+        },
+        "required": [
+          "notAnswering"
+        ],
+        "additionalProperties": false
+      },
+      "TransferSpeeds": {
+        "type": "object",
+        "properties": {
+          "down": {
+            "type": "number"
+          },
+          "up": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "down",
+          "up"
         ],
         "additionalProperties": false
       },
@@ -7109,9 +7212,6 @@
           },
           "vpn": {
             "$ref": "#/components/schemas/VpnState"
-          },
-          "glance": {
-            "type": "string"
           }
         },
         "required": [
@@ -11076,6 +11176,9 @@
     },
     {
       "name": "trackers"
+    },
+    {
+      "name": "transfers"
     },
     {
       "name": "report"

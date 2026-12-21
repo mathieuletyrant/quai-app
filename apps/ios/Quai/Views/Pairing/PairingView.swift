@@ -31,7 +31,7 @@ struct PairingView: View {
                         .tracking(-0.5)
                         .foregroundStyle(Palette.primaryText)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("Quai follows Radarr, Sonarr, Jellyfin and the rest through Quai Home, which runs on your server.")
+                    Text("Quai follows your media stack through Quai Home, which runs on your server.")
                         .font(QuaiFont.body)
                         .foregroundStyle(Palette.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)

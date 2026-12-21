@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import type { Activity } from "@quai/domain/flows/Engine.ts"
-import { pausedByHand, speeds } from "@quai/domain/integrations/downloadClient.ts"
+import { pausedByHand } from "@quai/domain/integrations/downloadClient.ts"
 import { downloadClientConnection, downloadProgress } from "@quai/domain/integrations/downloadClients.ts"
 import { readJson } from "@quai/domain/integrations/Integration.ts"
 import type { WatchContext } from "@quai/domain/integrations/Integration.ts"
@@ -161,12 +161,9 @@ describe("Transmission's finished torrents", () => {
 })
 
 describe("Transmission's speeds and removal", () => {
-  it("its session's speeds, for the Services tile", () => {
+  it("its session's speeds, for the Transfers tile", () => {
     const transfer = Option.getOrThrow(readJson(transmissionClient.transferRead.schema, body("session-stats")))
     expect(transfer).toEqual({ dl_info_speed: 0, up_info_speed: 0 })
-    expect(speeds(transmissionClient, { dl_info_speed: 12_400_000, up_info_speed: 3_000 })).toBe(
-      "↓ 12.4 MB/s · ↑ 3 KB/s"
-    )
   })
 
   it("takes torrents out with their files; a 200 that isn't a success is a refusal in its words", () => {

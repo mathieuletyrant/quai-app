@@ -20,6 +20,7 @@ import { ServicesHandlers } from "@quai/domain/http/ServicesHandlers.ts"
 import { StorageHandlers } from "@quai/domain/http/StorageHandlers.ts"
 import { ReportHandlers, SystemHandlers } from "@quai/domain/http/SystemHandlers.ts"
 import { TrackersHandlers } from "@quai/domain/http/TrackersHandlers.ts"
+import { TransfersHandlers } from "@quai/domain/http/TransfersHandlers.ts"
 import { UpcomingHandlers } from "@quai/domain/http/UpcomingHandlers.ts"
 import { IntegrationsLive } from "@quai/domain/integrations/All.ts"
 import { Seerr } from "@quai/domain/integrations/seerr.ts"
@@ -30,6 +31,7 @@ import { PublicAccess } from "@quai/domain/PublicAccess.ts"
 import { Apns, type ApnsError, type ApnsRequest } from "@quai/domain/push/Apns.ts"
 import { Requests } from "@quai/domain/requests/Requests.ts"
 import { Services } from "@quai/domain/services/Services.ts"
+import { Transfers } from "@quai/domain/services/Transfers.ts"
 import { FreeUpSpace } from "@quai/domain/storage/FreeUpSpace.ts"
 import { Storage } from "@quai/domain/storage/Storage.ts"
 import { Suggestions } from "@quai/domain/suggestions/Suggestions.ts"
@@ -66,6 +68,7 @@ export const testAppWith = <E>(
     AlertsHandlers,
     ServicesHandlers,
     TrackersHandlers,
+    TransfersHandlers,
     ReportHandlers
   ).pipe(
     Layer.provideMerge(
@@ -83,7 +86,8 @@ export const testAppWith = <E>(
         Suggestions.layerWithoutLoop.pipe(Layer.provide(Seerr.layer)),
         Upcoming.layerWithoutLoop,
         AlertActions.layer,
-        Services.layer
+        Services.layer,
+        Transfers.layer
       )
     ),
     // Without its loop: a test works the list out by reading it, or with `check`.

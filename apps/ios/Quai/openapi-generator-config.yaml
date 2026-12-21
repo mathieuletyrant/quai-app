@@ -16,6 +16,7 @@ filter:
     - journal
     - alerts
     - servicesTile
+    - transfers
     - trackers
     - flows
     - report

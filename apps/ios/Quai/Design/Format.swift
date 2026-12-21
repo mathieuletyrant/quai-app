@@ -3,7 +3,7 @@ import SwiftUI
 enum Format {
     /// "12.4 MB/s"
     static func speed(_ bytesPerSecond: Double) -> String {
-        Int64(bytesPerSecond).formatted(.byteCount(style: .file)) + "/s"
+        Int64(bytesPerSecond).formatted(.byteCount(style: .file, spellsOutZero: false)) + "/s"
     }
 
     /// "759 GB"

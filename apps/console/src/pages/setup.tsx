@@ -23,7 +23,7 @@ export function SetupChecklist() {
   return (
     <Checklist title="Set up Quai">
       <ChecklistItem index={1} done={done.services} title="Set up the services" href="#services">
-        Where Quai Home reaches Radarr, Sonarr and the others, with their keys.
+        Where Quai Home reaches each service of your media stack, with its key.
       </ChecklistItem>
       <ChecklistItem index={2} done={done.iphones} title="Pair an iPhone" href="#iphones">
         Scan a QR code with the Quai app: Live Activities and alerts start.

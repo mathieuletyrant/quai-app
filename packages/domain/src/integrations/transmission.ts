@@ -176,7 +176,6 @@ export const transmissionClient = {
   connection: { read: rpc("port-test", undefined, ConnectionOfPortTest), everySeconds: 300 },
   notConnectable: {
     [portClosed]: {
-      word: "Port closed",
       detail: "Its port is closed: peers can't reach it, so it hardly seeds. Check the port forwarded to it."
     }
   },

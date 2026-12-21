@@ -73,11 +73,9 @@ export const qbittorrentClient = {
   listenPortRead,
   notConnectable: {
     firewalled: {
-      word: "Firewalled",
       detail: "Firewalled: peers can't reach it, so it hardly seeds. Check the port forwarded to it."
     },
     disconnected: {
-      word: "Disconnected",
       detail: "Disconnected: it reaches no peer, so it neither downloads nor seeds."
     }
   },
