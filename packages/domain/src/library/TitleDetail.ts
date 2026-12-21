@@ -11,9 +11,11 @@ import * as LibraryId from "./LibraryId.ts"
  * own decision, with their profiles.
  */
 
-/** Monitored, out (Radarr's `isAvailable`) and without its file: what Radarr's Wanted lists. */
-export const movieSearchable = (movie: RadarrMovie) =>
-  movie.hasFile !== true && movie.monitored !== false && movie.isAvailable !== false
+/** Out (Radarr's `isAvailable`) and without its file: what an interactive search may look for, monitored or not. */
+export const movieWanted = (movie: RadarrMovie) => movie.hasFile !== true && movie.isAvailable !== false
+
+/** Wanted and monitored: what Radarr's Wanted lists, and what Search now looks for. */
+export const movieSearchable = (movie: RadarrMovie) => movieWanted(movie) && movie.monitored !== false
 
 export const movieDetail = (movie: RadarrMovie, files: ReadonlyArray<ArrFile>): TitleDetail => {
   const file = movie.hasFile === true ? files[0] : undefined
@@ -21,7 +23,8 @@ export const movieDetail = (movie: RadarrMovie, files: ReadonlyArray<ArrFile>): 
     id: LibraryId.movie(movie.id),
     ...(file === undefined ? {} : { file: mediaFile(file) }),
     searchable: movieSearchable(movie),
-    interactiveSearch: movieSearchable(movie)
+    // Not monitored too (one added for later): the release picked is grabbed, then the movie monitored.
+    interactiveSearch: movieWanted(movie)
   }
 }
 

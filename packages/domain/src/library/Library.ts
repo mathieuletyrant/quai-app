@@ -28,7 +28,13 @@ import { HomeLink, offlineMessage } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { lookupRead, qualityProfilesRead } from "../integrations/arr.ts"
 import { readJson } from "../integrations/Integration.ts"
-import { libraryMovie, movieFilesRead, radarrMoviesRead } from "../integrations/radarr.ts"
+import {
+  libraryMovie,
+  monitorMovie,
+  movieFilesRead,
+  type RadarrMovie,
+  radarrMoviesRead
+} from "../integrations/radarr.ts"
 import {
   episodeFilesRead,
   episodeLabel,
@@ -57,7 +63,7 @@ import {
   seriesLookupTerm
 } from "./AddTitle.ts"
 import * as LibraryId from "./LibraryId.ts"
-import { episodesToSearch, movieDetail, movieSearchable, seriesDetail } from "./TitleDetail.ts"
+import { episodesToSearch, movieDetail, movieSearchable, movieWanted, seriesDetail } from "./TitleDetail.ts"
 import { serviceName, type TitleError, TitleReads, wholeTitle } from "./TitleReads.ts"
 
 /**
@@ -203,14 +209,17 @@ export class Library extends Context.Service<Library, {
       const torrents = (libraryId: LibraryId.LibraryId) =>
         Effect.map(titles.seeded(libraryId), ({ torrents, unavailable }) => ({ torrents, unavailable }))
 
-      /** What a movie, a series, a season or an episode misses, for the searches: refused when nothing. */
-      const missedBy = (libraryId: LibraryId.LibraryId) =>
+      /**
+       * What a movie, a series, a season or an episode misses, for the searches: refused when nothing.
+       * `looksFor`: the movies the search may look for (Search now: monitored ones only).
+       */
+      const missedBy = (libraryId: LibraryId.LibraryId, looksFor: (movie: RadarrMovie) => boolean) =>
         Effect.gen(function*() {
           const parsed = LibraryId.parse(libraryId)
           if (parsed === undefined) return yield* new HttpApiError.NotFound()
           if (parsed.kind === "movie") {
             const movie = yield* movieOf(parsed.id)
-            if (!movieSearchable(movie)) {
+            if (!looksFor(movie)) {
               return yield* new NothingToSearch({
                 message: movie.hasFile === true ? "It's already on disk" : "Radarr isn't looking for it"
               })
@@ -236,7 +245,7 @@ export class Library extends Context.Service<Library, {
         })
 
       const searchCommand = (libraryId: LibraryId.LibraryId) =>
-        Effect.map(missedBy(libraryId), (missed) => {
+        Effect.map(missedBy(libraryId, movieSearchable), (missed) => {
           if (missed.kind === "movie") {
             const { movie, service } = missed
             return {
@@ -271,13 +280,21 @@ export class Library extends Context.Service<Library, {
 
       const failed = (message: string) => new LibraryFailed({ message })
 
-      /** What an interactive search for this id looks for. A whole series isn't found: the app asks season by season. */
+      /**
+       * What an interactive search for this id looks for: a movie not monitored too, then monitored once
+       * its release is grabbed. A whole series isn't found: the app asks season by season.
+       */
       const wantedBy = (libraryId: LibraryId.LibraryId) =>
         Effect.gen(function*() {
-          const missed = yield* missedBy(libraryId)
+          const missed = yield* missedBy(libraryId, movieWanted)
           if (missed.kind === "movie") {
             const { movie, service } = missed
-            return { service, title: movie.title, wanted: { kind: "movie" as const, movieId: movie.id } }
+            return {
+              service,
+              title: movie.title,
+              wanted: { kind: "movie" as const, movieId: movie.id },
+              monitors: movie.monitored === false
+            }
           }
           const { episodes, missing, season, series, service } = missed
           if (season === undefined) return yield* new HttpApiError.NotFound()
@@ -292,7 +309,8 @@ export class Library extends Context.Service<Library, {
               seasonNumber: season,
               episodeIds: missing.map((episode) => episode.id),
               missingIds: missingInSeason.map((episode) => episode.id)
-            }
+            },
+            monitors: false
           }
         })
 
@@ -301,12 +319,25 @@ export class Library extends Context.Service<Library, {
       const releases = (libraryId: LibraryId.LibraryId) =>
         Effect.flatMap(wantedBy(libraryId), ({ wanted }) => searchReleases(searcher, wanted))
 
+      /**
+       * Grabs the release picked. A movie not monitored (added for later) is monitored after it, not
+       * before: a grab refused leaves it as it was, and Radarr searches nothing on its own meanwhile.
+       * Its monitoring refused is the journal's: the release is grabbed all the same.
+       */
       const grab = (libraryId: LibraryId.LibraryId, release: GrabRelease) =>
-        Effect.flatMap(wantedBy(libraryId), ({ service, title, wanted }) =>
-          journal.outcome(
+        Effect.gen(function*() {
+          const { monitors, service, title, wanted } = yield* wantedBy(libraryId)
+          yield* journal.outcome(
             { level: "info", source: service, kind: "library.grab", text: `Grabbed a release: ${title}`, title },
             grabRelease(searcher, wanted, release)
-          ))
+          )
+          if (monitors && wanted.kind === "movie") {
+            yield* journal.outcome(
+              { level: "info", source: service, kind: "library.monitor", text: `Monitored: ${title}`, title },
+              reads.write(monitorMovie(wanted.movieId), failed)
+            ).pipe(Effect.ignore)
+          }
+        })
 
       /** A lookup's answer: Radarr or Sonarr silent said in words, an unknown title not found. */
       const fromLookup = (answer: Option.Option<Lookup | "unknown">, service: "Radarr" | "Sonarr") =>

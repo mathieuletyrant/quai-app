@@ -7,6 +7,7 @@ import { HttpClientRequest } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { type FakeHome, makeFakeHome, recordedHome, type Recording } from "./fakeHome.ts"
+import { fixture } from "./fixtures.ts"
 import { TestApp } from "./testApp.ts"
 
 const today = Date.parse("2026-12-09T12:00:00Z")
@@ -35,6 +36,7 @@ const routes: Readonly<Record<string, Recording>> = {
   "radarr GET /api/v3/wanted/missing": "radarr/wanted-missing.json",
   "radarr GET /api/v3/history/since": "radarr/history-since.json",
   "radarr POST /api/v3/release": { json: {} },
+  "radarr PUT /api/v3/movie/editor": { json: [] },
   "sonarr GET /api/v3/series": "sonarr/series.json",
   "sonarr GET /api/v3/episode": season(),
   "sonarr GET /api/v3/episodefile": { json: [] },
@@ -69,6 +71,11 @@ const searched = (home: FakeHome) =>
   home.calls.filter((call) => call.method === "GET" && call.path.startsWith("/api/v3/release")).map((call) => call.path)
 const writes = (home: FakeHome) =>
   home.calls.filter((call) => call.method !== "GET").map(({ body, path, service }) => ({ service, path, body }))
+
+/** Radarr's movies, none of them monitored: added for later. */
+const notMonitored = {
+  json: (fixture("radarr/movies.json") as ReadonlyArray<object>).map((movie) => ({ ...movie, monitored: false }))
+}
 
 const picked = { guid: "https://eztv.example/2", indexerId: 2 }
 const e09 = "Severance.S02E09.1080p.ATVP.WEB-DL.DDP5.1.H.264-NTb"
@@ -213,6 +220,15 @@ describe("GET /api/library/:id/releases", () => {
       expect(searched(home)).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("a movie added for later: its releases all the same", () =>
+    Effect.gen(function*() {
+      const { home, library } = yield* phone({ "radarr GET /api/v3/movie": notMonitored })
+      expect((yield* library.releases({ params: { id: "movie:48" } })).items).toHaveLength(3)
+      // Not out yet: still nothing to look for.
+      expect((yield* Effect.flip(library.releases({ params: { id: "movie:51" } })))._tag).toBe("NothingToSearch")
+      expect(searched(home)).toEqual(["/api/v3/release?movieId=48"])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("a whole series isn't found: the app asks season by season", () =>
     Effect.gen(function*() {
       const { home, library } = yield* phone()
@@ -252,6 +268,48 @@ describe("POST /api/library/:id/grab", () => {
         { source: "radarr", text: "Grabbed a release: Runner" },
         { source: "sonarr", text: "Grabbed a release: Severance · S02E09" }
       ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a movie added for later: grabbed, then monitored, and nothing searched on its own", () =>
+    Effect.gen(function*() {
+      const { home, library } = yield* phone({ "radarr GET /api/v3/movie": notMonitored })
+      yield* library.grab({ params: { id: "movie:48" }, payload: picked })
+      expect(writes(home)).toEqual([
+        { service: "radarr", path: "/api/v3/release", body: picked },
+        { service: "radarr", path: "/api/v3/movie/editor", body: { movieIds: [48], monitored: true } }
+      ])
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.filter(({ kind }) => kind.startsWith("library."))).toMatchObject([
+        { kind: "library.grab", text: "Grabbed a release: Runner" },
+        { kind: "library.monitor", text: "Monitored: Runner" }
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a movie added for later, its monitoring refused: grabbed all the same, the refusal in the journal", () =>
+    Effect.gen(function*() {
+      const { library } = yield* phone({
+        "radarr GET /api/v3/movie": notMonitored,
+        "radarr PUT /api/v3/movie/editor": { status: 500, json: { message: "Database is locked" } }
+      })
+      yield* library.grab({ params: { id: "movie:48" }, payload: picked })
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.filter(({ kind }) => kind.startsWith("library."))).toMatchObject([
+        { kind: "library.grab" },
+        { kind: "library.monitor.failed", level: "warn", text: "Monitored: Runner: failed, Database is locked" }
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a movie added for later, its grab refused: left as it was, not monitored", () =>
+    Effect.gen(function*() {
+      const { home, library } = yield* phone({
+        "radarr GET /api/v3/movie": notMonitored,
+        "radarr POST /api/v3/release": { status: 404, json: { message: "Couldn't find requested release in cache" } }
+      })
+      expect(yield* Effect.flip(library.grab({ params: { id: "movie:48" }, payload: picked }))).toMatchObject({
+        _tag: "LibraryFailed",
+        message: "Couldn't find requested release in cache"
+      })
+      expect(writes(home).map(({ path }) => path)).toEqual(["/api/v3/release"])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("its file arrived since the search: refused, nothing grabbed over it", () =>
