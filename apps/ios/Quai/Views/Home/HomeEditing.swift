@@ -1,13 +1,30 @@
 import SwiftUI
 
-/// What arranging the Home does (GLOSSARY: Home tiles): start or end editing, a tile resized,
-/// hidden, shown again, or moved to where another one is.
+/// What arranging the Home does (GLOSSARY: Home tiles, Board): start or end editing, a tile resized,
+/// hidden, shown again, moved to where another one is, or moved to another board (one past the
+/// last makes it).
 enum HomeEdit {
     case start, done, reset
     case resize(HomeTile)
     case hide(HomeTile)
     case show(HomeTile)
     case move(HomeTile, to: HomeTile)
+    case moveToBoard(HomeTile, Int)
+}
+
+/// A board a tile can move to, in its menu: one of the Home's others, or a new one.
+struct BoardMove: Identifiable {
+    let label: String
+    let systemImage: String
+    /// Its place among the iPhone's boards; one past the last for a new board.
+    let board: Int
+
+    var id: Int { board }
+}
+
+extension String {
+    /// The tile a drag carries, by its name.
+    var draggedTile: HomeTile? { HomeTile(rawValue: self) }
 }
 
 /// A tile's "Show as" choices in its menu, kept on the iPhone: Upcoming as a list or a calendar,
@@ -52,6 +69,8 @@ struct HomeTileCell<Content: View>: View {
     let edit: (HomeEdit) -> Void
     /// The tile's view, chosen from its menu: Upcoming's and Trackers'; the other tiles have none.
     var showAs: TileShowAs?
+    /// The boards it can move to, in its menu.
+    var boardMoves: [BoardMove] = []
     @ViewBuilder var content: Content
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -70,12 +89,15 @@ struct HomeTileCell<Content: View>: View {
                                 ForEach(showAs.choices) { Label("Show as \($0.label)", systemImage: $0.systemImage).tag($0.id) }
                             }
                         }
+                        ForEach(boardMoves) { move in
+                            Button(move.label, systemImage: move.systemImage) { edit(.moveToBoard(tile, move.board)) }
+                        }
                         Button("Hide", systemImage: "eye.slash", role: .destructive) { edit(.hide(tile)) }
                     }
             }
         }
         .dropDestination(for: String.self) { names, _ in
-            guard editing, let moved = names.first.flatMap(HomeTile.init(rawValue:)) else { return false }
+            guard editing, let moved = names.first?.draggedTile else { return false }
             edit(.move(moved, to: tile))
             return true
         }
@@ -216,5 +238,116 @@ struct HiddenTilesBar: View {
             }
         }
         .padding(.top, 8)
+    }
+}
+
+/// The Home's boards beside its title, once there are two: a dot each, the one on screen marked; a
+/// tap goes to a board. While the Home is edited, a + after them is the new board, and a tile
+/// dropped on a dot moves to that board.
+struct BoardDots: View {
+    /// The boards on the Home, left to right, by their place among the iPhone's boards.
+    let boards: [Int]
+    /// The new board's place, while the Home is edited.
+    let new: Int?
+    let current: Int?
+    let select: (Int) -> Void
+    let drop: (HomeTile, Int) -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(boards.enumerated()), id: \.element) { place, board in
+                BoardDot(isCurrent: board == current, isNew: false, label: "Board \(place + 1) of \(boards.count)") {
+                    select(board)
+                } drop: { drop($0, board) }
+            }
+            if let new {
+                BoardDot(isCurrent: new == current, isNew: true, label: "New board") { select(new) } drop: { drop($0, new) }
+            }
+        }
+        .padding(.bottom, 8)
+    }
+}
+
+private struct BoardDot: View {
+    let isCurrent: Bool
+    let isNew: Bool
+    let label: String
+    let select: () -> Void
+    let drop: (HomeTile) -> Void
+    @State private var isTargeted = false
+
+    var body: some View {
+        Button(action: select) {
+            Group {
+                if isNew {
+                    Image(systemName: "plus").font(.system(size: 11, weight: .bold))
+                } else {
+                    Circle().frame(width: 8, height: 8)
+                }
+            }
+            .foregroundStyle(isTargeted ? Palette.accent : isCurrent ? Palette.primaryText : Palette.tertiaryText)
+            .scaleEffect(isTargeted ? 1.6 : 1)
+            // A finger, and a dragged tile, find it beyond the dot.
+            .frame(width: 24, height: 32)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .animation(.smooth(duration: 0.15), value: isTargeted)
+        .dropDestination(for: String.self) { names, _ in
+            guard let tile = names.first?.draggedTile else { return false }
+            drop(tile)
+            return true
+        } isTargeted: { isTargeted = $0 }
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+    }
+}
+
+/// The board after the last one, while the Home is edited: empty until a tile is dropped on it.
+struct NewBoard: View {
+    let drop: (HomeTile) -> Void
+    @State private var isTargeted = false
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous)
+            .strokeBorder(isTargeted ? Palette.accent : Palette.tertiaryText, style: StrokeStyle(lineWidth: 1.5, dash: [6, 6]))
+            .frame(height: 220)
+            .overlay {
+                Image(systemName: "plus")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(isTargeted ? Palette.accent : Palette.tertiaryText)
+            }
+            .contentShape(Rectangle())
+            .dropDestination(for: String.self) { names, _ in
+                guard let tile = names.first?.draggedTile else { return false }
+                drop(tile)
+                return true
+            } isTargeted: { isTargeted = $0 }
+            .accessibilityElement()
+            .accessibilityLabel("New board")
+    }
+}
+
+/// An edge of the Home while it is edited: a tile dragged there and dropped moves to the board on
+/// that side. Narrow, at the very edge: the tiles' corner buttons reach into the gutter.
+struct BoardEdge: View {
+    let edge: HorizontalEdge
+    let drop: (HomeTile) -> Void
+    @State private var isTargeted = false
+
+    var body: some View {
+        Capsule()
+            .fill(Palette.accent.opacity(isTargeted ? 1 : 0))
+            .frame(width: 4)
+            .padding(.vertical, 24)
+            .frame(width: 12, alignment: edge == .leading ? .leading : .trailing)
+            .contentShape(Rectangle())
+            .dropDestination(for: String.self) { names, _ in
+                guard let tile = names.first?.draggedTile else { return false }
+                drop(tile)
+                return true
+            } isTargeted: { isTargeted = $0 }
+            .animation(.smooth(duration: 0.15), value: isTargeted)
+            .accessibilityHidden(true)
     }
 }

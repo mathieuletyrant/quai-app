@@ -150,7 +150,12 @@ export const HomeTiles = Schema.Struct({
   order: Schema.Array(Schema.String),
   hidden: Schema.Array(Schema.String),
   /** The tiles shown small, half the width; the others large. Absent: Recently added and Wanted small. */
-  small: Schema.optionalKey(Schema.Array(Schema.String))
+  small: Schema.optionalKey(Schema.Array(Schema.String)),
+  /**
+   * Its boards (GLOSSARY: Board), left to right: each one's tiles, top to bottom. Absent: one board,
+   * `order`. With it, `order` is still every tile, board after board, for an app from before boards.
+   */
+  boards: Schema.optionalKey(Schema.Array(Schema.Array(Schema.String)))
 }).annotate({ identifier: "HomeTiles" })
 export type HomeTiles = typeof HomeTiles.Type
 

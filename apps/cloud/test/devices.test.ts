@@ -246,6 +246,13 @@ describe("preferences", () => {
       const sized = { ...homeTiles, small: ["storage", "aNewTile"] }
       yield* phone.devices.savePreferences({ payload: { homeTiles: sized } })
       expect((yield* phone.devices.preferences()).homeTiles).toEqual(sized)
+
+      // Its boards, kept as it set them; an iPhone without a second board says none.
+      const boarded = { ...sized, boards: [["storage", "toFix"], ["aNewTile"]] }
+      yield* phone.devices.savePreferences({ payload: { homeTiles: boarded } })
+      expect((yield* phone.devices.preferences()).homeTiles).toEqual(boarded)
+      yield* phone.devices.savePreferences({ payload: { homeTiles: sized } })
+      expect((yield* phone.devices.preferences()).homeTiles).toEqual(sized)
     }).pipe(Effect.provide(TestApp)))
 })
 
