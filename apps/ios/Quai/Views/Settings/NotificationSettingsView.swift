@@ -22,7 +22,7 @@ struct NotificationSettingsView: View {
     private var home: Components.Schemas.AlertSettings? { connection.alertSettings }
     private var homeFixes: Components.Schemas.FixSettings? { connection.fixSettings }
     private var services: [String]? { connection.alerts?.services?.map(\.rawValue) }
-    private var alertRows: [(kind: AlertKind, services: [String])] { NotificationRows.alerts(home: services) }
+    private var alertRows: [(kind: AlertKind, services: [String])] { NotificationRows.alerts(home: services, settings: home) }
     private var goneRows: [(kind: GoneKind, services: [String])] { NotificationRows.gone(home: services) }
     private var fixRows: [(kind: FixKind, services: [String])] { NotificationRows.fixes(home: services) }
 

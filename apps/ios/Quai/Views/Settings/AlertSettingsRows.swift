@@ -61,7 +61,8 @@ extension Components.Schemas.AlertSettings: HomeWatching {
         diskLow: .init(enabled: true, belowPercent: 10),
         arrHealth: .init(enabled: true, level: .error),
         notConnectable: .init(enabled: true, afterMinutes: 15),
-        vpnDown: .init(enabled: true, afterMinutes: vpnDownStandardMinutes)
+        vpnDown: .init(enabled: true, afterMinutes: vpnDownStandardMinutes),
+        noWebhook: .init(enabled: true)
     )
 
     /// The minutes a VPN stays down before it is an alert, for a home that saved none.
@@ -76,6 +77,8 @@ extension Components.Schemas.AlertSettings: HomeWatching {
         case .notConnectable: notConnectable.enabled
         // Absent from a Cloud from before the VPN, where it can't happen: as the defaults have it.
         case .vpnDown: vpnDown?.enabled ?? true
+        // Absent from a Quai Home from before it, which never raises it: as the defaults have it.
+        case .noWebhook: noWebhook?.enabled ?? true
         }
     }
 
@@ -88,6 +91,7 @@ extension Components.Schemas.AlertSettings: HomeWatching {
         case .arrHealth: next.arrHealth.enabled = watched
         case .notConnectable: next.notConnectable.enabled = watched
         case .vpnDown: next.vpnDown = .init(enabled: watched, afterMinutes: vpnDownAfterMinutes)
+        case .noWebhook: next.noWebhook = .init(enabled: watched)
         }
         return next
     }
@@ -157,6 +161,11 @@ struct HomeFixRows: View {
     }
 }
 
+extension AlertKind {
+    /// Whether the home sets when this kind is an alert: No webhook is one at once.
+    var hasThreshold: Bool { self != .noWebhook }
+}
+
 /// Settings → Alerts → This home: for each kind, whether Quai watches it and its threshold, the
 /// same for every iPhone.
 struct HomeAlertRows: View {
@@ -171,7 +180,7 @@ struct HomeAlertRows: View {
                     services: row.services,
                     isOn: Binding(get: { settings.isWatched(row.kind) }, set: { settings = settings.watching(row.kind, $0) })
                 )
-                if settings.isWatched(row.kind) {
+                if settings.isWatched(row.kind), row.kind.hasThreshold {
                     threshold(row.kind)
                         .padding(.horizontal, 14)
                         .padding(.bottom, 12)
@@ -210,6 +219,8 @@ struct HomeAlertRows: View {
             Stepper(value: $settings.vpnDownAfterMinutes, in: 1...240) {
                 thresholdText("After \(settings.vpnDownAfterMinutes) min down")
             }
+        case .noWebhook:
+            EmptyView()
         }
     }
 

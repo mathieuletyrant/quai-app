@@ -24,6 +24,7 @@ import {
   type WatchContext,
   type Watcher
 } from "./Integration.ts"
+import { makeWebhookSetups } from "./noWebhook.ts"
 
 /** The engine's housekeeping pace, and how often the watches are checked against the flows. */
 export const heartbeat = "5 seconds"
@@ -123,6 +124,7 @@ export class Hub extends Context.Service<Hub, {
     /** What Quai Home polls; null until sent to the home connected now. */
     let sent: Sent | null = null
     const repeated = makeRepeats()
+    const webhookSetups = makeWebhookSetups()
     const scope = yield* Effect.scope
     /** Set while Quai Home is away; `logged` once the journal said so. Null while linked. */
     let gone: { logged: boolean } | null = null
@@ -189,7 +191,8 @@ export class Hub extends Context.Service<Hub, {
         now: yield* Clock.currentTimeMillis,
         timeZone: yield* time.zone,
         alerts: yield* alerts.settings.pipe(Effect.orElseSucceed(() => defaultAlertSettings)),
-        gone: yield* goneNotes.wanted.pipe(Effect.orElseSucceed(() => []))
+        gone: yield* goneNotes.wanted.pipe(Effect.orElseSucceed(() => [])),
+        noWebhook: webhookSetups.services()
       })
     }).pipe(Effect.orElseSucceed(() => Option.none()))
 
@@ -299,6 +302,10 @@ export class Hub extends Context.Service<Hub, {
       )
     }
 
+    /** Quai Home's word on a webhook: its alert starts or ends, and the watches follow (its history, read instead). */
+    const webhookSetup = (event: EventOf<"WebhookSetup">) =>
+      Effect.andThen(alerts.apply(webhookSetups.heard(event.service, event.missing)), sync)
+
     const handle = (event: HomeEvent): Effect.Effect<void> => {
       switch (event._tag) {
         case "Ready":
@@ -315,6 +322,8 @@ export class Hub extends Context.Service<Hub, {
           return watchFailed(event)
         case "Webhook":
           return webhook(event)
+        case "WebhookSetup":
+          return webhookSetup(event)
       }
     }
 
@@ -326,6 +335,8 @@ export class Hub extends Context.Service<Hub, {
           if (watcher.tick !== undefined) yield* applyFrom(integration.service, yield* watcher.tick(ctx.value))
         }
       }
+      // Said again: a kind turned back on finds the webhooks still missing.
+      yield* Effect.forEach(webhookSetups.states(), alerts.apply, { discard: true })
       yield* engine.tick(notifier.send)
       yield* notifier.retryHeld
       yield* channels.sweep

@@ -37,6 +37,20 @@ struct AlertSettingsTests {
         #expect(!moved.isWatched(.vpnDown) && moved.vpnDown?.afterMinutes == 20)
     }
 
+    @Test func noWebhookIsWatchedOrNotWithNoThreshold() throws {
+        let settings = Components.Schemas.AlertSettings.standard
+        #expect(settings.isWatched(.noWebhook) && !AlertKind.noWebhook.hasThreshold)
+        #expect(AlertKind.allCases.filter { !$0.hasThreshold } == [.noWebhook])
+        let off = settings.watching(.noWebhook, false)
+        #expect(!off.isWatched(.noWebhook) && off.isWatched(.vpnDown))
+        #expect(off.watching(.noWebhook, true).noWebhook?.enabled == true)
+        // A Quai Home from before it says nothing of it: as the defaults have it, nothing made up.
+        let json = #"{"serviceDown":{"enabled":true,"afterMinutes":5},"diskLow":{"enabled":true,"belowPercent":10},"arrHealth":{"enabled":true,"level":"error"},"notConnectable":{"enabled":true,"afterMinutes":15}}"#
+        let before = try JSONDecoder().decode(Components.Schemas.AlertSettings.self, from: Data(json.utf8))
+        #expect(before.noWebhook == nil && before.isWatched(.noWebhook))
+        #expect(before.watching(.diskLow, false).noWebhook == nil)
+    }
+
     @Test func aCloudFromBeforeTheVpnSaysNothingOfIt() throws {
         let json = #"{"serviceDown":{"enabled":true,"afterMinutes":5},"diskLow":{"enabled":true,"belowPercent":10},"arrHealth":{"enabled":true,"level":"error"},"notConnectable":{"enabled":true,"afterMinutes":15}}"#
         var settings = try JSONDecoder().decode(Components.Schemas.AlertSettings.self, from: Data(json.utf8))

@@ -4,6 +4,7 @@ import type { FlowEvent } from "../flows/Events.ts"
 import { knownId, movieKey } from "../flows/Events.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
+import { Journal } from "../journal/Journal.ts"
 import * as LibraryId from "../library/LibraryId.ts"
 import { type Arrival, DiskReadings } from "../storage/DiskReadings.ts"
 import {
@@ -27,6 +28,7 @@ import {
   ratingOf,
   runtimeAndGenres
 } from "./arr.ts"
+import { type HistoryRecord, historyWatcher, releaseOf, webhookEventOf } from "./arrHistory.ts"
 import type { Integration, TitleDeleted } from "./Integration.ts"
 
 const Movie = Schema.Struct({
@@ -82,6 +84,17 @@ export const radarrEvents = (payload: RadarrWebhook): ReadonlyArray<FlowEvent> =
 
 export const decodeRadarrWebhook = Schema.decodeUnknownEffect(RadarrWebhook)
 
+/**
+ * The events of Radarr's history rows, read in place of its webhook (arrHistory.ts): each grab and
+ * import as the webhook's payload would have said it. A row without its movie or its download gives nothing.
+ */
+export const radarrHistoryEvents = (rows: ReadonlyArray<HistoryRecord>): ReadonlyArray<FlowEvent> =>
+  rows.flatMap((row) => {
+    const eventType = webhookEventOf(row)
+    if (eventType === undefined || row.movie === undefined || !row.downloadId) return []
+    return radarrEvents({ eventType, movie: row.movie, downloadId: row.downloadId, release: releaseOf(row) })
+  })
+
 /** A movie deleted in Radarr (`MovieDelete`, with its files or not); none for any other event. */
 export const radarrDeletion = (payload: RadarrWebhook): TitleDeleted | undefined =>
   payload.eventType !== "MovieDelete" || payload.movie === undefined
@@ -117,10 +130,12 @@ export const movieAvailabilityRead = (
  * before it is out (Radarr lists it "Not Available") starts nothing: Radarr won't search it until
  * then, and its grab starts the activity on the day. Nor does one added not monitored (Add, for
  * later): nothing searches it until it is monitored. When Radarr can't say, the activity starts.
+ * With no webhook to Quai Home (GLOSSARY: No webhook), its history is read instead, every minute.
  */
 export const radarr = Effect.gen(function*() {
   const reads = yield* HomeReads
   const readings = yield* DiskReadings
+  const journal = yield* Journal
 
   const notSearchedYet = (tmdbId: number) =>
     reads.read(movieAvailabilityRead(tmdbId)).pipe(
@@ -146,6 +161,7 @@ export const radarr = Effect.gen(function*() {
           return (yield* notSearchedYet(payload.movie.tmdbId)) ? [] : events
         })
     },
+    watcher: historyWatcher(journal, "radarr", radarrHistoryEvents),
     actions: {}
   }
   return integration

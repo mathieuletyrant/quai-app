@@ -200,6 +200,20 @@ describe("the home, answered in place", () => {
       })
     }).pipe(Effect.provide(local)))
 
+  it.effect("what became of a webhook is an event for the domain: set up, or missing and why", () =>
+    Effect.gen(function*() {
+      const home = yield* LocalHome
+      yield* home.link.nextEvent
+      yield* home.webhookSetup("radarr", "QUAI_INTERNAL_URL isn't set")
+      yield* home.webhookSetup("sonarr")
+      expect(yield* home.link.nextEvent).toEqual({
+        _tag: "WebhookSetup",
+        service: "radarr",
+        missing: "QUAI_INTERNAL_URL isn't set"
+      })
+      expect(yield* home.link.nextEvent).toEqual({ _tag: "WebhookSetup", service: "sonarr" })
+    }).pipe(Effect.provide(local)))
+
   it.effect("the journal is Quai Home's: the domain's lines are kept there, Quai Home's own are events", () =>
     Effect.gen(function*() {
       const { link } = yield* LocalHome

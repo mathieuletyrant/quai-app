@@ -4,6 +4,7 @@ import type { FlowEvent } from "../flows/Events.ts"
 import { knownId, seriesKey } from "../flows/Events.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
 import type { Read } from "../home/HomeReads.ts"
+import { Journal } from "../journal/Journal.ts"
 import * as LibraryId from "../library/LibraryId.ts"
 import { type Arrival, DiskReadings } from "../storage/DiskReadings.ts"
 import {
@@ -26,6 +27,7 @@ import {
   ratingOf,
   runtimeAndGenres
 } from "./arr.ts"
+import { type HistoryRecord, historyWatcher, releaseOf, webhookEventOf } from "./arrHistory.ts"
 import type { Integration, TitleDeleted } from "./Integration.ts"
 
 const Series = Schema.Struct({
@@ -115,6 +117,25 @@ export const sonarrEvents = (payload: SonarrWebhook): ReadonlyArray<FlowEvent> =
 
 export const decodeSonarrWebhook = Schema.decodeUnknownEffect(SonarrWebhook)
 
+/**
+ * The events of Sonarr's history rows, read in place of its webhook (arrHistory.ts). Its history has
+ * a row per episode: the rows of one download and one kind (its grab, its imports) are one event, as
+ * the webhook names every episode of a grab at once. A row without its series or its download gives nothing.
+ */
+export const sonarrHistoryEvents = (rows: ReadonlyArray<HistoryRecord>): ReadonlyArray<FlowEvent> => {
+  const payloads = new Map<string, SonarrWebhook & { episodes: Array<typeof Episode.Type> }>()
+  for (const row of rows) {
+    const eventType = webhookEventOf(row)
+    if (eventType === undefined || row.series === undefined || !row.downloadId) continue
+    const key = `${eventType}:${row.downloadId.toLowerCase()}`
+    const payload = payloads.get(key) ??
+      { eventType, series: row.series, downloadId: row.downloadId, release: releaseOf(row), episodes: [] }
+    if (row.episode !== undefined) payload.episodes.push(row.episode)
+    payloads.set(key, payload)
+  }
+  return [...payloads.values()].flatMap(sonarrEvents)
+}
+
 /** A whole series deleted in Sonarr (`SeriesDelete`, with its files or not); none for any other event. */
 export const sonarrDeletion = (payload: SonarrWebhook): TitleDeleted | undefined =>
   payload.eventType !== "SeriesDelete" || payload.series === undefined
@@ -135,9 +156,13 @@ export const sonarrArrival = (payload: SonarrWebhook, at: number): Arrival | und
   }
 }
 
-/** Sonarr pushes: grabbed and imported come by webhook (an import is a disk mark too). It has no actions yet. */
+/**
+ * Sonarr pushes: grabbed and imported come by webhook (an import is a disk mark too). It has no actions yet.
+ * With no webhook to Quai Home (GLOSSARY: No webhook), its history is read instead, every minute.
+ */
 export const sonarr = Effect.gen(function*() {
   const readings = yield* DiskReadings
+  const journal = yield* Journal
   const integration: Integration = {
     service: "sonarr",
     webhook: {
@@ -150,6 +175,7 @@ export const sonarr = Effect.gen(function*() {
           return deleted === undefined ? sonarrEvents(payload) : [deleted]
         })
     },
+    watcher: historyWatcher(journal, "sonarr", sonarrHistoryEvents),
     actions: {}
   }
   return integration

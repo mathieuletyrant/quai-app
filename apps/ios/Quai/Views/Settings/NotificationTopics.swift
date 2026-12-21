@@ -26,6 +26,8 @@ extension AlertKind: NotificationTopic {
         // The download clients that say whether peers reach them: rTorrent doesn't.
         case .notConnectable: ["qbittorrent", "transmission", "deluge"]
         case .vpnDown: ["gluetun"]
+        // The services whose webhook starts a download's activity.
+        case .noWebhook: ["radarr", "sonarr"]
         }
     }
 
@@ -36,6 +38,7 @@ extension AlertKind: NotificationTopic {
         case .arrHealth: "*arr health"
         case .notConnectable: "Not connectable"
         case .vpnDown: "VPN down"
+        case .noWebhook: "No webhook"
         }
     }
 }
@@ -141,8 +144,15 @@ enum NotificationRows {
         FixKind.allCases.compactMap { kind in kind.reached(by: home).map { (kind, $0) } }
     }
 
-    static func alerts(home: [String]?) -> [(kind: AlertKind, services: [String])] {
-        AlertKind.allCases.compactMap { kind in kind.reached(by: home).map { (kind, $0) } }
+    /// `settings`: the home's, once read. A Quai Home from before No webhook says nothing of it there
+    /// and never raises it: it isn't on offer.
+    static func alerts(
+        home: [String]?,
+        settings: Components.Schemas.AlertSettings? = nil
+    ) -> [(kind: AlertKind, services: [String])] {
+        let untold: Set<AlertKind> = settings.map { $0.noWebhook == nil ? [.noWebhook] : [] } ?? []
+        return AlertKind.allCases.filter { !untold.contains($0) }
+            .compactMap { kind in kind.reached(by: home).map { (kind, $0) } }
     }
 
     static func gone(home: [String]?) -> [(kind: GoneKind, services: [String])] {

@@ -92,6 +92,7 @@ const consoleServer = (options: {
     Layer.succeed(LocalHome, {
       link: HomeLink.offline,
       webhook: () => Effect.void,
+      webhookSetup: () => Effect.void,
       pairingHashes: Effect.succeed([]),
       pairingChanged: Effect.never,
       console: (request) =>

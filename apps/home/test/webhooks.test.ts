@@ -4,13 +4,14 @@ import { HomeLink } from "@quai/domain/home/HomeLink.ts"
 import { Effect, Layer } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http"
 import { TestClock } from "effect/testing"
-import { ensureWebhook, webhookBody } from "../src/ArrWebhooks.ts"
+import { ensureWebhook, refusal, urlNotSet, webhookBody, WebhookSetupLive } from "../src/ArrWebhooks.ts"
 import { HomeKey } from "../src/HomeKey.ts"
 import { HomeLogs } from "../src/HomeLogs.ts"
 import { Link } from "../src/Link.ts"
 import { LocalHome } from "../src/LocalHome.ts"
 import { ensureSeerrWebhook, seerrPayloadTemplate } from "../src/SeerrWebhook.ts"
 import { ServiceAuth } from "../src/ServiceAuth.ts"
+import { ServiceSettings } from "../src/ServiceSettings.ts"
 import { WebhooksLive } from "../src/Webhooks.ts"
 import { configLayer, journalLayer } from "./config.ts"
 import { fakeHttp, type Seen } from "./fakeHttp.ts"
@@ -31,6 +32,7 @@ const fakeLink = Layer.mergeAll(
   Layer.succeed(LocalHome, {
     link: HomeLink.offline,
     webhook: (service, receivedAt, body) => Effect.sync(() => void sent.push({ service, receivedAt, body })),
+    webhookSetup: () => Effect.void,
     console: () => Effect.die(new Error("not in this test")),
     pairingHashes: Effect.succeed([]),
     pairingChanged: Effect.never
@@ -129,6 +131,94 @@ describe("webhook setup", () => {
       })
       expect(body.fields).toContainEqual({ name: "url", value: url })
     }).pipe(Effect.provide(ServiceAuth.fromConfig.pipe(Layer.provide([configLayer(), http]))))
+  })
+})
+
+describe("what the domain hears of Radarr's and Sonarr's webhooks", () => {
+  /** What Quai Home told of each webhook, in order: a service, and why it has none. */
+  const told = (
+    route: Parameters<typeof fakeHttp>[0],
+    overrides: Parameters<typeof configLayer>[0] = {}
+  ) => {
+    const heard: Array<readonly [string, string | undefined]> = []
+    const seen: Array<Seen> = []
+    const localHome = Layer.succeed(LocalHome, {
+      link: HomeLink.offline,
+      webhook: () => Effect.void,
+      webhookSetup: (service, missing) => Effect.sync(() => void heard.push([service, missing])),
+      console: () => Effect.die(new Error("not in this test")),
+      pairingHashes: Effect.succeed([]),
+      pairingChanged: Effect.never
+    })
+    const config = configLayer(overrides)
+    const settings = ServiceSettings.fromConfig.pipe(Layer.provide(config))
+    const layer = WebhookSetupLive.pipe(
+      Layer.provide(ServiceAuth.layer.pipe(Layer.provide(fakeHttp(route, seen)))),
+      Layer.provide([settings, config, homeKey, journalLayer, localHome])
+    )
+    return Effect.gen(function*() {
+      // The setup runs on its own fiber: three services, a few calls each.
+      for (let turn = 0; turn < 200; turn++) yield* Effect.yieldNow
+      return { heard, seen }
+    }).pipe(Effect.provide(layer))
+  }
+  const accepts = (incoming: Seen) => incoming.method === "GET" ? { json: [] } : { status: 201, json: {} }
+
+  it.effect("set up in both: neither misses its webhook", () =>
+    Effect.gen(function*() {
+      const { heard } = yield* told(accepts)
+      expect(heard).toEqual([["radarr", undefined], ["sonarr", undefined]])
+    }))
+
+  it.effect("QUAI_INTERNAL_URL not set: both miss it, and neither is asked anything", () =>
+    Effect.gen(function*() {
+      const { heard, seen } = yield* told(accepts, { internalUrl: null })
+      expect(heard).toEqual([["radarr", urlNotSet], ["sonarr", urlNotSet]])
+      expect(seen).toEqual([])
+    }))
+
+  it.effect("one that refuses the URL misses it, in its own words; the other is set up", () =>
+    Effect.gen(function*() {
+      const { heard } = yield* told((incoming) =>
+        incoming.url.host === "sonarr:8989" && incoming.method === "POST"
+          ? {
+            status: 400,
+            json: [{ propertyName: "Url", errorMessage: "Unable to send test message: Connection refused" }]
+          }
+          : accepts(incoming)
+      )
+      expect(heard).toEqual([
+        ["radarr", undefined],
+        ["sonarr", "Unable to send test message: Connection refused"]
+      ])
+    }))
+
+  it.effect("one that doesn't answer says nothing of its webhook: it may be there from before", () =>
+    Effect.gen(function*() {
+      const { heard } = yield* told((incoming) =>
+        incoming.url.host === "radarr:7878" ? { unreachable: true } : accepts(incoming)
+      )
+      expect(heard).toEqual([["sonarr", undefined]])
+    }))
+
+  it.effect("a service the home doesn't have has no webhook to miss, the URL set or not", () =>
+    Effect.gen(function*() {
+      expect((yield* told(accepts, { sonarr: null })).heard).toEqual([["radarr", undefined], ["sonarr", undefined]])
+      expect((yield* told(accepts, { sonarr: null, internalUrl: null })).heard).toEqual([
+        ["radarr", urlNotSet],
+        ["sonarr", undefined]
+      ])
+    }))
+
+  it("a refusal is what the service says of the URL, else its status, never longer than a line", () => {
+    expect(refusal(400, JSON.stringify([{ errorMessage: " Unable to post to webhook " }]))).toBe(
+      "Unable to post to webhook"
+    )
+    expect(refusal(401, "")).toBe("HTTP 401")
+    expect(refusal(500, "<html>")).toBe("HTTP 500")
+    expect(refusal(400, JSON.stringify([{ errorMessage: "" }]))).toBe("HTTP 400")
+    const long = refusal(400, JSON.stringify([{ errorMessage: "x".repeat(500) }]))
+    expect([long.length, long.endsWith("…")]).toEqual([160, true])
   })
 })
 

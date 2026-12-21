@@ -81,7 +81,7 @@ struct AlertTests {
         let alerts = try JSONDecoder().decode(Components.Schemas.ActiveAlerts.self, from: Data(json.utf8))
         #expect(alerts.items.map(\.kind) == [.diskLow])
         #expect(alerts.enabled == [.serviceDown, .diskLow])
-        #expect(AlertKind.allCases.count == 5)
+        #expect(AlertKind.allCases.count == 6)
     }
 
     @Test func namesWhatEachNotificationIsAbout() {
@@ -103,8 +103,14 @@ struct NotificationRowsTests {
     @Test func offersOnlyWhatCanHappen() {
         let home = ["radarr", "prowlarr", "cleanuparr"]
         let alerts = NotificationRows.alerts(home: home)
-        #expect(alerts.map(\.kind) == [.serviceDown, .diskLow, .arrHealth])
-        #expect(alerts.map(\.services) == [[], ["radarr"], ["radarr", "prowlarr"]])
+        #expect(alerts.map(\.kind) == [.serviceDown, .diskLow, .arrHealth, .noWebhook])
+        #expect(alerts.map(\.services) == [[], ["radarr"], ["radarr", "prowlarr"], ["radarr"]])
+        // No webhook: Radarr's or Sonarr's; not on offer from a Quai Home that says nothing of it.
+        #expect(NotificationRows.alerts(home: ["sonarr", "seerr"]).map(\.kind) == [.serviceDown, .diskLow, .arrHealth, .noWebhook])
+        #expect(NotificationRows.alerts(home: home, settings: .standard).map(\.kind).contains(.noWebhook))
+        var before = Components.Schemas.AlertSettings.standard
+        before.noWebhook = nil
+        #expect(NotificationRows.alerts(home: home, settings: before).map(\.kind) == [.serviceDown, .diskLow, .arrHealth])
         // qBittorrent reached: Not connectable is on offer.
         #expect(NotificationRows.alerts(home: ["qbittorrent"]).map(\.kind) == [.serviceDown, .notConnectable])
         // Transmission is a download client too.
@@ -182,7 +188,7 @@ struct NotificationRowsTests {
     }
 
     @Test func eachKindHasOneName() {
-        #expect(AlertKind.allCases.map(\.label) == ["Service down", "Disk low", "*arr health", "Not connectable", "VPN down"])
+        #expect(AlertKind.allCases.map(\.label) == ["Service down", "Disk low", "*arr health", "Not connectable", "VPN down", "No webhook"])
         #expect(FixKind.plannedDeletion.label == GoneKind.plannedDeletion.label)
         #expect(GoneKind.seedCleanup.label == "Seed cleanup")
     }

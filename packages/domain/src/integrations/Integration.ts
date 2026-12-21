@@ -12,7 +12,7 @@ import type { AlertState } from "../alerts/Alerts.ts"
 import type { Activity } from "../flows/Engine.ts"
 import type { FlowEvent } from "../flows/Events.ts"
 import type { GoneItem } from "../gone/Gone.ts"
-import type { CallRequest, Watch } from "../home/HomeLink.ts"
+import type { CallRequest, Watch, WebhookService } from "../home/HomeLink.ts"
 import type { HomeReads, Read } from "../home/HomeReads.ts"
 
 /** What an integration sees to decide what to watch, and to read what comes back. */
@@ -30,6 +30,8 @@ export interface WatchContext {
   readonly alerts: HomeAlertSettings
   /** The kinds of gone an iPhone turned on: only those are notified. */
   readonly gone: ReadonlyArray<GoneKind>
+  /** The services with no webhook to Quai Home (GLOSSARY: No webhook): their history is read instead. */
+  readonly noWebhook?: ReadonlyArray<WebhookService>
 }
 
 /**

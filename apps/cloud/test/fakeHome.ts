@@ -17,6 +17,7 @@ import {
   makeDocuments,
   offlineMessage,
   type Watch,
+  type WebhookService,
   type WebUrls
 } from "@quai/domain/home/HomeLink.ts"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
@@ -223,6 +224,9 @@ export const makeFakeHome = (options: FakeHomeOptions = {}) =>
         Effect.andThen(Effect.sync(() => journal.push(entry)), tell({ _tag: "Journal", entries: [entry] })),
       webhook: (service: HomeProtocol.HomeService, body: unknown) =>
         tell({ _tag: "Webhook", service, receivedAt: 0, body }),
+      /** Quai Home says what became of a service's webhook: `missing`, why it has none. */
+      webhookSetup: (service: WebhookService, missing?: string) =>
+        tell({ _tag: "WebhookSetup", service, ...(missing === undefined ? {} : { missing }) }),
       snapshot: (watchId: string, body: unknown, status = 200) =>
         tell({ _tag: "Snapshot", watchId, status, body: typeof body === "string" ? body : JSON.stringify(body) }),
       /** Quai Home's poll of a watch failed. */

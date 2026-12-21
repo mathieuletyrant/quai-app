@@ -46,6 +46,13 @@ describe("an alert, the home's thresholds deciding", () => {
     expect(detailFor(stopped, defaultAlertSettings)).toBe("Gluetun says its VPN is stopped")
   })
 
+  it("no webhook: an alert as soon as Quai Home says so, with no threshold, while the home watches it", () => {
+    const missing = { kind: "noWebhook" as const, detail: "QUAI_INTERNAL_URL isn't set" }
+    expect(isAlert(missing, defaultAlertSettings, false, 0)).toBe(true)
+    expect(isAlert(missing, with_({ noWebhook: { enabled: false } }), false, 0)).toBe(false)
+    expect(detailFor(missing, defaultAlertSettings)).toBe("QUAI_INTERNAL_URL isn't set")
+  })
+
   it("a disk: low under its percent, over only 2 points above it", () => {
     const at = (percent: number) => ({
       kind: "diskLow" as const,
@@ -139,21 +146,36 @@ describe("an iPhone's notifications", () => {
       "diskLow",
       "arrHealth",
       "notConnectable",
-      "vpnDown"
+      "vpnDown",
+      "noWebhook"
     ])
     // Kept by the app of 3.8, before Not connectable: notified of it, which it had no switch for.
     const { notConnectable: _, ...before } = own
-    // And of VPN down, which came later still.
-    expect(notifiedAlertKinds({ alerts: before })).toEqual(["diskLow", "arrHealth", "notConnectable", "vpnDown"])
+    // And of VPN down and No webhook, which came later still.
+    expect(notifiedAlertKinds({ alerts: before })).toEqual([
+      "diskLow",
+      "arrHealth",
+      "notConnectable",
+      "vpnDown",
+      "noWebhook"
+    ])
   })
 
   it("before that: every kind but those it muted; a kind no longer an alert's is ignored", () => {
-    expect(notifiedAlertKinds({})).toEqual(["serviceDown", "diskLow", "arrHealth", "notConnectable", "vpnDown"])
+    expect(notifiedAlertKinds({})).toEqual([
+      "serviceDown",
+      "diskLow",
+      "arrHealth",
+      "notConnectable",
+      "vpnDown",
+      "noWebhook"
+    ])
     expect(notifiedAlertKinds({ mutedAlerts: ["diskLow", "plannedDeletion", "deletionPlanned"] })).toEqual([
       "serviceDown",
       "arrHealth",
       "notConnectable",
-      "vpnDown"
+      "vpnDown",
+      "noWebhook"
     ])
   })
 
