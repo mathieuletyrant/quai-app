@@ -23,6 +23,8 @@ struct AddForm {
     var isLoaded: Bool { requests ? seasons != nil : choices != nil }
     /// A series' seasons are chosen only to get them now.
     var choosesSeasons: Bool { isSeries && choice.mode == .now }
+    /// An add now chooses who picks the release, with a Quai Home that adds without searching.
+    var choosesSearch: Bool { !requests && choice.mode == .now && choices?.interactiveSearch == true }
 
     var modes: [Components.Schemas.AddMode] {
         if requests { return [.now] }
@@ -38,10 +40,11 @@ struct AddForm {
 
     var canSend: Bool { isLoaded && (!choosesSeasons || !choice.seasons.isEmpty) }
 
-    /// What is sent: the seasons only when they are chosen.
+    /// What is sent: the seasons and the search only when they are chosen.
     var sent: AddChoice {
         var sent = choice
         if !choosesSeasons { sent.seasons = [] }
+        if !choosesSearch { sent.search = .now }
         return sent
     }
 
@@ -94,6 +97,19 @@ extension Components.Schemas.AddMode {
     }
 }
 
+/// Who picks the release of a title added now (GLOSSARY: Search now, Interactive search).
+enum AddSearch: Hashable {
+    case now
+    case interactive
+
+    var label: String {
+        switch self {
+        case .now: "Search now"
+        case .interactive: "Interactive search"
+        }
+    }
+}
+
 /// The sheet that adds a title to Radarr or Sonarr, or requests it through Seerr: `AddForm` decides,
 /// this shows it.
 struct AddSheet: View {
@@ -116,6 +132,9 @@ struct AddSheet: View {
                 VStack(alignment: .leading, spacing: 14) {
                     if form.modes.count > 1 {
                         SegmentedPicker(title: "When", selection: $form.choice.mode, options: form.modes, label: \.label)
+                    }
+                    if form.choosesSearch {
+                        SegmentedPicker(title: "Search", selection: $form.choice.search, options: [.now, .interactive], label: \.label)
                     }
                     loading
                     if form.choosesSeasons, let seasons = form.seasons {

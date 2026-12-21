@@ -43,7 +43,8 @@ extension Connection {
     }
 
     /// Adds a title to Radarr or Sonarr: now (a series: these seasons), for later, or a series for
-    /// its next seasons; with the profile and folder chosen, else those of the title last added.
+    /// its next seasons; with the profile and folder chosen, else those of the title last added. Now
+    /// for an interactive search: monitored, nothing searched.
     /// Its library id, to open its page.
     func add(_ result: Components.Schemas.SearchResult, choice: AddChoice) async throws -> String {
         let body = Components.Schemas.AddTitle(
@@ -52,6 +53,7 @@ extension Connection {
             tvdbId: result.tvdbId,
             mode: choice.mode,
             seasons: result.kind == .series && choice.mode == .now ? choice.seasons : nil,
+            interactiveSearch: choice.mode == .now && choice.search == .interactive ? true : nil,
             qualityProfileId: choice.qualityProfileId,
             rootFolderPath: choice.rootFolderPath
         )
