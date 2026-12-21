@@ -1,5 +1,27 @@
 # Changelog
 
+## [3.45.0](https://github.com/mathieuletyrant/quai-app/compare/v3.44.1...v3.45.0) (2026-12-21)
+
+
+### ✨ Features
+
+* a lighter library: nothing sent again when it hasn't changed, answers compressed, compact cards ([#412](https://github.com/mathieuletyrant/quai-app/issues/412)) ([464c86f](https://github.com/mathieuletyrant/quai-app/commit/464c86f69a2d1808f64a6ec420241c0abd2734de))
+* a Transfers tile follows the download clients' speeds; the Services tile drops them ([#407](https://github.com/mathieuletyrant/quai-app/issues/407)) ([61cb182](https://github.com/mathieuletyrant/quai-app/commit/61cb182f881d3d168b8edea510b50db636651729))
+* boards on the Home, a swipe left or right between them ([#408](https://github.com/mathieuletyrant/quai-app/issues/408)) ([09e5d70](https://github.com/mathieuletyrant/quai-app/commit/09e5d7047cbd7dff4d85abf3f349f496f3afea6c))
+* Delete season, on a series' page, and Monitor to bring one back ([#409](https://github.com/mathieuletyrant/quai-app/issues/409)) ([abe5f9b](https://github.com/mathieuletyrant/quai-app/commit/abe5f9b71c60ef6ef683e10b59d1f939a4c2df72))
+* each tracker's downloads, on the Trackers screen, its page and the tile ([#399](https://github.com/mathieuletyrant/quai-app/issues/399)) ([fc8951f](https://github.com/mathieuletyrant/quai-app/commit/fc8951f8eff43e0af564cf900406c79f78cb1ca4))
+* Interactive search for a movie added for later ([#401](https://github.com/mathieuletyrant/quai-app/issues/401)) ([cd9ff57](https://github.com/mathieuletyrant/quai-app/commit/cd9ff573fc0722fdaee41a835356d4b0aa85d3a7))
+* Silo as a media server, beside Jellyfin and Plex ([#402](https://github.com/mathieuletyrant/quai-app/issues/402)) ([0e701ae](https://github.com/mathieuletyrant/quai-app/commit/0e701ae0b663459b52a204df64c86e71ed02897c))
+* Upcoming opens a deletion's title, and a fix let go can still be kept ([#406](https://github.com/mathieuletyrant/quai-app/issues/406)) ([d9cea6e](https://github.com/mathieuletyrant/quai-app/commit/d9cea6e3e5c212e31513a1af85a24f59a6c7a5c7))
+
+
+### 🐛 Fixes
+
+* a deleted title's activities end with it ([#398](https://github.com/mathieuletyrant/quai-app/issues/398)) ([3e3cc72](https://github.com/mathieuletyrant/quai-app/commit/3e3cc727f8905e7231a23299bf0a21bff7674810))
+* a season Sonarr monitors says "Monitored" in the add sheet ([#411](https://github.com/mathieuletyrant/quai-app/issues/411)) ([2815cd2](https://github.com/mathieuletyrant/quai-app/commit/2815cd2403baa249441b6fa8e7658e8831d68c3a))
+* a title deleted in Radarr or Sonarr ends its activities ([#410](https://github.com/mathieuletyrant/quai-app/issues/410)) ([6d263e8](https://github.com/mathieuletyrant/quai-app/commit/6d263e81cb02117b8d28a82cbe013b16dfdb72f6))
+* TestFlight feedback — Test again on every *arr health alert, a flow's test answers its buttons, two layouts ([#403](https://github.com/mathieuletyrant/quai-app/issues/403)) ([a003cec](https://github.com/mathieuletyrant/quai-app/commit/a003cecb4212e51521f65218a67741a7068d457d))
+
 ## [3.44.1](https://github.com/mathieuletyrant/quai-app/compare/v3.44.0...v3.44.1) (2026-12-20)
 
 
