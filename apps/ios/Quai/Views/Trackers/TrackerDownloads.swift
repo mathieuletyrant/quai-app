@@ -179,6 +179,9 @@ extension Components.Schemas.Trackers {
     /// The download client counted them: the Downloads measure has something to say.
     var countsDownloads: Bool { trackers.contains { $0.downloads != nil } || (otherIndexers ?? []).contains { $0.downloads != nil } }
 
+    /// The Home's tile shows the downloads: chosen from its menu, and a download client counted them.
+    func tileShowsDownloads(_ shownAs: TrackersShownAs) -> Bool { shownAs == .downloads && countsDownloads }
+
     /// A tracker gives bonus points: the Bonus points measure has something to say.
     var hasBonusPoints: Bool { trackers.contains { $0.hasBonusPoints } }
 

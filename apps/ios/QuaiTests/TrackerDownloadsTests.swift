@@ -122,7 +122,11 @@ struct TrackerDownloadsTests {
         #expect(everything.entries.map(\.id) == ["tracker-c411", "indexer-4"])
         #expect(everything.othersWithoutDownloads.map(\.name) == ["Nitrate", "Harbour"])
         #expect(everything.entry("indexer-4")?.name == "Projector")
-        #expect(everything.entry("indexer-5") == nil)
+        // A page open on an indexer whose downloads left the period still shows it, without a download.
+        #expect(everything.entry("indexer-5")?.name == "Nitrate")
+        #expect(everything.entry("indexer-5")?.downloads?.isEmpty == true)
+        #expect(everything.entry("indexer-6")?.name == "Harbour")
+        #expect(everything.entry("indexer-9") == nil)
         // No download client: no Downloads; no tracker giving points: no Bonus points.
         let ratioOnly = try trackers(#"{"period":"30d","trackers":[{"tracker":"c411","name":"C411","readings":[{"at":0,"ratio":2}]}]}"#)
         #expect(!ratioOnly.countsDownloads)
@@ -148,6 +152,33 @@ struct TrackerDownloadsTests {
         #expect(columns.last == [Palette.toFix, Palette.ok])
         #expect(columns.dropFirst().dropLast().allSatisfy { $0.isEmpty })
         #expect(DownloadsHistogram.columns([], days: 7, now: now, calendar: utc).allSatisfy { $0.isEmpty })
+    }
+
+    @Test func theTilesHistogramKeepsABusyDaysBlocksWithinItsHeight() {
+        let height: CGFloat = 22
+        let stacked = { (tallest: Int) -> CGFloat in
+            let blocks = DownloadsHistogram.blocks(tallest: tallest, in: height)
+            return CGFloat(tallest) * blocks.height + CGFloat(tallest - 1) * blocks.gap
+        }
+        // A quiet day keeps its blocks apart.
+        #expect(DownloadsHistogram.blocks(tallest: 2, in: height).gap == 2)
+        #expect(DownloadsHistogram.blocks(tallest: 2, in: height).height == 10)
+        // A season grabbed in a day: every block still drawn, none past the top.
+        #expect((2...60).allSatisfy { DownloadsHistogram.blocks(tallest: $0, in: height).height > 0 })
+        #expect((2...60).allSatisfy { stacked($0) <= height + 0.001 })
+    }
+
+    @Test func theTileShowsDownloadsOnlyWithALineToShow() throws {
+        let followed = try trackers(#"{"period":"30d","trackers":[{"tracker":"c411","name":"C411","readings":[],"downloads":[]}]}"#)
+        #expect(followed.tileShowsDownloads(.downloads))
+        #expect(!followed.tileShowsDownloads(.ratio))
+        // No tracker followed, no indexer gave a download: its rows, not a header with nothing under it.
+        let none = try trackers(#"{"period":"30d","trackers":[],"otherIndexers":[{"id":4,"name":"Projector","downloads":[]}]}"#)
+        #expect(none.countsDownloads)
+        #expect(!none.tileShowsDownloads(.downloads))
+        // No download client counted them.
+        let ratioOnly = try trackers(#"{"period":"30d","trackers":[{"tracker":"c411","name":"C411","readings":[{"at":0,"ratio":2}]}]}"#)
+        #expect(!ratioOnly.tileShowsDownloads(.downloads))
     }
 
     @Test func theTilesShowAsChoiceIsKeptByItsName() {

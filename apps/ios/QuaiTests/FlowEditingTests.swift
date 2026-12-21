@@ -45,6 +45,20 @@ struct FlowEditingTests {
         #expect(FlowEditing.newId(for: "Anime", taken: ["anime", "anime-2"]) == "anime-3")
     }
 
+    @Test func aTakenIdStaysWithinTheLengthQuaiHomeAccepts() {
+        // Quai Home refuses an id past 40 characters: a copy of a flow with a long name must still save.
+        let long = String(repeating: "x", count: 40)
+        #expect(FlowEditing.slug(long + "yz") == long)
+        let second = FlowEditing.newId(for: long, taken: [long])
+        #expect(second.count == 40)
+        #expect(second.hasSuffix("-2"))
+        let third = FlowEditing.newId(for: long, taken: [long, second])
+        #expect(third.count == 40)
+        #expect(third.hasSuffix("-3"))
+        // A short one keeps its whole name.
+        #expect(FlowEditing.newId(for: "Anime", taken: ["anime"]) == "anime-2")
+    }
+
     @Test func aNewFlowIsItsOwnOnAndNamedFromItsBase() throws {
         let base = try flow(steps: [step("searching", on: "media.added")])
         let new = FlowEditing.newFlow(from: base, named: FlowEditing.newName(for: .media))

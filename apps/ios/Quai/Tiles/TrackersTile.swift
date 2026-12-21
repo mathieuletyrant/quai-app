@@ -27,7 +27,7 @@ struct TrackersTile: View {
     private var hint: String { hasRatios ? "Opens Trackers: the ratios over time" : "Opens Trackers: the indexers' states" }
 
     /// Its downloads, while a download client counts them; else its ratios.
-    private var showsDownloads: Bool { shownAs == .downloads && trackers.countsDownloads }
+    private var showsDownloads: Bool { trackers.tileShowsDownloads(shownAs) }
     private var entries: [TrackerEntry] { trackers.entries }
 
     var body: some View {
@@ -316,21 +316,27 @@ struct DownloadsHistogram: View {
             let gap: CGFloat = 2
             let days = CGFloat(columns.count)
             let width = (size.width - gap * (days - 1)) / days
-            let tallest = CGFloat(max(columns.map(\.count).max() ?? 0, 2))
-            let height = (size.height - gap * (tallest - 1)) / tallest
+            let blocks = Self.blocks(tallest: max(columns.map(\.count).max() ?? 0, 2), in: size.height)
             for (column, colors) in columns.enumerated() {
                 for (row, color) in colors.enumerated() {
                     let rect = CGRect(
                         x: CGFloat(column) * (width + gap),
-                        y: size.height - CGFloat(row + 1) * height - CGFloat(row) * gap,
+                        y: size.height - CGFloat(row + 1) * blocks.height - CGFloat(row) * blocks.gap,
                         width: width,
-                        height: height
+                        height: blocks.height
                     )
                     context.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(color))
                 }
             }
         }
         .accessibilityHidden(true)
+    }
+
+    /// A block's height and the gap between two, the busiest day's `tallest` blocks stacked in `height`.
+    nonisolated static func blocks(tallest: Int, in height: CGFloat) -> (height: CGFloat, gap: CGFloat) {
+        let gap: CGFloat = 2
+        let count = CGFloat(tallest)
+        return ((height - gap * (count - 1)) / count, gap)
     }
 
     /// The colors of each day's downloads, oldest first, from `days - 1` days ago to today.
