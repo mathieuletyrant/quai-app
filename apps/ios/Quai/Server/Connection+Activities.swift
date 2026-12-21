@@ -32,6 +32,17 @@ extension Connection {
         await refresh()
     }
 
+    /// Remove (GLOSSARY): a title on its way off this iPhone. It leaves the screen at once, then the
+    /// server confirms; refused, the next read brings it back.
+    func removeActivity(_ activity: RunningActivity) async {
+        let key = activity.attributes.key
+        activities.removeAll { $0.attributes.key == key }
+        await send { client in
+            _ = try await client.removeActivity(body: .json(.init(key: key))).noContent
+        }
+        await refresh()
+    }
+
     /// The activities read, with what their flows follow: both set together, so none shows before
     /// its flow's subject is known.
     static func shown(

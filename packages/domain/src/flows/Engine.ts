@@ -59,7 +59,7 @@ export const emptyState: EngineState = { activities: new Map() }
 export interface Push {
   readonly _tag: "Start" | "Update" | "End"
   readonly activity: Activity
-  /** An end whose title was deleted: off the screen at once, not after the flow's linger. */
+  /** An end that leaves the screen at once, not after the flow's linger: a title deleted, an activity removed. */
   readonly deleted?: true
 }
 
@@ -346,25 +346,36 @@ const movedTo = (
   return { activity: pushed(next, now), push: step.ends ? "End" : "Update" }
 }
 
-// A title deleted.
+// A title deleted, an activity removed.
+
+/** The activities that pass `gone` are over, off the screen at once, and forgotten. */
+const endedNow = (state: EngineState, gone: (activity: Activity) => boolean, now: number): Result => {
+  const activities = new Map(state.activities)
+  const pushes: Array<Push> = []
+  for (const activity of state.activities.values()) {
+    if (!gone(activity)) continue
+    activities.delete(activity.key)
+    if (activity.endedAt === null) {
+      pushes.push({ _tag: "End", activity: { ...activity, endedAt: now, lastEventAt: now }, deleted: true })
+    }
+  }
+  return { state: activities.size === state.activities.size ? state : { activities }, pushes }
+}
 
 /**
  * A title deleted (GLOSSARY: Delete): its activities are over, whatever step they were on (searched
  * for, imported, waiting for the media server). Each still running ends off the screen at once, and
  * all are forgotten: adding it again starts a new one.
  */
-export const onDeleted = (state: EngineState, titleKey: string, now: number): Result => {
-  const activities = new Map(state.activities)
-  const pushes: Array<Push> = []
-  for (const activity of state.activities.values()) {
-    if (titleKeyOf(activity.subjectKey) !== titleKey) continue
-    activities.delete(activity.key)
-    if (activity.endedAt === null) {
-      pushes.push({ _tag: "End", activity: { ...activity, endedAt: now, lastEventAt: now }, deleted: true })
-    }
-  }
-  return { state: pushes.length === 0 && activities.size === state.activities.size ? state : { activities }, pushes }
-}
+export const onDeleted = (state: EngineState, titleKey: string, now: number): Result =>
+  endedNow(state, (activity) => titleKeyOf(activity.subjectKey) === titleKey, now)
+
+/**
+ * An activity removed by its iPhone (GLOSSARY: Remove): over off the screen at once and forgotten,
+ * the title left as it is. Its next step event starts a new one.
+ */
+export const onRemoved = (state: EngineState, key: string, now: number): Result =>
+  endedNow(state, (activity) => activity.key === key, now)
 
 // The heartbeat.
 
