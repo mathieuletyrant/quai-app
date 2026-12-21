@@ -3,12 +3,12 @@ import SwiftUI
 extension Components.Schemas.SeedingTorrent: Identifiable {
     var id: String { hash }
 
-    /// "tracker.c411.org · ratio 0.53 · seeded 41 days": where it seeds, how far, and for how long
-    /// (none from a Quai Home before seed times).
+    /// "ratio 0.53 · seeded 41 days · tracker.c411.org": how far it seeds, for how long (none from a
+    /// Quai Home before seed times), and where, last as in Transfers: what a line too short cuts.
     func detail(locale: Locale = .current) -> String {
         let shown = "ratio " + ratio.formatted(.number.precision(.fractionLength(2)).locale(locale))
         let seeded = seedingSeconds.map { "seeded " + Format.duration($0) }
-        return [tracker, shown, seeded].compactMap(\.self).joined(separator: " · ")
+        return [shown, seeded, tracker].compactMap(\.self).joined(separator: " · ")
     }
 }
 

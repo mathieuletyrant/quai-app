@@ -377,14 +377,22 @@ struct SeedingTorrentLines: View {
     let torrent: SeedingTorrent
     /// A line more under it.
     var note: String?
+    /// Its name and its detail on one line each, cut when too long: a row that opens them whole in Transfers.
+    var oneLine = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(torrent.name)
-                .font(QuaiFont.caption)
-                .foregroundStyle(Palette.primaryText)
-                .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
+            Group {
+                if oneLine {
+                    Text(torrent.name)
+                } else {
+                    Text(torrent.name)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+            }
+            .font(QuaiFont.caption)
+            .foregroundStyle(Palette.primaryText)
             Text(torrent.detail())
                 .font(QuaiFont.caption)
                 .foregroundStyle(Palette.tertiaryText)
@@ -394,5 +402,6 @@ struct SeedingTorrentLines: View {
                     .foregroundStyle(Palette.secondaryText)
             }
         }
+        .lineLimit(oneLine ? 1 : nil)
     }
 }

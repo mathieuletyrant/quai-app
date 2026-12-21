@@ -34,8 +34,8 @@ extension [TitleTorrent] {
     }
 }
 
-/// A title's torrents (GLOSSARY): where each seeds, its ratio, its seed time and, for a series, the
-/// seasons it holds. The first ones only of a long list, until asked for the others. A tap on one
+/// A title's torrents (GLOSSARY): each one's ratio, its seed time, where it seeds and, for a series,
+/// the seasons it holds, a line each. The first ones only of a long list, until asked for the others. A tap on one
 /// opens them in Transfers, where each says what it does now.
 struct TitleTorrentsSection: View {
     let torrents: [TitleTorrent]
@@ -68,11 +68,12 @@ struct TitleTorrentsSection: View {
             NavigationLink {
                 TransfersView(focus: torrents.focus(title: title))
             } label: {
-                HStack(spacing: 12) {
+                HStack(spacing: 0) {
                     lines(one)
                     Image(systemName: "chevron.right")
                         .font(.system(.footnote, weight: .semibold))
                         .foregroundStyle(Palette.tertiaryText)
+                        .padding(.trailing, 14)
                 }
                 .contentShape(Rectangle())
             }
@@ -84,7 +85,7 @@ struct TitleTorrentsSection: View {
     }
 
     private func lines(_ one: TitleTorrent) -> some View {
-        SeedingTorrentLines(torrent: one.torrent, note: one.seasonsLabel())
+        SeedingTorrentLines(torrent: one.torrent, note: one.seasonsLabel(), oneLine: opensTransfersAs != nil)
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
