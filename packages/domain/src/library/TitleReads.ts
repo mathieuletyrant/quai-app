@@ -5,8 +5,8 @@ import { type DiskFile, HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
 import type { ArrFile, ArrImports } from "../integrations/arr.ts"
 import { downloadClientsOf } from "../integrations/downloadClients.ts"
-import { movieFilesRead, movieImportsRead, type RadarrMovie, radarrMoviesRead } from "../integrations/radarr.ts"
-import { episodeFilesRead, seriesImportsRead, type SonarrSeries, sonarrSeriesRead } from "../integrations/sonarr.ts"
+import { movieFilesRead, movieImportsRead, type RadarrMovie, radarrMovieRead } from "../integrations/radarr.ts"
+import { episodeFilesRead, seriesImportsRead, sonarrOneSeriesRead, type SonarrSeries } from "../integrations/sonarr.ts"
 import { nothingOnDisk, type OnDisk } from "../storage/Copies.ts"
 import { answeredTorrents, type Finished, FinishedTorrents, silentClients } from "../storage/FinishedTorrents.ts"
 import * as LibraryId from "./LibraryId.ts"
@@ -43,6 +43,7 @@ export class TitleReads extends Context.Service<TitleReads, {
   readonly required: <A>(
     read: Read<A> & { readonly service: keyof typeof serviceName }
   ) => Effect.Effect<A, HomeOffline | LibraryFailed>
+  /** Read alone, not found in the whole library: an action on one title costs its service one title. */
   readonly movieOf: (id: number) => Effect.Effect<RadarrMovie, TitleError>
   readonly seriesOf: (id: number) => Effect.Effect<SonarrSeries, TitleError>
   /** The title's torrents (GLOSSARY), read in every download client reached. A season isn't found. */
@@ -64,14 +65,12 @@ export class TitleReads extends Context.Service<TitleReads, {
           })
         )
 
-      const found = <A>(value: A | undefined) =>
-        value === undefined ? Effect.fail(new HttpApiError.NotFound()) : Effect.succeed(value)
+      const found = <A>(value: A | null) =>
+        value === null ? Effect.fail(new HttpApiError.NotFound()) : Effect.succeed(value)
 
-      const movieOf = (id: number) =>
-        Effect.flatMap(required(radarrMoviesRead), (movies) => found(movies.find((movie) => movie.id === id)))
+      const movieOf = (id: number) => Effect.flatMap(required(radarrMovieRead(id)), found)
 
-      const seriesOf = (id: number) =>
-        Effect.flatMap(required(sonarrSeriesRead), (series) => found(series.find((show) => show.id === id)))
+      const seriesOf = (id: number) => Effect.flatMap(required(sonarrOneSeriesRead(id)), found)
 
       /** The title's files of now, and what they were imported from. */
       const filesOf = (libraryId: LibraryId.LibraryId) =>
