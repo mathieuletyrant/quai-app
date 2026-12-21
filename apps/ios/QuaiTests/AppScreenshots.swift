@@ -111,6 +111,16 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home-upcoming-light")
     }
 
+    /// Requests: those waiting, and under them one approved on the screen, with Open.
+    @Test func requestsApproved() async throws {
+        let connection = try await Self.pairedConnection()
+        let approved = MediaRequest(id: 0, kind: .series, title: "The Quiet Station", year: 2024, requester: "Julie", seasons: [1], is4k: false)
+        let window = try Self.show(NavigationStack { RequestsView(approved: [approved]) }.tint(.quaiAccent), connection)
+        try await Self.until("the requests waiting") { connection.requests != nil }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-requests-approved")
+    }
+
     /// For you: the ideas from the titles the demo home added last.
     @Test func forYou() async throws {
         let connection = try await Self.pairedConnection()
@@ -352,6 +362,19 @@ struct AppScreenshots {
             try await Self.settle()
             Self.screenshot(window, "\(name)-bottom")
         }
+
+        // A download picked, in light: its mark joined to the curve, its row filled edge to edge and
+        // square (the second of its list), its caption on one line.
+        let downloads = connection.trackers?.entry("tracker-demo-lantern")?.downloads ?? []
+        let owing = downloads.of(.owing)
+        try #require(owing.count > 1, "Fewer than two owing downloads on the preview's Lantern")
+        let picked = try Self.show(
+            NavigationStack { TrackerPage(id: "tracker-demo-lantern", period: .constant(.month), picked: owing[1].hash) }
+                .tint(.quaiAccent).preferredColorScheme(.light),
+            connection
+        )
+        try await Self.settle()
+        Self.screenshot(picked, "01-home-tracker-page-picked")
     }
 
     /// The Services screen behind the tile: each service's state, and its site a tap away.

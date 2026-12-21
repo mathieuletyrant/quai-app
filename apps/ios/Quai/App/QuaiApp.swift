@@ -24,6 +24,8 @@ struct QuaiApp: App {
     @State private var pendingLink: PairingLink?
     /// The search, opened from the Lock Screen widget or the control.
     @State private var searchLink: SearchLink?
+    /// A title another app opens Quai on (GLOSSARY: Title link).
+    @State private var titleLink: TitleLink?
     @State private var whatsNew = WhatsNewOpening()
     @Environment(\.scenePhase) private var scenePhase
     /// Chosen in Settings; a value this app no longer knows reads as Automatic.
@@ -31,16 +33,18 @@ struct QuaiApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(pendingLink: $pendingLink, searchLink: $searchLink, whatsNew: whatsNew)
+            RootView(pendingLink: $pendingLink, searchLink: $searchLink, titleLink: $titleLink, whatsNew: whatsNew)
                 .environment(connection)
                 .preferredColorScheme(appearance.colorScheme)
                 .largestTextSize()
                 // The Camera app opens the console's QR code as a quai://pair link; the Lock
-                // Screen's widget and control, quai://search.
+                // Screen's widget and control, quai://search; another app, a title's link.
                 .onOpenURL { url in
                     whatsNew.giveWay()
                     if let link = PairingLink(url) { pendingLink = link }
                     if let link = SearchLink(url) { searchLink = link }
+                    // Not paired, there is no home to ask: the link is dropped.
+                    if connection.isPaired, let link = TitleLink(url) { titleLink = link }
                 }
                 .onContinueUserActivity(NSUserActivityTypeLiveActivity) { _ in whatsNew.giveWay() }
                 .task {
@@ -93,6 +97,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Binding var pendingLink: PairingLink?
     @Binding var searchLink: SearchLink?
+    @Binding var titleLink: TitleLink?
     @State private var tab: AppTab
     @State private var showsLive: Bool
     /// The Library's filter, also set by the Home's tiles that open it.
@@ -106,6 +111,7 @@ struct RootView: View {
     init(
         pendingLink: Binding<PairingLink?>,
         searchLink: Binding<SearchLink?> = .constant(nil),
+        titleLink: Binding<TitleLink?> = .constant(nil),
         whatsNew: WhatsNewOpening = WhatsNewOpening(),
         tab: AppTab = .home,
         showsLive: Bool = false,
@@ -113,6 +119,7 @@ struct RootView: View {
     ) {
         _pendingLink = pendingLink
         _searchLink = searchLink
+        _titleLink = titleLink
         _tab = State(initialValue: tab)
         _showsLive = State(initialValue: showsLive)
         self.editsHome = editsHome
@@ -131,7 +138,7 @@ struct RootView: View {
                     Tab("Library", systemImage: "film.stack", value: AppTab.library) { LibraryView(filter: $libraryFilter) { tab = .search } }
                     Tab("Activity", systemImage: "waveform.path.ecg", value: AppTab.activity) { ActivityListView() }
                     Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
-                    Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) { SearchView(link: $searchLink) }
+                    Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) { SearchView(link: $searchLink, titleLink: $titleLink) }
                 }
                 .modifier(LiveAccessory(live: LiveNow(Today(connection.activities, subjects: connection.flowSubjects))) { showsLive = true })
                 .sheet(isPresented: $showsLive) { LiveSheet() }
@@ -150,10 +157,10 @@ struct RootView: View {
                     }
                 }
                 .onChange(of: searchLink, initial: true) { _, link in
-                    if link != nil {
-                        showsLive = false
-                        tab = .search
-                    }
+                    if link != nil { openSearch() }
+                }
+                .onChange(of: titleLink, initial: true) { _, link in
+                    if link != nil { openSearch() }
                 }
             } else {
                 PairingView(link: $pendingLink)
@@ -169,6 +176,14 @@ struct RootView: View {
         }
         .onChange(of: tab) { whatsNew.giveWay() }
         .onChange(of: showsLive) { whatsNew.giveWay() }
+    }
+}
+
+extension RootView {
+    /// Live now is a sheet over every tab: left open, it would hide the Search a link opens.
+    private func openSearch() {
+        showsLive = false
+        tab = .search
     }
 }
 

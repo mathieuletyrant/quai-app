@@ -44,12 +44,16 @@ struct TrackerDownloadsTests {
         let sintel = try #require(answer.trackers.first?.downloads?.first)
         #expect(sintel.standing == .owing)
         #expect(sintel.effectText(locale: english) == "−0.02 ratio")
-        #expect(sintel.caption(locale: english, timeZone: .gmt) == "Jan 1 · \(Format.bytes(8e9)) down · \(Format.bytes(2e9)) up")
+        #expect(sintel.caption(locale: english, timeZone: .gmt) == "Jan 1 · ↓ \(Format.bytes(8e9)) · ↑ \(Format.bytes(2e9))")
+        #expect(sintel.caption(spoken: true, locale: english, timeZone: .gmt) == "Jan 1 · \(Format.bytes(8e9)) down · \(Format.bytes(2e9)) up")
         #expect(sintel.tick.color == Palette.toFix)
         // Free: nothing cost to the ratio.
         let free = try download("f", standing: "free", ratio: nil)
         #expect(free.effectText(locale: english) == nil)
         #expect(free.standing.color == Palette.tertiaryText)
+        // It took nothing worth saying: its size, not "Zero kB down".
+        #expect(free.caption(locale: english, timeZone: .gmt) == "Jan 1 · \(Format.bytes(10 * gb)) · ↑ \(Format.bytes(0))")
+        #expect(free.caption(spoken: true, locale: english, timeZone: .gmt) == "Jan 1 · \(Format.bytes(10 * gb)) · \(Format.bytes(0)) up")
     }
 
     @Test func theBarFillsUpToARatioOfOne() throws {

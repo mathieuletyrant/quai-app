@@ -396,6 +396,13 @@ _Avoid_: intent, command
 its step, its values, its tone (*active*, *stalled*, *done*). At most one per flow and subject,
 so one per iPhone whose flow follows it.
 
+**Remove** (`removeActivity`). Taking a title on its way out of *Live now*, from its long press, on
+the iPhone that asks alone: its activity ends off the screen at once and is forgotten, the title and
+its download left as they are. For one nothing will end (a title deleted while Quai Home was away).
+Its next step (grabbed, imported) starts a new one. Not for a playback or a request, which end on
+their own buttons.
+_Avoid_: delete (a title's, from the library), dismiss, let go (a fix's)
+
 **Live Activity**. An activity as its iPhone shows it, on the Lock Screen and in the Dynamic
 Island, kept up to date by pushes.
 
@@ -524,9 +531,16 @@ which of them were already requested.
 _Avoid_: discover, lookup (Radarr's and Sonarr's word for it)
 
 **Title preview**. What the app shows of a title the *Library* doesn't have, from what Radarr or
-Sonarr say of it, to *add* or request it: what a *Search*, a recommendation or a *Person page* opens.
-Its *Title info* comes under it in a home with Seerr.
+Sonarr say of it, to *add* or request it: what a *Search*, a recommendation, a *Person page* or a
+*Title link* opens. Its *Title info* comes under it in a home with Seerr.
 _Avoid_: Seerr's page, details
+
+**Title link** (`quai://movie/<TMDB id>`, `quai://series/<TVDB id>`). A link another app or a
+shortcut opens Quai with, naming one title by the id Radarr or Sonarr knows it by: its *Title page*
+if the *Library* has it, its *Title preview* if not. It adds nothing by itself. A title not found, or
+a home offline, opens the *Search*, empty; an iPhone not paired drops the link. An app that only
+knows a name opens the *Search* on it (`quai://search?query=`). No link names a season or an episode.
+_Avoid_: deep link, shortcut, universal link
 
 **Person page** (`Person`, `GET /api/people/:id`). Someone of a title's cast or crew, opened from
 their face: who they are, and their filmography, each title once with every part they had, the latest
@@ -634,7 +648,8 @@ _Avoid_: seeding time, age, uptime
 Sonarr, with the profile, folder and tags of the title last added there (the profile and folder can
 be changed when adding), by an iPhone with no *Requester*; Seerr has no part in it: *now*
 (monitored and searched for; a series, the seasons chosen, its new seasons too when every season
-is), *later* (not monitored, its *Not monitored* fix let go at once: nothing downloads until
+is; or, the sheet's *Interactive search* chosen over *Search now*, monitored with nothing searched, its
+*Title page* opening at once to pick the release there), *later* (not monitored, its *Not monitored* fix let go at once: nothing downloads until
 *Monitor* on its *Title page*, or for a movie, a release grabbed from an *interactive search* there) or a series' *next seasons* (monitored, only the episodes yet to air,
 and every season that comes; what aired stays as it is). A title Radarr or Sonarr already has gets
 its seasons chosen, or its next seasons, monitored instead. Seerr's requests can't do the last two,
@@ -648,7 +663,9 @@ _Avoid_: future seasons, new seasons
 
 **Request** (`MediaRequest`). A Seerr request for a title. The Requests flow and screen follow the
 ones *pending*: waiting for an approval. One Seerr approved on its own never waits and isn't shown.
-The screen's are a worked-out list, every 2 minutes.
+The screen's are a worked-out list, every 2 minutes. One approved on the screen stays under them, *Approved*,
+until the screen is left: **Open** goes to its *Title page* (*Search now* and *Interactive search* are there),
+once Seerr has sent the title to Radarr or Sonarr.
 
 **Download**. A release grabbed for a title, in the download client and in Radarr's or Sonarr's
 queue until it is imported. Its download id is the torrent's hash (or the SABnzbd job).
@@ -854,7 +871,7 @@ staying: its files go, Sonarr stops monitoring it, and Seerr is left as it is. O
 that hold no other season may go with it: a pack of several keeps seeding. Offered for a season
 with a file on disk and no episode Sonarr still has to download as it airs; refused while the
 season downloads. *Monitor* brings it back. Never one episode.
-_Avoid_: remove (that's a download, or Free up space's torrents), per-episode delete
+_Avoid_: remove (that's *Remove*, a download, or Free up space's torrents), per-episode delete
 
 **Ignore and wait** (`ignoreAndWait`). Hiding a fix until a release is grabbed for it, or for some days.
 _Avoid_: snooze

@@ -4,6 +4,8 @@ import SwiftUI
 /// profile and folder in Radarr or Sonarr, nil to keep those of the title last added.
 struct AddChoice: Equatable {
     var mode: Components.Schemas.AddMode = .now
+    /// Added now, who picks the release: Radarr or Sonarr (Search now), or the iPhone (Interactive search).
+    var search: AddSearch = .now
     var seasons: [Int] = []
     var qualityProfileId: Int?
     var rootFolderPath: String?
@@ -17,18 +19,21 @@ struct AddOutcome {
     /// "Added", "Requested".
     let title: String
     let notice: String
+    /// Added for an interactive search: its library page, to open at once.
+    var opens: LibraryItem?
 }
 
 extension View {
     /// Adds the title set in `adding`: straight to Radarr or Sonarr (GLOSSARY: Add), or through Seerr
     /// when this iPhone requests as someone (Settings → Add or request), a movie then at once.
-    /// `working` holds its id meanwhile.
+    /// `working` holds its id meanwhile. A change of `closing` closes its sheet, unanswered.
     func addFlow(
         _ adding: Binding<SearchResult?>,
         working: Binding<String?> = .constant(nil),
+        closing: Int = 0,
         done: @escaping @MainActor (AddOutcome) -> Void
     ) -> some View {
-        modifier(AddFlow(adding: adding, working: working, done: done))
+        modifier(AddFlow(adding: adding, working: working, closing: closing, done: done))
     }
 }
 
@@ -36,6 +41,7 @@ private struct AddFlow: ViewModifier {
     @Environment(Connection.self) private var connection
     @Binding var adding: SearchResult?
     @Binding var working: String?
+    let closing: Int
     let done: @MainActor (AddOutcome) -> Void
     /// The title whose add (or request) sheet is open.
     @State private var asking: SearchResult?
@@ -54,6 +60,8 @@ private struct AddFlow: ViewModifier {
                     asking = result
                 }
             }
+            // The sheet is this flow's own: whoever set `adding` can't take it back by clearing it.
+            .onChange(of: closing) { asking = nil }
             .sheet(item: $asking) { result in
                 AddSheet(result: result, requests: requests) { choice in send(result, choice) }
                     .presentationDetents([.medium, .large])
@@ -86,9 +94,15 @@ private struct AddFlow: ViewModifier {
 
     /// In the library once added: a series partly, its seasons left out still to add.
     private func add(_ result: SearchResult, _ choice: AddChoice) async throws -> AddOutcome {
-        _ = try await connection.add(result, choice: choice)
+        let id = try await connection.add(result, choice: choice)
         let service = result.kind.serviceName
         let state: TitleState = result.kind == .series ? .partial : .available
+        if choice.mode == .now, choice.search == .interactive {
+            return AddOutcome(
+                result: result, state: state, title: "Added", notice: "\(result.title) is in \(service), its release to pick.",
+                opens: connection.library?.items.first { $0.id == id }
+            )
+        }
         return switch choice.mode {
         case .now: AddOutcome(result: result, state: state, title: "Added", notice: "\(service) is looking for \(result.title).")
         case .later: AddOutcome(result: result, state: state, title: "Added for later", notice: "\(result.title) is in \(service), not monitored.")

@@ -218,6 +218,12 @@ export const ActivityAction = Schema.Struct({
   action: ActionType
 }).annotate({ identifier: "ActivityAction" })
 
+/** A title on its way taken off this iPhone (GLOSSARY: Remove). */
+export const RemoveActivity = Schema.Struct({
+  /** `attributes.key` of the activity. */
+  key: Schema.String
+}).annotate({ identifier: "RemoveActivity" })
+
 export class InvalidAction extends Schema.TaggedError<InvalidAction>()("InvalidAction", {
   message: Schema.String
 }, { httpApiStatus: 400 }) {}
@@ -291,6 +297,15 @@ export class DevicesGroup extends HttpApiGroup.make("devices")
       error: [InvalidAction, HttpApiError.NotFound]
     })
       .annotate(OpenApi.Identifier, "performAction")
+      .middleware(DeviceAuth)
+  )
+  .add(
+    /** Remove: one of this iPhone's titles on its way, off it at once. Any other activity is not found. */
+    HttpApiEndpoint.post("removeActivity", "/activities/remove", {
+      payload: RemoveActivity,
+      error: HttpApiError.NotFound
+    })
+      .annotate(OpenApi.Identifier, "removeActivity")
       .middleware(DeviceAuth)
   )
   .add(

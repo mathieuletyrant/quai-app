@@ -231,13 +231,25 @@ struct PlaybackButtons: View {
 }
 
 /// The bar opened: everything playing and downloading, with the playback buttons. A title on its
-/// way opens its page, to look for another release when nothing comes.
+/// way opens its page, to look for another release when nothing comes; its long press removes it
+/// from this iPhone (GLOSSARY: Remove), for one nothing will ever end.
 struct LiveSheet: View {
     @Environment(Connection.self) private var connection
     @Environment(\.dismiss) private var dismiss
     @State private var opened: LibraryItem?
 
     private var live: LiveNow { LiveNow(Today(connection.activities, subjects: connection.flowSubjects)) }
+
+    @ViewBuilder
+    private func row(_ activity: RunningActivity) -> some View {
+        if let item = activity.title(in: connection.library) {
+            Button { opened = item } label: { ActivityRow(activity: activity) }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens its page")
+        } else {
+            ActivityRow(activity: activity)
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -250,13 +262,12 @@ struct LiveSheet: View {
                         PlayingCard(activity: activity)
                     }
                     ForEach(live.media, id: \.attributes.key) { activity in
-                        if let item = activity.title(in: connection.library) {
-                            Button { opened = item } label: { ActivityRow(activity: activity) }
-                                .buttonStyle(.plain)
-                                .accessibilityHint("Opens its page")
-                        } else {
-                            ActivityRow(activity: activity)
-                        }
+                        row(activity)
+                            .contextMenu {
+                                Button("Remove", systemImage: "minus.circle", role: .destructive) {
+                                    Task { await connection.removeActivity(activity) }
+                                }
+                            }
                     }
                 }
                 .padding(.horizontal, Metrics.gutter)

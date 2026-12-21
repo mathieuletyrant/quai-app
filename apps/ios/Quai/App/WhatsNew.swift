@@ -26,6 +26,32 @@ struct WhatsNew {
             needsHome: torrentsHome
         ),
         Novelty(
+            id: "titleLink",
+            systemImage: "link",
+            title: "Open a title from another app",
+            line: "A link opens a movie or a series in Quai, to add it: quai://movie/ and its TMDB id, quai://series/ and its TVDB id."
+        ),
+        Novelty(
+            id: "addForInteractiveSearch",
+            systemImage: "list.bullet",
+            title: "Add, and pick the release",
+            line: "Adding a title now offers Interactive search: nothing is searched, its page opens to pick from.",
+            needsHome: "3.46.0"
+        ),
+        Novelty(
+            id: "openApprovedRequest",
+            systemImage: "checkmark.seal",
+            title: "From a request to its release",
+            line: "A request you approve stays in Requests with Open: its title's page, Interactive search included."
+        ),
+        Novelty(
+            id: "removeFromLiveNow",
+            systemImage: "minus.circle",
+            title: "Clear what's stuck in Live now",
+            line: "Long-press a title on its way in Live now to remove it from this iPhone.",
+            needsHome: "3.46.0"
+        ),
+        Novelty(
             id: "deleteSeason",
             systemImage: "trash",
             title: "Delete a season you watched",

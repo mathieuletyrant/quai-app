@@ -186,6 +186,26 @@ describe("what Radarr and Sonarr are sent", () => {
     expect(now([1, 2])).toMatchObject({ monitorNewItems: "all" })
   })
 
+  it("now, for an interactive search: monitored the same, nothing searched", () => {
+    expect(movieBody(arrival(), defaults, true, false)).toMatchObject({
+      monitored: true,
+      addOptions: { monitor: "movieOnly", searchForMovie: false }
+    })
+    expect(
+      seriesBody(severance(), defaults, {
+        kind: "series",
+        tmdbId: 95396,
+        mode: "now",
+        seasons: [2],
+        interactiveSearch: true
+      })
+    ).toMatchObject({
+      monitored: true,
+      seasons: [{ seasonNumber: 1, monitored: false }, { seasonNumber: 2, monitored: true }],
+      addOptions: { searchForMissingEpisodes: false, searchForCutoffUnmetEpisodes: false }
+    })
+  })
+
   it("a lookup names the title, its id once Radarr or Sonarr holds it, and a movie's file", () => {
     expect(looked(arrival())).toEqual({ title: "Arrival" })
     expect(looked({ ...arrival(), id: 12, hasFile: true })).toEqual({ title: "Arrival", id: 12, hasFile: true })
@@ -202,6 +222,12 @@ describe("what Radarr and Sonarr are sent", () => {
     expect(misasked({ kind: "series", tmdbId: 1, mode: "later", seasons: [1] })).toBeDefined()
     expect(misasked({ kind: "series", tmdbId: 1, mode: "now", seasons: [1] })).toBeUndefined()
     expect(misasked({ kind: "movie", tmdbId: 1, mode: "now" })).toBeUndefined()
+    expect(misasked({ kind: "movie", tmdbId: 1, mode: "now", interactiveSearch: true })).toBeUndefined()
+    expect(misasked({ kind: "movie", tmdbId: 1, mode: "now", interactiveSearch: false })).toBeUndefined()
+    expect(misasked({ kind: "movie", tmdbId: 1, mode: "later", interactiveSearch: true }))
+      .toBe("An interactive search is for a title added now")
+    expect(misasked({ kind: "series", tvdbId: 1, mode: "nextSeasons", interactiveSearch: true }))
+      .toBe("An interactive search is for a title added now")
   })
 })
 
@@ -221,6 +247,22 @@ describe("a title Radarr or Sonarr already holds", () => {
       .toEqual({ _tag: "Refused", message: "It's already on disk" })
     expect(addPlan({ ...arrival(), id: 500 }, defaults, { kind: "movie", tmdbId: 1, mode: "later" }))
       .toEqual({ _tag: "Refused", message: "Radarr already has it" })
+  })
+
+  it("now, for an interactive search: monitored, no search of Radarr's or Sonarr's own", () => {
+    const movie = { kind: "movie", tmdbId: 329865, mode: "now", interactiveSearch: true } as const
+    expect(addPlan({ ...arrival(), id: 500 }, defaults, movie)).toEqual({
+      _tag: "Change",
+      id: 500,
+      calls: [
+        { service: "radarr", method: "PUT", path: "/api/v3/movie/editor", body: { movieIds: [500], monitored: true } }
+      ]
+    })
+    expect(addPlan({ ...arrival(), id: 500, hasFile: true }, defaults, movie))
+      .toEqual({ _tag: "Refused", message: "It's already on disk" })
+    const series = { kind: "series", tmdbId: 95396, mode: "now", seasons: [2], interactiveSearch: true } as const
+    const plan = addPlan({ ...severance(), id: 3 }, defaults, series)
+    expect(plan._tag === "Change" ? plan.calls.map((call) => call.path) : plan).toEqual(["/api/v3/seasonpass"])
   })
 
   it("a series now: more seasons, monitored and searched for; next seasons: followed", () => {
@@ -333,6 +375,25 @@ describe("POST /api/library", () => {
       expect([...home.documents.keys()].filter((key) => key.startsWith("fixes/dismissed/"))).toEqual([])
       const { entries } = yield* (yield* Journal).since(undefined)
       expect(entries.map((entry) => entry.text)).toContain("Added Arrival from iPhone de Julie")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("now, for an interactive search: monitored, nothing searched, no fix let go; later with one: refused", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: answering() })
+      expect(yield* api.add({ payload: { kind: "movie", tmdbId: 329865, mode: "now", interactiveSearch: true } }))
+        .toEqual({ id: "movie:500" })
+      expect(writes(home)).toMatchObject([{
+        path: "/api/v3/movie",
+        body: { monitored: true, addOptions: { monitor: "movieOnly", searchForMovie: false } }
+      }])
+      expect([...home.documents.keys()].filter((key) => key.startsWith("fixes/dismissed/"))).toEqual([])
+      const { entries } = yield* (yield* Journal).since(undefined)
+      expect(entries.map((entry) => entry.text)).toContain("Added Arrival from iPhone de Julie, its release to pick")
+      const refused = yield* Effect.flip(
+        api.add({ payload: { kind: "movie", tmdbId: 329865, mode: "later", interactiveSearch: true } })
+      )
+      expect(refused).toMatchObject({ message: "An interactive search is for a title added now" })
+      expect(writes(home)).toHaveLength(1)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("more seasons of a series Sonarr has: monitored and searched for, nothing added again", () =>
@@ -473,7 +534,8 @@ describe("GET /api/library/add-choices", () => {
         folders: ["/downloads/shows"],
         qualityProfileId: 4,
         rootFolderPath: "/downloads/shows",
-        seasons: [{ number: 1, state: "requestable" }, { number: 2, state: "requestable" }]
+        seasons: [{ number: 1, state: "requestable" }, { number: 2, state: "requestable" }],
+        interactiveSearch: true
       })
     }).pipe(Effect.provide(TestApp)))
 

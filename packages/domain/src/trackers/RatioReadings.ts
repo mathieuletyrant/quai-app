@@ -1,4 +1,5 @@
 import {
+  DownloadClientService,
   HomeOffline,
   type IndexerState,
   type JournalNote,
@@ -84,9 +85,15 @@ const decodeMonth = Schema.decodeUnknownOption(Month)
 export const trackerStatus = (store: HomeDocuments["Service"], id: TrackerId) =>
   Effect.map(store.get(statusKey(id)), (value) => Option.getOrUndefined(Option.flatMap(value, decodeStatus)))
 
-/** A tracker is read once an hour: never read, or tried an hour ago or more. */
-export const isDue = (status: TrackerStatus | undefined, now: number) =>
-  status === undefined || now - status.triedAt >= hourMs
+/**
+ * How long after a try a pull reads a tracker again: a screen pulled over and over asks its site
+ * once, not each time.
+ */
+export const pulledAgainAfterMs = 5 * 60_000
+
+/** A tracker is read once an hour: never read, or tried an hour ago or more (`everyMs`: a pull's, shorter). */
+export const isDue = (status: TrackerStatus | undefined, now: number, everyMs: number = hourMs) =>
+  status === undefined || now - status.triedAt >= everyMs
 
 /** A month with this reading: none twice in the same hour, the first of the hour kept. */
 export const withReading = (month: Month, at: number, kept: Kept): Month | null => {
@@ -184,7 +191,11 @@ export const followedAdapters = (followed: ReadonlyArray<TrackerId>): ReadonlyAr
 export class RatioReadings extends Context.Service<RatioReadings, {
   /** Reads each followed tracker due (an hour since it was tried). Never fails: offline, next time. */
   readonly check: Effect.Effect<void>
-  readonly read: (period: StoragePeriod) => Effect.Effect<Trackers, HomeOffline>
+  /**
+   * `now` (a pull): Prowlarr's indexers and the download clients' torrents read anew, not the
+   * answers kept, and each tracker's ratio again unless it was tried in the last 5 minutes.
+   */
+  readonly read: (period: StoragePeriod, asked?: { readonly now: boolean }) => Effect.Effect<Trackers, HomeOffline>
 }>()("quai/RatioReadings") {
   static readonly make = Effect.gen(function*() {
     const link = yield* HomeLink
@@ -221,10 +232,10 @@ export class RatioReadings extends Context.Service<RatioReadings, {
         if (next !== null) yield* store.put(key, next)
       })
 
-    const readOne = (adapter: TrackerAdapter, now: number) =>
+    const readOne = (adapter: TrackerAdapter, now: number, everyMs: number = hourMs) =>
       Effect.gen(function*() {
         const before = yield* statusOf(adapter.id)
-        if (!isDue(before, now)) return
+        if (!isDue(before, now, everyMs)) return
         const read = yield* readAccount(adapter)
         yield* keep(adapter, read, now)
         yield* store.put(statusKey(adapter.id), statusAfter(before, read, now))
@@ -232,14 +243,26 @@ export class RatioReadings extends Context.Service<RatioReadings, {
         if (note !== undefined) yield* journal.log(note)
       })
 
-    const check = Semaphore.withPermits(lock, 1)(Effect.gen(function*() {
-      const ids = yield* followed
-      if (ids === undefined) return
-      const now = yield* Clock.currentTimeMillis
-      yield* Effect.forEach(followedAdapters(ids), (adapter) => readOne(adapter, now), { discard: true })
-    })).pipe(
-      Effect.catch((error) => Effect.logDebug(`ratios not read: ${error.message}`))
-    )
+    const checkEvery = (everyMs: number) =>
+      Semaphore.withPermits(lock, 1)(Effect.gen(function*() {
+        const ids = yield* followed
+        if (ids === undefined) return
+        const now = yield* Clock.currentTimeMillis
+        yield* Effect.forEach(followedAdapters(ids), (adapter) => readOne(adapter, now, everyMs), { discard: true })
+      })).pipe(
+        Effect.catch((error) => Effect.logDebug(`ratios not read: ${error.message}`))
+      )
+    const check = checkEvery(hourMs)
+
+    /** A pull reads again what was read a moment ago: an indexer deleted in Prowlarr since is gone. */
+    const pulled = Effect.gen(function*() {
+      yield* Effect.forEach(
+        [...DownloadClientService.literals, "prowlarr"] as const,
+        (service) => reads.forget(service),
+        { discard: true }
+      )
+      yield* checkEvery(pulledAgainAfterMs)
+    })
 
     const readingsOf = (id: TrackerId, from: number) =>
       Effect.map(
@@ -258,10 +281,11 @@ export class RatioReadings extends Context.Service<RatioReadings, {
       return allFinished(yield* finishedTorrents.read(clients))
     })
 
-    const read = (period: StoragePeriod) =>
+    const read = (period: StoragePeriod, asked?: { readonly now: boolean }) =>
       Effect.gen(function*() {
         const ids = yield* followed
         if (ids === undefined) return yield* Effect.fail(new HomeOffline({ message: offlineMessage }))
+        if (asked?.now === true) yield* pulled
         // Prowlarr not reached or not answering: no order, no state said.
         const [{ indexers: listed, statuses }, torrents] = yield* Effect.all(
           [prowlarrIndexersAndStatuses(reads), finished],

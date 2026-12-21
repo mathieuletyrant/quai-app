@@ -40,9 +40,9 @@ struct StorageTests {
         let shown = try disk()
         #expect(shown.nearestMark(to: Date(timeIntervalSince1970: 1400))?.id == "a")
         #expect(shown.nearestMark(to: Date(timeIntervalSince1970: 2900))?.id == "g")
-        // At a mark: the last reading then; before the first reading: the first.
+        // At a mark: the last reading then; before the first reading there is no curve to join it to.
         #expect(shown.points.value(at: Date(timeIntervalSince1970: 2500)) == 7.9e11)
-        #expect(shown.points.value(at: Date(timeIntervalSince1970: 10)) == 8e11)
+        #expect(shown.points.value(at: Date(timeIntervalSince1970: 10)) == nil)
         #expect(try disk(readings: []).points.value(at: .now) == nil)
         // The cursor stops on the nearest reading, before or after.
         #expect(shown.points.point(near: Date(timeIntervalSince1970: 1600))?.value == 7.9e11)
