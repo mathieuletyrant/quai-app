@@ -496,6 +496,27 @@ struct AppScreenshots {
         Self.screenshot(window, "02-library-delete")
     }
 
+    /// Delete season's confirmation, for the first season of the preview's library that can go alone.
+    @Test func seasonDelete() async throws {
+        let connection = try await Self.pairedConnection()
+        await connection.loadLibrary()
+        var asked: TitleToDelete?
+        for item in connection.library?.items ?? [] where item.kind == .series {
+            guard let season = try? await connection.titleDetail(item).seasons?.first(where: { $0.deletable == true }) else { continue }
+            asked = TitleToDelete(id: season.id, title: item.title, seasonName: season.name, titleId: item.id)
+            break
+        }
+        let target = try #require(asked, "No season of the preview's library can be deleted")
+        let window = try Self.show(
+            LibraryView(filter: .constant(.all)).deleteTitleSheet(.constant(target))
+                .tint(.quaiAccent)
+                .preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.settle(4)
+        Self.screenshot(window, "02-library-delete-season")
+    }
+
     @Test func activity() async throws {
         let connection = try await Self.pairedConnection()
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .activity), connection)
