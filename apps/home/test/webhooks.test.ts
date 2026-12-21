@@ -4,7 +4,7 @@ import { HomeLink } from "@quai/domain/home/HomeLink.ts"
 import { Effect, Layer } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http"
 import { TestClock } from "effect/testing"
-import { ensureWebhook } from "../src/ArrWebhooks.ts"
+import { ensureWebhook, webhookBody } from "../src/ArrWebhooks.ts"
 import { HomeKey } from "../src/HomeKey.ts"
 import { HomeLogs } from "../src/HomeLogs.ts"
 import { Link } from "../src/Link.ts"
@@ -124,7 +124,8 @@ describe("webhook setup", () => {
         onGrab: true,
         onDownload: true,
         onManualInteractionRequired: true,
-        onMovieAdded: true
+        onMovieAdded: true,
+        onMovieDelete: true
       })
       expect(body.fields).toContainEqual({ name: "url", value: url })
     }).pipe(Effect.provide(ServiceAuth.fromConfig.pipe(Layer.provide([configLayer(), http]))))
@@ -200,4 +201,12 @@ describe("Seerr webhook setup", () => {
         message: "could not set up the webhook: HTTP 401"
       })
     }))
+})
+
+describe("what Quai asks Sonarr for", () => {
+  it("a series added and deleted, as Sonarr names them; nothing of Radarr's", () => {
+    const body = webhookBody("sonarr", "http://quai-home:8788/webhooks/sonarr")
+    expect(body).toMatchObject({ onSeriesAdd: true, onSeriesDelete: true })
+    expect(body).not.toHaveProperty("onMovieDelete")
+  })
 })

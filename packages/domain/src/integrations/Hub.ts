@@ -17,7 +17,9 @@ import {
   type Integration,
   Integrations,
   isAlertState,
+  isFlowEvent,
   isGone,
+  isTitleDeleted,
   type Signal,
   type WatchContext,
   type Watcher
@@ -148,16 +150,20 @@ export class Hub extends Context.Service<Hub, {
     /** Something gone is a disk mark, and a notification for the iPhones that want it. */
     const goneNow = (item: GoneItem) => Effect.andThen(diskReadings.gone(departureOf(item)), goneNotes.notify(item))
 
-    /** Alert states go to the alerts; flow events are logged, then applied. */
+    /** Alert states go to the alerts, a title deleted ends its activities; flow events are logged, then applied. */
     const applyFrom = (service: From, signals: ReadonlyArray<Signal>) =>
       Effect.andThen(
         Effect.andThen(
           Effect.forEach(signals.filter(isAlertState), alerts.apply, { discard: true }),
           Effect.forEach(signals.filter(isGone), goneNow, { discard: true })
         ),
-        applyEvents(
-          service,
-          signals.filter((signal): signal is FlowEvent => !isAlertState(signal) && !isGone(signal))
+        Effect.andThen(
+          Effect.forEach(
+            signals.filter(isTitleDeleted),
+            ({ titleKey }) => engine.deleted(titleKey, notifier.send),
+            { discard: true }
+          ),
+          applyEvents(service, signals.filter(isFlowEvent))
         )
       )
 
