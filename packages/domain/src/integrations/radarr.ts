@@ -370,10 +370,10 @@ export const deleteMovie = (id: number, { files }: { readonly files: boolean }):
   path: `/api/v3/movie/${id}?deleteFiles=${files}&addImportExclusion=false`
 })
 
-/** Radarr monitors the movie, and searches nothing for it until it is asked to. */
-export const monitorMovie = (id: number): CallRequest => ({
+/** Radarr monitors the movie (or stops), and searches nothing for it until it is asked to. */
+export const monitorMovie = (id: number, monitored = true): CallRequest => ({
   service: "radarr",
   method: "PUT",
   path: "/api/v3/movie/editor",
-  body: { movieIds: [id], monitored: true }
+  body: { movieIds: [id], monitored }
 })

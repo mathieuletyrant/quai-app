@@ -438,6 +438,14 @@ export const deleteSeries = (id: number, { files }: { readonly files: boolean })
   path: `/api/v3/series/${id}?deleteFiles=${files}&addImportListExclusion=false`
 })
 
+/** Sonarr monitors the series or stops, its seasons' own monitoring left as it is; nothing is searched. */
+export const monitorSeries = (id: number, monitored: boolean): CallRequest => ({
+  service: "sonarr",
+  method: "PUT",
+  path: "/api/v3/series/editor",
+  body: { seriesIds: [id], monitored }
+})
+
 /** Sonarr follows the series: its seasons to come are monitored as they are announced. */
 export const monitorNewSeasons = (id: number): CallRequest => ({
   service: "sonarr",

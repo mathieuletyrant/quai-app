@@ -16,6 +16,8 @@ struct TitleDetailView: View {
     /// The series' id while the add flow works on it.
     @State private var working: String?
     @State private var monitoring = false
+    /// What the Monitor switch is being turned to, while Radarr or Sonarr is asked.
+    @State private var switching: Bool?
     @State private var notice: String?
     @State private var noticeTitle = "Added"
     @State private var failure: String?
@@ -126,6 +128,7 @@ struct TitleDetailView: View {
                     ListRow(title: "Added", value: Date(timeIntervalSince1970: addedAt).formatted(date: .abbreviated, time: .omitted))
                 }
                 ListRow(title: "In", value: item.serviceName)
+                monitorSwitch
             }
             if let file = detail?.file {
                 MediaFileSection(
@@ -236,6 +239,41 @@ struct TitleDetailView: View {
                 failure = error.message(replacing: failure)
             }
             monitoring = false
+        }
+    }
+
+    /// The Monitor switch: whether Radarr monitors the movie, or Sonarr the series. Turning it searches
+    /// nothing. Not shown by a Quai Home older than it.
+    @ViewBuilder private var monitorSwitch: some View {
+        if let monitored = detail?.monitored {
+            Toggle(isOn: Binding(get: { switching ?? monitored }, set: setMonitored)) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Monitor").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
+                    Text(MonitorSwitch.line(on: switching ?? monitored, serviceName: item.serviceName))
+                        .font(QuaiFont.caption)
+                        .foregroundStyle(Palette.secondaryText)
+                }
+            }
+            .tint(.quaiAccent)
+            .disabled(switching != nil)
+            .padding(.horizontal, 14)
+            .rowHeight(56)
+            .accessibilityIdentifier("monitor-switch")
+        }
+    }
+
+    private func setMonitored(_ monitored: Bool) {
+        switching = monitored
+        notice = nil
+        Task {
+            do {
+                try await Felt.result(await connection.setMonitored(item, monitored))
+                await loadDetail()
+            } catch {
+                failureTitle = MonitorSwitch.failureTitle(turningOn: monitored)
+                failure = error.message(replacing: failure)
+            }
+            switching = nil
         }
     }
 
