@@ -292,6 +292,16 @@ export const sonarrSeriesRead: Read<typeof SonarrSeries.Type> & { readonly servi
   schema: SonarrSeries
 }
 
+const OneSeries = Schema.NullOr(LibrarySeries)
+
+/** One series, as the list has it; null when Sonarr holds none of this id. */
+export const sonarrOneSeriesRead = (id: number): Read<typeof OneSeries.Type> & { readonly service: "sonarr" } => ({
+  service: "sonarr",
+  path: `/api/v3/series/${id}`,
+  schema: OneSeries,
+  notFound: null
+})
+
 /**
  * A series as the library lists it. `episodeCount` is Sonarr's own count: its monitored episodes
  * that aired, plus every episode that has a file (monitored or not), 0 when none.

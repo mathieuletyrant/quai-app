@@ -100,9 +100,21 @@ export const recordedHome = (
 (call: Call): Answer => {
   const route = routeOf(call)
   const recording = Object.hasOwn(overrides, route) ? overrides[route] : routes[route]
-  if (recording === undefined) return { status: 404 }
+  if (recording === undefined) return oneOfList(call, recordedHome(routes, overrides))
   if (typeof recording === "string") return { json: fixture(recording) }
   return typeof recording === "function" ? recording(call) : recording
+}
+
+const oneTitlePath = /^(\/api\/v3\/(?:movie|series))\/(\d+)$/
+
+/** One movie or series by its id: the list's own (Radarr and Sonarr map both the same way), 404 when it has none. */
+const oneOfList = (call: Call, answer: (list: Call) => Answer): Answer => {
+  const [, list, id] = (call.method === "GET" && oneTitlePath.exec(call.path)) || []
+  if (list === undefined) return { status: 404 }
+  const all = answer({ ...call, path: list })
+  if (!("json" in all) || !Array.isArray(all.json)) return all
+  const title = (all.json as ReadonlyArray<{ readonly id: number }>).find((one) => one.id === Number(id))
+  return title === undefined ? { status: 404 } : { ...all, json: title }
 }
 
 /** Radarr's or Sonarr's history since a date: the rows of the event asked, as they filter it themselves. */

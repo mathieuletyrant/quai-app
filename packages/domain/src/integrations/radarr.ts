@@ -234,6 +234,16 @@ export const radarrMoviesRead: Read<typeof RadarrMovies.Type> & { readonly servi
   schema: RadarrMovies
 }
 
+const OneMovie = Schema.NullOr(LibraryMovie)
+
+/** One movie, as the list has it; null when Radarr holds none of this id. */
+export const radarrMovieRead = (id: number): Read<typeof OneMovie.Type> & { readonly service: "radarr" } => ({
+  service: "radarr",
+  path: `/api/v3/movie/${id}`,
+  schema: OneMovie,
+  notFound: null
+})
+
 /** A movie's files (one at most): what its page says of its quality and languages. */
 export const movieFilesRead = (movieId: number): Read<typeof ArrFiles.Type> & { readonly service: "radarr" } => ({
   service: "radarr",

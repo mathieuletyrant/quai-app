@@ -88,6 +88,24 @@ describe("GET /api/library/:id", () => {
       expect(home.calls.map((call) => call.path)).toContain("/api/v3/moviefile?movieId=12")
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("a title is read alone, never the whole library", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: answering() })
+      const asked = (from: number) => home.calls.slice(from).map((call) => call.path)
+      let before = home.calls.length
+      yield* api.title({ params: { id: "movie:12" } })
+      expect(asked(before)).toContain("/api/v3/movie/12")
+      expect(asked(before)).not.toContain("/api/v3/movie")
+
+      before = home.calls.length
+      yield* api.title({ params: { id: "series:3" } })
+      expect(asked(before)).toContain("/api/v3/series/3")
+      expect(asked(before)).not.toContain("/api/v3/series")
+
+      expect((yield* Effect.flip(api.title({ params: { id: "movie:999" } })))._tag).toBe("NotFound")
+      expect((yield* Effect.flip(api.title({ params: { id: "series:999" } })))._tag).toBe("NotFound")
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("says what the title is about, a series' too; nothing when Radarr has no overview", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ answer: answering() })
