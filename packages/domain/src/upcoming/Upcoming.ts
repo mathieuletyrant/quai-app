@@ -201,7 +201,7 @@ export interface Gathered {
   /** Upcoming's own services that didn't answer its last working out: what `stack` holds of them is older. */
   readonly silent: ReadonlyArray<OwnService>
   readonly toFix: ToFix
-  /** The ids of the fixes on the To fix list (`Fixes.listedOf`): the rows that open their card. */
+  /** The ids of the fixes To fix shows, on its list or let go (`Fixes.listedOf`): the rows that open it. */
   readonly listed: ReadonlySet<string>
   readonly plans: Plans
   /** Undefined when nothing frees space, so it wasn't read. */

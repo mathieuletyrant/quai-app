@@ -65,9 +65,9 @@ export const releaseItems = (
 export const dueAt = (atSeconds: number, now: number): number => Math.max(atSeconds, Math.floor(now / 1000))
 
 /**
- * What a deletion's or a removal's row opens: its title's page, when found, and its To fix card
- * only while it is on the list (`listed`). Let go, or of a kind the home doesn't watch, it still
- * happens, but To fix doesn't show it.
+ * What a deletion's or a removal's row opens: its title's page, when found, and To fix while it
+ * shows the fix (`listed`: on its list, or let go). Of a kind the home doesn't watch, or ignored
+ * for now, it still happens, but To fix doesn't show it.
  */
 const opens = (found: Detected, listed: ReadonlySet<string>) => {
   const libraryId = found.target.kind === "candidate" || found.target.kind === "removal"

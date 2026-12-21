@@ -346,14 +346,20 @@ describe("upcoming route", () => {
         fixId: "deletion-9"
       })
 
-      // Let go in To fix: Reclaimerr deletes it all the same. Its row still opens its title, no
-      // longer its card, which To fix no longer lists.
-      yield* (yield* Fixes).letGo("deletion-9")
+      // Let go in To fix: Reclaimerr deletes it all the same. Its row still opens To fix, which
+      // shows it let go, to keep it after all.
+      const fixes = yield* Fixes
+      yield* fixes.letGo("deletion-9")
+      const runner = (items: ReadonlyArray<UpcomingItem>) => items.find((item) => item.title === "Runner")!
       const after = (yield* api.upcoming.list({ query: {} })).items
       expect(going(after)).toEqual(before)
-      const runner = after.find((item) => item.title === "Runner")!
-      expect(runner.fixId).toBeUndefined()
-      expect(runner.libraryId).toBe("movie:77")
+      expect(runner(after)).toMatchObject({ libraryId: "movie:77", fixId: "deletion-9" })
+      // Of a kind the home doesn't watch: To fix doesn't show it, the row opens its title alone.
+      const { watched } = yield* fixes.settings
+      yield* fixes.saveSettings({ watched: watched.filter((kind) => kind !== "plannedDeletion") })
+      const unwatched = runner((yield* api.upcoming.list({ query: {} })).items)
+      expect(unwatched.fixId).toBeUndefined()
+      expect(unwatched.libraryId).toBe("movie:77")
 
       silent = true
       yield* TestClock.adjust(workedOutEveryMs)

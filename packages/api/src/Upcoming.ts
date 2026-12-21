@@ -65,8 +65,8 @@ export const UpcomingItem = Schema.Struct({
    */
   freesBytes: Schema.optionalKey(Schema.Finite),
   /**
-   * Its To fix card (a deletion, a stuck removal), only while To fix lists it: one let go, or of a
-   * kind the home doesn't watch, happens all the same, with none.
+   * Its To fix card (a deletion, a stuck removal), while To fix shows it, on its list or let go: one
+   * of a kind the home doesn't watch, or ignored for now, happens all the same, with none.
    */
   fixId: Schema.optionalKey(Schema.String)
 }).annotate({ identifier: "UpcomingItem" })

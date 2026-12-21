@@ -785,6 +785,10 @@ _Avoid_: snooze
 monitored, and hiding its fix for good.
 _Avoid_: dismiss
 
+**Let go** (`Fixes.letGo`). The fixes let go that *Keep* still applies to (a planned deletion, a
+stuck removal), under the To fix list ("2 let go"), each kept after all from its menu. Not those
+ignored for now, nor a not monitored title added for later.
+
 **Keep**. Stopping a planned deletion (Reclaimerr protects the title) or a stuck removal (Cleanuparr
 ignores the download), for good.
 
