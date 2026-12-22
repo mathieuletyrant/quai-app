@@ -525,7 +525,7 @@ function ServiceRow({ setup, onChanged }: { setup: ServiceSetup; onChanged: () =
   return (
     <Item
       title={journalSourceNames[setup.service]}
-      detail={setup.url === undefined ? undefined : <ServiceAddress setup={setup} />}
+      subtitle={setup.url === undefined ? undefined : <ServiceAddress setup={setup} />}
       state={<CheckStatus setup={setup} check={fresh ?? checked.data} />}
       action={<ServiceAction setup={setup} editing={editing} onToggle={() => setEditing(!editing)} />}
       open={editing}
