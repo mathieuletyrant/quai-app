@@ -16,6 +16,14 @@
       "groupName": "Effect"
     },
     {
+      "matchManagers": ["github-actions"],
+      "groupName": "GitHub Actions"
+    },
+    {
+      "matchFileNames": ["apps/ios/**"],
+      "groupName": "iOS packages"
+    },
+    {
       "matchDatasources": ["docker"],
       "matchUpdateTypes": ["digest"],
       "schedule": ["* 0-5 1 * *"]
