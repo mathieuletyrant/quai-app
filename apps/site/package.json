@@ -15,6 +15,6 @@
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",
-    "wrangler": "4.165.0"
+    "wrangler": "4.176.0"
   }
 }
