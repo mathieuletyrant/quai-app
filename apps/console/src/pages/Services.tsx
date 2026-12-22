@@ -14,10 +14,11 @@ import {
   Badge,
   Button,
   Code,
+  cx,
   ErrorCallout,
-  Field,
-  FieldLabel,
+  FieldRow,
   Icon,
+  IconButton,
   Input,
   Item,
   ItemList,
@@ -30,15 +31,14 @@ import {
   SkeletonList,
   type Tone
 } from "../ui"
-import { checkLabel, takesLogin } from "./services.ts"
+import { checkLabel, groupedServices, takesLogin } from "./services.ts"
 
 type Service = HomeProtocol.HomeService
 
-/** What Quai does with each service, and where its key is. */
+/** Where each service's key is, and an address it usually has. */
 const about: Record<
   Service,
   {
-    readonly use: string
     readonly key: string
     readonly example: string
     /** What to write in the service's own configuration before it takes the key. */
@@ -46,78 +46,63 @@ const about: Record<
   }
 > = {
   radarr: {
-    use: "Films: downloads, releases, the To fix list.",
     key: "Radarr, Settings → General → API Key.",
     example: "http://radarr:7878"
   },
   sonarr: {
-    use: "Series: downloads, episodes, the To fix list.",
     key: "Sonarr, Settings → General → API Key.",
     example: "http://sonarr:8989"
   },
   qbittorrent: {
-    use: "Download progress on the Live Activities, seed cleanups, Free up space.",
     key: "qBittorrent's Web UI login, or none if it lets Quai Home in without one.",
     example: "http://qbittorrent:8080"
   },
   transmission: {
-    use: "The same, for a home that downloads with Transmission, instead of qBittorrent or beside it.",
     key: "Transmission's remote access login, or none if it asks for none.",
     example: "http://transmission:9091"
   },
   deluge: {
-    use: "The same, for a home that downloads with Deluge.",
     key: "The password of Deluge's Web UI (its own, not the daemon's).",
     example: "http://deluge:8112"
   },
   rtorrent: {
-    use: "The same but Free up space, for a home that downloads with rTorrent.",
     key: "The login of the web server in front of rTorrent's XML-RPC (/RPC2), or none if it asks for none.",
     example: "http://rtorrent:8080"
   },
   jellyfin: {
-    use: "What's playing, and play/pause from the app; when a download is ready to watch; For you.",
     key: "Jellyfin, Dashboard → API Keys.",
     example: "http://jellyfin:8096"
   },
   plex: {
-    use: "The same, for a home that watches on Plex, instead of Jellyfin or beside it.",
     key:
       "The owner's token: in Plex Web, a title's ⋯ → Get Info → View XML, the X-Plex-Token at the end of the address.",
     example: "http://plex:32400"
   },
   silo: {
-    use: "The same, for a home that watches on Silo, instead of Jellyfin or beside it.",
     key: "An administrator's API key: in Silo, Admin → Sign-in & Security → API Keys → Create Key.",
     example: "http://silo:8090"
   },
   seerr: {
-    use: "Requests to approve or decline from the app.",
     key: "Seerr, Settings → General → API Key.",
     example: "http://seerr:5055"
   },
   reclaimerr: {
-    use: "Planned deletions, and keeping a title.",
     key: "Reclaimerr, Settings → Integrations: a token with candidates:manage.",
     example: "http://reclaimerr:8000"
   },
   cleanuparr: {
-    use: "Stalled downloads it strikes, and sparing one.",
     key: "Cleanuparr, Settings → Account → API Key.",
     example: "http://cleanuparr:11011"
   },
   prowlarr: {
-    use: "Alerts when it's down or reports a problem.",
     key: "Prowlarr, Settings → General → API Key.",
     example: "http://prowlarr:9696"
   },
   bazarr: {
-    use: "The subtitles beside your files on a title's page, those missing, and searching for them.",
     key: "Bazarr, Settings → General → Security → API Key.",
     example: "http://bazarr:6767"
   },
   gluetun: {
-    use: "Whether the VPN is up, where it comes out, and restarting it from the app.",
     key: "The apikey of a role in Gluetun's config.toml.",
     example: "http://gluetun:8000",
     setup: {
@@ -152,9 +137,6 @@ const subtitle = (list: ReadonlyArray<ServiceSetup> | null) =>
 const takesUsername = (service: Service) => takesLogin(service) && service !== "deluge"
 
 const secretName = (service: Service) => takesLogin(service) ? "Password" : "API key"
-
-const secretPlaceholder = (setup: ServiceSetup) =>
-  setup.hasSecret ? "Leave empty to keep the saved one" : takesLogin(setup.service) ? "Optional" : "Paste it here"
 
 /** The access headers the usual proxies ask for, by proxy: what the list of names offers. */
 const accessHeaderPresets: ReadonlyArray<{ readonly proxy: string; readonly names: ReadonlyArray<string> }> = [
@@ -207,13 +189,15 @@ function AccessHeaders(
       rows.map((row) => row.id === id ? { ...row, ...changed, saved: row.saved && changed.name === undefined } : row)
     )
   return (
-    <div className="flex flex-col gap-2 md:col-span-2">
-      <FieldLabel>Access headers</FieldLabel>
+    <FieldRow
+      label="Access headers"
+      hint={locked ? `Set by QUAI_${setup.service.toUpperCase()}_HEADERS on Quai Home: change it there.` : undefined}
+    >
       {rows.map((row) => (
-        <div key={row.id} className="flex flex-wrap gap-2 md:flex-nowrap">
+        <div key={row.id} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
           <Select
             aria-label="Header"
-            className="w-full md:w-64 md:shrink-0"
+            className="w-full sm:w-56 sm:shrink-0"
             value={row.typed ? otherName : row.name}
             disabled={locked}
             onChange={(event) =>
@@ -234,7 +218,7 @@ function AccessHeaders(
           {row.typed && (
             <Input
               aria-label="Header name"
-              className="md:w-56 md:shrink-0"
+              className="sm:w-44 sm:shrink-0"
               value={row.name}
               onChange={(event) => change(row.id, { name: event.target.value })}
               placeholder="X-Header-Name"
@@ -248,47 +232,47 @@ function AccessHeaders(
             type="password"
             value={row.value}
             onChange={(event) => change(row.id, { value: event.target.value })}
-            placeholder={row.saved ? "Leave empty to keep the saved one" : "Value"}
+            placeholder={row.saved ? "Saved" : "Value"}
             disabled={locked}
             autoComplete="new-password"
           />
           {!locked && (
-            <Button
-              type="button"
-              variant="ghost"
-              aria-label={`Remove ${row.name === "" ? "this header" : row.name}`}
+            <IconButton
+              label={`Remove ${row.name === "" ? "this header" : row.name}`}
+              icon="x"
               onClick={() => onChange(rows.filter((other) => other.id !== row.id))}
-            >
-              <Icon name="x" size={14} />
-            </Button>
+            />
           )}
         </div>
       ))}
-      {locked
-        ? (
-          <span className="text-caption leading-relaxed text-faint">
-            Set by QUAI_{setup.service.toUpperCase()}_HEADERS on Quai Home: change it there.
-          </span>
-        )
-        : (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="self-start"
-            onClick={() => onChange([...rows, nextRow(rows)])}
-          >
-            Add a header
-          </Button>
-        )}
-    </div>
+      {!locked && (
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="self-start"
+          onClick={() => onChange([...rows, nextRow(rows)])}
+        >
+          Add a header
+        </Button>
+      )}
+    </FieldRow>
+  )
+}
+
+/** A form's buttons, under its controls. */
+function FormActions({ children }: { children: ReactNode }) {
+  return (
+    <FieldRow label="">
+      <div className="flex flex-wrap items-center gap-2 pt-1">{children}</div>
+    </FieldRow>
   )
 }
 
 /** One part of a service's form, under its name: its connection, its sites. */
 function FormSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex max-w-3xl flex-col gap-4">
+    <section className="flex max-w-2xl flex-col gap-4">
       <h3 className={overline}>{title}</h3>
       {children}
     </section>
@@ -343,32 +327,32 @@ function WebForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => void 
   }
 
   return (
-    <form onSubmit={save} className="flex flex-col gap-4">
+    <form onSubmit={save} className="flex flex-col gap-3">
       <ErrorCallout error={error} />
-      <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Site at home" hint={webHint(setup.service, "webUrl", fromEnvironment("webUrl"))}>
-          <Input
-            value={webUrl}
-            onChange={(event) => setWebUrl(event.target.value)}
-            placeholder={webExample(setup.service)}
-            disabled={fromEnvironment("webUrl")}
-            autoComplete="off"
-          />
-        </Field>
-        <Field label="Site from outside" hint={webHint(setup.service, "publicUrl", fromEnvironment("publicUrl"))}>
-          <Input
-            value={publicUrl}
-            onChange={(event) => setPublicUrl(event.target.value)}
-            placeholder={`https://${setup.service}.example.com`}
-            disabled={fromEnvironment("publicUrl")}
-            autoComplete="off"
-          />
-        </Field>
-      </div>
+      <FieldRow label="At home" hint={webHint(setup.service, "webUrl", fromEnvironment("webUrl"))}>
+        <Input
+          aria-label="Site at home"
+          value={webUrl}
+          onChange={(event) => setWebUrl(event.target.value)}
+          placeholder={webExample(setup.service)}
+          disabled={fromEnvironment("webUrl")}
+          autoComplete="off"
+        />
+      </FieldRow>
+      <FieldRow label="From outside" hint={webHint(setup.service, "publicUrl", fromEnvironment("publicUrl"))}>
+        <Input
+          aria-label="Site from outside"
+          value={publicUrl}
+          onChange={(event) => setPublicUrl(event.target.value)}
+          placeholder={`https://${setup.service}.example.com`}
+          disabled={fromEnvironment("publicUrl")}
+          autoComplete="off"
+        />
+      </FieldRow>
       {!webAllFromEnvironment(setup) && (
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" variant="secondary" disabled={saving}>{saving ? "Saving…" : "Save the sites"}</Button>
-        </div>
+        <FormActions>
+          <Button type="submit" variant="secondary" disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
+        </FormActions>
       )}
     </form>
   )
@@ -432,46 +416,46 @@ function ServiceForm(
   }
 
   return (
-    <form onSubmit={save} className="flex flex-col gap-4">
+    <form onSubmit={save} className="flex flex-col gap-3">
       <ErrorCallout error={error} />
-      <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Address">
+      <FieldRow label="Address">
+        <Input
+          aria-label="Address"
+          value={url}
+          onChange={(event) => setUrl(event.target.value)}
+          placeholder={about[setup.service].example}
+          required
+          autoComplete="off"
+        />
+      </FieldRow>
+      {takesUsername(setup.service) && (
+        <FieldRow label="User name">
           <Input
-            value={url}
-            onChange={(event) => setUrl(event.target.value)}
-            placeholder={about[setup.service].example}
-            required
+            aria-label="User name"
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
             autoComplete="off"
           />
-        </Field>
-        {takesUsername(setup.service) && (
-          <Field label="User name">
-            <Input
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              placeholder="Optional"
-              autoComplete="off"
-            />
-          </Field>
-        )}
-        <Field label={secretName(setup.service)} hint={about[setup.service].key}>
-          <Input
-            type="password"
-            value={secret}
-            onChange={(event) => setSecret(event.target.value)}
-            placeholder={secretPlaceholder(setup)}
-            autoComplete="new-password"
-          />
-        </Field>
-        <AccessHeaders setup={setup} rows={headers} onChange={setHeaders} />
-      </div>
+        </FieldRow>
+      )}
+      <FieldRow label={secretName(setup.service)} help={about[setup.service].key}>
+        <Input
+          aria-label={secretName(setup.service)}
+          type="password"
+          value={secret}
+          onChange={(event) => setSecret(event.target.value)}
+          placeholder={setup.hasSecret ? "Saved" : undefined}
+          autoComplete="new-password"
+        />
+      </FieldRow>
+      <AccessHeaders setup={setup} rows={headers} onChange={setHeaders} />
       <ServiceSetupNote service={setup.service} />
-      <div className="flex flex-wrap items-center gap-2">
+      <FormActions>
         <Button type="submit" disabled={saving}>{saving ? "Checking…" : "Save and check"}</Button>
         {setup.source === "saved" && (
-          <Button type="button" variant="danger" icon="trash" className="ml-auto" onClick={onRemove}>Remove</Button>
+          <Button type="button" variant="ghost" icon="trash" className="ml-auto" onClick={onRemove}>Remove</Button>
         )}
-      </div>
+      </FormActions>
     </form>
   )
 }
@@ -541,7 +525,6 @@ function ServiceRow({ setup, onChanged }: { setup: ServiceSetup; onChanged: () =
   return (
     <Item
       title={journalSourceNames[setup.service]}
-      subtitle={about[setup.service].use}
       detail={setup.url === undefined ? undefined : <ServiceAddress setup={setup} />}
       state={<CheckStatus setup={setup} check={fresh ?? checked.data} />}
       action={<ServiceAction setup={setup} editing={editing} onToggle={() => setEditing(!editing)} />}
@@ -570,15 +553,31 @@ export function ServicesPage() {
       <PageBar title="Services" subtitle={subtitle(services.data)} />
       <PageBody>
         <ErrorCallout error={services.error} />
-        <Panel flush>
-          <Async state={services} loading={<SkeletonList count={4} />}>
-            {(list) => (
-              <ItemList>
-                {list.map((setup) => <ServiceRow key={setup.service} setup={setup} onChanged={services.refresh} />)}
-              </ItemList>
-            )}
-          </Async>
-        </Panel>
+        <Async
+          state={services}
+          loading={
+            <Panel flush>
+              <SkeletonList count={4} />
+            </Panel>
+          }
+        >
+          {(list) => (
+            <>
+              {groupedServices(list).map((group) => (
+                <section key={group.title} className="flex flex-col gap-2">
+                  <h2 className={cx(overline, "px-1")}>{group.title}</h2>
+                  <Panel flush>
+                    <ItemList>
+                      {group.setups.map((setup) => (
+                        <ServiceRow key={setup.service} setup={setup} onChanged={services.refresh} />
+                      ))}
+                    </ItemList>
+                  </Panel>
+                </section>
+              ))}
+            </>
+          )}
+        </Async>
         <EnvironmentNote list={services.data} />
       </PageBody>
     </>

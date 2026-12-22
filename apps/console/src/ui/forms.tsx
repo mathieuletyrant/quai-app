@@ -14,6 +14,31 @@ export function Field(
   )
 }
 
+/**
+ * A field on one line of a form: its label on the left, its controls on the right; stacked on phones.
+ * `help` is said by the mark beside the label, on hover.
+ */
+export function FieldRow(
+  { label, help, hint, children }: { label: string; help?: string; hint?: ReactNode; children?: ReactNode }
+) {
+  return (
+    <div className="grid gap-x-6 gap-y-1.5 md:grid-cols-[9rem_minmax(0,1fr)]">
+      <span className="flex items-center gap-1.5 text-body text-muted md:h-9">
+        {label}
+        {help && (
+          <span title={help} aria-label={help} role="img" className="cursor-help text-faint hover:text-muted">
+            <Icon name="info" size={13} />
+          </span>
+        )}
+      </span>
+      <div className="flex min-w-0 flex-col gap-2">
+        {children}
+        {hint && <span className="text-caption leading-relaxed text-faint">{hint}</span>}
+      </div>
+    </div>
+  )
+}
+
 /** The label above a control that isn't a single input (chips, a picker). */
 export function FieldLabel({ children }: { children: ReactNode }) {
   return <span className="text-caption font-medium text-muted">{children}</span>

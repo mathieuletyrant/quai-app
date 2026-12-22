@@ -1,5 +1,6 @@
+import { HomeProtocol, type ServiceSetup } from "@quai/api"
 import { describe, expect, it } from "vitest"
-import { checkLabel, takesLogin } from "./services.ts"
+import { checkLabel, groupedServices, serviceGroups, takesLogin } from "./services.ts"
 
 describe("a service's check, as the Services page says it", () => {
   it("connected, with its version when the service says one", () => {
@@ -20,5 +21,30 @@ describe("a service's check, as the Services page says it", () => {
   it("unreachable, or another failure", () => {
     expect(checkLabel({ outcome: "unreachable", message: "" }, "sonarr")).toBe("Unreachable")
     expect(checkLabel({ outcome: "failed", message: "" }, "transmission")).toBe("Error")
+  })
+})
+
+describe("the Services page's groups", () => {
+  const setup = (service: HomeProtocol.HomeService): ServiceSetup => ({
+    service,
+    source: "none",
+    hasSecret: false,
+    accessHeaderNames: [],
+    accessHeadersFromEnvironment: false,
+    web: {},
+    webFromEnvironment: []
+  })
+
+  it("every service is in one group, and only one", () => {
+    const grouped = serviceGroups.flatMap((group) => group.services)
+    expect([...grouped].sort()).toEqual([...HomeProtocol.HomeService.literals].sort())
+  })
+
+  it("a group keeps its own order whatever the list's, and one with no service is left out", () => {
+    expect(groupedServices([setup("plex"), setup("sonarr"), setup("jellyfin"), setup("radarr")])).toEqual([
+      { title: "Library", setups: [setup("radarr"), setup("sonarr")] },
+      { title: "Media servers", setups: [setup("jellyfin"), setup("plex")] }
+    ])
+    expect(groupedServices([])).toEqual([])
   })
 })
