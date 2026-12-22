@@ -82,10 +82,10 @@ const linked = (connections: Queue.Queue<Connection>, welcome: object = {}) =>
     return connection
   })
 
-/** Stands for the home's routes: records what was asked, answers the contract's file as text, 204 for the rest. */
 const cloudKinds = (page: { readonly entries: ReadonlyArray<{ readonly source: string; readonly kind: string }> }) =>
   page.entries.filter((entry) => entry.source === "cloud").map((entry) => entry.kind)
 
+/** Stands for the home's routes: records what was asked, answers the contract's file as text, 204 for the rest. */
 const routes = (asked: Array<unknown>, request: { readonly path: string }) => {
   asked.push(request)
   return request.path === "/api/openapi.json"
