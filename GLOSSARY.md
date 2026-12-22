@@ -559,7 +559,7 @@ every one. A pull works them out again. The screen's filters keep the ideas of a
 (TMDB's, as Seerr names it for movies or for series; an idea's `genres`), rated 7 or 8 and more, or
 from a title watched: every idea that passes is listed, on this iPhone, until the screen closes.
 *Already seen*
-and *Not interested* hide an idea for good, for the whole home. A Home tile and its screen.
+and *Not interested* hide an idea for good, for the whole home (*Seen* and *Skip* under a swipe's buttons, round over a short word). A Home tile and its screen.
 _Avoid_: recommendations (TMDB's, for one title: its *Title info*'s), suggestions (in words people read),
 discover
 
