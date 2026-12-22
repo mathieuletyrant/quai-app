@@ -602,7 +602,11 @@ struct AppScreenshots {
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .settings), connection)
         try await Self.settle(5)
         Self.screenshot(window, "04-settings")
-        guard everyScreen else { return }
+        guard everyScreen else {
+            // The preview's home is one for the whole run: the screens after this one read its fixes.
+            try await connection.saveFixSettings(.standard)
+            return
+        }
         // Its end: Help, then About with the versions Quai Home said.
         try await Self.until("Quai Home's health") { connection.health != nil }
         if let scroll = Self.scrollView(in: window) {
@@ -845,7 +849,8 @@ struct AppScreenshots {
         while ContinuousClock.now < deadline, ContinuousClock.now - still < .milliseconds(500) {
             try await Task.sleep(for: .milliseconds(100))
             let now = pixels(of: window)
-            if now != drawn {
+            // A frame that couldn't be read is not a still one: the whole wait, as before.
+            if now == nil || now != drawn {
                 drawn = now
                 still = ContinuousClock.now
             }
