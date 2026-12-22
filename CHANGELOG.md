@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.49.0](https://github.com/mathieuletyrant/quai-app/compare/v3.48.1...v3.49.0) (2026-12-22)
+
+
+### ✨ Features
+
+* Maintainerr's planned deletions, on the To fix list and in Upcoming, with Keep ([#474](https://github.com/mathieuletyrant/quai-app/issues/474)) ([e7efdd1](https://github.com/mathieuletyrant/quai-app/commit/e7efdd1cd9a052a72ffefcf82752ba77dafd0fdc))
+
+
+### 🐛 Fixes
+
+* **journal:** show successful and failed title edits in the app ([#446](https://github.com/mathieuletyrant/quai-app/issues/446)) ([5a0faf2](https://github.com/mathieuletyrant/quai-app/commit/5a0faf23fcedcefd95021c5df9dd8baa931e3c9b))
+
 ## [3.48.1](https://github.com/mathieuletyrant/quai-app/compare/v3.48.0...v3.48.1) (2026-12-22)
 
 
