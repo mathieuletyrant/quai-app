@@ -119,7 +119,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - uses: actions/cache@v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/quai
           key: tla2tools-${{ hashFiles('.claude/skills/verify/live-activity-pushes/verify.sh') }}
@@ -180,7 +180,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: apps/ios/Tools/.build
           key: swift-tools-${{ runner.os }}-${{ hashFiles('apps/ios/Tools/Package.resolved') }}
@@ -245,7 +245,7 @@ jobs:
         run: |
           echo "version=$(xcodebuild -version | paste -sd- - | tr -c 'A-Za-z0-9.\n-' '_')" >> "$GITHUB_OUTPUT"
           echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: apps/ios/build
           key: ios-derived-data-${{ steps.xcode.outputs.version }}-${{ hashFiles('apps/ios/project.yml') }}
@@ -255,7 +255,7 @@ jobs:
       # keys each compile on what it reads, not on a file's date, so a file nobody touched comes back
       # from the cache with the warnings it had, and a changed one compiles. Kept per commit (the
       # nearest one restored), and started empty each month: nothing else trims it.
-      - uses: actions/cache@v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
           key: ios-compilation-cache-${{ steps.xcode.outputs.version }}-${{ steps.xcode.outputs.month }}-${{ github.sha }}
