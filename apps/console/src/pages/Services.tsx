@@ -90,6 +90,10 @@ const about: Record<
     key: "Reclaimerr, Settings → Integrations: a token with candidates:manage.",
     example: "http://reclaimerr:8000"
   },
+  maintainerr: {
+    key: "Maintainerr asks for no key: the login of the web server in front of it, or none.",
+    example: "http://maintainerr:6246"
+  },
   cleanuparr: {
     key: "Cleanuparr, Settings → Account → API Key.",
     example: "http://cleanuparr:11011"

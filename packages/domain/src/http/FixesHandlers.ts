@@ -2,6 +2,7 @@ import { QuaiApi } from "@quai/api"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { Fixes } from "../fixes/Fixes.ts"
+import { AppReads, readable, readableOnly } from "./AppReads.ts"
 
 /**
  * The To fix list for the app: `/api/fixes`, behind the iPhone's token. The list as Quai Home last
@@ -13,10 +14,23 @@ export const FixesHandlers = HttpApiBuilder.group(QuaiApi, "fixes", (handlers) =
     const fixes = yield* Fixes
     return handlers
       .handle("list", ({ query }) =>
-        fixes.list({
-          pull: query.read === "now",
-          since: query.unavailable === "since",
-          libraryId: query.library === "id"
+        Effect.gen(function*() {
+          const reads = yield* AppReads
+          const list = yield* fixes.list({
+            pull: query.read === "now",
+            since: query.unavailable === "since",
+            libraryId: query.library === "id"
+          })
+          // A fix of a service the app doesn't read (Maintainerr's planned deletions) would fail its answer.
+          return {
+            ...list,
+            items: readableOnly(reads, list.items),
+            ...(list.letGo === undefined ? {} : { letGo: readableOnly(reads, list.letGo) }),
+            unavailable: list.unavailable.filter(readable(reads)),
+            ...(list.unavailableSince === undefined
+              ? {}
+              : { unavailableSince: readableOnly(reads, list.unavailableSince) })
+          }
         }))
       .handle("settings", () => fixes.settings)
       .handle("saveSettings", ({ payload }) => fixes.saveSettings(payload))

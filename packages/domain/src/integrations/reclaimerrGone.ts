@@ -1,5 +1,6 @@
 import { type JournalNote } from "@quai/api"
 import { Effect, Option } from "effect"
+import { plannedFixId } from "../fixes/PlannedDeletion.ts"
 import { type CopiesLeft, goneItem, outcomeText } from "../gone/Gone.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { Journal } from "../journal/Journal.ts"
@@ -131,10 +132,10 @@ export const reclaimerrGone = Effect.gen(function*() {
       // Read now when the stack says it, else as Upcoming last worked it out: a service busy with the
       // deletion may not answer right then, and the space it was sure of still comes back.
       const bytes = read?.bytes
-      const spaceBack = bytes !== undefined && bytes > 0 ? bytes : yield* shown.of(planned.id)
+      const spaceBack = bytes !== undefined && bytes > 0 ? bytes : yield* shown.of(plannedFixId(planned))
       const left = (spaceBack ?? 0) > 0 || event.type === "candidate.moved"
         ? undefined
-        : torrentsLeft(read, yield* shown.heldBy(planned.id))
+        : torrentsLeft(read, yield* shown.heldBy(plannedFixId(planned)))
       const title = planned.title
       yield* journal.log(carriedOutNote(title, event, spaceBack, left))
       return goneItem({

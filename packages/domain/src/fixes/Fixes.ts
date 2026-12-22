@@ -10,6 +10,7 @@ import {
   HomeOffline,
   type ImportPreview,
   InvalidFix,
+  journalSourceNames,
   type Releases
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
@@ -21,6 +22,7 @@ import { atItsOwnPace, workedOutList } from "../home/WorkedOutList.ts"
 import { ManualImportRows } from "../integrations/arr.ts"
 import { excluding, settingsRead } from "../integrations/cleanuparr.ts"
 import { readJson } from "../integrations/Integration.ts"
+import * as maintainerr from "../integrations/maintainerr.ts"
 import {
   candidatesRead,
   plannedDeletions,
@@ -33,7 +35,7 @@ import * as LibraryId from "../library/LibraryId.ts"
 import { grabRelease, searchReleases } from "../releases/InteractiveSearch.ts"
 import { followedAdapters, trackerStatus } from "../trackers/RatioReadings.ts"
 import { disabledByQuai, prowlarrIndexers, setIndexerEnabled } from "../trackers/TrackerIndexers.ts"
-import type { Detected, FixTarget, RemovalTarget } from "./Detected.ts"
+import type { DeletionTarget, Detected, FixTarget, RemovalTarget } from "./Detected.ts"
 import * as FixId from "./FixId.ts"
 import { FixNotices } from "./FixNotices.ts"
 import {
@@ -77,7 +79,14 @@ const decodeHidden = Schema.decodeUnknownOption(Hidden)
 type FixError = HomeOffline | HttpApiError.NotFound | InvalidFix | FixFailed
 
 /** The services the To fix rules read: a pull reads them all again. */
-const fixServices: ReadonlyArray<FixService> = ["radarr", "sonarr", "reclaimerr", "cleanuparr", "prowlarr"]
+const fixServices: ReadonlyArray<FixService> = [
+  "radarr",
+  "sonarr",
+  "reclaimerr",
+  "maintainerr",
+  "cleanuparr",
+  "prowlarr"
+]
 
 /**
  * Whether the iPhone asking sees the To fix list it has worked out: what's new on it isn't
@@ -183,6 +192,23 @@ export class Fixes extends Context.Service<Fixes, {
           yield* write({ service: "cleanuparr", method: "PUT", path: settingsRead.path, body: body.value })
         }).pipe(Semaphore.withPermit(oneKeepAtATime))
 
+      /** Keeps a planned deletion of Maintainerr's: its media excluded from every rule. */
+      const excludeFromRules = (target: DeletionTarget) =>
+        Effect.gen(function*() {
+          if (target.mediaServerId === undefined) {
+            return yield* Effect.fail(new FixFailed({ message: "Maintainerr doesn't say what to exclude" }))
+          }
+          const answered = yield* write({
+            service: "maintainerr",
+            method: "POST",
+            path: maintainerr.exclusionPath,
+            body: maintainerr.exclusionBody(target.mediaServerId)
+          })
+          if (!maintainerr.excludedBy(answered)) {
+            return yield* Effect.fail(new FixFailed({ message: "Maintainerr didn't exclude it" }))
+          }
+        })
+
       const settings = readFixSettings(documents)
 
       /** The ratio fixes, from the trackers' last readings; None when Prowlarr didn't answer. */
@@ -221,15 +247,17 @@ export class Fixes extends Context.Service<Fixes, {
             (only === undefined || only === service) && reached.includes(service) &&
             (service !== "prowlarr" || followsTrackers)
           const none = Effect.succeed(Option.none<never>())
-          const [candidates, task, removals, ratio, ...found] = yield* Effect.all([
+          const [candidates, task, collected, removals, ratio, ...found] = yield* Effect.all([
             asked("reclaimerr") ? reads.read(candidatesRead) : none,
             asked("reclaimerr") ? readDeletionTask(reads) : Effect.succeed(undefined),
+            asked("maintainerr") ? maintainerr.plannedDeletionsRead(reads) : none,
             asked("cleanuparr") ? stuckRemovalsRead(reads) : none,
             asked("prowlarr") ? detectRatio : none,
             ...media.map((adapter) => asked(adapter.service) ? adapter.detect(reads, nowMs) : none)
           ], { concurrency: "unbounded" })
           const outcomes: ReadonlyArray<readonly [FixService, Option.Option<unknown>]> = [
             ["reclaimerr", candidates],
+            ["maintainerr", collected],
             ["cleanuparr", removals],
             ["prowlarr", ratio],
             ...media.map((adapter, index) => [adapter.service, found[index]!] as const)
@@ -237,10 +265,10 @@ export class Fixes extends Context.Service<Fixes, {
           const unavailable = outcomes.flatMap(([service, value]) =>
             asked(service) && Option.isNone(value) ? [service] : []
           )
-          const due = Option.match(candidates, {
-            onNone: () => [],
-            onSome: (page) => plannedDeletions(page.items, task)
-          })
+          const due = [
+            ...Option.match(candidates, { onNone: () => [], onSome: (page) => plannedDeletions(page.items, task) }),
+            ...Option.getOrElse(collected, () => [])
+          ].sort((left, right) => left.deletesAt - right.deletesAt)
           const deletions = only === undefined
             ? yield* deletionsWithPosters(reads, due)
             // Acting on a deletion needs no poster.
@@ -538,9 +566,9 @@ export class Fixes extends Context.Service<Fixes, {
               case "deletion":
                 return yield* acted(
                   "keep",
-                  "Kept, Reclaimerr won't delete it",
+                  `Kept, ${journalSourceNames[target.service]} won't delete it`,
                   found,
-                  Effect.asVoid(
+                  target.service === "maintainerr" ? excludeFromRules(target) : Effect.asVoid(
                     write({
                       service: "reclaimerr",
                       method: "POST",

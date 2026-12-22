@@ -606,6 +606,22 @@ describe("services page", () => {
       message: "Silo reached"
     })
     expect(verdict("silo", 403, "")).toEqual({ outcome: "refused", message: "Silo refused the key (HTTP 403)" })
+    // Maintainerr's status, recorded from 3.34.0; it has no key: only a web server in front of it refuses.
+    expect(
+      verdict(
+        "maintainerr",
+        200,
+        "{\"status\":1,\"version\":\"3.34.0\",\"commitTag\":\"latest-26fcb00\",\"updateAvailable\":false}"
+      )
+    ).toEqual({
+      outcome: "ok",
+      message: "Maintainerr 3.34.0",
+      version: "3.34.0"
+    })
+    expect(verdict("maintainerr", 401, "")).toEqual({
+      outcome: "refused",
+      message: "Maintainerr refused the login (HTTP 401)"
+    })
     // Gluetun says no version: reached; a key its role doesn't allow the route with is refused.
     expect(verdict("gluetun", 200, JSON.stringify({ status: "running" }))).toEqual({
       outcome: "ok",

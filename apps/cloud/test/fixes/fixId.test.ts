@@ -9,7 +9,17 @@ describe("fix ids", () => {
     expect(FixId.parse(FixId.notMonitoredMovie(51))).toEqual({ _tag: "NotMonitoredMovie", movieId: 51 })
     expect(FixId.parse(FixId.notMonitoredSeries(3))).toEqual({ _tag: "NotMonitoredSeries", seriesId: 3 })
     expect(FixId.parse(FixId.missingSeason(3, 0))).toEqual({ _tag: "MissingSeason", seriesId: 3, seasonNumber: 0 })
-    expect(FixId.parse(FixId.deletion(42))).toEqual({ _tag: "Deletion", candidateId: 42 })
+    expect(FixId.parse(FixId.deletion("reclaimerr", 42))).toEqual({
+      _tag: "Deletion",
+      service: "reclaimerr",
+      deletionId: 42
+    })
+    // Reclaimerr's goes unnamed, as before Maintainerr was read; Maintainerr's names it.
+    expect(FixId.deletion("reclaimerr", 42)).toBe("deletion-42")
+    expect(FixId.deletion("maintainerr", 42)).toBe("deletion-maintainerr-42")
+    expect(FixId.parse("deletion-maintainerr-42")).toEqual({ _tag: "Deletion", service: "maintainerr", deletionId: 42 })
+    expect(FixId.serviceOf("deletion-maintainerr-42")).toBe("maintainerr")
+    expect(FixId.parse("deletion-radarr-42")).toBeUndefined()
     expect(FixId.parse(FixId.removal("0195F0E2-7C1A-7D3E-9A10-2F5E8B3C4D01"))).toEqual({
       _tag: "Removal",
       downloadItemId: "0195f0e2-7c1a-7d3e-9a10-2f5e8b3c4d01"
@@ -24,7 +34,7 @@ describe("fix ids", () => {
         FixId.notMonitoredMovie(51),
         FixId.missingSeason(3, 2),
         FixId.notMonitoredSeries(3),
-        FixId.deletion(42),
+        FixId.deletion("reclaimerr", 42),
         FixId.removal("0195f0e2-7c1a-7d3e-9a10-2f5e8b3c4d01")
       ].map(FixId.serviceOf)
     )

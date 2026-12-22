@@ -33,7 +33,7 @@ export const slowly = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 export interface Detection {
   /** Every fix found, whatever the home watches or the user hid, the most urgent first. */
   readonly detected: ReadonlyArray<Detected>
-  /** Reclaimerr's planned deletions, as Upcoming and space back take them. */
+  /** The planned deletions, Reclaimerr's and Maintainerr's, as Upcoming and space back take them. */
   readonly planned: ReadonlyArray<Planned>
   /** The services read in full this time. */
   readonly read: ReadonlyArray<FixService>
@@ -72,7 +72,7 @@ export const byUrgency = (left: Detected, right: Detected) =>
 
 /**
  * A new reading, after the last working out: a service that didn't answer keeps the fixes (and,
- * Reclaimerr, the planned deletions) it gave last, so they don't leave the list for a reading and
+ * Reclaimerr and Maintainerr, the planned deletions) it gave last, so they don't leave the list for a reading and
  * come back; since when it stopped answering is kept from the first reading it missed. A service
  * no longer reached isn't read at all: what it gave goes.
  */
@@ -83,7 +83,10 @@ export const carryOver = (before: WorkedOut | undefined, reading: Detection, sta
   const sinceBefore = new Map((before?.since ?? []).map((entry) => [entry.service, entry.at]))
   return {
     detected: kept.length === 0 ? reading.detected : [...reading.detected, ...kept].sort(byUrgency),
-    planned: silent.has("reclaimerr") && reading.planned.length === 0 ? before?.planned ?? [] : reading.planned,
+    planned: [
+      ...reading.planned,
+      ...(before?.planned ?? []).filter((planned) => silent.has(planned.service))
+    ].sort((left, right) => left.deletesAt - right.deletesAt),
     read: reading.read,
     unavailable: reading.unavailable,
     since: reading.unavailable.map((service) => ({ service, at: sinceBefore.get(service) ?? startedAt })),

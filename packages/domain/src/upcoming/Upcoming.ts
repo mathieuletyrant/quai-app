@@ -9,7 +9,7 @@ import {
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option } from "effect"
 import { Fixes, ReaderSeesToFix } from "../fixes/Fixes.ts"
-import type { Planned } from "../fixes/PlannedDeletion.ts"
+import { type Planned, plannedFixId } from "../fixes/PlannedDeletion.ts"
 import type { WorkedOut } from "../fixes/WorkedOut.ts"
 import { dayOf } from "../home/Day.ts"
 import { HomeLink, type LinkedHome, linkedHome } from "../home/HomeLink.ts"
@@ -48,9 +48,9 @@ const known = <A>(reached: boolean, value: Option.Option<A>): A | null | undefin
   reached ? Option.getOrUndefined(value) : null
 
 const nothingBack: SpaceBack = {
-  deletions: new Map<number, number>(),
+  deletions: new Map<string, number>(),
   torrents: new Map<string, number>(),
-  held: new Map<number, ReadonlyArray<string>>(),
+  held: new Map<string, ReadonlyArray<string>>(),
   disproved: new Set<string>()
 }
 
@@ -266,6 +266,7 @@ export const unavailableOf = (
     ["radarr", silent.includes("radarr")],
     ["sonarr", silent.includes("sonarr")],
     ["reclaimerr", reach.has("reclaimerr") && toFix.unavailable.includes("reclaimerr")],
+    ["maintainerr", reach.has("maintainerr") && toFix.unavailable.includes("maintainerr")],
     [
       "cleanuparr",
       silent.includes("cleanuparr") || (reach.has("cleanuparr") && toFix.unavailable.includes("cleanuparr"))
@@ -331,8 +332,8 @@ export const spaceBackOfCarriedOut = (
     const plans = { planned: [planned], cleanups: cleanupsOf(stack, now) }
     const frees = spaceFreed({ reach, now, plans, stack, library })
     return {
-      bytes: frees.deletions.get(planned.id),
-      heldBy: frees.held.get(planned.id) ?? [],
+      bytes: frees.deletions.get(plannedFixId(planned)),
+      heldBy: frees.held.get(plannedFixId(planned)) ?? [],
       seeding: Option.getOrUndefined(
         Option.map(allFinished(stack.finished), (torrents) =>
           new Set(torrents.map((torrent) => torrent.hash.toLowerCase())))
@@ -430,7 +431,7 @@ export const carryOverReads = (
 
 /**
  * Since when (epoch seconds) each service of `unavailable` hasn't answered: as Upcoming read it,
- * and, for Reclaimerr and Cleanuparr, whose plans are the To fix list's, as To fix did (the first).
+ * and, for Reclaimerr, Maintainerr and Cleanuparr, whose plans are the To fix list's, as To fix did (the first).
  */
 export const upcomingSinceOf = (
   unavailable: ReadonlyArray<UpcomingService>,
@@ -438,7 +439,7 @@ export const upcomingSinceOf = (
   toFix: Pick<ToFix, "since">
 ): Array<UpcomingUnavailableSince> =>
   unavailable.flatMap((service) => {
-    const fromToFix = service === "reclaimerr" || service === "cleanuparr"
+    const fromToFix = service === "reclaimerr" || service === "maintainerr" || service === "cleanuparr"
     const at = [
       ...own.since.filter((entry) => entry.service === service),
       ...(fromToFix ? toFix.since.filter((entry) => entry.service === service) : [])

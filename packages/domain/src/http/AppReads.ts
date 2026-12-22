@@ -6,6 +6,7 @@ import {
   type HomeAlertSettings,
   isLaterDownloadClient,
   isLaterMediaServer,
+  isMaintainerrService,
   isNoWebhookAlertKind,
   isSiloService,
   isSubtitlesService,
@@ -28,6 +29,8 @@ export interface AppReads {
   readonly silo: boolean
   /** The No webhook alert. */
   readonly noWebhook: boolean
+  /** Maintainerr, its planned deletions with it. */
+  readonly maintainerr: boolean
 }
 
 export const AppReads = Context.Reference<AppReads>("quai/AppReads", {
@@ -37,7 +40,8 @@ export const AppReads = Context.Reference<AppReads>("quai/AppReads", {
     vpn: true,
     subtitles: true,
     silo: true,
-    noWebhook: true
+    noWebhook: true,
+    maintainerr: true
   })
 })
 
@@ -50,7 +54,8 @@ export const appReadsOf = (header: string | undefined): AppReads => {
     vpn: named.includes(appReads.vpn),
     subtitles: named.includes(appReads.subtitles),
     silo: named.includes(appReads.silo),
-    noWebhook: named.includes(appReads.noWebhook)
+    noWebhook: named.includes(appReads.noWebhook),
+    maintainerr: named.includes(appReads.maintainerr)
   }
 }
 
@@ -60,7 +65,8 @@ export const readable = (reads: AppReads) => (service: string): boolean =>
   (reads.mediaServers || !isLaterMediaServer(service)) &&
   (reads.vpn || !isVpnService(service)) &&
   (reads.subtitles || !isSubtitlesService(service)) &&
-  (reads.silo || !isSiloService(service))
+  (reads.silo || !isSiloService(service)) &&
+  (reads.maintainerr || !isMaintainerrService(service))
 
 /** Whether the app can read this kind of alert among a list's values. */
 export const readableKind = (reads: AppReads) => (kind: AlertKind): boolean =>

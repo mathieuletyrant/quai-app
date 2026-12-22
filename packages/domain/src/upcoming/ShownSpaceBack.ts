@@ -1,4 +1,5 @@
 import { Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
+import * as FixId from "../fixes/FixId.ts"
 import { HomeDocuments } from "../home/HomeLink.ts"
 import type { SeenSeed, SharedFiles } from "./SpaceBack.ts"
 
@@ -11,9 +12,16 @@ const seedsAtMost = 5000
 /** Where Quai Home keeps what is remembered, so a restart forgets nothing. */
 export const shownSpaceBackKey = "space-back/shown"
 
+/**
+ * A planned deletion's key: its fix id. What was kept before Maintainerr was read is by Reclaimerr's
+ * candidate id, a number: read as that candidate's fix id.
+ */
+const DeletionKey = Schema.Union([Schema.Number, Schema.String])
+const keyOf = (kept: number | string) => typeof kept === "number" ? FixId.deletion("reclaimerr", kept) : kept
+
 const Kept = Schema.Struct({
-  deletions: Schema.Array(Schema.Tuple([Schema.Number, Schema.Number])),
-  held: Schema.optional(Schema.Array(Schema.Tuple([Schema.Number, Schema.Array(Schema.String)]))),
+  deletions: Schema.Array(Schema.Tuple([DeletionKey, Schema.Number])),
+  held: Schema.optional(Schema.Array(Schema.Tuple([DeletionKey, Schema.Array(Schema.String)]))),
   seeds: Schema.Array(Schema.Tuple([
     Schema.String,
     Schema.Struct({
@@ -39,7 +47,7 @@ const sharesOf = (copies: ReadonlyArray<SharedFiles> | undefined) => {
 
 /**
  * The space back Upcoming last worked out for each planned deletion (every 10 minutes, and each
- * time it is listed), by candidate id, and the finished torrents as last listed. What Gone says
+ * time it is listed), by fix id, and the finished torrents as last listed. What Gone says
  * when the stack carries something out and, read right then, can't say it: a service busy with the
  * deletion itself doesn't answer, a torrent cleaned is no longer listed, yet the space Upcoming was
  * sure of still comes back. Kept in Quai Home's documents: read once, written when it changes.
@@ -52,13 +60,13 @@ export class ShownSpaceBack extends Context.Service<ShownSpaceBack, {
    * no longer gives back what it did; one Upcoming is merely unsure of keeps what was remembered.
    */
   readonly remember: (
-    deletions: ReadonlyMap<number, number>,
-    held?: ReadonlyMap<number, ReadonlyArray<string>>
+    deletions: ReadonlyMap<string, number>,
+    held?: ReadonlyMap<string, ReadonlyArray<string>>
   ) => Effect.Effect<void>
-  /** The space back last worked out for the candidate; undefined when Upcoming never was sure of one. */
-  readonly of: (candidateId: number) => Effect.Effect<number | undefined>
-  /** The torrents Upcoming last said hold the candidate's files; none when it never said so. */
-  readonly heldBy: (candidateId: number) => Effect.Effect<ReadonlyArray<string>>
+  /** The space back last worked out for the planned deletion; undefined when Upcoming never was sure of one. */
+  readonly of: (deletion: string) => Effect.Effect<number | undefined>
+  /** The torrents Upcoming last said hold the planned deletion's files; none when it never said so. */
+  readonly heldBy: (deletion: string) => Effect.Effect<ReadonlyArray<string>>
   /**
    * The finished torrents as their clients just listed them, with Upcoming's space back for their
    * seed cleanups (by lowercase hash) and the torrents sharing files as the disk shows them now
@@ -81,8 +89,8 @@ export class ShownSpaceBack extends Context.Service<ShownSpaceBack, {
     Effect.gen(function*() {
       const documents = yield* HomeDocuments
       const lock = yield* Semaphore.make(1)
-      const shown = new Map<number, number>()
-      const holders = new Map<number, ReadonlyArray<string>>()
+      const shown = new Map<string, number>()
+      const holders = new Map<string, ReadonlyArray<string>>()
       const seeds = new Map<string, SeenSeed>()
       let loaded = false
       let written = ""
@@ -99,8 +107,8 @@ export class ShownSpaceBack extends Context.Service<ShownSpaceBack, {
         shown.clear()
         holders.clear()
         seeds.clear()
-        for (const [candidateId, bytes] of [...kept.deletions, ...now.shown]) shown.set(candidateId, bytes)
-        for (const [candidateId, hashes] of [...(kept.held ?? []), ...now.holders]) holders.set(candidateId, hashes)
+        for (const [key, bytes] of [...kept.deletions, ...now.shown]) shown.set(keyOf(key), bytes)
+        for (const [key, hashes] of [...(kept.held ?? []), ...now.holders]) holders.set(keyOf(key), hashes)
         for (const [hash, { alone, frees, present, shares, size }] of kept.seeds) {
           seeds.set(hash, {
             size,
@@ -149,28 +157,28 @@ export class ShownSpaceBack extends Context.Service<ShownSpaceBack, {
         seeds: reading(() => new Map(seeds)),
         remember: (deletions, held) =>
           changing(() => {
-            for (const [candidateId, bytes] of deletions) {
+            for (const [deletion, bytes] of deletions) {
               if (bytes <= 0) continue
               // Remembered again at the end, so the oldest are the first let go.
-              shown.delete(candidateId)
-              shown.set(candidateId, bytes)
-              holders.delete(candidateId)
+              shown.delete(deletion)
+              shown.set(deletion, bytes)
+              holders.delete(deletion)
             }
-            for (const [candidateId, hashes] of held ?? []) {
-              holders.delete(candidateId)
-              if (hashes.length === 0 || (deletions.get(candidateId) ?? 0) > 0) continue
-              holders.set(candidateId, hashes)
+            for (const [deletion, hashes] of held ?? []) {
+              holders.delete(deletion)
+              if (hashes.length === 0 || (deletions.get(deletion) ?? 0) > 0) continue
+              holders.set(deletion, hashes)
               // Upcoming says who holds its files: the space it once gave back by itself is no longer so.
-              shown.delete(candidateId)
+              shown.delete(deletion)
             }
             for (const kept of [shown, holders]) {
-              for (const candidateId of [...kept.keys()].slice(0, Math.max(0, kept.size - rememberedAtMost))) {
-                kept.delete(candidateId)
+              for (const deletion of [...kept.keys()].slice(0, Math.max(0, kept.size - rememberedAtMost))) {
+                kept.delete(deletion)
               }
             }
           }),
-        of: (candidateId) => reading(() => shown.get(candidateId)),
-        heldBy: (candidateId) => reading(() => holders.get(candidateId) ?? [])
+        of: (deletion) => reading(() => shown.get(deletion)),
+        heldBy: (deletion) => reading(() => holders.get(deletion) ?? [])
       }
     })
   )

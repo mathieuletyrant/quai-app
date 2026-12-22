@@ -1,4 +1,4 @@
-import { type Planned, plannedTitleKey } from "../fixes/PlannedDeletion.ts"
+import { type Planned, plannedFixId, plannedTitleKey } from "../fixes/PlannedDeletion.ts"
 import { type LibraryImports, seasonOfRelease } from "../integrations/arr.ts"
 import type { SeedCleanup } from "../integrations/cleanuparr.ts"
 import type { FinishedTorrent } from "../integrations/downloadClient.ts"
@@ -180,7 +180,7 @@ export const spaceInputs = (reads: SpaceReads): SpaceBackInput => {
   const sources = { movies: reads.movies ?? undefined, series: reads.series ?? undefined }
   return {
     deletions: reads.planned.map((planned) => ({
-      candidateId: planned.id,
+      id: plannedFixId(planned),
       title: planned.title,
       key: plannedTitleKey(planned, sources),
       at: dueAt(planned.deletesAt, reads.now) * 1000,

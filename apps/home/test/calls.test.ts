@@ -749,6 +749,32 @@ describe("Deluge's Web UI", () => {
   })
 })
 
+describe("Maintainerr", () => {
+  const status = request({ service: "maintainerr", method: "GET", path: "/api/app/status" })
+
+  it.effect("is called at its address with no key: its API takes none", () => {
+    const seen: Array<Seen> = []
+    const maintainerr = { url: "http://maintainerr:6246", username: null, password: null }
+    return Effect.gen(function*() {
+      yield* (yield* Calls).run(status)
+      expect(seen[0]!.url.href).toBe("http://maintainerr:6246/api/app/status")
+      expect(seen[0]!.headers["x-api-key"]).toBeUndefined()
+      expect(seen[0]!.headers["authorization"]).toBeUndefined()
+    }).pipe(
+      Effect.provide(callsWith(() => ({ json: { status: 1, version: "3.34.0" } }), seen, configLayer({ maintainerr })))
+    )
+  })
+
+  it.effect("the login of a web server in front of it goes as Basic auth; not set, it isn't configured", () => {
+    const seen: Array<Seen> = []
+    const maintainerr = { url: "http://maintainerr:6246", username: "quai", password: Redacted.make("secret") }
+    return Effect.gen(function*() {
+      yield* (yield* Calls).run(status)
+      expect(seen[0]!.headers["authorization"]).toBe(`Basic ${Buffer.from("quai:secret").toString("base64")}`)
+    }).pipe(Effect.provide(callsWith(() => ({ json: {} }), seen, configLayer({ maintainerr }))))
+  })
+})
+
 describe("rTorrent's XML-RPC", () => {
   const body =
     "<?xml version=\"1.0\"?><methodCall><methodName>system.client_version</methodName><params></params></methodCall>"

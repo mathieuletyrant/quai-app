@@ -23,7 +23,7 @@ const movieTorrent = (overrides: Partial<TorrentInput> = {}): TorrentInput => ({
 })
 
 const base = (overrides: Partial<SpaceBackInput> = {}): SpaceBackInput => ({
-  deletions: [{ candidateId: 9, title: "Dune", key: "movie:1", at: T1, sizeBytes: 57e9 }],
+  deletions: [{ id: "deletion-9", title: "Dune", key: "movie:1", at: T1, sizeBytes: 57e9 }],
   torrents: [movieTorrent()],
   titles: new Map([["aaa", "movie:1"]]),
   releases: [{ key: "movie:1", name: "Dune.2021.1080p", size: 58e9 }],
@@ -67,8 +67,8 @@ describe("space back, with hardlinks", () => {
 
   it("comes back on the deletion when the seed went before, or none held it", () => {
     expect(claims(base({ torrents: [movieTorrent({ cleanup: { at: T1 - day, timing: "at", freesFiles: true } })] })))
-      .toEqual({ deletions: [[9, 58e9]], torrents: [] })
-    expect(claims(base({ torrents: [] }))).toEqual({ deletions: [[9, 57e9]], torrents: [] })
+      .toEqual({ deletions: [["deletion-9", 58e9]], torrents: [] })
+    expect(claims(base({ torrents: [] }))).toEqual({ deletions: [["deletion-9", 57e9]], torrents: [] })
   })
 
   it("gives nothing while one copy stays: in the library, or a torrent no rule takes, or that keeps its files", () => {
@@ -85,7 +85,7 @@ describe("space back, with hardlinks", () => {
 
   it("a seed a ratio may take sooner: the deletion is surely last only when it's after the latest date", () => {
     const by = (at: number) => movieTorrent({ cleanup: { at, timing: "by", freesFiles: true } })
-    expect(claims(base({ torrents: [by(T1 - day)] }))).toEqual({ deletions: [[9, 58e9]], torrents: [] })
+    expect(claims(base({ torrents: [by(T1 - day)] }))).toEqual({ deletions: [["deletion-9", 58e9]], torrents: [] })
     expect(claims(base({ torrents: [by(T2)] }))).toEqual(nothing)
   })
 
@@ -133,7 +133,7 @@ describe("space back, with hardlinks", () => {
   })
 
   it("a title that's only a year or a letter still matches by name", () => {
-    const year = { candidateId: 10, title: "1917", key: "movie:3", at: T1, sizeBytes: 5e9 }
+    const year = { id: "deletion-10", title: "1917", key: "movie:3", at: T1, sizeBytes: 5e9 }
     const release = movieTorrent({ hash: "zzz", name: "1917.2019.2160p.UHD", size: 30e9, cleanup: undefined })
     expect(claims(base({ deletions: [year], torrents: [release], titles: new Map() }))).toEqual(nothing)
   })
@@ -145,12 +145,12 @@ describe("space back, with hardlinks", () => {
       size: 9e9,
       cleanup: undefined
     })
-    expect(claims(base({ torrents: [unrelated] }))).toEqual({ deletions: [[9, 57e9]], torrents: [] })
+    expect(claims(base({ torrents: [unrelated] }))).toEqual({ deletions: [["deletion-9", 57e9]], torrents: [] })
   })
 
   it("a cross-seed of the release grabbed holds the title, whatever Reclaimerr calls it", () => {
     const reze = {
-      candidateId: 8,
+      id: "deletion-8",
       title: "Chainsaw Man – Le Film : L'arc de Reze",
       key: "movie:2",
       at: T1,
@@ -170,7 +170,7 @@ describe("space back, with hardlinks", () => {
   it("a torrent about the title's size, of another release, doesn't keep it from freeing", () => {
     // The Vampire Diaries S07: its torrent is gone, a remux of another movie weighs about as much.
     const season7 = {
-      candidateId: 4,
+      id: "deletion-4",
       title: "Vampire Diaries S07",
       key: "series:123:s7",
       at: T1,
@@ -187,17 +187,17 @@ describe("space back, with hardlinks", () => {
       { key: "movie:270", name: "La.Liste.De.Schindler.1993.MULTI.VFF.1080p.BluRay.Remux-HDForever", size: 41.2e9 }
     ]
     expect(claims(base({ deletions: [season7], torrents: [remux], titles: new Map(), releases })))
-      .toEqual({ deletions: [[4, 42.5e9]], torrents: [] })
+      .toEqual({ deletions: [["deletion-4", 42.5e9]], torrents: [] })
   })
 
   it("a cross-seed of another season doesn't hold this one; one of the whole series does", () => {
-    const season7 = { candidateId: 4, title: "Vampire Diaries S07", key: "series:123:s7", at: T1, sizeBytes: 42.5e9 }
+    const season7 = { id: "deletion-4", title: "Vampire Diaries S07", key: "series:123:s7", at: T1, sizeBytes: 42.5e9 }
     const season8 = movieTorrent({ hash: "zzz", name: "TVD.S08.1080p", size: 10.2e9, cleanup: undefined })
     const of = (key: string) => [{ key, name: "The.Vampire.Diaries.S08.MULTi.1080p.WEB.H265-CHiLL", size: 10.2e9 }]
     expect(
       claims(base({ deletions: [season7], torrents: [season8], titles: new Map(), releases: of("series:123:s8") }))
     )
-      .toEqual({ deletions: [[4, 42.5e9]], torrents: [] })
+      .toEqual({ deletions: [["deletion-4", 42.5e9]], torrents: [] })
     expect(claims(base({ deletions: [season7], torrents: [season8], titles: new Map(), releases: of("series:123") })))
       .toEqual(nothing)
   })
@@ -205,7 +205,7 @@ describe("space back, with hardlinks", () => {
   it("a season pack placed on the whole series holds every season", () => {
     const pack = movieTorrent({ hash: "ppp", name: "Show.S01-S03", category: "tv-sonarr", cleanup: undefined })
     const input = base({
-      deletions: [{ candidateId: 7, title: "Show", key: "series:5:s2", at: T1, sizeBytes: 2e10 }],
+      deletions: [{ id: "deletion-7", title: "Show", key: "series:5:s2", at: T1, sizeBytes: 2e10 }],
       torrents: [pack],
       titles: new Map([["ppp", "series:5"]])
     })
@@ -216,7 +216,7 @@ describe("space back, with hardlinks", () => {
 describe("space back, without hardlinks", () => {
   it("each copy is its own space", () => {
     expect(claims(base({ hardlinks: { movie: false, series: true } }))).toEqual({
-      deletions: [[9, 57e9]],
+      deletions: [["deletion-9", 57e9]],
       torrents: [["aaa", 58e9]]
     })
   })
@@ -226,8 +226,10 @@ describe("the torrents holding a deletion's files", () => {
   const held = (input: SpaceBackInput) => [...spaceBack(input).held]
 
   it("are said when the deletion isn't the last copy to go, or isn't surely", () => {
-    expect(held(base())).toEqual([[9, ["aaa"]]])
-    expect(held(base({ torrents: [movieTorrent({ hash: "AAA", cleanup: undefined })] }))).toEqual([[9, ["aaa"]]])
+    expect(held(base())).toEqual([["deletion-9", ["aaa"]]])
+    expect(held(base({ torrents: [movieTorrent({ hash: "AAA", cleanup: undefined })] }))).toEqual([["deletion-9", [
+      "aaa"
+    ]]])
   })
 
   it("are none when the deletion goes last, or no torrent is placed on its files", () => {
@@ -243,7 +245,7 @@ describe("the torrents holding a deletion's files", () => {
     expect(held(base({
       torrents: [movieTorrent(), crossSeed],
       copies: [{ hashes: ["aaa", "bbb"], elsewhere: true }]
-    }))).toEqual([[9, ["aaa", "bbb"]]])
+    }))).toEqual([["deletion-9", ["aaa", "bbb"]]])
   })
 })
 
@@ -258,12 +260,12 @@ describe("a torrent Quai knows of but can't surely tie to a title", () => {
 
   it("says nothing of another title, even one its name has every word of", () => {
     expect(claims(unsure({ maybe: new Map([["aaa", ["movie:2"]]]), releases: [] })))
-      .toEqual({ deletions: [[9, 57e9]], torrents: [] })
+      .toEqual({ deletions: [["deletion-9", 57e9]], torrents: [] })
   })
 
   it("imports that are copies, not hardlinks: its files are its own all the same", () => {
     expect(claims(unsure({ hardlinks: { movie: false, series: false } })))
-      .toEqual({ deletions: [[9, 57e9]], torrents: [["aaa", 58e9]] })
+      .toEqual({ deletions: [["deletion-9", 57e9]], torrents: [["aaa", 58e9]] })
   })
 
   it("Cleanuparr found no hardlink holding its files: they are its alone", () => {
@@ -355,7 +357,7 @@ describe("space back, by the copies the disk shows", () => {
   it("files no copy holds but the torrents' come back with the last torrent, whatever it was grabbed for", () => {
     // The library's file is another (an upgrade since): the deletion gives its own size, the seed its own.
     expect(claims(base({ copies: [{ hashes: ["aaa"], elsewhere: false }] })))
-      .toEqual({ deletions: [[9, 57e9]], torrents: [["aaa", 58e9]] })
+      .toEqual({ deletions: [["deletion-9", 57e9]], torrents: [["aaa", 58e9]] })
   })
 
   it("a copy elsewhere with no deletion to take it gives nothing, even gone from the library", () => {
@@ -407,13 +409,16 @@ describe("space back says nothing it can't be sure of", () => {
   it("a deletion of an unknown title, or with no size, frees nothing", () => {
     expect(
       claims(
-        base({ deletions: [{ candidateId: 9, title: "Dune", key: undefined, at: T1, sizeBytes: 57e9 }], torrents: [] })
+        base({
+          deletions: [{ id: "deletion-9", title: "Dune", key: undefined, at: T1, sizeBytes: 57e9 }],
+          torrents: []
+        })
       )
     ).toEqual(nothing)
     expect(
       claims(
         base({
-          deletions: [{ candidateId: 9, title: "Dune", key: "movie:1", at: T1, sizeBytes: undefined }],
+          deletions: [{ id: "deletion-9", title: "Dune", key: "movie:1", at: T1, sizeBytes: undefined }],
           torrents: []
         })
       )

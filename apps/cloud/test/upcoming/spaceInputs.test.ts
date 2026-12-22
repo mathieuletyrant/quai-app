@@ -252,7 +252,7 @@ describe("space back's input", () => {
     const cleanup = { torrent: finished, at: now + day, timing: "at", freesFiles: true } as unknown as SeedCleanup
     const input = spaceInputs(reads({ cleanups: [cleanup] }))
     expect(input.deletions).toEqual([{
-      candidateId: 9,
+      id: "deletion-9",
       title: "Runner",
       key: "movie:55",
       at: Date.parse("2026-11-30T10:00:05Z"),

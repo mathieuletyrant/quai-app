@@ -13,9 +13,11 @@ import * as FixId from "./FixId.ts"
  */
 export interface Planned extends PlannedDeletion {
   /** The service that plans it. */
-  readonly service: "reclaimerr"
+  readonly service: "reclaimerr" | "maintainerr"
   /** The service's own id of it. */
   readonly id: number
+  /** The media server's id of what goes, when the service acts on it by that id (Maintainerr). */
+  readonly mediaServerId?: string | undefined
   /** As the service names it: "Chainsaw Man – Le Film : L'arc de Reze". */
   readonly title: string
   readonly year?: number | undefined
@@ -36,6 +38,9 @@ export interface Planned extends PlannedDeletion {
   /** Since when it is planned, epoch seconds. */
   readonly since?: number | undefined
 }
+
+/** The planned deletion's fix id: what the To fix list, Upcoming's row and space back know it by. */
+export const plannedFixId = (planned: Pick<Planned, "service" | "id">) => FixId.deletion(planned.service, planned.id)
 
 /** What Radarr and Sonarr list, to find a planned deletion's title and poster (its service gives none). */
 export interface PosterSources {
@@ -168,7 +173,7 @@ export const plannedDeletionFixes = (
     const libraryId = plannedTitle(entry, sources)
     return {
       fix: {
-        id: FixId.deletion(entry.id),
+        id: plannedFixId(entry),
         kind: "plannedDeletion",
         service: entry.service,
         title: entry.title,
@@ -181,7 +186,9 @@ export const plannedDeletionFixes = (
       },
       target: {
         kind: "deletion",
+        service: entry.service,
         deletionId: entry.id,
+        ...(entry.mediaServerId === undefined ? {} : { mediaServerId: entry.mediaServerId }),
         ...(libraryId === undefined ? {} : { libraryId })
       }
     }

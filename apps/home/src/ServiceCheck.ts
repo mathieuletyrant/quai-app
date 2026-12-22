@@ -27,6 +27,8 @@ export const checkPaths: Record<HomeProtocol.HomeService, string | { readonly pa
     // Its build, which only an administrator reads: Quai reads Silo with an administrator's key.
     silo: "/api/v2/admin/system/build",
     reclaimerr: "/api/v1/system",
+    // Its status, as JSON though it says `text/html`: its version.
+    maintainerr: "/api/app/status",
     seerr: "/api/v1/auth/me",
     cleanuparr: "/api/jobs/QueueCleaner",
     // Its VPN's status: refused (401) unless its role allows the route with this key.

@@ -1,0 +1,122 @@
+{
+  "totalSize": 2,
+  "items": [
+    {
+      "id": 2,
+      "collectionId": 1,
+      "mediaServerId": "c59920328aa8161ef5cd8a0cd7eeb2dc",
+      "tmdbId": 49013,
+      "tvdbId": null,
+      "addDate": "2026-12-22T00:00:00.000Z",
+      "image_path": "https://image.tmdb.org/t/p/w500/okIz1HyxeVOMzYwwHUjH2pHi74I.jpg",
+      "isManual": false,
+      "includedByRule": true,
+      "manualMembershipSource": null,
+      "sizeBytes": 113160,
+      "ruleEvaluationFailed": false,
+      "mediaData": {
+        "id": "c59920328aa8161ef5cd8a0cd7eeb2dc",
+        "title": "Cars 2",
+        "guid": "c59920328aa8161ef5cd8a0cd7eeb2dc",
+        "type": "movie",
+        "addedAt": "2026-12-22T15:01:03.590Z",
+        "providerIds": {
+          "imdb": [
+            "tt1216475"
+          ],
+          "tmdb": [
+            "49013"
+          ],
+          "tvdb": [],
+          "sportarr": []
+        },
+        "mediaSources": [],
+        "path": "/media/movies/Cars 2 (2011)/Cars 2 (2011).mkv",
+        "library": {
+          "id": "",
+          "title": ""
+        },
+        "year": 2011,
+        "durationMs": 30000,
+        "originallyAvailableAt": "2011-06-11T00:00:00.000Z",
+        "contentRating": "G",
+        "ratings": [
+          {
+            "source": "community",
+            "value": 6.204,
+            "type": "audience"
+          },
+          {
+            "source": "critic",
+            "value": 4,
+            "type": "critic"
+          }
+        ],
+        "genres": [],
+        "actors": [],
+        "studios": [
+          "Pixar",
+          "Walt Disney Pictures"
+        ]
+      }
+    },
+    {
+      "id": 1,
+      "collectionId": 1,
+      "mediaServerId": "da0fc1174d13ffeaa79c09237a233aca",
+      "tmdbId": 14160,
+      "tvdbId": null,
+      "addDate": "2026-12-22T00:00:00.000Z",
+      "image_path": "https://image.tmdb.org/t/p/w500/mFvoEwSfLqbcWwFsDjQebn9bzFe.jpg",
+      "isManual": false,
+      "includedByRule": true,
+      "manualMembershipSource": null,
+      "sizeBytes": 75855,
+      "ruleEvaluationFailed": false,
+      "mediaData": {
+        "id": "da0fc1174d13ffeaa79c09237a233aca",
+        "title": "Up",
+        "guid": "da0fc1174d13ffeaa79c09237a233aca",
+        "type": "movie",
+        "addedAt": "2026-12-22T15:01:03.362Z",
+        "providerIds": {
+          "imdb": [
+            "tt1049413"
+          ],
+          "tmdb": [
+            "14160"
+          ],
+          "tvdb": [],
+          "sportarr": []
+        },
+        "mediaSources": [],
+        "path": "/media/movies/Up (2009)/Up (2009).mkv",
+        "library": {
+          "id": "",
+          "title": ""
+        },
+        "year": 2009,
+        "durationMs": 20015,
+        "originallyAvailableAt": "2009-05-28T00:00:00.000Z",
+        "contentRating": "PG",
+        "ratings": [
+          {
+            "source": "community",
+            "value": 7.959,
+            "type": "audience"
+          },
+          {
+            "source": "critic",
+            "value": 9.8,
+            "type": "critic"
+          }
+        ],
+        "genres": [],
+        "actors": [],
+        "studios": [
+          "Pixar"
+        ]
+      }
+    }
+  ]
+}

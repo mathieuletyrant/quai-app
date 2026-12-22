@@ -79,20 +79,20 @@ const opens = (found: Detected, listed: ReadonlySet<string>) => {
   }
 }
 
-/** Reclaimerr's planned deletions; one whose date passed goes at its next run, shown now. */
+/** The planned deletions; one whose date passed goes at its next run, shown now. */
 export const plannedDeletionItems = (
   detected: ReadonlyArray<Detected>,
   now: number,
-  frees: ReadonlyMap<number, number>,
+  frees: ReadonlyMap<string, number>,
   listed: ReadonlySet<string>
 ): ReadonlyArray<UpcomingItem> =>
   detected.flatMap((found): ReadonlyArray<UpcomingItem> => {
     if (found.fix.deletion === undefined || found.target.kind !== "deletion") return []
-    const freesBytes = frees.get(found.target.deletionId)
+    const freesBytes = frees.get(found.fix.id)
     return [{
       id: found.fix.id,
       kind: "plannedDeletion",
-      service: "reclaimerr",
+      service: found.target.service,
       title: found.fix.title,
       ...(found.fix.posterUrl === undefined ? {} : { posterUrl: found.fix.posterUrl }),
       at: dueAt(found.fix.deletion.deletesAt, now),

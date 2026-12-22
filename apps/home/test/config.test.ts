@@ -166,4 +166,12 @@ describe("HomeConfig", () => {
       expect([(yield* configFrom({})).deluge, (yield* configFrom({})).rtorrent]).toEqual([null, null])
       expect((yield* configFrom({})).transmission).toBeNull()
     }))
+
+  it.effect("Maintainerr takes its address alone: its API has no key", () =>
+    Effect.gen(function*() {
+      const config = yield* configFrom({ QUAI_MAINTAINERR_URL: "http://maintainerr:6246/" })
+      expect(config.maintainerr).toEqual({ url: "http://maintainerr:6246", username: null, password: null })
+      expect(config.suggestedUrls).toEqual({})
+      expect((yield* configFrom({})).maintainerr).toBeNull()
+    }))
 })

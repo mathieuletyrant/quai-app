@@ -1,8 +1,11 @@
 import { DownloadClientService, type HomeProtocol, type ServiceCheck, type ServiceSetup } from "@quai/api"
 
-/** A download client takes a login (a user name and a password) where the other services take a key. */
+/**
+ * A download client takes a login (a user name and a password) where the other services take a key; so
+ * does Maintainerr, whose API has no key (the login of a web server in front of it).
+ */
 export const takesLogin = (service: HomeProtocol.HomeService) =>
-  DownloadClientService.literals.some((client) => client === service)
+  service === "maintainerr" || DownloadClientService.literals.some((client) => client === service)
 
 /** What each outcome reads as, in a pill. */
 const checkLabels: Record<ServiceCheck["outcome"], string> = {
@@ -22,7 +25,10 @@ export const checkLabel = (check: ServiceCheck, service: HomeProtocol.HomeServic
 export const serviceGroups: ReadonlyArray<
   { readonly title: string; readonly services: ReadonlyArray<HomeProtocol.HomeService> }
 > = [
-  { title: "Library", services: ["radarr", "sonarr", "prowlarr", "bazarr", "seerr", "reclaimerr", "cleanuparr"] },
+  {
+    title: "Library",
+    services: ["radarr", "sonarr", "prowlarr", "bazarr", "seerr", "reclaimerr", "maintainerr", "cleanuparr"]
+  },
   { title: "Downloads", services: ["qbittorrent", "transmission", "deluge", "rtorrent"] },
   { title: "Media servers", services: ["jellyfin", "plex", "silo"] },
   { title: "VPN", services: ["gluetun"] }

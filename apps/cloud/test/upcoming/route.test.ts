@@ -176,11 +176,11 @@ describe("upcoming route", () => {
       const home = yield* makeFakeHome({ services: ["sonarr", "qbittorrent", "reclaimerr"], answer: vampireHome })
       yield* home.connect
       const shown = yield* ShownSpaceBack
-      expect(yield* shown.of(7)).toBeUndefined()
+      expect(yield* shown.of("deletion-7")).toBeUndefined()
       yield* (yield* Upcoming).check
-      expect(yield* shown.of(7)).toBe(24_491_050_987)
+      expect(yield* shown.of("deletion-7")).toBe(24_491_050_987)
       // Runner, a movie Radarr isn't reached for: not sure, nothing is remembered.
-      expect(yield* shown.of(9)).toBeUndefined()
+      expect(yield* shown.of("deletion-9")).toBeUndefined()
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("each working out remembers the finished torrents, with the space their seed cleanups give back", () =>
@@ -212,7 +212,7 @@ describe("upcoming route", () => {
     Effect.gen(function*() {
       yield* TestClock.setTime(now)
       yield* (yield* Upcoming).check
-      expect(yield* (yield* ShownSpaceBack).of(7)).toBeUndefined()
+      expect(yield* (yield* ShownSpaceBack).of("deletion-7")).toBeUndefined()
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("the space back it shows for each planned deletion is remembered, for when it is carried out", () =>
@@ -225,9 +225,9 @@ describe("upcoming route", () => {
       const deletion = upcoming.items.find((item) => item.title === "Vampire Diaries S06")!
       expect(deletion.freesBytes).toBe(24_491_050_987)
       const shown = yield* ShownSpaceBack
-      expect(yield* shown.of(7)).toBe(24_491_050_987)
+      expect(yield* shown.of("deletion-7")).toBe(24_491_050_987)
       // Runner, a movie Radarr isn't reached for: Upcoming wasn't sure, nothing is remembered.
-      expect(yield* shown.of(9)).toBeUndefined()
+      expect(yield* shown.of("deletion-9")).toBeUndefined()
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a worked-out list: opened again, reads nothing of its own until its next working out", () =>

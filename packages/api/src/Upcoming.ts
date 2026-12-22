@@ -7,7 +7,7 @@ import { Service } from "./Service.ts"
 /**
  * What a row of Upcoming is:
  * - `releaseDay`: a monitored movie or episode without its file, out on that day (coming);
- * - `plannedDeletion`: a title Reclaimerr deletes on its own (going);
+ * - `plannedDeletion`: a title Reclaimerr or Maintainerr deletes on its own (going);
  * - `stuckRemoval`: a download Cleanuparr's queue cleaner takes out at its next strike, if it's still stuck (going);
  * - `seedCleanup`: finished torrents Cleanuparr's download cleaner takes out of the download client, grouped by week (going).
  */
@@ -21,6 +21,7 @@ export const UpcomingService = Service.pick([
   "radarr",
   "sonarr",
   "reclaimerr",
+  "maintainerr",
   "cleanuparr",
   "qbittorrent",
   "transmission",

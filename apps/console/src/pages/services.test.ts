@@ -16,6 +16,9 @@ describe("a service's check, as the Services page says it", () => {
       .toBe("Login refused")
     expect(checkLabel({ outcome: "refused", message: "" }, "qbittorrent")).toBe("Login refused")
     expect([takesLogin("qbittorrent"), takesLogin("transmission"), takesLogin("prowlarr")]).toEqual([true, true, false])
+    // Maintainerr has no key: what it may take is the login of a web server in front of it.
+    expect(takesLogin("maintainerr")).toBe(true)
+    expect(checkLabel({ outcome: "refused", message: "" }, "maintainerr")).toBe("Login refused")
   })
 
   it("unreachable, or another failure", () => {
