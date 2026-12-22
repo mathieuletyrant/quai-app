@@ -1,0 +1,46 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard",
+    ":semanticCommits",
+    ":approveMajorUpdates"
+  ],
+  "timezone": "Europe/Paris",
+  "labels": ["dependencies"],
+  "pinDigests": true,
+  "minimumReleaseAge": "3 days",
+  "packageRules": [
+    {
+      "matchPackageNames": ["effect", "@effect/**", "!@effect/eslint-plugin"],
+      "groupName": "Effect"
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "groupName": "GitHub Actions"
+    },
+    {
+      "matchFileNames": ["apps/ios/**"],
+      "groupName": "iOS packages"
+    },
+    {
+      "matchDatasources": ["docker"],
+      "matchUpdateTypes": ["digest"],
+      "schedule": ["* 0-5 1 * *"]
+    },
+    {
+      "description": "The root's TypeScript is the one typescript-eslint reads, and it does not support TypeScript 7; the catalog's is the compiler.",
+      "matchFileNames": ["package.json"],
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<7"
+    },
+    {
+      "matchPackageNames": ["ghcr.io/mathieuletyrant/**"],
+      "enabled": false
+    },
+    {
+      "matchPackageNames": ["mathieuletyrant/ai-pr-review"],
+      "pinDigests": false
+    }
+  ]
+}

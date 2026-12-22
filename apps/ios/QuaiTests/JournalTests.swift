@@ -14,6 +14,8 @@ struct JournalTests {
     @Test func anEntrysIconSaysWhatHappened() {
         #expect(JournalLook.icon(kind: "media.grabbed") == "arrow.down.to.line")
         #expect(JournalLook.icon(kind: "media.available") == "play.fill")
+        #expect(JournalLook.icon(kind: "library.edit") == "pencil")
+        #expect(JournalLook.icon(kind: "library.edit.failed") == "pencil")
         // A kind without its own icon takes its family's; one Quai doesn't know yet, a plain circle.
         #expect(JournalLook.icon(kind: "library.delete") == "trash")
         #expect(JournalLook.icon(kind: "fix.keep") == "wrench.adjustable")
