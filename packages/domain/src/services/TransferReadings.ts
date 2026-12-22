@@ -1,6 +1,6 @@
-import type { HomeOffline, TransferHour } from "@quai/api"
+import type { TransferHour } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schedule, Schema, Semaphore } from "effect"
-import { HomeDocuments, HomeLink, toOffline } from "../home/HomeLink.ts"
+import { HomeDocuments, HomeLink } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import type { Transfer } from "../integrations/downloadClient.ts"
 import { downloadClientsOf } from "../integrations/downloadClients.ts"
@@ -93,7 +93,7 @@ export class TransferReadings extends Context.Service<TransferReadings, {
   /** Reads each download client's counters, and keeps what they added since their last read. */
   readonly record: Effect.Effect<void>
   /** The last 24 hours; none while no hour of them was kept. */
-  readonly lastDay: Effect.Effect<Option.Option<ReadonlyArray<TransferHour>>, HomeOffline>
+  readonly lastDay: Effect.Effect<Option.Option<ReadonlyArray<TransferHour>>>
 }>()("quai/TransferReadings") {
   static readonly make = Effect.gen(function*() {
     const link = yield* HomeLink
@@ -142,7 +142,10 @@ export class TransferReadings extends Context.Service<TransferReadings, {
       // The 24 hours are in this month, and the one before on its first day.
       const months = monthOf(from) === monthOf(now) ? [yield* month(now)] : [yield* month(from), yield* month(now)]
       return lastDayOf(months, now)
-    }).pipe(Effect.mapError(toOffline))
+    }).pipe(
+      // Hours that can't be read are no hours: the tile keeps its speeds and its counts.
+      Effect.catch(() => Effect.succeed(Option.none<ReadonlyArray<TransferHour>>()))
+    )
 
     return { record, lastDay }
   })

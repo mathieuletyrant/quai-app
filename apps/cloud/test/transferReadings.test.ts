@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DeviceAuth, type HomeProtocol, QuaiApi } from "@quai/api"
+import { HomeDocuments, HomeError } from "@quai/domain/home/HomeLink.ts"
 import {
   addedBy,
   addedSince,
@@ -262,5 +263,20 @@ describe("the transfer readings, on the tile", () => {
       expect(yield* hours).toBeUndefined()
       yield* home.disconnect
       yield* readings.record
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the hours' document can't be read: no hours, and the tile keeps its speeds", () =>
+    Effect.gen(function*() {
+      const { home } = yield* phoneOn(qbittorrent({ up: 1, down: 1 }), ["qbittorrent"])
+      const store = yield* HomeDocuments
+      const unreadable = {
+        ...store,
+        get: () => Effect.fail(new HomeError({ reason: "failed", message: "disk error" }))
+      }
+      const readings = yield* TransferReadings.make.pipe(Effect.provideService(HomeDocuments, unreadable))
+      expect(Option.isNone(yield* readings.lastDay)).toBe(true)
+      // And recording, which reads it first, doesn't fail either.
+      yield* readings.record
+      expect([...home.documents].filter(([key]) => key.startsWith("transfers/"))).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 })

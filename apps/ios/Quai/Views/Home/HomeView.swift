@@ -196,7 +196,8 @@ struct HomeView: View {
             }
             // The disk's last 7 days, once a tile draws them: on the Home, or in the gallery.
             .task(id: layout.isOn(.storageTrend) || showsGallery) {
-                if layout.isOn(.storageTrend) || showsGallery, connection.storageWeek == nil { await connection.loadStorageWeek() }
+                // The gallery reads them each time it opens: closed, nothing reads them again unless the tile is on the Home.
+                if showsGallery || (layout.isOn(.storageTrend) && connection.storageWeek == nil) { await connection.loadStorageWeek() }
             }
             // Once this iPhone's Home is read: the views it chose before each was a tile of its own.
             .task(id: connection.devicePreferences != nil) { keepShownAs() }
