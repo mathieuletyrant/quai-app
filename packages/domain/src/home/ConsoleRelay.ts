@@ -1,5 +1,5 @@
-import { Context, Effect, Layer } from "effect"
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { type Cause, Context, Effect, Layer } from "effect"
+import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HomeLink } from "./HomeLink.ts"
 
 /** Set while a request comes from Quai Home's console, relayed over the link. */
@@ -53,10 +53,20 @@ const webRequest = (request: RelayedRequest) =>
 
 const isJson = (contentType: string | null) => contentType === null || contentType.startsWith("application/json")
 
+const notAnswered = (request: RelayedRequest, cause: Cause.Cause<unknown>) =>
+  Effect.logWarning(`could not answer ${request.method} ${request.path.split("?")[0]}`, cause)
+
+/** What a port answers when the routes fail: the failure's own answer, else a 500, the only one logged. */
+const refused = (request: RelayedRequest, cause: Cause.Cause<unknown>) =>
+  Effect.flatMap(
+    HttpServerError.causeResponse(cause),
+    ([response]) => Effect.as(response.status < 500 ? Effect.void : notAnswered(request, cause), response)
+  )
+
 /**
  * Answers a relayed request with the home's own routes, the same router a port would serve: no
- * second handler for any route. `fromConsole` opens the console's routes to it. Never fails: what
- * goes wrong is a 500, logged.
+ * second handler for any route. `fromConsole` opens the console's routes to it. Never fails: a route
+ * Quai Home doesn't have is a 404 and a parameter it can't read a 400, as on a port; the rest is a 500, logged.
  */
 export const answerRelayed = (
   router: HttpRouter.HttpRouter,
@@ -65,6 +75,7 @@ export const answerRelayed = (
 ): Effect.Effect<RelayedAnswer> =>
   Effect.gen(function*() {
     const response = yield* router.asHttpEffect().pipe(
+      Effect.catchCause((cause) => refused(request, cause)),
       Effect.provideService(HttpServerRequest.HttpServerRequest, HttpServerRequest.fromWeb(webRequest(request))),
       Effect.provideService(FromHomeConsole, options.fromConsole)
     )
@@ -74,12 +85,7 @@ export const answerRelayed = (
     return { status: web.status, body, ...(body === "" || isJson(contentType) ? {} : { contentType: contentType! }) }
   }).pipe(
     Effect.scoped,
-    Effect.catchCause((cause) =>
-      Effect.as(Effect.logWarning(`could not answer ${request.method} ${request.path.split("?")[0]}`, cause), {
-        status: 500,
-        body: ""
-      })
-    )
+    Effect.catchCause((cause) => Effect.as(notAnswered(request, cause), { status: 500, body: "" }))
   )
 
 /**

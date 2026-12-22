@@ -20,8 +20,9 @@ export interface WorkedOutList<A, E, R> {
   /** The last working out while it is recent enough; worked out again otherwise, or on a pull. */
   readonly latest: (asked?: { readonly pull?: boolean }) => Effect.Effect<Kept<A>, E, R>
   /**
-   * An action that changes what the list holds: worked out again once it's done, whatever came of
-   * it. When that working out fails, the one kept predates the action: dropped, never served.
+   * An action that changes what the list holds: worked out again as soon as it's done, whatever came of
+   * it, without the action waiting for it. The one kept predates the action: never served again, a reader
+   * waits for the new one. When that one fails, the one kept is dropped.
    */
   readonly changing: <B, F, S>(effect: Effect.Effect<B, F, S>) => Effect.Effect<B, F, S | R>
 }
@@ -39,7 +40,10 @@ export const workedOutList = <A, E, R>(options: {
     /** The last working out, and its number: how many had begun once it did. */
     let kept: (Kept<A> & { readonly number: number }) | undefined
     let begun = 0
-    const isRecent = (last: Kept<A>, now: number) => now - last.startedAt < options.everyMs
+    /** The last working out begun before the last action: it, and those before it, are outdated. */
+    let outdated = 0
+    const isRecent = (last: NonNullable<typeof kept>, now: number) =>
+      last.number > outdated && now - last.startedAt < options.everyMs
 
     const workOutKept = (why: WorkingOut) =>
       Effect.gen(function*() {
@@ -68,7 +72,14 @@ export const workedOutList = <A, E, R>(options: {
       changing: (effect) =>
         Effect.ensuring(
           effect,
-          Effect.ignore(Effect.tapError(workOutKept("change"), () => Effect.sync(() => (kept = undefined))))
+          Effect.suspend(() => {
+            outdated = begun
+            return workOutKept("change").pipe(
+              Effect.tapError(() => Effect.sync(() => (kept = undefined))),
+              Effect.ignore,
+              Effect.forkDetach({ startImmediately: true })
+            )
+          })
         )
     }
   })

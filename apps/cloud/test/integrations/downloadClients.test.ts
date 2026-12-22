@@ -39,7 +39,7 @@ describe("the home's download clients", () => {
 
 describe("a download, looked for in every client", () => {
   const both: WatchContext["services"] = ["transmission", "deluge"]
-  const gone = "deadbeef"
+  const gone = "deadbeef".repeat(5)
   const inTransmission = JSON.stringify(fixture("transmission/torrent-get-progress.json"))
   const inDeluge = JSON.stringify(fixture("deluge/torrents-status-progress.json"))
   const noneInTransmission = JSON.stringify({ arguments: { torrents: [] }, result: "success" })

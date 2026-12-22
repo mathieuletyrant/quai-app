@@ -57,7 +57,7 @@ describe("Deluge's torrents", () => {
 
   it.effect("a grab it no longer has is removed after a minute; an answer it refused removes nothing", () =>
     Effect.gen(function*() {
-      const running = on([dune, "deadbeef"])
+      const running = on([dune, "deadbeef".repeat(5)])
       const [watch] = watcher.watches(running)
       const read = (status: number, answer: string) => watcher.read({ watch: watch!, status, body: answer }, running)
       yield* read(200, body("torrents-status-progress"))
@@ -65,7 +65,7 @@ describe("Deluge's torrents", () => {
       expect((yield* read(200, body("torrents-status-progress"))).map((event) => [event.type, event.downloadId]))
         .toEqual([
           ["download.progress", dune],
-          ["download.removed", "deadbeef"]
+          ["download.removed", "deadbeef".repeat(5)]
         ])
       expect(yield* read(200, refused)).toEqual([])
       expect(yield* read(200, "<html>")).toEqual([])

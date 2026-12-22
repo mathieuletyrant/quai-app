@@ -53,18 +53,25 @@ describe("qBittorrent", () => {
   const watcher = qbittorrent.watcher!
 
   it("watches the torrents of the activities whose step shows progress, in one stable watch", () => {
-    expect(watcher.watches(ctx([activity(0, null), activity(2, "c")]))).toEqual([])
-    expect(watcher.watches(ctx([activity(1, "b"), activity(1, "a"), activity(1, "a")]))).toEqual([{
+    expect(watcher.watches(ctx([activity(0, null), activity(2, "c".repeat(40))]))).toEqual([])
+    expect(
+      watcher.watches(ctx([activity(1, "b".repeat(40)), activity(1, "a".repeat(40)), activity(1, "a".repeat(40))]))
+    ).toEqual([{
       id: torrentsWatchId,
       service: "qbittorrent",
-      path: "/api/v2/torrents/info?hashes=a%7Cb",
+      path: `/api/v2/torrents/info?hashes=${"a".repeat(40)}%7C${"b".repeat(40)}`,
       everySeconds: 5
     }])
   })
 
+  it("asks nothing about a grab sent to a Usenet client: its job id is no torrent's", () => {
+    expect(watcher.watches(ctx([activity(1, "SABnzbd_nzo_p86tgx"), activity(1, "3f2a9c5e7b1d4e6f8a0b2c4d6e8f0a1b")])))
+      .toEqual([])
+  })
+
   it.effect("reads progress, speed and ETA from the torrents; an unknown ETA is left out", () =>
     Effect.gen(function*() {
-      const [watch] = watcher.watches(ctx([activity(1, "a")]))
+      const [watch] = watcher.watches(ctx([activity(1, "a".repeat(40))]))
       const events = yield* watcher.read({
         watch: watch!,
         status: 200,
@@ -104,7 +111,7 @@ describe("qBittorrent", () => {
 
   it.effect("the read reports the removed grabs with the progress of the others", () =>
     Effect.gen(function*() {
-      const running = [activity(1, "8f1c0e3a9b7d6c5e4f3a2b1c0d9e8f7a6b5c4d3e"), activity(1, "deadbeef")]
+      const running = [activity(1, "8f1c0e3a9b7d6c5e4f3a2b1c0d9e8f7a6b5c4d3e"), activity(1, "deadbeef".repeat(5))]
       yield* TestClock.adjust("1 minute")
       const [watch] = watcher.watches(ctx(running))
       const events = yield* watcher.read({
@@ -115,7 +122,7 @@ describe("qBittorrent", () => {
       expect(events.map((event) => [event.type, event.downloadId])).toEqual([
         ["download.progress", "8f1c0e3a9b7d6c5e4f3a2b1c0d9e8f7a6b5c4d3e"],
         ["download.progress", "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"],
-        ["download.removed", "deadbeef"]
+        ["download.removed", "deadbeef".repeat(5)]
       ])
       // An answer qBittorrent couldn't give removes nothing.
       expect(yield* watcher.read({ watch: watch!, status: 403, body: "Forbidden" }, ctx(running))).toEqual([])

@@ -15,7 +15,8 @@ The rules each worked-out list follows:
    again every 10 minutes only. A pull and an action read it all anew; a service's webhook reads its own anew.
 2. Worked out at startup; the app waits for that first working out rather than seeing an empty list.
 3. Worked out again right after an action that changes it (Keep, Let it go, hide, the kinds
-   watched…).
+   watched…). The action answers without waiting for it; whoever reads the list meanwhile does, and never
+   gets the one from before the action.
 4. A pull works it out again, reading the services anew. The other iPhones are notified of what's
    new; the one that pulled isn't: it has just seen it.
 5. A service that didn't answer keeps its last items, with since when it is silent, and isn't

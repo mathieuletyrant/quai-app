@@ -42,11 +42,15 @@ export const canRemove = (client: DownloadClient): client is FreeingClient => cl
 export const isDownloadClient = (service: string): service is DownloadClientService =>
   DownloadClientServices.literals.some((candidate) => candidate === service)
 
+/** A torrent's info hash. A grab sent to a Usenet client has a job id instead: no client Quai reads can have it. */
+const isTorrentHash = (downloadId: string | null) =>
+  downloadId !== null && /^([0-9a-f]{40}|[0-9a-f]{64})$/i.test(downloadId)
+
 /** Running activities on a torrent whose current step shows progress. */
 const downloading = (context: WatchContext): ReadonlyArray<Activity> =>
   runningWhere(
     context,
-    (activity, flow) => activity.downloadId !== null && flow.steps[activity.stepIndex]?.show.progress === true
+    (activity, flow) => isTorrentHash(activity.downloadId) && flow.steps[activity.stepIndex]?.show.progress === true
   )
 
 export const torrentsWatchId = (service: DownloadClientService) => `${service}:torrents`
@@ -117,6 +121,11 @@ export const removedDownloads = (
 export const downloadProgress = (client: DownloadClient, presence: Presence = makePresence()): Integration => {
   const hashesOf = (context: WatchContext) =>
     [...new Set(downloading(context).map((activity) => activity.downloadId!))].sort()
+  const removedNow = (context: WatchContext) =>
+    Effect.map(Clock.currentTimeMillis, (now) => {
+      const reached = downloadClientsOf(context.services)
+      return removedDownloads(downloading(context), (id) => presence.inNone(id, reached), now)
+    })
   return {
     service: client.service,
     watcher: {
@@ -135,11 +144,12 @@ export const downloadProgress = (client: DownloadClient, presence: Presence = ma
             return []
           }
           presence.answered(client.service, hashes, torrents.value)
-          const now = yield* Clock.currentTimeMillis
-          const reached = downloadClientsOf(context.services)
-          const removed = removedDownloads(downloading(context), (id) => presence.inNone(id, reached), now)
-          return [...torrents.value.map(progressEvent), ...removed]
+          return [...torrents.value.map(progressEvent), ...(yield* removedNow(context))]
         }),
+      // An answer that stays the same isn't sent again: one gone within its first minute is only seen as time passes.
+      // `presence` is every client's: the first one reached speaks for all.
+      tick: (context) =>
+        downloadClientsOf(context.services)[0]?.service === client.service ? removedNow(context) : Effect.succeed([]),
       failed: () =>
         Effect.sync(() => {
           presence.silent(client.service)
