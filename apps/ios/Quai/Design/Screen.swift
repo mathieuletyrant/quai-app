@@ -9,11 +9,16 @@ struct Screen<Header: View, Content: View>: View {
     /// Each view of the content a row of a List, so a row can take `swipeActions` (only a List's
     /// rows can): laid out as the plain page, the List's own look taken away.
     var swipeableRows = false
+    /// The content is at least as tall as the page: a view of it that takes the room left (the Home's
+    /// Edit Home) stays at the page's foot, however short the rest.
+    var fillsPage = false
     @ViewBuilder var header: Header
     @ViewBuilder var content: Content
     /// True on a pushed page, and on a sheet's root: SwiftUI tells the two apart no further.
     @Environment(\.isPresented) private var isPresented
     @State private var topSafeArea: CGFloat = 0
+    /// The page's height, between what iOS keeps at the top and the tab bar.
+    @State private var pageHeight: CGFloat = 0
 
     private var headerClearance: CGFloat { Metrics.headerClearance(safeArea: topSafeArea, inSheet: isSheetRoot) }
 
@@ -22,6 +27,7 @@ struct Screen<Header: View, Content: View>: View {
             if swipeableRows { rows } else { page }
         }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topSafeArea = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pageHeight = $0 }
         .scrollIndicators(.hidden)
         .background(Palette.background.ignoresSafeArea())
         // The content scrolls under a blurred status bar, never through the clock.
@@ -46,6 +52,7 @@ struct Screen<Header: View, Content: View>: View {
             .padding(.horizontal, Metrics.gutter)
             .padding(.top, headerClearance)
             .padding(.bottom, Metrics.tabBarClearance)
+            .frame(minHeight: fillsPage ? pageHeight : nil, alignment: .top)
         }
     }
 

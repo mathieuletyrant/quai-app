@@ -133,7 +133,7 @@ struct HomeView: View {
 
     var body: some View {
         NavigationStack {
-            Screen {
+            Screen(fillsPage: true) {
                 TabHeader(eyebrow: Date.now.eyebrow, title: Date.now.partOfDay) {
                     if !isLoading, pages.count > 1 {
                         BoardDots(boards: boardsShown, new: newBoard, current: boardOnScreen) {
@@ -168,7 +168,7 @@ struct HomeView: View {
                             HiddenTilesBar(tiles: layout.hiddenTiles, edit: edit)
                                 .transition(.opacity)
                         }
-                        // Under tiles only: none yet (nothing read, the server out of reach), nothing to edit.
+                        // At the page's foot, with tiles only: none yet (nothing read, the server out of reach), nothing to edit.
                         if !editing, !boardsShown.isEmpty {
                             EditHomeButton(edit: edit)
                                 .transition(.opacity)
