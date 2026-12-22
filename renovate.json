@@ -1,0 +1,32 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard",
+    ":semanticCommits",
+    ":approveMajorUpdates"
+  ],
+  "timezone": "Europe/Paris",
+  "labels": ["dependencies"],
+  "pinDigests": true,
+  "minimumReleaseAge": "3 days",
+  "packageRules": [
+    {
+      "matchPackageNames": ["effect", "@effect/**", "!@effect/eslint-plugin"],
+      "groupName": "Effect"
+    },
+    {
+      "matchDatasources": ["docker"],
+      "matchUpdateTypes": ["digest"],
+      "schedule": ["* 0-5 1 * *"]
+    },
+    {
+      "matchPackageNames": ["ghcr.io/mathieuletyrant/**"],
+      "enabled": false
+    },
+    {
+      "matchPackageNames": ["mathieuletyrant/ai-pr-review"],
+      "pinDigests": false
+    }
+  ]
+}

@@ -14,13 +14,14 @@ concurrency:
 
 # The release PR holds the changelog and the version numbers only, on code that every PR merged into main already ran
 # through this workflow: its jobs are skipped (the ones that need them follow), and `required` passes in seconds.
-# It is told apart by its author, the mathieu-release App (release.yml), which no other PR can have: a branch name or
-# a title is chosen by whoever opens the PR, a fork's included. Written once, on `lint`; the other jobs reuse it
-# (`*not-the-release-pr`). A dispatch has no PR, so it runs it all.
+# It is told apart by its author, the mathieu-release App (release.yml), which no fork's PR can have, and by
+# release-please's branch: the App also opens Renovate's PRs (renovate.yml), on `renovate/…` branches, and those run
+# it all. Neither alone is enough: a branch name is chosen by whoever opens the PR. Written once, on `lint`; the other
+# jobs reuse it (`*not-the-release-pr`). A dispatch has no PR, so it runs it all.
 jobs:
   # TypeScript's types, lint and format: pnpm check (tsc in every package, then ESLint with dprint).
   lint:
-    if: &not-the-release-pr ${{ github.event.pull_request.user.login != 'mathieu-release[bot]' }}
+    if: &not-the-release-pr ${{ !(github.event.pull_request.user.login == 'mathieu-release[bot]' && startsWith(github.head_ref, 'release-please--')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
