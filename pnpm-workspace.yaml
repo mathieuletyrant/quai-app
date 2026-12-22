@@ -13,7 +13,7 @@ catalog:
   "@effect/platform-node": 4.2.1
   "@effect/vitest": 4.2.1
   vitest: 5.1.2
-  typescript: 7.0.2
+  typescript: 7.1.2
   "@types/node": 22.20.8
 
 # A dependency published less than 3 days ago is not resolved, the same wait Renovate applies (renovate.json).
