@@ -19,6 +19,13 @@ struct WhatsNew {
     /// changed `packages/domain` or `apps/home` too has `needsHome`, the release it ships in: the next minor.
     static let current = WhatsNew(novelties: [
         Novelty(
+            id: "torrentSwipes",
+            systemImage: "hand.draw",
+            title: "Swipe a torrent",
+            line: "In Transfers, a swipe right pauses or resumes a torrent, a swipe left removes it. A long press offers both.",
+            needsHome: torrentsHome
+        ),
+        Novelty(
             id: "editTitle",
             systemImage: "slider.horizontal.3",
             title: "Edit a title",
@@ -43,7 +50,7 @@ struct WhatsNew {
             id: "torrents",
             systemImage: "arrow.up.arrow.down",
             title: "Every torrent, live",
-            line: "Tap the Transfers tile: what each torrent takes and sends now. Tap one to pause, resume or remove it.",
+            line: "Tap the Transfers tile: what each torrent takes and sends now. Swipe one to pause, resume or remove it.",
             needsHome: torrentsHome
         ),
         Novelty(

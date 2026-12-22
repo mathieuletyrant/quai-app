@@ -151,6 +151,25 @@ struct TorrentsTests {
         #expect(TorrentAction.remove.failureTitle == "Can't remove the torrent")
     }
 
+    @Test func aSwipeFromTheLeadingEdgePausesOrResumesFromTheTrailingOneRemoves() throws {
+        let going = try torrent("A", "downloading", progress: 0.4)
+        #expect(going.actions(swiped: .leading) == [.pause])
+        #expect(going.actions(swiped: .trailing) == [.remove])
+        #expect(try torrent("A", "paused").actions(swiped: .leading) == [.resume])
+        #expect(try torrent("A", "error").actions(swiped: .leading) == [.resume])
+        // rTorrent deletes no file: nothing behind the trailing edge.
+        let kept = try JSONDecoder().decode(Torrent.self, from: Data(
+            #"{"hash":"a","name":"A","client":"rtorrent","state":"seeding","progress":1,"sizeBytes":1,"down":0,"up":0,"ratio":1,"removable":false}"#.utf8
+        ))
+        #expect(kept.actions(swiped: .leading) == [.pause])
+        #expect(kept.actions(swiped: .trailing).isEmpty)
+    }
+
+    @Test func aNameWrapsAtItsDotsAndOneWithoutIsLeftAsItIs() throws {
+        #expect(try torrent("Dune.2021.MULTi").wrappingName == "Dune.\u{200B}2021.\u{200B}MULTi")
+        #expect(try torrent("Cosmos Laundromat").wrappingName == "Cosmos Laundromat")
+    }
+
     @Test func theHeaderCountsThemAndAddsTheirSpeedsUp() throws {
         let all = try [torrent("A", speeds: [1000, 200]), torrent("B", speeds: [500, 0])]
         #expect(all.summary == "2 torrents · ↓ \(Format.speed(1500)) · ↑ \(Format.speed(200))")

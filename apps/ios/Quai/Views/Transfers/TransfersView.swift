@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Transfers (GLOSSARY): every torrent of the home's download clients, with what each does now,
 /// followed (GLOSSARY: Follow) while the screen is shown. Filtered to what downloads, seeds or is
-/// stopped, searched at its foot, sorted from its menu; opened from a title's page, on that title's torrents alone. A tap
-/// on a torrent pauses it, resumes it, or removes it from its client with its files.
+/// stopped, searched at its foot, sorted from its menu; opened from a title's page, on that title's torrents alone. A swipe
+/// on a torrent pauses it or resumes it, or removes it from its client with its files; its long press offers the same.
 struct TransfersView: View {
     @Environment(Connection.self) private var connection
     @Environment(\.scenePhase) private var scenePhase
@@ -24,7 +24,7 @@ struct TransfersView: View {
 
     var body: some View {
         let shown = torrents.shown(filter, focus: focus, search: search, by: sort)
-        Screen {
+        Screen(swipeableRows: true) {
             ScreenHeader(title: "Transfers", subtitle: read.map(\.torrents.summary)) {
                 MenuCapsule { sortMenu }
             }
@@ -42,29 +42,18 @@ struct TransfersView: View {
                 MessageTile(title: "No torrent", message: filter.noneLine(search: search), systemImage: "arrow.up.arrow.down", color: Palette.transfers)
             }
             if !shown.isEmpty {
-                // Lazy: a home seeds hundreds.
                 let namesClient = torrents.namesClient
-                LazyVStack(spacing: 0) {
-                    ForEach(shown) { torrent in
-                        if torrent.id != shown.first?.id { Rectangle().fill(Palette.separator).frame(height: 1) }
-                        Menu {
-                            ForEach(torrent.actions, id: \.self) { action in
-                                Button(action.label, systemImage: action.systemImage, role: action == .remove ? .destructive : nil) {
-                                    if action == .remove { removing = torrent } else { act(action, on: torrent) }
-                                }
-                            }
-                        } label: {
-                            TorrentRow(torrent: torrent, namesClient: namesClient)
-                                .opacity(asking.isWaiting(for: torrent.id) ? 0.4 : 1)
-                        }
-                        .buttonStyle(.plain)
+                ForEach(shown) { torrent in
+                    TorrentRow(torrent: torrent, namesClient: namesClient)
+                        .opacity(asking.isWaiting(for: torrent.id) ? 0.4 : 1)
+                        .swipeActions(edge: .leading) { buttons(torrent.actions(swiped: .leading), on: torrent, swiped: true) }
+                        .swipeActions(edge: .trailing) { buttons(torrent.actions(swiped: .trailing), on: torrent, swiped: true) }
+                        .contextMenu { buttons(torrent.actions, on: torrent) }
                         .disabled(asking.isWaiting)
-                    }
                 }
-                .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
-                .animation(.smooth(duration: 0.3), value: shown.map(\.id))
             }
         }
+        .animation(.smooth(duration: 0.3), value: shown.map(\.id))
         .safeAreaInset(edge: .bottom) {
             SearchField(prompt: "Search torrents", text: $search, focused: $searching)
                 .accessibilityIdentifier("torrents-search")
@@ -97,6 +86,17 @@ struct TransfersView: View {
         asking.run(torrent.id, failing: action.failureTitle) { try await connection.act(action, on: torrent) }
     }
 
+    /// A torrent's actions, in its swipe or its long press. Remove asks first: swiped, it is red without the
+    /// destructive role, which would slide the row away before the answer.
+    @ViewBuilder private func buttons(_ actions: [TorrentAction], on torrent: Torrent, swiped: Bool = false) -> some View {
+        ForEach(actions, id: \.self) { action in
+            Button(action.label, systemImage: action.systemImage, role: action == .remove && !swiped ? .destructive : nil) {
+                if action == .remove { removing = torrent } else { act(action, on: torrent) }
+            }
+            .tint(action == .remove ? Palette.alert : Palette.transfers)
+        }
+    }
+
     private var sortMenu: some View {
         Menu {
             Picker("Sort by", selection: $sort) {
@@ -109,7 +109,7 @@ struct TransfersView: View {
     }
 }
 
-/// One torrent, the label of its menu: its name on one line, cut when too long, its bar while it hasn't everything, what it does now, then its size, its
+/// One torrent, on its own card: its name, on two lines at most, its bar while it hasn't everything, what it does now, then its size, its
 /// ratio and where it announces.
 private struct TorrentRow: View {
     let torrent: Torrent
@@ -124,17 +124,17 @@ private struct TorrentRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(torrent.name)
-                .font(QuaiFont.caption)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(torrent.wrappingName)
+                .font(QuaiFont.bodyEmphasized)
                 .foregroundStyle(Palette.primaryText)
-                .lineLimit(1)
+                .lineLimit(2)
             if torrent.showsProgress {
-                ProgressBar(value: torrent.progress, color: color, height: 4)
-                    .padding(.vertical, 2)
+                ProgressBar(value: torrent.progress, color: color)
+                    .padding(.vertical, 4)
             }
             Text(torrent.stateLine)
-                .font(QuaiFont.caption.weight(.semibold))
+                .font(QuaiFont.subheadline.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(torrent.state == .error ? Palette.alert : Palette.secondaryText)
                 .rolls(with: torrent.stateLine)
@@ -143,10 +143,10 @@ private struct TorrentRow: View {
                 .monospacedDigit()
                 .foregroundStyle(Palette.tertiaryText)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(Metrics.tilePadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
+        .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }

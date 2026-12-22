@@ -311,8 +311,8 @@ speeds, the time left, its size, its ratio, its tracker, and its client in a hom
 shown all, or those downloading, seeding or *stopped* (paused or in error); searched by name or
 tracker; sorted by activity
 (what comes down first, then what goes up) until the iPhone chooses another order; followed too.
-A tap on a torrent *pauses* it or *resumes* it, or *removes* it from its client with its files,
-after a confirmation (not rTorrent's, which deletes no file); a removal is in the journal.
+A swipe right on a torrent *pauses* it or *resumes* it, a swipe left *removes* it from its client with its files,
+after a confirmation (not rTorrent's, which deletes no file); a long press offers the same. A removal is in the journal.
 A row of a **title's torrents** opens it on that title's alone, a chip taking the title off. With
 a Quai Home before 3.46.0, the tile and those rows open nothing.
 _Avoid_: downloads (a **Download** is a title's), speeds (for the tile), traffic
