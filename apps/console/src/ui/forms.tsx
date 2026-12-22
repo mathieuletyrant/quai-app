@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode } from "react"
+import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react"
 import { cx } from "./cx.ts"
 import { Icon } from "./icons.tsx"
 
@@ -11,6 +11,41 @@ export function Field(
       {children}
       {hint && <span className="text-caption leading-relaxed text-faint">{hint}</span>}
     </label>
+  )
+}
+
+/**
+ * A field on one line of a form: its label on the left, its controls on the right; stacked on phones.
+ * `help` is said by the mark beside the label, on hover.
+ */
+export function FieldRow(
+  { label, help, hint, children }: { label: string; help?: string; hint?: ReactNode; children?: ReactNode }
+) {
+  return (
+    <div className="grid gap-x-6 gap-y-1.5 md:grid-cols-[9rem_minmax(0,1fr)]">
+      <span className="flex items-center gap-1.5 text-body text-muted md:h-9">
+        {label}
+        {help && (
+          // Its own bubble: the browser's (a title) comes late, and never on a touch screen.
+          <span
+            tabIndex={0}
+            className="group relative flex cursor-help text-faint outline-none hover:text-muted focus:text-muted"
+          >
+            <Icon name="info" size={13} />
+            <span
+              role="tooltip"
+              className="pointer-events-none absolute top-full left-0 z-40 mt-2 hidden w-64 rounded-control bg-raised px-3 py-2 text-caption leading-relaxed text-text-2 shadow-pop ring-1 ring-line-strong group-hover:block group-focus:block"
+            >
+              {help}
+            </span>
+          </span>
+        )}
+      </span>
+      <div className="flex min-w-0 flex-col gap-2">
+        {children}
+        {hint && <span className="text-caption leading-relaxed text-faint">{hint}</span>}
+      </div>
+    </div>
   )
 }
 
@@ -29,6 +64,20 @@ export function Input({ invalid, className, ...props }: InputHTMLAttributes<HTML
       aria-invalid={invalid || undefined}
       className={cx(fieldClass, invalid ? "border-danger" : "border-line-strong", className)}
     />
+  )
+}
+
+/** One choice among many, in a list that opens: the browser's own, drawn as the other fields. */
+export function Select({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <span className={cx("relative block min-w-0", className)}>
+      <select {...props} className={cx(fieldClass, "appearance-none border-line-strong pr-9")}>{children}</select>
+      <Icon
+        name="chevronDown"
+        size={14}
+        className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted"
+      />
+    </span>
   )
 }
 

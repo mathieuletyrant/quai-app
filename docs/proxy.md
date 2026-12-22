@@ -93,3 +93,23 @@ logged nor shown: the console's Settings page and pairing panel list the header 
 
 Check from outside: `curl https://quai.example.com/api/health` is refused, and the same with
 `-H "CF-Access-Client-Id: …" -H "CF-Access-Client-Secret: …"` answers `{"status":"ok",…}`.
+
+## A service behind a proxy
+
+Quai Home usually calls the services next to it, by a name or an address of the home. When it
+reaches one through a reverse proxy that wants headers (Quai Home on another machine, a service
+published behind Cloudflare Access), give it that service's access headers: in the console's Services
+page (a service's **Access headers**, which shows their names once saved, never their values), or on
+Quai Home, where a variable wins over the page:
+
+```sh
+QUAI_RADARR_URL=https://radarr.example.com
+QUAI_RADARR_HEADERS="CF-Access-Client-Id: <client id>; CF-Access-Client-Secret: <client secret>"
+```
+
+- One variable per service: `QUAI_SONARR_HEADERS`, `QUAI_QBITTORRENT_HEADERS`, `QUAI_JELLYFIN_HEADERS`…
+- Written as `QUAI_CLOUD_PUBLIC_HEADERS` above, with the same names refused. A header the service's
+  own key uses (`X-Api-Key`) keeps the key.
+- Quai Home sends them with every call to that service, a download client's login included. They never
+  leave Quai Home, and a report's logs have their values taken out.
+- Malformed, Quai Home doesn't start and says which variable.

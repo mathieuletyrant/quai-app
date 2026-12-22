@@ -1,4 +1,5 @@
 import { HomeProtocol, type WebAddresses } from "@quai/api"
+import { type AccessHeader, parseAccessHeaders } from "@quai/domain/PublicAccess.ts"
 import { Config, Context, Effect, Layer, Option, Redacted, Schema } from "effect"
 
 export interface ServiceEndpoint {
@@ -12,6 +13,21 @@ export interface LoginEndpoint {
   readonly username: string | null
   readonly password: Redacted.Redacted<string> | null
 }
+
+/**
+ * Each service's access headers, from its `QUAI_<SERVICE>_HEADERS`. Malformed ones stop Quai Home at
+ * startup: a service called without them would only say "Error".
+ */
+const accessHeadersFromEnvironment = Effect.gen(function*() {
+  const accessHeaders: Partial<Record<HomeProtocol.HomeService, ReadonlyArray<AccessHeader>>> = {}
+  for (const service of HomeProtocol.HomeService.literals) {
+    const variable = `QUAI_${service.toUpperCase()}_HEADERS`
+    const text = yield* Config.option(Config.String(variable))
+    const headers = Option.isSome(text) ? yield* parseAccessHeaders(text.value, variable) : []
+    if (headers.length > 0) accessHeaders[service] = headers
+  }
+  return accessHeaders
+})
 
 /**
  * Everything Quai Home reads from `QUAI_*` environment variables. A service set here (URL, and key
@@ -80,6 +96,11 @@ export class HomeConfig extends Context.Service<HomeConfig, {
    * console's Services page fills in, so only the key is pasted.
    */
   readonly suggestedUrls: Partial<Record<HomeProtocol.HomeService, string>>
+  /**
+   * The access headers of a service behind a reverse proxy (`QUAI_RADARR_HEADERS`…): sent with every call
+   * Quai Home makes to it, wherever its address and key are set. They never leave Quai Home.
+   */
+  readonly accessHeaders: Partial<Record<HomeProtocol.HomeService, ReadonlyArray<AccessHeader>>>
 }>()("quai-home/HomeConfig") {
   static readonly layer = Layer.effect(
     HomeConfig,
@@ -138,6 +159,7 @@ export class HomeConfig extends Context.Service<HomeConfig, {
           }
         }
       }
+      const accessHeaders = yield* accessHeadersFromEnvironment
       const nonEmpty = (value: Option.Option<string>) =>
         Option.filter(Option.map(value, (text) => text.trim()), (text) => text !== "")
       const password = yield* secret("QUAI_HOME_PASSWORD")
@@ -173,6 +195,7 @@ export class HomeConfig extends Context.Service<HomeConfig, {
         deluge: yield* login("DELUGE"),
         rtorrent: yield* login("RTORRENT"),
         suggestedUrls,
+        accessHeaders,
         webAddresses
       }
     })

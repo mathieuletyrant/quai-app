@@ -1,4 +1,5 @@
 import {
+  type AccessHeaderInput,
   DownloadClientService,
   type HomeProtocol,
   InvalidService,
@@ -9,6 +10,7 @@ import {
   type WebAddressField
 } from "@quai/api"
 import type { WebUrls } from "@quai/domain/home/HomeLink.ts"
+import { type AccessHeader, checkAccessHeaders } from "@quai/domain/PublicAccess.ts"
 import { Context, Effect, FileSystem, Layer, PubSub, Redacted, Ref, Schema, type Scope } from "effect"
 import { randomBytes } from "node:crypto"
 import { dirname, join } from "node:path"
@@ -18,8 +20,8 @@ import { StoreError } from "./Errors.ts"
 type HomeService = HomeProtocol.HomeService
 
 /**
- * What `services.json` holds: what the Services page saved, keys in clear (the file is 0600). A
- * service may hold its web addresses alone, when the environment sets its address and key.
+ * What `services.json` holds: what the Services page saved, keys and access headers in clear (the
+ * file is 0600). A service may hold its web addresses alone, when the environment sets its address and key.
  */
 const Saved = Schema.Record(
   Schema.String,
@@ -27,6 +29,8 @@ const Saved = Schema.Record(
     url: Schema.optionalKey(Schema.String),
     secret: Schema.optionalKey(Schema.String),
     username: Schema.optionalKey(Schema.String),
+    /** Its access headers, for a service behind a proxy. */
+    accessHeaders: Schema.optionalKey(Schema.Array(Schema.Struct({ name: Schema.String, value: Schema.String }))),
     webUrl: Schema.optionalKey(Schema.String),
     publicUrl: Schema.optionalKey(Schema.String)
   })
@@ -70,6 +74,37 @@ export const endpointOf = (service: HomeService, saved: SavedService): Endpoints
     ? null
     : { url: saved.url, apiKey: Redacted.make(saved.secret) }
 
+/** Each service's access headers, for those that have some. */
+export type ServiceAccessHeaders = Partial<Record<HomeService, ReadonlyArray<AccessHeader>>>
+
+/** The access headers saved for a service; a file edited by hand into something unreadable has none. */
+const savedAccessHeaders = (saved: SavedService | undefined): ReadonlyArray<AccessHeader> => {
+  const read = checkAccessHeaders(saved?.accessHeaders ?? [])
+  return typeof read === "string" ? [] : read
+}
+
+/**
+ * The access headers the Services page sends, as they are saved: left out, the saved ones; none, none;
+ * else those sent, each without a value keeping the one saved under its name, refused when one can't be used.
+ */
+const accessHeadersToSave = (
+  sent: ReadonlyArray<AccessHeaderInput> | undefined,
+  before: SavedService | undefined
+): SavedService["accessHeaders"] | InvalidService => {
+  if (sent === undefined) return before?.accessHeaders
+  const savedValue = (name: string) =>
+    before?.accessHeaders?.find((header) => header.name.toLowerCase() === name.trim().toLowerCase())?.value
+  const entries = sent.map((header) => ({
+    name: header.name.trim(),
+    value: header.value === undefined || header.value.trim() === ""
+      ? savedValue(header.name) ?? ""
+      : header.value.trim()
+  }))
+  const checked = checkAccessHeaders(entries)
+  if (typeof checked === "string") return new InvalidService({ message: `Access headers: ${checked}` })
+  return entries.length === 0 ? undefined : entries
+}
+
 /** An address as typed: trimmed, without its trailing slash, and http(s) or refused. */
 const addressOf = (typed: string): string | InvalidService => {
   const url = typed.trim().replace(/\/+$/, "")
@@ -109,8 +144,8 @@ export const mergedWeb = (input: WebAddresses, before: SavedService | undefined)
 
 /**
  * Checks what the Services page sends, and merges it into what was saved: a secret left out keeps
- * the saved one, and the web addresses stay. A URL must be http(s); every service but a download
- * client needs a key.
+ * the saved one, as access headers left out do, and the web addresses stay. A URL must be http(s);
+ * every service but a download client needs a key.
  */
 export const merged = (
   service: HomeService,
@@ -123,12 +158,15 @@ export const merged = (
   if (!takesLogin(service) && secret === undefined) {
     return new InvalidService({ message: "The API key is missing" })
   }
+  const accessHeaders = accessHeadersToSave(input.accessHeaders, before)
+  if (accessHeaders instanceof InvalidService) return accessHeaders
   const username = input.username?.trim()
   return {
     ...webOf(before),
     url,
     ...(secret === undefined ? {} : { secret }),
-    ...(takesLogin(service) && username !== undefined && username !== "" ? { username } : {})
+    ...(takesLogin(service) && username !== undefined && username !== "" ? { username } : {}),
+    ...(accessHeaders === undefined ? {} : { accessHeaders })
   }
 }
 
@@ -140,13 +178,15 @@ const withoutConnection = (all: Saved, service: HomeService): Saved => {
 }
 
 /**
- * The services' addresses and keys, and their web addresses: the environment's
+ * The services' addresses, keys and access headers, and their web addresses: the environment's
  * (`QUAI_RADARR_URL`…), which win, and what the console's Services page saved in
  * `/data/services.json`. Never sent to the Cloud: the Home only tells it which services it
  * reaches. A change applies at once, and is published to `changes`.
  */
 export class ServiceSettings extends Context.Service<ServiceSettings, {
   readonly current: Effect.Effect<Endpoints>
+  /** The access headers of each service behind a proxy: `QUAI_RADARR_HEADERS`, which wins, else those saved. */
+  readonly accessHeaders: Effect.Effect<ServiceAccessHeaders>
   /** Where an iPhone opens each service's site, at home first, then from outside. */
   readonly webUrls: Effect.Effect<WebUrls>
   /** Each service as the Services page shows it: its source, its address, never its key. */
@@ -193,6 +233,25 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
         return result as unknown as Endpoints
       }
 
+      const accessHeadersOf = (service: HomeService, all: Saved): ReadonlyArray<AccessHeader> =>
+        config.accessHeaders[service] ?? savedAccessHeaders(all[service])
+
+      const accessHeaders = (all: Saved): ServiceAccessHeaders =>
+        Object.fromEntries(
+          allServices.flatMap((service) => {
+            const headers = accessHeadersOf(service, all)
+            return headers.length === 0 ? [] : [[service, headers]]
+          })
+        )
+
+      const accessSetupOf = (
+        service: HomeService,
+        all: Saved
+      ): Pick<ServiceSetup, "accessHeaderNames" | "accessHeadersFromEnvironment"> => ({
+        accessHeaderNames: accessHeadersOf(service, all).map((header) => header.name),
+        accessHeadersFromEnvironment: config.accessHeaders[service] !== undefined
+      })
+
       /** The web addresses the environment sets for a service: each one wins over the saved one. */
       const webFromEnvironment = (service: HomeService) =>
         webFields.filter((field) => config.webAddresses[service]?.[field] !== undefined)
@@ -231,10 +290,14 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
 
       const setupOf = (service: HomeService, all: Saved): ServiceSetup => ({
         ...connectionOf(service, all),
-        ...webSetupOf(service, all)
+        ...webSetupOf(service, all),
+        ...accessSetupOf(service, all)
       })
 
-      const connectionOf = (service: HomeService, all: Saved): Omit<ServiceSetup, "web" | "webFromEnvironment"> => {
+      const connectionOf = (
+        service: HomeService,
+        all: Saved
+      ): Pick<ServiceSetup, "service" | "source" | "url" | "username" | "hasSecret" | "suggestedUrl"> => {
         const env = config[service]
         if (env !== null) {
           return {
@@ -261,6 +324,7 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
 
       return {
         current: Effect.map(Ref.get(saved), endpoints),
+        accessHeaders: Effect.map(Ref.get(saved), accessHeaders),
         webUrls: Effect.map(Ref.get(saved), webUrls),
         list: Effect.map(Ref.get(saved), (all) => allServices.map((service) => setupOf(service, all))),
         save: (service, input) =>
@@ -321,6 +385,7 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
       ) as unknown as Endpoints
       return {
         current: Effect.succeed(endpoints),
+        accessHeaders: Effect.succeed(config.accessHeaders),
         webUrls: Effect.succeed(
           Object.fromEntries(
             Object.entries(config.webAddresses).map(([service, web]) => [service, webUrlsOf(web ?? {})])

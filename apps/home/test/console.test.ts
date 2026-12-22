@@ -1,6 +1,6 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { describe, expect, it } from "@effect/vitest"
-import { HomeProtocol } from "@quai/api"
+import { HomeProtocol, InvalidService } from "@quai/api"
 import { type ConsoleRequest, HomeLink, isConsolePath } from "@quai/domain/home/HomeLink.ts"
 import { Effect, FileSystem, Layer, Redacted } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http"
@@ -71,6 +71,8 @@ const consoleServer = (options: {
     sonarr: null,
     reclaimerr: null,
     suggestedUrls: { sonarr: "http://sonarr_server_1:8989" },
+    // Sonarr sits behind a proxy, as the environment says.
+    accessHeaders: { sonarr: [{ name: "X-Env", value: Redacted.make("from-the-environment") }] },
     // As the Umbrel package sets them: Radarr's two, Sonarr's at home only.
     webAddresses: {
       radarr: { webUrl: "http://umbrel.local:7878", publicUrl: "https://radarr.example.com" },
@@ -390,6 +392,74 @@ describe("services page", () => {
     }).pipe(Effect.provide(layer))
   })
 
+  it("checks the access headers it saves: left out they stay, none sent they go, one that can't be used is refused", () => {
+    const before = { url: "http://radarr:7878", secret: "k", accessHeaders: [{ name: "X-Token", value: "old" }] }
+    const save = (accessHeaders?: ReadonlyArray<{ name: string; value?: string }>) =>
+      merged("radarr", { url: "http://radarr:7878", ...(accessHeaders === undefined ? {} : { accessHeaders }) }, before)
+    const refused = (message: string) => new InvalidService({ message: `Access headers: ${message}` })
+    expect(save()).toEqual(before)
+    expect(save([])).toEqual({ url: "http://radarr:7878", secret: "k" })
+    // One sent without a value keeps the value saved under its name; a new one comes with its own.
+    expect(save([{ name: "x-token" }, { name: " CF-Access-Client-Id ", value: " abc " }])).toEqual({
+      ...before,
+      accessHeaders: [{ name: "x-token", value: "old" }, { name: "CF-Access-Client-Id", value: "abc" }]
+    })
+    expect(save([{ name: "X-New" }]))
+      .toEqual(refused("X-New has an empty value or one with characters a header can't carry"))
+    expect(save([{ name: "Authorization", value: "Bearer hidden" }]))
+      .toEqual(refused("Authorization can't be set: Quai or HTTP itself sets it"))
+    expect(save([{ name: "X-Token", value: "a" }, { name: "x-token", value: "b" }]))
+      .toEqual(refused("x-token is given twice"))
+    // The web addresses saved for the service keep its access headers.
+    expect(mergedWeb({ webUrl: "http://umbrel.local:7878" }, before)).toEqual({
+      ...before,
+      webUrl: "http://umbrel.local:7878"
+    })
+  })
+
+  it.effect("access headers saved from the Services page: their names are shown, never their values, and the environment's win", () => {
+    const { layer } = consoleServer({ password: "pw" })
+    return Effect.gen(function*() {
+      const cookie = yield* signIn("pw")
+      const saved = yield* request("PUT", "/home-api/services/radarr", {
+        cookie,
+        body: {
+          url: "http://radarr:7878",
+          secret: "good",
+          accessHeaders: [{ name: "CF-Access-Client-Secret", value: "s3cr3t" }]
+        }
+      })
+      expect(saved.json.setup.accessHeaderNames).toEqual(["CF-Access-Client-Secret"])
+      expect(saved.json.setup.accessHeadersFromEnvironment).toBe(false)
+      expect(JSON.stringify((yield* request("GET", "/home-api/services", { cookie })).json)).not.toContain("s3cr3t")
+      const settings = yield* ServiceSettings
+      const read = (yield* settings.accessHeaders).radarr ?? []
+      expect(read.map((header) => [header.name, Redacted.value(header.value)])).toEqual([
+        ["CF-Access-Client-Secret", "s3cr3t"]
+      ])
+      // Unreadable ones are refused, and nothing is saved.
+      const refused = yield* request("PUT", "/home-api/services/radarr", {
+        cookie,
+        body: { url: "http://radarr:7878", accessHeaders: [{ name: "no name", value: "x" }] }
+      })
+      expect(refused.status).toBe(400)
+      // Empty clears them; a service removed has none.
+      yield* request("PUT", "/home-api/services/radarr", {
+        cookie,
+        body: { url: "http://radarr:7878", accessHeaders: [] }
+      })
+      expect((yield* settings.accessHeaders).radarr).toBeUndefined()
+      // Sonarr's come from the environment: shown as such, and they win over what the page sends.
+      const sonarr = yield* request("PUT", "/home-api/services/sonarr", {
+        cookie,
+        body: { url: "http://sonarr:8989", secret: "good", accessHeaders: [{ name: "X-Token", value: "typed" }] }
+      })
+      expect(sonarr.json.setup.accessHeaderNames).toEqual(["X-Env"])
+      expect(sonarr.json.setup.accessHeadersFromEnvironment).toBe(true)
+      expect(((yield* settings.accessHeaders).sonarr ?? []).map((header) => header.name)).toEqual(["X-Env"])
+    }).pipe(Effect.provide(layer))
+  })
+
   it("checks the web addresses it saves: each http(s) or empty to clear it; the address and key stay", () => {
     const before = { url: "http://radarr:7878", secret: "k", webUrl: "http://umbrel.local:7878" }
     expect(mergedWeb({ webUrl: "umbrel.local:7878" }, before)).toMatchObject({ _tag: "InvalidService" })
@@ -469,7 +539,9 @@ describe("services page", () => {
         source: "none",
         hasSecret: false,
         web: { publicUrl: "https://reclaimerr.example.com" },
-        webFromEnvironment: []
+        webFromEnvironment: [],
+        accessHeaderNames: [],
+        accessHeadersFromEnvironment: false
       })
       // Nothing left to remove: no change.
       expect((yield* request("DELETE", "/home-api/services/reclaimerr", { cookie })).status).toBe(204)
@@ -573,7 +645,9 @@ describe("services page", () => {
           url: "http://radarr:7878",
           hasSecret: true,
           web: { webUrl: "http://umbrel.local:7878", publicUrl: "https://radarr.example.com" },
-          webFromEnvironment: ["webUrl", "publicUrl"]
+          webFromEnvironment: ["webUrl", "publicUrl"],
+          accessHeaderNames: [],
+          accessHeadersFromEnvironment: false
         },
         check: { outcome: "ok", message: "Radarr 6.0.4.10291", version: "6.0.4.10291" }
       })
@@ -592,7 +666,9 @@ describe("services page", () => {
         hasSecret: false,
         suggestedUrl: "http://sonarr_server_1:8989",
         web: { webUrl: "http://umbrel.local:8989" },
-        webFromEnvironment: ["webUrl"]
+        webFromEnvironment: ["webUrl"],
+        accessHeaderNames: ["X-Env"],
+        accessHeadersFromEnvironment: true
       })
       expect(list.find((setup) => setup.service === "jellyfin")?.source).toBe("environment")
 
