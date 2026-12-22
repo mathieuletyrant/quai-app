@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.48.1](https://github.com/mathieuletyrant/quai-app/compare/v3.48.0...v3.48.1) (2026-12-22)
+
+
+### 🐛 Fixes
+
+* **home:** a download client's RPC is asked at the path its address names ([#442](https://github.com/mathieuletyrant/quai-app/issues/442)) ([ac8e430](https://github.com/mathieuletyrant/quai-app/commit/ac8e430e653948a7da1110710e34fa31b9d855f5))
+
 ## [3.48.0](https://github.com/mathieuletyrant/quai-app/compare/v3.47.0...v3.48.0) (2026-12-22)
 
 
