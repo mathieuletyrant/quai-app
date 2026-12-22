@@ -16,7 +16,7 @@ struct LibraryHighlights {
 
     var isEmpty: Bool { latest.isEmpty }
 
-    /// One pass over the library: it can hold thousands of titles, and Home works this out at each drawing.
+    /// One pass over the library: it can hold thousands of titles (`HighlightsShown` keeps it for the Home).
     init(_ items: [LibraryItem], now: Date = .now) {
         let weekAgo = now.addingTimeInterval(-7 * 24 * 3600).timeIntervalSince1970
         var latest: [LibraryItem] = []
@@ -61,6 +61,32 @@ struct LibraryHighlights {
         case 1: "title missing"
         default: "titles missing"
         }
+    }
+}
+
+/// The library's highlights, kept between two drawings of the Home, which asks for them several times in
+/// each: worked out again only when the library changes, or after an hour, as the week goes on. Comparing
+/// the same library costs nothing while its storage is shared.
+@MainActor
+final class HighlightsShown {
+    private static let keptFor: TimeInterval = 3600
+
+    private struct Shown {
+        let items: [LibraryItem]
+        let at: Date
+        let highlights: LibraryHighlights
+    }
+
+    private var shown: Shown?
+    /// How many times they were worked out, for the tests.
+    private(set) var workings = 0
+
+    func of(_ items: [LibraryItem], now: Date = .now) -> LibraryHighlights {
+        if let shown, now.timeIntervalSince(shown.at) < Self.keptFor, shown.items == items { return shown.highlights }
+        let highlights = LibraryHighlights(items, now: now)
+        shown = Shown(items: items, at: now, highlights: highlights)
+        workings += 1
+        return highlights
     }
 }
 

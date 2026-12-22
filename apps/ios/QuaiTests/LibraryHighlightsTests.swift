@@ -79,4 +79,28 @@ struct LibraryHighlightsTests {
     @Test func anEmptyLibraryHasNoTiles() {
         #expect(LibraryHighlights([], now: now).isEmpty)
     }
+
+    @MainActor
+    @Test func keptWhileTheLibraryIsTheSame() throws {
+        let library = try items(#"""
+        [{"id":"movie:1","kind":"movie","title":"Dune","status":"wanted","addedAt":1795500000,"sizeBytes":0}]
+        """#)
+        let shown = HighlightsShown()
+        #expect(shown.of(library, now: now).wanted == 1)
+        #expect(shown.of(library, now: now.addingTimeInterval(60)).addedThisWeek == 1)
+        #expect(shown.workings == 1)
+        // Another library: worked out again.
+        #expect(shown.of([], now: now).isEmpty)
+        #expect(shown.workings == 2)
+    }
+
+    @MainActor
+    @Test func theWeekGoesOnWithTheSameLibrary() throws {
+        let library = try items(#"""
+        [{"id":"movie:1","kind":"movie","title":"Dune","status":"available","addedAt":1795500000,"sizeBytes":1}]
+        """#)
+        let shown = HighlightsShown()
+        #expect(shown.of(library, now: now).addedThisWeek == 1)
+        #expect(shown.of(library, now: now.addingTimeInterval(8 * 24 * 3600)).addedThisWeek == 0)
+    }
 }
