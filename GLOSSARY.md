@@ -319,8 +319,8 @@ speeds, the time left, its size, its ratio, its tracker, and its client in a hom
 shown all, or those downloading, seeding or *stopped* (paused or in error); searched by name or
 tracker; sorted by activity
 (what comes down first, then what goes up) until the iPhone chooses another order; followed too.
-A tap on a torrent *pauses* it or *resumes* it, or *removes* it from its client with its files,
-after a confirmation (not rTorrent's, which deletes no file); a removal is in the journal.
+A swipe right on a torrent *pauses* it or *resumes* it, a swipe left *removes* it from its client with its files,
+after a confirmation (not rTorrent's, which deletes no file); a long press offers the same. A removal is in the journal.
 A row of a **title's torrents** opens it on that title's alone, a chip taking the title off. With
 a Quai Home before 3.46.0, the tile and those rows open nothing.
 _Avoid_: downloads (a **Download** is a title's), speeds (for the tile), traffic
@@ -567,7 +567,7 @@ every one. A pull works them out again. The screen's filters keep the ideas of a
 (TMDB's, as Seerr names it for movies or for series; an idea's `genres`), rated 7 or 8 and more, or
 from a title watched: every idea that passes is listed, on this iPhone, until the screen closes.
 *Already seen*
-and *Not interested* hide an idea for good, for the whole home. A Home tile and its screen.
+and *Not interested* hide an idea for good, for the whole home (*Seen* and *Skip* under a swipe's buttons, round over a short word). A Home tile and its screen.
 _Avoid_: recommendations (TMDB's, for one title: its *Title info*'s), suggestions (in words people read),
 discover
 

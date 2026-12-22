@@ -4,7 +4,7 @@ typealias Torrent = Components.Schemas.Torrent
 typealias Torrents = Components.Schemas.Torrents
 typealias TorrentAction = Components.Schemas.TorrentAction
 
-/// What Transfers asks of a torrent, in its row's menu.
+/// What Transfers asks of a torrent, from a swipe on its row or its long press.
 extension TorrentAction {
     var label: String {
         switch self {
@@ -31,6 +31,9 @@ extension TorrentAction {
         }
     }
 }
+
+/// The edge of a torrent's row a swipe starts from.
+enum TorrentEdge { case leading, trailing }
 
 /// Which torrents Transfers shows: a choice among a few.
 enum TorrentFilter: String, CaseIterable, Identifiable {
@@ -172,6 +175,16 @@ extension Torrent: Identifiable {
     var actions: [TorrentAction] {
         [state == .paused || state == .error ? .resume : .pause] + (removable ? [.remove] : [])
     }
+
+    /// The ones a swipe from an edge of its row offers: Pause or Resume from the leading edge, Remove from the
+    /// trailing one, as iOS deletes.
+    func actions(swiped edge: TorrentEdge) -> [TorrentAction] {
+        actions.filter { ($0 == .remove) == (edge == .trailing) }
+    }
+
+    /// Its name, cut at its dots when it takes two lines: a release's name has no space, and would be hyphenated
+    /// mid-word ("MUL-Ti").
+    var wrappingName: String { name.replacingOccurrences(of: ".", with: ".\u{200B}") }
 
     /// Its bar is drawn while it hasn't everything.
     var showsProgress: Bool { progress < 1 }

@@ -324,6 +324,19 @@ struct HideIdeaButtons: View {
         }
     }
 
-    private var alreadySeen: some View { Button("Already seen", systemImage: "eye", action: hide) }
-    private var notInterested: some View { Button("Not interested", systemImage: "nosign", role: .destructive, action: hide) }
+    /// What each says. Swiped, one short word: iOS draws a swipe's button round only over a short one, as
+    /// Transfers' are; VoiceOver still reads the whole.
+    nonisolated static func words(swiped: Bool) -> (alreadySeen: String, notInterested: String) {
+        swiped ? ("Seen", "Skip") : ("Already seen", "Not interested")
+    }
+
+    private var alreadySeen: some View {
+        Button(Self.words(swiped: swiped).alreadySeen, systemImage: "eye", action: hide)
+            .accessibilityLabel(Self.words(swiped: false).alreadySeen)
+    }
+
+    private var notInterested: some View {
+        Button(Self.words(swiped: swiped).notInterested, systemImage: "nosign", role: .destructive, action: hide)
+            .accessibilityLabel(Self.words(swiped: false).notInterested)
+    }
 }

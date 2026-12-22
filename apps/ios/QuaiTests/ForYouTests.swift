@@ -22,6 +22,11 @@ struct ForYouTests {
         )
     }
 
+    @Test func aSwipeSaysEachWayOfHidingAnIdeaInOneShortWordALongPressInFull() {
+        #expect(HideIdeaButtons.words(swiped: true) == ("Seen", "Skip"))
+        #expect(HideIdeaButtons.words(swiped: false) == ("Already seen", "Not interested"))
+    }
+
     @Test func whyAnIdeaIsListedNamesUpToThreeTitles() {
         #expect(Because.line([]) == nil)
         #expect(Because.line(["Dune"]) == "Because you added Dune")
