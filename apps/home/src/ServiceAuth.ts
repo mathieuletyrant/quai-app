@@ -139,10 +139,7 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
   static readonly fromConfig = ServiceAuth.layer.pipe(Layer.provide(ServiceSettings.fromConfig))
 }
 
-/**
- * A client that adds a service's access headers to each request, when it has some. A header the request
- * already carries is kept: the service's own key is never replaced.
- */
+/** A header the request already carries is kept: the service's own key is never replaced. */
 const withAccessHeaders = (client: HttpClient.HttpClient, headers: ReadonlyArray<AccessHeader> | undefined) =>
   headers === undefined || headers.length === 0
     ? client
