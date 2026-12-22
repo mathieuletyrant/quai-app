@@ -135,6 +135,18 @@ struct TransfersTests {
         #expect(TransfersShownAs.allCases == [.day, .speeds])
     }
 
+    @Test func theDayIsSpokenOnlyWhereItIsDrawn() throws {
+        let seeds = try #require(TransfersReading(transfers(down: 0, up: 228)))
+        let down = try #require(TransfersReading(transfers(notAnswering: [.qbittorrent])))
+        // Large, it is always drawn, whatever the small tile's menu says.
+        #expect(TransfersTile.drawsDay(small: false, shownAs: .speeds, reading: seeds))
+        #expect(TransfersTile.drawsDay(small: false, shownAs: .day, reading: down))
+        #expect(TransfersTile.drawsDay(small: true, shownAs: .day, reading: seeds))
+        // Small and showing its speeds, by choice or because no client answers: not spoken.
+        #expect(!TransfersTile.drawsDay(small: true, shownAs: .speeds, reading: seeds))
+        #expect(!TransfersTile.drawsDay(small: true, shownAs: .day, reading: down))
+    }
+
     @Test func aBarShowsOnceAnythingMovedHoweverLittle() {
         #expect(TransfersBars.height(0, in: 30) == 0)
         #expect(TransfersBars.height(0.001, in: 30) == 2)

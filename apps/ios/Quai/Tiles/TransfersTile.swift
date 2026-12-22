@@ -205,12 +205,19 @@ struct TransfersTile: View {
             if small { smallBody } else { largeBody }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([reading.spoken, small ? nil : counts, day?.spoken].compactMap(\.self).joined(separator: ", "))
+        .accessibilityLabel([reading.spoken, small ? nil : counts, drawsDay ? day?.spoken : nil].compactMap(\.self).joined(separator: ", "))
         .accessibilityHint(opens ? "Opens Transfers: every torrent" : "")
     }
 
+    /// The day is on the tile, so VoiceOver says it: always large, small when its menu chose it.
+    private var drawsDay: Bool { Self.drawsDay(small: small, shownAs: shownAs, reading: reading) }
+
+    nonisolated static func drawsDay(small: Bool, shownAs: TransfersShownAs, reading: TransfersReading) -> Bool {
+        !small || smallShowsDay(shownAs, reading: reading)
+    }
+
     @ViewBuilder private var smallBody: some View {
-        if let day, Self.smallShowsDay(shownAs, reading: reading) { smallDay(day) } else { smallSpeeds }
+        if let day, drawsDay { smallDay(day) } else { smallSpeeds }
     }
 
     /// The small tile draws its day when that is chosen, unless no client answers: a client down is

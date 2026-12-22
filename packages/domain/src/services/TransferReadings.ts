@@ -47,13 +47,19 @@ export const addedBy = (
     ? { uploaded: 0, downloaded: 0 }
     : { uploaded: addedSince(before[1], counted.uploaded), downloaded: addedSince(before[2], counted.downloaded) }
 
-/** A month with this added to the hour of `at`; null when it changes nothing (an hour already kept, nothing added). */
+/**
+ * A month with this added to the hour of `at`, its hours kept in order; null when it changes nothing
+ * (an hour already kept, nothing added). The hour is found, not assumed the last: a clock set back
+ * reads an hour before it.
+ */
 export const withAdded = (month: Month, at: number, uploaded: number, downloaded: number): Month | null => {
   const hour = hourOf(at)
-  const last = month.hours.at(-1)
-  if (last === undefined || last[0] < hour) return { hours: [...month.hours, [hour, uploaded, downloaded]] }
-  if (uploaded === 0 && downloaded === 0) return null
-  return { hours: [...month.hours.slice(0, -1), [last[0], last[1] + uploaded, last[2] + downloaded]] }
+  const kept = month.hours.find((known) => known[0] === hour)
+  if (kept !== undefined && uploaded === 0 && downloaded === 0) return null
+  const added: typeof StoredHour.Type = [hour, (kept?.[1] ?? 0) + uploaded, (kept?.[2] ?? 0) + downloaded]
+  return {
+    hours: [...month.hours.filter((known) => known[0] !== hour), added].sort((left, right) => left[0] - right[0])
+  }
 }
 
 /**

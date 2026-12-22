@@ -44,6 +44,19 @@ describe("a month of hours", () => {
     expect(withAdded(second!, 2 * hourMs, 7, 8)).toEqual({ hours: [[hourMs, 300, 20], [2 * hourMs, 7, 8]] })
   })
 
+  it("a read of an hour before the last kept (the clock set back): added to that hour, not to the last", () => {
+    const month = { hours: [[11 * hourMs, 5, 5], [13 * hourMs, 100, 0]] as const }
+    // An hour already kept, before the last.
+    expect(withAdded(month, 11 * hourMs + minutes(5), 7, 1)).toEqual({
+      hours: [[11 * hourMs, 12, 6], [13 * hourMs, 100, 0]]
+    })
+    // An hour not kept yet, between two: in its place.
+    expect(withAdded(month, 12 * hourMs, 7, 1)).toEqual({
+      hours: [[11 * hourMs, 5, 5], [12 * hourMs, 7, 1], [13 * hourMs, 100, 0]]
+    })
+    expect(withAdded(month, 11 * hourMs, 0, 0)).toBeNull()
+  })
+
   it("nothing added to an hour already kept: nothing to write", () => {
     expect(withAdded({ hours: [[hourMs, 300, 20]] }, hourMs + minutes(20), 0, 0)).toBeNull()
   })

@@ -170,7 +170,6 @@ const Files = readAs(
 const TransferOfThrottle = readAs(Answers, Transfer, (answers) => ({
   dl_info_speed: numberAt(answers, 0) ?? 0,
   up_info_speed: numberAt(answers, 1) ?? 0,
-  // Since rTorrent started.
   ...(numberAt(answers, 2) === undefined ? {} : { dl_info_data: numberAt(answers, 2) }),
   ...(numberAt(answers, 3) === undefined ? {} : { up_info_data: numberAt(answers, 3) })
 }))
