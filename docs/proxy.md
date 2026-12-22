@@ -36,6 +36,11 @@ to your home's id, the 32 hex characters Quai Home logs once linked (`linked as 
 to several, comma-separated: any other home is then refused at the handshake, with a reason that
 names the ids. `QUAI_MAX_HOMES` caps how many homes are linked at once.
 
+A token issued before homes had ids (the secret alone) is relayed only when `QUAI_HOME_ID` names
+exactly one home; otherwise the Cloud answers offline rather than risk sending it to another home.
+A pairing code goes only to the home that announced its hash: an unknown or spent code is never
+relayed to another home.
+
 ## `QUAI_CLOUD_PUBLIC_HEADERS`
 
 `Name: value` pairs, separated by `;` or line breaks, so the whole list fits in one settings field:

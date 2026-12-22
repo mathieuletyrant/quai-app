@@ -16,9 +16,31 @@ describe("app relay", () => {
   it("relays the API's routes, never the console's nor a path that climbs out", () => {
     expect(HomeProtocol.isAppPath("/api/library")).toBe(true)
     expect(HomeProtocol.isAppPath("/api/upcoming?days=7")).toBe(true)
+    expect(HomeProtocol.isAppPath("/api/library/movie%3A48")).toBe(true)
+    expect(HomeProtocol.isAppPath("/api/search?query=coffee%20shop")).toBe(true)
+    expect(HomeProtocol.isAppPath("/api/search?query=100%25")).toBe(true)
     expect(HomeProtocol.isAppPath("/console-api/devices")).toBe(false)
     expect(HomeProtocol.isAppPath("/api/../console-api/devices")).toBe(false)
     expect(HomeProtocol.isAppPath("/home")).toBe(false)
+  })
+
+  it("doesn't read an encoded path as an API route before the router decodes it", () => {
+    for (
+      const path of [
+        "/api/%2e%2e/console-api/devices",
+        "/api/%2e%2e//console-api/devices",
+        "/api/%2e%2e/%63onsole-api/devices",
+        "/api/%2e%2e/console%2dapi/devices",
+        "/api/%2e%2e/CONSOLE-API/devices",
+        "/api/%2e%2e/console%2dapi/pairing-codes",
+        "/api/%2e%2e/console%2dapi%2fdevices",
+        "/api/%252e%252e/console%252dapi/devices",
+        "/api/library/movie%25",
+        "/api/%"
+      ]
+    ) {
+      expect(HomeProtocol.isAppPath(path), path).toBe(false)
+    }
   })
 })
 

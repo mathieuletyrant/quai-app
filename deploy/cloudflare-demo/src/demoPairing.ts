@@ -1,3 +1,5 @@
+import { canonicalPath } from "@quai/api/Path"
+
 /** The Worker's secret for the Review home: the code App Review pairs with. */
 export interface ReviewSettings {
   readonly QUAI_REVIEW_CODE?: string
@@ -43,4 +45,7 @@ export const withFreshCode = <A extends PairRequest>(body: A, fresh: string): A 
  * Where a request may go. The demo's console routes answer only the Worker (`/console-api`, a fresh
  * pairing code): from outside, nobody pairs other iPhones' codes or removes the demo's iPhones.
  */
-export const isPublic = (path: string) => !path.startsWith("/console-api")
+export const isPublic = (path: string) => {
+  const route = canonicalPath(path)
+  return route !== undefined && !route.toLowerCase().startsWith("/console-api")
+}

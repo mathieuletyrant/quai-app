@@ -1,21 +1,23 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { describe, expect, it } from "@effect/vitest"
 import { HomeProtocol } from "@quai/api"
+import * as HomeId from "@quai/api/HomeId"
 import { pairingHash } from "@quai/domain/home/Devices.ts"
 import * as DeviceToken from "@quai/domain/home/DeviceToken.ts"
 import { PublicAccess } from "@quai/domain/PublicAccess.ts"
 import { Apns, ApnsError, type ApnsRequest, type BroadcastRequest } from "@quai/domain/push/Apns.ts"
 import { ServerInfo } from "@quai/domain/Version.ts"
-import { Effect, Fiber, Layer, Option, Redacted } from "effect"
+import { ConfigProvider, Effect, Fiber, Layer, Option, Redacted } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http"
 import { TestClock } from "effect/testing"
+import { createPublicKey } from "node:crypto"
 import { gzipSync } from "node:zlib"
 import { maxChannelsPerHome } from "../../src/home/HomeChannels.ts"
 import { HomeLinks, HomeRoute, pushLimit, Timing } from "../../src/home/HomeLinks.ts"
 import { Homes, HomesRoute } from "../../src/home/Homes.ts"
 import { makeApns } from "../../src/push/ApnsClient.ts"
 import { settle } from "../fakeHome.ts"
-import { type AppAnswer, type LinkedHomeOptions, makeLinkedHome, otherHomeKey } from "./linkedHome.ts"
+import { type AppAnswer, linkedHomeKey, type LinkedHomeOptions, makeLinkedHome, otherHomeKey } from "./linkedHome.ts"
 
 /**
  * The pushes the Cloud sent to APNs: a token starting with "dead" is gone for good. Channels open
@@ -72,6 +74,12 @@ const cloudWith = (apns: Layer.Layer<Apns>) =>
     Layer.provideMerge(NodeHttpServer.layerTest)
   )
 const Cloud = cloudWith(FakeApns)
+const defaultHomeId = HomeId.homeId(
+  createPublicKey(linkedHomeKey).export({ format: "der", type: "spki" }).toString("base64")
+)
+const pinnedCloud = Cloud.pipe(
+  Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: { QUAI_HOME_ID: defaultHomeId } })))
+)
 
 /** A fake Quai Home, connected: its routes answer `answerApp`. */
 const homeRunningQuai = (options: LinkedHomeOptions = {}) =>
@@ -227,6 +235,18 @@ describe("the app relay", () => {
       const token = DeviceToken.make(home.homeId)
       expect((yield* request("GET", "/console-api/devices", { token })).status).toBe(404)
       expect((yield* request("GET", "/api/../console-api/devices", { token })).status).toBe(404)
+      for (
+        const path of [
+          "/api/%2e%2e//console-api/devices",
+          "/api/%2e%2e/%63onsole-api/devices",
+          "/api/%2e%2e/console%2dapi/devices",
+          "/api/%2e%2e/CONSOLE-API/devices",
+          "/api/%252e%252e/console%252dapi/devices"
+        ]
+      ) {
+        expect((yield* request("GET", path, { token })).status, path).toBe(404)
+        expect((yield* request("GET", path)).status, path).toBe(404)
+      }
       expect(home.appRequests).toEqual([])
     }).pipe(Effect.provide(Cloud)))
 
@@ -314,17 +334,26 @@ describe("the app relay", () => {
       expect(home.state.closed).toBe(false)
     }).pipe(Effect.provide(Cloud)))
 
-  it.effect("a token from before several homes goes to the only home, to none when there are two", () =>
+  it.effect("a legacy token isn't relayed to an arbitrary home just because it's the only one connected", () =>
+    Effect.gen(function*() {
+      const home = yield* homeRunningQuai({ answerApp: () => ({ status: 200, body: "\"mine\"" }) })
+      expect((yield* request("GET", "/api/library", { token: "an-old-secret" })).status).toBe(503)
+      expect(home.appRequests).toEqual([])
+    }).pipe(Effect.provide(Cloud)))
+
+  it.effect("a legacy token goes to the one home QUAI_HOME_ID explicitly pins", () =>
     Effect.gen(function*() {
       const home = yield* homeRunningQuai({ answerApp: () => ({ status: 200, body: "\"mine\"" }) })
       expect((yield* request("GET", "/api/library", { token: "an-old-secret" })).text).toBe("\"mine\"")
-      yield* homeRunningQuai({
+      const other = yield* makeLinkedHome({
         answerApp: () => ({ status: 200, body: "\"other\"" }),
         privateKey: otherHomeKey()
       })
-      expect((yield* request("GET", "/api/library", { token: "an-old-secret" })).status).toBe(503)
-      expect(home.appRequests).toHaveLength(1)
-    }).pipe(Effect.provide(Cloud)))
+      yield* other.open
+      expect(other.state.refused).not.toBeNull()
+      expect((yield* request("GET", "/api/library", { token: "an-old-secret" })).text).toBe("\"mine\"")
+      expect(home.appRequests).toHaveLength(2)
+    }).pipe(Effect.provide(pinnedCloud)))
 })
 
 describe("a pairing, relayed", () => {
@@ -343,35 +372,34 @@ describe("a pairing, relayed", () => {
       yield* second.pairingCodes([pairingHash("BBBB2222"), pairingHash("CCCC3333")])
       expect(json((yield* pairing(" bbbb2222 ")).text)).toEqual({ home: "second" })
       expect(json((yield* pairing("AAAA1111")).text)).toEqual({ home: "first" })
-      // The list replaces the one before: a code spent is no longer the home's, and goes to a home
-      // connected, which refuses it as unknown.
+      // The list replaces the one before: a code spent is no longer relayed to another home.
       yield* second.pairingCodes([pairingHash("CCCC3333")])
       expect(yield* (yield* HomeLinks).pairingHome("BBBB2222")).toEqual(Option.none())
-      yield* pairing("BBBB2222")
-      expect(first.appRequests.length + second.appRequests.length).toBe(3)
+      expect((yield* pairing("BBBB2222")).status).toBe(503)
+      expect(first.appRequests.length + second.appRequests.length).toBe(2)
     }).pipe(Effect.provide(Cloud)))
 
-  it.effect("a code no home said: the only home refuses it itself; a home gone forgets its codes", () =>
+  it.effect("a code no home announced isn't relayed; a home gone forgets its codes", () =>
     Effect.gen(function*() {
       const home = yield* homeRunningQuai({
         answerApp: () => ({ status: 401, body: "{\"_tag\":\"InvalidPairingCode\"}" })
       })
-      expect((yield* pairing("ZZZZ9999")).status).toBe(401)
+      expect((yield* pairing("ZZZZ9999")).status).toBe(503)
+      expect(home.appRequests).toEqual([])
       yield* home.pairingCodes([pairingHash("AAAA1111")])
       yield* home.disconnect
       expect(yield* (yield* HomeLinks).pairingHome("AAAA1111")).toEqual(Option.none())
       expect((yield* pairing("AAAA1111")).status).toBe(503)
     }).pipe(Effect.provide(Cloud)))
 
-  it.effect("a code no home said, with two homes linked: one of them refuses it, as unknown", () =>
+  it.effect("a code no home announced isn't relayed to either of two homes linked", () =>
     Effect.gen(function*() {
       const refuses = () => ({ status: 401, body: "{\"_tag\":\"InvalidPairingCode\"}" })
       const first = yield* homeRunningQuai({ answerApp: refuses })
       const second = yield* homeRunningQuai({ answerApp: refuses, privateKey: otherHomeKey() })
       const answer = yield* pairing("ZZZZ9999")
-      expect(answer.status).toBe(401)
-      expect(json(answer.text)).toEqual({ _tag: "InvalidPairingCode" })
-      expect(first.appRequests.length + second.appRequests.length).toBe(1)
+      expect(answer.status).toBe(503)
+      expect(first.appRequests.length + second.appRequests.length).toBe(0)
     }).pipe(Effect.provide(Cloud)))
 
   it.effect("remembers at most the protocol's count of codes for a home", () =>

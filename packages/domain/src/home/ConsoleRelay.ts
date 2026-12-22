@@ -1,3 +1,4 @@
+import { HomeProtocol } from "@quai/api"
 import { type Cause, Context, Effect, Layer } from "effect"
 import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HomeLink } from "./HomeLink.ts"
@@ -12,7 +13,7 @@ export const FromHomeConsole = Context.Reference<boolean>("quai/FromHomeConsole"
 export const ConsoleOnlyThroughHome = HttpRouter.middleware((httpEffect) =>
   Effect.gen(function*() {
     const request = yield* HttpServerRequest.HttpServerRequest
-    if (request.url.startsWith("/console-api") && !(yield* FromHomeConsole)) {
+    if (!(yield* FromHomeConsole) && !HomeProtocol.isAppPath(request.url)) {
       return HttpServerResponse.text("The console is served by Quai Home.", { status: 404 })
     }
     return yield* httpEffect
