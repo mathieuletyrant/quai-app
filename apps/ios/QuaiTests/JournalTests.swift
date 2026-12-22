@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import Quai
 
+@MainActor
 struct JournalTests {
     @Test func decodesAPageOfTheJournal() throws {
         let json = #"{"entries":[{"id":"0001795150800000-c000001","at":1795150800000,"level":"warn","source":"radarr","kind":"alert.raised","text":"Radarr isn't answering: No answer for 5 minutes"}],"more":true,"kept":"home"}"#
