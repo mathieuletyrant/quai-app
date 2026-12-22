@@ -121,8 +121,16 @@ private struct PushedInTitleSheet: ViewModifier {
                 .toolbar {
                     ToolbarItemGroup(placement: .topBarTrailing) {
                         ForEach(shortcuts) { shortcut in
-                            Button(shortcut.label, systemImage: shortcut.systemImage, action: shortcut.open)
-                                .accessibilityIdentifier(shortcut.id)
+                            Button(action: shortcut.open) {
+                                if shortcut.opening {
+                                    ProgressView().controlSize(.small)
+                                } else {
+                                    Image(systemName: shortcut.systemImage)
+                                }
+                            }
+                            .accessibilityLabel(shortcut.label)
+                            .disabled(shortcut.opening)
+                            .accessibilityIdentifier(shortcut.id)
                         }
                     }
                     ToolbarSpacer(.fixed, placement: .topBarTrailing)
@@ -174,15 +182,18 @@ struct TitleShortcut: Identifiable {
     let id: String
     let label: String
     let systemImage: String
+    let opening: Bool
     let open: () -> Void
 
     static func trailer(open: @escaping () -> Void) -> TitleShortcut {
-        TitleShortcut(id: "watch-trailer", label: "Watch the trailer", systemImage: "play.rectangle", open: open)
+        TitleShortcut(id: "watch-trailer", label: "Watch the trailer", systemImage: "play.rectangle", opening: false, open: open)
     }
 
+    static let serviceId = "open-in-service"
+
     /// Its page in Radarr or Sonarr.
-    static func service(_ name: String, open: @escaping () -> Void) -> TitleShortcut {
-        TitleShortcut(id: "open-in-service", label: "Open in \(name)", systemImage: "arrow.up.right.square", open: open)
+    static func service(_ name: String, opening: Bool = false, open: @escaping () -> Void) -> TitleShortcut {
+        TitleShortcut(id: serviceId, label: "Open in \(name)", systemImage: "arrow.up.right.square", opening: opening, open: open)
     }
 }
 

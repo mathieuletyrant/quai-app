@@ -4,18 +4,26 @@ import SwiftUI
 struct GlassIconButton: View {
     var systemImage: String
     var label: String
+    var opening = false
     var action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(Palette.primaryText)
-                .frame(width: 44, height: 44)
+            Group {
+                if opening {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Image(systemName: systemImage)
+                }
+            }
+            .font(.system(size: 18, weight: .semibold))
+            .foregroundStyle(Palette.primaryText)
+            .frame(width: 44, height: 44)
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: Circle())
         .accessibilityLabel(label)
+        .disabled(opening)
     }
 }
 
