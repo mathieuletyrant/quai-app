@@ -6,8 +6,7 @@ import SwiftUI
 /// Seerr lists its users, or once one is chosen (`Connection.offersRequester`).
 struct RequesterPicker: View {
     @Environment(Connection.self) private var connection
-    /// Why the last choice couldn't be saved: said in an alert.
-    @State private var failure: String?
+    @State private var asking = Asking()
 
     private var users: [Components.Schemas.SeerrUser] { connection.seerrUsers?.items ?? [] }
     private var chosen: Int? { connection.devicePreferences?.seerrUserId }
@@ -39,11 +38,7 @@ struct RequesterPicker: View {
         // Nothing to save the choice in until the preferences are read.
         .disabled(connection.devicePreferences == nil)
         .accessibilityIdentifier("add-or-request")
-        .alert("Couldn't save", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(failure ?? "")
-        }
+        .failureAlert(asking)
     }
 
     /// Ticked while `userId` is the requester (nil: adds directly); picking it saves it.
@@ -71,12 +66,6 @@ struct RequesterPicker: View {
     }
 
     private func choose(_ userId: Int?) {
-        Task {
-            do {
-                try await connection.chooseRequester(userId)
-            } catch {
-                failure = error.message(replacing: failure)
-            }
-        }
+        asking.run(failing: "Couldn't save", felt: false) { try await connection.chooseRequester(userId) }
     }
 }

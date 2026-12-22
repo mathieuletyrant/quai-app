@@ -7,7 +7,7 @@ extension Connection {
     /// it is still that one, nothing is sent again, and a large library costs a few bytes.
     func loadLibrary() async {
         let held = library
-        await read(\.library, failure: \.libraryError) { client in
+        await read(\.library) { client in
             let answer = try await client.getLibrary(query: .init(unless: held?.version))
             // Still the library held: nothing came. Any other answer is read once, never asked twice.
             if let held, case .notModified = answer { return held }

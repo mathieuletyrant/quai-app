@@ -11,9 +11,9 @@ extension Connection {
             let shown = Self.refreshed(journal, hasMore: journalHasMore, with: page)
             journal = shown.entries
             journalHasMore = shown.hasMore
-            journalError = nil
+            didRead(\.journal)
         } catch {
-            didFail(error, \.journalError)
+            didFail(error, \.journal)
         }
     }
 
@@ -25,9 +25,9 @@ extension Connection {
             guard journal.last?.id == oldest.id else { return }
             journal += page.entries
             journalHasMore = page.more
-            journalError = nil
+            didRead(\.journal)
         } catch {
-            didFail(error, \.journalError)
+            didFail(error, \.journal)
         }
     }
 

@@ -81,7 +81,7 @@ struct HomeView: View {
     /// The Home is being arranged: its tiles wobble, move, resize and hide (GLOSSARY: Home tiles).
     @State private var editing: Bool
     /// Why the last change to the Home wasn't saved.
-    @State private var editStatus: String?
+    @State private var saving = Asking()
     /// Free up space, opened from the large Storage tile's line.
     @State private var freesUpSpace = false
     /// The board on screen, by its place among the iPhone's boards (GLOSSARY: Board).
@@ -129,9 +129,7 @@ struct HomeView: View {
     /// The first reads haven't answered yet: the Home shows the tiles' shapes instead of tiles
     /// popping in one by one.
     private var isLoading: Bool {
-        connection.awaits(connection.fixes, failure: connection.fixesError)
-            || connection.awaits(connection.requests, failure: connection.requestsError)
-            || connection.awaits(connection.upcoming, failure: connection.upcomingError)
+        connection.awaits(\.fixes) || connection.awaits(\.requests) || connection.awaits(\.upcoming)
     }
 
     var body: some View {
@@ -155,7 +153,7 @@ struct HomeView: View {
                     } else {
                         let counts = HomeCount.of(fixes: fixes.count, requests: requests.count, alerts: alerts.count)
                         if editing {
-                            HomeEditBar(isStandard: layout == .standard, status: editStatus, edit: edit)
+                            HomeEditBar(isStandard: layout == .standard, status: saving.failure, edit: edit)
                                 .transition(.opacity)
                         } else if !counts.isEmpty {
                             HomeCountsRow(counts: counts)
@@ -537,19 +535,14 @@ struct HomeView: View {
     }
 
     private func save(_ next: HomeLayout) {
-        Task {
-            do {
-                var preferences: Components.Schemas.DevicePreferences = if let known = connection.devicePreferences {
-                    known
-                } else {
-                    try await connection.preferences()
-                }
-                preferences.homeTiles = next == .standard ? nil : next.preferences
-                try await connection.save(preferences)
-                editStatus = nil
-            } catch {
-                editStatus = error.message(replacing: editStatus)
+        saving.run(felt: false) {
+            var preferences: Components.Schemas.DevicePreferences = if let known = connection.devicePreferences {
+                known
+            } else {
+                try await connection.preferences()
             }
+            preferences.homeTiles = next == .standard ? nil : next.preferences
+            try await connection.save(preferences)
         }
     }
 

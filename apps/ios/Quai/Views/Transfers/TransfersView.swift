@@ -12,12 +12,9 @@ struct TransfersView: View {
     @State private var focus: TorrentFocus?
     @State private var search = ""
     @FocusState private var searching: Bool
-    /// The torrent an action is asked of, until its download client answered.
-    @State private var working: String?
     /// The torrent Remove was chosen for, until confirmed.
     @State private var removing: Torrent?
-    @State private var failureTitle = ""
-    @State private var failure: String?
+    @State private var asking = Asking()
 
     /// `focus`: the title whose torrents are shown alone, until its chip is taken off.
     init(focus: TorrentFocus? = nil) { _focus = State(initialValue: focus) }
@@ -37,15 +34,11 @@ struct TransfersView: View {
                     .accessibilityIdentifier("torrents-focus")
             }
             SegmentedPicker(title: "Show", selection: $filter, options: TorrentFilter.allCases, label: \.title)
-            if let error = connection.torrentsError {
-                MessageTile.failure("Can't read the torrents", error)
-            }
-            if let unavailable = read?.unavailableLine {
-                ScreenNote(unavailable)
-            }
-            if connection.awaits(read, failure: connection.torrentsError) {
-                ScreenLoading()
-            } else if read != nil, shown.isEmpty {
+            ReadStates(\.torrents, failing: "Can't read the torrents", isEmpty: shown.isEmpty) {
+                if let unavailable = read?.unavailableLine {
+                    ScreenNote(unavailable)
+                }
+            } empty: {
                 MessageTile(title: "No torrent", message: filter.noneLine(search: search), systemImage: "arrow.up.arrow.down", color: Palette.transfers)
             }
             if !shown.isEmpty {
@@ -62,10 +55,10 @@ struct TransfersView: View {
                             }
                         } label: {
                             TorrentRow(torrent: torrent, namesClient: namesClient)
-                                .opacity(working == torrent.id ? 0.4 : 1)
+                                .opacity(asking.isWaiting(for: torrent.id) ? 0.4 : 1)
                         }
                         .buttonStyle(.plain)
-                        .disabled(working != nil)
+                        .disabled(asking.isWaiting)
                     }
                 }
                 .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
@@ -96,21 +89,12 @@ struct TransfersView: View {
             Button("Remove with its files", role: .destructive) { act(.remove, on: torrent) }
             Button("Cancel", role: .cancel) {}
         }
-        .failureAlert(failureTitle, failure: $failure)
+        .failureAlert(asking)
     }
 
     /// Asks the torrent's download client, its row dimmed meanwhile; refused, why is said.
     private func act(_ action: TorrentAction, on torrent: Torrent) {
-        working = torrent.id
-        Task {
-            do {
-                try await connection.act(action, on: torrent)
-            } catch {
-                failureTitle = action.failureTitle
-                failure = error.quaiMessage
-            }
-            working = nil
-        }
+        asking.run(torrent.id, failing: action.failureTitle) { try await connection.act(action, on: torrent) }
     }
 
     private var sortMenu: some View {

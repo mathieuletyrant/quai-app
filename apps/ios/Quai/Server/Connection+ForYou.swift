@@ -6,7 +6,7 @@ extension Connection {
     /// The ideas as Quai Home last worked them out (every hour, and after an add): served at once. `now` (a pull)
     /// works them out again.
     func loadSuggestions(now: Bool = false) async {
-        await read(\.suggestions, failure: \.suggestionsError) {
+        await read(\.suggestions) {
             try await $0.listSuggestions(query: .init(read: now ? .now : nil, unavailable: .since)).ok.body.json
         }
     }

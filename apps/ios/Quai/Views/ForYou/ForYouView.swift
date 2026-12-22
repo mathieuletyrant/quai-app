@@ -88,9 +88,7 @@ struct ForYouView: View {
     @Environment(Connection.self) private var connection
     @State private var filters = IdeaFilters()
     @State private var requests = TitleRequests()
-    /// What couldn't be done ("Couldn't hide it"), and why.
-    @State private var failureTitle = ""
-    @State private var failure: String?
+    @State private var asking = Asking()
     /// Quai Home works the ideas out again (a title set aside or brought back): the rows wait, greyed.
     @State private var working = false
 
@@ -112,7 +110,7 @@ struct ForYouView: View {
                 if connection.library == nil { await connection.loadLibrary() }
             }
             .titleRequests(requests)
-            .failureAlert(failureTitle, failure: $failure)
+            .failureAlert(asking)
     }
 
     private var screen: some View {
@@ -121,26 +119,22 @@ struct ForYouView: View {
                 if !ideas.isEmpty { filterMenu }
             }
         } content: {
-            if let error = connection.suggestionsError {
-                MessageTile.failure("Can't load the ideas", error)
-            }
-            if let silent = list?.silentText {
-                ScreenNote(silent)
-            }
-            if let notice = requests.notice {
-                MessageTile(title: requests.noticeTitle, message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
-            }
-            if KindFilter.offered(for: ideas) {
-                // Another kind lets go of a genre none of its ideas has.
-                KindPicker(selection: Binding(get: { filters.kind }, set: { filters.choose($0, of: ideas) }))
-            }
-            if filters.isNarrowed {
-                activeFilters
-            }
-            if connection.awaits(list, failure: connection.suggestionsError) {
-                ScreenLoading()
-            } else if let list, shown.isEmpty {
-                empty(list)
+            ReadStates(\.suggestions, failing: "Can't load the ideas", isEmpty: shown.isEmpty) {
+                if let silent = list?.silentText {
+                    ScreenNote(silent)
+                }
+                if let notice = requests.notice {
+                    MessageTile(title: requests.noticeTitle, message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
+                }
+                if KindFilter.offered(for: ideas) {
+                    // Another kind lets go of a genre none of its ideas has.
+                    KindPicker(selection: Binding(get: { filters.kind }, set: { filters.choose($0, of: ideas) }))
+                }
+                if filters.isNarrowed {
+                    activeFilters
+                }
+            } empty: {
+                if let list { empty(list) }
             }
             ForEach(shown) { idea in
                 swipeableRow(idea)
@@ -295,13 +289,7 @@ struct ForYouView: View {
     }
 
     private func hide(_ idea: Suggestion) {
-        Task {
-            do {
-                try await Felt.result(await connection.hide(idea))
-            } catch {
-                fail("Couldn't hide it", error)
-            }
-        }
+        asking.run(failing: "Couldn't hide it") { try await connection.hide(idea) }
     }
 
     private func setAside(_ source: Components.Schemas.IdeaSource) {
@@ -314,21 +302,9 @@ struct ForYouView: View {
 
     /// Ideas worked out again on Quai Home (a title set aside or brought back): the rows greyed
     /// while it does.
-    private func workOut(failing title: String, _ change: @escaping () async throws -> Void) {
+    private func workOut(failing title: String, _ change: @escaping @MainActor () async throws -> Void) {
         withAnimation(.smooth) { working = true }
-        Task {
-            do {
-                try await Felt.result(await change())
-            } catch {
-                fail(title, error)
-            }
-            withAnimation(.smooth) { working = false }
-        }
-    }
-
-    private func fail(_ title: String, _ error: Error) {
-        failureTitle = title
-        failure = error.message(replacing: failure)
+        asking.run(failing: title) { try await change() } ended: { withAnimation(.smooth) { working = false } }
     }
 }
 

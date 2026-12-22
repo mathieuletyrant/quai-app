@@ -98,6 +98,22 @@ struct TabReadTests {
         #expect(ReadFailure(CancellationError(), shown: "Before") == .screen("Before"))
     }
 
+    /// Each value read has its own failure, forgotten once it is read; the server out of reach is nobody's.
+    @MainActor @Test func eachReadKeepsItsOwnFailure() {
+        let connection = Connection()
+        #expect(connection.awaits(\.fixes))
+        connection.didFail(ConnectionError.server(500), \.fixes)
+        #expect(connection.failure(of: \.fixes) == "The server answered 500.")
+        #expect(connection.failure(of: \.requests) == nil)
+        #expect(!connection.awaits(\.fixes))
+        #expect(connection.awaits(\.requests))
+        connection.didRead(\.fixes)
+        #expect(connection.failure(of: \.fixes) == nil)
+        connection.didFail(ConnectionError.unreachable, \.fixes)
+        #expect(connection.failure(of: \.fixes) == nil)
+        #expect(connection.lastError != nil)
+    }
+
     /// The server out of reach is an answer: no screen waits on it forever.
     @Test func aReadAwaitsUntilItAnswersOrTheServerIsOutOfReach() {
         #expect(Connection.awaits(hasValue: false, failure: nil, serverError: nil))

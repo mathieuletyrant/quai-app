@@ -39,7 +39,7 @@ struct LibraryView: View {
                     controls
                     KindPicker(selection: $scope)
                     if filter != .all { activeFilter }
-                    if let error = connection.libraryError {
+                    if let error = connection.failure(of: \.library) {
                         MessageTile.failure("Can't load the library", error)
                     }
                     if let unavailable = connection.library?.unavailable, !unavailable.isEmpty {
@@ -98,7 +98,7 @@ struct LibraryView: View {
     /// "137 titles · 759 GB free"; "Loading…" while it loads, "Not loaded" after a failure.
     private var summary: String {
         guard let library = connection.library else {
-            return connection.awaits(connection.library, failure: connection.libraryError) ? "Loading…" : "Not loaded"
+            return connection.awaits(\.library) ? "Loading…" : "Not loaded"
         }
         var parts = [library.items.count == 1 ? "1 title" : "\(library.items.count) titles"]
         if let disk = library.disk {
@@ -179,7 +179,7 @@ struct LibraryView: View {
                 systemImage: "film.stack",
                 color: Palette.accent
             )
-        } else if connection.awaits(connection.library, failure: connection.libraryError) {
+        } else if connection.awaits(\.library) {
             ScreenLoading()
         } else {
             switch layout {

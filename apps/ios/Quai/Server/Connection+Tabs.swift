@@ -32,8 +32,8 @@ extension Connection {
 
     /// A read that hasn't answered yet: no value, no failure of its own, and the server not out of
     /// reach (that is an answer too: the dot says it), so its screen still shows it loading.
-    func awaits(_ value: Any?, failure: String?) -> Bool {
-        Self.awaits(hasValue: value != nil, failure: failure, serverError: lastError)
+    func awaits(_ value: KeyPath<Connection, (some Any)?>) -> Bool {
+        Self.awaits(hasValue: self[keyPath: value] != nil, failure: failure(of: value), serverError: lastError)
     }
 
     static func awaits(hasValue: Bool, failure: String?, serverError: String?) -> Bool {

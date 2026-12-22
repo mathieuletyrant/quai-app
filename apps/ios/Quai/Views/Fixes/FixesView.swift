@@ -22,8 +22,7 @@ struct FixesView: View {
     @State private var sheet: FixSheet?
     @State private var interactive: InteractiveSearch?
     @State private var toDelete: TitleToDelete?
-    @State private var working: String?
-    @State private var failure: String?
+    @State private var asking = Asking()
 
     private var items: [Fix] { connection.fixes?.items ?? [] }
 
@@ -37,15 +36,11 @@ struct FixesView: View {
         Screen {
             ScreenHeader(title: "To fix", subtitle: summary)
         } content: {
-            if let error = connection.fixesError {
-                MessageTile.failure("Can't load the list", error)
-            }
-            if let fixes = connection.fixes, !fixes.unavailable.isEmpty {
-                ScreenNote(unavailableNote(fixes.unavailable, since: fixes.unavailableSince ?? []))
-            }
-            if connection.awaits(connection.fixes, failure: connection.fixesError) {
-                ScreenLoading()
-            } else if connection.fixes != nil, items.isEmpty {
+            ReadStates(\.fixes, failing: "Can't load the list", isEmpty: items.isEmpty) {
+                if let fixes = connection.fixes, !fixes.unavailable.isEmpty {
+                    ScreenNote(unavailableNote(fixes.unavailable, since: fixes.unavailableSince ?? []))
+                }
+            } empty: {
                 MessageTile(
                     title: "All clear",
                     message: "Nothing to fix.",
@@ -54,7 +49,7 @@ struct FixesView: View {
                 )
             }
             ForEach(items) { fix in
-                FixCard(fix: fix, busy: working == fix.id) { action in perform(action, on: fix) }
+                FixCard(fix: fix, busy: asking.isWaiting(for: fix.id)) { action in perform(action, on: fix) }
             }
             if let letGo = connection.fixes?.letGo, !letGo.isEmpty {
                 letGoMenu(letGo)
@@ -76,7 +71,7 @@ struct FixesView: View {
         }
         .interactiveSearchPage($interactive)
         .deleteTitleSheet($toDelete)
-        .failureAlert("Couldn't fix it", failure: $failure)
+        .failureAlert(asking)
     }
 
     private func perform(_ action: FixCardAction, on fix: Fix) {
@@ -113,7 +108,7 @@ struct FixesView: View {
                 .foregroundStyle(Palette.accent)
                 .frame(maxWidth: .infinity)
         }
-        .disabled(working != nil)
+        .disabled(asking.isWaiting)
     }
 
     /// Delete's confirmation, as on the title's page; an older Quai, which gives no library id, deletes it at once.
@@ -135,11 +130,7 @@ struct FixesView: View {
     }
 
     private func run(_ fix: Fix, _ work: @escaping @MainActor () async throws -> Void) {
-        working = fix.id
-        Task {
-            do { try await Felt.result(await work()) } catch { failure = error.message(replacing: failure) }
-            working = nil
-        }
+        asking.run(fix.id, failing: "Couldn't fix it", work)
     }
 
     /// A silent service keeps the problems it had: the note says since when it is silent.

@@ -17,15 +17,13 @@ struct TitleDetailView: View {
     @State private var adding: SearchResult?
     /// The series' id while the add flow works on it.
     @State private var working: String?
-    @State private var monitorButtonRunning = false
     /// What each Monitor switch is being turned to, by its id, while Radarr or Sonarr is asked.
     @State private var switching: [String: Bool] = [:]
     /// What Edit is writing (its quality profile, folder, series type or tags) while Radarr or Sonarr is asked.
     @State private var editing: EditTitle?
     @State private var notice: String?
     @State private var noticeTitle = "Added"
-    @State private var failure: String?
-    @State private var failureTitle = "Couldn't monitor it"
+    @State private var asking = Asking()
     /// Read when the page opens: nil until then, or when it couldn't be.
     @State private var detail: TitleDetail?
     @State private var detailError: String?
@@ -209,8 +207,12 @@ struct TitleDetailView: View {
         .task(id: item.id) { await loadTorrents() }
         .task(id: item.id) { await loadSubtitles() }
         .task(id: item.tmdbId) { await loadInfo() }
-        .failureAlert(failureTitle, failure: $failure)
+        .failureAlert(asking)
     }
+
+    /// The Monitor button waits.
+    private var monitorButtonRunning: Bool { asking.isWaiting(for: Self.monitorKey) }
+    private static let monitorKey = "monitor"
 
     /// The Monitor switch replaces the Monitor button; a Quai Home older than it keeps the button.
     private var hasMonitorSwitch: Bool { detail?.monitored != nil }
@@ -256,18 +258,10 @@ struct TitleDetailView: View {
     }
 
     private func monitor() {
-        monitorButtonRunning = true
         notice = nil
-        Task {
-            do {
-                try await Felt.result(await connection.monitor(item))
-                noticeTitle = "Monitored"
-                notice = "\(item.serviceName) is looking for it, and grabs what it finds as it would on its own."
-            } catch {
-                failureTitle = "Couldn't monitor it"
-                failure = error.message(replacing: failure)
-            }
-            monitorButtonRunning = false
+        asking.run(Self.monitorKey, failing: "Couldn't monitor it") { try await connection.monitor(item) } then: { _ in
+            noticeTitle = "Monitored"
+            notice = "\(item.serviceName) is looking for it, and grabs what it finds as it would on its own."
         }
     }
 
@@ -289,7 +283,7 @@ struct TitleDetailView: View {
                 title: "Next seasons", line: MonitorSwitch.nextSeasonsLine, isOn: nextSeasons,
                 turningTo: switching[Self.nextSeasonsKey], serviceName: item.serviceName, identifier: "next-seasons-switch"
             ) { monitored in
-                turn(Self.nextSeasonsKey, to: monitored, failureTitle: MonitorSwitch.nextSeasonsFailureTitle) {
+                turn(Self.nextSeasonsKey, to: monitored, failing: MonitorSwitch.nextSeasonsFailureTitle) {
                     try await connection.setNextSeasons(item.id, monitored)
                 }
             }
@@ -301,58 +295,35 @@ struct TitleDetailView: View {
 
     /// A Monitor switch turned, by the id of what it is for: the title, a season or an episode.
     private func setMonitored(_ id: String, _ monitored: Bool) {
-        turn(id, to: monitored, failureTitle: MonitorSwitch.failureTitle(turningOn: monitored)) {
+        turn(id, to: monitored, failing: MonitorSwitch.failureTitle(turningOn: monitored)) {
             try await connection.setMonitored(id, monitored)
         }
     }
 
     /// A switch of the page turned: it shows where it goes while its service is asked, then the page reads again.
-    private func turn(_ key: String, to monitored: Bool, failureTitle title: String, _ write: @escaping @MainActor () async throws -> Void) {
+    private func turn(_ key: String, to monitored: Bool, failing title: String, _ write: @escaping @MainActor () async throws -> Void) {
         switching[key] = monitored
         notice = nil
-        Task {
-            do {
-                try await Felt.result(await write())
-                await loadDetail()
-            } catch {
-                failureTitle = title
-                failure = error.message(replacing: failure)
-            }
-            switching[key] = nil
-        }
+        asking.run(key, failing: title, write) { _ in await loadDetail() } ended: { switching[key] = nil }
     }
 
     /// Edit: the profile, folder, series type or tags picked are written, its row showing it meanwhile; then the page reads again.
     private func edit(_ change: EditTitle) {
         editing = change
         notice = nil
-        Task {
-            do {
-                try await Felt.result(await connection.editTitle(item.id, change))
-                await loadDetail()
-            } catch {
-                failureTitle = "Couldn't edit it"
-                failure = error.message(replacing: failure)
-            }
-            editing = nil
-        }
+        asking.run(failing: "Couldn't edit it") { try await connection.editTitle(item.id, change) } then: { _ in
+            await loadDetail()
+        } ended: { editing = nil }
     }
 
     /// The Monitor button of an older Quai Home for one season Sonarr doesn't monitor: once asked, the season says
     /// it is searched for.
     private func monitorSeason(_ id: String) {
         searching = id
-        Task {
-            do {
-                try await Felt.result(await connection.monitorSeason(id))
-                searched.insert(id)
-                await loadDetail()
-            } catch {
-                failureTitle = "Couldn't monitor it"
-                failure = error.message(replacing: failure)
-            }
-            searching = nil
-        }
+        asking.run(failing: "Couldn't monitor it") { try await connection.monitorSeason(id) } then: { _ in
+            searched.insert(id)
+            await loadDetail()
+        } ended: { searching = nil }
     }
 
     /// Nothing shows when it can't be read: the rest of the page doesn't need it.
@@ -397,16 +368,9 @@ struct TitleDetailView: View {
 
     private func searchSubtitles(_ id: String) {
         subtitlesSearch.running = id
-        Task {
-            do {
-                try await Felt.result(await connection.searchSubtitles(id))
-                subtitlesSearch.asked.insert(id)
-            } catch {
-                failureTitle = "Couldn't search"
-                failure = error.message(replacing: failure)
-            }
-            subtitlesSearch.running = nil
-        }
+        asking.run(failing: "Couldn't search") { try await connection.searchSubtitles(id) } then: { _ in
+            subtitlesSearch.asked.insert(id)
+        } ended: { subtitlesSearch.running = nil }
     }
 
     /// The title's searches, until what it misses was grabbed. A series' interactive searches are its
@@ -481,15 +445,8 @@ struct TitleDetailView: View {
 
     private func searchNow(_ id: String) {
         searching = id
-        Task {
-            do {
-                try await Felt.result(await connection.searchNow(id))
-                searched.insert(id)
-            } catch {
-                failureTitle = "Couldn't search"
-                failure = error.message(replacing: failure)
-            }
-            searching = nil
-        }
+        asking.run(failing: "Couldn't search") { try await connection.searchNow(id) } then: { _ in
+            searched.insert(id)
+        } ended: { searching = nil }
     }
 }

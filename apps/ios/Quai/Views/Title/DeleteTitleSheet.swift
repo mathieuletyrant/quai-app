@@ -23,12 +23,14 @@ struct DeleteTitleSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var deletion: TitleDeletion?
     @State private var keeping = false
-    @State private var deleting = false
+    @State private var asking = Asking()
+    /// Why what it would take couldn't be read.
     @State private var failure: String?
     /// What is still there after the deletion: said before the sheet closes.
     @State private var notFollowed: [String]?
     @State private var detent = PresentationDetent.medium
 
+    private var deleting: Bool { asking.isWaiting }
     /// The title in the Library, for its poster.
     private var item: LibraryItem? { connection.library?.items.first { $0.id == target.titleId ?? target.id } }
 
@@ -44,7 +46,7 @@ struct DeleteTitleSheet: View {
                         color: Palette.toFix
                     )
                 } else {
-                    if let failure {
+                    if let failure = asking.failure ?? failure {
                         MessageTile.failure("Couldn't delete it", failure)
                     }
                     if let deletion {
@@ -166,16 +168,10 @@ struct DeleteTitleSheet: View {
     }
 
     private func delete(_ torrents: [String]) {
-        deleting = true
-        failure = nil
-        Task {
-            do {
-                let outcome = try await Felt.result(await connection.deleteTitle(target.id, torrents: torrents, keepForNextSeasons: keeping))
-                if outcome.notFollowed.isEmpty { close() } else { notFollowed = outcome.notFollowed }
-            } catch {
-                failure = error.message(replacing: failure)
-            }
-            deleting = false
+        asking.run {
+            try await connection.deleteTitle(target.id, torrents: torrents, keepForNextSeasons: keeping)
+        } then: { outcome in
+            if outcome.notFollowed.isEmpty { close() } else { notFollowed = outcome.notFollowed }
         }
     }
 

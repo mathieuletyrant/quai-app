@@ -44,9 +44,10 @@ struct RequestPoster: View {
 /// approved here stays under them until the screen is left, to open its title's page.
 struct RequestsView: View {
     @Environment(Connection.self) private var connection
-    @State private var working: Int?
-    @State private var failure: String?
-    @State private var failureTitle = "Couldn't do it"
+    @State private var asking = Asking()
+    /// The approved request whose title is looked for in the library, and why it isn't there.
+    @State private var opening: Int?
+    @State private var notInLibrary: String?
     /// The requests approved on this screen, the latest first.
     @State private var approved: [MediaRequest]
     @State private var opened: LibraryItem?
@@ -67,15 +68,14 @@ struct RequestsView: View {
         Screen {
             ScreenHeader(title: "Requests", subtitle: summary)
         } content: {
-            if let error = connection.requestsError {
-                MessageTile.failure("Can't load the requests", error)
-            }
-            if let requests = connection.requests, requests.status == .unavailable {
-                MessageTile.failure(silentTitle(requests), "Pull to try again.")
-            }
-            if connection.awaits(connection.requests, failure: connection.requestsError) {
-                ScreenLoading()
-            } else if connection.requests?.status == .ok, items.isEmpty, approved.isEmpty {
+            ReadStates(
+                \.requests, failing: "Can't load the requests",
+                isEmpty: connection.requests?.status == .ok && items.isEmpty && approved.isEmpty
+            ) {
+                if let requests = connection.requests, requests.status == .unavailable {
+                    MessageTile.failure(silentTitle(requests), "Pull to try again.")
+                }
+            } empty: {
                 MessageTile(
                     title: "All answered",
                     message: "No request waits for your approval.",
@@ -86,7 +86,7 @@ struct RequestsView: View {
             ForEach(items, id: \.id) { request in
                 RequestCard(
                     request: request,
-                    busy: working == request.id,
+                    busy: asking.isWaiting(for: request.id),
                     approve: {
                         run(request) {
                             try await connection.approve(request)
@@ -97,7 +97,7 @@ struct RequestsView: View {
                 )
             }
             ForEach(approved, id: \.id) { request in
-                ApprovedCard(request: request, busy: working == request.id) { open(request) }
+                ApprovedCard(request: request, busy: opening == request.id) { open(request) }
             }
         }
         .sheet(item: $opened) { item in
@@ -106,16 +106,12 @@ struct RequestsView: View {
         }
         .refreshable { await connection.loadRequests(now: true) }
         .task { await connection.loadRequests() }
-        .failureAlert(failureTitle, failure: $failure)
+        .failureAlert(asking)
+        .failureAlert("Not in the library yet", failure: $notInLibrary)
     }
 
     private func run(_ request: MediaRequest, _ work: @escaping @MainActor () async throws -> Void) {
-        working = request.id
-        failureTitle = "Couldn't do it"
-        Task {
-            do { try await Felt.result(await work()) } catch { failure = error.message(replacing: failure) }
-            working = nil
-        }
+        asking.run(request.id, failing: "Couldn't do it", work)
     }
 
     /// An approved request's title page (Search now and Interactive search are there). The library
@@ -125,16 +121,15 @@ struct RequestsView: View {
             opened = item
             return
         }
-        working = request.id
+        opening = request.id
         Task {
             await connection.loadLibrary()
             if let item = request.title(in: connection.library) {
                 opened = item
             } else {
-                failureTitle = "Not in the library yet"
-                failure = request.notInLibraryYet
+                notInLibrary = request.notInLibraryYet
             }
-            working = nil
+            opening = nil
         }
     }
 

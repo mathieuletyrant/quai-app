@@ -20,9 +20,10 @@ struct FlowEditorView: View {
     /// The players (GLOSSARY) a playback flow can follow, as Quai Home last read them from the home's
     /// media servers; nil when none answered.
     @State private var offeredDevices: [Components.Schemas.Player]?
+    /// Why the flow couldn't be read.
     @State private var status: String?
     @State private var notice: String?
-    @State private var busy = false
+    @State private var asking = Asking()
     @State private var confirmsReset = false
     @State private var confirmsDelete = false
     @State private var duplicate: Flow?
@@ -41,7 +42,7 @@ struct FlowEditorView: View {
                 if let notice {
                     Text(notice).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText).padding(.horizontal, 8)
                 }
-                if let status {
+                if let status = asking.failure ?? status {
                     Text(status).font(QuaiFont.caption).foregroundStyle(Palette.toFix).padding(.horizontal, 8)
                 }
             }
@@ -71,7 +72,7 @@ struct FlowEditorView: View {
     }
 
     private var canSave: Bool {
-        guard let draft, !busy else { return false }
+        guard let draft, !asking.isWaiting else { return false }
         return FlowEditing.problem(draft) == nil && draft != saved
     }
 
@@ -276,7 +277,7 @@ struct FlowEditorView: View {
             ListRow(title: title, systemImage: systemImage, iconColor: colour)
         }
         .buttonStyle(.plain)
-        .disabled(busy)
+        .disabled(asking.isWaiting)
     }
 
     // MARK: Bindings
@@ -405,65 +406,31 @@ struct FlowEditorView: View {
     private func save() {
         guard var flow = draft else { return }
         if isNew { flow.id = FlowEditing.newId(for: flow.name, taken: takenIds) }
-        busy = true
-        Task {
-            defer { busy = false }
-            do {
-                let result = try await connection.saveFlow(flow)
-                saved = result
-                draft = result
-                takenIds.insert(result.id)
-                notice = isNew ? "Flow created." : "Saved: new Live Activities follow it from now on."
-                status = nil
-            } catch {
-                status = error.message(replacing: status)
-            }
+        asking.run(felt: false) { [flow] in try await connection.saveFlow(flow) } then: { result in
+            notice = isNew ? "Flow created." : "Saved: new Live Activities follow it from now on."
+            saved = result
+            draft = result
+            takenIds.insert(result.id)
         }
     }
 
     private func test(_ id: String) {
-        busy = true
-        Task {
-            defer { busy = false }
-            do {
-                try await connection.testFlow(id)
-                notice = "Test sent to this iPhone: lock it to watch (about 30 s)."
-                status = nil
-            } catch {
-                status = error.message(replacing: status)
-            }
+        asking.run(felt: false) { try await connection.testFlow(id) } then: { _ in
+            notice = "Test sent to this iPhone: lock it to watch (about 30 s)."
         }
     }
 
     private func reset() {
         guard let flow = saved else { return }
-        busy = true
-        Task {
-            defer { busy = false }
-            do {
-                let shipped = try await connection.resetFlow(flow.id)
-                saved = shipped
-                draft = shipped
-                notice = "Back to how Quai ships it."
-                status = nil
-            } catch {
-                status = error.message(replacing: status)
-            }
+        asking.run(felt: false) { try await connection.resetFlow(flow.id) } then: { shipped in
+            saved = shipped
+            draft = shipped
+            notice = "Back to how Quai ships it."
         }
     }
 
     private func delete() {
         guard let flow = saved else { return }
-        busy = true
-        Task {
-            defer { busy = false }
-            do {
-                try await connection.removeFlow(flow.id)
-                status = nil
-                dismiss()
-            } catch {
-                status = error.message(replacing: status)
-            }
-        }
+        asking.run(felt: false) { try await connection.removeFlow(flow.id) } then: { _ in dismiss() }
     }
 }

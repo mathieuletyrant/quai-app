@@ -98,7 +98,7 @@ private struct AddFlow: ViewModifier {
     let done: @MainActor (AddOutcome) -> Void
     /// The title whose add (or request) sheet is open.
     @State private var asking: SearchResult?
-    @State private var failure: String?
+    @State private var sending = Asking()
 
     private var requests: Bool { connection.requestsThroughSeerr }
 
@@ -120,20 +120,14 @@ private struct AddFlow: ViewModifier {
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
-            .failureAlert(requests ? "Couldn't request it" : "Couldn't add it", failure: $failure)
+            .failureAlert(sending)
     }
 
     private func send(_ result: SearchResult, _ choice: AddChoice) {
         working = result.id
-        Task {
-            do {
-                let outcome = try await Felt.result(await requests ? request(result, choice) : add(result, choice))
-                done(outcome)
-            } catch {
-                failure = error.message(replacing: failure)
-            }
-            working = nil
-        }
+        sending.run(failing: requests ? "Couldn't request it" : "Couldn't add it") {
+            try await requests ? request(result, choice) : add(result, choice)
+        } then: { done($0) } ended: { working = nil }
     }
 
     private func request(_ result: SearchResult, _ choice: AddChoice) async throws -> AddOutcome {

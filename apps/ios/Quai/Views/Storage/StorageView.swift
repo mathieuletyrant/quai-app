@@ -114,15 +114,11 @@ struct StorageView: View {
             ScreenHeader(title: "Storage")
         } content: {
             SegmentedPicker(title: "Period", selection: $period, options: StoragePeriod.allCases, label: \.title)
-            if let error = connection.storageError {
-                MessageTile.failure("Can't read the disks", error)
-            }
-            ForEach(notes, id: \.self) { note in
-                ScreenNote(note)
-            }
-            if connection.awaits(storage, failure: connection.storageError) {
-                ScreenLoading()
-            } else if storage != nil, disks.isEmpty {
+            ReadStates(\.storage, failing: "Can't read the disks", isEmpty: disks.isEmpty) {
+                ForEach(notes, id: \.self) { note in
+                    ScreenNote(note)
+                }
+            } empty: {
                 MessageTile(
                     title: "No disk yet",
                     message: "First reading within the hour.",

@@ -8,7 +8,7 @@ extension Connection {
     /// Quai Home reads Prowlarr's indexers, the downloads and each ratio again.
     func loadTrackers(_ period: StoragePeriod, now: Bool = false) async {
         trackersPeriod = period
-        await read(\.trackers, failure: \.trackersError) {
+        await read(\.trackers) {
             let trackers = try await $0.getTrackers(query: .init(period: period.api, read: now ? .now : nil)).ok.body.json
             if period != trackersPeriod { throw CancellationError() }
             return trackers
@@ -61,6 +61,6 @@ extension Connection {
 
     /// The Home's tile: the ratios over its week, and every indexer's state.
     func loadTrackersTile() async {
-        await read(\.trackersTile, failure: \.trackersTileError) { try await $0.getTrackers(query: .init(period: TrackersTile.period.api)).ok.body.json }
+        await read(\.trackersTile) { try await $0.getTrackers(query: .init(period: TrackersTile.period.api)).ok.body.json }
     }
 }

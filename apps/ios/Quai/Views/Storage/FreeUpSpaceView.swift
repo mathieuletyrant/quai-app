@@ -43,11 +43,11 @@ struct FreeUpSpaceSheet: View {
     @Environment(Connection.self) private var connection
     @State private var picked: Set<String> = []
     @State private var confirming = false
-    @State private var removing = false
     @State private var refreshing = false
-    @State private var failure: String?
+    @State private var asking = Asking()
     @State private var freed: Components.Schemas.SpaceFreed?
 
+    private var removing: Bool { asking.isWaiting }
     private var list: Components.Schemas.SeedingOnly? { connection.seedingOnly }
     private var items: [SeedingOnlyTitle] { list?.items ?? [] }
     private var chosen: [SeedingOnlyTitle] { items.filter { picked.contains($0.id) } }
@@ -63,7 +63,7 @@ struct FreeUpSpaceSheet: View {
     private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                if let failure {
+                if let failure = asking.failure {
                     MessageTile.failure("Couldn't remove them", failure)
                 }
                 if let freed {
@@ -74,7 +74,7 @@ struct FreeUpSpaceSheet: View {
                         color: Palette.ok
                     )
                 }
-                if let error = connection.seedingOnlyError {
+                if let error = connection.failure(of: \.seedingOnly) {
                     MessageTile.failure("Can't read the torrents", error)
                 }
                 if let list, !list.items.isEmpty {
@@ -99,7 +99,7 @@ struct FreeUpSpaceSheet: View {
                             }
                         }
                     }
-                } else if connection.seedingOnlyError == nil {
+                } else if connection.failure(of: \.seedingOnly) == nil {
                     ScreenLoading()
                 }
             }
@@ -171,16 +171,9 @@ struct FreeUpSpaceSheet: View {
 
     private func remove() {
         let ids = chosen.map(\.id)
-        removing = true
-        Task {
-            do {
-                freed = try await Felt.result(await connection.removeSeedingOnly(ids))
-                picked = []
-                failure = nil
-            } catch {
-                failure = error.message(replacing: failure)
-            }
-            removing = false
+        asking.run { try await connection.removeSeedingOnly(ids) } then: {
+            freed = $0
+            picked = []
         }
     }
 }
