@@ -77,6 +77,83 @@ struct FreeSpaceSparkline: View {
     }
 }
 
+/// What fills the media disks, as the Storage tile shown that way reads it: the library's movies,
+/// its series, and what only seeds (GLOSSARY: seeding only). Sizes the app has already read: the
+/// library's titles and Free up space's list.
+struct StorageFills: Equatable {
+    /// One of the three: its name, its size, its color on the bar.
+    struct Part: Equatable, Identifiable {
+        let name: String
+        /// On a line too short for the name ("Only seeding").
+        let shortName: String
+        let bytes: Double
+        let color: Color
+
+        var id: String { name }
+        var size: String { Format.bytes(bytes) }
+    }
+
+    let movies: Double
+    let series: Double
+    let seedingOnly: Double
+
+    /// Nil while the library holds nothing on disk: nothing to tell apart.
+    init?(library: [Components.Schemas.LibraryItem]?, seedingOnly: Components.Schemas.SeedingOnly?) {
+        guard let library else { return nil }
+        movies = library.filter { $0.kind == .movie }.reduce(0) { $0 + $1.sizeBytes }
+        series = library.filter { $0.kind == .series }.reduce(0) { $0 + $1.sizeBytes }
+        self.seedingOnly = seedingOnly?.sizeBytes ?? 0
+        guard movies + series > 0 else { return nil }
+    }
+
+    /// Movies and series always; what only seeds, only while something does.
+    var parts: [Part] {
+        let library = [
+            Part(name: "Movies", shortName: "Movies", bytes: movies, color: Palette.storage),
+            Part(name: "Series", shortName: "Series", bytes: series, color: Palette.playback),
+        ]
+        let seeding = Part(name: "Only seeding", shortName: "Seeding", bytes: seedingOnly, color: Palette.downloads)
+        return seedingOnly > 0 ? library + [seeding] : library
+    }
+
+    /// Each part's share of the bar, which is the disk: of `totalBytes`, or of what they add up to
+    /// when that is more (a home with several disks: the tile's is only the fullest).
+    func shares(of totalBytes: Double) -> [Double] {
+        let whole = max(totalBytes, movies + series + seedingOnly)
+        return parts.map { whole > 0 ? $0.bytes / whole : 0 }
+    }
+
+    /// "Movies 612 GB, Series 371 GB, Only seeding 96 GB", for VoiceOver.
+    var spoken: String { parts.map { "\($0.name) \($0.size)" }.joined(separator: ", ") }
+}
+
+/// The bar of what fills the disk: each part's share in its color, side by side, on the disk's track.
+struct FillsBar: View {
+    let parts: [StorageFills.Part]
+    let shares: [Double]
+    /// How far it is drawn, 0 to 1 (`TileDrawing`).
+    var drawn: Double = 1
+    var height: CGFloat = 8
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Palette.barTrack)
+                HStack(spacing: 2) {
+                    ForEach(parts.indices, id: \.self) { index in
+                        RoundedRectangle(cornerRadius: 2, style: .continuous)
+                            .fill(parts[index].color)
+                            .frame(width: max(0, geometry.size.width * shares[index] * drawn - 2))
+                    }
+                }
+            }
+            .clipShape(Capsule())
+        }
+        .frame(height: height)
+        .accessibilityHidden(true)
+    }
+}
+
 extension Components.Schemas.Storage {
     /// The fullest disk as just read, for the Home's tile; nil when a service didn't answer (its
     /// disks show their last reading) or there is no disk.
@@ -88,7 +165,8 @@ extension Components.Schemas.Storage {
 
 /// The fullest media disk: large, on one line, the free space and a bar that fills up; small, the
 /// free space in large over its bar. Shown as its trend (large only), the free space over the last
-/// 7 days' curve, with what it gained or lost. Opens Storage.
+/// 7 days' curve, with what it gained or lost. Shown as what fills it, a bar split between the
+/// library's movies, its series and what only seeds, each with its size. Opens Storage.
 struct StorageTile: View {
     let reading: DiskReading
     /// The Low disk space alert is going on.
@@ -98,11 +176,46 @@ struct StorageTile: View {
     var framed = true
     /// Shown as its trend: the last 7 days. Nil on the tile shown as now, and until they are read.
     var trend: StorageTrend?
+    /// Shown as what fills it: the library's movies and series, and what only seeds.
+    var fills: StorageFills?
 
     private var color: Color { isLow ? Palette.toFix : Palette.storage }
 
     var body: some View {
-        if small { smallBody } else { largeBody }
+        if small, let fills { smallFills(fills) } else if small { smallBody } else { largeBody }
+    }
+
+    /// Small, what fills it: the bar, then each part on its line.
+    private func smallFills(_ fills: StorageFills) -> some View {
+        SquareTile {
+            TileHeader(title: "Storage", systemImage: "internaldrive.fill", color: color)
+            Spacer(minLength: 8)
+            TileDrawing { FillsBar(parts: fills.parts, shares: fills.shares(of: reading.totalBytes), drawn: $0) }
+            VStack(spacing: 4) {
+                ForEach(fills.parts) { part in
+                    HStack(spacing: 6) {
+                        Circle().fill(part.color).frame(width: 7, height: 7)
+                        Text(part.name)
+                            .font(TileFont.caption)
+                            .foregroundStyle(TileInk.muted)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Spacer(minLength: 4)
+                        Text(part.size)
+                            .font(TileFont.captionEmphasized)
+                            .monospacedDigit()
+                            .foregroundStyle(TileInk.text)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                }
+            }
+            .padding(.top, 10)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Storage")
+        .accessibilityValue(fills.spoken)
+        .accessibilityHint("Opens Storage: the disks over time")
     }
 
     private var smallBody: some View {
@@ -127,15 +240,15 @@ struct StorageTile: View {
 
     private var largeBody: some View {
         Tile(framed: framed) {
-            if let trend { trendContent(trend) } else { largeContent }
+            if let trend { trendContent(trend) } else if let fills { fillsContent(fills) } else { largeContent }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityValue(trend?.spoken ?? "")
+        .accessibilityValue(trend?.spoken ?? fills?.spoken ?? "")
         .accessibilityHint("Opens Storage: the disks over time")
     }
 
-    @ViewBuilder private func trendContent(_ trend: StorageTrend) -> some View {
-        TileHeader(title: "Storage", systemImage: "internaldrive.fill", color: color, detail: StorageTrend.periodLabel, opens: true)
+    /// The free space and the disk's size, on a line under a header; `end` at its end.
+    private func freeLine(end: String? = nil) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(reading.free)
                 .font(TileFont.value)
@@ -145,14 +258,40 @@ struct StorageTile: View {
                 .fixedSize()
             TileCaption(text: reading.ofTotal)
             Spacer(minLength: 8)
-            if let change = trend.change {
-                Text(change)
+            if let end {
+                Text(end)
                     .font(TileFont.caption)
                     .monospacedDigit()
                     .foregroundStyle(TileInk.muted)
                     .lineLimit(1)
             }
         }
+    }
+
+    /// Large, what fills it: the free space, the bar, then the parts on one line.
+    @ViewBuilder private func fillsContent(_ fills: StorageFills) -> some View {
+        TileHeader(title: "Storage", systemImage: "internaldrive.fill", color: color, opens: true)
+        freeLine()
+        TileDrawing { FillsBar(parts: fills.parts, shares: fills.shares(of: reading.totalBytes), drawn: $0) }
+        HStack(spacing: 14) {
+            ForEach(fills.parts) { part in
+                HStack(spacing: 5) {
+                    Circle().fill(part.color).frame(width: 7, height: 7)
+                    Text("\(part.shortName) \(Text(part.size).fontWeight(.semibold).foregroundStyle(TileInk.text))")
+                        .font(TileFont.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(TileInk.muted)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .minimumScaleFactor(0.8)
+    }
+
+    @ViewBuilder private func trendContent(_ trend: StorageTrend) -> some View {
+        TileHeader(title: "Storage", systemImage: "internaldrive.fill", color: color, detail: StorageTrend.periodLabel, opens: true)
+        freeLine(end: trend.change)
         TileDrawing { drawn in
             FreeSpaceSparkline(points: trend.points, color: color)
                 .mask(alignment: .leading) { Rectangle().scaleEffect(x: drawn, anchor: .leading) }

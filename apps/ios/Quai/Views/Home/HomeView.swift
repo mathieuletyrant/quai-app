@@ -455,6 +455,7 @@ struct HomeView: View {
         case .wanted: libraryTile(.wanted, small: small)
         case .storage: storageTile(small: small)
         case .storageTrend: storageTrendTile()
+        case .storageFills: storageFillsTile(small: small)
         case .services: servicesTile(small: small)
         case .transfers, .transfersSpeeds: transfersTile(tile, small: small)
         case .trackers, .trackersRatio: trackersTile(tile, small: small)
@@ -481,6 +482,19 @@ struct HomeView: View {
                     .buttonStyle(TileButtonStyle())
             }
         }
+    }
+
+    /// What fills the disk, from what the Home has already read: the library's titles and what only seeds.
+    @ViewBuilder private func storageFillsTile(small: Bool) -> some View {
+        if let disk = connection.library?.disk {
+            opening(.storageFills) { StorageView() } label: {
+                StorageTile(reading: DiskReading(disk), isLow: diskIsLow, small: small, fills: storageFills)
+            }
+        }
+    }
+
+    private var storageFills: StorageFills? {
+        StorageFills(library: connection.library?.items, seedingOnly: connection.seedingOnly)
     }
 
     /// The disk over its last 7 days; as the Storage tile's now until they are read.

@@ -8,6 +8,7 @@ enum HomeTile: String, CaseIterable, Identifiable {
     case transfersSpeeds = "transfers:speeds"
     case trackersRatio = "trackers:ratio"
     case storageTrend = "storage:trend"
+    case storageFills = "storage:fills"
 
     var id: String { rawValue }
 
@@ -17,7 +18,7 @@ enum HomeTile: String, CaseIterable, Identifiable {
         case .upcomingCalendar: .upcoming
         case .transfersSpeeds: .transfers
         case .trackersRatio: .trackers
-        case .storageTrend: .storage
+        case .storageTrend, .storageFills: .storage
         default: self
         }
     }
@@ -58,6 +59,7 @@ enum HomeTile: String, CaseIterable, Identifiable {
         case .trackersRatio: "Ratio"
         case .storage: "Now"
         case .storageTrend: "Trend"
+        case .storageFills: "What Fills It"
         default: nil
         }
     }
@@ -72,6 +74,7 @@ enum HomeTile: String, CaseIterable, Identifiable {
         case .trackersRatio: "arrow.up.arrow.down"
         case .storage: "internaldrive"
         case .storageTrend: "chart.xyaxis.line"
+        case .storageFills: "square.stack.3d.up"
         default: "square"
         }
     }

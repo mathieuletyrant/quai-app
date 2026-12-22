@@ -22,7 +22,7 @@ struct WhatsNew {
             id: "tileGallery",
             systemImage: "plus.square.on.square",
             title: "Tile gallery",
-            line: "Every tile with each of its views, to add to a board: Upcoming as a list and as a calendar side by side, Storage as its last 7 days. Long-press a tile, then Add a Tile."
+            line: "Every tile with each of its views, to add to a board: Upcoming as a list and as a calendar side by side, Storage as its last 7 days or as what fills it. Long-press a tile, then Add a Tile."
         ),
         Novelty(
             id: "transferReadings",

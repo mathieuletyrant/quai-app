@@ -58,6 +58,34 @@ struct StorageTests {
         #expect(StorageTrend(nil) == nil)
     }
 
+    @Test func whatFillsTheDiskIsTheLibrarysMoviesItsSeriesAndWhatOnlySeeds() throws {
+        let json = #"""
+        [{"id":"movie:1","kind":"movie","title":"A","status":"available","sizeBytes":400000000000},
+         {"id":"movie:2","kind":"movie","title":"B","status":"available","sizeBytes":212000000000},
+         {"id":"movie:3","kind":"movie","title":"C","status":"wanted","sizeBytes":0},
+         {"id":"series:4","kind":"series","title":"D","status":"available","sizeBytes":371000000000}]
+        """#
+        let library = try JSONDecoder().decode([LibraryItem].self, from: Data(json.utf8))
+        let seeding = Components.Schemas.SeedingOnly(items: [], sizeBytes: 96e9, unavailable: [])
+        let fills = try #require(StorageFills(library: library, seedingOnly: seeding))
+        #expect(fills.parts.map(\.name) == ["Movies", "Series", "Only seeding"])
+        #expect(fills.parts.map(\.size) == ["612 GB", "371 GB", "96 GB"])
+        #expect(fills.spoken == "Movies 612 GB, Series 371 GB, Only seeding 96 GB")
+        // The bar is the disk: each part's share of its size.
+        #expect(fills.shares(of: 2e12).map { ($0 * 1000).rounded() } == [306, 186, 48])
+        // Several disks, the tile's only the fullest: more than it holds, the bar is what they add up to.
+        #expect(abs(fills.shares(of: 5e11).reduce(0, +) - 1) < 1e-9)
+
+        // Nothing only seeds, or its list isn't read: movies and series.
+        let libraryOnly = try #require(StorageFills(library: library, seedingOnly: nil))
+        #expect(libraryOnly.parts.map(\.name) == ["Movies", "Series"])
+        #expect(libraryOnly.shares(of: 2e12).count == 2)
+        // Nothing on disk, no library read: nothing to tell apart.
+        #expect(StorageFills(library: [library[2]], seedingOnly: seeding) == nil)
+        #expect(StorageFills(library: [], seedingOnly: seeding) == nil)
+        #expect(StorageFills(library: nil, seedingOnly: seeding) == nil)
+    }
+
     @Test func aTapPicksTheNearestMarkAndTheCurveIsReadAtItsDate() throws {
         let shown = try disk()
         #expect(shown.nearestMark(to: Date(timeIntervalSince1970: 1400))?.id == "a")

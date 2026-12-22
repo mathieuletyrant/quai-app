@@ -191,7 +191,8 @@ struct HomeTilesTests {
     @Test func aViewThatNeedsTheWholeWidthIsNeverSmall() {
         let standard = HomeLayout.standard
         #expect(HomeTile.storageTrend.isLargeOnly)
-        #expect(HomeTile.storage.views == [.storage, .storageTrend])
+        #expect(HomeTile.storage.views == [.storage, .storageTrend, .storageFills])
+        #expect(!HomeTile.storageFills.isLargeOnly)
         let added = standard.adding(.storageTrend, toBoard: 0)
         #expect(added.resizing(.storageTrend) == added)
         // In place of a small Storage tile, it is large; back as now, it stays so.
