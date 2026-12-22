@@ -1,6 +1,6 @@
 import {
   DownloadClientService,
-  HomeOffline,
+  type HomeOffline,
   HomeProtocol,
   type Upcoming as UpcomingList,
   upcomingReleaseDays,
@@ -11,7 +11,7 @@ import { Clock, Context, Effect, Layer, Option } from "effect"
 import { Fixes, ReaderSeesToFix } from "../fixes/Fixes.ts"
 import type { WorkedOut } from "../fixes/WorkedOut.ts"
 import { dayOf } from "../home/Day.ts"
-import { HomeLink, type LinkedHome, offlineMessage } from "../home/HomeLink.ts"
+import { HomeLink, type LinkedHome, linkedHome } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { HomeTime } from "../home/HomeTime.ts"
 import { atItsOwnPace, workedOutList } from "../home/WorkedOutList.ts"
@@ -477,10 +477,7 @@ export class Upcoming extends Context.Service<Upcoming, {
       const fixes = yield* Fixes
       const finishedTorrents = yield* FinishedTorrents
 
-      const linked = Effect.flatMap(link.home, (home) =>
-        Option.isNone(home)
-          ? Effect.fail(new HomeOffline({ message: offlineMessage }))
-          : Effect.succeed(reachOf(home.value)))
+      const linked = Effect.map(linkedHome(link), reachOf)
       const today = Effect.gen(function*() {
         const zone = yield* time.zone
         const now = yield* Clock.currentTimeMillis

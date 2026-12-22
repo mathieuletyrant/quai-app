@@ -1,7 +1,7 @@
 import {
   type CreateRequest,
   type DeviceId,
-  HomeOffline,
+  type HomeOffline,
   type MediaRequest,
   type MediaRequests,
   type Person,
@@ -18,7 +18,7 @@ import { HttpApiError } from "effect/http-api"
 import { requestKey } from "../flows/Events.ts"
 import { Devices } from "../home/Devices.ts"
 import { HomeChanges } from "../home/HomeChanges.ts"
-import { HomeLink, offlineMessage } from "../home/HomeLink.ts"
+import { HomeLink, linkedHome } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { atItsOwnPace, workedOutList } from "../home/WorkedOutList.ts"
 import { inTurn } from "../integrations/arr.ts"
@@ -118,9 +118,8 @@ export class Requests extends Context.Service<Requests, {
       const reaches = Effect.map(reads.services, (services) => services.includes("seerr"))
       /** Whether the search, the users and new requests can go: `ok`, or why not. */
       const searchable = Effect.gen(function*() {
-        const home = yield* link.home
-        if (Option.isNone(home)) return yield* Effect.fail(new HomeOffline({ message: offlineMessage }))
-        if (!home.value.services.includes("seerr")) return "notConfigured" as const
+        const home = yield* linkedHome(link)
+        if (!home.services.includes("seerr")) return "notConfigured" as const
         return "ok" as const
       })
       const notSearchable = () => new HttpApiError.NotFound()

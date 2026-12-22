@@ -5,7 +5,7 @@ import {
   type EditTitle,
   type Flow,
   type GrabRelease,
-  HomeOffline,
+  type HomeOffline,
   type Library as LibraryList,
   LibraryFailed,
   type LibraryItem,
@@ -27,7 +27,7 @@ import { movieKey, seriesKey, titleKeyOf } from "../flows/Events.ts"
 import { FlowStore } from "../flows/FlowStore.ts"
 import { isOwnedBy, runningFlow } from "../flows/Owned.ts"
 import { HomeChanges } from "../home/HomeChanges.ts"
-import { HomeLink, offlineMessage } from "../home/HomeLink.ts"
+import { HomeLink, linkedHome } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
 import { lookupRead, qualityProfilesRead, tagsRead } from "../integrations/arr.ts"
 import { readJson } from "../integrations/Integration.ts"
@@ -188,11 +188,10 @@ export class Library extends Context.Service<Library, {
 
       const list = (deviceId: DeviceId) =>
         Effect.gen(function*() {
-          const home = yield* link.home
-          if (Option.isNone(home)) return yield* Effect.fail(new HomeOffline({ message: offlineMessage }))
+          const home = yield* linkedHome(link)
           const [{ values, unavailable }, media] = yield* Effect.all([
             reads.all({ movies: radarrMoviesRead, series: sonarrSeriesRead }),
-            readMediaDisks(reads, home.value)
+            readMediaDisks(reads, home)
           ], { concurrency: "unbounded" })
           const { movies, series } = values
 

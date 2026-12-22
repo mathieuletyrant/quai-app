@@ -1,13 +1,13 @@
 import {
   type AlertSettings,
-  HomeOffline,
+  type HomeOffline,
   type Storage as StorageAnswer,
   type StorageDisk,
   type StoragePeriod
 } from "@quai/api"
-import { Clock, Context, Effect, Layer, Option } from "effect"
+import { Clock, Context, Effect, Layer } from "effect"
 import { Alerts } from "../alerts/Alerts.ts"
-import { HomeLink, offlineMessage } from "../home/HomeLink.ts"
+import { HomeLink, linkedHome } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { HomeTime } from "../home/HomeTime.ts"
 import { isDownloadClient } from "../integrations/downloadClients.ts"
@@ -115,9 +115,8 @@ export class Storage extends Context.Service<Storage, {
 
       const read = (period: StoragePeriod, asked: MarksAsked) =>
         Effect.gen(function*() {
-          const home = yield* link.home
-          if (Option.isNone(home)) return yield* Effect.fail(new HomeOffline({ message: offlineMessage }))
-          const { disks: read, unavailable } = yield* readMediaDisks(reads, home.value)
+          const home = yield* linkedHome(link)
+          const { disks: read, unavailable } = yield* readMediaDisks(reads, home)
           const now = yield* Clock.currentTimeMillis
           const from = periodStart(period, now)
           const settings = yield* alerts.settings

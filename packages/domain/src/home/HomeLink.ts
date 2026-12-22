@@ -250,15 +250,19 @@ export class HomeLink extends Context.Service<HomeLink, {
   )
 }
 
+/** The home, for what can't answer without it: `HomeOffline` (503) while it isn't up. */
+export const linkedHome = (link: HomeLink["Service"]): Effect.Effect<LinkedHome, HomeOffline> =>
+  Effect.flatMap(
+    link.home,
+    (home) =>
+      Option.isSome(home) ? Effect.succeed(home.value) : Effect.fail(new HomeOffline({ message: offlineMessage }))
+  )
+
 /** The API's routes that need the home: 503 while it isn't up. */
 export const HomeRequiredLive = Layer.effect(
   HomeRequired,
   Effect.gen(function*() {
     const link = yield* HomeLink
-    const connected = Effect.flatMap(
-      link.home,
-      (home) => Option.isSome(home) ? Effect.void : Effect.fail(new HomeOffline({ message: offlineMessage }))
-    )
-    return (httpEffect) => Effect.andThen(connected, httpEffect)
+    return (httpEffect) => Effect.andThen(linkedHome(link), httpEffect)
   })
 )

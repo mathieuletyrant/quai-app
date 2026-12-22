@@ -1,8 +1,8 @@
-import { HomeOffline, type Suggestion, type Suggestions as SuggestionsList, type TitleKind } from "@quai/api"
+import { type HomeOffline, type Suggestion, type Suggestions as SuggestionsList, type TitleKind } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schema } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { HomeChanges } from "../home/HomeChanges.ts"
-import { HomeDocuments, HomeLink, offlineMessage, toOffline } from "../home/HomeLink.ts"
+import { HomeDocuments, HomeLink, linkedHome, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { atItsOwnPace, workedOutList } from "../home/WorkedOutList.ts"
 import { epochSeconds } from "../integrations/arr.ts"
@@ -274,9 +274,8 @@ export class Suggestions extends Context.Service<Suggestions, {
         everyMs: suggestionsWorkedOutEveryMs,
         workOut: (why, before, startedAt) =>
           Effect.gen(function*() {
-            const home = yield* link.home
-            if (Option.isNone(home)) return yield* Effect.fail(new HomeOffline({ message: offlineMessage }))
-            if (!home.value.services.includes("seerr")) return { list: { items: [], status: "notConfigured" as const } }
+            const home = yield* linkedHome(link)
+            if (!home.services.includes("seerr")) return { list: { items: [], status: "notConfigured" as const } }
             if (why === "pull") yield* reads.forget("seerr")
             const silent = (): SuggestionsWorkedOut => ({
               list: { ...(before?.value.list ?? { items: [] }), status: "unavailable" },
@@ -284,7 +283,7 @@ export class Suggestions extends Context.Service<Suggestions, {
             })
             const { answered, titles } = yield* library
             if (!answered) return silent()
-            const watched: ReadonlyArray<Watched> = yield* watchedAtHome(home.value.services)
+            const watched: ReadonlyArray<Watched> = yield* watchedAtHome(home.services)
             const aside = new Set((yield* setAside).map((source) => source.id))
             const recommended = yield* Effect.forEach(
               sourcesOf(watched, titles, aside),

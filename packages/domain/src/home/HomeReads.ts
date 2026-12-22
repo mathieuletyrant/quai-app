@@ -1,8 +1,8 @@
-import { HomeOffline, type HomeProtocol, journalSourceNames } from "@quai/api"
+import { type HomeOffline, type HomeProtocol, journalSourceNames } from "@quai/api"
 import { Clock, Context, Deferred, Effect, Exit, Layer, Option, Schema } from "effect"
 import { readBody } from "../integrations/Integration.ts"
 import { Journal } from "../journal/Journal.ts"
-import { type CallRequest, HomeLink, offlineMessage, toOffline, type WebUrls } from "./HomeLink.ts"
+import { type CallRequest, HomeLink, linkedHome, toOffline, type WebUrls } from "./HomeLink.ts"
 
 /** One GET to a service through Quai Home, and the schema of its body. */
 export interface Read<A> {
@@ -345,21 +345,8 @@ export class HomeReads extends Context.Service<HomeReads, {
           return yield* Deferred.await(answer)
         })
 
-      const services = Effect.flatMap(
-        link.home,
-        (home) =>
-          Option.isSome(home)
-            ? Effect.succeed(home.value.services)
-            : Effect.fail(new HomeOffline({ message: offlineMessage }))
-      )
-
-      const webUrls = Effect.flatMap(
-        link.home,
-        (home) =>
-          Option.isSome(home)
-            ? Effect.succeed(home.value.webUrls ?? {})
-            : Effect.fail(new HomeOffline({ message: offlineMessage }))
-      )
+      const services = Effect.map(linkedHome(link), (home) => home.services)
+      const webUrls = Effect.map(linkedHome(link), (home) => home.webUrls ?? {})
 
       const read = <A>(spec: Read<A>) =>
         Effect.gen(function*() {

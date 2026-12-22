@@ -1,7 +1,13 @@
-import { type ActiveAlert, HomeOffline, type HomeProtocol, type ServicesOverview, type ServiceState } from "@quai/api"
+import {
+  type ActiveAlert,
+  type HomeOffline,
+  type HomeProtocol,
+  type ServicesOverview,
+  type ServiceState
+} from "@quai/api"
 import { Context, Effect, Layer, Option } from "effect"
 import { Alerts } from "../alerts/Alerts.ts"
-import { HomeLink, offlineMessage, type WebUrls } from "../home/HomeLink.ts"
+import { HomeLink, linkedHome, type WebUrls } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
 import { healthReads } from "../integrations/arrHealth.ts"
 import { bazarrStatusRead } from "../integrations/bazarr.ts"
@@ -63,9 +69,8 @@ export class Services extends Context.Service<Services, {
       const alerts = yield* Alerts
 
       const overview = Effect.gen(function*() {
-        const home = yield* link.home
-        if (Option.isNone(home)) return yield* Effect.fail(new HomeOffline({ message: offlineMessage }))
-        const reached = home.value.services
+        const home = yield* linkedHome(link)
+        const reached = home.services
         const [answered, vpn] = yield* Effect.all([
           Effect.forEach(
             answerReads.filter((read) => reached.includes(read.service)),
@@ -88,7 +93,7 @@ export class Services extends Context.Service<Services, {
           ([status, ip, port]) => vpnStateOf(status, ip, port, going.find((alert) => alert.kind === "vpnDown")?.since)
         )
         const details = vpnDetails(vpnState)
-        const webUrls = home.value.webUrls ?? {}
+        const webUrls = home.webUrls ?? {}
         return {
           items: answered.map(([service, answers]) => ({
             ...serviceState(service, answers, going),
