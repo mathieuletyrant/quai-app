@@ -22,8 +22,8 @@ export const checkLabel = (check: ServiceCheck, service: HomeProtocol.HomeServic
 export const serviceGroups: ReadonlyArray<
   { readonly title: string; readonly services: ReadonlyArray<HomeProtocol.HomeService> }
 > = [
-  { title: "Library", services: ["radarr", "sonarr", "prowlarr", "bazarr", "seerr", "reclaimerr"] },
-  { title: "Downloads", services: ["qbittorrent", "transmission", "deluge", "rtorrent", "cleanuparr", "gluetun"] },
+  { title: "Library", services: ["radarr", "sonarr", "prowlarr", "bazarr", "seerr", "reclaimerr", "cleanuparr"] },
+  { title: "Downloads", services: ["qbittorrent", "transmission", "deluge", "rtorrent", "gluetun"] },
   { title: "Media servers", services: ["jellyfin", "plex", "silo"] }
 ]
 
