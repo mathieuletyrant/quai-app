@@ -225,8 +225,9 @@ struct EditHomeButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        // A 44-point touch, but close to the last tile and to the screen's foot: its text is all that shows.
-        .padding(.vertical, -10)
+        // A 44-point touch that takes its text's height only, and sits in the room the screen already leaves at its foot.
+        .padding(.top, -14)
+        .padding(.bottom, -22)
     }
 }
 
