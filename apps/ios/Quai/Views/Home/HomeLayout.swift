@@ -214,7 +214,7 @@ struct HomeLayout: Equatable {
     /// Small made large, large made small; a view that needs the whole width stays large.
     func resizing(_ tile: HomeTile) -> HomeLayout {
         guard !tile.isLargeOnly else { return self }
-        HomeLayout(boards: boards, hidden: hidden, small: small.symmetricDifference([tile]))
+        return HomeLayout(boards: boards, hidden: hidden, small: small.symmetricDifference([tile]))
     }
 
     /// With `tile` moved to where `target` is, on `target`'s board: before it when it comes from
