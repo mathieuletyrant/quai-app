@@ -6,6 +6,7 @@ import {
   type Service,
   type TrackerId
 } from "@quai/api"
+import { canonicalPath } from "@quai/api/Path"
 import { Context, Data, Effect, Layer, Option } from "effect"
 
 type HomeService = Service
@@ -121,8 +122,8 @@ export interface ConsoleRequest {
 
 /** What the console asks the domain for: its `/console-api` routes and its health. */
 export const isConsolePath = (path: string) => {
-  const route = path.split("?")[0]!
-  return !route.includes("..") && (route.startsWith("/console-api/") || route === "/api/health")
+  const route = canonicalPath(path)
+  return route !== undefined && !route.includes("..") && (route.startsWith("/console-api/") || route === "/api/health")
 }
 export type ConsoleHandler = (
   request: ConsoleRequest

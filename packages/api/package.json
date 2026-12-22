@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./HomeId": "./src/HomeId.ts"
+    "./HomeId": "./src/HomeId.ts",
+    "./Path": "./src/Path.ts"
   },
   "scripts": {
     "check": "tsc -p .",

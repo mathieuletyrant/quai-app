@@ -1,5 +1,6 @@
 import { Schema } from "effect"
 import { appReadsHeader } from "./AppReads.ts"
+import { canonicalPath } from "./Path.ts"
 import { signatureHeaders } from "./RequestSignature.ts"
 import { Service } from "./Service.ts"
 
@@ -206,8 +207,8 @@ export const relayedHeaders: ReadonlyArray<string> = [
 
 /** What the Cloud relays of the app: the API's routes, never the console's. */
 export const isAppPath = (path: string) => {
-  const route = path.split("?")[0]!
-  return !route.includes("..") && route.startsWith("/api/")
+  const route = canonicalPath(path)
+  return route !== undefined && !route.includes("..") && route.startsWith("/api/")
 }
 
 /** How long the Cloud waits for a home to answer one of the app's requests (a release search takes up to 50 s). */

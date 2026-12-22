@@ -167,7 +167,7 @@ For developers with an Apple developer account. You build the iPhone app yoursel
 
 4. Follow steps 2 to 7 of Setup 1, with your own build of the app.
 5. To use the app away from home, put Quai Cloud behind a reverse proxy and set `QUAI_CLOUD_PUBLIC_URL` (and `QUAI_CLOUD_PUBLIC_HEADERS` if the proxy requires headers, such as a Cloudflare Access service token). Both go into the pairing QR code. Details: https://github.com/mathieuletyrant/quai-app/blob/main/docs/proxy.md
-6. If `/home` can be reached from outside your network, set `QUAI_HOME_ID` to your home's id (the 32 hex characters Quai Home logs as `linked as home …`), so no other Quai Home can use your Cloud and push key.
+6. If `/home` can be reached from outside your network, set `QUAI_HOME_ID` to your home's id (the 32 hex characters Quai Home logs as `linked as home …`), so no other Quai Home can use your Cloud and push key. A legacy token (the secret alone) works only when `QUAI_HOME_ID` names exactly one home. A pairing code goes only to the home that announced its hash; an unknown or spent code is never relayed to another home.
 
 ## Reaching the console away from home
 
@@ -221,7 +221,7 @@ Every service can be set in the console's **Services** page instead of the envir
 | `QUAI_APNS_TOPIC` | `com.mathieuletyrant.quai` | Your app's bundle id. |
 | `QUAI_CLOUD_PUBLIC_URL` | | The Cloud's address from outside, added to the pairing QR code. |
 | `QUAI_CLOUD_PUBLIC_HEADERS` | | Headers your reverse proxy requires from the app: `Name: value` pairs separated by `;`. |
-| `QUAI_HOME_ID` | | The only Quai Homes served, comma-separated; any other is refused. |
+| `QUAI_HOME_ID` | | The only Quai Homes served, comma-separated; any other is refused. A legacy token (the secret alone) also requires exactly one pinned home. |
 | `QUAI_MAX_HOMES` | | How many Quai Homes may be linked at once. |
 | `QUAI_STATUS_TOKEN` | | Turns on `GET /status`, for whoever runs the Cloud, with `Authorization: Bearer <token>`: the Quai Homes linked (id, version, protocol, since when) and those refused lately (why, how often). Without it, there is no such page. |
 

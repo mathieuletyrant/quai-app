@@ -207,6 +207,9 @@ importers:
       '@cloudflare/containers':
         specifier: 0.3.7
         version: 0.3.7
+      '@quai/api':
+        specifier: workspace:*
+        version: link:../../packages/api
     devDependencies:
       '@cloudflare/workers-types':
         specifier: 5.20261120.1

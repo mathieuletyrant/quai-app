@@ -36,10 +36,18 @@ describe("the demo's pairing", () => {
     expect(withFreshCode(body, "K7M2P9QX")).toEqual({ ...body, code: "K7M2P9QX" })
   })
 
-  it("keeps the console's routes to the Worker", () => {
+  it("keeps the console's routes to the Worker, however their path is encoded", () => {
     expect(isPublic("/api/devices")).toBe(true)
     expect(isPublic("/api/library")).toBe(true)
+    expect(isPublic("/api/library/movie%3A48")).toBe(true)
+    expect(isPublic("/home")).toBe(true)
     expect(isPublic("/console-api/pairing-codes")).toBe(false)
     expect(isPublic("/console-api/devices")).toBe(false)
+    expect(isPublic("/CONSOLE-API/devices")).toBe(false)
+    expect(isPublic("/%63onsole-api/devices")).toBe(false)
+    expect(isPublic("/api/%2e%2e/console%2dapi/devices")).toBe(false)
+    expect(isPublic("/api/%2e%2e//console-api/devices")).toBe(false)
+    expect(isPublic("/api/%252e%252e/console%252dapi/devices")).toBe(false)
+    expect(isPublic("/api/%")).toBe(false)
   })
 })

@@ -3,7 +3,7 @@ import { QuaiApi } from "@quai/api"
 import { ConsoleOnlyThroughHome, ConsoleRelayLive } from "@quai/domain/home/ConsoleRelay.ts"
 import { HomeLink } from "@quai/domain/home/HomeLink.ts"
 import { Effect, Layer, Option } from "effect"
-import { HttpClient, HttpRouter } from "effect/http"
+import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
 import { makeFakeHome } from "../fakeHome.ts"
 import { TestApp } from "../testApp.ts"
@@ -48,6 +48,35 @@ describe("console relay", () => {
       yield* home.connect
       const client = yield* HttpClient.HttpClient
       expect((yield* client.get("/console-api/devices")).status).toBe(404)
+      expect((yield* client.get("/api/health")).status).toBe(200)
+    }).pipe(Effect.provide(CloudServer)))
+
+  it.effect("refuses the console's encoded and case-varied paths, including a pairing", () =>
+    Effect.gen(function*() {
+      const home = yield* makeFakeHome()
+      yield* home.connect
+      const client = yield* HttpClient.HttpClient
+      for (
+        const path of [
+          "/CONSOLE-API/devices",
+          "/console%2dapi/devices",
+          "/%63onsole-api/devices",
+          "/api/%2e%2e//console-api/devices",
+          "/api/%2e%2e/%63onsole-api/devices",
+          "/api/%2e%2e/console%2dapi/devices",
+          "/api/%2e%2e/CONSOLE-API/devices",
+          "/api/%252e%252e/console%252dapi/devices",
+          "/api/%"
+        ]
+      ) {
+        expect((yield* client.get(path)).status, path).toBe(404)
+      }
+      const pairing = yield* client.execute(
+        HttpClientRequest.bodyJsonUnsafe(HttpClientRequest.post("/api/%2e%2e/console%2dapi/pairing-codes"), {
+          serverUrls: []
+        })
+      )
+      expect(pairing.status).toBe(404)
       expect((yield* client.get("/api/health")).status).toBe(200)
     }).pipe(Effect.provide(CloudServer)))
 

@@ -2,7 +2,7 @@ import { HomeProtocol } from "@quai/api"
 import * as DeviceToken from "@quai/domain/home/DeviceToken.ts"
 import { offlineMessage } from "@quai/domain/home/HomeLink.ts"
 import { ServerInfo } from "@quai/domain/Version.ts"
-import { Clock, Context, Effect, Layer, Option } from "effect"
+import { Clock, Config, Context, Effect, Layer, Option } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { type AppRelay, type AppRelayResponse, HomeLinks } from "./HomeLinks.ts"
 import { type Refusal, updateMessage } from "./Refusals.ts"
@@ -106,6 +106,11 @@ export class Homes extends Context.Service<Homes, {
   static readonly make = Effect.gen(function*() {
     const links = yield* HomeLinks
     const info = yield* ServerInfo
+    const pinned = yield* Config.option(Config.String("QUAI_HOME_ID")).pipe(Effect.orDie)
+    const legacyHomeId = Option.flatMap(pinned, (ids) => {
+      const parsed = ids.split(",").map((id) => id.trim().toLowerCase()).filter((id) => id !== "")
+      return parsed.length === 1 ? Option.some(parsed[0]!) : Option.none()
+    })
 
     const offline: HomeHttp = Effect.succeed(homeOffline(offlineMessage))
     const notFound: HomeHttp = Effect.succeed(HttpServerResponse.empty({ status: 404 }))
@@ -127,16 +132,19 @@ export class Homes extends Context.Service<Homes, {
       return homes.length === 1 ? yield* links.relayOf(homes[0]!) : Option.none<AppRelay>()
     })
 
-    /**
-     * A pairing: the home that said its code is open, else a home connected, which refuses a code it
-     * doesn't hold as unknown. Offline only when no home is connected.
-     */
+    /** A legacy token goes only to the one home explicitly pinned, never to an arbitrary connected home. */
+    const legacyHome = Effect.gen(function*() {
+      if (Option.isNone(legacyHomeId)) return Option.none<AppRelay>()
+      const homes = yield* links.homeIds
+      if (homes.length !== 1 || homes[0] !== legacyHomeId.value) return Option.none<AppRelay>()
+      return yield* links.relayOf(legacyHomeId.value)
+    })
+
+    /** A pairing goes only to the home that announced the code's hash; an unknown code goes nowhere. */
     const pairingHome = (code: string) =>
       Effect.gen(function*() {
         const announced = yield* links.pairingHome(code)
-        if (Option.isSome(announced)) return yield* links.relayOf(announced.value)
-        const [anyHome] = yield* links.homeIds
-        return anyHome === undefined ? Option.none<AppRelay>() : yield* links.relayOf(anyHome)
+        return Option.isSome(announced) ? yield* links.relayOf(announced.value) : Option.none<AppRelay>()
       })
 
     const appFor = (request: HttpServerRequest.HttpServerRequest): Effect.Effect<HomeHttp> =>
@@ -146,7 +154,7 @@ export class Homes extends Context.Service<Homes, {
         const token = bearerOf(request)
         if (Option.isSome(token)) {
           const named = DeviceToken.homeOf(token.value)
-          if (Option.isNone(named)) return relayedTo(yield* onlyHome)
+          if (Option.isNone(named)) return relayedTo(yield* legacyHome)
           const relay = yield* links.relayOf(named.value)
           if (Option.isSome(relay)) return relayed(relay.value)
           const outdated = yield* links.outdatedOf(named.value)
