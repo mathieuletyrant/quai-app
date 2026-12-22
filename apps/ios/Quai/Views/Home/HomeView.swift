@@ -168,6 +168,11 @@ struct HomeView: View {
                             HiddenTilesBar(tiles: layout.hiddenTiles, edit: edit)
                                 .transition(.opacity)
                         }
+                        // Under tiles only: none yet (nothing read, the server out of reach), nothing to edit.
+                        if !editing, !boardsShown.isEmpty {
+                            EditHomeButton(edit: edit)
+                                .transition(.opacity)
+                        }
                     }
                 }
                 .animation(.smooth(duration: 0.35), value: isLoading)
