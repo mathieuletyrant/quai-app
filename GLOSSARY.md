@@ -315,7 +315,8 @@ the client's name when none answers; no tile in a home without a download client
 counts their torrents by what each does now: downloading, seeding, *stopped*. With the **Transfer
 readings**, it draws the last 24 hours, a bar an hour (what was sent up from the middle, what was
 taken down from it), with what they add up to: large, between the speeds and the counts; small, in
-place of the speeds, unless no client answers. The one Home tile
+place of the speeds, or the speeds as before, chosen from the tile's long press (*Show as 24 Hours*,
+*Show as Speeds*) and kept on the iPhone; the speeds whenever no client answers. The one Home tile
 that is followed (**Follow**). It opens the screen of the same name: every torrent of the download
 clients (`Torrent`), finished or not, each with what it does now (*downloading*, *seeding*, *paused*
 or *error*: queued, checked or stalled, it is still downloading or seeding), how far it is, its

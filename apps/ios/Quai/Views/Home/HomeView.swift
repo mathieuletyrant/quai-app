@@ -75,6 +75,7 @@ struct HomeView: View {
     @Binding var tab: AppTab
     @AppStorage(UpcomingShownAs.tileStorageKey) private var upcomingTileShownAs = UpcomingShownAs.list
     @AppStorage(TrackersShownAs.tileStorageKey) private var trackersTileShownAs = TrackersShownAs.downloads
+    @AppStorage(TransfersShownAs.tileStorageKey) private var transfersTileShownAs = TransfersShownAs.day
     @State private var taps = NotificationTaps.shared
     /// The Home is being arranged: its tiles wobble, move, resize and hide (GLOSSARY: Home tiles).
     @State private var editing: Bool
@@ -402,12 +403,15 @@ struct HomeView: View {
         }
     }
 
-    /// Upcoming and Trackers have two views to choose from; Trackers only once its downloads are counted.
+    /// Upcoming and Trackers have two views to choose from, Trackers only once its downloads are counted;
+    /// Transfers too while it is small and its Quai Home keeps its hours (large, it shows both).
     private func showAs(_ tile: HomeTile) -> TileShowAs? {
         switch tile {
         case .upcoming: TileShowAs($upcomingTileShownAs, label: \.label, systemImage: \.systemImage)
         case .trackers where connection.trackersTile?.countsDownloads == true:
             TileShowAs($trackersTileShownAs, label: \.label, systemImage: \.systemImage)
+        case .transfers where layout.isSmall(.transfers) && connection.transfers?.hours != nil:
+            TileShowAs($transfersTileShownAs, label: \.label, systemImage: \.systemImage)
         default: nil
         }
     }
@@ -491,7 +495,8 @@ struct HomeView: View {
             let opens = connection.listsTorrents
             let tile = TransfersTile(
                 reading: reading, follows: connection.transfersAnswered, small: small, opens: opens,
-                counts: connection.transfers?.counts?.line(), day: TransfersDay(connection.transfers?.hours)
+                counts: connection.transfers?.counts?.line(), day: TransfersDay(connection.transfers?.hours),
+                shownAs: transfersTileShownAs
             )
             Group {
                 if opens {

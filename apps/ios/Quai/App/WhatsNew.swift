@@ -22,7 +22,7 @@ struct WhatsNew {
             id: "transferReadings",
             systemImage: "chart.bar.xaxis",
             title: "A day of transfers",
-            line: "The Transfers tile draws the last 24 hours, hour by hour: what was sent and what was taken, with their totals.",
+            line: "The Transfers tile draws the last 24 hours, hour by hour: what was sent and what was taken. Small, a long press shows its speeds instead.",
             needsHome: "3.50.0"
         ),
         Novelty(

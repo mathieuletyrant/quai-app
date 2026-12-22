@@ -28,7 +28,7 @@ extension String {
 }
 
 /// A tile's "Show as" choices in its menu, kept on the iPhone: Upcoming as a list or a calendar,
-/// Trackers as downloads or ratio.
+/// Trackers as downloads or ratio, the small Transfers as its 24 hours or its speeds.
 struct TileShowAs {
     struct Choice: Identifiable {
         let id: String

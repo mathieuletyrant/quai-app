@@ -125,6 +125,16 @@ struct TransfersTests {
         #expect(TransfersDay([]) == nil)
     }
 
+    @Test func theSmallTileDrawsItsDayWhenChosenUnlessNoClientAnswers() throws {
+        let seeds = try #require(TransfersReading(transfers(down: 0, up: 228)))
+        let down = try #require(TransfersReading(transfers(notAnswering: [.qbittorrent])))
+        #expect(TransfersTile.smallShowsDay(.day, reading: seeds))
+        #expect(!TransfersTile.smallShowsDay(.speeds, reading: seeds))
+        #expect(!TransfersTile.smallShowsDay(.day, reading: down))
+        // The day first: what a home sees before it chooses.
+        #expect(TransfersShownAs.allCases == [.day, .speeds])
+    }
+
     @Test func aBarShowsOnceAnythingMovedHoweverLittle() {
         #expect(TransfersBars.height(0, in: 30) == 0)
         #expect(TransfersBars.height(0.001, in: 30) == 2)
