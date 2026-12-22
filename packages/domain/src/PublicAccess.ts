@@ -42,35 +42,42 @@ const reserved = new Set([
 ])
 
 /**
- * Reads access headers: `Name: value` pairs separated by `;` or line breaks, e.g.
+ * Reads access headers as typed: `Name: value` pairs separated by `;` or line breaks, e.g.
  * `CF-Access-Client-Id: abc.access; CF-Access-Client-Secret: def`. A value can't hold a `;`.
- * `variable` is where they are set (Quai Cloud's, or a service's `QUAI_<SERVICE>_HEADERS` on Quai Home).
+ * What can't be read comes back as a sentence that names the entry, never a value.
+ */
+export const readAccessHeaders = (text: string): ReadonlyArray<AccessHeader> | string => {
+  const entries = text.split(/[;\r\n]/).map((entry) => entry.trim()).filter((entry) => entry !== "")
+  const headers: Array<AccessHeader> = []
+  const seen = new Set<string>()
+  for (const [index, entry] of entries.entries()) {
+    const colon = entry.indexOf(":")
+    if (colon === -1) return `entry ${index + 1} isn't "Name: value"`
+    const name = entry.slice(0, colon).trim()
+    const value = entry.slice(colon + 1).trim()
+    if (!tokenPattern.test(name)) return `entry ${index + 1} has no valid header name`
+    if (reserved.has(name.toLowerCase())) return `${name} can't be set: Quai or HTTP itself sets it`
+    if (seen.has(name.toLowerCase())) return `${name} is given twice`
+    if (!valuePattern.test(value)) return `${name} has an empty value or one with characters a header can't carry`
+    seen.add(name.toLowerCase())
+    headers.push({ name, value: Redacted.make(value) })
+  }
+  return headers
+}
+
+/**
+ * The access headers an environment variable holds. `variable` is where they are set (Quai Cloud's, or a
+ * service's `QUAI_<SERVICE>_HEADERS` on Quai Home): what can't be read fails with its name.
  */
 export const parseAccessHeaders = (
   text: string,
   variable = "QUAI_CLOUD_PUBLIC_HEADERS"
-): Effect.Effect<ReadonlyArray<AccessHeader>, InvalidAccessHeaders> =>
-  Effect.gen(function*() {
-    const fail = (message: string) => Effect.fail(new InvalidAccessHeaders({ message: `${variable}: ${message}` }))
-    const entries = text.split(/[;\r\n]/).map((entry) => entry.trim()).filter((entry) => entry !== "")
-    const headers: Array<AccessHeader> = []
-    const seen = new Set<string>()
-    for (const [index, entry] of entries.entries()) {
-      const colon = entry.indexOf(":")
-      if (colon === -1) return yield* fail(`entry ${index + 1} isn't "Name: value"`)
-      const name = entry.slice(0, colon).trim()
-      const value = entry.slice(colon + 1).trim()
-      if (!tokenPattern.test(name)) return yield* fail(`entry ${index + 1} has no valid header name`)
-      if (reserved.has(name.toLowerCase())) return yield* fail(`${name} can't be set: Quai or HTTP itself sets it`)
-      if (seen.has(name.toLowerCase())) return yield* fail(`${name} is given twice`)
-      if (!valuePattern.test(value)) {
-        return yield* fail(`${name} has an empty value or one with characters a header can't carry`)
-      }
-      seen.add(name.toLowerCase())
-      headers.push({ name, value: Redacted.make(value) })
-    }
-    return headers
-  })
+): Effect.Effect<ReadonlyArray<AccessHeader>, InvalidAccessHeaders> => {
+  const read = readAccessHeaders(text)
+  return typeof read === "string"
+    ? Effect.fail(new InvalidAccessHeaders({ message: `${variable}: ${read}` }))
+    : Effect.succeed(read)
+}
 
 /**
  * How the app reaches Quai Cloud from outside: its public URL, and the access headers a reverse

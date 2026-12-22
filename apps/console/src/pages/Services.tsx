@@ -21,6 +21,7 @@ import {
   Item,
   ItemList,
   Mono,
+  overline,
   PageBar,
   PageBody,
   Panel,
@@ -153,6 +154,30 @@ const secretName = (service: Service) => takesLogin(service) ? "Password" : "API
 const secretPlaceholder = (setup: ServiceSetup) =>
   setup.hasSecret ? "Leave empty to keep the saved one" : takesLogin(setup.service) ? "Optional" : "Paste it here"
 
+/** The access headers' field never shows a saved value: the names saved, else how they are written. */
+const accessHeadersPlaceholder = (setup: ServiceSetup, removing: boolean) =>
+  removing
+    ? "Removed when saved"
+    : setup.accessHeaderNames.length > 0
+    ? `Leave empty to keep ${setup.accessHeaderNames.join(", ")}`
+    : "CF-Access-Client-Id: …; CF-Access-Client-Secret: …"
+
+/** The variable that sets them, when Quai Home's environment does. */
+const accessHeadersHint = (setup: ServiceSetup) =>
+  setup.accessHeadersFromEnvironment
+    ? `Set by QUAI_${setup.service.toUpperCase()}_HEADERS on Quai Home: change it there.`
+    : undefined
+
+/** One part of a service's form, under its name: its connection, its sites. */
+function FormSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex max-w-3xl flex-col gap-4">
+      <h3 className={overline}>{title}</h3>
+      {children}
+    </section>
+  )
+}
+
 /** What reaching the service gave, as a pill: checked when the page opens, and after each save. The whole message on hover. */
 function CheckStatus({ setup, check }: { setup: ServiceSetup; check: ServiceCheck | null }) {
   if (setup.source === "none") return <Badge>Not set</Badge>
@@ -201,7 +226,7 @@ function WebForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => void 
   }
 
   return (
-    <form onSubmit={save} className="flex max-w-2xl flex-col gap-4">
+    <form onSubmit={save} className="flex flex-col gap-4">
       <ErrorCallout error={error} />
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Site at home" hint={webHint(setup.service, "webUrl", fromEnvironment("webUrl"))}>
@@ -232,16 +257,13 @@ function WebForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => void 
   )
 }
 
-const webHints: Record<WebAddressField, { readonly about: string; readonly variable: string }> = {
-  webUrl: { about: "Where the app opens it on your home network.", variable: "WEB_URL" },
-  publicUrl: { about: "Where the app opens it away, behind your own proxy or tunnel.", variable: "PUBLIC_URL" }
-}
+const webVariables: Record<WebAddressField, string> = { webUrl: "WEB_URL", publicUrl: "PUBLIC_URL" }
 
-/** What the field is for, or the variable that sets it. */
+/** The variable that sets the field, when Quai Home's environment does. */
 const webHint = (service: Service, field: WebAddressField, fromEnvironment: boolean) =>
   fromEnvironment
-    ? `Set by QUAI_${service.toUpperCase()}_${webHints[field].variable} on Quai Home: change it there.`
-    : webHints[field].about
+    ? `Set by QUAI_${service.toUpperCase()}_${webVariables[field]} on Quai Home: change it there.`
+    : undefined
 
 /** Both web addresses set by Quai Home's environment: nothing to change here. */
 const webAllFromEnvironment = (setup: ServiceSetup) => setup.webFromEnvironment.length === 2
@@ -267,8 +289,11 @@ function ServiceForm(
   const [url, setUrl] = useState(setup.url ?? setup.suggestedUrl ?? "")
   const [secret, setSecret] = useState("")
   const [username, setUsername] = useState(setup.username ?? "")
+  const [accessHeaders, setAccessHeaders] = useState("")
+  const [removingHeaders, setRemovingHeaders] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
+  const canRemoveHeaders = setup.accessHeaderNames.length > 0 && !setup.accessHeadersFromEnvironment
 
   const save = async (event: FormEvent) => {
     event.preventDefault()
@@ -278,7 +303,9 @@ function ServiceForm(
       const payload = {
         url,
         ...(secret === "" ? {} : { secret }),
-        ...(takesUsername(setup.service) ? { username } : {})
+        ...(takesUsername(setup.service) ? { username } : {}),
+        // Left out, the saved ones stay; empty, they go.
+        ...(removingHeaders ? { accessHeaders: "" } : accessHeaders === "" ? {} : { accessHeaders })
       }
       const saved = await callHome((api) => api.services.save({ params: { service: setup.service }, payload }))
       onSaved(saved.check)
@@ -290,10 +317,10 @@ function ServiceForm(
   }
 
   return (
-    <form onSubmit={save} className="flex max-w-2xl flex-col gap-4">
+    <form onSubmit={save} className="flex flex-col gap-4">
       <ErrorCallout error={error} />
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Address" hint={<>As Quai Home reaches it.</>}>
+        <Field label="Address">
           <Input
             value={url}
             onChange={(event) => setUrl(event.target.value)}
@@ -321,9 +348,34 @@ function ServiceForm(
             autoComplete="new-password"
           />
         </Field>
+        <Field label="Access headers" hint={accessHeadersHint(setup)} className="md:col-span-2">
+          <span className="flex gap-2">
+            <Input
+              value={accessHeaders}
+              onChange={(event) => setAccessHeaders(event.target.value)}
+              placeholder={accessHeadersPlaceholder(setup, removingHeaders)}
+              disabled={setup.accessHeadersFromEnvironment || removingHeaders}
+              autoComplete="off"
+              spellCheck={false}
+            />
+            {canRemoveHeaders && (
+              <Button
+                type="button"
+                variant="secondary"
+                aria-pressed={removingHeaders}
+                onClick={() => {
+                  setAccessHeaders("")
+                  setRemovingHeaders(!removingHeaders)
+                }}
+              >
+                {removingHeaders ? "Keep" : "Clear"}
+              </Button>
+            )}
+          </span>
+        </Field>
       </div>
       <ServiceSetupNote service={setup.service} />
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" disabled={saving}>{saving ? "Checking…" : "Save and check"}</Button>
         {setup.source === "saved" && (
           <Button type="button" variant="danger" icon="trash" className="ml-auto" onClick={onRemove}>Remove</Button>
@@ -405,9 +457,15 @@ function ServiceRow({ setup, onChanged }: { setup: ServiceSetup; onChanged: () =
       open={editing}
     >
       {editing && (
-        <div className="flex flex-col gap-6">
-          {setup.source !== "environment" && <ServiceForm setup={setup} onSaved={saved} onRemove={remove} />}
-          <WebForm setup={setup} onSaved={onChanged} />
+        <div className="flex flex-col divide-y divide-line [&>*]:py-6 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
+          {setup.source !== "environment" && (
+            <FormSection title="Connection">
+              <ServiceForm setup={setup} onSaved={saved} onRemove={remove} />
+            </FormSection>
+          )}
+          <FormSection title="Sites">
+            <WebForm setup={setup} onSaved={onChanged} />
+          </FormSection>
         </div>
       )}
     </Item>

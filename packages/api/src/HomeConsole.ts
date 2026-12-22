@@ -172,19 +172,25 @@ export const ServiceSetup = Schema.Struct({
   /** Its web addresses: each one from `QUAI_RADARR_WEB_URL`/`_PUBLIC_URL`, which wins, or from this page. */
   web: WebAddresses,
   /** The web addresses the environment sets, which this page can't change. */
-  webFromEnvironment: Schema.Array(WebAddressField)
+  webFromEnvironment: Schema.Array(WebAddressField),
+  /** The names of its access headers, for a service behind a proxy. Never their values. */
+  accessHeaderNames: Schema.Array(Schema.String),
+  /** Its access headers come from `QUAI_RADARR_HEADERS`, which wins: this page can't change them. */
+  accessHeadersFromEnvironment: Schema.Boolean
 }).annotate({ identifier: "ServiceSetup" })
 export type ServiceSetup = typeof ServiceSetup.Type
 
 /**
  * A service's address and key, from the Services page. A secret left out keeps the one saved: the
  * page never reads a key back, it only replaces it. A download client takes a user name and
- * password, the other services a key.
+ * password, the other services a key. Its access headers, for a service behind a proxy, are
+ * `Name: value` pairs separated by `;`: left out they keep the saved ones, empty they clear them.
  */
 export const ServiceInput = Schema.Struct({
   url: Schema.String,
   secret: Schema.optionalKey(Schema.String),
-  username: Schema.optionalKey(Schema.String)
+  username: Schema.optionalKey(Schema.String),
+  accessHeaders: Schema.optionalKey(Schema.String)
 }).annotate({ identifier: "ServiceInput" })
 export type ServiceInput = typeof ServiceInput.Type
 

@@ -47,8 +47,8 @@ export const redactedLogs = Effect.gen(function*() {
   const settings = yield* ServiceSettings
   const config = yield* HomeConfig
   const held = new Set<string>()
-  const hold = Effect.map(settings.current, (endpoints) => {
-    for (const secret of secretsOf(endpoints, config.password, config.accessHeaders)) held.add(secret)
+  const hold = Effect.map(Effect.all([settings.current, settings.accessHeaders]), ([endpoints, accessHeaders]) => {
+    for (const secret of secretsOf(endpoints, config.password, accessHeaders)) held.add(secret)
   })
   const changes = yield* settings.changes
   yield* hold

@@ -105,8 +105,9 @@ that one is set, never its value.
 **Access headers** (`AccessHeader`, `parseAccessHeaders`). The headers a reverse proxy wants before it
 lets a request through (a Cloudflare Access service token, a Pangolin or Authelia header token):
 `Name: value` pairs, their values secrets. Quai Cloud's (`QUAI_CLOUD_PUBLIC_HEADERS`) are those the app
-sends it, carried by the pairing QR code. A service's (`QUAI_RADARR_HEADERS`, on Quai Home) are those
-Quai Home sends with every call to that service, beside its key; they never leave Quai Home.
+sends it, carried by the pairing QR code. A service's (`QUAI_RADARR_HEADERS` on Quai Home, which wins, or the
+Services page's Access headers) are those Quai Home sends with every call to that service, beside its
+key; they never leave Quai Home, and the page shows their names only.
 _Avoid_: custom headers, proxy headers, auth headers
 
 **Web addresses** (`webUrls`, `WebAddresses`). Where an iPhone opens a service's own site: its

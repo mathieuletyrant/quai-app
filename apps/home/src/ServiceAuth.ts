@@ -2,7 +2,7 @@ import type { HomeProtocol } from "@quai/api"
 import type { AccessHeader } from "@quai/domain/PublicAccess.ts"
 import { Context, Effect, Layer, Option, Redacted, Ref, Schema, Semaphore } from "effect"
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http"
-import { allServices, configuredServices, HomeConfig, type LoginEndpoint } from "./Config.ts"
+import { configuredServices, type LoginEndpoint } from "./Config.ts"
 import { ServiceError } from "./Errors.ts"
 import { ServiceSettings } from "./ServiceSettings.ts"
 
@@ -42,23 +42,22 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
     ServiceAuth,
     Effect.gen(function*() {
       const settings = yield* ServiceSettings
-      const config = yield* HomeConfig
       const plain = yield* HttpClient.HttpClient
-      // qBittorrent logs in and is called through the same client: its access headers go on both.
-      const client = withAccessHeaders(plain, config.accessHeaders.qbittorrent)
       // qBittorrent's session, for the address and login it was opened with: a new one from the
       // Services page opens a new session.
       const qbSession = yield* Ref.make<{ readonly login: string; readonly send: QbSend } | null>(null)
-      const qbittorrentFor = (endpoint: LoginEndpoint) =>
+      const qbittorrentFor = (endpoint: LoginEndpoint, accessHeaders: ReadonlyArray<AccessHeader> | undefined) =>
         Effect.gen(function*() {
           const login = JSON.stringify([
             endpoint.url,
             endpoint.username,
-            endpoint.password === null ? null : Redacted.value(endpoint.password)
+            endpoint.password === null ? null : Redacted.value(endpoint.password),
+            (accessHeaders ?? []).map((header) => [header.name, Redacted.value(header.value)])
           ])
           const open = yield* Ref.get(qbSession)
           if (open !== null && open.login === login) return open.send
-          const send = yield* qbittorrentSession(client, endpoint)
+          // qBittorrent logs in and is called through the same client: its access headers go on both.
+          const send = yield* qbittorrentSession(withAccessHeaders(plain, accessHeaders), endpoint)
           yield* Ref.set(qbSession, { login, send })
           return send
         })
@@ -69,18 +68,20 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
       // Deluge's Web UI session cookie, by the address it was opened at.
       const delugeCookies = new Map<string, string>()
 
-      const clients = new Map(
-        allServices.map((service) => [service, withAccessHeaders(plain, config.accessHeaders[service])])
-      )
-      const send = (service: HomeService, request: HttpClientRequest.HttpClientRequest) =>
-        (clients.get(service) ?? plain).execute(request).pipe(
+      const sendWith = (client: HttpClient.HttpClient) =>
+      (
+        service: HomeService,
+        request: HttpClientRequest.HttpClientRequest
+      ) =>
+        client.execute(request).pipe(
           Effect.mapError((cause) => new ServiceError({ service, message: "unreachable", cause }))
         )
 
       return {
         configured: Effect.map(settings.current, configuredServices),
         execute: (service, request) =>
-          Effect.flatMap(settings.current, (endpoints) => {
+          Effect.flatMap(Effect.all([settings.current, settings.accessHeaders]), ([endpoints, accessHeaders]) => {
+            const send = sendWith(withAccessHeaders(plain, accessHeaders[service]))
             switch (service) {
               case "radarr":
               case "sonarr":
@@ -126,7 +127,7 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
                 const endpoint = endpoints.qbittorrent
                 return endpoint === null
                   ? Effect.fail(new ServiceError({ service, message: "not configured" }))
-                  : Effect.flatMap(qbittorrentFor(endpoint), (session) => session(request))
+                  : Effect.flatMap(qbittorrentFor(endpoint, accessHeaders.qbittorrent), (session) => session(request))
               }
             }
           })
