@@ -1,5 +1,28 @@
 # Changelog
 
+## [3.48.0](https://github.com/mathieuletyrant/quai-app/compare/v3.47.0...v3.48.0) (2026-12-22)
+
+
+### ✨ Features
+
+* a title's quality profile, folder, tags and series type are edited from its page ([#433](https://github.com/mathieuletyrant/quai-app/issues/433)) ([9c0e7a4](https://github.com/mathieuletyrant/quai-app/commit/9c0e7a4d89d11a453bdefc39f768f0ddcb5ced1b))
+* **ios:** a torrent's actions are swiped in Transfers, each torrent on its own card ([#438](https://github.com/mathieuletyrant/quai-app/issues/438)) ([82ea47e](https://github.com/mathieuletyrant/quai-app/commit/82ea47e0cffdac61860a713fa1031d1a21b6dbf9))
+* Quai Home reaches a service behind a proxy, with that service's access headers ([#436](https://github.com/mathieuletyrant/quai-app/issues/436)) ([8c0e89f](https://github.com/mathieuletyrant/quai-app/commit/8c0e89fc3504b84c7605c60f85260e1b8d767f84))
+
+
+### 🐛 Fixes
+
+* a snapshot of several downloads writes the activities once, not once per download ([#427](https://github.com/mathieuletyrant/quai-app/issues/427)) ([683116c](https://github.com/mathieuletyrant/quai-app/commit/683116cb694d07e26d2ac5b2bdc7d1bb089e30b8))
+* a watch that changes no longer has every service read again ([#426](https://github.com/mathieuletyrant/quai-app/issues/426)) ([cd2f4ad](https://github.com/mathieuletyrant/quai-app/commit/cd2f4adcd0dd246ab30f7b8a204b0c27b8dea212))
+* an action on a title reads that title, not the whole library ([#428](https://github.com/mathieuletyrant/quai-app/issues/428)) ([a1a42c9](https://github.com/mathieuletyrant/quai-app/commit/a1a42c9f87efd4a7323d526cd318785513337342))
+* **cloud:** close console relay path and routing bypasses ([#440](https://github.com/mathieuletyrant/quai-app/issues/440)) ([713cfa1](https://github.com/mathieuletyrant/quai-app/commit/713cfa1b663d715f437fe83c57c3506c1cf758cd))
+* **ios:** Recently added and Wanted open their titles on a screen of their own ([#441](https://github.com/mathieuletyrant/quai-app/issues/441)) ([fc9e343](https://github.com/mathieuletyrant/quai-app/commit/fc9e3436f6e48960f4a163081bee75300ad2a96e))
+* **ios:** show progress while a title's service site opens ([#439](https://github.com/mathieuletyrant/quai-app/issues/439)) ([6c260bf](https://github.com/mathieuletyrant/quai-app/commit/6c260bfb9a541306dc931bded75241fb527ef4e3))
+* **ios:** the Home is no longer drawn again at each frame of a scroll ([#430](https://github.com/mathieuletyrant/quai-app/issues/430)) ([a4d47ce](https://github.com/mathieuletyrant/quai-app/commit/a4d47ce1fcb008f93063cec374d097b3f2b29ecf))
+* **ios:** the server's address is kept while it answers, not searched before each call ([#429](https://github.com/mathieuletyrant/quai-app/issues/429)) ([611c93c](https://github.com/mathieuletyrant/quai-app/commit/611c93ce46cd734a1e2ef3bb1db831949da5d756))
+* the iPhone's edges, each with its test: zero bytes, a year in months, a tracker's page left loading ([#425](https://github.com/mathieuletyrant/quai-app/issues/425)) ([395ac7e](https://github.com/mathieuletyrant/quai-app/commit/395ac7e5d7a7bc2c4232b8a9c778327d77375fe0))
+* Today, the Lock Screen, the Home and a title's page show what just happened ([#434](https://github.com/mathieuletyrant/quai-app/issues/434)) ([5c8525b](https://github.com/mathieuletyrant/quai-app/commit/5c8525b4f01ad7939c34d7f42f8ea61dcf27fb2f))
+
 ## [3.47.0](https://github.com/mathieuletyrant/quai-app/compare/v3.46.0...v3.47.0) (2026-12-21)
 
 
