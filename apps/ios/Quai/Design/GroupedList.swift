@@ -161,7 +161,7 @@ struct MenuMultiPickerRow<Value: Hashable>: View {
     private var picked: [Value] { options.filter(selection.contains) }
 
     /// The selection with one option picked or no longer, in the options' order.
-    static func toggling(_ option: Value, in selection: [Value], of options: [Value]) -> [Value] {
+    nonisolated static func toggling(_ option: Value, in selection: [Value], of options: [Value]) -> [Value] {
         options.filter { $0 == option ? !selection.contains(option) : selection.contains($0) }
     }
 
