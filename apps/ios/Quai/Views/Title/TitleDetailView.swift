@@ -24,6 +24,7 @@ struct TitleDetailView: View {
     @State private var notice: String?
     @State private var noticeTitle = "Added"
     @State private var asking = Asking()
+    @State private var siteOpening = SiteOpening()
     /// Read when the page opens: nil until then, or when it couldn't be.
     @State private var detail: TitleDetail?
     @State private var detailError: String?
@@ -64,11 +65,19 @@ struct TitleDetailView: View {
         var shown: [TitleShortcut] = []
         if let trailer = info?.trailer { shown.append(.trailer { openURL(trailer) }) }
         if let webUrls = item.webUrls, !webUrls.isEmpty {
-            shown.append(.service(item.serviceName) {
-                Task { if let page = await connection.siteToOpen(webUrls) { openURL(page) } }
+            shown.append(.service(item.serviceName, opening: siteOpening.isOpening(TitleShortcut.serviceId)) {
+                openService(webUrls)
             })
         }
         return shown
+    }
+
+    private func openService(_ webUrls: [String]) {
+        Task {
+            await siteOpening.open(TitleShortcut.serviceId, finding: {
+                await connection.siteToOpen(webUrls)
+            }, open: { openURL($0) })
+        }
     }
 
     private var statusLine: (text: String, color: Color) {

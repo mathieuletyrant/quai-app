@@ -148,8 +148,10 @@ struct TitlePage<Actions: View, Details: View>: View {
             HStack(spacing: 10) {
                 Spacer()
                 ForEach(shortcuts) { shortcut in
-                    GlassIconButton(systemImage: shortcut.systemImage, label: shortcut.label, action: shortcut.open)
-                        .accessibilityIdentifier(shortcut.id)
+                    GlassIconButton(
+                        systemImage: shortcut.systemImage, label: shortcut.label, opening: shortcut.opening, action: shortcut.open
+                    )
+                    .accessibilityIdentifier(shortcut.id)
                 }
                 GlassIconButton(systemImage: "xmark", label: "Close", action: close)
             }

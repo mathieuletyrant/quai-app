@@ -55,7 +55,7 @@ struct ServicesView: View {
     @Environment(Connection.self) private var connection
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var textSize
-    @State private var opening: String?
+    @State private var siteOpening = SiteOpening()
 
     /// Two services on a line, one at the accessibility text sizes: a name is read whole.
     private var columns: [GridItem] {
@@ -81,7 +81,7 @@ struct ServicesView: View {
         if !services.notAnswering.isEmpty {
             GroupedSection {
                 ForEach(services.notAnswering) { item in
-                    ServiceButton(item: item, opening: opening == item.id, open: open) { NotAnsweringRow(item: item, opening: $0) }
+                    ServiceButton(item: item, opening: siteOpening.isOpening(item.id), open: open) { NotAnsweringRow(item: item, opening: $0) }
                 }
             }
         }
@@ -90,7 +90,7 @@ struct ServicesView: View {
             VStack(alignment: .leading, spacing: 8) {
                 LazyVGrid(columns: columns, spacing: Metrics.tileSpacing) {
                     ForEach(services.answering) { item in
-                        ServiceButton(item: item, opening: opening == item.id, open: open) { ServiceCell(item: item, opening: $0) }
+                        ServiceButton(item: item, opening: siteOpening.isOpening(item.id), open: open) { ServiceCell(item: item, opening: $0) }
                     }
                 }
                 if services.missesASite {
@@ -105,10 +105,10 @@ struct ServicesView: View {
     }
 
     private func open(_ item: ServiceState) {
-        opening = item.id
         Task {
-            if let site = await connection.siteToOpen(item.webUrls) { openURL(site) }
-            opening = nil
+            await siteOpening.open(item.id, finding: {
+                await connection.siteToOpen(item.webUrls)
+            }, open: { openURL($0) })
         }
     }
 }
