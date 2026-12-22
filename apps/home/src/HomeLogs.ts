@@ -19,13 +19,21 @@ export class HomeLogs extends Context.Service<HomeLogs, {
   }))
 }
 
-/** The secrets Quai Home holds, wherever they are set: each service's key or password, the console's password. */
-export const secretsOf = (endpoints: Endpoints, consolePassword: Redacted.Redacted<string> | null) => {
+/**
+ * The secrets Quai Home holds, wherever they are set: each service's key or password and its access
+ * headers, the console's password.
+ */
+export const secretsOf = (
+  endpoints: Endpoints,
+  consolePassword: Redacted.Redacted<string> | null,
+  accessHeaders: HomeConfig["Service"]["accessHeaders"] = {}
+) => {
   const secrets = allServices.flatMap((service) => {
+    const access = (accessHeaders[service] ?? []).map((header) => Redacted.value(header.value))
     const endpoint = endpoints[service]
-    if (endpoint === null) return []
-    if ("apiKey" in endpoint) return [Redacted.value(endpoint.apiKey)]
-    return endpoint.password === null ? [] : [Redacted.value(endpoint.password)]
+    if (endpoint === null) return access
+    if ("apiKey" in endpoint) return [Redacted.value(endpoint.apiKey), ...access]
+    return endpoint.password === null ? access : [Redacted.value(endpoint.password), ...access]
   })
   return consolePassword === null ? secrets : [...secrets, Redacted.value(consolePassword)]
 }
@@ -39,8 +47,8 @@ export const redactedLogs = Effect.gen(function*() {
   const settings = yield* ServiceSettings
   const config = yield* HomeConfig
   const held = new Set<string>()
-  const hold = Effect.map(settings.current, (endpoints) => {
-    for (const secret of secretsOf(endpoints, config.password)) held.add(secret)
+  const hold = Effect.map(Effect.all([settings.current, settings.accessHeaders]), ([endpoints, accessHeaders]) => {
+    for (const secret of secretsOf(endpoints, config.password, accessHeaders)) held.add(secret)
   })
   const changes = yield* settings.changes
   yield* hold

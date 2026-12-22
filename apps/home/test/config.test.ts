@@ -29,6 +29,34 @@ describe("HomeConfig", () => {
       })
     }))
 
+  it.effect("the access headers of a service behind a proxy: Name: value pairs, for that service alone", () =>
+    Effect.gen(function*() {
+      const config = yield* configFrom({
+        QUAI_RADARR_HEADERS: "CF-Access-Client-Id: abc.access; CF-Access-Client-Secret: s3cr3t",
+        QUAI_QBITTORRENT_HEADERS: "X-Proxy-Token: let-me-in",
+        QUAI_SONARR_HEADERS: "  "
+      })
+      const read = Object.entries(config.accessHeaders).map(([service, headers]) => [
+        service,
+        headers.map((header) => [header.name, Redacted.value(header.value)])
+      ])
+      expect(read).toEqual([
+        ["radarr", [["CF-Access-Client-Id", "abc.access"], ["CF-Access-Client-Secret", "s3cr3t"]]],
+        ["qbittorrent", [["X-Proxy-Token", "let-me-in"]]]
+      ])
+      expect((yield* configFrom({})).accessHeaders).toEqual({})
+    }))
+
+  it.effect("access headers that can't be read stop Quai Home, naming the variable and never a value", () =>
+    Effect.gen(function*() {
+      const error = yield* Effect.flip(
+        configFrom({ QUAI_SONARR_HEADERS: "X-Ok: s3cr3t; Authorization: Bearer hidden" })
+      )
+      expect(String(error)).toContain("QUAI_SONARR_HEADERS: Authorization can't be set")
+      expect(String(error)).not.toContain("s3cr3t")
+      expect(String(error)).not.toContain("hidden")
+    }))
+
   it.effect("none set, or set empty (a settings form saved blank): no address", () =>
     Effect.gen(function*() {
       expect((yield* configFrom({})).webAddresses).toEqual({})

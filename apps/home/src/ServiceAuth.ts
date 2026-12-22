@@ -1,4 +1,5 @@
 import type { HomeProtocol } from "@quai/api"
+import type { AccessHeader } from "@quai/domain/PublicAccess.ts"
 import { Context, Effect, Layer, Option, Redacted, Ref, Schema, Semaphore } from "effect"
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http"
 import { configuredServices, type LoginEndpoint } from "./Config.ts"
@@ -41,20 +42,22 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
     ServiceAuth,
     Effect.gen(function*() {
       const settings = yield* ServiceSettings
-      const client = yield* HttpClient.HttpClient
+      const plain = yield* HttpClient.HttpClient
       // qBittorrent's session, for the address and login it was opened with: a new one from the
       // Services page opens a new session.
       const qbSession = yield* Ref.make<{ readonly login: string; readonly send: QbSend } | null>(null)
-      const qbittorrentFor = (endpoint: LoginEndpoint) =>
+      const qbittorrentFor = (endpoint: LoginEndpoint, accessHeaders: ReadonlyArray<AccessHeader> | undefined) =>
         Effect.gen(function*() {
           const login = JSON.stringify([
             endpoint.url,
             endpoint.username,
-            endpoint.password === null ? null : Redacted.value(endpoint.password)
+            endpoint.password === null ? null : Redacted.value(endpoint.password),
+            (accessHeaders ?? []).map((header) => [header.name, Redacted.value(header.value)])
           ])
           const open = yield* Ref.get(qbSession)
           if (open !== null && open.login === login) return open.send
-          const send = yield* qbittorrentSession(client, endpoint)
+          // qBittorrent logs in and is called through the same client: its access headers go on both.
+          const send = yield* qbittorrentSession(withAccessHeaders(plain, accessHeaders), endpoint)
           yield* Ref.set(qbSession, { login, send })
           return send
         })
@@ -65,7 +68,11 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
       // Deluge's Web UI session cookie, by the address it was opened at.
       const delugeCookies = new Map<string, string>()
 
-      const send = (service: HomeService, request: HttpClientRequest.HttpClientRequest) =>
+      const sendWith = (client: HttpClient.HttpClient) =>
+      (
+        service: HomeService,
+        request: HttpClientRequest.HttpClientRequest
+      ) =>
         client.execute(request).pipe(
           Effect.mapError((cause) => new ServiceError({ service, message: "unreachable", cause }))
         )
@@ -73,7 +80,8 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
       return {
         configured: Effect.map(settings.current, configuredServices),
         execute: (service, request) =>
-          Effect.flatMap(settings.current, (endpoints) => {
+          Effect.flatMap(Effect.all([settings.current, settings.accessHeaders]), ([endpoints, accessHeaders]) => {
+            const send = sendWith(withAccessHeaders(plain, accessHeaders[service]))
             switch (service) {
               case "radarr":
               case "sonarr":
@@ -119,7 +127,7 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
                 const endpoint = endpoints.qbittorrent
                 return endpoint === null
                   ? Effect.fail(new ServiceError({ service, message: "not configured" }))
-                  : Effect.flatMap(qbittorrentFor(endpoint), (session) => session(request))
+                  : Effect.flatMap(qbittorrentFor(endpoint, accessHeaders.qbittorrent), (session) => session(request))
               }
             }
           })
@@ -130,6 +138,19 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
   /** On the environment's services only: for tests. */
   static readonly fromConfig = ServiceAuth.layer.pipe(Layer.provide(ServiceSettings.fromConfig))
 }
+
+/** A header the request already carries is kept: the service's own key is never replaced. */
+const withAccessHeaders = (client: HttpClient.HttpClient, headers: ReadonlyArray<AccessHeader> | undefined) =>
+  headers === undefined || headers.length === 0
+    ? client
+    : HttpClient.mapRequest(client, (request) =>
+      headers.reduce(
+        (sent, header) =>
+          sent.headers[header.name.toLowerCase()] === undefined
+            ? HttpClientRequest.setHeader(sent, header.name, Redacted.value(header.value))
+            : sent,
+        request
+      ))
 
 type QbSend = (
   request: HttpClientRequest.HttpClientRequest
