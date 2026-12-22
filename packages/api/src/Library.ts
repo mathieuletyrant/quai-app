@@ -241,7 +241,7 @@ export const TitleDetail = Schema.Struct({
    */
   interactiveSearch: Schema.optionalKey(Schema.Boolean),
   /**
-   * What Edit offers for it: the Title page's Quality profile, Folder and Series type. Absent when
+   * What Edit offers for it: the Title page's Quality profile, Folder, Series type and Tags. Absent when
    * Radarr or Sonarr didn't list its profiles and folders, and from a Quai Home older than it.
    */
   edit: Schema.optionalKey(EditChoices)
@@ -271,7 +271,7 @@ export const EditTitle = Schema.Struct({
   qualityProfileId: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
   rootFolderPath: Schema.optionalKey(Schema.String),
   seriesType: Schema.optionalKey(SeriesType),
-  tags: Schema.optionalKey(Schema.Array(Schema.Int))
+  tags: Schema.optionalKey(Schema.Array(Schema.Int.check(Schema.isGreaterThan(0))))
 }).annotate({ identifier: "EditTitle" })
 export type EditTitle = typeof EditTitle.Type
 
@@ -465,7 +465,10 @@ export const AddChoices = Schema.Struct({
   monitor: Schema.optionalKey(Schema.Boolean),
   /** A series' type as Sonarr would add it. Absent for a movie, and from a Quai Home that doesn't take `AddTitle.seriesType`. */
   seriesType: Schema.optionalKey(SeriesType),
-  /** Every tag of the service, by label. Absent from a Quai Home that doesn't take `AddTitle.tags`. */
+  /**
+   * Every tag of the service, by label. Absent when it didn't list them (the title then gets those of
+   * the title last added), and from a Quai Home that doesn't take `AddTitle.tags`.
+   */
   tags: Schema.optionalKey(Schema.Array(Tag)),
   /** Those of the title last added, among them: chosen at first. Absent as `tags`. */
   tagIds: Schema.optionalKey(Schema.Array(Schema.Int))

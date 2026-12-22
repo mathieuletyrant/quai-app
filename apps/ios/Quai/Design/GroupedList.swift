@@ -160,13 +160,24 @@ struct MenuMultiPickerRow<Value: Hashable>: View {
     /// Those picked, in the options' order.
     private var picked: [Value] { options.filter(selection.contains) }
 
+    /// The selection with one option picked or no longer, in the options' order.
+    static func toggling(_ option: Value, in selection: [Value], of options: [Value]) -> [Value] {
+        options.filter { $0 == option ? !selection.contains(option) : selection.contains($0) }
+    }
+
     var body: some View {
         Menu {
+            // Buttons, not toggles: a menu kept open stays so on every iOS only for a button.
             ForEach(options, id: \.self) { option in
-                Toggle(label(option), isOn: Binding(
-                    get: { selection.contains(option) },
-                    set: { isOn in selection = options.filter { $0 == option ? isOn : selection.contains($0) } }
-                ))
+                Button {
+                    selection = Self.toggling(option, in: selection, of: options)
+                } label: {
+                    if selection.contains(option) {
+                        Label(label(option), systemImage: "checkmark")
+                    } else {
+                        Text(label(option))
+                    }
+                }
             }
         } label: {
             ListRow(title: title, systemImage: nil) {

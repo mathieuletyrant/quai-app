@@ -91,7 +91,8 @@ struct TitleEditRows: View {
             MenuPickerRow(
                 title: "Folder",
                 selection: Binding(get: { shown.rootFolderPath }, set: { picked in
-                    if choices.change(folder: picked) != nil { movingTo = picked }
+                    // Once its menu has closed: a dialog asked for while it closes can be dropped.
+                    if choices.change(folder: picked) != nil { Task { movingTo = picked } }
                 }),
                 options: choices.folders.map(Optional.some), label: choices.folderName
             )

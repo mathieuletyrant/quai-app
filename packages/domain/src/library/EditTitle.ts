@@ -1,6 +1,7 @@
-import type { EditChoices, EditTitle, SeriesType } from "@quai/api"
+import { type EditChoices, type EditTitle, SeriesType } from "@quai/api"
+import { Schema } from "effect"
 import type { QualityProfiles, Tags } from "../integrations/arr.ts"
-import { sameFolder, tagSet, unlistedTag } from "./AddTitle.ts"
+import { amongListed, byLabel, sameFolder, tagSet, unlistedTag } from "./AddTitle.ts"
 
 /**
  * Edit (GLOSSARY): a title's quality profile, its root folder, its tags and a series' type, changed in Radarr
@@ -18,23 +19,21 @@ export interface Edited {
   readonly seriesType?: string | undefined
 }
 
-const seriesTypes: ReadonlyArray<SeriesType> = ["standard", "daily", "anime"]
+const isSeriesType = Schema.is(SeriesType)
 
 /** Sonarr's type when it is one of its three. */
-export const seriesTypeOf = (type: string | undefined): SeriesType | undefined =>
-  seriesTypes.find((known) => known === type)
+export const seriesTypeOf = (type: string | undefined): SeriesType | undefined => isSeriesType(type) ? type : undefined
 
 /** What Radarr or Sonarr offers a title of its own: its quality profiles, its root folders and its tags. */
 export interface Offered {
   readonly profiles: typeof QualityProfiles.Type
   readonly folders: ReadonlyArray<string>
-  readonly tags: typeof Tags.Type
+  /** Absent when the service didn't list them. */
+  readonly tags?: typeof Tags.Type
 }
 
-const byLabel = (tags: typeof Tags.Type) => [...tags].sort((left, right) => left.label.localeCompare(right.label))
-
 /** What Edit offers for a title: the service's profiles, folders and tags, and the title's own among them. */
-export const editChoices = (title: Edited, { folders, profiles, tags }: Offered): EditChoices => {
+export const editChoices = (title: Edited, { folders, profiles, tags = [] }: Offered): EditChoices => {
   const profile = profiles.find((listed) => listed.id === title.qualityProfileId)
   const folder = folders.find((listed) => sameFolder(listed, title.rootFolderPath))
   const seriesType = seriesTypeOf(title.seriesType)
@@ -45,7 +44,7 @@ export const editChoices = (title: Edited, { folders, profiles, tags }: Offered)
     ...(folder === undefined ? {} : { rootFolderPath: folder }),
     ...(seriesType === undefined ? {} : { seriesType }),
     tags: byLabel(tags),
-    tagIds: tagSet(title.tags ?? []).filter((id) => tags.some((tag) => tag.id === id))
+    tagIds: amongListed(title.tags ?? [], tags)
   }
 }
 

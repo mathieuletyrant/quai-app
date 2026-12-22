@@ -60,8 +60,8 @@ export const sameFolder = (left: string, right: string | undefined) =>
 export interface Choices {
   readonly profiles: typeof QualityProfiles.Type
   readonly folders: ReadonlyArray<string>
-  /** Every tag of the service; none when it has none, or didn't list them. */
-  readonly tags: typeof Tags.Type
+  /** Every tag of the service; absent when it didn't list them: none can be chosen then. */
+  readonly tags?: typeof Tags.Type
   /** None while the service has no profile or no root folder: nothing can be added. */
   readonly settings?: AddSettings
 }
@@ -74,17 +74,16 @@ export const choicesOf = (
   titles: ReadonlyArray<AddedTitle>,
   profiles: typeof QualityProfiles.Type,
   folders: ReadonlyArray<string>,
-  tags: typeof Tags.Type = []
+  tags?: typeof Tags.Type
 ): Choices => {
   const last = lastAdded(titles)
   const profile = profiles.find((listed) => listed.id === last?.qualityProfileId) ?? profiles[0]
   const folder = folders.find((listed) => sameFolder(listed, last?.rootFolderPath)) ?? folders[0]
-  if (profile === undefined || folder === undefined) return { profiles, folders, tags }
+  const listed = { profiles, folders, ...(tags === undefined ? {} : { tags }) }
+  if (profile === undefined || folder === undefined) return listed
   const languageProfileId = last?.languageProfileId
   return {
-    profiles,
-    folders,
-    tags,
+    ...listed,
     settings: {
       qualityProfileId: profile.id,
       rootFolderPath: folder,
@@ -100,6 +99,14 @@ export const choicesOf = (
 export const unlistedTag = (asked: ReadonlyArray<number> | undefined, listed: typeof Tags.Type) =>
   (asked ?? []).some((id) => !listed.some((tag) => tag.id === id))
 
+/** The tags by label, as a menu lists them. */
+export const byLabel = (tags: typeof Tags.Type) =>
+  [...tags].sort((left, right) => left.label.localeCompare(right.label, "en"))
+
+/** Those of these tags the service still lists, each once. */
+export const amongListed = (ids: ReadonlyArray<number>, listed: typeof Tags.Type) =>
+  tagSet(ids).filter((id) => listed.some((tag) => tag.id === id))
+
 /** The tags as Radarr or Sonarr keeps them: each once, by id. */
 export const tagSet = (ids: ReadonlyArray<number>) => [...new Set(ids)].sort((left, right) => left - right)
 
@@ -111,7 +118,9 @@ export const chosenSettings = (
 ): AddSettings | string => {
   if (choices.settings === undefined) return `${service} has no quality profile or root folder`
   const { qualityProfileId, rootFolderPath, tags } = request
-  if (unlistedTag(tags, choices.tags)) return `${service} no longer has that tag`
+  // Not listed this time: said so, never taken for a tag that is gone.
+  if (tags !== undefined && choices.tags === undefined) return `${service} didn't list its tags`
+  if (unlistedTag(tags, choices.tags ?? [])) return `${service} no longer has that tag`
   if (qualityProfileId !== undefined && !choices.profiles.some((profile) => profile.id === qualityProfileId)) {
     return `${service} no longer has that quality profile`
   }

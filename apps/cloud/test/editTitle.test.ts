@@ -311,14 +311,38 @@ describe("PUT /api/library/:id/edit", () => {
       expect(writes(home)).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("its profiles not listed: said in words, nothing written", () =>
+  it.effect("the list of what is asked not read: said in words, nothing written; the other lists aren't needed", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({
-        answer: answering({ "radarr GET /api/v3/qualityprofile": { failed: "timed out" } })
+        answer: answering({
+          "radarr GET /api/v3/qualityprofile": { failed: "timed out" },
+          "radarr GET /api/v3/tag": { status: 500 }
+        })
       })
-      expect(yield* Effect.flip(api.edit({ params: { id: "movie:12" }, payload: { qualityProfileId: 5 } })))
-        .toMatchObject({ _tag: "LibraryFailed", message: "Radarr didn't answer" })
+      const edit = (payload: { readonly qualityProfileId?: number; readonly tags?: ReadonlyArray<number> }) =>
+        Effect.flip(api.edit({ params: { id: "movie:12" }, payload }))
+      expect(yield* edit({ qualityProfileId: 5 })).toMatchObject({
+        _tag: "LibraryFailed",
+        message: "Radarr didn't answer"
+      })
+      // Never "no longer has that tag": Radarr didn't say.
+      expect(yield* edit({ tags: [1] })).toMatchObject({ _tag: "LibraryFailed", message: "Radarr didn't answer" })
       expect(writes(home)).toEqual([])
+      // Its folders answer: a new folder is written, profiles and tags silent or not.
+      yield* api.edit({ params: { id: "movie:12" }, payload: { rootFolderPath: "/downloads/4k" } })
+      expect(writes(home)).toHaveLength(1)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("only the lists the edit asks for are read: the root folders for a new folder alone", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ answer: answering() })
+      const read = () => home.calls.filter((call) => call.method === "GET").map((call) => call.path)
+      yield* api.edit({ params: { id: "series:3" }, payload: { tags: [1], seriesType: "anime" } })
+      expect(read()).toContain("/api/v3/tag")
+      expect(read()).not.toContain("/api/v3/rootfolder")
+      expect(read()).not.toContain("/api/v3/qualityprofile")
+      yield* api.edit({ params: { id: "series:3" }, payload: { rootFolderPath: "/downloads/anime" } })
+      expect(read()).toContain("/api/v3/rootfolder")
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Radarr refusing: in its words, and the journal says it failed", () =>

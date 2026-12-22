@@ -57,6 +57,16 @@ struct TitleEditTests {
         #expect(choices.change(tags: [2]) == nil)
     }
 
+    /// The Tags menu: a pick adds a tag or takes it off, the rest as it is, in the menu's order.
+    @Test func aPickInTheTagsMenuTogglesThatTag() {
+        typealias Menu = MenuMultiPickerRow<Int>
+        #expect(Menu.toggling(1, in: [2], of: [1, 2, 3]) == [1, 2])
+        #expect(Menu.toggling(2, in: [2], of: [1, 2, 3]).isEmpty)
+        #expect(Menu.toggling(3, in: [2, 1], of: [1, 2, 3]) == [1, 2, 3])
+        // One the title has that is no longer listed isn't kept.
+        #expect(Menu.toggling(1, in: [9], of: [1, 2]) == [1])
+    }
+
     /// While Radarr or Sonarr is asked, the rows show what is being written.
     @Test func theRowsShowWhatIsBeingWritten() {
         #expect(choices.applying(nil) == choices)

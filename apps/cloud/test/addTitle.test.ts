@@ -47,6 +47,8 @@ const answering = (overrides: Readonly<Record<string, Recording>> = {}) => {
     "radarr GET /api/v3/rootfolder": "radarr/rootfolder.json",
     "sonarr GET /api/v3/qualityprofile": "sonarr/qualityprofile.json",
     "sonarr GET /api/v3/rootfolder": "sonarr/rootfolder.json",
+    "radarr GET /api/v3/tag": { json: [] },
+    "sonarr GET /api/v3/tag": { json: [] },
     "sonarr GET /api/v3/series": "sonarr/series.json",
     "radarr GET /api/v3/movie/lookup/tmdb": "radarr/movie-lookup-tmdb.json",
     "radarr POST /api/v3/movie": () => {
@@ -140,6 +142,10 @@ describe("what a title is added with", () => {
     // Not chosen: those of the title last added, as before.
     expect(chosenSettings(choices, {}, "Radarr")).toEqual(last)
     expect(chosenSettings(choices, { tags: [9] }, "Radarr")).toBe("Radarr no longer has that tag")
+    // Radarr didn't list its tags: none can be chosen, and the last title's are kept.
+    const unlisted = choicesOf(movies, profiles, ["/downloads/movies"])
+    expect(chosenSettings(unlisted, { tags: [] }, "Radarr")).toBe("Radarr didn't list its tags")
+    expect(chosenSettings(unlisted, {}, "Radarr")).toMatchObject({ tags: [2] })
   })
 })
 
@@ -772,6 +778,23 @@ describe("GET /api/library/add-choices", () => {
         tags: [{ id: 1, label: "fr" }, { id: 2, label: "kids" }],
         tagIds: [2]
       })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("its tags not listed: none offered, and a title added then keeps those of the title last added", () =>
+    Effect.gen(function*() {
+      const movies = fixture("radarr/movies.json") as ReadonlyArray<object>
+      const { api, home } = yield* phoneOn({
+        answer: answering({
+          "radarr GET /api/v3/tag": { failed: "timed out" },
+          "radarr GET /api/v3/movie": { json: movies.map((movie) => ({ ...movie, tags: [2] })) }
+        })
+      })
+      const choices = yield* api.addChoices({ query: { kind: "movie", tmdbId: 329865 } })
+      expect(choices).not.toHaveProperty("tags")
+      expect(choices).not.toHaveProperty("tagIds")
+      // As the app then sends it: no tags named.
+      yield* api.add({ payload: { kind: "movie", tmdbId: 329865, mode: "now" } })
+      expect(writes(home)[0]).toMatchObject({ path: "/api/v3/movie", body: { tags: [2] } })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a movie: Radarr's, no seasons and no lookup; nothing added yet: the first ones", () =>
