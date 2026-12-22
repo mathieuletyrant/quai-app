@@ -32,7 +32,7 @@ export const fakeApns = Effect.acquireRelease(
       let connections = 0
       const server = http2.createServer()
       server.on("session", () => connections++)
-      server.on("stream", (stream, headers) => {
+      server.on("stream", (stream: http2.ServerHttp2Stream, headers) => {
         let body = ""
         stream.setEncoding("utf8")
         stream.on("data", (chunk: string) => (body += chunk))
