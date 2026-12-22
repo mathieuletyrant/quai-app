@@ -441,7 +441,7 @@ struct AppScreenshots {
 
         let item = try #require(connection.library?.items.first { $0.id == "movie:57" }, "Sintel isn't in the preview's library")
         let detail = try Self.show(
-            LibraryView(filter: .constant(.all)).sheet(isPresented: .constant(true)) {
+            LibraryView().sheet(isPresented: .constant(true)) {
                 TitleSheet { TitleDetailView(item: item) }
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
@@ -456,7 +456,7 @@ struct AppScreenshots {
         // A series of the library: its Add more seasons button, for the seasons not in Sonarr yet.
         let series = try #require(connection.library?.items.first { $0.moreSeasons != nil }, "No series with an id in the preview's library")
         let seriesDetail = try Self.show(
-            LibraryView(filter: .constant(.all)).sheet(isPresented: .constant(true)) {
+            LibraryView().sheet(isPresented: .constant(true)) {
                 TitleSheet { TitleDetailView(item: series) }
                     .presentationDetents([.large])
             }
@@ -469,7 +469,7 @@ struct AppScreenshots {
 
         // A face on a title's page: the person's page and filmography (the demo's made-up creator).
         let person = try Self.show(
-            LibraryView(filter: .constant(.all)).sheet(isPresented: .constant(true)) {
+            LibraryView().sheet(isPresented: .constant(true)) {
                 NavigationStack { PersonView(id: 7001, name: "Maren Holt") {} }
                     .presentationDetents([.large])
             }
@@ -482,7 +482,7 @@ struct AppScreenshots {
 
         // Where the Home's Wanted tile leads.
         let wanted = try Self.show(
-            LibraryView(filter: .constant(.wanted)).tint(.quaiAccent).preferredColorScheme(.dark),
+            NavigationStack { TileTitlesView(shows: .wanted) }.tint(.quaiAccent).preferredColorScheme(.dark),
             connection
         )
         try await Self.settle()
@@ -490,7 +490,7 @@ struct AppScreenshots {
 
         // Where the large tile's line leads.
         let notOutYet = try Self.show(
-            LibraryView(filter: .constant(.notOutYet)).tint(.quaiAccent).preferredColorScheme(.dark),
+            NavigationStack { TileTitlesView(shows: .notOutYet) }.tint(.quaiAccent).preferredColorScheme(.dark),
             connection
         )
         try await Self.settle()
@@ -510,7 +510,7 @@ struct AppScreenshots {
         }
         let target = try #require(asked, "No title of the preview's library seeds")
         let window = try Self.show(
-            LibraryView(filter: .constant(.all)).deleteTitleSheet(.constant(target))
+            LibraryView().deleteTitleSheet(.constant(target))
                 .tint(.quaiAccent)
                 .preferredColorScheme(.dark),
             connection
@@ -531,7 +531,7 @@ struct AppScreenshots {
         }
         let target = try #require(asked, "No season of the preview's library can be deleted")
         let window = try Self.show(
-            LibraryView(filter: .constant(.all)).deleteTitleSheet(.constant(target))
+            LibraryView().deleteTitleSheet(.constant(target))
                 .tint(.quaiAccent)
                 .preferredColorScheme(.dark),
             connection

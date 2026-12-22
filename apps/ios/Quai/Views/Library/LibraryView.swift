@@ -7,22 +7,27 @@ typealias LibraryItem = Components.Schemas.LibraryItem
 struct LibraryView: View {
     @Environment(Connection.self) private var connection
     @State private var scope = KindFilter.all
-    @Binding var filter: LibraryFilter
+    /// Its own: only the Library's menu and its chip change it.
+    @State private var filter: LibraryFilter
     /// The Add button: the Search tab, to request a title.
-    var openSearch: () -> Void = {}
+    private let openSearch: () -> Void
     @AppStorage(LibrarySort.storageKey) private var sort = LibrarySort.standard
     @AppStorage(LibraryLayout.storageKey) private var layout = LibraryLayout.posters
     @AppStorage(PosterFacts.storageKey) private var posterFacts = PosterFacts()
     @State private var search = ""
     @FocusState private var searching: Bool
-    @State private var selected: LibraryItem?
-    /// The title a long press asked to delete.
-    @State private var toDelete: TitleToDelete?
-    @State private var trailerFailure: String?
+    /// A title's page, Delete's confirmation or a trailer's failure, over the screen.
+    @State private var opening = TitleOpening()
     /// The title the A to Z index asked to scroll to.
     @State private var jump: LibraryItem.ID?
     /// The titles shown, worked out once for each change rather than at each drawing.
     @State private var memo = LibraryShown()
+
+    /// On a filter already, for the screenshots.
+    init(filter: LibraryFilter = .all, openSearch: @escaping () -> Void = {}) {
+        _filter = State(initialValue: filter)
+        self.openSearch = openSearch
+    }
 
     private var inScope: [LibraryItem] { memo.inScope(connection.library?.items ?? [], scope) }
     private var shown: [LibraryItem] {
@@ -69,30 +74,7 @@ struct LibraryView: View {
             // Read each time the tab opens (`RootView`).
             .refreshable { await connection.loadLibrary() }
         }
-        .sheet(item: $selected) { item in
-            TitleSheet { TitleDetailView(item: item) }
-                .titleSheetSize()
-        }
-        .deleteTitleSheet($toDelete)
-        .failureAlert("No trailer to watch", failure: $trailerFailure)
-    }
-
-    private func menu(for item: LibraryItem) -> some View {
-        LibraryItemMenu(
-            item: item,
-            trailerFailed: { trailerFailure = $0 },
-            delete: {
-                searching = false
-                toDelete = TitleToDelete(id: item.id, title: item.title)
-            }
-        )
-    }
-
-    /// Opens a title's page, the search's keyboard put away first: left up, iOS gives it back as the
-    /// page closes, and the page opened again (iOS 26).
-    private func open(_ item: LibraryItem) {
-        searching = false
-        selected = item
+        .titleOpening($opening)
     }
 
     /// "137 titles · 759 GB free"; "Loading…" while it loads, "Not loaded" after a failure.
@@ -182,29 +164,9 @@ struct LibraryView: View {
         } else if connection.awaits(\.library) {
             ScreenLoading()
         } else {
-            switch layout {
-            case .posters:
-                grid(TitleColumns.posters, spacing: 14) { PosterCell(item: $0, facts: posterFacts) }
-            case .smallPosters:
-                grid(TitleColumns.smallPosters, spacing: TitleColumns.smallPosterSpacing) { SmallPosterCell(item: $0, facts: posterFacts) }
-            case .list:
-                grid(TitleColumns.cards, spacing: Metrics.tileSpacing) { LibraryCard(item: $0) }
-            }
+            // The search's keyboard put away before a title's page opens: left up, iOS gives it back as
+            // the page closes, and the page opened again (iOS 26).
+            LibraryTitles(titles: shown, indexed: indexed, opening: $opening) { searching = false }
         }
-    }
-
-    /// The titles shown, each opening its page, with its long press.
-    private func grid(_ columns: [GridItem], spacing: CGFloat, cell: @escaping (LibraryItem) -> some View) -> some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: spacing) {
-            ForEach(shown) { item in
-                Button { open(item) } label: { cell(item) }
-                    .buttonStyle(.plain)
-                    .contextMenu { menu(for: item) }
-                    .id(item.id)
-                    .accessibilityIdentifier("title-\(item.id)")
-            }
-        }
-        .padding(.top, 4)
-        .padding(.trailing, indexed ? 14 : 0)
     }
 }

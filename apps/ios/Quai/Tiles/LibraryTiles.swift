@@ -122,7 +122,7 @@ struct RecentlyAddedTile: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens the Library")
+        .accessibilityHint("Opens the titles added, newest first")
     }
 
     private var smallBody: some View {
@@ -140,7 +140,7 @@ struct RecentlyAddedTile: View {
             TileCaption(text: highlights.recentCaption)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens the Library")
+        .accessibilityHint("Opens the titles added, newest first")
     }
 }
 
@@ -220,7 +220,7 @@ struct WantedTile: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens what's wanted in the Library")
+        .accessibilityHint("Opens what's wanted")
     }
 
     @ViewBuilder private var wantedPosters: some View {
@@ -266,19 +266,19 @@ struct WantedTile: View {
             if let notOutYet = highlights.notOutYetText { TileCaption(text: notOutYet) }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens what's wanted in the Library")
+        .accessibilityHint("Opens what's wanted")
     }
 }
 
-/// The Wanted tile as the Home opens it, on the Library's Wanted; large, while titles aren't out yet,
+/// The Wanted tile as the Home opens it, on the titles wanted; large, while titles aren't out yet,
 /// its line opens those.
 struct WantedTileButtons: View {
     let highlights: LibraryHighlights
     let small: Bool
-    let open: (LibraryFilter) -> Void
+    let open: (TileTitles) -> Void
 
-    /// The line under the tile, and the filter it opens; nil without one, the whole tile opening Wanted.
-    var line: (text: String, opens: LibraryFilter)? {
+    /// The line under the tile, and the titles it opens; nil without one, the whole tile opening Wanted.
+    var line: (text: String, opens: TileTitles)? {
         guard !small, let text = highlights.notOutYetText else { return nil }
         return (text, .notOutYet)
     }
@@ -298,7 +298,7 @@ struct WantedTileButtons: View {
     }
 }
 
-/// The large Wanted tile's line while titles aren't out yet: how many, opening them in the Library.
+/// The large Wanted tile's line while titles aren't out yet: how many, opening them.
 struct NotOutYetLine: View {
     let text: String
     let open: () -> Void
@@ -316,6 +316,6 @@ struct NotOutYetLine: View {
             .tileLine()
         }
         .buttonStyle(TileButtonStyle(isPart: true))
-        .accessibilityHint("Opens what's not out yet in the Library")
+        .accessibilityHint("Opens what's not out yet")
     }
 }
