@@ -49,7 +49,7 @@ The app is for living with Quai and shaping it (the home's alerts, each iPhone's
   one), movies and series nothing monitors, so never downloaded (monitor them, delete them, or let them go), what Reclaimerr is about to delete and what Cleanuparr is about to take out of the queue
   (keep it, or let it go).
 - 🔎 **Search**: type or say a title, pick it among Radarr's and Sonarr's results, add it straight
-  to them with the profile and folder of the title added last (a series asks which seasons), no
+  to them with the profile, folder and tags of the title added last, or your own (a series asks which seasons), no
   Seerr needed. A Lock Screen control opens it already listening, a Lock Screen widget with the
   keyboard up. Another app opens a title straight in Quai, to add it: `quai://movie/<TMDB id>`,
   `quai://series/<TVDB id>` (in Reeel, Open In actions `quai://movie/{tmdbId}` and

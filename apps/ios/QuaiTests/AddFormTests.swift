@@ -7,7 +7,10 @@ struct AddFormTests {
     private let station = SearchResult(kind: .series, tmdbId: 90_228, tvdbId: 422_712, title: "The Quiet Station", state: .requestable)
     private let sintel = SearchResult(kind: .movie, tmdbId: 45_745, title: "Sintel", state: .requestable)
 
-    private func choices(seasons: [SeasonChoice] = [], interactiveSearch: Bool? = true, monitor: Bool? = true) -> Components.Schemas.AddChoices {
+    private func choices(
+        seasons: [SeasonChoice] = [], interactiveSearch: Bool? = true, monitor: Bool? = true,
+        seriesType: Components.Schemas.SeriesType? = nil, tagIds: [Int]? = nil
+    ) -> Components.Schemas.AddChoices {
         .init(
             profiles: [.init(id: 4, name: "HD-1080p"), .init(id: 6, name: "Ultra-HD")],
             folders: ["/tv", "/tv-kids"],
@@ -15,8 +18,31 @@ struct AddFormTests {
             rootFolderPath: "/tv",
             seasons: seasons,
             interactiveSearch: interactiveSearch,
-            monitor: monitor
+            monitor: monitor,
+            seriesType: seriesType,
+            tags: tagIds.map { _ in [.init(id: 1, label: "fr"), .init(id: 2, label: "kids")] },
+            tagIds: tagIds
         )
+    }
+
+    /// A series' type as Sonarr would add it and the tags of the title last added, at first; then as chosen.
+    @Test func aSeriesTypeAndTagsAreSentAsChosen() {
+        var form = AddForm(result: station, requests: false)
+        form.read(choices(seriesType: .standard, tagIds: [2]))
+        #expect(form.sent.body(for: station).seriesType == .standard)
+        #expect(form.sent.body(for: station).tags == [2])
+        form.choice.seriesType = .anime
+        form.choice.tags = []
+        #expect(form.sent.body(for: station).seriesType == .anime)
+        #expect(form.sent.body(for: station).tags == [])
+    }
+
+    /// A Quai Home older than them offers neither: nothing is sent, the title last added's tags are kept.
+    @Test func anOlderQuaiHomeIsSentNeitherTypeNorTags() {
+        var form = AddForm(result: station, requests: false)
+        form.read(choices())
+        #expect(form.sent.body(for: station).seriesType == nil)
+        #expect(form.sent.body(for: station).tags == nil)
     }
 
     /// Added for an interactive search, its releases open at once: the movie's, the one season's. Several seasons,

@@ -18,6 +18,8 @@ struct TitleDetailView: View {
     @State private var monitorButtonRunning = false
     /// What each Monitor switch is being turned to, by its id, while Radarr or Sonarr is asked.
     @State private var switching: [String: Bool] = [:]
+    /// What Edit is writing (its quality profile, folder, series type or tags) while Radarr or Sonarr is asked.
+    @State private var editing: EditTitle?
     @State private var notice: String?
     @State private var noticeTitle = "Added"
     @State private var failure: String?
@@ -128,6 +130,10 @@ struct TitleDetailView: View {
                     ListRow(title: "Added", value: Date(timeIntervalSince1970: addedAt).formatted(date: .abbreviated, time: .omitted))
                 }
                 ListRow(title: "In", value: item.serviceName)
+                // Not shown by a Quai Home older than Edit.
+                if let choices = detail?.edit {
+                    TitleEditRows(title: item.title, choices: choices, writing: editing, edit: edit)
+                }
                 monitorSwitch
                 nextSeasonsSwitch
             }
@@ -300,6 +306,22 @@ struct TitleDetailView: View {
                 failure = error.message(replacing: failure)
             }
             switching[key] = nil
+        }
+    }
+
+    /// Edit: the profile, folder, series type or tags picked are written, its row showing it meanwhile; then the page reads again.
+    private func edit(_ change: EditTitle) {
+        editing = change
+        notice = nil
+        Task {
+            do {
+                try await Felt.result(await connection.editTitle(item.id, change))
+                await loadDetail()
+            } catch {
+                failureTitle = "Couldn't edit it"
+                failure = error.message(replacing: failure)
+            }
+            editing = nil
         }
     }
 

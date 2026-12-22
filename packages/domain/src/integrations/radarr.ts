@@ -411,3 +411,28 @@ export const monitorMovie = (id: number, monitored = true): CallRequest => ({
   path: "/api/v3/movie/editor",
   body: { movieIds: [id], monitored }
 })
+
+/** What Edit changes of a movie: each left as it is when absent. */
+export interface MovieEdit {
+  readonly qualityProfileId?: number
+  readonly rootFolderPath?: string
+  /** All it keeps. */
+  readonly tags?: ReadonlyArray<number>
+}
+
+/**
+ * Radarr changes the movie's profile, root folder or tags. A new root folder moves its file
+ * (`moveFiles`): without it Radarr would look for it where it isn't.
+ */
+export const editMovie = (id: number, edit: MovieEdit): CallRequest => ({
+  service: "radarr",
+  method: "PUT",
+  path: "/api/v3/movie/editor",
+  body: {
+    movieIds: [id],
+    ...edit,
+    ...(edit.rootFolderPath === undefined ? {} : { moveFiles: true }),
+    // Without it the editor adds them to those the title has.
+    ...(edit.tags === undefined ? {} : { applyTags: "replace" })
+  }
+})

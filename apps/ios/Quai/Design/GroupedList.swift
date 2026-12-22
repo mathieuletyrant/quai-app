@@ -146,6 +146,41 @@ struct MenuPickerRow<Value: Hashable>: View {
     }
 }
 
+/// A row whose values are picked from a menu, several at once: a title's tags.
+struct MenuMultiPickerRow<Value: Hashable>: View {
+    let title: String
+    @Binding var selection: [Value]
+    let options: [Value]
+    /// What the row says with none picked.
+    var none = "None"
+    /// The menu stays open from one pick to the next: for picks that write nothing yet.
+    var staysOpen = false
+    let label: (Value) -> String
+
+    /// Those picked, in the options' order.
+    private var picked: [Value] { options.filter(selection.contains) }
+
+    var body: some View {
+        Menu {
+            ForEach(options, id: \.self) { option in
+                Toggle(label(option), isOn: Binding(
+                    get: { selection.contains(option) },
+                    set: { isOn in selection = options.filter { $0 == option ? isOn : selection.contains($0) } }
+                ))
+            }
+        } label: {
+            ListRow(title: title, systemImage: nil) {
+                HStack(spacing: 4) {
+                    Text(picked.isEmpty ? none : picked.map(label).joined(separator: ", ")).lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down").font(.system(.caption2, weight: .semibold))
+                }
+            }
+        }
+        .menuActionDismissBehavior(staysOpen ? .disabled : .automatic)
+        .buttonStyle(.plain)
+    }
+}
+
 /// A labelled text field on Quai's dark surface.
 struct FormField<Content: View>: View {
     let label: String

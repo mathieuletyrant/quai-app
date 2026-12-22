@@ -2,6 +2,7 @@ import {
   type AddChoices,
   type AddTitle,
   type DeviceId,
+  type EditTitle,
   type Flow,
   type GrabRelease,
   HomeOffline,
@@ -28,9 +29,10 @@ import { isOwnedBy, runningFlow } from "../flows/Owned.ts"
 import { HomeChanges } from "../home/HomeChanges.ts"
 import { HomeLink, offlineMessage } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
-import { lookupRead, qualityProfilesRead } from "../integrations/arr.ts"
+import { lookupRead, qualityProfilesRead, tagsRead } from "../integrations/arr.ts"
 import { readJson } from "../integrations/Integration.ts"
 import {
+  editMovie,
   libraryMovie,
   monitorMovie,
   movieFilesRead,
@@ -39,6 +41,7 @@ import {
   searchMovie
 } from "../integrations/radarr.ts"
 import {
+  editSeries,
   episodeFilesRead,
   episodeLabel,
   episodesRead,
@@ -71,6 +74,7 @@ import {
   SeriesLookup,
   seriesLookupTerm
 } from "./AddTitle.ts"
+import { editChoices, type Edited, editedText, editPlan, type Offered, seriesTypeOf } from "./EditTitle.ts"
 import * as LibraryId from "./LibraryId.ts"
 import { episodesToSearch, movieDetail, movieSearchable, movieWanted, seasonName, seriesDetail } from "./TitleDetail.ts"
 import { serviceName, type TitleError, TitleReads, wholeTitle } from "./TitleReads.ts"
@@ -160,6 +164,11 @@ export class Library extends Context.Service<Library, {
   readonly setMonitored: (libraryId: LibraryId.LibraryId, monitored: boolean) => Effect.Effect<void, TitleError>
   /** A series' Next seasons switch: Sonarr monitors its seasons to come or stops. Nothing else changes. */
   readonly setNextSeasons: (libraryId: LibraryId.LibraryId, monitored: boolean) => Effect.Effect<void, TitleError>
+  /**
+   * Edit: a movie's or a series' quality profile, root folder (its files moved there) or series type,
+   * changed in Radarr or Sonarr. Only what differs is written; nothing is searched. A season isn't found.
+   */
+  readonly edit: (libraryId: LibraryId.LibraryId, asked: EditTitle) => Effect.Effect<void, TitleError>
 }>()("quai/Library") {
   static readonly layer = Layer.effect(
     Library,
@@ -212,20 +221,51 @@ export class Library extends Context.Service<Library, {
 
       const nowSeconds = Effect.map(Clock.currentTimeMillis, (ms) => Math.floor(ms / 1000))
 
+      /**
+       * Radarr's or Sonarr's quality profiles, root folders and tags; none when it didn't list its
+       * profiles or folders. Tags it didn't list are none: nothing needs one.
+       */
+      const offeredBy = (service: "radarr" | "sonarr") =>
+        Effect.map(
+          Effect.all([
+            reads.read(qualityProfilesRead(service)),
+            reads.read(diskReads[service].roots),
+            reads.read(tagsRead(service))
+          ], { concurrency: "unbounded" }),
+          ([profiles, folders, tags]): Option.Option<Offered> =>
+            Option.isNone(profiles) || Option.isNone(folders)
+              ? Option.none()
+              : Option.some({
+                profiles: profiles.value,
+                folders: folders.value.map((folder) => folder.path),
+                tags: Option.getOrElse(tags, () => [])
+              })
+        )
+
+      /** What Edit offers for a title; nothing when its service listed no profiles or folders: its page shows the rest. */
+      const editOf = (title: Edited, offered: Option.Option<Offered>) =>
+        Option.match(offered, {
+          onNone: () => ({}),
+          onSome: (listed) => ({ edit: editChoices(title, listed) })
+        })
+
       const title = (libraryId: LibraryId.LibraryId) =>
         Effect.gen(function*() {
           const parsed = yield* wholeTitle(libraryId)
           if (parsed.kind === "movie") {
-            const movie = yield* movieOf(parsed.id)
+            const [movie, offered] = yield* Effect.all([movieOf(parsed.id), offeredBy("radarr")], {
+              concurrency: "unbounded"
+            })
             const files = movie.hasFile === true ? yield* required(movieFilesRead(movie.id)) : []
-            return movieDetail(movie, files)
+            return { ...movieDetail(movie, files), ...editOf(movie, offered) }
           }
-          const [series, episodes, files] = yield* Effect.all([
+          const [series, episodes, files, offered] = yield* Effect.all([
             seriesOf(parsed.id),
             required(episodesRead(parsed.id)),
-            required(episodeFilesRead(parsed.id))
+            required(episodeFilesRead(parsed.id)),
+            offeredBy("sonarr")
           ], { concurrency: "unbounded" })
-          return seriesDetail(series, episodes, files, yield* nowSeconds)
+          return { ...seriesDetail(series, episodes, files, yield* nowSeconds), ...editOf(series, offered) }
         })
 
       const torrents = (libraryId: LibraryId.LibraryId) =>
@@ -391,15 +431,12 @@ export class Library extends Context.Service<Library, {
           const added: Effect.Effect<Option.Option<ReadonlyArray<AddedTitle>>, HomeOffline> = service === "radarr"
             ? reads.read(radarrMoviesRead)
             : reads.read(sonarrSeriesRead)
-          const [titles, profiles, folders] = yield* Effect.all([
-            added,
-            reads.read(qualityProfilesRead(service)),
-            reads.read(diskReads[service].roots)
-          ], { concurrency: "unbounded" })
-          if (Option.isNone(titles) || Option.isNone(profiles) || Option.isNone(folders)) {
+          const [titles, offered] = yield* Effect.all([added, offeredBy(service)], { concurrency: "unbounded" })
+          if (Option.isNone(titles) || Option.isNone(offered)) {
             return yield* failed(`${serviceName[service]} didn't answer`)
           }
-          return choicesOf(titles.value, profiles.value, folders.value.map((folder) => folder.path))
+          const { folders, profiles, tags } = offered.value
+          return choicesOf(titles.value, profiles, folders, tags)
         })
 
       const choices = (title: TitleIds) =>
@@ -419,7 +456,13 @@ export class Library extends Context.Service<Library, {
             rootFolderPath: settings.rootFolderPath,
             seasons: Option.match(series, { onNone: () => [], onSome: seasonsToAdd }),
             interactiveSearch: true,
-            monitor: true
+            monitor: true,
+            tags: [...offered.tags].sort((left, right) => left.label.localeCompare(right.label)),
+            tagIds: settings.tags.filter((id) => offered.tags.some((tag) => tag.id === id)),
+            // As Sonarr would add it: its lookup's type, standard for any other.
+            ...(title.kind === "series"
+              ? { seriesType: seriesTypeOf(Option.getOrUndefined(series)?.seriesType) ?? "standard" as const }
+              : {})
           }
         })
 
@@ -630,7 +673,36 @@ export class Library extends Context.Service<Library, {
           )
         })
 
+      const edit = (libraryId: LibraryId.LibraryId, asked: EditTitle) =>
+        Effect.gen(function*() {
+          const parsed = yield* wholeTitle(libraryId)
+          const service = parsed.kind === "movie" ? "radarr" as const : "sonarr" as const
+          const held: Effect.Effect<Edited, TitleError> = parsed.kind === "movie"
+            ? movieOf(parsed.id)
+            : seriesOf(parsed.id)
+          const [has, offered] = yield* Effect.all([held, offeredBy(service)], { concurrency: "unbounded" })
+          if (Option.isNone(offered)) return yield* failed(`${serviceName[service]} didn't answer`)
+          const plan = editPlan(asked, editChoices(has, offered.value), parsed.kind, serviceName[service])
+          if (typeof plan === "string") return yield* failed(plan)
+          // Already so: nothing to write, nothing for the journal.
+          if (plan.said.length === 0) return
+          yield* journal.outcome(
+            {
+              level: "info",
+              source: service,
+              kind: "library.edit",
+              text: editedText(has.title, plan),
+              title: has.title
+            },
+            reads.write(
+              parsed.kind === "movie" ? editMovie(parsed.id, plan.changes) : editSeries(parsed.id, plan.changes),
+              failed
+            )
+          )
+        })
+
       return {
+        edit,
         list,
         title,
         torrents,

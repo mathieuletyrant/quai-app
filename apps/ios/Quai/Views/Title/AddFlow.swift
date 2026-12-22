@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// What the iPhone chose for a title: a series' seasons or its next ones, and for an add (GLOSSARY: Add)
-/// Monitor, Search, and the profile and folder in Radarr or Sonarr, nil to keep those of the title last added.
+/// Monitor, Search, and the profile and folder in Radarr or Sonarr, nil to keep those of the title last added, with its
+/// tags and a new series' type.
 struct AddChoice: Equatable {
     /// A series added for its next seasons (GLOSSARY: Next seasons), an add of its own: neither Monitor, Search
     /// nor a season is chosen with it.
@@ -13,6 +14,10 @@ struct AddChoice: Equatable {
     var seasons: [Int] = []
     var qualityProfileId: Int?
     var rootFolderPath: String?
+    /// A new series' type; nil for a movie, and with a Quai Home older than it.
+    var seriesType: Components.Schemas.SeriesType?
+    /// All its tags; nil to keep those of the title last added (a Quai Home older than the choice).
+    var tags: [Int]?
 
     /// Neither monitored nor searched: in Radarr or Sonarr, and nothing more.
     var asksNothing: Bool { !monitor && search == .none }
@@ -31,7 +36,9 @@ struct AddChoice: Equatable {
             seasons: result.kind == .series && !seasons.isEmpty ? seasons : nil,
             interactiveSearch: !nextSeasons && search == .interactive ? true : nil,
             qualityProfileId: qualityProfileId,
-            rootFolderPath: rootFolderPath
+            rootFolderPath: rootFolderPath,
+            seriesType: seriesType,
+            tags: tags
         )
     }
 

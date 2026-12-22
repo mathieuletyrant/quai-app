@@ -130,6 +130,17 @@ describe("what a title is added with", () => {
     expect(chosenSettings(choices, { qualityProfileId: 9 }, "Radarr")).toBe("Radarr no longer has that quality profile")
     expect(chosenSettings(choices, { rootFolderPath: "/gone" }, "Radarr")).toBe("Radarr no longer has that folder")
   })
+
+  it("the tags chosen in their place, each once; none chosen: without any; one not listed: refused", () => {
+    const listed = [{ id: 1, label: "fr" }, { id: 2, label: "kids" }, { id: 3, label: "4k" }]
+    const choices = choicesOf(movies, profiles, ["/downloads/movies"], listed)
+    const last = chosenSettings(choices, {}, "Radarr")
+    expect(chosenSettings(choices, { tags: [2, 1, 2] }, "Radarr")).toMatchObject({ tags: [1, 2] })
+    expect(chosenSettings(choices, { tags: [] }, "Radarr")).toMatchObject({ tags: [] })
+    // Not chosen: those of the title last added, as before.
+    expect(chosenSettings(choices, {}, "Radarr")).toEqual(last)
+    expect(chosenSettings(choices, { tags: [9] }, "Radarr")).toBe("Radarr no longer has that tag")
+  })
 })
 
 describe("what Radarr and Sonarr are sent", () => {
@@ -151,6 +162,14 @@ describe("what Radarr and Sonarr are sent", () => {
       monitored: false,
       addOptions: { monitor: "none", searchForMovie: false }
     })
+  })
+
+  it("a new series' type: the one chosen, else its lookup's", () => {
+    const series = { kind: "series", tmdbId: 95396, mode: "nextSeasons" } as const
+    expect(seriesBody(severance(), defaults, series)).toMatchObject({ seriesType: "standard" })
+    expect(seriesBody(severance(), defaults, { ...series, seriesType: "anime" })).toMatchObject({ seriesType: "anime" })
+    expect(seriesBody(severance(), defaults, { ...series, mode: "now", seasons: [1], seriesType: "daily" }))
+      .toMatchObject({ seriesType: "daily" })
   })
 
   it("a series for its next seasons: monitored, only what's yet to air, each new season; nothing searched", () => {
@@ -415,6 +434,23 @@ describe("a title Radarr or Sonarr already holds", () => {
 })
 
 describe("POST /api/library", () => {
+  it.effect("the tags and a series' type chosen: posted with it; a tag Sonarr doesn't list: refused, nothing posted", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({
+        answer: answering({ "sonarr GET /api/v3/tag": { json: [{ id: 1, label: "fr" }, { id: 2, label: "kids" }] } })
+      })
+      const series = { kind: "series", tvdbId: 371980, mode: "now", seasons: [1] } as const
+      expect(yield* Effect.flip(api.add({ payload: { ...series, tags: [3] } })))
+        .toMatchObject({ _tag: "LibraryFailed", message: "Sonarr no longer has that tag" })
+      expect(writes(home)).toEqual([])
+      yield* api.add({ payload: { ...series, tags: [2, 1], seriesType: "anime" } })
+      expect(writes(home)[0]).toMatchObject({
+        service: "sonarr",
+        path: "/api/v3/series",
+        body: { tags: [1, 2], seriesType: "anime" }
+      })
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("a movie not monitored, nothing searched (an older app's later): its fix let go before anyone sees it", () =>
     Effect.gen(function*() {
       const { api, fixes, home } = yield* phoneOn({ answer: answering() })
@@ -712,7 +748,29 @@ describe("GET /api/library/add-choices", () => {
         rootFolderPath: "/downloads/shows",
         seasons: [{ number: 1, state: "requestable" }, { number: 2, state: "requestable" }],
         interactiveSearch: true,
-        monitor: true
+        monitor: true,
+        seriesType: "standard",
+        tags: [],
+        tagIds: []
+      })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the service's tags by label, those of the title last added chosen", () =>
+    Effect.gen(function*() {
+      const movies = fixture("radarr/movies.json") as ReadonlyArray<{ readonly added: string }>
+      const newest = [...movies].sort((left, right) => right.added.localeCompare(left.added))[0]
+      const { api } = yield* phoneOn({
+        answer: answering({
+          "radarr GET /api/v3/tag": { json: [{ id: 2, label: "kids" }, { id: 1, label: "fr" }] },
+          // One of its tags is gone from Radarr: not offered.
+          "radarr GET /api/v3/movie": {
+            json: movies.map((movie) => movie === newest ? { ...movie, tags: [2, 7] } : movie)
+          }
+        })
+      })
+      expect(yield* api.addChoices({ query: { kind: "movie", tmdbId: 329865 } })).toMatchObject({
+        tags: [{ id: 1, label: "fr" }, { id: 2, label: "kids" }],
+        tagIds: [2]
       })
     }).pipe(Effect.provide(TestApp)))
 
@@ -724,6 +782,7 @@ describe("GET /api/library/add-choices", () => {
         rootFolderPath: "/downloads/movies",
         seasons: []
       })
+      expect(yield* api.addChoices({ query: { kind: "movie", tmdbId: 329865 } })).not.toHaveProperty("seriesType")
       expect(home.calls.map((call) => call.path).some((path) => path.includes("lookup"))).toBe(false)
     }).pipe(Effect.provide(TestApp)))
 
