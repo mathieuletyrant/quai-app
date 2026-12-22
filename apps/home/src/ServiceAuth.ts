@@ -109,7 +109,7 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
                 const endpoint = endpoints[service]
                 return endpoint === null
                   ? Effect.fail(new ServiceError({ service, message: "not configured" }))
-                  : send(service, request.pipe(atRtorrentAddress(endpoint.url), withLogin(endpoint)))
+                  : send(service, request.pipe(atRpcAddress(endpoint.url), withLogin(endpoint)))
               }
               case "deluge": {
                 const endpoint = endpoints.deluge
@@ -242,11 +242,12 @@ const withKey = (service: HomeService, key: string) => {
 const namesPath = (address: string) => URL.canParse(address) && new URL(address).pathname !== "/"
 
 /**
- * Where rTorrent's XML-RPC is asked. Its address is the web server in front of it, which serves it
- * at `/RPC2` unless set otherwise: a seedbox at `/xmlrpc`, ruTorrent's plugin at
- * `/plugins/httprpc/action.php`. An address that names a path is then asked as it is.
+ * Where a download client's RPC is asked, when where it is served is a setting of its own:
+ * rTorrent's XML-RPC (`/RPC2` unless the web server in front of it says otherwise: a seedbox's
+ * `/xmlrpc`, ruTorrent's `/plugins/httprpc/action.php`), Transmission's (`rpc-url`). An address
+ * that names a path is asked as it is; one that names none, at the path Quai asks by default.
  */
-const atRtorrentAddress = (address: string) => (request: HttpClientRequest.HttpClientRequest) =>
+const atRpcAddress = (address: string) => (request: HttpClientRequest.HttpClientRequest) =>
   namesPath(address) ? HttpClientRequest.setUrl(request, address) : HttpClientRequest.prependUrl(request, address)
 
 const withLogin = (endpoint: LoginEndpoint) => (request: HttpClientRequest.HttpClientRequest) =>
@@ -354,7 +355,7 @@ export const transmissionExchange = (
 (request: HttpClientRequest.HttpClientRequest) => {
   const attempt = (id: string | undefined) =>
     send(request.pipe(
-      HttpClientRequest.prependUrl(endpoint.url),
+      atRpcAddress(endpoint.url),
       withLogin(endpoint),
       id === undefined ? (unchanged) => unchanged : HttpClientRequest.setHeader(transmissionSessionHeader, id)
     ))

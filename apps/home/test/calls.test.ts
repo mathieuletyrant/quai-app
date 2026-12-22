@@ -508,6 +508,26 @@ describe("Transmission's session", () => {
       : { status: 409, text: "<h1>409: Conflict</h1>", headers: { "X-Transmission-Session-Id": id.current } }
   }
 
+  it.effect("an address that names a path is where its RPC is asked, in place of /transmission/rpc", () => {
+    const asked = (url: string) => {
+      const seen: Array<Seen> = []
+      const id = { current: "one" }
+      return Effect.flatMap(Calls, (calls) => calls.run(stats)).pipe(
+        Effect.provide(callsWith(rpc(id), seen, configLayer({ transmission: { ...transmission, url } }))),
+        // The 409 and the request sent again: both at the same address.
+        Effect.map(() => seen.map((recorded) => recorded.url.href))
+      )
+    }
+    return Effect.gen(function*() {
+      // Its `rpc-url` set to another path.
+      const custom = "https://box.example/custom/rpc"
+      expect(yield* asked(custom)).toEqual([custom, custom])
+      const usual = "http://transmission:9091/transmission/rpc"
+      expect(yield* asked(usual)).toEqual([usual, usual])
+      expect(yield* asked("http://transmission:9091/")).toEqual([usual, usual])
+    })
+  })
+
   it.effect("a 409 gives its session id: the request goes again with it, and the next ones carry it", () => {
     const seen: Array<Seen> = []
     const id = { current: "GYY5yzmVCLHC7Gybw1ZPZ24nMASiTSE5lV0TbLPEoCcMsyEN" }
