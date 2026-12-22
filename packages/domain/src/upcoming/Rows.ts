@@ -70,7 +70,7 @@ export const dueAt = (atSeconds: number, now: number): number => Math.max(atSeco
  * for now, it still happens, but To fix doesn't show it.
  */
 const opens = (found: Detected, listed: ReadonlySet<string>) => {
-  const libraryId = found.target.kind === "candidate" || found.target.kind === "removal"
+  const libraryId = found.target.kind === "deletion" || found.target.kind === "removal"
     ? found.target.libraryId
     : undefined
   return {
@@ -87,8 +87,8 @@ export const plannedDeletionItems = (
   listed: ReadonlySet<string>
 ): ReadonlyArray<UpcomingItem> =>
   detected.flatMap((found): ReadonlyArray<UpcomingItem> => {
-    if (found.fix.deletion === undefined || found.target.kind !== "candidate") return []
-    const freesBytes = frees.get(found.target.candidateId)
+    if (found.fix.deletion === undefined || found.target.kind !== "deletion") return []
+    const freesBytes = frees.get(found.target.deletionId)
     return [{
       id: found.fix.id,
       kind: "plannedDeletion",

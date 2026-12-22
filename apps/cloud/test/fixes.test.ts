@@ -3,19 +3,14 @@ import { defaultFixSettings, DeviceAuth, type DeviceId, QuaiApi } from "@quai/ap
 import { noSourceAfterMs } from "@quai/domain/fixes/Detected.ts"
 import { Fixes } from "@quai/domain/fixes/Fixes.ts"
 import { blockedMovie, moviesNotMonitored, moviesWithoutSource } from "@quai/domain/fixes/movies.ts"
+import { plannedDeletionFixes, plannedPoster, plannedTitle } from "@quai/domain/fixes/PlannedDeletion.ts"
 import { blockedEpisodes, episodesWithoutSource } from "@quai/domain/fixes/series.ts"
 import { fixSettingsKey } from "@quai/domain/fixes/settings.ts"
 import { slowReadsKeptMs, workedOutEveryMs } from "@quai/domain/fixes/WorkedOut.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import { isImportBlocked, QueuePage } from "@quai/domain/integrations/arr.ts"
 import { RadarrGrabs, RadarrMissing, RadarrMovies } from "@quai/domain/integrations/radarr.ts"
-import {
-  CandidatePage,
-  candidatePoster,
-  candidateTitle,
-  plannedDeletionFixes,
-  plannedDeletions
-} from "@quai/domain/integrations/reclaimerr.ts"
+import { type Candidate, CandidatePage, plannedDeletions, plannedOf } from "@quai/domain/integrations/reclaimerr.ts"
 import { SonarrGrabs, SonarrMissing, SonarrSeries } from "@quai/domain/integrations/sonarr.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import type { ApnsRequest } from "@quai/domain/push/Apns.ts"
@@ -302,6 +297,9 @@ describe("To fix rules", () => {
     })
   })
 
+  /** A candidate as the planned deletion it would be, whatever its state. */
+  const plan = (candidate: Candidate) => plannedOf(candidate, { deletesAt: 0, exact: true, operation: "delete" })
+
   it("scheduled deletion: what Reclaimerr deletes on its own, soonest first, never what's protected", () => {
     const deletions = plannedDeletionFixes(
       plannedDeletions(decode(CandidatePage, "reclaimerr/candidates.json").items, undefined)
@@ -334,20 +332,22 @@ describe("To fix rules", () => {
     const [up] = decode(CandidatePage, "reclaimerr/candidates.json").items
     const movies = Schema.decodeUnknownSync(RadarrMovies)(moviesWithCandidates())
     const unknownId = { ...up!, tmdb_id: null }
-    expect(candidatePoster(unknownId, { movies })).toBe(upPoster)
+    expect(plannedPoster(plan(unknownId), { movies })).toBe(upPoster)
     // Another year, or two movies of that name: not this one.
-    expect(candidatePoster({ ...unknownId, year: 1980 }, { movies })).toBeUndefined()
+    expect(plannedPoster(plan({ ...unknownId, year: 1980 }), { movies })).toBeUndefined()
     const twice = Schema.decodeUnknownSync(RadarrMovies)([...moviesWithCandidates(), {
       ...(moviesWithCandidates().find((movie) => (movie as { title: string }).title === "Up") as object),
       id: 999,
       tmdbId: 1
     }])
-    expect(candidatePoster(unknownId, { movies: twice })).toBeUndefined()
+    expect(plannedPoster(plan(unknownId), { movies: twice })).toBeUndefined()
     // A movie is never matched with a series, and nothing listed means no poster.
     expect(
-      candidatePoster(unknownId, { series: Schema.decodeUnknownSync(SonarrSeries)(fixture("sonarr/series.json")) })
+      plannedPoster(plan(unknownId), {
+        series: Schema.decodeUnknownSync(SonarrSeries)(fixture("sonarr/series.json"))
+      })
     ).toBeUndefined()
-    expect(candidatePoster(up!, {})).toBeUndefined()
+    expect(plannedPoster(plan(up!), {})).toBeUndefined()
   })
 
   it("scheduled deletion: a series takes its poster from Sonarr, by TMDB id", () => {
@@ -367,11 +367,11 @@ describe("To fix rules", () => {
         images: [{ coverType: "poster", remoteUrl: lostPoster }]
       }
     ])
-    expect(candidatePoster(lost, { series })).toBe(lostPoster)
-    expect(candidatePoster({ ...lost, tmdb_id: null }, { series })).toBe(lostPoster)
+    expect(plannedPoster(plan(lost), { series })).toBe(lostPoster)
+    expect(plannedPoster(plan({ ...lost, tmdb_id: null }), { series })).toBe(lostPoster)
     // The page its row opens: the whole series, even when a season goes.
-    expect(candidateTitle(lost, { series })).toBe("series:30")
-    expect(candidateTitle({ ...lost, scope: "season", season_number: 2 }, { series })).toBe("series:30")
+    expect(plannedTitle(plan(lost), { series })).toBe("series:30")
+    expect(plannedTitle(plan({ ...lost, scope: "season", season_number: 2 }), { series })).toBe("series:30")
   })
 
   it("scheduled deletion: the Radarr movie it is, the title its row opens; none when it isn't found", () => {
@@ -379,8 +379,8 @@ describe("To fix rules", () => {
     const movies = Schema.decodeUnknownSync(RadarrMovies)(moviesWithCandidates())
     const [up] = candidates
     const radarrUp = movies.find((movie) => movie.title === "Up")!
-    expect(candidateTitle(up!, { movies })).toBe(`movie:${radarrUp.id}`)
-    expect(candidateTitle(up!, {})).toBeUndefined()
+    expect(plannedTitle(plan(up!), { movies })).toBe(`movie:${radarrUp.id}`)
+    expect(plannedTitle(plan(up!), {})).toBeUndefined()
     const deletions = plannedDeletionFixes(plannedDeletions(candidates, undefined), { movies })
     expect(deletions.find((detected) => detected.fix.id === "deletion-42")?.target).toMatchObject({
       libraryId: `movie:${radarrUp.id}`

@@ -4,7 +4,8 @@ import {
   deletionRun,
   type DeletionTask,
   deletionTaskRead,
-  plannedDeletions
+  plannedDeletions,
+  plannedOf
 } from "@quai/domain/integrations/reclaimerr.ts"
 import { Schema } from "effect"
 import { fixture } from "../fixtures.ts"
@@ -72,7 +73,7 @@ describe("when Reclaimerr deletes a candidate", () => {
   it("planned deletions take the task's run, and none while the task is off", () => {
     const { items } = Schema.decodeUnknownSync(CandidatePage)(fixture("reclaimerr/candidates.json"))
     const task = Schema.decodeUnknownSync(deletionTaskRead.schema)(fixture("reclaimerr/deletion-task.json"))
-    expect(plannedDeletions(items, task).map(({ candidate, deletesAt, exact }) => [candidate.title, deletesAt, exact]))
+    expect(plannedDeletions(items, task).map(({ deletesAt, exact, title }) => [title, deletesAt, exact]))
       .toEqual([
         // Cars 2's delay ended long ago: Reclaimerr's next run takes it.
         ["Cars 2", at("2026-11-19T02:00:00Z"), true],
@@ -104,6 +105,55 @@ describe("when Reclaimerr deletes a candidate", () => {
         auto_delete_blockers: []
       }]
     })
-    expect(plannedDeletions(items, daily).map(({ candidate }) => candidate.id)).toEqual([8])
+    expect(plannedDeletions(items, daily).map(({ id }) => id)).toEqual([8])
+  })
+})
+
+describe("a candidate as a planned deletion", () => {
+  const when = { deletesAt: at("2026-11-25T02:00:00Z"), exact: true, operation: "delete" as const }
+  const { items } = Schema.decodeUnknownSync(CandidatePage)(fixture("reclaimerr/candidates.json"))
+  const up = items.find((candidate) => candidate.title === "Up")!
+
+  it("says what the To fix list, Upcoming and space back read, in Quai's words", () => {
+    expect(plannedOf(up, when)).toEqual({
+      ...when,
+      service: "reclaimerr",
+      id: 42,
+      title: "Up",
+      year: 2009,
+      tmdbId: 2042,
+      media: "movie",
+      scope: "whole",
+      sizeBytes: up.size_bytes ?? undefined,
+      reason: "Last watched more than 365 days ago",
+      since: at("2026-11-12T03:00:00Z")
+    })
+  })
+
+  it("how much of the title goes: all of it, a movie's version, a season, or less", () => {
+    const scope = (candidate: Partial<typeof up>) => {
+      const { scope, seasonNumber } = plannedOf({ ...up, ...candidate }, when)
+      return [scope, seasonNumber]
+    }
+    expect(scope({ scope: "movie" })).toEqual(["whole", undefined])
+    expect(scope({ scope: "version" })).toEqual(["version", undefined])
+    // Reclaimerr gives no scope: a movie's, or a series', whole.
+    expect(scope({ scope: null })).toEqual(["whole", undefined])
+    expect(scope({ media_type: "series", scope: null })).toEqual(["whole", undefined])
+    expect(scope({ media_type: "series", scope: "show" })).toEqual(["whole", undefined])
+    expect(scope({ media_type: "series", scope: "season", season_number: 0 })).toEqual(["season", 0])
+    // A season Reclaimerr doesn't number, an episode: no title Quai can say is gone whole.
+    expect(scope({ media_type: "series", scope: "season", season_number: null })).toEqual(["part", undefined])
+    expect(scope({ media_type: "series", scope: "episode", season_number: 2 })).toEqual(["part", undefined])
+    expect(scope({ scope: "series" })).toEqual(["part", undefined])
+  })
+
+  it("a candidate without a year, a TMDB id, a size or a date leaves them out", () => {
+    const bare = plannedOf(
+      { id: 1, media_type: "movie", title: "Up", reason: "Old", auto_delete_state: "eligible" },
+      when
+    )
+    expect(bare).toMatchObject({ year: undefined, tmdbId: undefined, sizeBytes: undefined, since: undefined })
+    expect(bare.reason).toBe("Old")
   })
 })
