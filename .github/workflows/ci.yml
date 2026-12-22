@@ -185,7 +185,7 @@ jobs:
           path: apps/ios/Tools/.build
           key: swift-tools-${{ runner.os }}-${{ hashFiles('apps/ios/Tools/Package.resolved') }}
       - run: apps/ios/scripts/gen-client.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ios-client
           path: apps/ios/Quai/Generated
@@ -226,7 +226,7 @@ jobs:
       - name: Start the preview server
         run: pnpm --filter @quai/cloud preview > preview.log 2>&1 &
       # Before XcodeGen, which lists the sources it finds.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: ios-client
           path: apps/ios/Quai/Generated
@@ -315,7 +315,7 @@ jobs:
           -destination "'id=${{ steps.simulator.outputs.udid }}'"
           -resultBundlePath ../../tests.xcresult
           | xcbeautify --renderer github-actions
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: ios-screenshots
