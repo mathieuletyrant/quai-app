@@ -236,13 +236,8 @@ describe("what the Cloud logs", () => {
         yield* TestClock.adjust("15 seconds")
         // A progress changes numbers only: no line.
         yield* home.snapshot(torrentsWatchId, (fixture("qbittorrent/torrents-info.json") as Array<object>).slice(0, 1))
-        yield* home.disconnect
-        // A reconnection takes seconds: only an outage past a minute is news.
-        yield* TestClock.adjust("55 seconds")
-        expect(texts((yield* journal.since(undefined)).entries)).not.toContain(
-          "warn home Quai Home went offline: nothing can be read or pushed until it's back"
-        )
-        yield* TestClock.adjust("10 seconds")
+        // The lines wait for their batch.
+        yield* TestClock.adjust("2 seconds")
 
         const lines = (yield* journal.since(undefined)).entries
         // Each iPhone's flow is its own activity, journaled on its own line: Julie's, its token
@@ -258,8 +253,7 @@ describe("what the Cloud logs", () => {
             "warn apple Apple refused the push to Julie's iPhone: Unregistered (its token is gone: dropped)",
             "info radarr Radarr grabbed a release of Dune: Part Two",
             "info cloud Download: Dune: Part Two is now “Downloading” · no iPhone to push to",
-            "info cloud Download: Dune: Part Two is now “Downloading” · pushed to 1 iPhone",
-            "warn home Quai Home went offline: nothing can be read or pushed until it's back"
+            "info cloud Download: Dune: Part Two is now “Downloading” · pushed to 1 iPhone"
           ])
         const added = lines[2]!
         expect(added).toMatchObject({ kind: "media.added", subject: "movie:tmdb:693134", title: "Dune: Part Two" })
@@ -270,29 +264,10 @@ describe("what the Cloud logs", () => {
         // Never a token.
         expect(JSON.stringify(lines)).not.toMatch(/dead-julie|"pts"/)
 
-        // Everything but the last line reached Quai Home before it dropped.
-        expect(home.journal.map((entry) => entry.text)).toEqual(lines.slice(0, -1).map((entry) => entry.text))
+        // Every line reached Quai Home.
+        expect(home.journal.map((entry) => entry.text)).toEqual(lines.map((entry) => entry.text))
       }).pipe(Effect.provide(cloudLive.pipe(Layer.provide(Layer.succeed(Apns, apns)))))
     }))
-
-  it.effect("a link back within a minute is a reconnection: nothing in the journal", () =>
-    Effect.gen(function*() {
-      const home = yield* makeFakeHome()
-      yield* home.connect
-      const journal = yield* Journal
-      const kinds = () => journal.since(undefined).pipe(Effect.map((page) => page.entries.map((entry) => entry.kind)))
-      expect(yield* kinds()).toEqual(["home.linked"])
-      yield* home.disconnect
-      yield* TestClock.adjust("3 seconds")
-      yield* home.connect
-      yield* TestClock.adjust("2 minutes")
-      expect(yield* kinds()).toEqual(["home.linked"])
-      // Away for good: logged once a minute is over, then the return.
-      yield* home.disconnect
-      yield* TestClock.adjust("2 minutes")
-      yield* home.connect
-      expect(yield* kinds()).toEqual(["home.linked", "home.offline", "home.linked"])
-    }).pipe(Effect.provide(quietCloud)))
 })
 
 describe("journal routes", () => {

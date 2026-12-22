@@ -13,14 +13,14 @@ import {
   type TitleInfo,
   type TitleKind
 } from "@quai/api"
-import { Context, Effect, Layer, Option, Schedule } from "effect"
+import { Context, Effect, Layer, Option } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { requestKey } from "../flows/Events.ts"
 import { Devices } from "../home/Devices.ts"
 import { HomeChanges } from "../home/HomeChanges.ts"
 import { HomeLink, offlineMessage } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
-import { workedOutList } from "../home/WorkedOutList.ts"
+import { atItsOwnPace, workedOutList } from "../home/WorkedOutList.ts"
 import { inTurn } from "../integrations/arr.ts"
 import { Hub } from "../integrations/Hub.ts"
 import { foundMovie, movieSearchRead } from "../integrations/radarr.ts"
@@ -156,6 +156,7 @@ export class Requests extends Context.Service<Requests, {
 
       /** The requests waiting, worked out (GLOSSARY: worked-out list). */
       const waiting = yield* workedOutList<RequestsWorkedOut, HomeOffline, never>({
+        name: "requests",
         everyMs: requestsWorkedOutEveryMs,
         workOut: (why, before, startedAt) =>
           Effect.gen(function*() {
@@ -195,10 +196,7 @@ export class Requests extends Context.Service<Requests, {
               ? { ...value.list, unavailableSince: Math.floor(value.silentSince / 1000) }
               : value.list),
 
-        check: waiting.workOut("check").pipe(
-          Effect.asVoid,
-          Effect.catch((error) => Effect.logDebug(`requests not worked out: ${error.message}`))
-        ),
+        check: waiting.check,
 
         decide: (raw, decision) =>
           changes.changing(
@@ -314,11 +312,6 @@ export class Requests extends Context.Service<Requests, {
 
   /** Worked out at once, then every 2 minutes. */
   static readonly layer = Layer.effectDiscard(
-    Effect.flatMap(Effect.service(Requests), (requests) =>
-      requests.check.pipe(
-        Effect.catchCause((cause) => Effect.logError("requests not worked out", cause)),
-        Effect.repeat(Schedule.spaced(requestsWorkedOutEveryMs)),
-        Effect.forkScoped
-      ))
+    Effect.flatMap(Effect.service(Requests), ({ check }) => atItsOwnPace("requests", requestsWorkedOutEveryMs, check))
   ).pipe(Layer.provideMerge(Requests.layerWithoutLoop))
 }

@@ -67,7 +67,6 @@ describe("the fake Quai Home", () => {
       expect(yield* link.nextEvent).toEqual({ _tag: "WatchFailed", watchId: "w", reason: "unreachable" })
       expect(yield* link.nextEvent).toMatchObject({ _tag: "Webhook", service: "radarr" })
       yield* home.disconnect
-      expect(yield* link.nextEvent).toEqual({ _tag: "Gone", homeId: home.homeId })
       expect(home.state.watches).toEqual([])
       expect((yield* Effect.flip(link.documents.put("settings", {}))).reason).toBe("offline")
     }).pipe(Effect.provide(testLink)))

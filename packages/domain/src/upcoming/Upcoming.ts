@@ -7,14 +7,14 @@ import {
   type UpcomingService,
   type UpcomingUnavailableSince
 } from "@quai/api"
-import { Clock, Context, Effect, Layer, Option, Schedule } from "effect"
+import { Clock, Context, Effect, Layer, Option } from "effect"
 import { Fixes, ReaderSeesToFix } from "../fixes/Fixes.ts"
 import type { WorkedOut } from "../fixes/WorkedOut.ts"
 import { dayOf } from "../home/Day.ts"
 import { HomeLink, type LinkedHome, offlineMessage } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { HomeTime } from "../home/HomeTime.ts"
-import { workedOutList } from "../home/WorkedOutList.ts"
+import { atItsOwnPace, workedOutList } from "../home/WorkedOutList.ts"
 import { epochSeconds, libraryImportsRead, mediaManagementRead } from "../integrations/arr.ts"
 import {
   downloadCleanerJobRead,
@@ -507,6 +507,7 @@ export class Upcoming extends Context.Service<Upcoming, {
         )
 
       const own = yield* workedOutList<OwnReads, HomeOffline, never>({
+        name: "upcoming",
         everyMs: upcomingWorkedOutEveryMs,
         workOut: (why, before, startedAt) =>
           Effect.gen(function*() {
@@ -586,10 +587,7 @@ export class Upcoming extends Context.Service<Upcoming, {
             : upcoming
         })
 
-      const check = own.workOut("check").pipe(
-        Effect.asVoid,
-        Effect.catch((error) => Effect.logDebug(`upcoming not worked out: ${error.message}`))
-      )
+      const check = own.check
 
       return { list, check }
     })
@@ -597,11 +595,6 @@ export class Upcoming extends Context.Service<Upcoming, {
 
   /** Worked out at once, then every 10 minutes. */
   static readonly layer = Layer.effectDiscard(
-    Effect.flatMap(Effect.service(Upcoming), (upcoming) =>
-      upcoming.check.pipe(
-        Effect.catchCause((cause) => Effect.logError("upcoming not worked out", cause)),
-        Effect.repeat(Schedule.spaced(upcomingWorkedOutEveryMs)),
-        Effect.forkScoped
-      ))
+    Effect.flatMap(Effect.service(Upcoming), ({ check }) => atItsOwnPace("upcoming", upcomingWorkedOutEveryMs, check))
   ).pipe(Layer.provideMerge(Upcoming.layerWithoutLoop))
 }

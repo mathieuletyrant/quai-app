@@ -7,6 +7,7 @@ import { TestClock } from "effect/testing"
 const counting = Effect.gen(function*() {
   const why: Array<WorkingOut> = []
   const list = yield* workedOutList<number, never, never>({
+    name: "numbers",
     everyMs: 60_000,
     workOut: (reason, before) =>
       Effect.sync(() => {
@@ -44,6 +45,7 @@ describe("a worked-out list", () => {
       const slow = yield* Deferred.make<void>()
       let workings = 0
       const list = yield* workedOutList<number, never, never>({
+        name: "numbers",
         everyMs: 60_000,
         workOut: () => {
           workings += 1
@@ -71,6 +73,7 @@ describe("a worked-out list", () => {
     Effect.gen(function*() {
       let offline = false
       const list = yield* workedOutList<number, string, never>({
+        name: "numbers",
         everyMs: 60_000,
         workOut: (_, before) => offline ? Effect.fail("offline") : Effect.succeed((before?.value ?? 0) + 1)
       })
