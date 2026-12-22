@@ -9,6 +9,7 @@ import {
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option } from "effect"
 import { Fixes, ReaderSeesToFix } from "../fixes/Fixes.ts"
+import type { Planned } from "../fixes/PlannedDeletion.ts"
 import type { WorkedOut } from "../fixes/WorkedOut.ts"
 import { dayOf } from "../home/Day.ts"
 import { HomeLink, type LinkedHome, linkedHome } from "../home/HomeLink.ts"
@@ -26,7 +27,6 @@ import {
 import type { DownloadClient } from "../integrations/downloadClient.ts"
 import { downloadClientsOf } from "../integrations/downloadClients.ts"
 import { radarrGrabsRead, radarrMoviesRead } from "../integrations/radarr.ts"
-import type { PlannedCandidate } from "../integrations/reclaimerr.ts"
 import { sonarrGrabsRead, sonarrSeriesRead } from "../integrations/sonarr.ts"
 import { type DayReads, rangeReads, rangeReleases } from "../releases/ReleaseDays.ts"
 import { onlyTorrents } from "../storage/Copies.ts"
@@ -149,7 +149,7 @@ export const readCopies = (
 
 /** What frees space: Reclaimerr's planned deletions and the download cleaner's seed cleanups. */
 export interface Plans {
-  readonly planned: ReadonlyArray<PlannedCandidate>
+  readonly planned: ReadonlyArray<Planned>
   readonly cleanups: ReadonlyArray<SeedCleanup>
 }
 
@@ -317,7 +317,7 @@ export const spaceBackOfCarriedOut = (
     readonly finishedTorrents: FinishedTorrents["Service"]
   },
   reach: Reach,
-  planned: PlannedCandidate,
+  planned: Planned,
   now: number
 ): Effect.Effect<CarriedOut, HomeOffline> =>
   Effect.gen(function*() {
@@ -331,8 +331,8 @@ export const spaceBackOfCarriedOut = (
     const plans = { planned: [planned], cleanups: cleanupsOf(stack, now) }
     const frees = spaceFreed({ reach, now, plans, stack, library })
     return {
-      bytes: frees.deletions.get(planned.candidate.id),
-      heldBy: frees.held.get(planned.candidate.id) ?? [],
+      bytes: frees.deletions.get(planned.id),
+      heldBy: frees.held.get(planned.id) ?? [],
       seeding: Option.getOrUndefined(
         Option.map(allFinished(stack.finished), (torrents) =>
           new Set(torrents.map((torrent) => torrent.hash.toLowerCase())))

@@ -2,10 +2,10 @@ import type { Fix, TrackerId } from "@quai/api"
 import type { MovieTarget } from "./movies.ts"
 import type { SeriesTarget } from "./series.ts"
 
-/** A title Reclaimerr is going to delete: its candidate. */
-export interface CandidateTarget {
-  readonly kind: "candidate"
-  readonly candidateId: number
+/** A planned deletion: what its service is going to delete, by that service's id of it. */
+export interface DeletionTarget {
+  readonly kind: "deletion"
+  readonly deletionId: number
   /** The Radarr movie or the Sonarr series it is, when found: the title its Upcoming row opens. */
   readonly libraryId?: string | undefined
 }
@@ -26,7 +26,7 @@ export interface TrackerTarget {
 }
 
 /** What a fix acts on, kept next to it while the request lasts (never stored, never sent). */
-export type FixTarget = MovieTarget | SeriesTarget | CandidateTarget | RemovalTarget | TrackerTarget
+export type FixTarget = MovieTarget | SeriesTarget | DeletionTarget | RemovalTarget | TrackerTarget
 
 /** A problem a rule found, and what its fix acts on. */
 export interface Detected<T = FixTarget> {

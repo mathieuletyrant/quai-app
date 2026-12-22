@@ -2,8 +2,8 @@ import type { Fix, FixService, UnavailableSince } from "@quai/api"
 import { Effect } from "effect"
 import { AnswersKeptFor } from "../home/HomeReads.ts"
 import { grabLookbackMs } from "../integrations/arr.ts"
-import type { PlannedCandidate } from "../integrations/reclaimerr.ts"
 import type { Detected } from "./Detected.ts"
+import type { Planned } from "./PlannedDeletion.ts"
 
 /**
  * How often Quai Home works the To fix list out on its own: every 2 minutes. The app shows the
@@ -34,7 +34,7 @@ export interface Detection {
   /** Every fix found, whatever the home watches or the user hid, the most urgent first. */
   readonly detected: ReadonlyArray<Detected>
   /** Reclaimerr's planned deletions, as Upcoming and space back take them. */
-  readonly planned: ReadonlyArray<PlannedCandidate>
+  readonly planned: ReadonlyArray<Planned>
   /** The services read in full this time. */
   readonly read: ReadonlyArray<FixService>
   /** The services Quai Home reaches that didn't answer this time. */

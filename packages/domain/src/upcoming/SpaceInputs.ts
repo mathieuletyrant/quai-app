@@ -1,8 +1,8 @@
+import { type Planned, plannedTitleKey } from "../fixes/PlannedDeletion.ts"
 import { type LibraryImports, seasonOfRelease } from "../integrations/arr.ts"
 import type { SeedCleanup } from "../integrations/cleanuparr.ts"
 import type { FinishedTorrent } from "../integrations/downloadClient.ts"
 import type { RadarrGrabs, RadarrMovie } from "../integrations/radarr.ts"
-import { candidateTitleKey, type PlannedCandidate } from "../integrations/reclaimerr.ts"
 import type { SonarrGrabs, SonarrSeries } from "../integrations/sonarr.ts"
 import * as LibraryId from "../library/LibraryId.ts"
 import { type ImportedTitles, importedTitles } from "../library/TorrentImports.ts"
@@ -23,7 +23,7 @@ import {
 export interface SpaceReads {
   readonly now: number
   /** Reclaimerr's planned deletions. */
-  readonly planned: ReadonlyArray<PlannedCandidate>
+  readonly planned: ReadonlyArray<Planned>
   readonly movies: ReadonlyArray<RadarrMovie> | null | undefined
   readonly series: ReadonlyArray<SonarrSeries> | null | undefined
   /** Each grabbing service's grabs, by service: a tool that grabs gets its key here, and every rule reads it. */
@@ -180,11 +180,11 @@ export const spaceInputs = (reads: SpaceReads): SpaceBackInput => {
   const sources = { movies: reads.movies ?? undefined, series: reads.series ?? undefined }
   return {
     deletions: reads.planned.map((planned) => ({
-      candidateId: planned.candidate.id,
-      title: planned.candidate.title,
-      key: candidateTitleKey(planned, sources),
+      candidateId: planned.id,
+      title: planned.title,
+      key: plannedTitleKey(planned, sources),
       at: dueAt(planned.deletesAt, reads.now) * 1000,
-      sizeBytes: planned.candidate.size_bytes ?? undefined
+      sizeBytes: planned.sizeBytes
     })),
     torrents: reads.torrents === null
       ? []

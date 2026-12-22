@@ -13,10 +13,10 @@ import {
   stuckRemovals
 } from "../integrations/cleanuparr.ts"
 import { radarrMoviesRead } from "../integrations/radarr.ts"
-import { isMovie, type PlannedCandidate, plannedDeletionFixes } from "../integrations/reclaimerr.ts"
 import { sonarrSeriesRead } from "../integrations/sonarr.ts"
 import type { Detected } from "./Detected.ts"
 import { movies } from "./movies.ts"
+import { type Planned, plannedDeletionFixes } from "./PlannedDeletion.ts"
 import { series } from "./series.ts"
 import { slowly } from "./WorkedOut.ts"
 
@@ -27,17 +27,17 @@ import { slowly } from "./WorkedOut.ts"
  */
 
 /**
- * Reclaimerr gives no poster: its planned deletions take theirs from the Radarr movie or Sonarr
+ * The service that plans a deletion gives no poster: planned deletions take theirs from the Radarr movie or Sonarr
  * series they are, read only when one is planned. A library that can't be read leaves the deletion
  * without a poster; Quai Home gone offline fails, like every other read.
  */
-export const deletionsWithPosters = (reads: HomeReads["Service"], planned: ReadonlyArray<PlannedCandidate>) =>
+export const deletionsWithPosters = (reads: HomeReads["Service"], planned: ReadonlyArray<Planned>) =>
   Effect.gen(function*(): Effect.fn.Return<ReadonlyArray<Detected>, HomeOffline> {
     if (planned.length === 0) return []
     // The libraries, for their posters, move least: read as old as To fix allows.
     const { values } = yield* slowly(reads.all({
-      movies: planned.some((entry) => isMovie(entry.candidate)) ? radarrMoviesRead : null,
-      series: planned.some((entry) => !isMovie(entry.candidate)) ? sonarrSeriesRead : null
+      movies: planned.some((entry) => entry.media === "movie") ? radarrMoviesRead : null,
+      series: planned.some((entry) => entry.media === "series") ? sonarrSeriesRead : null
     }, { optional: ["movies", "series"] }))
     return plannedDeletionFixes(planned, {
       movies: Option.getOrUndefined(values.movies),
