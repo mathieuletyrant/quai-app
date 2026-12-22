@@ -88,7 +88,7 @@ struct TransfersView: View {
 
     /// A torrent's actions, in its swipe or its long press. Remove asks first: swiped, it is red without the
     /// destructive role, which would slide the row away before the answer.
-    @ContentBuilder private func buttons(_ actions: [TorrentAction], on torrent: Torrent, swiped: Bool = false) -> some View {
+    private func buttons(_ actions: [TorrentAction], on torrent: Torrent, swiped: Bool = false) -> some View {
         ForEach(actions, id: \.self) { action in
             Button(action.label, systemImage: action.systemImage, role: action == .remove && !swiped ? .destructive : nil) {
                 if action == .remove { removing = torrent } else { act(action, on: torrent) }
