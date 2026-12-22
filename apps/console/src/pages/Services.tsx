@@ -27,7 +27,7 @@ import {
   SkeletonList,
   type Tone
 } from "../ui"
-import { checkLabel, takesLogin } from "./services.ts"
+import { checkLabel, takesLogin, takesWebLogin } from "./services.ts"
 
 type Service = HomeProtocol.HomeService
 
@@ -267,6 +267,7 @@ function ServiceForm(
   const [url, setUrl] = useState(setup.url ?? setup.suggestedUrl ?? "")
   const [secret, setSecret] = useState("")
   const [username, setUsername] = useState(setup.username ?? "")
+  const [password, setPassword] = useState("")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
 
@@ -278,7 +279,8 @@ function ServiceForm(
       const payload = {
         url,
         ...(secret === "" ? {} : { secret }),
-        ...(takesUsername(setup.service) ? { username } : {})
+        ...(takesUsername(setup.service) || takesWebLogin(setup.service) ? { username } : {}),
+        ...(password === "" ? {} : { password })
       }
       const saved = await callHome((api) => api.services.save({ params: { service: setup.service }, payload }))
       onSaved(saved.check)
@@ -321,6 +323,27 @@ function ServiceForm(
             autoComplete="new-password"
           />
         </Field>
+        {takesWebLogin(setup.service) && (
+          <>
+            <Field label="Web server's user name">
+              <Input
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                placeholder="Optional"
+                autoComplete="off"
+              />
+            </Field>
+            <Field label="Web server's password">
+              <Input
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder={setup.hasPassword === true ? "Leave empty to keep the saved one" : "Optional"}
+                autoComplete="new-password"
+              />
+            </Field>
+          </>
+        )}
       </div>
       <ServiceSetupNote service={setup.service} />
       <div className="flex flex-wrap gap-2">

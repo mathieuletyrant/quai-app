@@ -683,6 +683,33 @@ describe("Deluge's Web UI", () => {
   })
 })
 
+describe("Radarr and Sonarr behind a web server's login", () => {
+  const status = request({ service: "sonarr", method: "GET", path: "/api/v3/system/status" })
+
+  it.effect("a call carries the key and the login as Basic auth, on the address with its path", () => {
+    const seen: Array<Seen> = []
+    const sonarr = {
+      url: "https://box.example.com/sonarr",
+      apiKey: Redacted.make("masked"),
+      login: { username: "quai", password: Redacted.make("secret") }
+    }
+    return Effect.gen(function*() {
+      expect(yield* (yield* Calls).run(status)).toMatchObject({ _tag: "Answered", status: 200 })
+      expect(seen[0]!.url.href).toBe("https://box.example.com/sonarr/api/v3/system/status")
+      expect(seen[0]!.headers["x-api-key"]).toBe("masked")
+      expect(seen[0]!.headers["authorization"]).toBe(`Basic ${Buffer.from("quai:secret").toString("base64")}`)
+    }).pipe(Effect.provide(callsWith(() => ({ json: {} }), seen, configLayer({ sonarr }))))
+  })
+
+  it.effect("without a login, the key alone", () => {
+    const seen: Array<Seen> = []
+    return Effect.gen(function*() {
+      yield* (yield* Calls).run(status)
+      expect([seen[0]!.headers["x-api-key"], seen[0]!.headers["authorization"]]).toEqual(["masked", undefined])
+    }).pipe(Effect.provide(callsWith(() => ({ json: {} }), seen)))
+  })
+})
+
 describe("rTorrent's XML-RPC", () => {
   const body =
     "<?xml version=\"1.0\"?><methodCall><methodName>system.client_version</methodName><params></params></methodCall>"

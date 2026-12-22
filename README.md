@@ -167,6 +167,7 @@ app's own developer account: a Cloud of your own means building the app with you
 | `QUAI_TZ` | Time zone for "today", until an iPhone reports its own (default `UTC`) |
 | `QUAI_RADARR_URL`, `QUAI_RADARR_API_KEY` | Radarr (Settings → General). Each service can be set in the console's Services page instead; a variable set here wins |
 | `QUAI_SONARR_URL`, `QUAI_SONARR_API_KEY` | Sonarr (Settings → General) |
+| `QUAI_RADARR_USERNAME`, `QUAI_RADARR_PASSWORD`, `QUAI_SONARR_USERNAME`, `QUAI_SONARR_PASSWORD` | Optional, for Radarr or Sonarr behind a web server that asks for a login before the service sees the key (a seedbox's, at `https://box.example.com/radarr`): that login, sent as Basic auth with the key. Both the user name and the password, or neither. |
 | `QUAI_<SERVICE>_WEB_URL`, `QUAI_<SERVICE>_PUBLIC_URL` | Optional, for each service (`QUAI_RADARR_WEB_URL`, `QUAI_JELLYFIN_PUBLIC_URL`…): its web addresses, where an iPhone opens its site, at home and from outside. The app's Services screen (tap the Services tile) opens a service's site in one tap, and the Library links each movie or series to its page in Radarr or Sonarr: at the address at home when it answers, else the one from outside. Also set in the console's Services page (Sites); a variable set here wins |
 | `QUAI_JELLYFIN_URL`, `QUAI_JELLYFIN_API_KEY` | Jellyfin (Dashboard → API Keys) |
 | `QUAI_PLEX_URL`, `QUAI_PLEX_API_KEY` | Plex, instead of Jellyfin or beside it: its key is the server owner's token (`X-Plex-Token`) |

@@ -192,6 +192,7 @@ To see everything your Quai Home answers, and to whom, open `/home-api/openapi.j
 | `QUAI_TZ` | Time zone for "today", until an iPhone reports its own. Default `UTC`. |
 | `QUAI_RADARR_URL`, `QUAI_RADARR_API_KEY` | Radarr (key in Settings → General). |
 | `QUAI_SONARR_URL`, `QUAI_SONARR_API_KEY` | Sonarr (key in Settings → General). |
+| `QUAI_RADARR_USERNAME`, `QUAI_RADARR_PASSWORD`, `QUAI_SONARR_USERNAME`, `QUAI_SONARR_PASSWORD` | Optional, for Radarr or Sonarr behind a web server that asks for a login before the service sees the key (a seedbox's, at `https://box.example.com/radarr`): that login, sent as Basic auth with the key. Both the user name and the password, or neither. |
 | `QUAI_RADARR_WEB_URL`, `QUAI_RADARR_PUBLIC_URL` | Optional: Radarr's web addresses, where the iPhone opens its site, at home and from outside (the Services screen, and "Open in Radarr" on a movie). The app opens the one at home when it answers, else the one from outside. Can also be set in the console's Services page (a service's Sites); a variable set here wins. |
 | `QUAI_<SERVICE>_WEB_URL`, `QUAI_<SERVICE>_PUBLIC_URL` | The same for every other service: `SONARR`, `QBITTORRENT`, `TRANSMISSION`, `DELUGE`, `RTORRENT`, `JELLYFIN`, `PLEX`, `SILO`, `SEERR`, `RECLAIMERR`, `CLEANUPARR`, `PROWLARR`, `GLUETUN`, `BAZARR` (e.g. `QUAI_JELLYFIN_WEB_URL`, `QUAI_SEERR_PUBLIC_URL`). |
 | `QUAI_JELLYFIN_URL`, `QUAI_JELLYFIN_API_KEY` | Jellyfin (Dashboard → API Keys). |

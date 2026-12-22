@@ -350,9 +350,51 @@ describe("services page", () => {
       username: null,
       password: null
     })
-    expect(merged("radarr", { url: "http://radarr:7878", secret: "k", username: "ignored" }, undefined)).toEqual({
-      url: "http://radarr:7878",
-      secret: "k"
+    expect(
+      merged("prowlarr", { url: "http://prowlarr:9696", secret: "k", username: "ignored", password: "pw" }, undefined)
+    )
+      .toEqual({ url: "http://prowlarr:9696", secret: "k" })
+  })
+
+  it("Radarr and Sonarr keep, with their key, the login of a web server in front of them", () => {
+    const url = "https://box.example.com/radarr"
+    const behind = merged("radarr", { url, secret: "k", username: " quai ", password: "pw" }, undefined)
+    expect(behind).toEqual({ url, secret: "k", username: "quai", password: "pw" })
+    expect(endpointOf("radarr", { url, secret: "k", username: "quai", password: "pw" })).toEqual({
+      url,
+      apiKey: Redacted.make("k"),
+      login: { username: "quai", password: Redacted.make("pw") }
+    })
+    expect(endpointOf("radarr", { url, secret: "k" })).toEqual({ url, apiKey: Redacted.make("k") })
+    const saved = { url, secret: "k", username: "quai", password: "pw" }
+    // A password left out keeps the saved one, as a key does; a user name left out keeps the whole login.
+    expect(merged("radarr", { url, username: "other", password: "" }, saved)).toEqual({ ...saved, username: "other" })
+    expect(merged("radarr", { url }, saved)).toEqual(saved)
+    // The user name emptied: no login any more, its password forgotten.
+    expect(merged("radarr", { url, username: " " }, saved)).toEqual({ url, secret: "k" })
+    // A user name without a password ever given is refused; a password without a user name is no login.
+    expect(merged("sonarr", { url, secret: "k", username: "quai" }, undefined)).toMatchObject({
+      _tag: "InvalidService",
+      message: "The login's password is missing"
+    })
+    expect(merged("sonarr", { url, secret: "k", password: "pw" }, undefined)).toEqual({ url, secret: "k" })
+  })
+
+  it("a 401 that asks for a login comes from a web server in front of the service, not from its key", () => {
+    expect(verdict("radarr", 401, "", "Basic realm=\"box\"")).toEqual({
+      outcome: "refused",
+      refused: "login",
+      message: "The web server in front of Radarr refused the login (HTTP 401)"
+    })
+    expect(verdict("radarr", 401, "", "basic")).toMatchObject({ refused: "login" })
+    expect(verdict("radarr", 401, "{}")).toEqual({
+      outcome: "refused",
+      message: "Radarr refused the key (HTTP 401)"
+    })
+    // A download client's 401 is its login's either way.
+    expect(verdict("rtorrent", 401, "", "Basic realm=\"box\"")).toEqual({
+      outcome: "refused",
+      message: "rTorrent refused the login (HTTP 401)"
     })
   })
 
@@ -620,6 +662,44 @@ describe("services page", () => {
       const restarted = yield* ServiceSettings.make(path)
       expect(Redacted.value((yield* restarted.current).sonarr!.apiKey)).toBe("k")
     }).pipe(Effect.provide([configLayer({ sonarr: null }), NodeFileSystem.layer])))
+
+  it.effect("the web server's login is saved with the key, and listed by its user name alone", () =>
+    Effect.gen(function*() {
+      const path = join(yield* tempDir, "services.json")
+      const url = "https://box.example.com/sonarr"
+      const first = yield* ServiceSettings.make(path)
+      yield* first.save("sonarr", { url, secret: "k", username: "quai", password: "pw" })
+      const restarted = yield* ServiceSettings.make(path)
+      const sonarr = (yield* restarted.current).sonarr!
+      expect([sonarr.login?.username, Redacted.value(sonarr.login!.password)]).toEqual(["quai", "pw"])
+      const listed = (yield* restarted.list).find((setup) => setup.service === "sonarr")
+      expect(listed).toMatchObject({ source: "saved", url, username: "quai", hasSecret: true, hasPassword: true })
+      expect(JSON.stringify(listed)).not.toContain("pw")
+      // The environment's login: its user name, and that its password is set.
+      expect((yield* restarted.list).find((setup) => setup.service === "radarr")).toMatchObject({
+        source: "environment",
+        username: "box",
+        hasPassword: true
+      })
+      // Without a login: no user name, no password said to be set.
+      yield* restarted.save("sonarr", { url, username: "" })
+      const open = (yield* restarted.list).find((setup) => setup.service === "sonarr")!
+      expect(["username" in open, "hasPassword" in open, (yield* restarted.current).sonarr?.login]).toEqual([
+        false,
+        false,
+        undefined
+      ])
+    }).pipe(Effect.provide([
+      configLayer({
+        sonarr: null,
+        radarr: {
+          url: "http://radarr:7878",
+          apiKey: Redacted.make("k"),
+          login: { username: "box", password: Redacted.make("secret") }
+        }
+      }),
+      NodeFileSystem.layer
+    ])))
 })
 
 describe("cloud seen", () => {

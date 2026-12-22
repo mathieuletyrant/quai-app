@@ -132,6 +132,11 @@ export const ServiceCheck = Schema.Struct({
   outcome: Schema.Literals(["ok", "refused", "unreachable", "failed"]),
   /** In words: "Radarr 6.0.4", "Radarr refused the key (HTTP 401)". */
   message: Schema.String,
+  /**
+   * Refused, and not by the service itself: by a web server in front of Radarr or Sonarr, which asks
+   * for a login where the service takes a key.
+   */
+  refused: Schema.optionalKey(Schema.Literals(["login"])),
   /** The version the service reported, when it did: "6.0.4". */
   version: Schema.optionalKey(Schema.String)
 }).annotate({ identifier: "ServiceCheck" })
@@ -163,10 +168,12 @@ export const ServiceSetup = Schema.Struct({
   service: HomeService,
   source: ServiceSource,
   url: Schema.optionalKey(Schema.String),
-  /** A download client's user name. */
+  /** A download client's user name; Radarr's or Sonarr's: that of the login of a web server in front of it. */
   username: Schema.optionalKey(Schema.String),
   /** Whether a key (a download client: a password) is set. */
   hasSecret: Schema.Boolean,
+  /** Radarr or Sonarr: whether the password of the login of a web server in front of it is set. */
+  hasPassword: Schema.optionalKey(Schema.Boolean),
   /** For a service not set yet: the address Quai Home's environment gives it, to fill in the form. */
   suggestedUrl: Schema.optionalKey(Schema.String),
   /** Its web addresses: each one from `QUAI_RADARR_WEB_URL`/`_PUBLIC_URL`, which wins, or from this page. */
@@ -179,12 +186,15 @@ export type ServiceSetup = typeof ServiceSetup.Type
 /**
  * A service's address and key, from the Services page. A secret left out keeps the one saved: the
  * page never reads a key back, it only replaces it. A download client takes a user name and
- * password, the other services a key.
+ * password, the other services a key. Radarr and Sonarr take, with their key, the login of a web
+ * server in front of them (a seedbox's): its user name, emptied to do without the login, and its
+ * `password`, kept when left out.
  */
 export const ServiceInput = Schema.Struct({
   url: Schema.String,
   secret: Schema.optionalKey(Schema.String),
-  username: Schema.optionalKey(Schema.String)
+  username: Schema.optionalKey(Schema.String),
+  password: Schema.optionalKey(Schema.String)
 }).annotate({ identifier: "ServiceInput" })
 export type ServiceInput = typeof ServiceInput.Type
 

@@ -100,7 +100,9 @@ _Avoid_: tunnel alone, proxy, Gluetun (for the VPN itself: Gluetun may answer wh
 **Service settings** (`ServiceSettings`). Each service's address and key, as Quai Home uses them:
 from an environment variable (`QUAI_RADARR_URL`…), which wins, or from the console's **Services
 page**, saved in `/data/services.json`. A change applies at once; the Cloud never hears of it. A key is write-only: the console shows
-that one is set, never its value.
+that one is set, never its value. Radarr and Sonarr take, with their key, the login of a web server
+in front of them when it asks for one (a seedbox's; `QUAI_RADARR_USERNAME`, `QUAI_RADARR_PASSWORD`),
+sent as Basic auth: a check it refuses says *Login refused*, not *Key refused*.
 
 **Web addresses** (`webUrls`, `WebAddresses`). Where an iPhone opens a service's own site: its
 address at home (`webUrl`, `QUAI_RADARR_WEB_URL`), then from outside (`publicUrl`,

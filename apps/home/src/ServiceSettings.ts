@@ -2,6 +2,7 @@ import {
   DownloadClientService,
   type HomeProtocol,
   InvalidService,
+  LibraryService,
   type ServiceInput,
   type ServiceSetup,
   SetByEnvironment,
@@ -27,6 +28,8 @@ const Saved = Schema.Record(
     url: Schema.optionalKey(Schema.String),
     secret: Schema.optionalKey(Schema.String),
     username: Schema.optionalKey(Schema.String),
+    /** Radarr's or Sonarr's: the password of the web server's login, beside the key (`secret`). */
+    password: Schema.optionalKey(Schema.String),
     webUrl: Schema.optionalKey(Schema.String),
     publicUrl: Schema.optionalKey(Schema.String)
   })
@@ -56,6 +59,16 @@ export const writePrivateFile = (fs: FileSystem.FileSystem, path: string, text: 
 export const takesLogin = (service: HomeService): service is DownloadClientService =>
   DownloadClientService.literals.some((client) => client === service)
 
+/** The services that take, with their key, the login of a web server in front of them: Radarr and Sonarr. */
+export const takesWebLogin = (service: HomeService): service is LibraryService =>
+  LibraryService.literals.some((library) => library === service)
+
+/** The saved login of the web server in front of Radarr or Sonarr: its user name and its password, or none. */
+const webLoginOf = (service: HomeService, saved: SavedService) =>
+  takesWebLogin(service) && saved.username !== undefined && saved.password !== undefined
+    ? { login: { username: saved.username, password: Redacted.make(saved.password) } }
+    : {}
+
 /** A saved service as `ServiceAuth` uses it. A download client may log in without a user name. */
 export const endpointOf = (service: HomeService, saved: SavedService): Endpoints[HomeService] =>
   saved.url === undefined
@@ -68,7 +81,13 @@ export const endpointOf = (service: HomeService, saved: SavedService): Endpoints
     }
     : saved.secret === undefined
     ? null
-    : { url: saved.url, apiKey: Redacted.make(saved.secret) }
+    : { url: saved.url, apiKey: Redacted.make(saved.secret), ...webLoginOf(service, saved) }
+
+/** The user name the environment sets: a download client's, or that of the web server's login, with its password. */
+const usernameOf = (env: NonNullable<Endpoints[HomeService]>): Pick<ServiceSetup, "username" | "hasPassword"> => {
+  if ("login" in env && env.login !== undefined) return { username: env.login.username, hasPassword: true }
+  return "username" in env && env.username !== null ? { username: env.username } : {}
+}
 
 /** An address as typed: trimmed, without its trailing slash, and http(s) or refused. */
 const addressOf = (typed: string): string | InvalidService => {
@@ -124,12 +143,32 @@ export const merged = (
     return new InvalidService({ message: "The API key is missing" })
   }
   const username = input.username?.trim()
+  const webLogin = takesWebLogin(service) ? mergedWebLogin(input, before) : {}
+  if (webLogin instanceof InvalidService) return webLogin
   return {
     ...webOf(before),
     url,
     ...(secret === undefined ? {} : { secret }),
-    ...(takesLogin(service) && username !== undefined && username !== "" ? { username } : {})
+    ...(takesLogin(service) && username !== undefined && username !== "" ? { username } : {}),
+    ...webLogin
   }
+}
+
+/**
+ * The login of the web server in front of Radarr or Sonarr, as the Services page sends it: a user
+ * name left out keeps the saved login, emptied does without one (its password forgotten); a
+ * password left out keeps the saved one, and a user name that never had one is refused.
+ */
+const mergedWebLogin = (
+  input: ServiceInput,
+  before: SavedService | undefined
+): Pick<SavedService, "username" | "password"> | InvalidService => {
+  const username = input.username === undefined ? before?.username : input.username.trim()
+  if (username === undefined || username === "") return {}
+  const password = input.password === undefined || input.password === "" ? before?.password : input.password
+  return password === undefined
+    ? new InvalidService({ message: "The login's password is missing" })
+    : { username, password }
 }
 
 /** What removing a service leaves of it: its web addresses, else nothing. */
@@ -241,7 +280,7 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
             service,
             source: "environment",
             url: env.url,
-            ...("username" in env && env.username !== null ? { username: env.username } : {}),
+            ...usernameOf(env),
             hasSecret: "apiKey" in env || env.password !== null
           }
         }
@@ -255,7 +294,8 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
           source: "saved",
           url: own.url,
           ...(own.username === undefined ? {} : { username: own.username }),
-          hasSecret: own.secret !== undefined
+          hasSecret: own.secret !== undefined,
+          ...(takesWebLogin(service) && own.password !== undefined ? { hasPassword: true } : {})
         }
       }
 

@@ -6,6 +6,20 @@ export interface ServiceEndpoint {
   readonly apiKey: Redacted.Redacted<string>
 }
 
+/** The login of a web server in front of a service, sent as Basic auth. */
+export interface WebLogin {
+  readonly username: string
+  readonly password: Redacted.Redacted<string>
+}
+
+/**
+ * Radarr's or Sonarr's: its key, and the login of a web server in front of it when one asks for it
+ * (a seedbox's), where the key alone never reaches the service.
+ */
+export interface LibraryEndpoint extends ServiceEndpoint {
+  readonly login?: WebLogin
+}
+
 /** A download client's: it takes a login, which it may do without, rather than a key. */
 export interface LoginEndpoint {
   readonly url: string
@@ -43,8 +57,8 @@ export class HomeConfig extends Context.Service<HomeConfig, {
   readonly downloadsDir: string
   /** How Radarr and Sonarr reach Quai Home, for the webhooks it sets up in them. */
   readonly internalUrl: string | null
-  readonly radarr: ServiceEndpoint | null
-  readonly sonarr: ServiceEndpoint | null
+  readonly radarr: LibraryEndpoint | null
+  readonly sonarr: LibraryEndpoint | null
   readonly qbittorrent: LoginEndpoint | null
   /** Transmission: its RPC's user name and password, when it asks for them. */
   readonly transmission: LoginEndpoint | null
@@ -125,6 +139,16 @@ export class HomeConfig extends Context.Service<HomeConfig, {
             ? { url: trimSlash(url.value), username: Option.getOrNull(username), password: Option.getOrNull(password) }
             : null
         })
+      /** Radarr's or Sonarr's: its key, with the web server's login when both its user name and password are set. */
+      const library = (prefix: string) =>
+        Effect.gen(function*() {
+          const keyed = yield* endpoint(prefix)
+          const username = yield* opt(`QUAI_${prefix}_USERNAME`)
+          const password = yield* secret(`QUAI_${prefix}_PASSWORD`)
+          return keyed === null || Option.isNone(username) || Option.isNone(password)
+            ? keyed
+            : { ...keyed, login: { username: username.value, password: password.value } }
+        })
       const internalUrl = yield* opt("QUAI_INTERNAL_URL")
       const webAddresses: Partial<Record<HomeProtocol.HomeService, WebAddresses>> = {}
       for (const service of allServices) {
@@ -157,8 +181,8 @@ export class HomeConfig extends Context.Service<HomeConfig, {
         dataDir: yield* Config.String("QUAI_DATA_DIR").pipe(Config.withDefault("./data")),
         downloadsDir: yield* Config.String("QUAI_DOWNLOADS_DIR").pipe(Config.withDefault("/downloads")),
         internalUrl: Option.match(internalUrl, { onNone: () => null, onSome: trimSlash }),
-        radarr: yield* endpoint("RADARR"),
-        sonarr: yield* endpoint("SONARR"),
+        radarr: yield* library("RADARR"),
+        sonarr: yield* library("SONARR"),
         jellyfin: yield* endpoint("JELLYFIN"),
         plex: yield* endpoint("PLEX"),
         silo: yield* endpoint("SILO"),

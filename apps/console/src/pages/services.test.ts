@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { checkLabel, takesLogin } from "./services.ts"
+import { checkLabel, takesLogin, takesWebLogin } from "./services.ts"
 
 describe("a service's check, as the Services page says it", () => {
   it("connected, with its version when the service says one", () => {
@@ -14,6 +14,10 @@ describe("a service's check, as the Services page says it", () => {
     expect(checkLabel({ outcome: "refused", message: "Transmission refused the login (HTTP 401)" }, "transmission"))
       .toBe("Login refused")
     expect(checkLabel({ outcome: "refused", message: "" }, "qbittorrent")).toBe("Login refused")
+    // Radarr or Sonarr behind a web server: the check says which of the two was refused.
+    expect(checkLabel({ outcome: "refused", refused: "login", message: "" }, "radarr")).toBe("Login refused")
+    expect([takesWebLogin("radarr"), takesWebLogin("sonarr"), takesWebLogin("prowlarr"), takesWebLogin("rtorrent")])
+      .toEqual([true, true, false, false])
     expect([takesLogin("qbittorrent"), takesLogin("transmission"), takesLogin("prowlarr")]).toEqual([true, true, false])
   })
 

@@ -107,6 +107,28 @@ describe("HomeConfig", () => {
       })
     }))
 
+  it.effect("Radarr and Sonarr take, with their key, the login of a web server in front of them", () =>
+    Effect.gen(function*() {
+      const arr = { QUAI_RADARR_URL: "https://box.example.com/radarr/", QUAI_RADARR_API_KEY: "k" }
+      const behind = yield* configFrom({ ...arr, QUAI_RADARR_USERNAME: "quai", QUAI_RADARR_PASSWORD: "secret" })
+      expect([behind.radarr?.url, behind.radarr?.login?.username, Redacted.value(behind.radarr!.login!.password)])
+        .toEqual(["https://box.example.com/radarr", "quai", "secret"])
+      // No login without both its user name and its password; none for a service that isn't Radarr or Sonarr.
+      expect((yield* configFrom(arr)).radarr?.login).toBeUndefined()
+      expect((yield* configFrom({ ...arr, QUAI_RADARR_USERNAME: "quai" })).radarr?.login).toBeUndefined()
+      expect((yield* configFrom({ ...arr, QUAI_RADARR_PASSWORD: "secret" })).radarr?.login).toBeUndefined()
+      const prowlarr = yield* configFrom({
+        QUAI_PROWLARR_URL: "http://prowlarr:9696",
+        QUAI_PROWLARR_API_KEY: "k",
+        QUAI_PROWLARR_USERNAME: "quai",
+        QUAI_PROWLARR_PASSWORD: "secret"
+      })
+      expect(Object.keys(prowlarr.prowlarr!)).toEqual(["url", "apiKey"])
+      // The login without the key: still not configured.
+      expect((yield* configFrom({ QUAI_SONARR_URL: "http://sonarr:8989", QUAI_SONARR_USERNAME: "quai" })).sonarr)
+        .toBeNull()
+    }))
+
   it.effect("a download client takes its address alone: its user name and password only when it asks for them", () =>
     Effect.gen(function*() {
       const open = yield* configFrom({ QUAI_TRANSMISSION_URL: "http://transmission:9091/" })

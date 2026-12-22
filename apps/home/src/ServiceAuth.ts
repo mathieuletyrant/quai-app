@@ -1,7 +1,7 @@
 import type { HomeProtocol } from "@quai/api"
 import { Context, Effect, Layer, Option, Redacted, Ref, Schema, Semaphore } from "effect"
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http"
-import { configuredServices, type LoginEndpoint } from "./Config.ts"
+import { configuredServices, type LoginEndpoint, type WebLogin } from "./Config.ts"
 import { ServiceError } from "./Errors.ts"
 import { ServiceSettings } from "./ServiceSettings.ts"
 
@@ -93,7 +93,8 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
                   service,
                   request.pipe(
                     HttpClientRequest.prependUrl(endpoint.url),
-                    withKey(service, key)
+                    withKey(service, key),
+                    withWebLogin("login" in endpoint ? endpoint.login : undefined)
                   )
                 )
               }
@@ -215,6 +216,15 @@ const withKey = (service: HomeService, key: string) => {
   if (service === "reclaimerr" || service === "silo") return HttpClientRequest.bearerToken(key)
   return HttpClientRequest.setHeader("X-Api-Key", key)
 }
+
+/**
+ * A request with the login of the web server in front of Radarr or Sonarr as Basic auth, beside the
+ * service's key (`X-Api-Key`, which leaves `Authorization` free); as it is without one.
+ */
+const withWebLogin = (login: WebLogin | undefined) => (request: HttpClientRequest.HttpClientRequest) =>
+  login === undefined
+    ? request
+    : HttpClientRequest.basicAuth(request, login.username, Redacted.value(login.password))
 
 /** A request with the service's login as Basic auth, when it has a password; as it is otherwise. */
 const withLogin = (endpoint: LoginEndpoint) => (request: HttpClientRequest.HttpClientRequest) =>

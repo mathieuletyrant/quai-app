@@ -84,9 +84,25 @@ const versionOf = (service: HomeProtocol.HomeService, body: string): Option.Opti
   }
 }
 
-/** What an answer means: reached (with its version when it says one), the key refused, or another failure. */
-export const verdict = (service: HomeProtocol.HomeService, status: number, body: string): ServiceCheck => {
+/**
+ * What an answer means: reached (with its version when it says one), the key refused, or another
+ * failure. A 401 that asks for a Basic login (`challenge`, its `WWW-Authenticate`) to a service that
+ * takes a key comes from a web server in front of it: Radarr and Sonarr refuse a key without one.
+ */
+export const verdict = (
+  service: HomeProtocol.HomeService,
+  status: number,
+  body: string,
+  challenge?: string
+): ServiceCheck => {
   const name = journalSourceNames[service]
+  if (status === 401 && !takesLogin(service) && /^basic\b/i.test(challenge ?? "")) {
+    return {
+      outcome: "refused",
+      refused: "login",
+      message: `The web server in front of ${name} refused the login (HTTP 401)`
+    }
+  }
   if (status === 401 || status === 403) {
     const refused = takesLogin(service) ? "login" : "key"
     return { outcome: "refused", message: `${name} refused the ${refused} (HTTP ${status})` }
@@ -150,7 +166,12 @@ const reachService = (service: HomeProtocol.HomeService) =>
       ? HttpClientRequest.bodyText(HttpClientRequest.post(check.path), check.body, "text/xml")
       : HttpClientRequest.bodyJsonUnsafe(HttpClientRequest.post(check.path), check.body)
     return yield* auth.execute(service, request).pipe(
-      Effect.flatMap((response) => Effect.map(response.text, (body) => verdict(service, response.status, body))),
+      Effect.flatMap((response) =>
+        Effect.map(
+          response.text,
+          (body) => verdict(service, response.status, body, response.headers["www-authenticate"])
+        )
+      ),
       Effect.timeout("10 seconds"),
       Effect.catch((error): Effect.Effect<ServiceCheck> =>
         Effect.succeed(
