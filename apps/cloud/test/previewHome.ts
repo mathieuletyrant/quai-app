@@ -644,10 +644,15 @@ export const transfersHistory = (now: number): ReadonlyArray<readonly [string, u
     ]])
   }
   const counted = previewCounted(now)
-  return [
-    ["transfers/counters", { qbittorrent: [now, counted.uploaded, counted.downloaded] }],
-    ...[...byMonth].map(([month, hours]) => [`transfers/readings/${month}`, { hours }] as const)
-  ]
+  const thisMonth = new Date(last).toISOString().slice(0, 7)
+  return [...byMonth].map(([month, hours]) =>
+    [
+      `transfers/readings/${month}`,
+      month === thisMonth
+        ? { hours, counters: { qbittorrent: [now, counted.uploaded, counted.downloaded] } }
+        : { hours }
+    ] as const
+  )
 }
 
 /** What the preview's home has kept up to `now`: its disk's, its trackers' and its transfers' readings, its fix settings. */

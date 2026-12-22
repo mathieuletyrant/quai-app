@@ -6,10 +6,10 @@ import type { Transfer } from "../integrations/downloadClient.ts"
 import { downloadClientsOf } from "../integrations/downloadClients.ts"
 import { hourMs, monthOf } from "../storage/DiskReadings.ts"
 
-// Documents: `transfers/counters` (each client's counters at its last read), `transfers/readings/<yyyy-mm>`
-// (a month of hours). A month is a few KB.
+// Documents: `transfers/readings/<yyyy-mm>`, a month of hours with each client's counters at its last
+// read. One document, so the hours and the counters they were worked out from are written together:
+// neither can advance without the other. A month is a few KB.
 
-const countersKey = "transfers/counters"
 const readingsKey = (at: number) => `transfers/readings/${monthOf(at)}`
 
 /** A client's counters when they were last read: `[epoch milliseconds, uploaded bytes, downloaded bytes]`. */
@@ -20,8 +20,9 @@ type Counters = typeof Counters.Type
 
 /** `[epoch milliseconds the hour starts, uploaded bytes, downloaded bytes]`: a tuple, so a year stays small. */
 const StoredHour = Schema.Tuple([Schema.Finite, Schema.Finite, Schema.Finite])
-const Month = Schema.Struct({ hours: Schema.Array(StoredHour) })
+const Month = Schema.Struct({ hours: Schema.Array(StoredHour), counters: Schema.optionalKey(Counters) })
 type Month = typeof Month.Type
+type Hours = Pick<Month, "hours">
 
 const decodeOr = <A>(schema: Schema.Codec<A, unknown>, fallback: A) => (value: Option.Option<unknown>): A =>
   Option.getOrElse(Option.flatMap(value, Schema.decodeUnknownOption(schema)), () => fallback)
@@ -52,7 +53,7 @@ export const addedBy = (
  * (an hour already kept, nothing added). The hour is found, not assumed the last: a clock set back
  * reads an hour before it.
  */
-export const withAdded = (month: Month, at: number, uploaded: number, downloaded: number): Month | null => {
+export const withAdded = (month: Hours, at: number, uploaded: number, downloaded: number): Hours | null => {
   const hour = hourOf(at)
   const kept = month.hours.find((known) => known[0] === hour)
   if (kept !== undefined && uploaded === 0 && downloaded === 0) return null
@@ -66,7 +67,7 @@ export const withAdded = (month: Month, at: number, uploaded: number, downloaded
  * The last 24 hours, oldest first, the hour of `now` last, one nothing was kept for at zero. None
  * while no hour of them was kept.
  */
-export const lastDayOf = (months: ReadonlyArray<Month>, now: number): Option.Option<ReadonlyArray<TransferHour>> => {
+export const lastDayOf = (months: ReadonlyArray<Hours>, now: number): Option.Option<ReadonlyArray<TransferHour>> => {
   const last = hourOf(now)
   const kept = new Map(months.flatMap((month) => month.hours).map((hour) => [hour[0], hour] as const))
   const hours = Array.from({ length: shownHours }, (_, index): TransferHour => {
@@ -102,11 +103,18 @@ export class TransferReadings extends Context.Service<TransferReadings, {
 
     const month = (at: number) => Effect.map(store.get(readingsKey(at)), decodeOr(Month, { hours: [] }))
 
+    /** The counters of the last read: this month's, or on its first hour the ones the month before ended with. */
+    const countersBefore = (kept: Month, at: number) =>
+      kept.counters !== undefined || monthOf(at - hourMs) === monthOf(at)
+        ? Effect.succeed(kept.counters ?? {})
+        : Effect.map(month(at - hourMs), (before) => before.counters ?? {})
+
     const record = Effect.gen(function*() {
       const home = yield* link.home
       if (Option.isNone(home)) return
-      const known = decodeOr(Counters, {})(yield* store.get(countersKey))
       const at = yield* Clock.currentTimeMillis
+      const kept = yield* month(at)
+      const known = yield* countersBefore(kept, at)
       const next: Record<string, Counted> = { ...known }
       const added = { uploaded: 0, downloaded: 0 }
       let read = false
@@ -121,9 +129,8 @@ export class TransferReadings extends Context.Service<TransferReadings, {
       }
       // No client that counts answered: no hour is kept, the tile draws none.
       if (!read) return
-      yield* store.put(countersKey, next)
-      const changed = withAdded(yield* month(at), at, added.uploaded, added.downloaded)
-      if (changed !== null) yield* store.put(readingsKey(at), changed)
+      const hours = withAdded(kept, at, added.uploaded, added.downloaded)?.hours ?? kept.hours
+      yield* store.put(readingsKey(at), { hours, counters: next })
     }).pipe(
       Effect.catch((error) => Effect.logDebug(`transfer readings not kept: ${error.message}`)),
       lock.withPermits(1)

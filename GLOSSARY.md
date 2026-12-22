@@ -336,7 +336,8 @@ and takes (since it started, or ever for Transmission); Quai Home reads these co
 minutes and gives what they added since to the hour of the read, every client's together. A counter
 lower than before is a client that restarted: it counts from zero. Nothing is given to an hour the
 first time a client is read, nor after more than an hour without a read (Quai Home was off): what
-moved then is no hour's. The **Transfers** tile shows the last 24 hours; none while no hour of them
+moved then is no hour's. The counters are kept in the same document as their hours, so one is never
+written without the other. The **Transfers** tile shows the last 24 hours; none while no hour of them
 was kept.
 _Avoid_: traffic, volume, transfer history
 

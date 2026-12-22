@@ -152,6 +152,33 @@ describe("the transfer readings, on the tile", () => {
       expect(yield* moved).toEqual([[1, 900, 30], [0, 100, 0]])
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("the counters are kept with their hours, in one document: one can't be written without the other", () =>
+    Effect.gen(function*() {
+      const counted = { up: 1000, down: 0 }
+      const { home, readings } = yield* phoneOn(qbittorrent(counted), ["qbittorrent"])
+      yield* readings.record
+      yield* TestClock.adjust(minutes(5))
+      counted.up = 1400
+      yield* readings.record
+      const kept = [...home.documents].filter(([key]) => key.startsWith("transfers/"))
+      expect(kept).toEqual([
+        ["transfers/readings/1970-01", { hours: [[0, 400, 0]], counters: { qbittorrent: [minutes(5), 1400, 0] } }]
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the first read of a month goes on from the counters of the month before", () =>
+    Effect.gen(function*() {
+      const counted = { up: 1000, down: 0 }
+      const { moved, readings } = yield* phoneOn(qbittorrent(counted), ["qbittorrent"])
+      // Five minutes before February.
+      yield* TestClock.adjust(31 * 24 * hourMs - minutes(5))
+      yield* readings.record
+      yield* TestClock.adjust(minutes(10))
+      counted.up = 1600
+      yield* readings.record
+      expect(yield* moved).toEqual([[0, 600, 0]])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("a client that restarted counts from zero: what it counts now is what it added", () =>
     Effect.gen(function*() {
       const counted = { up: 5000, down: 5000 }
