@@ -213,6 +213,8 @@ export const appJournalKinds: ReadonlyArray<string> = [
   "media.imported",
   "media.importBlocked",
   "media.available",
+  "library.edit",
+  "library.edit.failed",
   "library.delete",
   "library.delete.failed",
   "download.removed",
