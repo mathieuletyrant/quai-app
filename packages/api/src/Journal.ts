@@ -76,7 +76,7 @@ export const JournalEntry = Schema.Struct({
   at: Schema.Finite,
   level: JournalLevel,
   source: JournalSource,
-  /** A short code of what happened: `media.grabbed`, `push.refused`, `home.offline`. */
+  /** A short code of what happened: `media.grabbed`, `push.refused`, `home.linked`. */
   kind: Schema.String,
   /** One plain line: "Radarr grabbed Dune (2021)". */
   text: Schema.String,

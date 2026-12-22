@@ -47,7 +47,6 @@ export type HomeEvent =
   | { readonly _tag: "Ready"; readonly home: LinkedHome }
   /** The services or trackers Quai Home reaches changed (set from its console), on the same connection. */
   | { readonly _tag: "Services"; readonly home: LinkedHome }
-  | { readonly _tag: "Gone"; readonly homeId: string }
   | { readonly _tag: "Snapshot"; readonly watchId: string; readonly status: number; readonly body: string }
   | { readonly _tag: "WatchFailed"; readonly watchId: string; readonly reason: string }
   | { readonly _tag: "Webhook"; readonly service: HomeService; readonly receivedAt: number; readonly body: unknown }
@@ -251,15 +250,19 @@ export class HomeLink extends Context.Service<HomeLink, {
   )
 }
 
+/** The home, for what can't answer without it: `HomeOffline` (503) while it isn't up. */
+export const linkedHome = (link: HomeLink["Service"]): Effect.Effect<LinkedHome, HomeOffline> =>
+  Effect.flatMap(
+    link.home,
+    (home) =>
+      Option.isSome(home) ? Effect.succeed(home.value) : Effect.fail(new HomeOffline({ message: offlineMessage }))
+  )
+
 /** The API's routes that need the home: 503 while it isn't up. */
 export const HomeRequiredLive = Layer.effect(
   HomeRequired,
   Effect.gen(function*() {
     const link = yield* HomeLink
-    const connected = Effect.flatMap(
-      link.home,
-      (home) => Option.isSome(home) ? Effect.void : Effect.fail(new HomeOffline({ message: offlineMessage }))
-    )
-    return (httpEffect) => Effect.andThen(connected, httpEffect)
+    return (httpEffect) => Effect.andThen(linkedHome(link), httpEffect)
   })
 )

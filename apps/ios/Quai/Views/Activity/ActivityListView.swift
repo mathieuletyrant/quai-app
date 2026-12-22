@@ -109,7 +109,7 @@ private struct JournalSection: View {
     @State private var loadingOlder = false
 
     var body: some View {
-        if let error = connection.journalError {
+        if let error = connection.failure(of: \.journal) {
             MessageTile.failure("Can't load the history", error)
         }
         if !connection.journal.isEmpty {

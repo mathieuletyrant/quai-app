@@ -6,8 +6,7 @@ struct MonitorSheet: View {
     @Environment(Connection.self) private var connection
     @Environment(\.dismiss) private var dismiss
     @State private var chosen: Set<Int>
-    @State private var failure: String?
-    @State private var monitoring = false
+    @State private var asking = Asking()
 
     init(fix: Fix) {
         self.fix = fix
@@ -19,7 +18,7 @@ struct MonitorSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                if let failure {
+                if let failure = asking.failure {
                     MessageTile.failure("Couldn't monitor", failure)
                 }
                 if seasons.count > 1 {
@@ -50,14 +49,14 @@ struct MonitorSheet: View {
                 Button {
                     runMonitor()
                 } label: {
-                    if monitoring {
+                    if asking.isWaiting {
                         ProgressView().tint(Palette.onAccent)
                     } else {
                         Text(chosen.count == 1 ? "Monitor 1 season" : "Monitor \(chosen.count) seasons")
                     }
                 }
                 .buttonStyle(PillButtonStyle())
-                .disabled(chosen.isEmpty || monitoring)
+                .disabled(chosen.isEmpty || asking.isWaiting)
                 .opacity(chosen.isEmpty ? 0.5 : 1)
             }
             .padding(Metrics.gutter)
@@ -68,16 +67,7 @@ struct MonitorSheet: View {
     }
 
     private func runMonitor() {
-        monitoring = true
-        Task {
-            do {
-                try await Felt.result(await connection.monitor(fix, seasons: chosen.sorted()))
-                dismiss()
-            } catch {
-                failure = error.message(replacing: failure)
-            }
-            monitoring = false
-        }
+        asking.run { try await connection.monitor(fix, seasons: chosen.sorted()) } then: { _ in dismiss() }
     }
 }
 
@@ -87,10 +77,11 @@ struct ImportSheet: View {
     @Environment(Connection.self) private var connection
     @Environment(\.dismiss) private var dismiss
     @State private var preview: Components.Schemas.ImportPreview?
+    /// Why the preview couldn't be read.
     @State private var failure: String?
     @State private var chosen: [String: Int] = [:]
     @State private var confirming = false
-    @State private var importing = false
+    @State private var asking = Asking()
 
     private var ready: Bool {
         guard let preview, !preview.files.isEmpty else { return false }
@@ -106,7 +97,7 @@ struct ImportSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                if let failure {
+                if let failure = asking.failure ?? failure {
                     MessageTile.failure("Couldn't import", failure)
                 }
                 if let preview {
@@ -144,10 +135,10 @@ struct ImportSheet: View {
                     Button {
                         confirming = true
                     } label: {
-                        if importing { ProgressView().tint(Palette.onAccent) } else { Text("Import anyway") }
+                        if asking.isWaiting { ProgressView().tint(Palette.onAccent) } else { Text("Import anyway") }
                     }
                     .buttonStyle(PillButtonStyle())
-                    .disabled(!ready || importing)
+                    .disabled(!ready || asking.isWaiting)
                     .opacity(ready ? 1 : 0.5)
                 } else if failure == nil {
                     ScreenLoading()
@@ -176,15 +167,6 @@ struct ImportSheet: View {
     }
 
     private func runImport() {
-        importing = true
-        Task {
-            do {
-                try await Felt.result(await connection.importDownload(fix, episodes: chosen))
-                dismiss()
-            } catch {
-                failure = error.message(replacing: failure)
-            }
-            importing = false
-        }
+        asking.run { try await connection.importDownload(fix, episodes: chosen) } then: { _ in dismiss() }
     }
 }

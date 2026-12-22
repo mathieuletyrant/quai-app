@@ -4,7 +4,7 @@ import OpenAPIRuntime
 // The services Quai Home reaches, and the alerts going on.
 extension Connection {
     func loadServices() async {
-        await read(\.services, failure: \.servicesError) { try await $0.getServices().ok.body.json }
+        await read(\.services) { try await $0.getServices().ok.body.json }
     }
 
     /// The Transfers tile's read, every few seconds while the Home follows it: a failure keeps what
@@ -26,11 +26,11 @@ extension Connection {
     func loadTorrents() async {
         do {
             torrents = try await requiredClient().listTorrents().ok.body.json
-            torrentsError = nil
+            didRead(\.torrents)
         } catch where error.isCancellation {
             return
         } catch {
-            if torrents == nil { didFail(error, \.torrentsError) }
+            if torrents == nil { didFail(error, \.torrents) }
         }
     }
 

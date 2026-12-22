@@ -1,4 +1,4 @@
-import { Clock, Effect, Semaphore } from "effect"
+import { Clock, Effect, Schedule, Semaphore } from "effect"
 
 /**
  * Why a worked-out list is worked out (GLOSSARY: worked-out list): a reader found none recent
@@ -17,6 +17,8 @@ export interface Kept<A> {
 export interface WorkedOutList<A, E, R> {
   /** Works it out, one at a time; whoever waited for another takes that one if it began after they asked. */
   readonly workOut: (why: WorkingOut) => Effect.Effect<A, E, R>
+  /** Works it out at its own pace (`atItsOwnPace`): a failure is a debug line, the next one may do better. */
+  readonly check: Effect.Effect<void, never, R>
   /** The last working out while it is recent enough; worked out again otherwise, or on a pull. */
   readonly latest: (asked?: { readonly pull?: boolean }) => Effect.Effect<Kept<A>, E, R>
   /**
@@ -33,6 +35,8 @@ export interface WorkedOutList<A, E, R> {
  * after they asked: a pull or an action never gets one read before it.
  */
 export const workedOutList = <A, E, R>(options: {
+  /** What it lists, for the log: "fixes". */
+  readonly name: string
   readonly everyMs: number
   readonly workOut: (why: WorkingOut, before: Kept<A> | undefined, startedAt: number) => Effect.Effect<A, E, R>
 }): Effect.Effect<WorkedOutList<A, E, R>> =>
@@ -63,6 +67,10 @@ export const workedOutList = <A, E, R>(options: {
 
     return {
       workOut: (why) => Effect.map(workOutKept(why), (last) => last.value),
+      check: workOutKept("check").pipe(
+        Effect.asVoid,
+        Effect.catch((error) => Effect.logDebug(`${options.name} not worked out`, error))
+      ),
       latest: (asked) =>
         Effect.gen(function*() {
           const now = yield* Clock.currentTimeMillis
@@ -83,3 +91,11 @@ export const workedOutList = <A, E, R>(options: {
         )
     }
   })
+
+/** Works a list out at once, then every `everyMs`, for as long as Quai Home runs, whether anyone reads it or not. */
+export const atItsOwnPace = (name: string, everyMs: number, check: Effect.Effect<void>) =>
+  check.pipe(
+    Effect.catchCause((cause) => Effect.logError(`${name} not worked out`, cause)),
+    Effect.repeat(Schedule.spaced(everyMs)),
+    Effect.forkScoped
+  )

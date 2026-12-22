@@ -5,7 +5,7 @@ import OpenAPIRuntime
 extension Connection {
     /// What comes and goes; what goes is the To fix list's. `now` (a pull) reads every service again.
     func loadUpcoming(now: Bool = false) async {
-        await read(\.upcoming, failure: \.upcomingError) {
+        await read(\.upcoming) {
             try await $0.getUpcoming(query: .init(read: now ? .now : nil, unavailable: .since)).ok.body.json
         }
     }

@@ -7,12 +7,12 @@ import {
   type SeedingOnlyTitle,
   type SpaceFreed
 } from "@quai/api"
-import { Clock, Context, Effect, Layer, Option, Schedule } from "effect"
+import { Clock, Context, Effect, Layer, Option } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { sizeText } from "../gone/Gone.ts"
 import { HomeChanges } from "../home/HomeChanges.ts"
 import { HomeReads } from "../home/HomeReads.ts"
-import { workedOutList, type WorkingOut } from "../home/WorkedOutList.ts"
+import { atItsOwnPace, workedOutList, type WorkingOut } from "../home/WorkedOutList.ts"
 import { lookedUpPoster, lookupRead, LookupTitles } from "../integrations/arr.ts"
 import { canRemove, downloadClientsOf, type FreeingClient } from "../integrations/downloadClients.ts"
 import { radarrQueueRowsRead } from "../integrations/radarr.ts"
@@ -229,6 +229,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
 
     /** The list worked out with its posters, kept to serve (GLOSSARY: worked-out list). */
     const kept = yield* workedOutList<SeedingOnlyWorkedOut, HomeOffline, never>({
+      name: "seeding only",
       everyMs: seedingOnlyCheckedEveryMs,
       workOut: (why, before, startedAt) =>
         Effect.gen(function*() {
@@ -252,10 +253,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         const served = last.reached === reached ? last : yield* kept.workOut("change")
         return asAsked(served.list, asked)
       })
-    const check = kept.workOut("check").pipe(
-      Effect.asVoid,
-      Effect.catch((error) => Effect.logDebug(`seeding only not worked out: ${error.message}`))
-    )
+    const check = kept.check
     // A title deleted's torrents, left seeding, only seed now.
     yield* changes.follow(["titleDeleted"], { after: check })
     const remove = (ids: ReadonlyArray<string>) =>
@@ -318,11 +316,9 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
 
   /** Worked out at once, then every 15 minutes. */
   static readonly layer = Layer.effectDiscard(
-    Effect.flatMap(Effect.service(FreeUpSpace), (freeUpSpace) =>
-      freeUpSpace.check.pipe(
-        Effect.catchCause((cause) => Effect.logError("seeding only not worked out", cause)),
-        Effect.repeat(Schedule.spaced(seedingOnlyCheckedEvery)),
-        Effect.forkScoped
-      ))
+    Effect.flatMap(
+      Effect.service(FreeUpSpace),
+      ({ check }) => atItsOwnPace("seeding only", seedingOnlyCheckedEveryMs, check)
+    )
   ).pipe(Layer.provideMerge(FreeUpSpace.layerWithoutLoop))
 }

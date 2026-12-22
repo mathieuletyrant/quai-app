@@ -15,7 +15,10 @@ struct NotificationSettingsView: View {
     let page: NotificationPage
     @Environment(Connection.self) private var connection
     @State private var allowed = true
+    /// Why the page couldn't be read.
     @State private var status: String?
+    /// The settings being saved: what went wrong is said under the page.
+    @State private var saving = Asking()
     @State private var test = TestState.idle
 
     private var preferences: Components.Schemas.DevicePreferences? { connection.devicePreferences }
@@ -83,7 +86,7 @@ struct NotificationSettingsView: View {
                         .disabled(test == .sending)
                     }
                 }
-                if let status {
+                if let status = saving.failure ?? status {
                     Text(status)
                         .font(QuaiFont.caption)
                         .foregroundStyle(Palette.toFix)
@@ -179,34 +182,15 @@ struct NotificationSettingsView: View {
         guard var next = preferences else { return }
         next[keyPath: path] = value
         let saved = next
-        Task {
-            do {
-                try await connection.save(saved)
-                status = nil
-            } catch {
-                status = error.message(replacing: status)
-            }
-        }
+        saving.run(felt: false) { try await connection.save(saved) }
     }
 
     private func saveHome(_ settings: Components.Schemas.AlertSettings) {
-        saving { try await connection.saveAlertSettings(settings) }
+        saving.run(felt: false) { try await connection.saveAlertSettings(settings) }
     }
 
     private func saveHomeFixes(_ settings: Components.Schemas.FixSettings) {
-        saving { try await connection.saveFixSettings(settings) }
-    }
-
-    /// A save of the home's settings: what went wrong said under the page.
-    private func saving(_ save: @escaping @MainActor () async throws -> Void) {
-        Task {
-            do {
-                try await save()
-                status = nil
-            } catch {
-                status = error.message(replacing: status)
-            }
-        }
+        saving.run(felt: false) { try await connection.saveFixSettings(settings) }
     }
 }
 

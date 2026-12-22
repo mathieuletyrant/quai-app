@@ -178,28 +178,23 @@ struct IndexerStateWord: View {
 struct IndexerButton: View {
     let state: IndexerState
     let name: String
-    let act: () async throws -> Void
-    @State private var acting = false
-    @State private var failure: String?
+    let act: @MainActor () async throws -> Void
+    @State private var asking = Asking()
 
     var body: some View {
         Button {
-            acting = true
-            Task {
-                do { try await Felt.result(await act()) } catch { failure = error.message(replacing: failure) }
-                acting = false
-            }
+            asking.run(failing: state.isFailing ? "\(name) is still failing" : "Couldn't enable \(name)", act)
         } label: {
             HStack(spacing: 6) {
-                if acting { ProgressView().controlSize(.small) }
+                if asking.isWaiting { ProgressView().controlSize(.small) }
                 Text(state.isFailing ? "Test again" : "Enable")
             }
         }
         .buttonStyle(FixButtonStyle(prominent: false))
         .fixedSize()
-        .disabled(acting)
+        .disabled(asking.isWaiting)
         .accessibilityLabel("\(state.isFailing ? "Test again" : "Enable") \(name)")
-        .failureAlert(state.isFailing ? "\(name) is still failing" : "Couldn't enable \(name)", failure: $failure)
+        .failureAlert(asking)
     }
 }
 

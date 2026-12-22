@@ -34,18 +34,14 @@ struct UpcomingView: View {
         Screen {
             ScreenHeader(title: "Upcoming", subtitle: summary) { UpcomingShownAsToggle(shownAs: $shownAs) }
         } content: {
-            if let error = connection.upcomingError {
-                MessageTile.failure("Can't load what's coming", error)
-            }
-            ForEach(notes, id: \.self) { note in
-                ScreenNote(note)
-            }
-            if hasGoing || filter != .all {
-                SegmentedPicker(title: "Show", selection: $filter, options: UpcomingFilter.allCases, label: \.label)
-            }
-            if connection.awaits(connection.upcoming, failure: connection.upcomingError) {
-                ScreenLoading()
-            } else if connection.upcoming != nil, shown.isEmpty {
+            ReadStates(\.upcoming, failing: "Can't load what's coming", isEmpty: shown.isEmpty) {
+                ForEach(notes, id: \.self) { note in
+                    ScreenNote(note)
+                }
+                if hasGoing || filter != .all {
+                    SegmentedPicker(title: "Show", selection: $filter, options: UpcomingFilter.allCases, label: \.label)
+                }
+            } empty: {
                 MessageTile(title: "Nothing planned", message: emptyMessage, systemImage: "calendar", color: Palette.releases)
             }
             // One schedule and one pass over the Library for every row.

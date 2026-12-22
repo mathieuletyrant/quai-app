@@ -30,13 +30,6 @@ import { makeWebhookSetups } from "./noWebhook.ts"
 export const heartbeat = "5 seconds"
 
 /**
- * A link that comes back within this is a reconnection, not an outage: the hosted Cloud's
- * WebSocket drops a few times a day when Cloudflare moves the Durable Object in front of it, and
- * Quai Home is back within seconds.
- */
-export const offlineGraceMs = 60_000
-
-/**
  * How long after a webhook its service's watches are read again: the time Radarr or Sonarr takes to show it in
  * its queue and calendar, and one reading for a whole season imported.
  */
@@ -136,25 +129,6 @@ export class Hub extends Context.Service<Hub, {
     const sending = yield* Semaphore.make(1)
     /** The services whose watches are about to be read again after a webhook. */
     const settling = new Set<Service>()
-    /** Set while Quai Home is away; `logged` once the journal said so. Null while linked. */
-    let gone: { logged: boolean } | null = null
-
-    /** Logs the outage once Quai Home has been away longer than a reconnection takes. */
-    const noteOutage = (drop: { logged: boolean }) =>
-      Effect.sleep(offlineGraceMs).pipe(
-        Effect.andThen(Effect.suspend(() => {
-          if (gone !== drop) return Effect.void
-          drop.logged = true
-          return journal.log({
-            level: "warn",
-            source: "home",
-            kind: "home.offline",
-            text: "Quai Home went offline: nothing can be read or pushed until it's back"
-          })
-        })),
-        Effect.forkIn(scope),
-        Effect.asVoid
-      )
 
     const apply = (events: ReadonlyArray<FlowEvent>) =>
       events.length === 0 ? Effect.void : Effect.asVoid(engine.handle(events, notifier.send))
@@ -250,12 +224,6 @@ export class Hub extends Context.Service<Hub, {
     const linked = (event: EventOf<"Ready">) => {
       // A new connection: Quai Home starts with no watch.
       sent = null
-      const dropped = gone
-      gone = null
-      // Back before the outage was logged: a reconnection, not news.
-      if (dropped !== null && !dropped.logged) {
-        return Effect.andThen(Effect.logInfo("Quai Home reconnected"), sync)
-      }
       const { level, text } = linkedNote(event.home)
       return Effect.andThen(journal.log({ level, source: "home", kind: "home.linked", text }), sync)
     }
@@ -272,14 +240,6 @@ export class Hub extends Context.Service<Hub, {
         }),
         send("all")
       )
-    }
-
-    const wentAway = () => {
-      sent = null
-      return Effect.suspend(() => {
-        gone = { logged: false }
-        return noteOutage(gone)
-      })
     }
 
     const snapshot = (event: EventOf<"Snapshot">) => {
@@ -339,8 +299,6 @@ export class Hub extends Context.Service<Hub, {
           return linked(event)
         case "Services":
           return servicesChanged(event)
-        case "Gone":
-          return wentAway()
         case "Journal":
           return journal.noted(event.entries)
         case "Snapshot":

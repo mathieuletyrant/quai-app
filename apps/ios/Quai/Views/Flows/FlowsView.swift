@@ -6,7 +6,7 @@ import SwiftUI
 struct FlowsView: View {
     @Environment(Connection.self) private var connection
     @State private var newFlow: Flow?
-    @State private var status: String?
+    @State private var asking = Asking()
 
     private var all: [Flow] {
         connection.flows?.map(\.flow) ?? []
@@ -48,8 +48,8 @@ struct FlowsView: View {
             } else {
                 ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
             }
-            if let status {
-                Text(status)
+            if let failure = asking.failure {
+                Text(failure)
                     .font(QuaiFont.caption)
                     .foregroundStyle(Palette.toFix)
                     .listRowBackground(Color.clear)
@@ -97,25 +97,11 @@ struct FlowsView: View {
 
     /// A flow this iPhone no longer wants: deleted, its running activities ended.
     private func delete(_ id: String) {
-        Task {
-            do {
-                try await connection.removeFlow(id)
-                status = nil
-            } catch {
-                status = error.message(replacing: status)
-            }
-        }
+        asking.run(felt: false) { try await connection.removeFlow(id) }
     }
 
     /// A built-in flow this iPhone deleted, back as Quai ships it; the list follows.
     private func addBack(_ id: String) {
-        Task {
-            do {
-                _ = try await connection.resetFlow(id)
-                status = nil
-            } catch {
-                status = error.message(replacing: status)
-            }
-        }
+        asking.run(felt: false) { try await connection.resetFlow(id) }
     }
 }

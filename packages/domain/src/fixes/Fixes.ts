@@ -12,12 +12,12 @@ import {
   InvalidFix,
   type Releases
 } from "@quai/api"
-import { Clock, Context, Effect, Layer, Option, Schedule, Schema, Semaphore } from "effect"
+import { Clock, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { HomeChanges } from "../home/HomeChanges.ts"
 import { type CallRequest, HomeDocuments, HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
-import { workedOutList } from "../home/WorkedOutList.ts"
+import { atItsOwnPace, workedOutList } from "../home/WorkedOutList.ts"
 import { ManualImportRows } from "../integrations/arr.ts"
 import { excluding, settingsRead } from "../integrations/cleanuparr.ts"
 import { readJson } from "../integrations/Integration.ts"
@@ -348,6 +348,7 @@ export class Fixes extends Context.Service<Fixes, {
        * what's new: it isn't notified of it.
        */
       const toFix = yield* workedOutList<WorkedOut, HomeOffline, never>({
+        name: "fixes",
         everyMs: workedOutEveryMs,
         workOut: (why, before, startedAt) =>
           Effect.gen(function*() {
@@ -364,7 +365,6 @@ export class Fixes extends Context.Service<Fixes, {
             return next
           })
       })
-      const workOut = toFix.workOut
       const workedOut = (asked?: { readonly pull?: boolean }) => Effect.map(toFix.latest(asked), (last) => last.value)
 
       const list = (asked?: Parameters<Fixes["Service"]["list"]>[0]) =>
@@ -382,10 +382,7 @@ export class Fixes extends Context.Service<Fixes, {
       // A title deleted takes its fixes with it; a release grabbed, its No source; a tracker enabled, its Ratio back.
       yield* changes.follow(["titleDeleted", "releaseGrabbed", "trackerSwitched"], { waited: changing })
 
-      const check = workOut("check").pipe(
-        Effect.asVoid,
-        Effect.catch((error) => Effect.logDebug(`fixes not worked out: ${error.message}`))
-      )
+      const check = toFix.check
 
       /** The files of a blocked download, as the *arr's manual import matches them now, with its id. */
       const importRows = <T extends MediaTarget>(adapter: MediaFixes<T>, target: QueuedOf<T>) =>
@@ -655,11 +652,6 @@ export class Fixes extends Context.Service<Fixes, {
 
   /** Worked out at once, then every 2 minutes (`workedOutEveryMs`), whether an iPhone wants it notified or not. */
   static readonly layer = Layer.effectDiscard(
-    Effect.flatMap(Effect.service(Fixes), (fixes) =>
-      fixes.check.pipe(
-        Effect.catchCause((cause) => Effect.logError("fixes not worked out", cause)),
-        Effect.repeat(Schedule.spaced(workedOutEveryMs)),
-        Effect.forkScoped
-      ))
+    Effect.flatMap(Effect.service(Fixes), ({ check }) => atItsOwnPace("fixes", workedOutEveryMs, check))
   ).pipe(Layer.provideMerge(Fixes.layerWithoutLoop))
 }

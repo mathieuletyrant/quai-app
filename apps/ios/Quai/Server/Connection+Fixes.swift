@@ -6,7 +6,7 @@ extension Connection {
     /// The To fix list, as Quai Home last worked it out (every 2 minutes, and after each action);
     /// `now` (a pull) has it worked out again, every service read anew.
     func loadFixes(now: Bool = false) async {
-        await read(\.fixes, failure: \.fixesError) {
+        await read(\.fixes) {
             try await $0.listFixes(query: .init(read: now ? .now : nil, unavailable: .since, library: .id)).ok.body.json
         }
     }

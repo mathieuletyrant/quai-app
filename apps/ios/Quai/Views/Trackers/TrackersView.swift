@@ -35,12 +35,7 @@ struct TrackersView: View {
                     SegmentedPicker(title: "Show", selection: $measure, options: measures, label: \.title)
                 }
             }
-            if let error = connection.trackersError {
-                MessageTile.failure("Can't read the trackers", error)
-            }
-            if connection.awaits(connection.trackers, failure: connection.trackersError) {
-                ScreenLoading()
-            } else if shown != nil, entries.isEmpty, !hasOthers {
+            ReadStates(\.trackers, failing: "Can't read the trackers", isEmpty: entries.isEmpty && !hasOthers) {
                 MessageTile(
                     title: "No tracker followed",
                     message: "Set a tracker's key in Quai Home's console, Trackers.",

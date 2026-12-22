@@ -6,7 +6,7 @@ extension Connection {
     /// The Storage screen's disks over a period: shown until the next period's answer replaces them.
     /// The Home's tile follows, so it never says another free space than the screen it opens.
     func loadStorage(_ period: StoragePeriod) async {
-        await read(\.storage, failure: \.storageError) {
+        await read(\.storage) {
             let storage = try await $0.getStorage(query: .init(period: period.api, marks: .withFreeUpSpace)).ok.body.json
             if let fullest = storage.fullestNow { library?.disk = fullest }
             return storage
@@ -22,7 +22,7 @@ extension Connection {
     /// times: the large Storage tile's line, Storage's row and its sheet. Quai Home works the list out every 15 minutes and serves it at once;
     /// `now` (a pull) works it out again.
     func loadSeedingOnly(now: Bool = false) async {
-        await read(\.seedingOnly, failure: \.seedingOnlyError) {
+        await read(\.seedingOnly) {
             try await $0.getSeedingOnly(query: .init(with: .posters, read: now ? .now : nil, checked: .at, unavailable: .since, seed: .time)).ok.body.json
         }
     }

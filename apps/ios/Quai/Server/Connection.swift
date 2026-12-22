@@ -36,34 +36,27 @@ final class Connection {
     var lastError: String?
     /// Why the last pairing failed, for the diagnostics of an iPhone not paired yet.
     private(set) var pairingError: String?
+    /// Why each read a screen shows couldn't be done, by the value it reads (`failure(of:)`): none while it was.
+    private var failures: [PartialKeyPath<Connection>: String] = [:]
     /// The home's movies and series, once loaded.
     var library: Components.Schemas.Library?
-    var libraryError: String?
     var fixes: Components.Schemas.Fixes?
-    var fixesError: String?
     /// Seerr's requests waiting for approval, once loaded.
     var requests: Components.Schemas.MediaRequests?
-    var requestsError: String?
     /// For you: ideas of titles to add, from the library, once loaded.
     var suggestions: Components.Schemas.Suggestions?
-    var suggestionsError: String?
     /// What's coming and going, once loaded.
     var upcoming: Components.Schemas.Upcoming?
-    var upcomingError: String?
     /// The media disks over the Storage screen's period, once loaded.
     var storage: Components.Schemas.Storage?
-    var storageError: String?
     /// Free up space's titles, those whose torrents only seed, once loaded.
     var seedingOnly: Components.Schemas.SeedingOnly?
-    var seedingOnlyError: String?
     /// The trackers' ratios over the Trackers screen's period, once loaded.
     var trackers: Components.Schemas.Trackers?
-    var trackersError: String?
     /// The period the Trackers screen asked last: what an action reads again.
     @ObservationIgnored var trackersPeriod = StoragePeriod.month
     /// The trackers and the other indexers, as the Home's Trackers tile reads them: over its week, not the screen's period.
     var trackersTile: Components.Schemas.Trackers?
-    var trackersTileError: String?
     /// The Home's tiles as this iPhone ordered and hid them; the app's order until its preferences are read.
     var homeLayout = HomeLayout.standard
     /// This iPhone's own flows, as last read; nil until read once.
@@ -82,20 +75,17 @@ final class Connection {
     @ObservationIgnored let fixSettingsSave = SettledSave()
     /// Whether each service Quai Home reaches answers, once loaded (the Home's Services tile).
     var services: Components.Schemas.ServicesOverview?
-    var servicesError: String?
     /// The download clients' speeds, followed while the Home is shown (GLOSSARY: Follow).
     var transfers: Components.Schemas.Transfers?
     /// The last read of the transfers answered.
     var transfersAnswered = true
     /// Transfers' torrents (GLOSSARY: Transfers), as last read.
     var torrents: Components.Schemas.Torrents?
-    var torrentsError: String?
     /// The alerts going on, and the kinds turned on.
     var alerts: Components.Schemas.ActiveAlerts?
     /// The journal, newest first: the first page, then the older ones the Activity tab asked for.
     var journal: [Components.Schemas.JournalEntry] = []
     var journalHasMore = false
-    var journalError: String?
     /// What Quai Home said of itself, read through the Cloud: its version, the Cloud's, the update out.
     private(set) var health: Components.Schemas.Health?
     private var session: ServerSession?
@@ -247,30 +237,20 @@ final class Connection {
         hasAnswered = false
         activities = []
         flowSubjects = [:]
+        failures = [:]
         library = nil
-        libraryError = nil
         fixes = nil
-        fixesError = nil
         requests = nil
-        requestsError = nil
         suggestions = nil
-        suggestionsError = nil
         upcoming = nil
-        upcomingError = nil
         storage = nil
-        storageError = nil
         seedingOnly = nil
-        seedingOnlyError = nil
         trackers = nil
-        trackersError = nil
         trackersTile = nil
-        trackersTileError = nil
         services = nil
-        servicesError = nil
         transfers = nil
         transfersAnswered = true
         torrents = nil
-        torrentsError = nil
         alerts = nil
         homeLayout = .standard
         flows = nil
@@ -281,7 +261,6 @@ final class Connection {
         fixSettings = nil
         journal = []
         journalHasMore = false
-        journalError = nil
         health = nil
     }
 
@@ -360,14 +339,13 @@ final class Connection {
     /// read (the screen read again, or closed) changes nothing.
     func read<Value>(
         _ value: ReferenceWritableKeyPath<Connection, Value?>,
-        failure: ReferenceWritableKeyPath<Connection, String?>,
         _ call: (Client) async throws -> Value
     ) async {
         do {
             self[keyPath: value] = try await reading(call)
-            self[keyPath: failure] = nil
+            didRead(value)
         } catch {
-            didFail(error, failure)
+            didFail(error, value)
         }
     }
 
@@ -406,14 +384,24 @@ final class Connection {
         return try await attempt()
     }
 
-    func didFail(_ error: any Error, _ failure: ReferenceWritableKeyPath<Connection, String?>) {
-        switch ReadFailure(error, shown: self[keyPath: failure]) {
+    /// Why a value couldn't be read, for its screen; nil once it was, or while the server is out of reach.
+    func failure(of value: PartialKeyPath<Connection>) -> String? { failures[value] }
+
+    func didRead(_ value: PartialKeyPath<Connection>) { say(nil, of: value) }
+
+    func didFail(_ error: any Error, _ value: PartialKeyPath<Connection>) {
+        switch ReadFailure(error, shown: failure(of: value)) {
         case let .server(message):
             lastError = message
-            self[keyPath: failure] = nil
+            say(nil, of: value)
         case let .screen(message):
-            self[keyPath: failure] = message
+            say(message, of: value)
         }
+    }
+
+    /// Written only when it changes: every screen that shows a failure is drawn again.
+    private func say(_ failure: String?, of value: PartialKeyPath<Connection>) {
+        if failures[value] != failure { failures[value] = failure }
     }
 
     func send(_ call: (Client) async throws -> Void) async {

@@ -1,5 +1,5 @@
 import {
-  HomeOffline,
+  type HomeOffline,
   journalSourceNames,
   type Torrent,
   type TorrentAction,
@@ -11,7 +11,7 @@ import {
 } from "@quai/api"
 import { Context, Effect, Layer, Option } from "effect"
 import { HttpApiError } from "effect/http-api"
-import { type CallRequest, HomeLink, offlineMessage } from "../home/HomeLink.ts"
+import { type CallRequest, HomeLink, linkedHome } from "../home/HomeLink.ts"
 import { answerKeptMs, AnswersKeptFor, HomeReads, type Read } from "../home/HomeReads.ts"
 import {
   type DownloadClient,
@@ -125,10 +125,9 @@ export class Transfers extends Context.Service<Transfers, {
       /** What each of the home's download clients says to `read`, asked together; none for one that didn't answer. */
       const ask = <A>(read: (client: DownloadClient) => Read<A>) =>
         Effect.gen(function*() {
-          const home = yield* link.home
-          if (Option.isNone(home)) return yield* Effect.fail(new HomeOffline({ message: offlineMessage }))
+          const home = yield* linkedHome(link)
           return yield* Effect.forEach(
-            downloadClientsOf(home.value.services),
+            downloadClientsOf(home.services),
             (client) => Effect.map(reads.read(read(client)), (answer) => [client, answer] as const),
             { concurrency: "unbounded" }
           )

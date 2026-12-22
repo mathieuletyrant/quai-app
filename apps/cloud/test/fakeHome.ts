@@ -213,24 +213,19 @@ export const makeFakeHome = (options: FakeHomeOptions = {}) =>
       /** Connects to the tests' link and tells the domain the home is up. */
       connect: Effect.gen(function*() {
         const slot = yield* FakeLinks
-        if (slot.current !== null && slot.current !== home) {
-          yield* Queue.offer(slot.events, { _tag: "Gone", homeId: testHomeId })
-        }
         slot.current = home
         state.slot = slot
         state.watches = []
         yield* Queue.offer(slot.events, { _tag: "Ready", home: linked() })
         yield* settle
       }),
-      /** The home goes away: the domain hears it, its watches stop. */
-      disconnect: Effect.gen(function*() {
+      /** The home goes away: nothing the domain asks of it is answered any more, its watches stop. */
+      disconnect: Effect.sync(() => {
         const slot = state.slot
         if (slot === null) return
         state.slot = null
         state.watches = []
         if (slot.current === home) slot.current = null
-        yield* Queue.offer(slot.events, { _tag: "Gone", homeId: testHomeId })
-        yield* settle
       }),
       linked,
       /** Quai Home writes a line of its own, and hands it to the journal's live view. */

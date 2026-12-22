@@ -66,13 +66,11 @@ struct ServicesView: View {
         Screen {
             ScreenHeader(title: "Services", subtitle: connection.services?.headline)
         } content: {
-            if let error = connection.servicesError {
-                MessageTile(title: "Can't load the services", message: error, systemImage: "exclamationmark.triangle.fill", color: Palette.alert)
-            }
-            if let services = connection.services {
-                sections(services)
-            } else if connection.awaits(connection.services, failure: connection.servicesError) {
-                ScreenLoading()
+            // Never empty: its notes are its services.
+            ReadStates(\.services, failing: "Can't load the services", isEmpty: false) {
+                if let services = connection.services { sections(services) }
+            } empty: {
+                EmptyView()
             }
         }
         .refreshable { await connection.loadServices() }

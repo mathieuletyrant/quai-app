@@ -1,10 +1,10 @@
-import { HomeOffline, type Suggestion, type Suggestions as SuggestionsList, type TitleKind } from "@quai/api"
-import { Clock, Context, Effect, Layer, Option, Schedule, Schema } from "effect"
+import { type HomeOffline, type Suggestion, type Suggestions as SuggestionsList, type TitleKind } from "@quai/api"
+import { Clock, Context, Effect, Layer, Option, Schema } from "effect"
 import { HttpApiError } from "effect/http-api"
 import { HomeChanges } from "../home/HomeChanges.ts"
-import { HomeDocuments, HomeLink, offlineMessage, toOffline } from "../home/HomeLink.ts"
+import { HomeDocuments, HomeLink, linkedHome, toOffline } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
-import { workedOutList } from "../home/WorkedOutList.ts"
+import { atItsOwnPace, workedOutList } from "../home/WorkedOutList.ts"
 import { epochSeconds } from "../integrations/arr.ts"
 import type { Watched } from "../integrations/mediaServer.ts"
 import { mediaServersOf } from "../integrations/mediaServers.ts"
@@ -270,12 +270,12 @@ export class Suggestions extends Context.Service<Suggestions, {
       const setAside = Effect.map(Effect.mapError(documents.list(setAsidePrefix), toOffline), setAsideOf)
 
       const workedOut = yield* workedOutList<SuggestionsWorkedOut, HomeOffline, never>({
+        name: "suggestions",
         everyMs: suggestionsWorkedOutEveryMs,
         workOut: (why, before, startedAt) =>
           Effect.gen(function*() {
-            const home = yield* link.home
-            if (Option.isNone(home)) return yield* Effect.fail(new HomeOffline({ message: offlineMessage }))
-            if (!home.value.services.includes("seerr")) return { list: { items: [], status: "notConfigured" as const } }
+            const home = yield* linkedHome(link)
+            if (!home.services.includes("seerr")) return { list: { items: [], status: "notConfigured" as const } }
             if (why === "pull") yield* reads.forget("seerr")
             const silent = (): SuggestionsWorkedOut => ({
               list: { ...(before?.value.list ?? { items: [] }), status: "unavailable" },
@@ -283,7 +283,7 @@ export class Suggestions extends Context.Service<Suggestions, {
             })
             const { answered, titles } = yield* library
             if (!answered) return silent()
-            const watched: ReadonlyArray<Watched> = yield* watchedAtHome(home.value.services)
+            const watched: ReadonlyArray<Watched> = yield* watchedAtHome(home.services)
             const aside = new Set((yield* setAside).map((source) => source.id))
             const recommended = yield* Effect.forEach(
               sourcesOf(watched, titles, aside),
@@ -328,10 +328,7 @@ export class Suggestions extends Context.Service<Suggestions, {
           })
       })
 
-      const check = workedOut.workOut("check").pipe(
-        Effect.asVoid,
-        Effect.catch((error) => Effect.logDebug(`suggestions not worked out: ${error.message}`))
-      )
+      const check = workedOut.check
       // For you leaves out a title added, and its recommendations count; a title deleted's no longer do.
       yield* changes.follow(["titleAdded", "titleDeleted"], { after: check })
 
@@ -385,11 +382,9 @@ export class Suggestions extends Context.Service<Suggestions, {
 
   /** Worked out at once, then every hour. */
   static readonly layer = Layer.effectDiscard(
-    Effect.flatMap(Effect.service(Suggestions), (suggestions) =>
-      suggestions.check.pipe(
-        Effect.catchCause((cause) => Effect.logError("suggestions not worked out", cause)),
-        Effect.repeat(Schedule.spaced(suggestionsWorkedOutEveryMs)),
-        Effect.forkScoped
-      ))
+    Effect.flatMap(
+      Effect.service(Suggestions),
+      ({ check }) => atItsOwnPace("suggestions", suggestionsWorkedOutEveryMs, check)
+    )
   ).pipe(Layer.provideMerge(Suggestions.layerWithoutLoop))
 }

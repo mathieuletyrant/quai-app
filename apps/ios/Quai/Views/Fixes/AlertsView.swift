@@ -42,11 +42,7 @@ struct AlertsView: View {
 struct AlertRow: View {
     let alert: Components.Schemas.ActiveAlert
     @Environment(Connection.self) private var connection
-    @State private var testing = false
-    @State private var restarting = false
-    @State private var failure: String?
-    /// What the failure is of: a test that still fails, or a VPN that wasn't restarted.
-    @State private var failureTitle = "Still failing"
+    @State private var asking = Asking()
     @State private var freesUpSpace = false
 
     private var since: Text {
@@ -76,7 +72,7 @@ struct AlertRow: View {
             if alert.kind == .diskLow { freeUpSpaceButton }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .failureAlert(failureTitle, failure: $failure)
+        .failureAlert(asking)
         .sheet(isPresented: $freesUpSpace) {
             FreeUpSpaceSheet()
                 .presentationDetents([.large])
@@ -93,44 +89,30 @@ struct AlertRow: View {
 
     private var testAgainButton: some View {
         Button {
-            testing = true
-            Task {
-                do { try await Felt.result(await connection.testAgain(alert)) } catch {
-                    failureTitle = "Still failing"
-                    failure = error.message(replacing: failure)
-                }
-                testing = false
-            }
+            asking.run("test", failing: "Still failing") { try await connection.testAgain(alert) }
         } label: {
             HStack(spacing: 6) {
-                if testing { ProgressView().controlSize(.small) }
+                if asking.isWaiting(for: "test") { ProgressView().controlSize(.small) }
                 Text("Test again")
             }
         }
         .buttonStyle(FixButtonStyle(prominent: false))
-        .disabled(testing)
+        .disabled(asking.isWaiting(for: "test"))
         .padding(.top, 6)
     }
 
     /// Gluetun stops its VPN and starts it again: it takes a few seconds, the button waits.
     private var restartVpnButton: some View {
         Button {
-            restarting = true
-            Task {
-                do { try await Felt.result(await connection.restartVpn(alert)) } catch {
-                    failureTitle = "The VPN wasn't restarted"
-                    failure = error.message(replacing: failure)
-                }
-                restarting = false
-            }
+            asking.run("restart", failing: "The VPN wasn't restarted") { try await connection.restartVpn(alert) }
         } label: {
             HStack(spacing: 6) {
-                if restarting { ProgressView().controlSize(.small) }
+                if asking.isWaiting(for: "restart") { ProgressView().controlSize(.small) }
                 Text("Restart the VPN")
             }
         }
         .buttonStyle(FixButtonStyle(prominent: false))
-        .disabled(restarting)
+        .disabled(asking.isWaiting(for: "restart"))
         .padding(.top, 6)
         .accessibilityIdentifier("restart-vpn")
     }

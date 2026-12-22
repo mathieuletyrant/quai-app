@@ -6,7 +6,7 @@ extension Connection {
     /// The requests waiting, as Quai Home last worked them out (every 2 minutes, and after each
     /// decision); `now` (a pull) has Seerr read anew.
     func loadRequests(now: Bool = false) async {
-        await read(\.requests, failure: \.requestsError) {
+        await read(\.requests) {
             try await $0.listRequests(query: .init(read: now ? .now : nil, unavailable: .since)).ok.body.json
         }
     }
