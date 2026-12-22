@@ -13,8 +13,10 @@ struct SettledSaveTests {
     @Test func savesInARowWriteTheLastOneOnly() async throws {
         let written = Written()
         let save = SettledSave(pause: .milliseconds(50))
-        let saves: [Task<Void, any Error>] = (1...5).map { value in
-            Task { try await save.save { written.values.append(value) } }
+        var saves: [Task<Void, any Error>] = []
+        for value in 1...5 {
+            let made = Task { try await save.save { written.values.append(value) } }
+            saves.append(made)
         }
         for made in saves {
             try await made.value
