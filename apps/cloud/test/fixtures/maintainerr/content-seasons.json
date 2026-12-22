@@ -1,0 +1,411 @@
+{
+  "totalSize": 2,
+  "items": [
+    {
+      "id": 4,
+      "collectionId": 2,
+      "mediaServerId": "4fd2af9218506eced1d9ef710c6d0d73",
+      "tmdbId": 95396,
+      "tvdbId": 371980,
+      "addDate": "2026-12-22T00:00:00.000Z",
+      "image_path": "https://image.tmdb.org/t/p/w500/pPHpeI2X1qEd1CS1SeyrdhZ4qnT.jpg",
+      "isManual": false,
+      "includedByRule": true,
+      "manualMembershipSource": null,
+      "sizeBytes": 78624,
+      "ruleEvaluationFailed": false,
+      "mediaData": {
+        "id": "4fd2af9218506eced1d9ef710c6d0d73",
+        "parentId": "33e60e865132660eaf355c6fd0570697",
+        "title": "Season 1",
+        "parentTitle": "Severance",
+        "grandparentTitle": "Severance",
+        "guid": "4fd2af9218506eced1d9ef710c6d0d73",
+        "parentGuid": "33e60e865132660eaf355c6fd0570697",
+        "type": "season",
+        "addedAt": "2026-12-22T15:01:26.432Z",
+        "providerIds": {
+          "imdb": [],
+          "tmdb": [
+            "135726"
+          ],
+          "tvdb": [
+            "1971742"
+          ],
+          "sportarr": []
+        },
+        "mediaSources": [],
+        "path": "/media/shows/Severance (2022)/Season 01",
+        "library": {
+          "id": "",
+          "title": ""
+        },
+        "year": 2022,
+        "originallyAvailableAt": "2022-02-17T00:00:00.000Z",
+        "ratings": [],
+        "genres": [],
+        "actors": [],
+        "index": 1,
+        "studios": [],
+        "parentItem": {
+          "id": "33e60e865132660eaf355c6fd0570697",
+          "title": "Severance",
+          "guid": "33e60e865132660eaf355c6fd0570697",
+          "type": "show",
+          "addedAt": "2026-12-22T15:01:26.419Z",
+          "providerIds": {
+            "imdb": [
+              "tt11280740"
+            ],
+            "tmdb": [
+              "95396"
+            ],
+            "tvdb": [
+              "371980"
+            ],
+            "sportarr": []
+          },
+          "mediaSources": [],
+          "path": "/media/shows/Severance (2022)",
+          "library": {
+            "id": "",
+            "title": ""
+          },
+          "summary": "Mark leads a team of office workers whose memories have been surgically divided between their work and personal lives. When a mysterious colleague appears outside of work, it begins a journey to discover the truth about their jobs.",
+          "year": 2022,
+          "originallyAvailableAt": "2022-02-17T00:00:00.000Z",
+          "contentRating": "TV-MA",
+          "ratings": [
+            {
+              "source": "community",
+              "value": 8.4,
+              "type": "audience"
+            }
+          ],
+          "genres": [
+            {
+              "id": 209365534,
+              "name": "Drama"
+            },
+            {
+              "id": 1606446744,
+              "name": "Mystery"
+            },
+            {
+              "id": 4007800558,
+              "name": "Sci-Fi & Fantasy"
+            }
+          ],
+          "actors": [
+            {
+              "id": "4f68f02ab5f5160c0a5c98b61d8c2897",
+              "name": "Adam Scott",
+              "role": "Mark Scout",
+              "thumb": "/Items/4f68f02ab5f5160c0a5c98b61d8c2897/Images/Primary"
+            },
+            {
+              "id": "b9e412c2dc17d55fcbc6c0877376e6a0",
+              "name": "Britt Lower",
+              "role": "Helly Riggs",
+              "thumb": "/Items/b9e412c2dc17d55fcbc6c0877376e6a0/Images/Primary"
+            },
+            {
+              "id": "a6f07b7712cb0f08da1af2edd42e6a8b",
+              "name": "Tramell Tillman",
+              "role": "Seth Milchick",
+              "thumb": "/Items/a6f07b7712cb0f08da1af2edd42e6a8b/Images/Primary"
+            },
+            {
+              "id": "019d7881764b94b1d833463fe0d8bf46",
+              "name": "Zach Cherry",
+              "role": "Dylan George",
+              "thumb": "/Items/019d7881764b94b1d833463fe0d8bf46/Images/Primary"
+            },
+            {
+              "id": "8fa306fe0ad73a8c60cca56a7b8dc68b",
+              "name": "Patricia Arquette",
+              "role": "Harmony Cobel",
+              "thumb": "/Items/8fa306fe0ad73a8c60cca56a7b8dc68b/Images/Primary"
+            },
+            {
+              "id": "962751e1747c9f14040c65346af2f442",
+              "name": "Jen Tullock",
+              "role": "Devon Scout-Hale",
+              "thumb": "/Items/962751e1747c9f14040c65346af2f442/Images/Primary"
+            },
+            {
+              "id": "10d4ac8190c469866feafac2795c5711",
+              "name": "Michael Chernus",
+              "role": "Ricken Hale",
+              "thumb": "/Items/10d4ac8190c469866feafac2795c5711/Images/Primary"
+            },
+            {
+              "id": "c62770fbfcc994dc7ed0beb86c85e407",
+              "name": "Dichen Lachman",
+              "role": "Ms. Casey",
+              "thumb": "/Items/c62770fbfcc994dc7ed0beb86c85e407/Images/Primary"
+            },
+            {
+              "id": "5caf74bcd4d6d2d1cebfbd1bf917b71e",
+              "name": "Sarah Bock",
+              "role": "Eustice Huang",
+              "thumb": "/Items/5caf74bcd4d6d2d1cebfbd1bf917b71e/Images/Primary"
+            },
+            {
+              "id": "b79193ec51d23f93cdf57faa44e30b93",
+              "name": "John Turturro",
+              "role": "Irving Bailiff",
+              "thumb": "/Items/b79193ec51d23f93cdf57faa44e30b93/Images/Primary"
+            },
+            {
+              "id": "b187ccf4a2ea0aaf6b35bc44fa247433",
+              "name": "Christopher Walken",
+              "role": "Burt Goodman",
+              "thumb": "/Items/b187ccf4a2ea0aaf6b35bc44fa247433/Images/Primary"
+            },
+            {
+              "id": "14b8700f3ccae988d6f0c43a6eac6cf1",
+              "name": "Jeff McCarthy",
+              "role": "Nature Documentary Voice (voice)",
+              "thumb": "/Items/14b8700f3ccae988d6f0c43a6eac6cf1/Images/Primary"
+            },
+            {
+              "id": "0412331315807a4be17bee6af510bff0",
+              "name": "Hudson Flynn",
+              "role": "WMC Activist 1"
+            },
+            {
+              "id": "add44bfd81864ac1f4aafd7cf67ca33c",
+              "name": "Ruby Stevens",
+              "role": "WMC Activist 2"
+            },
+            {
+              "id": "454ee9c6027082af67fd647346ec1a91",
+              "name": "Alexis Cofield",
+              "role": "Checkout Girl"
+            }
+          ],
+          "labels": [
+            "office",
+            "workplace",
+            "memory",
+            "office politics",
+            "brain surgery",
+            "thriller"
+          ],
+          "studios": [
+            "Apple TV",
+            "Endeavor Content",
+            "Red Hour",
+            "Fifth Season",
+            "Animals & People",
+            "Westward"
+          ]
+        }
+      }
+    },
+    {
+      "id": 3,
+      "collectionId": 2,
+      "mediaServerId": "6cdbdc8f6921d1ae8072ee687e5c89c4",
+      "tmdbId": 95396,
+      "tvdbId": 371980,
+      "addDate": "2026-12-22T00:00:00.000Z",
+      "image_path": "https://image.tmdb.org/t/p/w500/pPHpeI2X1qEd1CS1SeyrdhZ4qnT.jpg",
+      "isManual": false,
+      "includedByRule": true,
+      "manualMembershipSource": null,
+      "sizeBytes": 39312,
+      "ruleEvaluationFailed": false,
+      "mediaData": {
+        "id": "6cdbdc8f6921d1ae8072ee687e5c89c4",
+        "parentId": "33e60e865132660eaf355c6fd0570697",
+        "title": "Season 2",
+        "parentTitle": "Severance",
+        "grandparentTitle": "Severance",
+        "guid": "6cdbdc8f6921d1ae8072ee687e5c89c4",
+        "parentGuid": "33e60e865132660eaf355c6fd0570697",
+        "type": "season",
+        "addedAt": "2026-12-22T15:01:26.432Z",
+        "providerIds": {
+          "imdb": [],
+          "tmdb": [
+            "401674"
+          ],
+          "tvdb": [
+            "2136511"
+          ],
+          "sportarr": []
+        },
+        "mediaSources": [],
+        "path": "/media/shows/Severance (2022)/Season 02",
+        "library": {
+          "id": "",
+          "title": ""
+        },
+        "year": 2025,
+        "originallyAvailableAt": "2025-01-16T00:00:00.000Z",
+        "ratings": [],
+        "genres": [],
+        "actors": [],
+        "index": 2,
+        "studios": [],
+        "parentItem": {
+          "id": "33e60e865132660eaf355c6fd0570697",
+          "title": "Severance",
+          "guid": "33e60e865132660eaf355c6fd0570697",
+          "type": "show",
+          "addedAt": "2026-12-22T15:01:26.419Z",
+          "providerIds": {
+            "imdb": [
+              "tt11280740"
+            ],
+            "tmdb": [
+              "95396"
+            ],
+            "tvdb": [
+              "371980"
+            ],
+            "sportarr": []
+          },
+          "mediaSources": [],
+          "path": "/media/shows/Severance (2022)",
+          "library": {
+            "id": "",
+            "title": ""
+          },
+          "summary": "Mark leads a team of office workers whose memories have been surgically divided between their work and personal lives. When a mysterious colleague appears outside of work, it begins a journey to discover the truth about their jobs.",
+          "year": 2022,
+          "originallyAvailableAt": "2022-02-17T00:00:00.000Z",
+          "contentRating": "TV-MA",
+          "ratings": [
+            {
+              "source": "community",
+              "value": 8.4,
+              "type": "audience"
+            }
+          ],
+          "genres": [
+            {
+              "id": 209365534,
+              "name": "Drama"
+            },
+            {
+              "id": 1606446744,
+              "name": "Mystery"
+            },
+            {
+              "id": 4007800558,
+              "name": "Sci-Fi & Fantasy"
+            }
+          ],
+          "actors": [
+            {
+              "id": "4f68f02ab5f5160c0a5c98b61d8c2897",
+              "name": "Adam Scott",
+              "role": "Mark Scout",
+              "thumb": "/Items/4f68f02ab5f5160c0a5c98b61d8c2897/Images/Primary"
+            },
+            {
+              "id": "b9e412c2dc17d55fcbc6c0877376e6a0",
+              "name": "Britt Lower",
+              "role": "Helly Riggs",
+              "thumb": "/Items/b9e412c2dc17d55fcbc6c0877376e6a0/Images/Primary"
+            },
+            {
+              "id": "a6f07b7712cb0f08da1af2edd42e6a8b",
+              "name": "Tramell Tillman",
+              "role": "Seth Milchick",
+              "thumb": "/Items/a6f07b7712cb0f08da1af2edd42e6a8b/Images/Primary"
+            },
+            {
+              "id": "019d7881764b94b1d833463fe0d8bf46",
+              "name": "Zach Cherry",
+              "role": "Dylan George",
+              "thumb": "/Items/019d7881764b94b1d833463fe0d8bf46/Images/Primary"
+            },
+            {
+              "id": "8fa306fe0ad73a8c60cca56a7b8dc68b",
+              "name": "Patricia Arquette",
+              "role": "Harmony Cobel",
+              "thumb": "/Items/8fa306fe0ad73a8c60cca56a7b8dc68b/Images/Primary"
+            },
+            {
+              "id": "962751e1747c9f14040c65346af2f442",
+              "name": "Jen Tullock",
+              "role": "Devon Scout-Hale",
+              "thumb": "/Items/962751e1747c9f14040c65346af2f442/Images/Primary"
+            },
+            {
+              "id": "10d4ac8190c469866feafac2795c5711",
+              "name": "Michael Chernus",
+              "role": "Ricken Hale",
+              "thumb": "/Items/10d4ac8190c469866feafac2795c5711/Images/Primary"
+            },
+            {
+              "id": "c62770fbfcc994dc7ed0beb86c85e407",
+              "name": "Dichen Lachman",
+              "role": "Ms. Casey",
+              "thumb": "/Items/c62770fbfcc994dc7ed0beb86c85e407/Images/Primary"
+            },
+            {
+              "id": "5caf74bcd4d6d2d1cebfbd1bf917b71e",
+              "name": "Sarah Bock",
+              "role": "Eustice Huang",
+              "thumb": "/Items/5caf74bcd4d6d2d1cebfbd1bf917b71e/Images/Primary"
+            },
+            {
+              "id": "b79193ec51d23f93cdf57faa44e30b93",
+              "name": "John Turturro",
+              "role": "Irving Bailiff",
+              "thumb": "/Items/b79193ec51d23f93cdf57faa44e30b93/Images/Primary"
+            },
+            {
+              "id": "b187ccf4a2ea0aaf6b35bc44fa247433",
+              "name": "Christopher Walken",
+              "role": "Burt Goodman",
+              "thumb": "/Items/b187ccf4a2ea0aaf6b35bc44fa247433/Images/Primary"
+            },
+            {
+              "id": "14b8700f3ccae988d6f0c43a6eac6cf1",
+              "name": "Jeff McCarthy",
+              "role": "Nature Documentary Voice (voice)",
+              "thumb": "/Items/14b8700f3ccae988d6f0c43a6eac6cf1/Images/Primary"
+            },
+            {
+              "id": "0412331315807a4be17bee6af510bff0",
+              "name": "Hudson Flynn",
+              "role": "WMC Activist 1"
+            },
+            {
+              "id": "add44bfd81864ac1f4aafd7cf67ca33c",
+              "name": "Ruby Stevens",
+              "role": "WMC Activist 2"
+            },
+            {
+              "id": "454ee9c6027082af67fd647346ec1a91",
+              "name": "Alexis Cofield",
+              "role": "Checkout Girl"
+            }
+          ],
+          "labels": [
+            "office",
+            "workplace",
+            "memory",
+            "office politics",
+            "brain surgery",
+            "thriller"
+          ],
+          "studios": [
+            "Apple TV",
+            "Endeavor Content",
+            "Red Hour",
+            "Fifth Season",
+            "Animals & People",
+            "Westward"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -10,56 +10,56 @@ describe("the space back Upcoming last showed", () => {
   it.effect("by candidate: the last one shown, nothing for one never sure", () =>
     Effect.gen(function*() {
       const shown = yield* ShownSpaceBack
-      expect(yield* shown.of(7)).toBeUndefined()
-      yield* shown.remember(new Map([[7, 24_000_000_000], [8, 42_000_000_000]]))
-      yield* shown.remember(new Map([[7, 5_000_000_000]]))
-      expect(yield* shown.of(7)).toBe(5_000_000_000)
+      expect(yield* shown.of("deletion-7")).toBeUndefined()
+      yield* shown.remember(new Map([["deletion-7", 24_000_000_000], ["deletion-8", 42_000_000_000]]))
+      yield* shown.remember(new Map([["deletion-7", 5_000_000_000]]))
+      expect(yield* shown.of("deletion-7")).toBe(5_000_000_000)
       // A later list without it doesn't forget it: it may be the one being carried out.
-      expect(yield* shown.of(8)).toBe(42_000_000_000)
+      expect(yield* shown.of("deletion-8")).toBe(42_000_000_000)
     }).pipe(Effect.provide(Shown)))
 
   it.effect("nothing back is never remembered: it would hide a size shown before", () =>
     Effect.gen(function*() {
       const shown = yield* ShownSpaceBack
-      yield* shown.remember(new Map([[7, 24_000_000_000]]))
-      yield* shown.remember(new Map([[7, 0], [9, 0]]))
-      expect(yield* shown.of(7)).toBe(24_000_000_000)
-      expect(yield* shown.of(9)).toBeUndefined()
+      yield* shown.remember(new Map([["deletion-7", 24_000_000_000]]))
+      yield* shown.remember(new Map([["deletion-7", 0], ["deletion-9", 0]]))
+      expect(yield* shown.of("deletion-7")).toBe(24_000_000_000)
+      expect(yield* shown.of("deletion-9")).toBeUndefined()
     }).pipe(Effect.provide(Shown)))
 
   it.effect("the torrents holding a deletion's files: the last said, none once it gives its space back", () =>
     Effect.gen(function*() {
       const shown = yield* ShownSpaceBack
-      expect(yield* shown.heldBy(7)).toEqual([])
-      yield* shown.remember(new Map(), new Map([[7, ["aaa", "bbb"]]]))
-      yield* shown.remember(new Map(), new Map([[7, ["aaa"]]]))
-      expect(yield* shown.heldBy(7)).toEqual(["aaa"])
+      expect(yield* shown.heldBy("deletion-7")).toEqual([])
+      yield* shown.remember(new Map(), new Map([["deletion-7", ["aaa", "bbb"]]]))
+      yield* shown.remember(new Map(), new Map([["deletion-7", ["aaa"]]]))
+      expect(yield* shown.heldBy("deletion-7")).toEqual(["aaa"])
       // A later look without it forgets nothing: it may be the one being carried out.
       yield* shown.remember(new Map(), new Map())
-      expect(yield* shown.heldBy(7)).toEqual(["aaa"])
-      yield* shown.remember(new Map([[7, 5]]), new Map())
-      expect(yield* shown.heldBy(7)).toEqual([])
+      expect(yield* shown.heldBy("deletion-7")).toEqual(["aaa"])
+      yield* shown.remember(new Map([["deletion-7", 5]]), new Map())
+      expect(yield* shown.heldBy("deletion-7")).toEqual([])
     }).pipe(Effect.provide(Shown)))
 
   it.effect("a torrent now holding a deletion's files: the space it gave back before is no longer said", () =>
     Effect.gen(function*() {
       const shown = yield* ShownSpaceBack
-      yield* shown.remember(new Map([[7, 5]]))
+      yield* shown.remember(new Map([["deletion-7", 5]]))
       // A cross-seed added since: Upcoming says who holds the files, it isn't unsure.
-      yield* shown.remember(new Map(), new Map([[7, ["aaa"]]]))
-      expect(yield* shown.of(7)).toBeUndefined()
-      expect(yield* shown.heldBy(7)).toEqual(["aaa"])
+      yield* shown.remember(new Map(), new Map([["deletion-7", ["aaa"]]]))
+      expect(yield* shown.of("deletion-7")).toBeUndefined()
+      expect(yield* shown.heldBy("deletion-7")).toEqual(["aaa"])
     }).pipe(Effect.provide(Shown)))
 
   it.effect("a thousand at most: the longest not shown are let go first", () =>
     Effect.gen(function*() {
       const shown = yield* ShownSpaceBack
-      yield* shown.remember(new Map(Array.from({ length: 1000 }, (_, index) => [index, 1] as const)))
-      yield* shown.remember(new Map([[0, 2]]))
-      yield* shown.remember(new Map([[1000, 3]]))
-      expect(yield* shown.of(0)).toBe(2)
-      expect(yield* shown.of(1)).toBeUndefined()
-      expect(yield* shown.of(1000)).toBe(3)
+      yield* shown.remember(new Map(Array.from({ length: 1000 }, (_, index) => [`deletion-${index}`, 1] as const)))
+      yield* shown.remember(new Map([["deletion-0", 2]]))
+      yield* shown.remember(new Map([["deletion-1000", 3]]))
+      expect(yield* shown.of("deletion-0")).toBe(2)
+      expect(yield* shown.of("deletion-1")).toBeUndefined()
+      expect(yield* shown.of("deletion-1000")).toBe(3)
     }).pipe(Effect.provide(Shown)))
 
   it.effect("the finished torrents: one no longer listed is kept as gone from its client, with its size", () =>
@@ -137,7 +137,7 @@ describe("the space back Upcoming last showed, kept by Quai Home", () => {
     Effect.gen(function*() {
       yield* Effect.gen(function*() {
         const shown = yield* ShownSpaceBack
-        yield* shown.remember(new Map([[7, 24_000_000_000]]), new Map([[8, ["bbb"]]]))
+        yield* shown.remember(new Map([["deletion-7", 24_000_000_000]]), new Map([["deletion-8", ["bbb"]]]))
         yield* shown.rememberSeeds([{ hash: "aaa", size: 2e9 }], new Map([["aaa", 2e9]]), [
           { hashes: ["aaa"], elsewhere: false }
         ])
@@ -146,8 +146,8 @@ describe("the space back Upcoming last showed, kept by Quai Home", () => {
       // Another start of Quai Home, on the same documents.
       yield* Effect.gen(function*() {
         const shown = yield* ShownSpaceBack
-        expect(yield* shown.of(7)).toBe(24_000_000_000)
-        expect(yield* shown.heldBy(8)).toEqual(["bbb"])
+        expect(yield* shown.of("deletion-7")).toBe(24_000_000_000)
+        expect(yield* shown.heldBy("deletion-8")).toEqual(["bbb"])
         expect([...(yield* shown.seeds)]).toEqual([
           ["aaa", { size: 2e9, frees: 2e9, present: false, shares: ["aaa"], alone: true }]
         ])
@@ -159,10 +159,10 @@ describe("the space back Upcoming last showed, kept by Quai Home", () => {
       const documents = yield* HomeDocuments
       yield* documents.put(shownSpaceBackKey, { deletions: "none" })
       const shown = yield* ShownSpaceBack
-      expect(yield* shown.of(7)).toBeUndefined()
-      yield* shown.remember(new Map([[7, 5]]))
+      expect(yield* shown.of("deletion-7")).toBeUndefined()
+      yield* shown.remember(new Map([["deletion-7", 5]]))
       expect(Option.getOrUndefined(yield* documents.get(shownSpaceBackKey))).toEqual({
-        deletions: [[7, 5]],
+        deletions: [["deletion-7", 5]],
         held: [],
         seeds: []
       })
@@ -182,15 +182,20 @@ describe("the space back Upcoming last showed, kept by Quai Home", () => {
       }
       yield* Effect.gen(function*() {
         const shown = yield* ShownSpaceBack
-        yield* shown.remember(new Map([[8, 42]]))
-        expect(yield* shown.of(8)).toBe(42)
-        expect(yield* shown.of(7)).toBeUndefined()
+        yield* shown.remember(new Map([["deletion-8", 42]]))
+        expect(yield* shown.of("deletion-8")).toBe(42)
+        expect(yield* shown.of("deletion-7")).toBeUndefined()
         expect(kept.get(shownSpaceBackKey)).toEqual({ deletions: [[7, 24]], seeds: [] })
         // Once they answer, what they kept is read under what was remembered meanwhile, and both are written.
         online = true
-        expect(yield* shown.of(7)).toBe(24)
-        yield* shown.remember(new Map([[9, 1]]))
-        expect(kept.get(shownSpaceBackKey)).toEqual({ deletions: [[7, 24], [8, 42], [9, 1]], held: [], seeds: [] })
+        expect(yield* shown.of("deletion-7")).toBe(24)
+        yield* shown.remember(new Map([["deletion-9", 1]]))
+        // What was kept by Reclaimerr's candidate id, before Maintainerr was read, is that candidate's fix id.
+        expect(kept.get(shownSpaceBackKey)).toEqual({
+          deletions: [["deletion-7", 24], ["deletion-8", 42], ["deletion-9", 1]],
+          held: [],
+          seeds: []
+        })
       }).pipe(Effect.provide(ShownSpaceBack.layer), Effect.provideService(HomeDocuments, documents))
     }))
 })

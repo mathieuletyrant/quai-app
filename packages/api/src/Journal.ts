@@ -28,6 +28,7 @@ export const JournalSource = Schema.Literals([
     "silo",
     "seerr",
     "reclaimerr",
+    "maintainerr",
     "cleanuparr",
     "bazarr"
   ])
@@ -55,6 +56,7 @@ export const journalSourceNames: Record<JournalSource, string> = {
   silo: "Silo",
   seerr: "Seerr",
   reclaimerr: "Reclaimerr",
+  maintainerr: "Maintainerr",
   cleanuparr: "Cleanuparr",
   bazarr: "Bazarr",
   apple: "Apple",

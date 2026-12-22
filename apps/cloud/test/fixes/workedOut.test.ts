@@ -9,7 +9,8 @@ const found = (id: string, service: FixService, kind: Fix["kind"] = "importBlock
   target: { kind: "movie", movieId: 1 } as unknown as Detected["target"]
 })
 
-const planned = { id: 7 } as unknown as Planned
+const planned = { service: "reclaimerr", id: 7, deletesAt: 20 } as unknown as Planned
+const collected = { service: "maintainerr", id: 7, deletesAt: 10 } as unknown as Planned
 
 const reading = (detection: Partial<Detection>): Detection => ({
   detected: [],
@@ -51,6 +52,21 @@ describe("a working out after the last", () => {
     const silent = carryOver(first, reading({ unavailable: ["reclaimerr"] }), 2_000)
     expect(ids(silent)).toEqual(["d1"])
     expect(silent.planned).toEqual([planned])
+  })
+
+  it("each service that plans deletions keeps its own while silent, beside what the other says now", () => {
+    const both = carryOver(
+      undefined,
+      reading({ planned: [collected, planned], read: ["reclaimerr", "maintainerr"] }),
+      1_000
+    )
+    // Maintainerr silent: its planned deletion stays, soonest first, with Reclaimerr's as read now.
+    const silent = carryOver(both, reading({ planned: [planned], unavailable: ["maintainerr"] }), 2_000)
+    expect(silent.planned).toEqual([collected, planned])
+    // Back, and with nothing planned anymore: nothing of before is kept.
+    expect(carryOver(silent, reading({ planned: [planned] }), 3_000).planned).toEqual([planned])
+    // No longer reached at all: it isn't silent, what it gave goes.
+    expect(carryOver(both, reading({}), 2_000).planned).toEqual([])
   })
 
   it("back, a service says again what is there: nothing it gave before is kept", () => {

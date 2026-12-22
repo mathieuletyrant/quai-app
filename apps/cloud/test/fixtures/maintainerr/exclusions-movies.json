@@ -1,0 +1,199 @@
+{
+  "totalSize": 1,
+  "items": [
+    {
+      "id": 1,
+      "mediaServerId": "da0fc1174d13ffeaa79c09237a233aca",
+      "ruleGroupId": 1,
+      "parent": "da0fc1174d13ffeaa79c09237a233aca",
+      "type": "movie",
+      "mediaData": {
+        "id": "da0fc1174d13ffeaa79c09237a233aca",
+        "title": "Up",
+        "guid": "da0fc1174d13ffeaa79c09237a233aca",
+        "type": "movie",
+        "addedAt": "2026-12-22T15:01:03.362Z",
+        "providerIds": {
+          "imdb": [
+            "tt1049413"
+          ],
+          "tmdb": [
+            "14160"
+          ],
+          "tvdb": [],
+          "sportarr": []
+        },
+        "mediaSources": [
+          {
+            "id": "da0fc1174d13ffeaa79c09237a233aca",
+            "duration": 20015,
+            "bitrate": 30319,
+            "width": 320,
+            "height": 240,
+            "aspectRatio": 1.3333333333333333,
+            "audioChannels": 1,
+            "audioCodec": "aac",
+            "videoCodec": "h264",
+            "videoResolution": "320x240",
+            "container": "mkv",
+            "sizeBytes": 75855
+          }
+        ],
+        "path": "/media/movies/Up (2009)/Up (2009).mkv",
+        "library": {
+          "id": "",
+          "title": ""
+        },
+        "summary": "Carl Fredricksen spent his entire life dreaming of exploring the globe and experiencing life to its fullest. But at age 78, life seems to have passed him by, until a twist of fate (and a persistent 8-year old Wilderness Explorer named Russell) gives him a new lease on life.",
+        "year": 2009,
+        "durationMs": 20015,
+        "originallyAvailableAt": "2009-05-28T00:00:00.000Z",
+        "contentRating": "PG",
+        "ratings": [
+          {
+            "source": "community",
+            "value": 7.959,
+            "type": "audience"
+          },
+          {
+            "source": "critic",
+            "value": 9.8,
+            "type": "critic"
+          }
+        ],
+        "genres": [
+          {
+            "id": 3481138675,
+            "name": "Animation"
+          },
+          {
+            "id": 2713839100,
+            "name": "Comedy"
+          },
+          {
+            "id": 2516217107,
+            "name": "Family"
+          },
+          {
+            "id": 347867403,
+            "name": "Adventure"
+          }
+        ],
+        "actors": [
+          {
+            "id": "61968aef52567247b885da53771ea71b",
+            "name": "Ed Asner",
+            "role": "Carl Fredricksen (voice)",
+            "thumb": "/Items/61968aef52567247b885da53771ea71b/Images/Primary"
+          },
+          {
+            "id": "f51b0fde315524be0065bf9a19e97a3f",
+            "name": "Christopher Plummer",
+            "role": "Charles Muntz (voice)",
+            "thumb": "/Items/f51b0fde315524be0065bf9a19e97a3f/Images/Primary"
+          },
+          {
+            "id": "53c31a4c1afe4037b39b0faac9ff4b25",
+            "name": "Jordan Nagai",
+            "role": "Russell (voice)",
+            "thumb": "/Items/53c31a4c1afe4037b39b0faac9ff4b25/Images/Primary"
+          },
+          {
+            "id": "a40907a3c0ad56b2dcd2cb95dabe1ab2",
+            "name": "Bob Peterson",
+            "role": "Dug / Alpha (voice)",
+            "thumb": "/Items/a40907a3c0ad56b2dcd2cb95dabe1ab2/Images/Primary"
+          },
+          {
+            "id": "e1e17ee1bba91fe83f4274e29eeaadfc",
+            "name": "Delroy Lindo",
+            "role": "Beta (voice)",
+            "thumb": "/Items/e1e17ee1bba91fe83f4274e29eeaadfc/Images/Primary"
+          },
+          {
+            "id": "6be9ca15a44e72499d742ec54ec9e55f",
+            "name": "Jerome Ranft",
+            "role": "Gamma (voice)"
+          },
+          {
+            "id": "6a3456d0ae0ced2f8075c3445e41749f",
+            "name": "John Ratzenberger",
+            "role": "Construction Foreman Tom (voice)",
+            "thumb": "/Items/6a3456d0ae0ced2f8075c3445e41749f/Images/Primary"
+          },
+          {
+            "id": "c29721286cfd03a7a6eb89f61a625d7b",
+            "name": "David Kaye",
+            "role": "Newsreel Announcer (voice)",
+            "thumb": "/Items/c29721286cfd03a7a6eb89f61a625d7b/Images/Primary"
+          },
+          {
+            "id": "ce19e2b687857e5e0787cf3bcc0bdc0b",
+            "name": "Elie Docter",
+            "role": "Young Ellie (voice)"
+          },
+          {
+            "id": "21e2bd420d1a1f6483f5360996fce579",
+            "name": "Jeremy Leary",
+            "role": "Young Carl (voice)",
+            "thumb": "/Items/21e2bd420d1a1f6483f5360996fce579/Images/Primary"
+          },
+          {
+            "id": "54499ad8d62872b2fb9d1278ff72eaa8",
+            "name": "Mickie McGowan",
+            "role": "Police Officer Edith (voice)",
+            "thumb": "/Items/54499ad8d62872b2fb9d1278ff72eaa8/Images/Primary"
+          },
+          {
+            "id": "23d82975ad1e35f5171c6385a37e568a",
+            "name": "Danny Mann",
+            "role": "Construction Worker Steve (voice)",
+            "thumb": "/Items/23d82975ad1e35f5171c6385a37e568a/Images/Primary"
+          },
+          {
+            "id": "ac4ee3a5455898799891bd6c057971db",
+            "name": "Donald Fullilove",
+            "role": "Nurse George (voice)",
+            "thumb": "/Items/ac4ee3a5455898799891bd6c057971db/Images/Primary"
+          },
+          {
+            "id": "833fe0362d58330eb411b75fc402a9b3",
+            "name": "Jess Harnell",
+            "role": "Nurse AJ (voice)",
+            "thumb": "/Items/833fe0362d58330eb411b75fc402a9b3/Images/Primary"
+          },
+          {
+            "id": "af61507d8eb86fa5e1ac9c4857ca669e",
+            "name": "Josh Cooley",
+            "role": "Omega (voice)",
+            "thumb": "/Items/af61507d8eb86fa5e1ac9c4857ca669e/Images/Primary"
+          }
+        ],
+        "labels": [
+          "central and south america",
+          "age difference",
+          "villain",
+          "balloon",
+          "travel",
+          "dog",
+          "duringcreditsstinger",
+          "pets",
+          "death of wife",
+          "exploring",
+          "wonder",
+          "senior",
+          "3d animation",
+          "inspirational",
+          "floating house",
+          "cheerful",
+          "disheartening",
+          "enthusiastic",
+          "pixar"
+        ],
+        "studios": [
+          "Pixar"
+        ]
+      }
+    }
+  ]
+}

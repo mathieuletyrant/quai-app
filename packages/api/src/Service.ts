@@ -15,6 +15,7 @@ export const Service = Schema.Literals([
   "plex",
   "silo",
   "reclaimerr",
+  "maintainerr",
   "seerr",
   "cleanuparr",
   "prowlarr",

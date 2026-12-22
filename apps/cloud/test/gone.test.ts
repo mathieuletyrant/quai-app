@@ -489,7 +489,7 @@ describe("gone: a planned deletion Reclaimerr carried out", () => {
         yield* home.connect
         yield* paired("Mathieu", "note-mathieu", ["plannedDeletion"])
         yield* (yield* Hub).sync
-        yield* (yield* ShownSpaceBack).remember(new Map([[7, 24_490_000_000]]))
+        yield* (yield* ShownSpaceBack).remember(new Map([["deletion-7", 24_490_000_000]]))
         yield* home.snapshot(deletionsWatchId, fixture("real/reclaimerr/candidates.json"))
         yield* home.snapshot(deletedWatch, vampireDeleted)
         expect(pushed(apple)).toEqual([
@@ -529,7 +529,7 @@ describe("gone: a planned deletion Reclaimerr carried out", () => {
         yield* (yield* Hub).sync
         yield* home.snapshot(deletionsWatchId, fixture("real/reclaimerr/candidates.json"))
         // Upcoming showed it the day before, while the version was Radarr's file.
-        yield* (yield* ShownSpaceBack).remember(new Map([[8, 5_451_136_556]]))
+        yield* (yield* ShownSpaceBack).remember(new Map([["deletion-8", 5_451_136_556]]))
         const unmonitoredWatch = fileEventsWatchId("candidate.unmonitored")
         yield* home.snapshot(unmonitoredWatch, {
           items: [{
@@ -567,7 +567,7 @@ describe("gone: a planned deletion Reclaimerr carried out", () => {
         yield* paired("Mathieu", "note-mathieu", ["plannedDeletion"])
         yield* (yield* Hub).sync
         // Upcoming showed less while a torrent still held part of it: the torrent has gone since.
-        yield* (yield* ShownSpaceBack).remember(new Map([[7, 1_000_000_000]]))
+        yield* (yield* ShownSpaceBack).remember(new Map([["deletion-7", 1_000_000_000]]))
         yield* home.snapshot(deletionsWatchId, fixture("real/reclaimerr/candidates.json"))
         yield* home.snapshot(deletedWatch, vampireDeleted)
         expect(pushed(apple)).toEqual([
@@ -869,7 +869,7 @@ describe("gone: a watched movie, from the library to its last copy", () => {
         yield* (yield* Hub).sync
         // Upcoming's last look, the movie still in the library: its torrent holds the file past the deletion.
         // (A movie version deleted can't be told from Radarr anymore: what was last shown says it.)
-        yield* (yield* ShownSpaceBack).remember(new Map(), new Map([[9, [runner]]]))
+        yield* (yield* ShownSpaceBack).remember(new Map(), new Map([["deletion-9", [runner]]]))
         yield* home.snapshot(deletionsWatchId, fixture("real/reclaimerr/candidates.json"))
         yield* home.snapshot(deletedWatch, runnerDeleted)
         expect(yield* marks).toEqual([["reclaimerr", "Deleted · 1 torrent left", undefined]])
@@ -904,7 +904,7 @@ describe("gone: a watched movie, from the library to its last copy", () => {
         yield* paired("Mathieu", "note-mathieu", ["plannedDeletion", "seedCleanup"])
         yield* (yield* Hub).sync
         // Upcoming's last look, the torrent already gone: the deletion alone gives the space back.
-        yield* (yield* ShownSpaceBack).remember(new Map([[9, size]]))
+        yield* (yield* ShownSpaceBack).remember(new Map([["deletion-9", size]]))
         yield* home.snapshot(deletionsWatchId, fixture("real/reclaimerr/candidates.json"))
         yield* home.snapshot(deletedWatch, runnerDeleted)
         expect(yield* marks).toEqual([["reclaimerr", "Deleted", size]])
@@ -918,7 +918,7 @@ describe("gone: a watched movie, from the library to its last copy", () => {
         yield* TestClock.setTime(now)
         const home = yield* makeFakeHome({ services: [...services], answer: watchedHome([]) })
         yield* home.connect
-        yield* (yield* ShownSpaceBack).remember(new Map(), new Map([[9, [runner]]]))
+        yield* (yield* ShownSpaceBack).remember(new Map(), new Map([["deletion-9", [runner]]]))
         yield* home.snapshot(deletionsWatchId, fixture("real/reclaimerr/candidates.json"))
         yield* home.snapshot(deletedWatch, runnerDeleted)
         expect(yield* marks).toEqual([["reclaimerr", "Deleted", undefined]])
@@ -935,7 +935,7 @@ describe("gone: a watched movie, from the library to its last copy", () => {
           answer: (call) => call.service === "qbittorrent" ? { status: 500 } : silent(call)
         })
         yield* home.connect
-        yield* (yield* ShownSpaceBack).remember(new Map(), new Map([[9, [runner]]]))
+        yield* (yield* ShownSpaceBack).remember(new Map(), new Map([["deletion-9", [runner]]]))
         yield* home.snapshot(deletionsWatchId, fixture("real/reclaimerr/candidates.json"))
         yield* home.snapshot(deletedWatch, runnerDeleted)
         expect(yield* marks).toEqual([["reclaimerr", "Deleted", undefined]])

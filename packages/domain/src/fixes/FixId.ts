@@ -2,7 +2,7 @@ import type { FixService } from "@quai/api"
 
 /**
  * How a fix id is written, and read back: the only code that knows. A fix id names its problem
- * (`blocked-radarr-41`, `missing-movie-48`, `unmonitored-movie-51`, `missing-season-3-2`, `unmonitored-series-3`, `deletion-42`,
+ * (`blocked-radarr-41`, `missing-movie-48`, `unmonitored-movie-51`, `missing-season-3-2`, `unmonitored-series-3`, `deletion-42`, `deletion-maintainerr-42`,
  * `low-ratio-c411`, `ratio-back-v3x`,
  * `removal-0195f0e2-7c1a-7d3e-9a10-2f5e8b3c4d01`), stays the same
  * while the problem lasts (what the user hid is kept under it) and tells which service to read
@@ -16,7 +16,7 @@ export type FixRef =
   | { readonly _tag: "NotMonitoredMovie"; readonly movieId: number }
   | { readonly _tag: "MissingSeason"; readonly seriesId: number; readonly seasonNumber: number }
   | { readonly _tag: "NotMonitoredSeries"; readonly seriesId: number }
-  | { readonly _tag: "Deletion"; readonly candidateId: number }
+  | { readonly _tag: "Deletion"; readonly service: "reclaimerr" | "maintainerr"; readonly deletionId: number }
   | { readonly _tag: "Removal"; readonly downloadItemId: string }
   | { readonly _tag: "LowRatio"; readonly tracker: string }
   | { readonly _tag: "RatioBack"; readonly tracker: string }
@@ -36,8 +36,13 @@ export const missingSeason = (seriesId: number, seasonNumber: number) => `missin
 /** A series with aired episodes missing that Sonarr monitors none of. */
 export const notMonitoredSeries = (seriesId: number) => `unmonitored-series-${seriesId}`
 
-/** A title Reclaimerr is going to delete. */
-export const deletion = (candidateId: number) => `deletion-${candidateId}`
+/**
+ * A planned deletion, by its service's id of it. Reclaimerr's, the first Quai read, goes unnamed
+ * (`deletion-42`: what a user hid before stays hidden); another service's names it
+ * (`deletion-maintainerr-42`), two services giving the same number.
+ */
+export const deletion = (service: "reclaimerr" | "maintainerr", deletionId: number) =>
+  service === "reclaimerr" ? `deletion-${deletionId}` : `deletion-${service}-${deletionId}`
 
 /**
  * A download Cleanuparr is going to remove, by Cleanuparr's id of it (a UUID, lowercase): stable
@@ -65,8 +70,14 @@ export const parse = (id: string): FixRef | undefined => {
   if (season !== null) return { _tag: "MissingSeason", seriesId: Number(season[1]), seasonNumber: Number(season[2]) }
   const unmonitoredSeries = /^unmonitored-series-(\d+)$/.exec(id)
   if (unmonitoredSeries !== null) return { _tag: "NotMonitoredSeries", seriesId: Number(unmonitoredSeries[1]) }
-  const candidate = /^deletion-(\d+)$/.exec(id)
-  if (candidate !== null) return { _tag: "Deletion", candidateId: Number(candidate[1]) }
+  const planned = /^deletion-(?:(maintainerr)-)?(\d+)$/.exec(id)
+  if (planned !== null) {
+    return {
+      _tag: "Deletion",
+      service: planned[1] === undefined ? "reclaimerr" : "maintainerr",
+      deletionId: Number(planned[2])
+    }
+  }
   const low = /^low-ratio-([a-z0-9][a-z0-9-]{0,39})$/.exec(id)
   if (low !== null) return { _tag: "LowRatio", tracker: low[1]! }
   const back = /^ratio-back-([a-z0-9][a-z0-9-]{0,39})$/.exec(id)
@@ -90,7 +101,7 @@ export const serviceOf = (id: string): FixService | undefined => {
     case "NotMonitoredSeries":
       return "sonarr"
     case "Deletion":
-      return "reclaimerr"
+      return ref.service
     case "Removal":
       return "cleanuparr"
     case "LowRatio":

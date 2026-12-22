@@ -3,7 +3,7 @@ import SwiftUI
 typealias UpcomingItem = Components.Schemas.UpcomingItem
 
 /// Upcoming: what the stack will do on its own, by date. What comes (Radarr's and Sonarr's
-/// releases, 14 days) and what goes (Reclaimerr's deletions, Cleanuparr's removals and seed
+/// releases, 14 days) and what goes (Reclaimerr's and Maintainerr's deletions, Cleanuparr's removals and seed
 /// cleanups), with the space that really comes back. Read only: a row opens its title, and a deletion or a
 /// removal To fix too, while it lists it.
 /// As a list by period or as a calendar week by week, the iPhone's choice (GLOSSARY: Upcoming's view).
@@ -118,7 +118,7 @@ struct UpcomingView: View {
         switch filter {
         case .all: "Nothing coming or going in the next 14 days."
         case .coming: "Nothing out in the next 14 days."
-        case .going: "Nothing going. Reclaimerr and Cleanuparr plan nothing."
+        case .going: "Nothing going. Nothing is planned."
         }
     }
 

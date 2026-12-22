@@ -7371,6 +7371,7 @@
           "silo",
           "seerr",
           "reclaimerr",
+          "maintainerr",
           "cleanuparr",
           "bazarr",
           "apple",
@@ -8003,6 +8004,7 @@
           "plex",
           "silo",
           "reclaimerr",
+          "maintainerr",
           "seerr",
           "cleanuparr",
           "prowlarr",
@@ -8819,6 +8821,7 @@
           "radarr",
           "sonarr",
           "reclaimerr",
+          "maintainerr",
           "cleanuparr",
           "qbittorrent",
           "transmission",
@@ -9886,6 +9889,7 @@
           "radarr",
           "sonarr",
           "reclaimerr",
+          "maintainerr",
           "cleanuparr",
           "prowlarr"
         ]

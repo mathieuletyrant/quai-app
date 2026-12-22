@@ -5,7 +5,10 @@ import type { SeriesTarget } from "./series.ts"
 /** A planned deletion: what its service is going to delete, by that service's id of it. */
 export interface DeletionTarget {
   readonly kind: "deletion"
+  readonly service: "reclaimerr" | "maintainerr"
   readonly deletionId: number
+  /** The media server's id of what goes: what Maintainerr excludes it by. */
+  readonly mediaServerId?: string | undefined
   /** The Radarr movie or the Sonarr series it is, when found: the title its Upcoming row opens. */
   readonly libraryId?: string | undefined
 }

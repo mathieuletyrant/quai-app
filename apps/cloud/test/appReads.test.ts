@@ -7,6 +7,7 @@ import {
   HomeProtocol,
   isLaterDownloadClient,
   isLaterMediaServer,
+  isMaintainerrService,
   isSiloService
 } from "@quai/api"
 import {
@@ -31,7 +32,8 @@ describe("what the app says it reads", () => {
       vpn: false,
       subtitles: false,
       silo: false,
-      noWebhook: false
+      noWebhook: false,
+      maintainerr: false
     })
     expect(current).toEqual({
       downloadClients: true,
@@ -39,7 +41,8 @@ describe("what the app says it reads", () => {
       vpn: false,
       subtitles: false,
       silo: false,
-      noWebhook: false
+      noWebhook: false,
+      maintainerr: false
     })
     expect(appReadsOf(" other , downloadClients ")).toEqual({
       downloadClients: true,
@@ -47,7 +50,8 @@ describe("what the app says it reads", () => {
       vpn: false,
       subtitles: false,
       silo: false,
-      noWebhook: false
+      noWebhook: false,
+      maintainerr: false
     })
     expect(appReadsOf("")).toEqual({
       downloadClients: false,
@@ -55,7 +59,8 @@ describe("what the app says it reads", () => {
       vpn: false,
       subtitles: false,
       silo: false,
-      noWebhook: false
+      noWebhook: false,
+      maintainerr: false
     })
     expect(appReadsOf("downloadclients")).toEqual({
       downloadClients: false,
@@ -63,7 +68,8 @@ describe("what the app says it reads", () => {
       vpn: false,
       subtitles: false,
       silo: false,
-      noWebhook: false
+      noWebhook: false,
+      maintainerr: false
     })
     expect(appReadsOf("downloadClients,mediaServers")).toEqual({
       downloadClients: true,
@@ -71,7 +77,8 @@ describe("what the app says it reads", () => {
       vpn: false,
       subtitles: false,
       silo: false,
-      noWebhook: false
+      noWebhook: false,
+      maintainerr: false
     })
   })
 
@@ -84,6 +91,18 @@ describe("what the app says it reads", () => {
     // Silo alone, without the media servers after Jellyfin, isn't enough.
     expect(["jellyfin", "plex", "silo"].filter(readable(appReadsOf("silo")))).toEqual(["jellyfin"])
     expect(appReadsOf("mediaServers,silo")).toMatchObject({ mediaServers: true, silo: true, noWebhook: false })
+  })
+
+  it("Maintainerr: an app reads its planned deletions only once it says it reads it", () => {
+    expect(["reclaimerr", "maintainerr"].map(isMaintainerrService)).toEqual([false, true])
+    expect(["reclaimerr", "maintainerr"].filter(readable(before))).toEqual(["reclaimerr"])
+    expect(["reclaimerr", "maintainerr"].filter(readable(appReadsOf("maintainerr")))).toHaveLength(2)
+    const fixes = [{ service: "reclaimerr", id: "deletion-1" }, {
+      service: "maintainerr",
+      id: "deletion-maintainerr-1"
+    }]
+    expect(readableOnly(before, fixes).map((fix) => fix.id)).toEqual(["deletion-1"])
+    expect(readableOnly(appReadsOf("maintainerr"), fixes)).toHaveLength(2)
   })
 
   it("the later media servers are every one but Jellyfin: Plex, which an app reads only once it says so", () => {
@@ -161,7 +180,8 @@ describe("what the app says it reads", () => {
       vpn: true,
       subtitles: false,
       silo: false,
-      noWebhook: false
+      noWebhook: false,
+      maintainerr: false
     })
     expect(appReadsOf("vpn")).toEqual({
       downloadClients: false,
@@ -169,7 +189,8 @@ describe("what the app says it reads", () => {
       vpn: true,
       subtitles: false,
       silo: false,
-      noWebhook: false
+      noWebhook: false,
+      maintainerr: false
     })
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(before))).toEqual(["qbittorrent", "radarr"])
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(appReadsOf("downloadClients,mediaServers")))).toEqual([
@@ -298,7 +319,8 @@ describe("what the app says it reads", () => {
       vpn: false,
       subtitles: true,
       silo: false,
-      noWebhook: false
+      noWebhook: false,
+      maintainerr: false
     })
     expect(["bazarr", "gluetun", "radarr"].filter(readable(readsVpn))).toEqual(["gluetun", "radarr"])
     expect(["bazarr", "gluetun", "radarr"].filter(readable(appReadsOf("vpn,subtitles")))).toHaveLength(3)

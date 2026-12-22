@@ -33,6 +33,8 @@ export const probes: Record<
   silo: { title: "Silo", path: "/api/v2/system/info" },
   // Needs the `system:read` scope; without it Reclaimerr answers 403, which still says it's up.
   reclaimerr: { title: "Reclaimerr", path: "/api/v1/system" },
+  // Its API takes no key.
+  maintainerr: { title: "Maintainerr", path: "/api/app/status" },
   // Public: answers without the key.
   seerr: { title: "Seerr", path: "/api/v1/status" },
   // Public: answers without the key.

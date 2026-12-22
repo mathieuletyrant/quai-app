@@ -87,7 +87,9 @@ struct AlertTests {
     }
 
     @Test func namesWhatEachNotificationIsAbout() {
-        #expect(FixKind.plannedDeletion.services == ["reclaimerr"])
+        #expect(FixKind.plannedDeletion.services == ["reclaimerr", "maintainerr"])
+        // Gone isn't told for Maintainerr: only what Reclaimerr deleted.
+        #expect(GoneKind.plannedDeletion.services == ["reclaimerr"])
         #expect(FixKind.plannedDeletion.label == "Planned deletion")
         #expect(GoneKind.seedCleanup.services == ["cleanuparr"])
     }

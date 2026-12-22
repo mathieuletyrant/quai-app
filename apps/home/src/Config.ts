@@ -75,6 +75,11 @@ export class HomeConfig extends Context.Service<HomeConfig, {
   readonly silo: ServiceEndpoint | null
   /** Reclaimerr's external API: a token from its Settings > Integrations, with `candidates:manage`. */
   readonly reclaimerr: ServiceEndpoint | null
+  /**
+   * Maintainerr: its API takes no key, its address is enough. A login is the one of the web server in
+   * front of it, when it asks for one.
+   */
+  readonly maintainerr: LoginEndpoint | null
   /** Seerr (Jellyseerr, Overseerr): its API key, from Settings > General. */
   readonly seerr: ServiceEndpoint | null
   /** Cleanuparr: its API key, from Settings > Account. */
@@ -194,6 +199,7 @@ export class HomeConfig extends Context.Service<HomeConfig, {
         transmission: yield* login("TRANSMISSION"),
         deluge: yield* login("DELUGE"),
         rtorrent: yield* login("RTORRENT"),
+        maintainerr: yield* login("MAINTAINERR"),
         suggestedUrls,
         accessHeaders,
         webAddresses

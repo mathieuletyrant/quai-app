@@ -492,7 +492,7 @@ describe("space back", () => {
     torrents: ReadonlyArray<TorrentInput>
   ): SpaceBackInput => ({
     deletions: world.deletions.map((deletion, index) => ({
-      candidateId: index,
+      id: String(index),
       title: deletion.title,
       key: deletion.key,
       at: deletion.at,
@@ -520,7 +520,7 @@ describe("space back", () => {
         : { at: torrent.cleanup.at, timing: torrent.cleanup.timing, freesFiles: torrent.cleanup.freesFiles }
     }))
   const plain = (back: ReturnType<typeof spaceBack>) => ({
-    deletions: [...back.deletions].sort(([left], [right]) => left - right),
+    deletions: [...back.deletions].sort(([left], [right]) => Number(left) - Number(right)),
     torrents: [...back.torrents].sort(([left], [right]) => left.localeCompare(right))
   })
   const many = runs(1500)
@@ -537,7 +537,7 @@ describe("space back", () => {
       const torrents = torrentsOf(world)
       const back = spaceBack(inputOf(world, torrents))
       for (const [candidateId, bytes] of back.deletions) {
-        expect(world.deletions[candidateId]).toBeDefined()
+        expect(world.deletions[Number(candidateId)]).toBeDefined()
         expect(bytes).toBeGreaterThan(0)
       }
       for (const [hash, bytes] of back.torrents) {
@@ -583,7 +583,7 @@ describe("space back", () => {
       const back = spaceBack(inputOf(unplaced, torrentsOf(unplaced)))
       world.deletions.forEach((deletion, candidateId) => {
         if (deletion.key === undefined || deletion.sizeBytes === undefined) {
-          expect(back.deletions.has(candidateId)).toBe(false)
+          expect(back.deletions.has(String(candidateId))).toBe(false)
         }
       })
     },
@@ -598,7 +598,7 @@ describe("space back", () => {
       const back = spaceBack(inputOf(copies, torrentsOf(copies)))
       world.deletions.forEach((deletion, candidateId) => {
         if (deletion.key === undefined || deletion.sizeBytes === undefined) return
-        expect(back.deletions.get(candidateId)).toBe(deletion.sizeBytes)
+        expect(back.deletions.get(String(candidateId))).toBe(deletion.sizeBytes)
       })
     },
     many
@@ -617,7 +617,7 @@ describe("space back", () => {
         expect(world.unlinked && world.torrents[index]!.grabbedFor === undefined).toBe(true)
       }
       world.deletions.forEach((deletion, candidateId) => {
-        if (back.deletions.has(candidateId)) expect(deletion.key).toBeDefined()
+        if (back.deletions.has(String(candidateId))) expect(deletion.key).toBeDefined()
       })
     },
     many
@@ -629,7 +629,7 @@ describe("space back", () => {
     { title: Schema.Literals(["Alien", "Heat"]), size: Schema.Literals([1000, 5000]), count: between(1, 4) },
     ({ title, size, count }) => {
       const back = spaceBack({
-        deletions: [{ candidateId: 7, title, key: LibraryId.movie(1), at: 5, sizeBytes: size }],
+        deletions: [{ id: "deletion-7", title, key: LibraryId.movie(1), at: 5, sizeBytes: size }],
         torrents: Array.from({ length: count }, (_, index) => ({
           hash: hashOf(index),
           name: `Solaris.1972.part${index}`,
@@ -643,7 +643,7 @@ describe("space back", () => {
         hardlinks: { movie: true, series: true },
         unlinkedCategory: undefined
       })
-      expect([...back.deletions]).toEqual([[7, size]])
+      expect([...back.deletions]).toEqual([["deletion-7", size]])
     }
   )
 
@@ -652,7 +652,7 @@ describe("space back", () => {
     { title: Schema.Literals(["Alien", "Heat", "Dark Matter"]), size: Schema.Literals([1000, 5000]) },
     ({ title, size }) => {
       const back = spaceBack({
-        deletions: [{ candidateId: 7, title, key: LibraryId.movie(1), at: 5, sizeBytes: 9000 }],
+        deletions: [{ id: "deletion-7", title, key: LibraryId.movie(1), at: 5, sizeBytes: 9000 }],
         torrents: [{
           hash: "hash",
           name: `${title.replace(" ", ".")}.1080p.x264`,
@@ -677,7 +677,7 @@ describe("space back", () => {
     },
     ({ copies }) => {
       const going = copies.map((copy, index) => ({
-        row: { deletion: index },
+        row: { deletion: String(index) },
         earliest: copy.stays ? Infinity : copy.earliest,
         latest: copy.stays ? Infinity : copy.earliest + copy.length
       }))
@@ -701,14 +701,14 @@ describe("the space back Upcoming showed", () => {
     ({ shown }) =>
       Effect.gen(function*() {
         const remembered = yield* ShownSpaceBack
-        const expected = new Map<number, number>()
+        const expected = new Map<string, number>()
         for (const deletions of shown) {
-          const byCandidate = new Map(deletions.map((deletion) => [deletion.candidateId, deletion.bytes]))
+          const byCandidate = new Map(deletions.map((deletion) => [String(deletion.candidateId), deletion.bytes]))
           yield* remembered.remember(byCandidate)
           for (const [candidateId, bytes] of byCandidate) if (bytes > 0) expected.set(candidateId, bytes)
         }
         for (let candidateId = 0; candidateId <= 9; candidateId++) {
-          expect(yield* remembered.of(candidateId)).toBe(expected.get(candidateId))
+          expect(yield* remembered.of(String(candidateId))).toBe(expected.get(String(candidateId)))
         }
       }).pipe(Effect.provide(ShownSpaceBack.layer.pipe(Layer.provide(HomeDocuments.memory))))
   )
@@ -716,11 +716,11 @@ describe("the space back Upcoming showed", () => {
   it.effect("remembers the last 1000 deletions, the oldest let go first", () =>
     Effect.gen(function*() {
       const remembered = yield* ShownSpaceBack
-      yield* remembered.remember(new Map(Array.from({ length: 1200 }, (_, index) => [index, index + 1])))
-      yield* remembered.remember(new Map([[0, 5]]))
-      expect(yield* remembered.of(0)).toBe(5)
-      expect(yield* remembered.of(200)).toBeUndefined()
-      expect(yield* remembered.of(201)).toBe(202)
-      expect(yield* remembered.of(1199)).toBe(1200)
+      yield* remembered.remember(new Map(Array.from({ length: 1200 }, (_, index) => [String(index), index + 1])))
+      yield* remembered.remember(new Map([["0", 5]]))
+      expect(yield* remembered.of("0")).toBe(5)
+      expect(yield* remembered.of("200")).toBeUndefined()
+      expect(yield* remembered.of("201")).toBe(202)
+      expect(yield* remembered.of("1199")).toBe(1200)
     }).pipe(Effect.provide(ShownSpaceBack.layer.pipe(Layer.provide(HomeDocuments.memory)))))
 })

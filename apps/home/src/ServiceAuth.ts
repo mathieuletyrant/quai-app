@@ -105,6 +105,12 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
                   )
                 )
               }
+              case "maintainerr": {
+                const endpoint = endpoints[service]
+                return endpoint === null
+                  ? Effect.fail(new ServiceError({ service, message: "not configured" }))
+                  : send(service, request.pipe(HttpClientRequest.prependUrl(endpoint.url), withLogin(endpoint)))
+              }
               case "rtorrent": {
                 const endpoint = endpoints[service]
                 return endpoint === null

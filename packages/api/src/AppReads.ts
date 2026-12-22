@@ -13,7 +13,8 @@ export const appReadsHeader = "x-quai-reads"
  * it. The media servers added after Jellyfin (`mediaServers`): Plex, and the ones after it. Silo (`silo`),
  * added after Plex. The VPN (`vpn`): Gluetun, the
  * VPN down alert and its button. The subtitles (`subtitles`): Bazarr. The No webhook alert
- * (`noWebhook`).
+ * (`noWebhook`). Maintainerr (`maintainerr`), whose planned deletions an app from before reads only
+ * Reclaimerr's of.
  */
 export const appReads = {
   downloadClients: "downloadClients",
@@ -21,6 +22,7 @@ export const appReads = {
   vpn: "vpn",
   subtitles: "subtitles",
   silo: "silo",
+  maintainerr: "maintainerr",
   noWebhook: "noWebhook"
 } as const
 
@@ -34,6 +36,9 @@ export const isLaterMediaServer = (service: string): boolean =>
 
 /** A media server an app from before `appReads.silo` can't read, though it reads Plex: Silo. */
 export const isSiloService = (service: string): boolean => service === "silo"
+
+/** The service an app from before `appReads.maintainerr` can't read: Maintainerr. */
+export const isMaintainerrService = (service: string): boolean => service === "maintainerr"
 
 /** A service that keeps the VPN, which an app from before `appReads.vpn` can't read: Gluetun. */
 export const isVpnService = (service: string): boolean => VpnService.literals.some((vpn) => vpn === service)

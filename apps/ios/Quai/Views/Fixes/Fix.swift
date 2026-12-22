@@ -119,6 +119,7 @@ extension Components.Schemas.FixService {
         case .radarr: "Radarr"
         case .sonarr: "Sonarr"
         case .reclaimerr: "Reclaimerr"
+        case .maintainerr: "Maintainerr"
         case .cleanuparr: "Cleanuparr"
         case .prowlarr: "Prowlarr"
         }

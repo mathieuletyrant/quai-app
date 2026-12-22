@@ -29,8 +29,8 @@ _Avoid_: the backend, the server (when it could be Quai Home)
 alert settings, the To fix kinds watched, hidden fixes), stored by Quai Home and read by the domain through its home link.
 
 **Service**. One app of the media stack Quai talks to: Radarr, Sonarr, Prowlarr, qBittorrent,
-Transmission, Deluge, rTorrent, Jellyfin, Plex, Silo, Seerr, Reclaimerr, Cleanuparr, Gluetun,
-Bazarr.
+Transmission, Deluge, rTorrent, Jellyfin, Plex, Silo, Seerr, Reclaimerr, Maintainerr, Cleanuparr,
+Gluetun, Bazarr.
 _Avoid_: app, integration (that is the domain's module for a service)
 
 **Download client** (`DownloadClient`, `packages/domain/src/integrations/downloadClient.ts`). The
@@ -933,8 +933,8 @@ deletion, a stuck removal) is listed under the To fix list ("2 let go", `Fixes.l
 after all from its menu; not what is ignored for now, nor a title added not monitored.
 _Avoid_: dismiss
 
-**Keep**. Stopping a planned deletion (Reclaimerr protects the title) or a stuck removal (Cleanuparr
-ignores the download), for good.
+**Keep**. Stopping a planned deletion (Reclaimerr protects the title, Maintainerr excludes it from
+every rule) or a stuck removal (Cleanuparr ignores the download), for good.
 
 ## Upcoming
 
@@ -952,8 +952,12 @@ Upcoming tile from its long press: each keeps its own, on the iPhone only (not p
 preferences), a list until chosen otherwise.
 _Avoid_: mode, layout (that is the Library's, and the Home's)
 
-**Planned deletion**. Reclaimerr removing a title from the library, on its own, at a date it
-planned. It is a fix (notified), and an Upcoming row, then *gone* once Reclaimerr did it.
+**Planned deletion** (`Planned`, `packages/domain/src/fixes/PlannedDeletion.ts`). Reclaimerr or
+Maintainerr removing a title from the library, on its own, at a date it planned: Reclaimerr's
+candidates it deletes by itself, the media of Maintainerr's collections that delete, each its
+collection's days after it entered it (the earliest: Quai doesn't read when Maintainerr's handler
+runs). It is a fix (notified), and an Upcoming row, then *gone* once Reclaimerr did it (what
+Maintainerr did isn't said gone yet).
 _Avoid_: deletion, scheduled deletion, candidate
 
 **Stuck removal**. Cleanuparr's queue cleaner taking a download that doesn't move out of an *arr

@@ -95,6 +95,7 @@ enum JournalLook {
         "tracker": "arrow.up.arrow.down",
         "cleanuparr": "trash",
         "reclaimerr": "trash",
+        "maintainerr": "trash",
         "request": "person",
     ]
 }

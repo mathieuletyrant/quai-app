@@ -12,16 +12,17 @@ import * as LibraryId from "../library/LibraryId.ts"
 /** A title as the library holds it (`LibraryId`): a movie, a series, a season. */
 export type TitleKey = LibraryId.LibraryId
 
-/** A deletion Reclaimerr plans, as space back needs it. */
+/** A planned deletion, as space back needs it. */
 export interface DeletionInput {
-  readonly candidateId: number
-  /** As Reclaimerr names it: "Chainsaw Man – Le Film : L'arc de Reze". */
+  /** Its fix id (`plannedFixId`): what space back is told by, whichever service plans it. */
+  readonly id: string
+  /** As its service names it: "Chainsaw Man – Le Film : L'arc de Reze". */
   readonly title: string
   /** The title it deletes whole; undefined when it isn't known, or only part of it goes. */
   readonly key: TitleKey | undefined
   /** Epoch milliseconds. */
   readonly at: number
-  /** What Reclaimerr says it weighs. */
+  /** What its service says it weighs. */
   readonly sizeBytes: number | undefined
 }
 
@@ -83,11 +84,11 @@ export interface SharedFiles {
 
 export interface SpaceBack {
   /** Bytes that come back when Reclaimerr deletes the candidate. */
-  readonly deletions: ReadonlyMap<number, number>
+  readonly deletions: ReadonlyMap<string, number>
   /** Bytes that come back when the download cleaner takes the torrent, by lowercase hash. */
   readonly torrents: ReadonlyMap<string, number>
   /** The torrents (lowercase hashes) that hold a deletion's files when it isn't surely their last copy, by candidate. */
-  readonly held: ReadonlyMap<number, ReadonlyArray<string>>
+  readonly held: ReadonlyMap<string, ReadonlyArray<string>>
   /**
    * The torrents (lowercase hashes) imported as another title than the one grabbed, and their
    * cross-seeds, that give nothing back: a space once worked out for them was the wrong title's.
@@ -192,7 +193,7 @@ const fileSets = (
 
 /** One copy of the files going: the earliest and latest it can, and the row that says so. */
 interface Going {
-  readonly row: { readonly deletion: number } | { readonly torrent: string }
+  readonly row: { readonly deletion: string } | { readonly torrent: string }
   readonly earliest: number
   readonly latest: number
 }
@@ -416,7 +417,7 @@ const copiesOf = (
   if (set.key === undefined) return undefined
   const deletion = firstDeletionOf(set.key)
   if (deletion !== undefined) {
-    return [...torrents, { row: { deletion: deletion.candidateId }, earliest: deletion.at, latest: deletion.at }]
+    return [...torrents, { row: { deletion: deletion.id }, earliest: deletion.at, latest: deletion.at }]
   }
   // The copy the disk shows stays with no deletion to take it, even if the library lost the title.
   return set.elsewhere === true || input.inLibrary(set.key) ? undefined : torrents
@@ -462,9 +463,9 @@ const outlivedDeletion = (copies: ReadonlyArray<Going> | undefined, last: Going 
  * deletion doesn't surely outlast.
  */
 const lastCopies = (input: SpaceBackInput, sets: ReadonlyArray<FileSet>) => {
-  const deletions = new Map<number, number>()
+  const deletions = new Map<string, number>()
   const torrents = new Map<string, number>()
-  const held = new Map<number, ReadonlyArray<string>>()
+  const held = new Map<string, ReadonlyArray<string>>()
   const firstDeletionOf = firstDeletions(input.deletions)
   for (const set of sets) {
     const copies = copiesOf(input, set, firstDeletionOf)
@@ -504,9 +505,9 @@ export const spaceBack = (input: SpaceBackInput): SpaceBack => {
   const { deletions, held, torrents } = lastCopies(input, sets)
   const holds = holdsOf(sets, input.releases)
   for (const deletion of input.deletions) {
-    if (deletions.has(deletion.candidateId)) continue
+    if (deletions.has(deletion.id)) continue
     const bytes = deletionAlone(input, deletion, holds)
-    if (bytes !== undefined) deletions.set(deletion.candidateId, bytes)
+    if (bytes !== undefined) deletions.set(deletion.id, bytes)
   }
   return { deletions, torrents, held, disproved: disprovedOf(input, sets, torrents) }
 }

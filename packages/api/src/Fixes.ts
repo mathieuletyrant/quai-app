@@ -14,9 +14,10 @@ import { TrackerId } from "./Trackers.ts"
  * for now, let go).
  */
 
-export const FixService = Service.pick(["radarr", "sonarr", "reclaimerr", "cleanuparr", "prowlarr"]).annotate({
-  identifier: "FixService"
-})
+export const FixService = Service.pick(["radarr", "sonarr", "reclaimerr", "maintainerr", "cleanuparr", "prowlarr"])
+  .annotate({
+    identifier: "FixService"
+  })
 export type FixService = typeof FixService.Type
 
 /**
@@ -61,11 +62,14 @@ export const BlockedDownload = Schema.Struct({
   downloadClient: Schema.optionalKey(Schema.String)
 }).annotate({ identifier: "BlockedDownload" })
 
-/** `plannedDeletion`: when Reclaimerr deletes (or moves) the title. */
+/** `plannedDeletion`: when Reclaimerr or Maintainerr deletes (or moves) the title. */
 export const PlannedDeletion = Schema.Struct({
-  /** Epoch seconds: the run of Reclaimerr's deletion task that takes it. In the past: its next run. */
+  /**
+   * Epoch seconds, when the service takes it: the run of its deletion task (Reclaimerr), or the end
+   * of its collection's days (Maintainerr, whose handler runs after that). In the past: its next run.
+   */
   deletesAt: Schema.Finite,
-  /** False when Quai doesn't know the task's schedule: `deletesAt` is then the earliest it goes. */
+  /** False when Quai doesn't know the task's schedule (Maintainerr's never): `deletesAt` is then the earliest it goes. */
   exact: Schema.Boolean,
   operation: Schema.Literals(["delete", "move"])
 }).annotate({ identifier: "PlannedDeletion" })

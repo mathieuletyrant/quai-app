@@ -91,24 +91,25 @@ describe("deletion and removal rows", () => {
       actions: ["keep", "letGo"],
       deletion: { deletesAt, exact, operation: "delete" }
     },
-    target: { kind: "deletion", deletionId: 9, libraryId: "movie:12" }
+    target: { kind: "deletion", service: "reclaimerr", deletionId: 9, libraryId: "movie:12" }
   })
   const listed = new Set(["deletion-9", "removal-1"])
 
   it("a deletion is the run of Reclaimerr's deletion task, with the space it gives back when known; a past one goes now", () => {
-    expect(plannedDeletionItems([deletion(now / 1000 + day / 1000)], now, new Map([[9, 7e9]]), listed)).toEqual([{
-      id: "deletion-9",
-      kind: "plannedDeletion",
-      service: "reclaimerr",
-      title: "Runner",
-      posterUrl: "https://image.tmdb.org/t/p/original/runner.jpg",
-      at: now / 1000 + day / 1000,
-      timed: true,
-      earliest: false,
-      freesBytes: 7e9,
-      libraryId: "movie:12",
-      fixId: "deletion-9"
-    }])
+    expect(plannedDeletionItems([deletion(now / 1000 + day / 1000)], now, new Map([["deletion-9", 7e9]]), listed))
+      .toEqual([{
+        id: "deletion-9",
+        kind: "plannedDeletion",
+        service: "reclaimerr",
+        title: "Runner",
+        posterUrl: "https://image.tmdb.org/t/p/original/runner.jpg",
+        at: now / 1000 + day / 1000,
+        timed: true,
+        earliest: false,
+        freesBytes: 7e9,
+        libraryId: "movie:12",
+        fixId: "deletion-9"
+      }])
     expect(plannedDeletionItems([deletion(now / 1000 - 60)], now, new Map(), listed)[0]).toMatchObject({
       at: now / 1000
     })
@@ -126,7 +127,10 @@ describe("deletion and removal rows", () => {
     expect(notListed?.libraryId).toBe("movie:12")
     expect(notListed?.fixId).toBeUndefined()
     // Not found in Radarr or Sonarr: no title to open.
-    const unknown = { ...deletion(now / 1000), target: { kind: "deletion" as const, deletionId: 9 } }
+    const unknown = {
+      ...deletion(now / 1000),
+      target: { kind: "deletion" as const, service: "reclaimerr" as const, deletionId: 9 }
+    }
     expect(plannedDeletionItems([unknown], now, new Map(), listed)[0]).not.toHaveProperty("libraryId")
     expect(stuckRemovalItems([removal(now / 1000)], now, new Set())[0]).toMatchObject({ libraryId: "series:4" })
     expect(stuckRemovalItems([removal(now / 1000)], now, new Set())[0]).not.toHaveProperty("fixId")
