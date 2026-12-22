@@ -81,6 +81,17 @@ struct ForYouTests {
         #expect(IdeaFilters(genre: "Drama", rating: .eight, watchedOnly: true).apply([]).isEmpty)
     }
 
+    @Test func aKindNoIdeaIsOfAnyMoreKeepsThemAll() throws {
+        // Series was picked, then the last series idea was added: no picker is left to go back to All.
+        let movies = try [idea("movie", 1, because: ["Runner"], genres: ["Drama"]), idea("movie", 2, because: ["Runner"])]
+        let filters = IdeaFilters(kind: .series)
+        #expect(filters.apply(movies).map(\.title.tmdbId) == [1, 2])
+        #expect(filters.genres(of: movies) == ["Drama"])
+        #expect(filters.count(of: "Drama", in: movies) == 1)
+        // The other filters still narrow them.
+        #expect(IdeaFilters(kind: .series, genre: "Drama").apply(movies).map(\.title.tmdbId) == [1])
+    }
+
     @Test func theGenresToChooseFromAreTheKindsEachOnceByName() throws {
         let ideas = try [
             idea("movie", 1, because: ["Runner"], genres: ["Mystery", "Drama"]),

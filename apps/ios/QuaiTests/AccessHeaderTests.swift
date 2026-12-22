@@ -72,6 +72,13 @@ struct AccessHeaderTests {
         #expect(AccessHeadersMiddleware.isBlockedByProxy(status: 200, contentType: "text/html; charset=UTF-8"))
     }
 
+    @Test func aGatewaysErrorPageIsNotARefusal() {
+        // The proxy's own page for a server it can't reach (a 502, Cloudflare's 52x): no access header mends it.
+        #expect(!AccessHeadersMiddleware.isBlockedByProxy(status: 502, contentType: "text/html; charset=UTF-8"))
+        #expect(!AccessHeadersMiddleware.isBlockedByProxy(status: 523, contentType: "text/html"))
+        #expect(!AccessHeadersMiddleware.isBlockedByProxy(status: 504, contentType: nil))
+    }
+
     @Test func showsTheProxysRefusalThroughTheClientsWrapper() {
         #expect(ConnectionError.blockedByProxy.isBlockedByProxy)
         #expect(ConnectionError.blockedByProxy.quaiMessage.hasPrefix("Blocked by your proxy"))

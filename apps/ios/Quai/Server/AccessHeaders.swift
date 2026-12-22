@@ -78,12 +78,14 @@ struct AccessHeadersMiddleware: ClientMiddleware {
 
     /// Quai's API answers JSON only, its 401 and 403 included. A web page (a proxy's login page,
     /// reached through its redirect), or a 401/403 that isn't JSON, comes from a proxy on the way.
+    /// A gateway's own error page (a 502, Cloudflare's 52x) is a server out of reach, not a refusal.
     static func isBlockedByProxy(_ response: HTTPResponse) -> Bool {
         isBlockedByProxy(status: response.status.code, contentType: response.headerFields[.contentType])
     }
 
     static func isBlockedByProxy(status: Int, contentType: String?) -> Bool {
         let contentType = contentType?.lowercased() ?? ""
+        guard status < 500 else { return false }
         if contentType.contains("text/html") { return true }
         return (status == 401 || status == 403) && !contentType.contains("json")
     }
