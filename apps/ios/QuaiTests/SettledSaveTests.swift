@@ -13,11 +13,11 @@ struct SettledSaveTests {
     @Test func savesInARowWriteTheLastOneOnly() async throws {
         let written = Written()
         let save = SettledSave(pause: .milliseconds(50))
-        try await withThrowingTaskGroup(of: Void.self) { group in
-            for value in 1...5 {
-                group.addTask { @MainActor in try await save.save { written.values.append(value) } }
-            }
-            try await group.waitForAll()
+        let saves: [Task<Void, any Error>] = (1...5).map { value in
+            Task { try await save.save { written.values.append(value) } }
+        }
+        for made in saves {
+            try await made.value
         }
         #expect(written.values.count == 1)
         // One made later is its own.
