@@ -109,7 +109,7 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
                 const endpoint = endpoints[service]
                 return endpoint === null
                   ? Effect.fail(new ServiceError({ service, message: "not configured" }))
-                  : send(service, request.pipe(HttpClientRequest.prependUrl(endpoint.url), withLogin(endpoint)))
+                  : send(service, request.pipe(atRpcAddress(endpoint.url), withLogin(endpoint)))
               }
               case "deluge": {
                 const endpoint = endpoints.deluge
@@ -238,6 +238,18 @@ const withKey = (service: HomeService, key: string) => {
 }
 
 /** A request with the service's login as Basic auth, when it has a password; as it is otherwise. */
+/** Whether an address names a path of its own, past the root. One Quai can't read names none. */
+const namesPath = (address: string) => URL.canParse(address) && new URL(address).pathname !== "/"
+
+/**
+ * Where a download client's RPC is asked, when where it is served is a setting of its own:
+ * rTorrent's XML-RPC (`/RPC2` unless the web server in front of it says otherwise: a seedbox's
+ * `/xmlrpc`, ruTorrent's `/plugins/httprpc/action.php`), Transmission's (`rpc-url`). An address
+ * that names a path is asked as it is; one that names none, at the path Quai asks by default.
+ */
+const atRpcAddress = (address: string) => (request: HttpClientRequest.HttpClientRequest) =>
+  namesPath(address) ? HttpClientRequest.setUrl(request, address) : HttpClientRequest.prependUrl(request, address)
+
 const withLogin = (endpoint: LoginEndpoint) => (request: HttpClientRequest.HttpClientRequest) =>
   endpoint.password === null
     ? request
@@ -343,7 +355,7 @@ export const transmissionExchange = (
 (request: HttpClientRequest.HttpClientRequest) => {
   const attempt = (id: string | undefined) =>
     send(request.pipe(
-      HttpClientRequest.prependUrl(endpoint.url),
+      atRpcAddress(endpoint.url),
       withLogin(endpoint),
       id === undefined ? (unchanged) => unchanged : HttpClientRequest.setHeader(transmissionSessionHeader, id)
     ))

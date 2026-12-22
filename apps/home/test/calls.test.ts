@@ -508,6 +508,26 @@ describe("Transmission's session", () => {
       : { status: 409, text: "<h1>409: Conflict</h1>", headers: { "X-Transmission-Session-Id": id.current } }
   }
 
+  it.effect("an address that names a path is where its RPC is asked, in place of /transmission/rpc", () => {
+    const asked = (url: string) => {
+      const seen: Array<Seen> = []
+      const id = { current: "one" }
+      return Effect.flatMap(Calls, (calls) => calls.run(stats)).pipe(
+        Effect.provide(callsWith(rpc(id), seen, configLayer({ transmission: { ...transmission, url } }))),
+        // The 409 and the request sent again: both at the same address.
+        Effect.map(() => seen.map((recorded) => recorded.url.href))
+      )
+    }
+    return Effect.gen(function*() {
+      // Its `rpc-url` set to another path.
+      const custom = "https://box.example/custom/rpc"
+      expect(yield* asked(custom)).toEqual([custom, custom])
+      const usual = "http://transmission:9091/transmission/rpc"
+      expect(yield* asked(usual)).toEqual([usual, usual])
+      expect(yield* asked("http://transmission:9091/")).toEqual([usual, usual])
+    })
+  })
+
   it.effect("a 409 gives its session id: the request goes again with it, and the next ones carry it", () => {
     const seen: Array<Seen> = []
     const id = { current: "GYY5yzmVCLHC7Gybw1ZPZ24nMASiTSE5lV0TbLPEoCcMsyEN" }
@@ -745,6 +765,27 @@ describe("rTorrent's XML-RPC", () => {
       expect(seen[0]!.headers["content-type"]).toBe("text/xml")
       expect(seen[0]!.headers["authorization"]).toBe(`Basic ${Buffer.from("quai:secret").toString("base64")}`)
     }).pipe(Effect.provide(callsWith(() => ({ text: answer }), seen, configLayer({ rtorrent }))))
+  })
+
+  it.effect("an address that names a path is where its XML-RPC is asked, in place of /RPC2", () => {
+    const asked = (url: string) => {
+      const seen: Array<Seen> = []
+      const rtorrent = { url, username: null, password: null }
+      return Effect.flatMap(Calls, (calls) => calls.run(version)).pipe(
+        Effect.provide(callsWith(() => ({ text: answer }), seen, configLayer({ rtorrent }))),
+        Effect.map(() => seen[0]!.url.href)
+      )
+    }
+    return Effect.gen(function*() {
+      // A seedbox serves it at a path of its own; ruTorrent's plugin at a deeper one.
+      expect(yield* asked("https://box.example/xmlrpc")).toBe("https://box.example/xmlrpc")
+      expect(yield* asked("http://rutorrent/plugins/httprpc/action.php")).toBe(
+        "http://rutorrent/plugins/httprpc/action.php"
+      )
+      // No path, or the root alone: its /RPC2.
+      expect(yield* asked("http://rtorrent:8080/")).toBe("http://rtorrent:8080/RPC2")
+      expect(yield* asked("http://rtorrent:8080/RPC2")).toBe("http://rtorrent:8080/RPC2")
+    })
   })
 
   it.effect("without a login set, no Authorization is sent; unset, it is not configured", () => {

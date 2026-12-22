@@ -52,7 +52,7 @@ take a key. Transmission has no category: a torrent's is the last folder it down
 Sonarr and Cleanuparr take it, and its labels are its tags. Deluge's category is its label (the
 Label plugin's), rTorrent's its label too (`custom1`); neither has tags. Deluge is read through its
 Web UI, which has a password and no user name; rTorrent through the web server in front of its
-XML-RPC (`/RPC2`), whose login it takes.
+XML-RPC (`/RPC2`, or the path its address names), whose login it takes.
 An app from before Transmission reads the services' names strictly: Quai sends the later download
 clients' only to an app that says it reads them (`AppReads`, the `x-quai-reads` header), and leaves
 the rows that name them out for the others.
