@@ -221,6 +221,26 @@ describe("Today's releases flow", () => {
     )
   })
 
+  it.effect("a webhook has its service's calendar read again soon after, once for a whole season", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(Date.parse("2026-11-20T12:00:00Z"))
+      const home = yield* makeFakeHome({ services, answer: answer() })
+      yield* home.connect
+      yield* pairParis
+      yield* (yield* Hub).beat
+      const again = () => home.received.flatMap((use) => use._tag === "SetWatches" && use.again ? [use.again] : [])
+      for (let episode = 0; episode < 10; episode++) {
+        yield* home.webhook("sonarr", fixture("sonarr/download-season.json"))
+      }
+      expect(again()).toEqual([])
+      yield* TestClock.adjust("5 seconds")
+      expect(again()).toEqual([["sonarr"]])
+      // The next one, later, has it read again too.
+      yield* home.webhook("sonarr", fixture("sonarr/download-season.json"))
+      yield* TestClock.adjust("5 seconds")
+      expect(again()).toEqual([["sonarr"], ["sonarr"]])
+    }).pipe(Effect.provide(engine)))
+
   it.effect("watches the calendars of the home's day, starts at 18:00, ticks off what arrives, ends when all are here", () =>
     Effect.gen(function*() {
       yield* TestClock.setTime(Date.parse("2026-11-20T12:00:00Z"))

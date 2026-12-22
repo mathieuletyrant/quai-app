@@ -88,7 +88,10 @@ struct ServerSession: Sendable, Equatable {
             BearerMiddleware(token: token),
         ]
         if let deviceKey { middlewares.append(SigningMiddleware(key: deviceKey)) }
-        return (url, Client(serverURL: url, transport: URLSessionTransport(), middlewares: middlewares))
+        let transport = SilentServerTransport(base: URLSessionTransport()) { [accessHeaders] in
+            await Self.probe(url, accessHeaders: accessHeaders) != .unreachable
+        }
+        return (url, Client(serverURL: url, transport: transport, middlewares: middlewares))
     }
 
     /// What pairing keeps: the code's addresses in its order, at home first, plus the one that

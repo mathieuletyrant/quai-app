@@ -41,7 +41,7 @@ struct Model {
         // Grey with a reason (an import waiting for someone): the reason alone.
         if state.tone == .stalled, let detail = state.detail { return detail }
         var parts = [state.tone == .stalled ? "No progress for a while" : paused ? "Paused" : (step?.label ?? "")]
-        if let remaining = state.remainingSeconds { parts.append("≈ " + Self.duration(remaining)) }
+        if let remaining = state.remainingSeconds { parts.append(Self.remaining(remaining)) }
         if let speed = state.bytesPerSecond, speed > 0 {
             parts.append(ByteCountFormatter.string(fromByteCount: Int64(speed), countStyle: .file) + "/s")
         }
@@ -49,12 +49,15 @@ struct Model {
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
-    static func duration(_ seconds: Double) -> String {
+    /// What isn't done never rounds up to all of it: 99.6% is not 100%.
+    static func shownProgress(_ progress: Double) -> Double { progress < 1 ? min(progress, 0.99) : progress }
+
+    static func remaining(_ seconds: Double) -> String {
         if seconds < 60 { return "< 1 min" }
         let formatter = DateComponentsFormatter()
         formatter.allowedUnits = seconds >= 3600 ? [.hour, .minute] : [.minute]
         formatter.unitsStyle = .abbreviated
-        return formatter.string(from: seconds) ?? ""
+        return "≈ " + (formatter.string(from: seconds) ?? "")
     }
 }
 
@@ -168,7 +171,7 @@ struct Headline: View {
             } else if model.paused {
                 Image(systemName: "pause.circle.fill").font(.title2)
             } else if let progress = model.state.progress {
-                Text(progress, format: .percent.precision(.fractionLength(0)))
+                Text(Model.shownProgress(progress), format: .percent.precision(.fractionLength(0)))
                     .contentTransition(.numericText(value: progress))
             } else if let endsAt = model.endsAt, endsAt > .now {
                 Text(timerInterval: Date.now...endsAt, countsDown: true).frame(maxWidth: 90, alignment: .trailing)
@@ -188,7 +191,7 @@ struct CompactValue: View {
     var body: some View {
         Group {
             if let progress = model.state.progress, model.state.tone != .done {
-                Text(progress, format: .percent.precision(.fractionLength(0)))
+                Text(Model.shownProgress(progress), format: .percent.precision(.fractionLength(0)))
             } else if !model.items.isEmpty, model.state.tone != .done {
                 Text("\(model.doneCount)/\(model.totalCount)")
             } else if let endsAt = model.endsAt, endsAt > .now, model.state.tone != .done {

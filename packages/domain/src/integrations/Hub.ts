@@ -1,5 +1,5 @@
 import { defaultAlertSettings, journalSourceNames, type Service } from "@quai/api"
-import { Clock, Context, Effect, Layer, Option, Schedule } from "effect"
+import { Clock, Context, Effect, Layer, Option, Schedule, Semaphore } from "effect"
 import { Alerts } from "../alerts/Alerts.ts"
 import { Activities } from "../flows/Activities.ts"
 import type { FlowEvent } from "../flows/Events.ts"
@@ -35,6 +35,12 @@ export const heartbeat = "5 seconds"
  * Quai Home is back within seconds.
  */
 export const offlineGraceMs = 60_000
+
+/**
+ * How long after a webhook its service's watches are read again: the time Radarr or Sonarr takes to show it in
+ * its queue and calendar, and one reading for a whole season imported.
+ */
+export const webhookSettleMs = 5000
 
 /** "Radarr, Sonarr", or "no service". */
 const servicesText = (services: LinkedHome["services"]) =>
@@ -126,6 +132,10 @@ export class Hub extends Context.Service<Hub, {
     const repeated = makeRepeats()
     const webhookSetups = makeWebhookSetups()
     const scope = yield* Effect.scope
+    /** One list sent at a time: the last one sent is the last one asked for. */
+    const sending = yield* Semaphore.make(1)
+    /** The services whose watches are about to be read again after a webhook. */
+    const settling = new Set<Service>()
     /** Set while Quai Home is away; `logged` once the journal said so. Null while linked. */
     let gone: { logged: boolean } | null = null
 
@@ -198,7 +208,7 @@ export class Hub extends Context.Service<Hub, {
 
     /** Sends the watches needed now if they changed, or to have some read `again`. */
     const send = (again?: ReadAgain) =>
-      Effect.gen(function*() {
+      Semaphore.withPermit(sending)(Effect.gen(function*() {
         const ctx = yield* context
         if (Option.isNone(ctx)) return
         const owners = watchOwners(integrations, ctx.value)
@@ -209,8 +219,24 @@ export class Hub extends Context.Service<Hub, {
           Effect.tap(() => Effect.sync(() => (sent = { fingerprint, owners }))),
           Effect.catchTag("HomeError", (error) => Effect.logDebug(`watches not sent: ${error.message}`))
         )
-      })
+      }))
     const sync = send()
+
+    /** After a webhook, the watches that show what it is about, once for all those that come together. */
+    const readAgainSoon = (service: Service) =>
+      Effect.suspend(() => {
+        const shown = [...(sent?.owners.values() ?? [])].some(({ watch, watcher }) =>
+          watcher.afterWebhook === true && watch.service === service
+        )
+        if (!shown || settling.has(service)) return Effect.void
+        settling.add(service)
+        return Effect.sleep(webhookSettleMs).pipe(
+          Effect.andThen(Effect.sync(() => settling.delete(service))),
+          Effect.andThen(send([service])),
+          Effect.forkIn(scope),
+          Effect.asVoid
+        )
+      })
 
     /** Runs one integration's reading, then what it means, then the watches it may change. */
     const fromHome = (service: From, read: (ctx: WatchContext) => Effect.Effect<ReadonlyArray<Signal>>) =>
@@ -300,7 +326,7 @@ export class Hub extends Context.Service<Hub, {
           reader.read(event.body).pipe(
             Effect.catchTag("SchemaError", () => unreadableWebhook(event.service))
           ))
-      )
+      ).pipe(Effect.andThen(readAgainSoon(event.service)))
     }
 
     /** Quai Home's word on a webhook: its alert starts or ends, and the watches follow (its history, read instead). */

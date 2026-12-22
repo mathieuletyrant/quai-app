@@ -74,13 +74,12 @@ final class Connection {
     var flowCatalog: FlowCatalog?
     /// The Seerr users this iPhone can request as, as last read; nil until read once.
     var seerrUsers: Components.Schemas.SeerrUsers?
-    /// Bumped by each save: a read that started before one doesn't undo it.
-    var preferencesSaves = 0
+    @ObservationIgnored let preferencesSave = SettledSave()
     /// The home's alert settings (which kinds Quai watches, their thresholds), as last read; nil until read once.
     var alertSettings: Components.Schemas.AlertSettings?
-    var alertSettingsSaves = 0
+    @ObservationIgnored let alertSettingsSave = SettledSave()
     var fixSettings: Components.Schemas.FixSettings?
-    var fixSettingsSaves = 0
+    @ObservationIgnored let fixSettingsSave = SettledSave()
     /// Whether each service Quai Home reaches answers, once loaded (the Home's Services tile).
     var services: Components.Schemas.ServicesOverview?
     var servicesError: String?
@@ -243,6 +242,7 @@ final class Connection {
         session = nil
         server.forget()
         serverURL = nil
+        lastError = nil
         pairingError = nil
         hasAnswered = false
         activities = []

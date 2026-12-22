@@ -13,16 +13,20 @@ extension Connection {
 
     /// Reads the kinds the home watches again, kept in `fixSettings`; a save made meanwhile wins.
     func loadFixSettings() async throws {
-        let saves = fixSettingsSaves
-        let read = try await reading { try await $0.getFixSettings().ok.body.json }
-        if saves == fixSettingsSaves { fixSettings = read }
+        let read = try await fixSettingsSave.read { try await reading { try await $0.getFixSettings().ok.body.json } }
+        if let read { fixSettings = read }
     }
 
-    /// Saves the kinds the home watches, for every iPhone: shown at once, the To fix list read again after.
+    /// Saves the kinds the home watches, for every iPhone: shown at once, the To fix list read again after. Not
+    /// saved, what the home has is shown again.
     func saveFixSettings(_ settings: Components.Schemas.FixSettings) async throws {
         fixSettings = settings
-        fixSettingsSaves += 1
-        _ = try await requiredClient().saveFixSettings(body: .json(settings)).ok
+        do {
+            try await fixSettingsSave.save { _ = try await self.requiredClient().saveFixSettings(body: .json(settings)).ok }
+        } catch {
+            try? await loadFixSettings()
+            throw error
+        }
         await loadFixes()
     }
 

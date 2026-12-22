@@ -1026,6 +1026,8 @@ describe("fixes", () => {
     Effect.gen(function*() {
       const { home, api } = yield* setUp()
       yield* api.keep({ params: { id: "deletion-42" } })
+      // The list is worked out again behind the answer: read, it is the new one.
+      yield* api.list({ query: {} })
       // Finding the deletion needs no poster; the list worked out again after it reads the library.
       const protect = home.calls.findIndex((call) => call.method === "POST")
       expect(home.calls.slice(0, protect).some((call) => call.path.startsWith("/api/v3/movie"))).toBe(false)

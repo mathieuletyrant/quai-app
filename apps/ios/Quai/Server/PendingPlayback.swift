@@ -14,6 +14,11 @@ struct PendingPlayback {
         shown[activity.attributes.key] = (Self.toggled(activity.content, now: now), now.addingTimeInterval(Self.hold))
     }
 
+    /// A tap the server refused: the activity shows what the server says again.
+    mutating func forget(_ activity: RunningActivity) {
+        shown[activity.attributes.key] = nil
+    }
+
     /// The activities as the app shows them: the server's, with the taps it hasn't caught up with.
     /// A tap the server agrees with, or one held long enough, is forgotten.
     mutating func apply(to activities: [RunningActivity], now: Date = .now) -> [RunningActivity] {

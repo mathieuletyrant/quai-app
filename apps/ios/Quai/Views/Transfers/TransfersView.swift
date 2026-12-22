@@ -50,6 +50,7 @@ struct TransfersView: View {
             }
             if !shown.isEmpty {
                 // Lazy: a home seeds hundreds.
+                let namesClient = torrents.namesClient
                 LazyVStack(spacing: 0) {
                     ForEach(shown) { torrent in
                         if torrent.id != shown.first?.id { Rectangle().fill(Palette.separator).frame(height: 1) }
@@ -60,7 +61,7 @@ struct TransfersView: View {
                                 }
                             }
                         } label: {
-                            TorrentRow(torrent: torrent, namesClient: torrents.namesClient)
+                            TorrentRow(torrent: torrent, namesClient: namesClient)
                                 .opacity(working == torrent.id ? 0.4 : 1)
                         }
                         .buttonStyle(.plain)

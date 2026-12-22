@@ -183,10 +183,10 @@ struct ReadingsChart: View {
     /// A tap on the chart, at its date.
     var tapped: (Date) -> Void = { _ in }
 
-    /// Where the cursor is, while a finger holds it.
-    @State private var cursor: Date?
+    /// A finger holds the cursor. Where it is, is the cursor's own state: the chart isn't drawn again at each move.
+    @State private var isHeld = false
 
-    private var shown: ChartTick? { cursor == nil ? marks.first { $0.id == selected } : nil }
+    private var shown: ChartTick? { !isHeld ? marks.first { $0.id == selected } : nil }
 
     /// From the first reading (or an earlier mark) to the last one.
     private var dates: ClosedRange<Date> {
@@ -251,17 +251,6 @@ struct ReadingsChart: View {
                 PointMark(x: .value("Time", shown.date), y: .value("Lane", scale.laneMiddle))
                     .symbol { MarkBadge(mark: shown) }
             }
-            if let cursor, let point = points.point(near: cursor) {
-                RuleMark(x: .value("Time", point.date), yStart: .value("Value", scale.curveFloor), yEnd: .value("Value", scale.ceiling))
-                    .foregroundStyle(Palette.secondaryText.opacity(0.5))
-                    .lineStyle(StrokeStyle(lineWidth: 1))
-                PointMark(x: .value("Time", point.date), y: .value("Value", scale.value(point.value)))
-                    .foregroundStyle(tint)
-                    .symbolSize(60)
-                    .annotation(position: .top, spacing: 6, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
-                        CursorReadout(value: readout(point.value), when: point.when(hourly: period.isHourly))
-                    }
-            }
         }
         // Room after the last reading, so the last date under it isn't cut by the card's edge.
         .chartXScale(domain: dates, range: .plotDimension(endPadding: 20))
@@ -291,23 +280,80 @@ struct ReadingsChart: View {
             }
         }
         .chartOverlay { proxy in
-            GeometryReader { geometry in
-                let dateAt = { (location: CGPoint) -> Date? in
-                    guard let plot = proxy.plotFrame else { return nil }
-                    return proxy.value(atX: location.x - geometry[plot].origin.x)
-                }
-                Rectangle()
-                    .fill(.clear)
-                    .contentShape(Rectangle())
-                    // UIKit's long press, not a SwiftUI drag: a finger that moves before it fires
-                    // makes it fail, so the screen scrolls and the back swipe works over the chart.
-                    .gesture(CursorPress { location in cursor = location.flatMap(dateAt) })
-                    .simultaneousGesture(SpatialTapGesture().onEnded { tap in
-                        if cursor == nil, let date = dateAt(tap.location) { tapped(date) }
-                    })
-            }
+            ChartCursor(
+                proxy: proxy, points: points, scale: scale, tint: tint, readout: readout, hourly: period.isHourly, tapped: tapped, isHeld: $isHeld
+            )
         }
-        .sensoryFeedback(.selection, trigger: cursor.flatMap { points.point(near: $0)?.date })
+    }
+}
+
+/// The cursor over a chart: while a finger holds it, a line and a round at the reading nearest the finger, what
+/// it says over them. Drawn over the chart rather than in it, so a move draws the cursor alone.
+private struct ChartCursor: View {
+    let proxy: ChartProxy
+    let points: [ChartPoint]
+    let scale: ChartScale
+    let tint: Color
+    let readout: (Double) -> String
+    let hourly: Bool
+    let tapped: (Date) -> Void
+    @Binding var isHeld: Bool
+    @State private var date: Date?
+    @State private var readoutSize = CGSize.zero
+
+    private var point: ChartPoint? { date.flatMap { points.point(near: $0) } }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let plot = proxy.plotFrame.map { geometry[$0] } ?? .zero
+            let dateAt = { (location: CGPoint) -> Date? in proxy.value(atX: location.x - plot.minX) }
+            Rectangle()
+                .fill(.clear)
+                .contentShape(Rectangle())
+                // UIKit's long press, not a SwiftUI drag: a finger that moves before it fires
+                // makes it fail, so the screen scrolls and the back swipe works over the chart.
+                .gesture(CursorPress { location in
+                    date = location.flatMap(dateAt)
+                    if isHeld != (date != nil) { isHeld = date != nil }
+                })
+                .simultaneousGesture(SpatialTapGesture().onEnded { tap in
+                    if date == nil, let date = dateAt(tap.location) { tapped(date) }
+                })
+            if let point { drawn(at: point, plot: plot, width: geometry.size.width) }
+        }
+        .sensoryFeedback(.selection, trigger: point?.date)
+    }
+
+    @ViewBuilder private func drawn(at point: ChartPoint, plot: CGRect, width: CGFloat) -> some View {
+        if let left = proxy.position(forX: point.date), let height = proxy.position(forY: scale.value(point.value)),
+           let top = proxy.position(forY: scale.ceiling), let bottom = proxy.position(forY: scale.curveFloor)
+        {
+            let round = CGPoint(x: plot.minX + left, y: plot.minY + height)
+            Group {
+                Rectangle()
+                    .fill(Palette.secondaryText.opacity(0.5))
+                    .frame(width: 1, height: max(bottom - top, 0))
+                    .position(x: round.x, y: plot.minY + (top + bottom) / 2)
+                Circle()
+                    .fill(tint)
+                    .frame(width: 9, height: 9)
+                    .position(round)
+                CursorReadout(value: readout(point.value), when: point.when(hourly: hourly))
+                    .fixedSize()
+                    .onGeometryChange(for: CGSize.self) { $0.size } action: { readoutSize = $0 }
+                    .position(Self.readoutCenter(over: round, size: readoutSize, width: width))
+            }
+            .allowsHitTesting(false)
+        }
+    }
+
+    /// Over the round, kept whole within the chart.
+    private static func readoutCenter(over round: CGPoint, size: CGSize, width: CGFloat) -> CGPoint {
+        let half = size.width / 2
+        return CGPoint(
+            x: min(max(round.x, half), max(width - half, half)),
+            y: max(round.y - 10 - size.height / 2, size.height / 2)
+        )
     }
 }
 

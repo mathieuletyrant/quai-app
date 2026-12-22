@@ -203,3 +203,29 @@ struct NotificationRowsTests {
         #expect(NotificationRows.gone(home: []).isEmpty)
     }
 }
+
+/// The journal read again, the older pages already shown under it.
+@MainActor
+struct JournalReadAgainTests {
+    private func page(_ ids: ClosedRange<Int>, more: Bool = true) -> Components.Schemas.JournalPage {
+        .init(entries: entries(ids), more: more, kept: .home)
+    }
+
+    /// Newest first, as the journal comes.
+    private func entries(_ ids: ClosedRange<Int>) -> [JournalEntry] {
+        ids.reversed().map { JournalEntry(id: "\($0)", at: Double($0), level: .info, source: .radarr, kind: "media.grabbed", text: "") }
+    }
+
+    @Test func readAgainTheOlderPagesStay() {
+        let shown = Connection.refreshed(entries(1...100), hasMore: false, with: page(63...102))
+        #expect(shown.entries.map(\.id) == entries(1...102).map(\.id))
+        #expect(!shown.hasMore)
+    }
+
+    @Test func aPageThatDoesntReachThemStartsAnew() {
+        let shown = Connection.refreshed(entries(1...50), hasMore: false, with: page(161...200))
+        #expect(shown.entries.map(\.id) == entries(161...200).map(\.id))
+        #expect(shown.hasMore)
+        #expect(Connection.refreshed([], hasMore: false, with: page(1...3, more: false)).entries.count == 3)
+    }
+}

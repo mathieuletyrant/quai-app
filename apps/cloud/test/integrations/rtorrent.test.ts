@@ -42,7 +42,7 @@ describe("rTorrent's torrents", () => {
 
   it.effect("reads progress and speed, and works the ETA out itself; a torrent it doesn't have (a fault) is left out", () =>
     Effect.gen(function*() {
-      const running = on([dune, "deadbeef"])
+      const running = on([dune, "deadbeef".repeat(5)])
       const [watch] = watcher.watches(running)
       const read = (status: number, answer: string) => watcher.read({ watch: watch!, status, body: answer }, running)
       // Recorded: Dune's three answers, then a fault and an answer for the hash rTorrent doesn't know.
@@ -60,7 +60,7 @@ describe("rTorrent's torrents", () => {
       yield* TestClock.adjust("1 minute")
       expect((yield* read(200, going)).map((event) => [event.type, event.downloadId])).toEqual([
         ["download.progress", dune],
-        ["download.removed", "deadbeef"]
+        ["download.removed", "deadbeef".repeat(5)]
       ])
       // A fault for the whole call, a page of the web server in front, a 401: nothing read, nothing removed.
       expect(yield* read(200, body("fault"))).toEqual([])

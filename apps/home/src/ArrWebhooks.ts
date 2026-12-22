@@ -171,14 +171,13 @@ export const WebhookSetupLive = Layer.effectDiscard(
               result === "taken"
                 ? Effect.andThen(
                   Effect.logInfo(
-                    "seerr: its webhook already posts elsewhere, left as it is; Quai Cloud polls the pending requests instead"
+                    "seerr: its webhook already posts elsewhere, left as it is; Quai Home polls the pending requests instead"
                   ),
                   journal.note({
                     level: "warn",
                     source: "seerr",
                     kind: "webhook.taken",
-                    text:
-                      "Seerr's webhook already posts elsewhere: left as it is, Quai Cloud polls the requests instead"
+                    text: "Seerr's webhook already posts elsewhere: left as it is, Quai Home polls the requests instead"
                   })
                 )
                 : done("seerr", result)

@@ -136,6 +136,7 @@ export const releases = Effect.sync((): Integration => {
     service: "quai",
     watcher: {
       watches: calendarWatches,
+      afterWebhook: true,
       read: (snapshot, context) =>
         Effect.gen(function*() {
           const key = dayReadKeys.find((readKey) => calendarWatchIds[readKey] === snapshot.watch.id)

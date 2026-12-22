@@ -15,6 +15,7 @@ import { AddedToPick } from "@quai/domain/library/AddedToPick.ts"
 import { Apns } from "@quai/domain/push/Apns.ts"
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
 import { Effect, Layer, Option } from "effect"
+import { TestClock } from "effect/testing"
 import { makeApns } from "../../src/push/ApnsClient.ts"
 import { cloud, makeFakeHome, settle } from "../fakeHome.ts"
 import { fixture } from "../fixtures.ts"
@@ -120,6 +121,39 @@ describe("hub", () => {
         use._tag === "StorePut" && use.key === "state/activities"
       )
       expect(written).toHaveLength(1)
+    }).pipe(Effect.provide(layer([radarr, qbittorrent]))))
+
+  it.effect("a grab the client never had, or dropped in its first minute, is removed though its answer stays the same", () =>
+    Effect.gen(function*() {
+      const home = yield* makeFakeHome()
+      yield* home.connect
+      yield* home.webhook("radarr", fixture("radarr/grab.json"))
+      yield* home.snapshot("qbittorrent:torrents", [])
+      const hub = yield* Hub
+      const going = Effect.map(
+        (yield* Activities).snapshot,
+        ({ activities }) => [...activities.values()].filter((activity) => activity.endedAt === null).length
+      )
+      yield* TestClock.adjust("59 seconds")
+      yield* hub.beat
+      expect(yield* going).toBe(1)
+      // Nothing new from qBittorrent, so no snapshot: time alone tells.
+      yield* TestClock.adjust("1 second")
+      yield* hub.beat
+      expect(yield* going).toBe(0)
+      expect(home.state.watches).toEqual([])
+    }).pipe(Effect.provide(layer([radarr, qbittorrent]))))
+
+  it.effect("a grab sent to a Usenet client is never said removed: no client Quai reads can have it", () =>
+    Effect.gen(function*() {
+      const home = yield* makeFakeHome()
+      yield* home.connect
+      yield* home.webhook("radarr", { ...(fixture("radarr/grab.json") as object), downloadId: "SABnzbd_nzo_p86tgx" })
+      expect(home.state.watches).toEqual([])
+      yield* TestClock.adjust("5 minutes")
+      yield* (yield* Hub).beat
+      const [activity] = (yield* (yield* Activities).snapshot).activities.values()
+      expect(activity?.endedAt).toBe(null)
     }).pipe(Effect.provide(layer([radarr, qbittorrent]))))
 
   it.effect("watches what any iPhone's flows need, once: the union of their activities' watches", () =>

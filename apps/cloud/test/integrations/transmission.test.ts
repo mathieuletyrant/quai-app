@@ -66,7 +66,7 @@ describe("Transmission's torrents", () => {
 
   it.effect("a grab it no longer has is removed after a minute; an answer it refused, or a 401, removes nothing", () =>
     Effect.gen(function*() {
-      const running = [activity(dune), activity("deadbeef")]
+      const running = [activity(dune), activity("deadbeef".repeat(5))]
       const [watch] = watcher.watches(ctx(running))
       const read = (status: number, answer: string) =>
         watcher.read({ watch: watch!, status, body: answer }, ctx(running))
@@ -78,7 +78,7 @@ describe("Transmission's torrents", () => {
       expect((yield* read(200, body("torrent-get-progress"))).map((event) => [event.type, event.downloadId])).toEqual([
         ["download.progress", dune],
         ["download.progress", andor],
-        ["download.removed", "deadbeef"]
+        ["download.removed", "deadbeef".repeat(5)]
       ])
       // Transmission answers 200 to what it refuses: its `result` says so.
       expect(yield* read(200, refused)).toEqual([])

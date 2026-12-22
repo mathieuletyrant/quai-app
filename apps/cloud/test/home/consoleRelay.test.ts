@@ -31,6 +31,17 @@ describe("console relay", () => {
       expect((yield* home.console({ method: "GET", path: "/api/health" })).status).toBe(200)
     }).pipe(Effect.provide(CloudServer)))
 
+  it.effect("a route or a parameter it doesn't know is answered as on a port, not as a failure of Quai's", () =>
+    Effect.gen(function*() {
+      const home = yield* makeFakeHome()
+      yield* home.connect
+      expect((yield* home.console({ method: "GET", path: "/api/not-yet-known" })).status).toBe(404)
+      expect(
+        (yield* home.console({ method: "POST", path: "/console-api/pairing-codes", body: "{\"serverUrls\":3}" })).status
+      )
+        .toBe(400)
+    }).pipe(Effect.provide(CloudServer)))
+
   it.effect("refuses /console-api on a port: the console is Quai Home's, behind its password", () =>
     Effect.gen(function*() {
       const home = yield* makeFakeHome()

@@ -186,14 +186,13 @@ struct StorageView: View {
         if disk.marks.isEmpty {
             if disk.allMarks > 0 { allMarksButton(disk) }
         } else {
-            GroupedSection(header: disks.count > 1 ? "\(disk.name) · Marks" : "Marks") {
-                ForEach(disk.marks) { mark in
-                    Button { select(disk, mark: mark.id == selectedMark ? nil : mark.id) } label: {
-                        DiskMarkRow(mark: mark, selected: mark.id == selectedMark)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Shows it on the chart")
+            LongGroupedSection(header: disks.count > 1 ? "\(disk.name) · Marks" : "Marks", items: disk.marks) { mark in
+                Button { select(disk, mark: mark.id == selectedMark ? nil : mark.id) } label: {
+                    DiskMarkRow(mark: mark, selected: mark.id == selectedMark)
                 }
+                .buttonStyle(.plain)
+                .accessibilityHint("Shows it on the chart")
+            } last: {
                 if Int(disk.allMarks) > disk.marks.count { allMarksButton(disk) }
             }
         }
@@ -350,12 +349,10 @@ struct AllMarksView: View {
                     MessageTile.failure("Can't read the marks", error)
                 }
                 if let marks {
-                    GroupedSection {
-                        ForEach(marks) { mark in
-                            Button { pick(mark) } label: { DiskMarkRow(mark: mark) }
-                                .buttonStyle(.plain)
-                                .accessibilityHint("Shows it on the chart")
-                        }
+                    LongGroupedSection(items: marks) { mark in
+                        Button { pick(mark) } label: { DiskMarkRow(mark: mark) }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Shows it on the chart")
                     }
                 } else if error == nil {
                     ScreenLoading()

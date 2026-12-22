@@ -203,6 +203,7 @@ struct PlaybackButtons: View {
     let activity: RunningActivity
     var only: Set<ActivityAction>?
     var size: CGFloat = 44
+    @State private var failure: String?
 
     private var actions: [ActivityAction] {
         let steps = activity.attributes.steps
@@ -215,7 +216,13 @@ struct PlaybackButtons: View {
         HStack(spacing: 12) {
             ForEach(actions, id: \.self) { action in
                 Button {
-                    Task { await connection.perform(action, on: activity) }
+                    Task {
+                        do {
+                            try await connection.perform(action, on: activity)
+                        } catch {
+                            failure = error.message(replacing: failure)
+                        }
+                    }
                 } label: {
                     Image(systemName: action.symbol(paused: activity.content.paused == true))
                         .font(.system(size: size * 0.4, weight: .bold))
@@ -227,6 +234,7 @@ struct PlaybackButtons: View {
                 .accessibilityLabel(action.label)
             }
         }
+        .failureAlert("Couldn't control \(activity.attributes.title)", failure: $failure)
     }
 }
 

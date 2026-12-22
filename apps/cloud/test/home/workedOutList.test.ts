@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { workedOutList, type WorkingOut } from "@quai/domain/home/WorkedOutList.ts"
-import { Effect } from "effect"
+import { Deferred, Effect, Fiber } from "effect"
 import { TestClock } from "effect/testing"
 
 /** A list whose working out is its number, each logged with why it was worked out. */
@@ -37,6 +37,27 @@ describe("a worked-out list", () => {
       expect(yield* list.changing(Effect.succeed("done"))).toBe("done")
       expect((yield* list.latest()).value).toBe(3)
       expect(why).toEqual(["served", "pull", "change"])
+    }))
+
+  it.effect("an action doesn't wait for the working out; a reader after it does, and never gets the one before", () =>
+    Effect.gen(function*() {
+      const slow = yield* Deferred.make<void>()
+      let workings = 0
+      const list = yield* workedOutList<number, never, never>({
+        everyMs: 60_000,
+        workOut: () => {
+          workings += 1
+          const number = workings
+          return number === 1 ? Effect.succeed(number) : Effect.as(Deferred.await(slow), number)
+        }
+      })
+      yield* list.latest()
+      expect(yield* list.changing(Effect.succeed("done"))).toBe("done")
+      const reader = yield* Effect.forkChild(list.latest())
+      yield* TestClock.adjust("1 second")
+      yield* Deferred.succeed(slow, undefined)
+      expect((yield* Fiber.join(reader)).value).toBe(2)
+      expect(workings).toBe(2)
     }))
 
   it.effect("an action that fails still works the list out again", () =>

@@ -14,8 +14,7 @@ extension Connection {
         // The Home follows at once; a failed save is said where it was made.
         homeLayout = HomeLayout(preferences.homeTiles)
         devicePreferences = preferences
-        preferencesSaves += 1
-        _ = try await requiredClient().savePreferences(body: .json(preferences)).ok
+        try await preferencesSave.save { _ = try await self.requiredClient().savePreferences(body: .json(preferences)).ok }
     }
 
     /// This iPhone's preferences (the Home's tiles, its notifications) and its flows; a failure
@@ -30,9 +29,7 @@ extension Connection {
     /// Reads this iPhone's preferences again, kept in `devicePreferences`; a save made meanwhile
     /// wins over what was read.
     func readPreferences() async throws {
-        let saves = preferencesSaves
-        let read = try await preferences()
-        guard saves == preferencesSaves else { return }
+        guard let read = try await preferencesSave.read({ try await preferences() }) else { return }
         homeLayout = HomeLayout(read.homeTiles)
         devicePreferences = read
     }
