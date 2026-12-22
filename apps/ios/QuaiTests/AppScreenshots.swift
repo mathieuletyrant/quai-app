@@ -6,6 +6,9 @@ import UIKit
 /// Outside the suite: its `@Suite` attribute can't refer to the suite's own members.
 private let previewURL = ProcessInfo.processInfo.environment["QUAI_PREVIEW_URL"].flatMap(URL.init(string:))
 
+/// Whether this run takes every screenshot, not the main screens only.
+private let everyScreen = ProcessInfo.processInfo.environment["QUAI_SCREENSHOTS"] == "every"
+
 /// The app paired to the preview server (`pnpm --filter @quai/cloud preview`: the real Quai Cloud
 /// and a fake Quai Home answering from the recorded fixtures), photographed screen by screen.
 /// The views are hosted in a window of the test host: no UI automation, no app launch per screen.
@@ -13,6 +16,11 @@ private let previewURL = ProcessInfo.processInfo.environment["QUAI_PREVIEW_URL"]
 /// `QUAI_PREVIEW_URL` is where the preview server listens (the suite is off without it);
 /// `QUAI_SCREENSHOTS_DIR`, a folder of the Mac the PNGs are written to. From xcodebuild, pass them
 /// as `TEST_RUNNER_QUAI_PREVIEW_URL` and `TEST_RUNNER_QUAI_SCREENSHOTS_DIR`.
+///
+/// A run takes the main screens, one picture each, and every test that checks what the app does.
+/// With `QUAI_SCREENSHOTS=every`, also their other states (light, scrolled, the other layouts, the
+/// pages behind): 63 pictures, four times the wait. The CI passes it on a run started by hand
+/// (Actions → ci → Run workflow, on the branch), the one to take the store's and the site's screens from.
 @MainActor
 @Suite(.serialized, .enabled(if: previewURL != nil, "needs the preview server"))
 struct AppScreenshots {
@@ -26,7 +34,7 @@ struct AppScreenshots {
     }
 
     /// The same first screen on an iPhone set to light.
-    @Test func pairingLight() async throws {
+    @Test(.enabled(if: everyScreen, "not a main screen")) func pairingLight() async throws {
         let connection = Connection()
         connection.disconnect()
         let window = try Self.show(PairingView(link: .constant(nil)), connection, style: .light)
@@ -35,7 +43,7 @@ struct AppScreenshots {
     }
 
     /// A pairing that failed says which Quai Cloud was asked, with Get help under it.
-    @Test func pairingFailed() async throws {
+    @Test(.enabled(if: everyScreen, "not a main screen")) func pairingFailed() async throws {
         let base = try #require(previewURL)
         for (name, address) in try [("unknown-code", base), ("local-address", #require(URL(string: "http://quai.lan:3078")))] {
             let connection = Connection()
@@ -48,7 +56,7 @@ struct AppScreenshots {
         }
     }
 
-    @Test func homeLoading() async throws {
+    @Test(.enabled(if: everyScreen, "not a main screen")) func homeLoading() async throws {
         let connection = try await Self.pairedConnection()
         // Long enough for the Home to show its skeleton before any read answers.
         connection.readDelay = .seconds(30)
@@ -93,7 +101,7 @@ struct AppScreenshots {
     }
 
     /// The Home on an iPhone set to light: the same palette, its light values.
-    @Test func homeLight() async throws {
+    @Test(.enabled(if: everyScreen, "not a main screen")) func homeLight() async throws {
         let connection = try await Self.pairedConnection()
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection, style: .light)
         try await Self.until("the Home's tiles and counts", timeout: .seconds(60)) {
@@ -103,7 +111,7 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home-light")
     }
 
-    @Test func upcomingLight() async throws {
+    @Test(.enabled(if: everyScreen, "not a main screen")) func upcomingLight() async throws {
         let connection = try await Self.pairedConnection()
         let window = try Self.show(NavigationStack { UpcomingView() }.tint(.quaiAccent), connection, style: .light)
         try await Self.until("what's coming and going") { connection.upcoming != nil }
@@ -112,7 +120,7 @@ struct AppScreenshots {
     }
 
     /// Requests: those waiting, and under them one approved on the screen, with Open.
-    @Test func requestsApproved() async throws {
+    @Test(.enabled(if: everyScreen, "not a main screen")) func requestsApproved() async throws {
         let connection = try await Self.pairedConnection()
         let approved = MediaRequest(id: 0, kind: .series, title: "The Quiet Station", year: 2024, requester: "Julie", seasons: [1], is4k: false)
         let window = try Self.show(NavigationStack { RequestsView(approved: [approved]) }.tint(.quaiAccent), connection)
@@ -122,7 +130,7 @@ struct AppScreenshots {
     }
 
     /// For you: the ideas from the titles the demo home added last.
-    @Test func forYou() async throws {
+    @Test(.enabled(if: everyScreen, "not a main screen")) func forYou() async throws {
         let connection = try await Self.pairedConnection()
         let window = try Self.show(NavigationStack { ForYouView() }.tint(.quaiAccent), connection)
         try await Self.until("the ideas") { connection.suggestions != nil }
@@ -131,7 +139,7 @@ struct AppScreenshots {
     }
 
     /// The Home scrolled to its end: the Recently added and Wanted tiles, the disk, the services and the trackers.
-    @Test func homeBottom() async throws {
+    @Test(.enabled(if: everyScreen, "not a main screen")) func homeBottom() async throws {
         let connection = try await Self.pairedConnection()
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
         try await Self.until("the Home's tiles, the library and the trackers") {
@@ -150,7 +158,7 @@ struct AppScreenshots {
 
     /// The Home arranged with small tiles: Upcoming and Storage side by side, Services large,
     /// Trackers small alone on its half before the large Wanted, Recently added large.
-    @Test func homeSmallTiles() async throws {
+    @Test(.enabled(if: everyScreen, "not a main screen")) func homeSmallTiles() async throws {
         let connection = try await Self.pairedConnection()
         var preferences = try await connection.preferences()
         preferences.homeTiles = HomeLayout(
@@ -177,7 +185,7 @@ struct AppScreenshots {
     /// and the README's Home (apps/ios/AppStore/screens/home.png), and the site's
     /// (apps/site/public/screens, 858 wide, with the Library, a series' page, Delete, Upcoming and Services).
     /// The store's others: 01-home-upcoming, 02-library-poster-facts, 02-library-delete and 07-search.
-    @Test func homeArranged() async throws {
+    @Test(.enabled(if: everyScreen, "not a main screen")) func homeArranged() async throws {
         let connection = try await Self.pairedConnection()
         var preferences = try await connection.preferences()
         preferences.homeTiles = HomeLayout(
@@ -196,7 +204,7 @@ struct AppScreenshots {
     }
 
     /// The Home being arranged: wobbling tiles with their corner buttons, Done, and Trackers hidden.
-    @Test func homeEditing() async throws {
+    @Test(.enabled(if: everyScreen, "not a main screen")) func homeEditing() async throws {
         let connection = try await Self.pairedConnection()
         var preferences = try await connection.preferences()
         preferences.homeTiles = HomeLayout.standard.hiding(.trackers).preferences
@@ -241,7 +249,7 @@ struct AppScreenshots {
     }
 
     /// Upcoming as a calendar: this week, its strip and its days.
-    @Test func upcomingCalendar() async throws {
+    @Test(.enabled(if: everyScreen, "not a main screen")) func upcomingCalendar() async throws {
         // The iPhone's choice, put back as it was: the other screens show the list.
         UserDefaults.standard.set(UpcomingShownAs.calendar.rawValue, forKey: UpcomingShownAs.storageKey)
         defer { UserDefaults.standard.removeObject(forKey: UpcomingShownAs.storageKey) }
@@ -256,7 +264,7 @@ struct AppScreenshots {
     }
 
     /// The Home with its Upcoming tile as a calendar: this week's strip over the soonest rows.
-    @Test func homeUpcomingTileAsACalendar() async throws {
+    @Test(.enabled(if: everyScreen, "not a main screen")) func homeUpcomingTileAsACalendar() async throws {
         UserDefaults.standard.set(UpcomingShownAs.calendar.rawValue, forKey: UpcomingShownAs.tileStorageKey)
         defer { UserDefaults.standard.removeObject(forKey: UpcomingShownAs.tileStorageKey) }
         let connection = try await Self.pairedConnection()
@@ -281,6 +289,7 @@ struct AppScreenshots {
         }
         try await Self.settle()
         Self.screenshot(window, "01-home-storage")
+        guard everyScreen else { return }
 
         // A mark picked, in light: its row filled edge to edge, within the card's corners.
         // The first row takes the card's top corners; the second has none, square on every side.
@@ -334,6 +343,7 @@ struct AppScreenshots {
         try await Self.until("the ratios over 30 days") { connection.trackers != nil }
         try await Self.settle()
         Self.screenshot(window, "01-home-trackers")
+        guard everyScreen else { return }
         // Under the ratios, Prowlarr's other indexers.
         if let scroll = Self.scrollView(in: window) {
             let bottom = scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom
@@ -344,7 +354,7 @@ struct AppScreenshots {
     }
 
     /// A tracker's page: its downloads under the ratio's curve, then in one list, the costliest first.
-    @Test func trackerPage() async throws {
+    @Test(.enabled(if: everyScreen, "not a main screen")) func trackerPage() async throws {
         let connection = try await Self.pairedConnection()
         await connection.loadTrackers(.month)
         try await Self.until("the trackers' downloads") { connection.trackers?.countsDownloads == true }
@@ -420,24 +430,26 @@ struct AppScreenshots {
         try await Self.settle()
         Self.screenshot(window, "02-library")
 
-        // Every poster fact chosen.
-        UserDefaults.standard.set(PosterFacts(Set(PosterFact.allCases)).rawValue, forKey: PosterFacts.storageKey)
-        defer { UserDefaults.standard.removeObject(forKey: PosterFacts.storageKey) }
-        try await Self.settle()
-        Self.screenshot(window, "02-library-poster-facts")
+        if everyScreen {
+            // Every poster fact chosen.
+            UserDefaults.standard.set(PosterFacts(Set(PosterFact.allCases)).rawValue, forKey: PosterFacts.storageKey)
+            defer { UserDefaults.standard.removeObject(forKey: PosterFacts.storageKey) }
+            try await Self.settle()
+            Self.screenshot(window, "02-library-poster-facts")
 
-        // The other layouts; the small posters with their facts, then without.
-        defer { UserDefaults.standard.removeObject(forKey: LibraryLayout.storageKey) }
-        UserDefaults.standard.set(LibraryLayout.smallPosters.rawValue, forKey: LibraryLayout.storageKey)
-        try await Self.settle()
-        Self.screenshot(window, "02-library-small-posters-facts")
-        UserDefaults.standard.removeObject(forKey: PosterFacts.storageKey)
-        try await Self.settle()
-        Self.screenshot(window, "02-library-small-posters")
-        UserDefaults.standard.set(LibraryLayout.list.rawValue, forKey: LibraryLayout.storageKey)
-        try await Self.settle()
-        Self.screenshot(window, "02-library-list")
-        UserDefaults.standard.removeObject(forKey: LibraryLayout.storageKey)
+            // The other layouts; the small posters with their facts, then without.
+            defer { UserDefaults.standard.removeObject(forKey: LibraryLayout.storageKey) }
+            UserDefaults.standard.set(LibraryLayout.smallPosters.rawValue, forKey: LibraryLayout.storageKey)
+            try await Self.settle()
+            Self.screenshot(window, "02-library-small-posters-facts")
+            UserDefaults.standard.removeObject(forKey: PosterFacts.storageKey)
+            try await Self.settle()
+            Self.screenshot(window, "02-library-small-posters")
+            UserDefaults.standard.set(LibraryLayout.list.rawValue, forKey: LibraryLayout.storageKey)
+            try await Self.settle()
+            Self.screenshot(window, "02-library-list")
+            UserDefaults.standard.removeObject(forKey: LibraryLayout.storageKey)
+        }
 
         let item = try #require(connection.library?.items.first { $0.id == "movie:57" }, "Sintel isn't in the preview's library")
         let detail = try Self.show(
@@ -452,6 +464,7 @@ struct AppScreenshots {
         )
         try await Self.settle()
         Self.screenshot(detail, "02-library-title")
+        guard everyScreen else { return }
 
         // A series of the library: its Add more seasons button, for the seasons not in Sonarr yet.
         let series = try #require(connection.library?.items.first { $0.moreSeasons != nil }, "No series with an id in the preview's library")
@@ -498,7 +511,7 @@ struct AppScreenshots {
     }
 
     /// Delete's confirmation over the Library, for the first title whose torrents are the person's to keep seeding or not.
-    @Test func libraryDelete() async throws {
+    @Test(.enabled(if: everyScreen, "not a main screen")) func libraryDelete() async throws {
         let connection = try await Self.pairedConnection()
         await connection.loadLibrary()
         var asked: TitleToDelete?
@@ -520,7 +533,7 @@ struct AppScreenshots {
     }
 
     /// Delete season's confirmation, for the first season of the preview's library that can go alone.
-    @Test func seasonDelete() async throws {
+    @Test(.enabled(if: everyScreen, "not a main screen")) func seasonDelete() async throws {
         let connection = try await Self.pairedConnection()
         await connection.loadLibrary()
         var asked: TitleToDelete?
@@ -546,6 +559,7 @@ struct AppScreenshots {
         try await Self.until("the journal") { !connection.journal.isEmpty || connection.failure(of: \.journal) != nil }
         try await Self.settle()
         Self.screenshot(window, "03-activity")
+        guard everyScreen else { return }
 
         // A grab unfolded: its metadata, label and value.
         let grab = try #require(connection.journal.first { $0.metadata?.isEmpty == false })
@@ -560,7 +574,7 @@ struct AppScreenshots {
     }
 
     /// What's new over the Home after an update: in a home that has everything it tells.
-    @Test(arguments: [UIUserInterfaceStyle.dark, .light])
+    @Test(arguments: everyScreen ? [UIUserInterfaceStyle.dark, .light] : [.dark])
     func whatsNew(style: UIUserInterfaceStyle) async throws {
         let connection = try await Self.pairedConnection()
         let suite = "AppScreenshots.\(UUID().uuidString)"
@@ -588,6 +602,11 @@ struct AppScreenshots {
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .settings), connection)
         try await Self.settle(5)
         Self.screenshot(window, "04-settings")
+        guard everyScreen else {
+            // The preview's home is one for the whole run: the screens after this one read its fixes.
+            try await connection.saveFixSettings(.standard)
+            return
+        }
         // Its end: Help, then About with the versions Quai Home said.
         try await Self.until("Quai Home's health") { connection.health != nil }
         if let scroll = Self.scrollView(in: window) {
@@ -669,6 +688,7 @@ struct AppScreenshots {
         // also finds the server's address), then the posters load.
         try await Self.settle(10)
         Self.screenshot(window, "07-search")
+        guard everyScreen else { return }
 
         // A series' Add: its seasons in Sonarr, the first one checked, and the profile and folder of
         // the series last added; or its next seasons, or later.
@@ -816,9 +836,35 @@ struct AppScreenshots {
         }
     }
 
-    /// Lets images and animations finish before a screenshot.
-    private static func settle(_ seconds: Double = 2) async throws {
-        try await Task.sleep(for: .seconds(seconds))
+    /// Lets images and animations finish before a screenshot: until the screen in front has drawn the
+    /// same for half a second, two seconds at most (what every screen waited before, most of the
+    /// suite's time). With `seconds`, that long whatever shows: a wait for more than the drawing.
+    private static func settle(_ seconds: Double? = nil) async throws {
+        guard seconds == nil, let window = windows.last else {
+            return try await Task.sleep(for: .seconds(seconds ?? 2))
+        }
+        let deadline = ContinuousClock.now + .seconds(2)
+        var drawn = pixels(of: window)
+        var still = ContinuousClock.now
+        while ContinuousClock.now < deadline, ContinuousClock.now - still < .milliseconds(500) {
+            try await Task.sleep(for: .milliseconds(100))
+            let now = pixels(of: window)
+            // A frame that couldn't be read is not a still one: the whole wait, as before.
+            if now == nil || now != drawn {
+                drawn = now
+                still = ContinuousClock.now
+            }
+        }
+    }
+
+    /// What the window draws now, at one pixel a point: enough to tell two frames apart.
+    private static func pixels(of window: UIWindow) -> Data? {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+            _ = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        return image.cgImage?.dataProvider?.data as Data?
     }
 
     private static func screenshot(_ window: UIWindow, _ name: String) {
