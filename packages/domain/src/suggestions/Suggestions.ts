@@ -120,6 +120,10 @@ export const sourcesOf = (
   return [...fromWatched, ...fromAdded]
 }
 
+/** The titles a source recommends, out of what Seerr answered about each. */
+const titlesOf = <Title>(recommendations: ReadonlyArray<{ readonly title: Title }>) =>
+  recommendations.map((recommended) => recommended.title)
+
 /** A source that recommends titles: its key (`id`) when it can be set aside, whether it was watched. */
 interface Recommending {
   readonly id?: string
@@ -293,14 +297,14 @@ export class Suggestions extends Context.Service<Suggestions, {
                     id: keyOf(source),
                     title: source.title,
                     watched: source.watched,
-                    recommendations: recommendations.map((recommended) =>
-                      recommended.title
-                    ),
+                    recommendations: titlesOf(recommendations),
                     recommended: recommendations
                   }))),
               { concurrency: 4 }
             )
-            const answers = recommended.flatMap((found) => Option.isSome(found) ? [found.value] : [])
+            const answers = recommended.flatMap((found) =>
+              Option.isSome(found) ? [found.value] : []
+            )
             // Seerr gave nothing back for any title it was asked about: silent, the last ideas stay.
             if (answers.length === 0 && recommended.length > 0) return silent()
             const leftOut = new Set([

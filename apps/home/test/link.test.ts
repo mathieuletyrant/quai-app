@@ -83,6 +83,9 @@ const linked = (connections: Queue.Queue<Connection>, welcome: object = {}) =>
   })
 
 /** Stands for the home's routes: records what was asked, answers the contract's file as text, 204 for the rest. */
+const cloudKinds = (page: { readonly entries: ReadonlyArray<{ readonly source: string; readonly kind: string }> }) =>
+  page.entries.filter((entry) => entry.source === "cloud").map((entry) => entry.kind)
+
 const routes = (asked: Array<unknown>, request: { readonly path: string }) => {
   asked.push(request)
   return request.path === "/api/openapi.json"
@@ -186,7 +189,8 @@ describe("link", () => {
           body: JSON.stringify({ _tag: "HomeOffline", message: startingMessage })
         })
         let answered = 0
-        yield* link.answerApp(() => Effect.sync(() => (answered++, { status: 200, body: "{}" })))
+        const answer = Effect.sync(() => (answered++, { status: 200, body: "{}" }))
+        yield* link.answerApp(() => answer)
         expect((yield* ask("a2", "/console-api/devices")).status).toBe(404)
         expect((yield* ask("a3", "/api/../console-api/devices")).status).toBe(404)
         expect(answered).toBe(0)
@@ -344,7 +348,7 @@ describe("link", () => {
         const journal = yield* Journal
         const said = Effect.map(
           journal.read({ limit: 10 }),
-          (page) => page.entries.filter((entry) => entry.source === "cloud").map((entry) => entry.kind)
+          cloudKinds
         )
         const first = yield* linked(connections)
         // A drop of a second: linked again, nothing to say.

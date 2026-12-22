@@ -28,6 +28,7 @@ import { download, playback } from "../flows/helpers.ts"
 
 const jellyfin = mediaServerIntegration(jellyfinServer)
 const watchIds = watchIdsOf("jellyfin")
+const typesOf = (events: ReadonlyArray<{ readonly type: string }>) => events.map((event) => event.type)
 
 const sessions = [{
   Id: "s1",
@@ -312,7 +313,7 @@ describe("Jellyfin integration", () => {
         const read = (body: unknown) =>
           Effect.map(
             watcher.read({ watch: watch!, status: 200, body: JSON.stringify(body) }, ctx([playback], [])),
-            (events) => events.map((event) => event.type)
+            typesOf
           )
         expect(yield* read(sessions)).toEqual(["playback.started"])
         expect(yield* read(sessions)).toEqual(["playback.progress"])
