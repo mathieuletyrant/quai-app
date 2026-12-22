@@ -219,12 +219,15 @@ struct UpcomingSchedule {
         return (coming, week.count - coming)
     }
 
-    /// What goes by Sunday, in a few words: "1 Reclaimerr deletion this week", "3 going this week".
+    /// What goes by Sunday, in a few words: "1 Reclaimerr deletion this week", "2 deletions this week" when two
+    /// services plan them, "3 going this week".
     func goingThisWeek(_ items: [UpcomingItem]) -> String? {
         let going = items.filter { !$0.isComing && [.today, .thisWeek].contains(period($0)) }
         guard !going.isEmpty else { return nil }
         if going.allSatisfy({ $0.kind == .plannedDeletion }) {
-            return going.count == 1 ? "1 Reclaimerr deletion this week" : "\(going.count) Reclaimerr deletions this week"
+            let services = Set(going.map(\.service))
+            let whose = services.count == 1 ? "\(going[0].service.name) " : ""
+            return going.count == 1 ? "1 \(whose)deletion this week" : "\(going.count) \(whose)deletions this week"
         }
         return "\(going.count) going this week"
     }
@@ -236,6 +239,7 @@ extension Components.Schemas.UpcomingService {
         case .radarr: "Radarr"
         case .sonarr: "Sonarr"
         case .reclaimerr: "Reclaimerr"
+        case .maintainerr: "Maintainerr"
         case .cleanuparr: "Cleanuparr"
         case .qbittorrent: "qBittorrent"
         case .transmission: "Transmission"

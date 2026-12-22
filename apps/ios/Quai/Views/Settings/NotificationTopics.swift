@@ -46,7 +46,7 @@ extension AlertKind: NotificationTopic {
 extension FixKind: NotificationTopic {
     var services: [String] {
         switch self {
-        case .plannedDeletion: ["reclaimerr"]
+        case .plannedDeletion: ["reclaimerr", "maintainerr"]
         case .stuckRemoval: ["cleanuparr"]
         case .importBlocked, .noSource, .notMonitored: ["radarr", "sonarr"]
         case .lowRatio, .ratioBack: ["prowlarr"]

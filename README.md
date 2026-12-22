@@ -31,7 +31,7 @@ ready to watch.
 - ⬇️ **Download**: from the request to "ready to watch", with live progress from qBittorrent, Transmission, Deluge or rTorrent.
 - ▶️ **Playback**: what's playing on Jellyfin, Plex or Silo, time left, and Play/Pause from the Lock Screen.
 - 🙋 **Requests**: a Seerr request waiting for your approval, with Approve and Decline buttons.
-- 🗓️ **Upcoming**: what your stack will do on its own, by date: the releases Radarr and Sonarr will grab, the deletions Reclaimerr plans, what Cleanuparr will remove, and the space that really comes back.
+- 🗓️ **Upcoming**: what your stack will do on its own, by date: the releases Radarr and Sonarr will grab, the deletions Reclaimerr or Maintainerr plans, what Cleanuparr will remove, and the space that really comes back.
 - 📅 **Today**: one activity for the day, ticking off today's episodes and movies as they arrive.
 Each iPhone has its own flows: it chooses which ones run, and what each step shows, in a small flow editor in the app.
 You choose which ones run, and what each step shows, in a small flow editor in the app.
@@ -46,7 +46,7 @@ The app is for living with Quai and shaping it (the home's alerts, each iPhone's
 - 🏠 **Home**: what to fix, requests waiting for you, what's coming, the alerts and how full the disk is (tap it for each disk's free space over time, and what freed or filled it). What plays and downloads follows you in a bar above the tabs, like Music's mini player.
 - 🎞️ **Library**: your movies and series with their posters, and what's still missing.
 - 🛠️ **To fix**: blocked imports (remove or import anyway), titles with no release (search and pick
-  one), movies and series nothing monitors, so never downloaded (monitor them, delete them, or let them go), what Reclaimerr is about to delete and what Cleanuparr is about to take out of the queue
+  one), movies and series nothing monitors, so never downloaded (monitor them, delete them, or let them go), what Reclaimerr or Maintainerr is about to delete and what Cleanuparr is about to take out of the queue
   (keep it, or let it go).
 - 🔎 **Search**: type or say a title, pick it among Radarr's and Sonarr's results, add it straight
   to them with the profile, folder and tags of the title added last, or your own (a series asks which seasons), no
@@ -181,6 +181,7 @@ app's own developer account: a Cloud of your own means building the app with you
 | `QUAI_GLUETUN_URL`, `QUAI_GLUETUN_API_KEY` | Gluetun's control server (`http://gluetun:8000`) and the `apikey` of a role of its `config.toml` allowing `GET /v1/vpn/status`, `GET /v1/publicip/ip`, `GET /v1/portforward` (`GET /v1/openvpn/portforwarded` on Gluetun 3.40 and before, which refuse to start with a route they don't know) and `PUT /v1/vpn/status`: the VPN on the Home's Services tile and on the Services screen, the Home's VPN tile while it is down, the VPN down alert and Restart the VPN |
 | `QUAI_BAZARR_URL`, `QUAI_BAZARR_API_KEY` | Bazarr (`http://bazarr:6767`) and its API key (Settings → General → Security): the subtitles beside the files on a title's page, those missing, and Search subtitles |
 | `QUAI_RECLAIMERR_URL`, `QUAI_RECLAIMERR_API_KEY` | Reclaimerr (Settings → Integrations; scopes `candidates:manage`, `system:read`, `events:read` for Gone, and `tasks:read` for when it deletes) |
+| `QUAI_MAINTAINERR_URL` | Maintainerr: its address alone, its API takes no key (`QUAI_MAINTAINERR_USERNAME`, `QUAI_MAINTAINERR_PASSWORD` for the login of a web server in front of it) |
 | `QUAI_CLEANUPARR_URL`, `QUAI_CLEANUPARR_API_KEY` | Cleanuparr (Settings → Account); on Umbrel `http://mathieu-cleanuparr_server_1:11011` |
 
 A service set neither here nor in the console's Services page is skipped.

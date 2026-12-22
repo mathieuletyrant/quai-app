@@ -89,6 +89,10 @@ struct UpcomingScheduleTests {
         let nextWeek = try item(#"{"id":"n","kind":"plannedDeletion","service":"reclaimerr","title":"Later","at":1796032800,"timed":false,"earliest":false}"#)
         let release = try item(#"{"id":"r","kind":"releaseDay","service":"radarr","title":"Dune","at":1795683600,"timed":false,"earliest":false}"#)
         #expect(schedule.goingThisWeek([deletion, nextWeek, release]) == "1 Reclaimerr deletion this week")
+        // Maintainerr's alone are named after it; both services' aren't named after either.
+        let collected = try item(#"{"id":"m","kind":"plannedDeletion","service":"maintainerr","title":"Up","at":1795856400,"timed":false,"earliest":true}"#)
+        #expect(schedule.goingThisWeek([collected, collected]) == "2 Maintainerr deletions this week")
+        #expect(schedule.goingThisWeek([deletion, collected]) == "2 deletions this week")
         let seed = try item(#"{"id":"s","kind":"seedCleanup","service":"cleanuparr","title":"5 torrents","at":1795683600,"timed":false,"earliest":false,"count":5}"#)
         #expect(schedule.goingThisWeek([deletion, seed]) == "2 going this week")
         #expect(schedule.goingThisWeek([release, nextWeek]) == nil)

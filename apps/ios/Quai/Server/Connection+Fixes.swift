@@ -48,7 +48,7 @@ extension Connection {
         await didFix(fix)
     }
 
-    /// Protects the title in Reclaimerr, or spares the download in Cleanuparr's queue cleaner, for good.
+    /// Protects the title in Reclaimerr, excludes it from Maintainerr's rules, or spares the download in Cleanuparr's queue cleaner, for good.
     func keep(_ fix: Components.Schemas.Fix) async throws {
         _ = try await requiredClient().keepTitle(path: .init(id: fix.id)).noContent
         await didFix(fix)
