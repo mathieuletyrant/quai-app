@@ -9,9 +9,9 @@ packages:
 
 # Effect 4 is pinned everywhere: its HTTP, HttpApi and SQL modules are marked unstable.
 catalog:
-  effect: 4.1.4
-  "@effect/platform-node": 4.1.4
-  "@effect/vitest": 4.1.4
+  effect: 4.2.1
+  "@effect/platform-node": 4.2.1
+  "@effect/vitest": 4.2.1
   vitest: 5.1.2
   typescript: 7.1.2
   "@types/node": 26.6.12

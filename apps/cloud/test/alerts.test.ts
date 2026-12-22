@@ -44,6 +44,9 @@ const pairIphone = (name: string, notificationToken: string | null = null, notif
     if (notifiedAlerts !== undefined) yield* devices.setPreferences(id, { notifiedAlerts })
     return id
   })
+const alertTexts = (page: { readonly entries: ReadonlyArray<{ readonly kind: string; readonly text: string }> }) =>
+  page.entries.filter((entry) => entry.kind.startsWith("alert.")).map((entry) => entry.text)
+
 const tera = 1e12
 const diskAt = (
   percent: number
@@ -440,7 +443,7 @@ describe("alerts", () => {
         const journal = yield* Journal
         const raised = Effect.map(
           journal.history({ limit: 50 }),
-          (page) => page.entries.filter((entry) => entry.kind.startsWith("alert.")).map((entry) => entry.text)
+          alertTexts
         )
         const sent = () => apple.hits.map((hit) => [hit.path, hit.body.aps.alert.title, hit.body.aps.alert.body])
 

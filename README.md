@@ -207,10 +207,11 @@ Signed in to the console, `/home-api/openapi.json` lists everything Quai Home an
 
 ```sh
 pnpm install
+pnpm dev           # everything below at once
 pnpm dev:cloud     # Quai Cloud on :8787
-QUAI_CLOUD_URL=ws://localhost:8787/home QUAI_HOME_PASSWORD=dev pnpm dev:home   # Quai Home on :8788
+pnpm dev:home      # Quai Home on :8788, linked to that Cloud, console password "dev"
 pnpm dev:console   # console on :5173, through Quai Home
-pnpm --filter @quai/site dev   # the website on :8790
+pnpm dev:site      # the website on :8790
 pnpm check && pnpm test
 ```
 
