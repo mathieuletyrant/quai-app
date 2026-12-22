@@ -172,12 +172,21 @@ const files = torrentsAs(
   (torrents) => (torrents[0]?.files ?? []).map((file) => ({ name: file.name, size: file.length }))
 )
 
-const TransferOfStats = answer({ downloadSpeed: Schema.Number, uploadSpeed: Schema.Number }).pipe(
+const TransferOfStats = answer({
+  downloadSpeed: Schema.Number,
+  uploadSpeed: Schema.Number,
+  /** What it took and sent over every session: it goes on counting after a restart. */
+  "cumulative-stats": Schema.optional(Schema.Struct({ downloadedBytes: Schema.Number, uploadedBytes: Schema.Number }))
+}).pipe(
   Schema.decodeTo(Transfer, {
-    decode: SchemaGetter.transform((body) => ({
-      dl_info_speed: body.arguments.downloadSpeed,
-      up_info_speed: body.arguments.uploadSpeed
-    })),
+    decode: SchemaGetter.transform((body) => {
+      const counted = body.arguments["cumulative-stats"]
+      return {
+        dl_info_speed: body.arguments.downloadSpeed,
+        up_info_speed: body.arguments.uploadSpeed,
+        ...(counted === undefined ? {} : { dl_info_data: counted.downloadedBytes, up_info_data: counted.uploadedBytes })
+      }
+    }),
     encode: readOnly
   })
 )

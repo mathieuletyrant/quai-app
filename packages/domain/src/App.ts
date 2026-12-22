@@ -26,6 +26,7 @@ import { Channels } from "./push/Channels.ts"
 import { Notifier } from "./push/Notifier.ts"
 import { Requests } from "./requests/Requests.ts"
 import { Services } from "./services/Services.ts"
+import { TransferReadings } from "./services/TransferReadings.ts"
 import { Transfers } from "./services/Transfers.ts"
 import { DiskReadings } from "./storage/DiskReadings.ts"
 import { FinishedTorrents } from "./storage/FinishedTorrents.ts"
@@ -43,7 +44,7 @@ const HomeData = FlowStore.layer.pipe(
 )
 
 /**
- * One home's services, on its own link (`HomeLink`): its stores, its engine and Hub, its journal, its disk and ratio readings.
+ * One home's services, on its own link (`HomeLink`): its stores, its engine and Hub, its journal, its disk, ratio and transfer readings.
  * What all homes share comes from outside: the APNs key (`Apns`), the public access, the server's facts.
  */
 export const HomeServices = Layer.mergeAll(
@@ -74,7 +75,13 @@ export const HomeServices = Layer.mergeAll(
     Layer.provideMerge(Layer.mergeAll(Activities.layer, Channels.layer)),
     Layer.provideMerge(IntegrationsLive),
     Layer.provideMerge(
-      Layer.mergeAll(DiskReadings.layer, ShownSpaceBack.layer, FinishedTorrents.layer, AddedToPick.layer)
+      Layer.mergeAll(
+        DiskReadings.layer,
+        TransferReadings.layer,
+        ShownSpaceBack.layer,
+        FinishedTorrents.layer,
+        AddedToPick.layer
+      )
     ),
     Layer.provideMerge(HomeTime.layer),
     Layer.provideMerge(HomeData)

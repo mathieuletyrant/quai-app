@@ -491,7 +491,7 @@ struct HomeView: View {
             let opens = connection.listsTorrents
             let tile = TransfersTile(
                 reading: reading, follows: connection.transfersAnswered, small: small, opens: opens,
-                counts: connection.transfers?.counts?.line()
+                counts: connection.transfers?.counts?.line(), day: TransfersDay(connection.transfers?.hours)
             )
             Group {
                 if opens {

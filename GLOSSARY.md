@@ -312,7 +312,10 @@ _Avoid_: page (a title's, a tracker's), screen, tab, dashboard
 and send now: their speeds, down and up, added up over every client that answered, whatever the
 torrents are (one added by hand, with no **Download** behind it, counts). Idle when nothing moves;
 the client's name when none answers; no tile in a home without a download client. Large, it also
-counts their torrents by what each does now: downloading, seeding, *stopped*. The one Home tile
+counts their torrents by what each does now: downloading, seeding, *stopped*. With the **Transfer
+readings**, it draws the last 24 hours, a bar an hour (what was sent up from the middle, what was
+taken down from it), with what they add up to: large, between the speeds and the counts; small, in
+place of the speeds, unless no client answers. The one Home tile
 that is followed (**Follow**). It opens the screen of the same name: every torrent of the download
 clients (`Torrent`), finished or not, each with what it does now (*downloading*, *seeding*, *paused*
 or *error*: queued, checked or stalled, it is still downloading or seeding), how far it is, its
@@ -325,6 +328,16 @@ after a confirmation (not rTorrent's, which deletes no file); a long press offer
 A row of a **title's torrents** opens it on that title's alone, a chip taking the title off. With
 a Quai Home before 3.46.0, the tile and those rows open nothing.
 _Avoid_: downloads (a **Download** is a title's), speeds (for the tile), traffic
+
+**Transfer readings** (`TransferReadings`, `TransferHour`). What the home's download clients sent and
+took, hour by hour, kept for good by Quai Home (from 3.50.0). Each client counts the bytes it sends
+and takes (since it started, or ever for Transmission); Quai Home reads these counters every 5
+minutes and gives what they added since to the hour of the read, every client's together. A counter
+lower than before is a client that restarted: it counts from zero. Nothing is given to an hour the
+first time a client is read, nor after more than an hour without a read (Quai Home was off): what
+moved then is no hour's. The **Transfers** tile shows the last 24 hours; none while no hour of them
+was kept.
+_Avoid_: traffic, volume, transfer history
 
 **Follow**. A screen reading something again every few seconds while it is shown, and only then: the
 Home follows its Transfers tile, and Transfers its torrents, every 5 seconds. What is followed stops being read once its screen
