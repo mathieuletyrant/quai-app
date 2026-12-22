@@ -29,6 +29,12 @@
       "schedule": ["* 0-5 1 * *"]
     },
     {
+      "description": "The root's TypeScript is the one typescript-eslint reads, and it does not support TypeScript 7; the catalog's is the compiler.",
+      "matchFileNames": ["package.json"],
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<7"
+    },
+    {
       "matchPackageNames": ["ghcr.io/mathieuletyrant/**"],
       "enabled": false
     },
