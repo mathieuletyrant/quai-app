@@ -14,7 +14,7 @@ catalog:
   "@effect/vitest": 4.1.4
   vitest: 5.1.2
   typescript: 7.0.2
-  "@types/node": 22.20.8
+  "@types/node": 26.6.12
 
 # A dependency published less than 3 days ago is not resolved, the same wait Renovate applies (renovate.json).
 minimumReleaseAge: 4320

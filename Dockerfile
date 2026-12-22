@@ -3,7 +3,7 @@
 #   --target cloud  Quai Cloud: keeps nothing on disk (the default target)
 # The build stage runs on the builder's own platform: its output is plain JavaScript, so only the
 # small final stage is made per architecture, without emulating the whole build.
-FROM --platform=$BUILDPLATFORM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS build
+FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 WORKDIR /repo
 RUN corepack enable
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
@@ -21,7 +21,7 @@ COPY apps/console apps/console
 ARG QUAI_VERSION=dev
 RUN pnpm --filter @quai/home --filter @quai/cloud --filter @quai/console build
 
-FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS home
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS home
 WORKDIR /app
 ARG QUAI_VERSION=dev
 ENV NODE_ENV=production \
@@ -38,7 +38,7 @@ HEALTHCHECK CMD wget -qO- http://localhost:8788/health || exit 1
 USER node
 CMD ["node", "--disable-warning=ExperimentalWarning", "main.js"]
 
-FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS cloud
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS cloud
 WORKDIR /app
 ARG QUAI_VERSION=dev
 ENV NODE_ENV=production \
