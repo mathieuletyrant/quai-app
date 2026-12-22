@@ -18,13 +18,14 @@ export const checkLabel = (check: ServiceCheck, service: HomeProtocol.HomeServic
   return check.version === undefined ? label : `${label} · ${check.version}`
 }
 
-/** The Services page's groups, in its order: what fills the library, what downloads, what plays. */
+/** The Services page's groups, in its order: what fills the library, what downloads, what plays, the VPN. */
 export const serviceGroups: ReadonlyArray<
   { readonly title: string; readonly services: ReadonlyArray<HomeProtocol.HomeService> }
 > = [
   { title: "Library", services: ["radarr", "sonarr", "prowlarr", "bazarr", "seerr", "reclaimerr", "cleanuparr"] },
-  { title: "Downloads", services: ["qbittorrent", "transmission", "deluge", "rtorrent", "gluetun"] },
-  { title: "Media servers", services: ["jellyfin", "plex", "silo"] }
+  { title: "Downloads", services: ["qbittorrent", "transmission", "deluge", "rtorrent"] },
+  { title: "Media servers", services: ["jellyfin", "plex", "silo"] },
+  { title: "VPN", services: ["gluetun"] }
 ]
 
 /** The services by group, each group in its own order; a group none of them is in is left out. */
