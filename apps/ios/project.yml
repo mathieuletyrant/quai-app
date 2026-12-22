@@ -19,7 +19,7 @@ settings:
 packages:
   swift-openapi-runtime:
     url: https://github.com/apple/swift-openapi-runtime
-    from: 1.8.0
+    from: 1.13.4
   swift-openapi-urlsession:
     url: https://github.com/apple/swift-openapi-urlsession
     from: 1.1.0
