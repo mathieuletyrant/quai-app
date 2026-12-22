@@ -145,14 +145,14 @@ struct TransfersBars: View {
             let middle = (size.height * Self.sentShare).rounded()
             let radius = min(width / 2, 2)
             for (hour, share) in day.sent.enumerated() {
-                let x = CGFloat(hour) * (width + gap)
+                let left = CGFloat(hour) * (width + gap)
                 let up = Self.height(share, in: middle - 1)
                 if up > 0 {
-                    let rect = CGRect(x: x, y: middle - 1 - up, width: width, height: up)
+                    let rect = CGRect(x: left, y: middle - 1 - up, width: width, height: up)
                     context.fill(Path(roundedRect: rect, cornerRadius: radius), with: .color(Palette.ok))
                 }
                 let down = Self.height(day.taken[hour], in: size.height - middle - 1)
-                let rect = CGRect(x: x, y: middle + 1, width: width, height: max(down, 2))
+                let rect = CGRect(x: left, y: middle + 1, width: width, height: max(down, 2))
                 context.fill(Path(roundedRect: rect, cornerRadius: down > 0 ? radius : 1), with: .color(down > 0 ? Palette.transfers : Palette.separator))
             }
         }
