@@ -326,7 +326,7 @@ struct HideIdeaButtons: View {
 
     /// What each says. Swiped, one short word: iOS draws a swipe's button round only over a short one, as
     /// Transfers' are; VoiceOver still reads the whole.
-    static func words(swiped: Bool) -> (alreadySeen: String, notInterested: String) {
+    nonisolated static func words(swiped: Bool) -> (alreadySeen: String, notInterested: String) {
         swiped ? ("Seen", "Skip") : ("Already seen", "Not interested")
     }
 
