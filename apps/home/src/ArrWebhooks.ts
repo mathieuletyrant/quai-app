@@ -177,8 +177,7 @@ export const WebhookSetupLive = Layer.effectDiscard(
                     level: "warn",
                     source: "seerr",
                     kind: "webhook.taken",
-                    text:
-                      "Seerr's webhook already posts elsewhere: left as it is, Quai Home polls the requests instead"
+                    text: "Seerr's webhook already posts elsewhere: left as it is, Quai Home polls the requests instead"
                   })
                 )
                 : done("seerr", result)
