@@ -45,11 +45,11 @@ const phoneOn = (options: FakeHomeOptions) =>
     const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
       payload: { name: "iPhone", apnsEnvironment: "development", code: qr.code }
     })
-    const api = yield* HttpApiTest.groups(QuaiApi, ["library"]).pipe(
+    const api = yield* HttpApiTest.groups(QuaiApi, ["library", "journal"]).pipe(
       Effect.provide(HttpApiMiddleware.layerClient(DeviceAuth, ({ request, next }) =>
         next(HttpClientRequest.bearerToken(request, token))))
     )
-    return { home, api: api.library }
+    return { home, api: api.library, journal: api.journal }
   })
 
 const writes = (home: FakeHome) =>
@@ -226,13 +226,13 @@ describe("GET /api/library/:id, what Edit offers", () => {
 describe("PUT /api/library/:id/edit", () => {
   it.effect("a movie's profile: Radarr's editor, only it, and a journal line", () =>
     Effect.gen(function*() {
-      const { api, home } = yield* phoneOn({ answer: answering() })
+      const { api, home, journal } = yield* phoneOn({ answer: answering() })
       yield* api.edit({ params: { id: "movie:12" }, payload: { qualityProfileId: 5 } })
       expect(writes(home)).toEqual([
         { service: "radarr", path: "/api/v3/movie/editor", body: { movieIds: [12], qualityProfileId: 5 } }
       ])
-      const { entries } = yield* (yield* Journal).since(undefined)
-      expect(entries.at(-1)).toMatchObject({
+      const { entries } = yield* journal.recent({ query: {} })
+      expect(entries[0]).toMatchObject({
         source: "radarr",
         kind: "library.edit",
         title: "Dune: Part Two",
@@ -347,13 +347,20 @@ describe("PUT /api/library/:id/edit", () => {
 
   it.effect("Radarr refusing: in its words, and the journal says it failed", () =>
     Effect.gen(function*() {
-      const { api } = yield* phoneOn({
+      const { api, journal } = yield* phoneOn({
         answer: answering({
           "radarr PUT /api/v3/movie/editor": { status: 500, json: { message: "Database is locked" } }
         })
       })
       const error = yield* Effect.flip(api.edit({ params: { id: "movie:12" }, payload: { qualityProfileId: 5 } }))
       expect(error).toMatchObject({ _tag: "LibraryFailed", message: expect.stringContaining("Database is locked") })
+      const { entries } = yield* journal.recent({ query: {} })
+      expect(entries[0]).toMatchObject({
+        kind: "library.edit.failed",
+        level: "warn",
+        title: "Dune: Part Two",
+        text: expect.stringContaining("Database is locked")
+      })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Quai Home offline: said so", () =>

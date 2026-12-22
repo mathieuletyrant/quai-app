@@ -61,6 +61,8 @@ enum JournalLook {
         "media.imported": "checkmark",
         "media.available": "play.fill",
         "media.importBlocked": "wrench.adjustable",
+        "library.edit": "pencil",
+        "library.edit.failed": "pencil",
         "library.delete": "trash",
         "library.delete.failed": "trash",
         "download.removed": "xmark",
