@@ -493,7 +493,7 @@ Sonarr doesn't monitor with nothing on disk says *Not monitored*, in Sonarr's wo
 *title's torrents*. In a home with Bazarr its subtitles are the *title's subtitles*; without it, only
 those inside its files. What it misses is looked for there, by *Search now* or an *interactive
 search*. *Delete* is offered there, for the title and for each season that can go alone; *Monitor*,
-as a switch for the title itself, for each season and for each episode. Under it, the title's *Title info*.
+as a switch for the title itself, for each season and for each episode; *Edit*, as rows among its facts. Under it, the title's *Title info*.
 _Avoid_: detail (in words people read)
 
 **Title's subtitles** (`TitleSubtitles`, `GET /api/library/:id/subtitles`). The languages a movie's
@@ -646,8 +646,8 @@ and, under a title's size, the shortest of its torrents': the one a tracker may 
 _Avoid_: seeding time, age, uptime
 
 **Add** (`AddTitle`, `POST /api/library`). A title found by the *Search* put straight into Radarr or
-Sonarr, with the profile, folder and tags of the title last added there (the profile and folder can
-be changed when adding), by an iPhone with no *Requester*; Seerr has no part in it. Two settings
+Sonarr, with the profile, folder and tags of the title last added there (each can be changed when
+adding, as a new series' *series type*), by an iPhone with no *Requester*; Seerr has no part in it. Two settings
 apart, Radarr's and Sonarr's own. **Monitor**, on at first: monitored (a series, the seasons chosen,
 its new seasons too when every season is), else not, its *Not monitored* fix let go at once: nothing
 downloads on its own until *Monitor* on its *Title page*. **Search**: *Search now* at first (searched
@@ -664,6 +664,19 @@ and every season that comes; what aired stays as it is). A title Radarr or Sonar
 its seasons chosen, or its next seasons, monitored instead. Seerr's requests can do none of this,
 nor name a season TMDB doesn't list yet.
 _Avoid_: import, track, watchlist
+
+**Edit** (`EditTitle`, `EditChoices`, `PUT /api/library/:id/edit`). Changing, from its *Title page*,
+what Radarr or Sonarr holds a movie or a whole series with, in their words: its **quality profile**,
+its **folder** (the root folder it is in), its **tags** and, a series, its *series type*. Each is a
+row among the page's facts, picked from the service's own and written at once, only what differs. A
+new folder moves the title's files there, so it is confirmed first; the tags sent are all the title
+keeps. Nothing is searched. Never a season's or an episode's.
+_Avoid_: settings (that's *Service settings*, or an add's two), update, modify
+
+**Series type** (`SeriesType`). How Sonarr numbers and searches a series' episodes, in its words:
+*Standard* (by season and episode), *Daily* (by date) or *Anime* (by absolute number). Chosen when a
+series is added (*Standard* at first), changed by *Edit*.
+_Avoid_: kind (that's a movie or a series), category
 
 **Next seasons** (`nextSeasons`). The *Add* that follows a series from now on: what aired stays as
 it is (seen elsewhere, say), and each new season downloads as it airs. Also what *Delete* can leave a

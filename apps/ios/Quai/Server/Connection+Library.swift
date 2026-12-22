@@ -83,6 +83,11 @@ extension Connection {
             .setTitleNextSeasons(path: .init(id: id), body: .json(.init(monitored: monitored))).noContent
     }
 
+    /// Edit: a title's quality profile, folder (its files moved there), tags or series type, changed in Radarr or Sonarr.
+    func editTitle(_ id: String, _ edit: Components.Schemas.EditTitle) async throws {
+        _ = try await requiredClient().editTitle(path: .init(id: id), body: .json(edit)).noContent
+    }
+
     /// Monitor, as above for an older Quai Home, for one season Sonarr doesn't monitor (`series:<id>:s<n>`).
     func monitorSeason(_ id: String) async throws {
         _ = try await requiredClient().monitorLibraryTitle(path: .init(id: id)).noContent

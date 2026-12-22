@@ -173,6 +173,41 @@ export const SeasonDetail = Schema.Struct({
 }).annotate({ identifier: "SeasonDetail" })
 export type SeasonDetail = typeof SeasonDetail.Type
 
+/** A quality profile of Radarr or Sonarr. */
+export const QualityProfile = Schema.Struct({ id: Schema.Int, name: Schema.String }).annotate({
+  identifier: "QualityProfile"
+})
+
+/** A tag of Radarr or Sonarr, as its Settings list it. */
+export const Tag = Schema.Struct({ id: Schema.Int, label: Schema.String }).annotate({ identifier: "Tag" })
+
+/**
+ * How Sonarr numbers and searches a series' episodes, in its words: `standard` by season and
+ * episode, `daily` by date, `anime` by absolute number.
+ */
+export const SeriesType = Schema.Literals(["standard", "daily", "anime"]).annotate({ identifier: "SeriesType" })
+export type SeriesType = typeof SeriesType.Type
+
+/**
+ * What Edit (GLOSSARY) offers for a title, and where it stands: Radarr's or Sonarr's quality
+ * profiles, root folders and tags, the title's own among them, and a series' type.
+ */
+export const EditChoices = Schema.Struct({
+  profiles: Schema.Array(QualityProfile),
+  folders: Schema.Array(Schema.String),
+  /** The title's profile; absent when it is none of those listed. */
+  qualityProfileId: Schema.optionalKey(Schema.Int),
+  /** The root folder the title is in, as listed; absent when it is in none of them. */
+  rootFolderPath: Schema.optionalKey(Schema.String),
+  /** A series' type; absent for a movie, and for a type that is none of Sonarr's three. */
+  seriesType: Schema.optionalKey(SeriesType),
+  /** Every tag of the service, by label; none when it has none, or didn't list them. */
+  tags: Schema.Array(Tag),
+  /** The title's tags, among those listed. */
+  tagIds: Schema.Array(Schema.Int)
+}).annotate({ identifier: "EditChoices" })
+export type EditChoices = typeof EditChoices.Type
+
 /** What a title's page shows beyond its library row: its file, or its seasons. */
 export const TitleDetail = Schema.Struct({
   id: Schema.String,
@@ -204,7 +239,12 @@ export const TitleDetail = Schema.Struct({
    * `searchable`, and for a movie without its file that Radarr doesn't monitor or that isn't out (its
    * grab leaves it as it is). Absent from a Quai Home older than it.
    */
-  interactiveSearch: Schema.optionalKey(Schema.Boolean)
+  interactiveSearch: Schema.optionalKey(Schema.Boolean),
+  /**
+   * What Edit offers for it: the Title page's Quality profile, Folder, Series type and Tags. Absent when
+   * Radarr or Sonarr didn't list its profiles and folders, and from a Quai Home older than it.
+   */
+  edit: Schema.optionalKey(EditChoices)
 }).annotate({ identifier: "TitleDetail" })
 export type TitleDetail = typeof TitleDetail.Type
 
@@ -221,6 +261,19 @@ export const SetMonitored = Schema.Struct({
   monitored: Schema.Boolean
 }).annotate({ identifier: "SetMonitored" })
 export type SetMonitored = typeof SetMonitored.Type
+
+/**
+ * Edit (GLOSSARY): what to change of a title in Radarr or Sonarr, each left as it is when absent. A
+ * new `rootFolderPath` moves the title's files there. `seriesType` is a series' alone. `tags` are
+ * all the title keeps: one it has and that isn't named goes.
+ */
+export const EditTitle = Schema.Struct({
+  qualityProfileId: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
+  rootFolderPath: Schema.optionalKey(Schema.String),
+  seriesType: Schema.optionalKey(SeriesType),
+  tags: Schema.optionalKey(Schema.Array(Schema.Int.check(Schema.isGreaterThan(0))))
+}).annotate({ identifier: "EditTitle" })
+export type EditTitle = typeof EditTitle.Type
 
 /** The torrents seeding the files a title has in the library now: only those Quai is sure of. */
 export const TitleTorrents = Schema.Struct({
@@ -370,7 +423,8 @@ const positive = Schema.Int.check(Schema.isGreaterThan(0))
 /**
  * A title added straight to Radarr or Sonarr: a movie by its TMDB id, a series by its TVDB id (or
  * its TMDB id, which Sonarr looks up). With the profile and folder chosen, else those of the title
- * last added there (`AddChoices`). Two settings apart, but for a series' next seasons: `monitor`
+ * last added there (`AddChoices`), its tags too unless `tags` names them (none: without any), and a
+ * new series with its `seriesType`. Two settings apart, but for a series' next seasons: `monitor`
  * (monitored, else not: nothing downloads on its own, and its *Not monitored* fix is let go at
  * once) and `search`. A series names the seasons they are for (at least one, none when neither is
  * asked); one Sonarr already has gets them. From an older app, `mode` says both, and
@@ -386,14 +440,12 @@ export const AddTitle = Schema.Struct({
   seasons: Schema.optionalKey(Schema.Array(positive)),
   interactiveSearch: Schema.optionalKey(Schema.Boolean),
   qualityProfileId: Schema.optionalKey(positive),
-  rootFolderPath: Schema.optionalKey(Schema.String)
+  rootFolderPath: Schema.optionalKey(Schema.String),
+  /** A new series' type; absent, the one Sonarr's lookup gives it (`standard`). */
+  seriesType: Schema.optionalKey(SeriesType),
+  tags: Schema.optionalKey(Schema.Array(positive))
 }).annotate({ identifier: "AddTitle" })
 export type AddTitle = typeof AddTitle.Type
-
-/** A quality profile of Radarr or Sonarr. */
-export const QualityProfile = Schema.Struct({ id: Schema.Int, name: Schema.String }).annotate({
-  identifier: "QualityProfile"
-})
 
 /**
  * What the add sheet offers for a title: Radarr's or Sonarr's quality profiles and root folders,
@@ -410,7 +462,16 @@ export const AddChoices = Schema.Struct({
   /** This Quai Home adds a title now without searching for it (`AddTitle.interactiveSearch`). Absent from one older than it. */
   interactiveSearch: Schema.optionalKey(Schema.Boolean),
   /** This Quai Home takes `AddTitle.monitor` and `search`. Absent from one older than them. */
-  monitor: Schema.optionalKey(Schema.Boolean)
+  monitor: Schema.optionalKey(Schema.Boolean),
+  /** A series' type as Sonarr would add it. Absent for a movie, and from a Quai Home that doesn't take `AddTitle.seriesType`. */
+  seriesType: Schema.optionalKey(SeriesType),
+  /**
+   * Every tag of the service, by label. Absent when it didn't list them (the title then gets those of
+   * the title last added), and from a Quai Home that doesn't take `AddTitle.tags`.
+   */
+  tags: Schema.optionalKey(Schema.Array(Tag)),
+  /** Those of the title last added, among them: chosen at first. Absent as `tags`. */
+  tagIds: Schema.optionalKey(Schema.Array(Schema.Int))
 }).annotate({ identifier: "AddChoices" })
 export type AddChoices = typeof AddChoices.Type
 
@@ -536,6 +597,15 @@ export class LibraryGroup extends HttpApiGroup.make("library")
       error: [LibraryFailed, HttpApiError.NotFound]
     })
       .annotate(OpenApi.Identifier, "setTitleNextSeasons")
+      .middleware(DeviceAuth),
+    // Edit: the title's quality profile, its root folder (its files moved there), its tags or a
+    // series' type, changed in Radarr or Sonarr. Nothing is searched. A season isn't found.
+    HttpApiEndpoint.put("edit", "/library/:id/edit", {
+      params: id,
+      payload: EditTitle,
+      error: [LibraryFailed, HttpApiError.NotFound]
+    })
+      .annotate(OpenApi.Identifier, "editTitle")
       .middleware(DeviceAuth),
     // What deleting it would take, for the confirmation: a title, or one season (`series:<id>:s<n>`).
     HttpApiEndpoint.get("deletion", "/library/:id/deletion", {

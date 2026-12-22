@@ -85,6 +85,17 @@ export const inTurn = <A>(movies: ReadonlyArray<A>, series: ReadonlyArray<A>): R
 /** `GET /api/v3/qualityprofile`: the profiles a title can be added with. */
 export const QualityProfiles = Schema.Array(Schema.Struct({ id: Schema.Number, name: Schema.String }))
 
+/** Radarr's and Sonarr's tags, as their Settings list them. */
+export const Tags = Schema.Array(Schema.Struct({ id: Schema.Number, label: Schema.String }))
+
+export const tagsRead = (
+  service: "radarr" | "sonarr"
+): Read<typeof Tags.Type> & { readonly service: "radarr" | "sonarr" } => ({
+  service,
+  path: "/api/v3/tag",
+  schema: Tags
+})
+
 export const qualityProfilesRead = (
   service: "radarr" | "sonarr"
 ): Read<typeof QualityProfiles.Type> & { readonly service: "radarr" | "sonarr" } => ({

@@ -227,6 +227,8 @@ const LibrarySeries = Schema.Struct({
   rootFolderPath: Schema.optional(Schema.String),
   tags: Schema.optional(Schema.Array(Schema.Number)),
   seasonFolder: Schema.optional(Schema.Boolean),
+  /** "standard", "daily" or "anime": how Sonarr numbers and searches its episodes. */
+  seriesType: Schema.optional(Schema.String),
   /** Sonarr v3's; v4 has none. */
   languageProfileId: Schema.optional(Schema.Number)
 })
@@ -532,6 +534,32 @@ export const monitorNextSeasons = (id: number, monitored: boolean): CallRequest 
   method: "PUT",
   path: "/api/v3/series/editor",
   body: { seriesIds: [id], monitorNewItems: monitored ? "all" : "none" }
+})
+
+/** What Edit changes of a series: each left as it is when absent. */
+export interface SeriesEdit {
+  readonly qualityProfileId?: number
+  readonly rootFolderPath?: string
+  /** All it keeps. */
+  readonly tags?: ReadonlyArray<number>
+  readonly seriesType?: string
+}
+
+/**
+ * Sonarr changes the series' profile, root folder, tags or type. A new root folder moves its files
+ * (`moveFiles`): without it Sonarr would look for them where they aren't.
+ */
+export const editSeries = (id: number, edit: SeriesEdit): CallRequest => ({
+  service: "sonarr",
+  method: "PUT",
+  path: "/api/v3/series/editor",
+  body: {
+    seriesIds: [id],
+    ...edit,
+    ...(edit.rootFolderPath === undefined ? {} : { moveFiles: true }),
+    // Without it the editor adds them to those the title has.
+    ...(edit.tags === undefined ? {} : { applyTags: "replace" })
+  }
 })
 
 /** Sonarr follows the series: it is monitored, and so are its next seasons as they are announced. */

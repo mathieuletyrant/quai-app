@@ -105,6 +105,8 @@ struct AddForm {
         read(seasons: choices.seasons)
         choice.qualityProfileId = choices.qualityProfileId
         choice.rootFolderPath = choices.rootFolderPath
+        choice.seriesType = choices.seriesType
+        choice.tags = choices.tagIds
     }
 
     /// The seasons, the first one free chosen.
@@ -206,11 +208,20 @@ struct AddSheet: View {
         }
     }
 
-    /// The profile and folder in Radarr or Sonarr, those of the title last added at first.
+    /// The profile and folder in Radarr or Sonarr, those of the title last added at first, as its tags; a series' type, Sonarr's.
     private func settings(_ choices: Components.Schemas.AddChoices) -> some View {
         GroupedSection(header: "In \(service)") {
             MenuPickerRow(title: "Quality profile", selection: $form.choice.qualityProfileId, options: choices.profiles.map { Optional($0.id) }, label: form.profileName)
             MenuPickerRow(title: "Folder", selection: $form.choice.rootFolderPath, options: choices.folders.map(Optional.some)) { $0 ?? "" }
+            if choices.seriesType != nil {
+                MenuPickerRow(title: "Series type", selection: $form.choice.seriesType, options: SeriesType.all.map(Optional.some)) { $0?.label ?? "" }
+            }
+            if let tags = choices.tags, !tags.isEmpty {
+                MenuMultiPickerRow(
+                    title: "Tags", selection: Binding(get: { form.choice.tags ?? [] }, set: { form.choice.tags = $0 }),
+                    options: tags.map(\.id), staysOpen: true
+                ) { id in tags.first { $0.id == id }?.label ?? "" }
+            }
         }
     }
 

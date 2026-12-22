@@ -1,7 +1,7 @@
 import type { AddSearch, AddTitle } from "@quai/api"
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
-import { epochSeconds, type QualityProfiles } from "../integrations/arr.ts"
+import { epochSeconds, type QualityProfiles, type Tags } from "../integrations/arr.ts"
 import { monitorMovie, searchMovie } from "../integrations/radarr.ts"
 import { followSeries, monitorSeasonsOf, searchSeason } from "../integrations/sonarr.ts"
 
@@ -9,8 +9,8 @@ import { followSeries, monitorSeasonsOf, searchSeason } from "../integrations/so
  * Add (GLOSSARY): a title the *Search* found put straight into Radarr or Sonarr, with the options
  * they have: monitored or not, searched for now, by an interactive search or not at all (a series'
  * chosen seasons), or a series for its next seasons. Seerr has no part in it. The title gets the profile, folder and tags of the
- * title last added there, by anyone (read from the service, never kept by Quai), unless the profile
- * and folder were chosen. Radarr's or Sonarr's own lookup is the rest of the body, as their sites
+ * title last added there, by anyone (read from the service, never kept by Quai), unless the profile,
+ * the folder or the tags were chosen. Radarr's or Sonarr's own lookup is the rest of the body, as their sites
  * send it.
  */
 
@@ -53,13 +53,15 @@ export const lastAdded = <T extends AddedTitle>(titles: ReadonlyArray<T>): T | u
   )
 
 /** One root folder however it is written: Radarr lists `/movies/` for a folder it calls `/movies`. */
-const sameFolder = (left: string, right: string | undefined) =>
+export const sameFolder = (left: string, right: string | undefined) =>
   right !== undefined && left.replace(/\/+$/, "") === right.replace(/\/+$/, "")
 
 /** What adding to Radarr or Sonarr offers, and what is chosen unless the iPhone chose otherwise. */
 export interface Choices {
   readonly profiles: typeof QualityProfiles.Type
   readonly folders: ReadonlyArray<string>
+  /** Every tag of the service; absent when it didn't list them: none can be chosen then. */
+  readonly tags?: typeof Tags.Type
   /** None while the service has no profile or no root folder: nothing can be added. */
   readonly settings?: AddSettings
 }
@@ -71,16 +73,17 @@ export interface Choices {
 export const choicesOf = (
   titles: ReadonlyArray<AddedTitle>,
   profiles: typeof QualityProfiles.Type,
-  folders: ReadonlyArray<string>
+  folders: ReadonlyArray<string>,
+  tags?: typeof Tags.Type
 ): Choices => {
   const last = lastAdded(titles)
   const profile = profiles.find((listed) => listed.id === last?.qualityProfileId) ?? profiles[0]
   const folder = folders.find((listed) => sameFolder(listed, last?.rootFolderPath)) ?? folders[0]
-  if (profile === undefined || folder === undefined) return { profiles, folders }
+  const listed = { profiles, folders, ...(tags === undefined ? {} : { tags }) }
+  if (profile === undefined || folder === undefined) return listed
   const languageProfileId = last?.languageProfileId
   return {
-    profiles,
-    folders,
+    ...listed,
     settings: {
       qualityProfileId: profile.id,
       rootFolderPath: folder,
@@ -92,14 +95,32 @@ export const choicesOf = (
   }
 }
 
-/** The settings a title is added with: the profile and folder chosen, when Radarr or Sonarr lists them. */
+/** A tag asked that the service doesn't list. */
+export const unlistedTag = (asked: ReadonlyArray<number> | undefined, listed: typeof Tags.Type) =>
+  (asked ?? []).some((id) => !listed.some((tag) => tag.id === id))
+
+/** The tags by label, as a menu lists them. */
+export const byLabel = (tags: typeof Tags.Type) =>
+  [...tags].sort((left, right) => left.label.localeCompare(right.label, "en"))
+
+/** Those of these tags the service still lists, each once. */
+export const amongListed = (ids: ReadonlyArray<number>, listed: typeof Tags.Type) =>
+  tagSet(ids).filter((id) => listed.some((tag) => tag.id === id))
+
+/** The tags as Radarr or Sonarr keeps them: each once, by id. */
+export const tagSet = (ids: ReadonlyArray<number>) => [...new Set(ids)].sort((left, right) => left - right)
+
+/** The settings a title is added with: the profile, folder and tags chosen, when Radarr or Sonarr lists them. */
 export const chosenSettings = (
   choices: Choices,
-  request: Pick<AddTitle, "qualityProfileId" | "rootFolderPath">,
+  request: Pick<AddTitle, "qualityProfileId" | "rootFolderPath" | "tags">,
   service: string
 ): AddSettings | string => {
   if (choices.settings === undefined) return `${service} has no quality profile or root folder`
-  const { qualityProfileId, rootFolderPath } = request
+  const { qualityProfileId, rootFolderPath, tags } = request
+  // Not listed this time: said so, never taken for a tag that is gone.
+  if (tags !== undefined && choices.tags === undefined) return `${service} didn't list its tags`
+  if (unlistedTag(tags, choices.tags ?? [])) return `${service} no longer has that tag`
   if (qualityProfileId !== undefined && !choices.profiles.some((profile) => profile.id === qualityProfileId)) {
     return `${service} no longer has that quality profile`
   }
@@ -110,7 +131,8 @@ export const chosenSettings = (
   return {
     ...choices.settings,
     ...(qualityProfileId === undefined ? {} : { qualityProfileId }),
-    ...(folder === undefined ? {} : { rootFolderPath: folder })
+    ...(folder === undefined ? {} : { rootFolderPath: folder }),
+    ...(tags === undefined ? {} : { tags: tagSet(tags) })
   }
 }
 
@@ -199,6 +221,8 @@ const wholeSeries = (lookup: Lookup, chosen: ReadonlyArray<number>) => {
 export const seriesBody = (lookup: Lookup, settings: AddSettings, request: AddTitle) => {
   const base = {
     ...common(lookup, settings),
+    // Over the lookup's own, which Sonarr always gives as standard.
+    ...(request.seriesType === undefined ? {} : { seriesType: request.seriesType }),
     ...(settings.languageProfileId === undefined ? {} : { languageProfileId: settings.languageProfileId }),
     seasonFolder: settings.seasonFolder ?? true
   }

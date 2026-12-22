@@ -2006,6 +2006,101 @@
         }
       }
     },
+    "/api/library/{id}/edit": {
+      "put": {
+        "tags": [
+          "library"
+        ],
+        "operationId": "editTitle",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "LibraryFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditTitle"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/api/library/{id}/deletion": {
       "get": {
         "tags": [
@@ -10548,6 +10643,39 @@
         ],
         "additionalProperties": false
       },
+      "EditTitle": {
+        "type": "object",
+        "properties": {
+          "qualityProfileId": {
+            "type": "integer",
+            "maximum": 9007199254740991,
+            "exclusiveMinimum": 0
+          },
+          "rootFolderPath": {
+            "type": "string"
+          },
+          "seriesType": {
+            "$ref": "#/components/schemas/SeriesType"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "maximum": 9007199254740991,
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "SeriesType": {
+        "type": "string",
+        "enum": [
+          "standard",
+          "daily",
+          "anime"
+        ]
+      },
       "SetMonitored": {
         "type": "object",
         "properties": {
@@ -10634,6 +10762,17 @@
           },
           "rootFolderPath": {
             "type": "string"
+          },
+          "seriesType": {
+            "$ref": "#/components/schemas/SeriesType"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "maximum": 9007199254740991,
+              "exclusiveMinimum": 0
+            }
           }
         },
         "required": [
@@ -10692,6 +10831,23 @@
           },
           "monitor": {
             "type": "boolean"
+          },
+          "seriesType": {
+            "$ref": "#/components/schemas/SeriesType"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tag"
+            }
+          },
+          "tagIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
           }
         },
         "required": [
@@ -10700,6 +10856,24 @@
           "qualityProfileId",
           "rootFolderPath",
           "seasons"
+        ],
+        "additionalProperties": false
+      },
+      "Tag": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
         ],
         "additionalProperties": false
       },
@@ -10879,11 +11053,63 @@
           },
           "interactiveSearch": {
             "type": "boolean"
+          },
+          "edit": {
+            "$ref": "#/components/schemas/EditChoices"
           }
         },
         "required": [
           "id",
           "searchable"
+        ],
+        "additionalProperties": false
+      },
+      "EditChoices": {
+        "type": "object",
+        "properties": {
+          "profiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QualityProfile"
+            }
+          },
+          "folders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "qualityProfileId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "rootFolderPath": {
+            "type": "string"
+          },
+          "seriesType": {
+            "$ref": "#/components/schemas/SeriesType"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tag"
+            }
+          },
+          "tagIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        "required": [
+          "profiles",
+          "folders",
+          "tags",
+          "tagIds"
         ],
         "additionalProperties": false
       },

@@ -146,6 +146,52 @@ struct MenuPickerRow<Value: Hashable>: View {
     }
 }
 
+/// A row whose values are picked from a menu, several at once: a title's tags.
+struct MenuMultiPickerRow<Value: Hashable>: View {
+    let title: String
+    @Binding var selection: [Value]
+    let options: [Value]
+    /// What the row says with none picked.
+    var none = "None"
+    /// The menu stays open from one pick to the next: for picks that write nothing yet.
+    var staysOpen = false
+    let label: (Value) -> String
+
+    /// Those picked, in the options' order.
+    private var picked: [Value] { options.filter(selection.contains) }
+
+    /// The selection with one option picked or no longer, in the options' order.
+    nonisolated static func toggling(_ option: Value, in selection: [Value], of options: [Value]) -> [Value] {
+        options.filter { $0 == option ? !selection.contains(option) : selection.contains($0) }
+    }
+
+    var body: some View {
+        Menu {
+            // Buttons, not toggles: a menu kept open stays so on every iOS only for a button.
+            ForEach(options, id: \.self) { option in
+                Button {
+                    selection = Self.toggling(option, in: selection, of: options)
+                } label: {
+                    if selection.contains(option) {
+                        Label(label(option), systemImage: "checkmark")
+                    } else {
+                        Text(label(option))
+                    }
+                }
+            }
+        } label: {
+            ListRow(title: title, systemImage: nil) {
+                HStack(spacing: 4) {
+                    Text(picked.isEmpty ? none : picked.map(label).joined(separator: ", ")).lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down").font(.system(.caption2, weight: .semibold))
+                }
+            }
+        }
+        .menuActionDismissBehavior(staysOpen ? .disabled : .automatic)
+        .buttonStyle(.plain)
+    }
+}
+
 /// A labelled text field on Quai's dark surface.
 struct FormField<Content: View>: View {
     let label: String
