@@ -212,6 +212,25 @@ struct HomeEditBar: View {
     }
 }
 
+/// Under the tiles while the Home isn't edited: edits it, as a tile's long press does.
+struct EditHomeButton: View {
+    let edit: (HomeEdit) -> Void
+
+    var body: some View {
+        Button { edit(.start) } label: {
+            Label("Edit Home", systemImage: "square.grid.2x2")
+                .font(QuaiFont.caption.weight(.semibold))
+                .foregroundStyle(Palette.secondaryText)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // A 44-point touch that takes its text's height only, and sits in the room the screen already leaves at its foot.
+        .padding(.top, -14)
+        .padding(.bottom, -22)
+    }
+}
+
 /// Under the tiles while the Home is edited: each hidden tile, put back with +.
 struct HiddenTilesBar: View {
     let tiles: [HomeTile]

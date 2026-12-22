@@ -73,8 +73,6 @@ struct HomeView: View {
     @Environment(Connection.self) private var connection
     @Environment(\.scenePhase) private var scenePhase
     @Binding var tab: AppTab
-    @Binding var libraryFilter: LibraryFilter
-    @AppStorage(LibrarySort.storageKey) private var librarySort = LibrarySort.standard
     @AppStorage(UpcomingShownAs.tileStorageKey) private var upcomingTileShownAs = UpcomingShownAs.list
     @AppStorage(TrackersShownAs.tileStorageKey) private var trackersTileShownAs = TrackersShownAs.downloads
     @State private var taps = NotificationTaps.shared
@@ -104,12 +102,13 @@ struct HomeView: View {
     @State private var isShown = false
     /// A screen the Home opened covers it: what was done there may have changed its tiles.
     @State private var isCovered = false
+    /// The titles a Library tile opened, on their screen.
+    @State private var tileTitles: TileTitles?
     /// Ties each tile to the screen it opens (`opening`).
     @Namespace private var zoom
 
-    init(tab: Binding<AppTab>, libraryFilter: Binding<LibraryFilter>, editing: Bool = false) {
+    init(tab: Binding<AppTab>, editing: Bool = false) {
         _tab = tab
-        _libraryFilter = libraryFilter
         _editing = State(initialValue: editing)
     }
 
@@ -169,6 +168,11 @@ struct HomeView: View {
                             HiddenTilesBar(tiles: layout.hiddenTiles, edit: edit)
                                 .transition(.opacity)
                         }
+                        // Under tiles only: none yet (nothing read, the server out of reach), nothing to edit.
+                        if !editing, !boardsShown.isEmpty {
+                            EditHomeButton(edit: edit)
+                                .transition(.opacity)
+                        }
                     }
                 }
                 .animation(.smooth(duration: 0.35), value: isLoading)
@@ -192,6 +196,9 @@ struct HomeView: View {
             }
             // A fix notified, tapped: its list.
             .navigationDestination(isPresented: $taps.opensFixes) { FixesView() }
+            .navigationDestination(item: $tileTitles) { titles in
+                TileTitlesView(shows: titles).zooms(from: titles.tile, in: zoom)
+            }
             // The tiles are read each time the tab opens (`RootView`), not polled, but Transfers, which
             // is followed: Quai Home works the To fix list out every 2 minutes; a pull has it worked out again.
             .refreshable {
@@ -424,13 +431,14 @@ struct HomeView: View {
         }
     }
 
-    /// Recently added or Wanted: each opens the Library on its filter.
+    /// Recently added or Wanted: each opens its titles on a screen of their own, the Library tab left
+    /// as the iPhone set it.
     @ViewBuilder private func libraryTile(_ tile: HomeTile, small: Bool) -> some View {
         if let highlights {
             if tile == .wanted {
-                WantedTileButtons(highlights: highlights, small: small) { showLibrary($0) }
+                WantedTileButtons(highlights: highlights, small: small) { tileTitles = $0 }
             } else {
-                Button { showLibrary(.all, sortedBy: .recent) } label: { RecentlyAddedTile(highlights: highlights, small: small) }
+                Button { tileTitles = .recentlyAdded } label: { RecentlyAddedTile(highlights: highlights, small: small) }
                     .buttonStyle(TileButtonStyle())
             }
         }
@@ -559,13 +567,6 @@ struct HomeView: View {
             label()
         }
         .buttonStyle(TileButtonStyle(isPart: isPart))
-    }
-
-    /// The Library tab on one of its filters, and in an order when a tile says one.
-    private func showLibrary(_ filter: LibraryFilter, sortedBy sort: LibrarySort? = nil) {
-        libraryFilter = filter
-        if let sort { librarySort = sort }
-        tab = .library
     }
 }
 
