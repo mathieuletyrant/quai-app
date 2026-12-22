@@ -232,6 +232,9 @@ struct AppScreenshots {
         }
         try await Self.settle()
         Self.screenshot(window, "01-home-tile-gallery")
+        // Closed before the next screen: a sheet left open keeps the scene's drags to itself.
+        window.rootViewController?.dismiss(animated: false)
+        try await Self.settle()
     }
 
     /// A tile of the Home being arranged is picked up from its middle, not only from its corner
