@@ -54,6 +54,52 @@ describe("calls", () => {
     }).pipe(Effect.provide(callsWith(() => ({ json: { version: "5.0" } }), seen)))
   })
 
+  it.effect("a service behind a proxy is called with its access headers, beside its key", () => {
+    const seen: Array<Seen> = []
+    const accessHeaders = {
+      radarr: [
+        { name: "CF-Access-Client-Id", value: Redacted.make("abc.access") },
+        { name: "CF-Access-Client-Secret", value: Redacted.make("s3cr3t") },
+        // The service's own key is never replaced by an access header of the same name.
+        { name: "X-Api-Key", value: Redacted.make("not-the-key") }
+      ]
+    }
+    return Effect.gen(function*() {
+      const calls = yield* Calls
+      yield* calls.run(request({ service: "radarr", method: "GET", path: "/api/v3/system/status" }))
+      expect(seen[0]!.headers["cf-access-client-id"]).toBe("abc.access")
+      expect(seen[0]!.headers["cf-access-client-secret"]).toBe("s3cr3t")
+      expect(seen[0]!.headers["x-api-key"]).toBe("masked")
+      // A service with none is called as before.
+      yield* calls.run(request({ service: "sonarr", method: "GET", path: "/api/v3/system/status" }))
+      expect(seen[1]!.headers["cf-access-client-id"]).toBeUndefined()
+    }).pipe(Effect.provide(callsWith(() => ({ json: {} }), seen, configLayer({ accessHeaders }))))
+  })
+
+  it.effect("a download client behind a proxy gets its access headers on its login too", () => {
+    const seen: Array<Seen> = []
+    const accessHeaders = { qbittorrent: [{ name: "X-Proxy-Token", value: Redacted.make("let-me-in") }] }
+    return Effect.gen(function*() {
+      const calls = yield* Calls
+      yield* calls.run(request({ service: "qbittorrent", method: "GET", path: "/api/v2/torrents/info" }))
+      expect(seen.map((sent) => sent.url.pathname)).toContain("/api/v2/auth/login")
+      for (const sent of seen) expect(sent.headers["x-proxy-token"]).toBe("let-me-in")
+    }).pipe(
+      Effect.provide(
+        callsWith(
+          (sent) =>
+            sent.url.pathname === "/api/v2/auth/login"
+              ? { text: "Ok.", headers: { "set-cookie": "SID=abc; HttpOnly; path=/" } }
+              : sent.headers["cookie"] === undefined
+              ? { status: 403 }
+              : { json: [] },
+          seen,
+          configLayer({ accessHeaders })
+        )
+      )
+    )
+  })
+
   it.effect("Plex is called with its token, and asked for JSON: it answers XML otherwise", () => {
     const seen: Array<Seen> = []
     return Effect.gen(function*() {

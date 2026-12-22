@@ -1,13 +1,13 @@
 import type { ConnectionSettings } from "@quai/api"
 import { Context, Data, Effect, Option, Redacted } from "effect"
 
-/** A header a reverse proxy in front of Quai Cloud requires: the value is a secret. */
+/** A header a reverse proxy requires, in front of Quai Cloud or of a service: the value is a secret. */
 export interface AccessHeader {
   readonly name: string
   readonly value: Redacted.Redacted<string>
 }
 
-/** `QUAI_CLOUD_PUBLIC_HEADERS` can't be used: the message names the entry, never a value. */
+/** Access headers that can't be used: the message names their variable and the entry, never a value. */
 export class InvalidAccessHeaders extends Data.TaggedError("InvalidAccessHeaders")<{
   readonly message: string
 }> {}
@@ -42,13 +42,16 @@ const reserved = new Set([
 ])
 
 /**
- * Reads `QUAI_CLOUD_PUBLIC_HEADERS`: `Name: value` pairs separated by `;` or line breaks, e.g.
+ * Reads access headers: `Name: value` pairs separated by `;` or line breaks, e.g.
  * `CF-Access-Client-Id: abc.access; CF-Access-Client-Secret: def`. A value can't hold a `;`.
+ * `variable` is where they are set (Quai Cloud's, or a service's `QUAI_<SERVICE>_HEADERS` on Quai Home).
  */
-export const parseAccessHeaders = (text: string): Effect.Effect<ReadonlyArray<AccessHeader>, InvalidAccessHeaders> =>
+export const parseAccessHeaders = (
+  text: string,
+  variable = "QUAI_CLOUD_PUBLIC_HEADERS"
+): Effect.Effect<ReadonlyArray<AccessHeader>, InvalidAccessHeaders> =>
   Effect.gen(function*() {
-    const fail = (message: string) =>
-      Effect.fail(new InvalidAccessHeaders({ message: `QUAI_CLOUD_PUBLIC_HEADERS: ${message}` }))
+    const fail = (message: string) => Effect.fail(new InvalidAccessHeaders({ message: `${variable}: ${message}` }))
     const entries = text.split(/[;\r\n]/).map((entry) => entry.trim()).filter((entry) => entry !== "")
     const headers: Array<AccessHeader> = []
     const seen = new Set<string>()

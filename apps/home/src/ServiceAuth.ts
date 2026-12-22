@@ -1,7 +1,8 @@
 import type { HomeProtocol } from "@quai/api"
+import type { AccessHeader } from "@quai/domain/PublicAccess.ts"
 import { Context, Effect, Layer, Option, Redacted, Ref, Schema, Semaphore } from "effect"
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http"
-import { configuredServices, type LoginEndpoint } from "./Config.ts"
+import { allServices, configuredServices, HomeConfig, type LoginEndpoint } from "./Config.ts"
 import { ServiceError } from "./Errors.ts"
 import { ServiceSettings } from "./ServiceSettings.ts"
 
@@ -41,7 +42,10 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
     ServiceAuth,
     Effect.gen(function*() {
       const settings = yield* ServiceSettings
-      const client = yield* HttpClient.HttpClient
+      const config = yield* HomeConfig
+      const plain = yield* HttpClient.HttpClient
+      // qBittorrent logs in and is called through the same client: its access headers go on both.
+      const client = withAccessHeaders(plain, config.accessHeaders.qbittorrent)
       // qBittorrent's session, for the address and login it was opened with: a new one from the
       // Services page opens a new session.
       const qbSession = yield* Ref.make<{ readonly login: string; readonly send: QbSend } | null>(null)
@@ -65,8 +69,11 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
       // Deluge's Web UI session cookie, by the address it was opened at.
       const delugeCookies = new Map<string, string>()
 
+      const clients = new Map(
+        allServices.map((service) => [service, withAccessHeaders(plain, config.accessHeaders[service])])
+      )
       const send = (service: HomeService, request: HttpClientRequest.HttpClientRequest) =>
-        client.execute(request).pipe(
+        (clients.get(service) ?? plain).execute(request).pipe(
           Effect.mapError((cause) => new ServiceError({ service, message: "unreachable", cause }))
         )
 
@@ -130,6 +137,22 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
   /** On the environment's services only: for tests. */
   static readonly fromConfig = ServiceAuth.layer.pipe(Layer.provide(ServiceSettings.fromConfig))
 }
+
+/**
+ * A client that adds a service's access headers to each request, when it has some. A header the request
+ * already carries is kept: the service's own key is never replaced.
+ */
+const withAccessHeaders = (client: HttpClient.HttpClient, headers: ReadonlyArray<AccessHeader> | undefined) =>
+  headers === undefined || headers.length === 0
+    ? client
+    : HttpClient.mapRequest(client, (request) =>
+      headers.reduce(
+        (sent, header) =>
+          sent.headers[header.name.toLowerCase()] === undefined
+            ? HttpClientRequest.setHeader(sent, header.name, Redacted.value(header.value))
+            : sent,
+        request
+      ))
 
 type QbSend = (
   request: HttpClientRequest.HttpClientRequest

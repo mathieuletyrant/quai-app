@@ -102,6 +102,13 @@ from an environment variable (`QUAI_RADARR_URL`…), which wins, or from the con
 page**, saved in `/data/services.json`. A change applies at once; the Cloud never hears of it. A key is write-only: the console shows
 that one is set, never its value.
 
+**Access headers** (`AccessHeader`, `parseAccessHeaders`). The headers a reverse proxy wants before it
+lets a request through (a Cloudflare Access service token, a Pangolin or Authelia header token):
+`Name: value` pairs, their values secrets. Quai Cloud's (`QUAI_CLOUD_PUBLIC_HEADERS`) are those the app
+sends it, carried by the pairing QR code. A service's (`QUAI_RADARR_HEADERS`, on Quai Home) are those
+Quai Home sends with every call to that service, beside its key; they never leave Quai Home.
+_Avoid_: custom headers, proxy headers, auth headers
+
 **Web addresses** (`webUrls`, `WebAddresses`). Where an iPhone opens a service's own site: its
 address at home (`webUrl`, `QUAI_RADARR_WEB_URL`), then from outside (`publicUrl`,
 `QUAI_RADARR_PUBLIC_URL`, behind the user's own proxy or tunnel). Not the address Quai Home calls

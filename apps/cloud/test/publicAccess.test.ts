@@ -28,6 +28,9 @@ describe("QUAI_CLOUD_PUBLIC_HEADERS", () => {
   it.effect("refuses what isn't a header, and the headers Quai or HTTP own", () =>
     Effect.gen(function*() {
       expect(yield* failure("X-Token abc")).toBe(`QUAI_CLOUD_PUBLIC_HEADERS: entry 1 isn't "Name: value"`)
+      // Read for another variable (a service's, on Quai Home), the message names that one.
+      expect((yield* Effect.flip(parseAccessHeaders("X-Token abc", "QUAI_RADARR_HEADERS"))).message)
+        .toBe(`QUAI_RADARR_HEADERS: entry 1 isn't "Name: value"`)
       expect(yield* failure("X-Ok: 1; Bad Name: 1")).toBe("QUAI_CLOUD_PUBLIC_HEADERS: entry 2 has no valid header name")
       expect(yield* failure(": 1")).toBe("QUAI_CLOUD_PUBLIC_HEADERS: entry 1 has no valid header name")
       for (
