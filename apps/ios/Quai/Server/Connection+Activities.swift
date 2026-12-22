@@ -28,13 +28,20 @@ extension Connection {
         hasAnswered = true
     }
 
-    /// A Live Activity button pressed in the app: it shows at once, then the server confirms.
-    func perform(_ action: ActivityAction, on activity: RunningActivity) async {
+    /// A Live Activity button pressed in the app: it shows at once, then the server confirms. Refused, the
+    /// activity shows as it is again.
+    func perform(_ action: ActivityAction, on activity: RunningActivity) async throws {
         if action == .playPause {
             pendingPlayback.toggle(activity)
             activities = pendingPlayback.apply(to: activities)
         }
-        try? await RemoteControl.perform(key: activity.attributes.key, action: action)
+        do {
+            try await RemoteControl.perform(key: activity.attributes.key, action: action) { try await self.requiredClient() }
+        } catch {
+            pendingPlayback.forget(activity)
+            await refresh()
+            throw error
+        }
         await refresh()
     }
 

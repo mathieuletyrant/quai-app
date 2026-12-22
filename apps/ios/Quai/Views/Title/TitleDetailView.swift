@@ -6,9 +6,11 @@ import SwiftUI
 /// through Seerr) or its next seasons to follow. Then its title info from Seerr: Cast &
 /// Crew, Where to watch, Recommendations, Studios; a face or a poster opens its page in place.
 struct TitleDetailView: View {
-    let item: LibraryItem
+    /// The title as it was when its page opened, and as the library has it since: monitored, downloading, here.
+    private let opened: LibraryItem
+    @State private var current: LibraryItem?
     /// Set on a page pushed in a title's sheet: closes the sheet.
-    var closeSheet: (() -> Void)?
+    private let closeSheet: (() -> Void)?
     @Environment(Connection.self) private var connection
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -44,6 +46,13 @@ struct TitleDetailView: View {
     @State private var grabbed = Grabbed()
     /// What Seerr says of it (GLOSSARY: title info): nil until read, or when it can't be.
     @State private var info: TitleInfo?
+
+    init(item: LibraryItem, closeSheet: (() -> Void)? = nil) {
+        opened = item
+        self.closeSheet = closeSheet
+    }
+
+    private var item: LibraryItem { current ?? opened }
 
     /// The series to get more seasons of: added straight to Sonarr, or requested when this iPhone
     /// requests through Seerr (Quai Home reaching it, the series with a TMDB id).
@@ -191,6 +200,10 @@ struct TitleDetailView: View {
                 await loadDetail()
                 await loadTorrents()
             }
+        }
+        // Gone from the library, it stays as it was: its page closes.
+        .onChange(of: connection.library?.version, initial: true) {
+            current = connection.library?.items.first { $0.id == opened.id } ?? current
         }
         .task(id: item.id) { await loadDetail() }
         .task(id: item.id) { await loadTorrents() }

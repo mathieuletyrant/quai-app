@@ -39,6 +39,15 @@ struct PendingPlaybackTests {
         #expect(shown[0].content.paused == false)
     }
 
+    @Test func aTapTheServerRefusedShowsWhatItSaysAgain() throws {
+        var pending = PendingPlayback()
+        let now = Date(timeIntervalSince1970: 1500)
+        let activity = try playing(paused: false)
+        pending.toggle(activity, now: now)
+        pending.forget(activity)
+        #expect(pending.apply(to: [activity], now: now)[0].content.paused == false)
+    }
+
     @Test func resumingMovesTheTimelineOnFromWhereItStopped() throws {
         let content = try playing(paused: true, progress: 0.25).content
         let resumed = PendingPlayback.toggled(content, now: Date(timeIntervalSince1970: 5000))

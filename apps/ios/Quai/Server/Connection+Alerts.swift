@@ -50,16 +50,20 @@ extension Connection {
 
     /// Reads the home's alert settings again, kept in `alertSettings`; a save made meanwhile wins.
     func loadAlertSettings() async throws {
-        let saves = alertSettingsSaves
-        let read = try await reading { try await $0.getAlertSettings().ok.body.json }
-        if saves == alertSettingsSaves { alertSettings = read }
+        let read = try await alertSettingsSave.read { try await reading { try await $0.getAlertSettings().ok.body.json } }
+        if let read { alertSettings = read }
     }
 
-    /// Saves the home's alert settings, for every iPhone: shown at once, the alerts read again after.
+    /// Saves the home's alert settings, for every iPhone: shown at once, the alerts read again after. Not saved,
+    /// what the home has is shown again.
     func saveAlertSettings(_ settings: Components.Schemas.AlertSettings) async throws {
         alertSettings = settings
-        alertSettingsSaves += 1
-        _ = try await requiredClient().saveAlertSettings(body: .json(settings)).ok
+        do {
+            try await alertSettingsSave.save { _ = try await self.requiredClient().saveAlertSettings(body: .json(settings)).ok }
+        } catch {
+            try? await loadAlertSettings()
+            throw error
+        }
         await loadAlerts()
     }
 
@@ -75,6 +79,8 @@ extension Connection {
     func restartVpn(_ alert: Components.Schemas.ActiveAlert) async throws {
         _ = try await requiredClient().restartVpn(path: .init(id: alert.id)).noContent
         await loadAlerts()
+        // The Home's VPN tile is the services'.
+        await loadServices()
     }
 
     /// Whether Quai Home reaches this service, as the alerts say; unknown (not read yet, an older

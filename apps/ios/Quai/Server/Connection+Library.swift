@@ -11,7 +11,11 @@ extension Connection {
             let answer = try await client.getLibrary(query: .init(unless: held?.version))
             // Still the library held: nothing came. Any other answer is read once, never asked twice.
             if let held, case .notModified = answer { return held }
-            return try answer.ok.body.json
+            var read = try answer.ok.body.json
+            // The same titles (only the disk's free space moved): the list held, so what was worked out from it is
+            // found the same at once, not title by title at each drawing.
+            if let held, held.items == read.items { read.items = held.items }
+            return read
         }
     }
 
@@ -56,7 +60,7 @@ extension Connection {
         }, grab: { release in
             _ = try await self.requiredClient().grabTitleRelease(path: .init(id: id), body: .json(release.grab)).noContent
             // Its No source is gone from the list.
-            await self.loadFixes()
+            self.rereadLists()
         })
     }
 
@@ -64,8 +68,7 @@ extension Connection {
     /// and searched for.
     func monitor(_ item: LibraryItem) async throws {
         _ = try await requiredClient().monitorLibraryTitle(path: .init(id: item.id)).noContent
-        await loadLibrary()
-        await loadFixes()
+        rereadLists()
     }
 
     /// A Monitor switch of the Title page, by the id of what it is for (the title, a season, an episode): Radarr
@@ -73,8 +76,17 @@ extension Connection {
     func setMonitored(_ id: String, _ monitored: Bool) async throws {
         _ = try await requiredClient()
             .setTitleMonitored(path: .init(id: id), body: .json(.init(monitored: monitored))).noContent
-        await loadLibrary()
-        await loadFixes()
+        rereadLists()
+    }
+
+    /// The library and To fix after an action on a title, read behind it: the action is done once its service
+    /// answered, not once both lists were read.
+    private func rereadLists() {
+        Task {
+            async let library: Void = loadLibrary()
+            async let fixes: Void = loadFixes()
+            _ = await (library, fixes)
+        }
     }
 
     /// A series' Next seasons switch: Sonarr monitors its seasons to come or stops, nothing else changed.
@@ -91,7 +103,7 @@ extension Connection {
     /// Monitor, as above for an older Quai Home, for one season Sonarr doesn't monitor (`series:<id>:s<n>`).
     func monitorSeason(_ id: String) async throws {
         _ = try await requiredClient().monitorLibraryTitle(path: .init(id: id)).noContent
-        await loadLibrary()
+        rereadLists()
     }
 
     /// What deleting a title, or one season, would take, read anew for its confirmation.
@@ -104,8 +116,14 @@ extension Connection {
         let outcome = try await requiredClient()
             .deleteLibraryTitle(path: .init(id: id), body: .json(.init(torrents: torrents, keepForNextSeasons: keepForNextSeasons)))
             .ok.body.json
-        await loadLibrary()
-        await loadFixes()
+        // Deleted, it leaves the library with its page; the rest is read behind.
+        if !keepForNextSeasons, var read = library {
+            read.items.removeAll { $0.id == id }
+            // No longer the library Quai Home gave: read whole next time.
+            read.version = nil
+            library = read
+        }
+        rereadLists()
         return outcome
     }
 }

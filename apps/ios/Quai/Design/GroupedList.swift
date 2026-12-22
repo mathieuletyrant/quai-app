@@ -48,6 +48,41 @@ struct GroupedSection<Content: View>: View {
     }
 }
 
+/// A grouped section of a list that can be long (a disk's marks over a year): only the rows on screen are made.
+struct LongGroupedSection<Item: Identifiable, Row: View, Last: View>: View {
+    var header: String?
+    let items: [Item]
+    @ViewBuilder let row: (Item) -> Row
+    /// The last row, after the items' own; none by default.
+    @ViewBuilder var last: Last
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let header { SectionHeader(title: header) }
+            LazyVStack(spacing: 0) {
+                ForEach(items) { item in
+                    if item.id != items.first?.id { separator }
+                    row(item)
+                }
+                Group(subviews: last) { rows in
+                    if !rows.isEmpty { separator }
+                    rows
+                }
+            }
+            .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+        }
+    }
+
+    private var separator: some View { Rectangle().fill(Palette.separator).frame(height: 1) }
+}
+
+extension LongGroupedSection where Last == EmptyView {
+    init(header: String? = nil, items: [Item], @ViewBuilder row: @escaping (Item) -> Row) {
+        self.init(header: header, items: items, row: row) { EmptyView() }
+    }
+}
+
 /// One row of a grouped list: an optional tinted symbol, a title, a value on the right.
 struct ListRow<Trailing: View>: View {
     var title: String

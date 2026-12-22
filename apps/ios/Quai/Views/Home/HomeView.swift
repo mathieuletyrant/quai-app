@@ -102,6 +102,8 @@ struct HomeView: View {
     @State private var followed: HomeTile?
     /// The Home itself is on screen: not while a screen it opened covers it.
     @State private var isShown = false
+    /// A screen the Home opened covers it: what was done there may have changed its tiles.
+    @State private var isCovered = false
     /// Ties each tile to the screen it opens (`opening`).
     @Namespace private var zoom
 
@@ -180,8 +182,16 @@ struct HomeView: View {
             }
             // Beside the scroll: it would take the vertical drag with it.
             .simultaneousGesture(boardSwipe, isEnabled: pages.count > 1)
-            .onAppear { isShown = true }
-            .onDisappear { isShown = false }
+            .onAppear {
+                isShown = true
+                // Back from a screen it opened. The tab opened again reads by itself (`RootView`).
+                if isCovered { Task { await connection.reload(.home) } }
+                isCovered = false
+            }
+            .onDisappear {
+                isShown = false
+                isCovered = tab == .home
+            }
             // A fix notified, tapped: its list.
             .navigationDestination(isPresented: $taps.opensFixes) { FixesView() }
             // The tiles are read each time the tab opens (`RootView`), not polled, but Transfers, which
@@ -435,12 +445,12 @@ struct HomeView: View {
             Group {
                 if !small, let seedingOnly = connection.seedingOnly, !seedingOnly.items.isEmpty {
                     SplitTile {
-                        opening(.storage, isPart: true) { storageScreen } label: { StorageTile(reading: reading, isLow: diskIsLow, framed: false) }
+                        opening(.storage, isPart: true) { StorageView() } label: { StorageTile(reading: reading, isLow: diskIsLow, framed: false) }
                     } line: {
                         FreeUpSpaceLine(list: seedingOnly, isLow: diskIsLow) { freesUpSpace = true }
                     }
                 } else {
-                    opening(.storage) { storageScreen } label: { StorageTile(reading: reading, isLow: diskIsLow, small: small) }
+                    opening(.storage) { StorageView() } label: { StorageTile(reading: reading, isLow: diskIsLow, small: small) }
                 }
             }
             // On the tile, not its line: once all is removed the line goes, the sheet saying what came back stays.
@@ -453,10 +463,7 @@ struct HomeView: View {
         }
     }
 
-    /// Closed, the tile's free space is read again.
-    private var storageScreen: some View { StorageView().onDisappear(perform: reloadDisk) }
-
-    /// The disk's free space again, after Storage or Free up space.
+    /// The disk's free space again, after Free up space.
     private func reloadDisk() {
         Task { await connection.loadLibrary() }
     }

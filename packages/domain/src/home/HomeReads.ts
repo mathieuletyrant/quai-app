@@ -220,7 +220,7 @@ const countsAgainstService = (outcome: Outcome) =>
   outcome._tag === "Failed" || outcome.status >= 500 || outcome.status < 300
 
 /**
- * The calls Quai Cloud makes to the home's services through Quai Home, one policy for all: Quai
+ * The calls the domain makes to the home's services through Quai Home, one policy for all: Quai
  * Home gone, or never there, is `HomeOffline` (503); a service that didn't answer as expected is
  * None for a read, logged once with its service and path (never what it answered), and a refusal
  * in words for a write. The journal gets a line when a service stops answering the reads (no

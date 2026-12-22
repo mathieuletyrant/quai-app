@@ -11,6 +11,8 @@ struct SearchView: View {
     @State private var named: TitleLink?
     @State private var query: String
     @State private var results: Components.Schemas.SearchResults?
+    /// The text they answer: the one typed may already be another.
+    @State private var answered: String?
     /// All results, or the movies or series only, when they are of both kinds.
     @State private var kind = KindFilter.all
     @State private var error: String?
@@ -133,7 +135,11 @@ struct SearchView: View {
                 MessageTile.failure("Radarr and Sonarr didn't answer", "Try again in a moment.")
             case .ok:
                 if results.items.isEmpty {
-                    MessageTile(title: "Nothing found", message: "Nothing for “\(trimmed)”.", systemImage: "magnifyingglass")
+                    if answered == trimmed {
+                        MessageTile(title: "Nothing found", message: "Nothing for “\(trimmed)”.", systemImage: "magnifyingglass")
+                    } else if error == nil {
+                        ScreenLoading()
+                    }
                 }
                 let offered = KindFilter.offered(for: results.items)
                 if offered {
@@ -184,6 +190,7 @@ struct SearchView: View {
             let found = try await connection.search(text)
             guard !Task.isCancelled else { return }
             results = found
+            answered = text
             requests.states = [:]
             error = nil
         } catch {
