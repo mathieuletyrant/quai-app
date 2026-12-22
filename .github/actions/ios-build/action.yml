@@ -44,7 +44,7 @@ runs:
     # read by that PR alone, so every PR's first build started from nothing, and they filled the
     # repository's 10 GB until GitHub dropped them.
     - id: derived-data
-      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: apps/ios/build
         key: ios-derived-data-${{ steps.xcode.outputs.version }}-${{ hashFiles('apps/ios/project.yml') }}
@@ -55,7 +55,7 @@ runs:
     # from the cache with the warnings it had, and a changed one compiles. Kept per commit of main (the
     # nearest one restored), and started empty each month: nothing else trims it.
     - id: compilation-cache
-      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
         key: ios-compilation-cache-${{ steps.xcode.outputs.version }}-${{ steps.xcode.outputs.month }}-${{ github.sha }}
@@ -85,12 +85,12 @@ runs:
         xcbeautify --renderer github-actions < build.log
         exit "$status"
     - if: inputs.save-caches == 'true' && steps.derived-data.outputs.cache-hit != 'true'
-      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: apps/ios/build
         key: ${{ steps.derived-data.outputs.cache-primary-key }}
     - if: inputs.save-caches == 'true' && steps.compilation-cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
         key: ${{ steps.compilation-cache.outputs.cache-primary-key }}

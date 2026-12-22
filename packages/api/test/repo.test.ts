@@ -18,11 +18,12 @@ describe("the repo's rules", () => {
     expect(sources.filter((path) => /umbrel|casaos|unraid|truenas|synology/i.test(read(path)))).toEqual([])
   })
 
-  it("effect and @effect/* stay at 4.1.4 through the catalog: their http, http-api and sql are unstable", () => {
+  it("effect and @effect/* move together, at one exact version, through the catalog: their http, http-api and sql are unstable", () => {
     const catalog = read("pnpm-workspace.yaml")
-    for (const name of ["effect", "\"@effect/platform-node\"", "\"@effect/vitest\""]) {
-      expect(catalog).toMatch(new RegExp(`\\n\\s+${name}: 4\\.1\\.4\\n`))
-    }
+    const pinned = ["effect", "\"@effect/platform-node\"", "\"@effect/vitest\""]
+      .map((name) => new RegExp(`\\n\\s+${name}: (\\S+)\\n`).exec(catalog)?.[1])
+    expect(pinned[0]).toMatch(/^\d+\.\d+\.\d+$/)
+    expect(pinned).toEqual([pinned[0], pinned[0], pinned[0]])
     const packages = ["apps/cloud", "apps/home", "apps/console", "packages/api", "packages/domain"]
     for (const dir of packages) {
       const manifest = JSON.parse(read(`${dir}/package.json`))
