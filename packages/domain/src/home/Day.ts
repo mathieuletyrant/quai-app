@@ -66,7 +66,7 @@ const dayMs = 24 * 3600_000
 
 /**
  * The instants a zone's offsets are remembered for. Between 1970 and 2100 no zone changes its
- * offset twice in a UTC day (scanned half an hour at a time on the 418 zones of Node 22's ICU), so
+ * offset twice in a UTC day (every offset change of the 418 zones of Node 26's ICU, read one by one), so
  * the offsets at a day's two midnights and the instant of the one change between them say it all:
  * `test/home/day.test.ts` holds the answers to the runtime's own. Local mean times before 1970 and
  * anything later go to the runtime each time.
