@@ -15,7 +15,7 @@ import { xmlRpcAnswer, xmlRpcCall, xmlRpcMulticall, type XmlRpcParam } from "./x
 
 const service = "rtorrent"
 
-/** Where rTorrent's XML-RPC is served, by the web server in front of it. */
+/** Where rTorrent's XML-RPC is served, by the web server in front of it, unless its address names another path. */
 export const rpcPath = "/RPC2"
 
 const read = <A>(body: string, schema: Schema.Codec<A, unknown>): Read<A> => ({
