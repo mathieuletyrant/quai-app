@@ -7,6 +7,7 @@ enum HomeTile: String, CaseIterable, Identifiable {
     case upcomingCalendar = "upcoming:calendar"
     case transfersSpeeds = "transfers:speeds"
     case trackersRatio = "trackers:ratio"
+    case storageTrend = "storage:trend"
 
     var id: String { rawValue }
 
@@ -16,12 +17,16 @@ enum HomeTile: String, CaseIterable, Identifiable {
         case .upcomingCalendar: .upcoming
         case .transfersSpeeds: .transfers
         case .trackersRatio: .trackers
+        case .storageTrend: .storage
         default: self
         }
     }
 
     /// Another view of a kind: on the Home only once added from the gallery, and gone when removed.
     var isOtherView: Bool { kind != self }
+
+    /// A view that needs the whole width: never small.
+    var isLargeOnly: Bool { self == .storageTrend }
 
     /// The eight kinds, in the app's order: each is on a board, shown or hidden.
     static let kinds = allCases.filter { !$0.isOtherView }
@@ -51,6 +56,8 @@ enum HomeTile: String, CaseIterable, Identifiable {
         case .transfersSpeeds: "Speeds"
         case .trackers: "Downloads"
         case .trackersRatio: "Ratio"
+        case .storage: "Now"
+        case .storageTrend: "Trend"
         default: nil
         }
     }
@@ -63,6 +70,8 @@ enum HomeTile: String, CaseIterable, Identifiable {
         case .transfersSpeeds: "speedometer"
         case .trackers: "arrow.down.to.line"
         case .trackersRatio: "arrow.up.arrow.down"
+        case .storage: "internaldrive"
+        case .storageTrend: "chart.xyaxis.line"
         default: "square"
         }
     }
@@ -138,7 +147,7 @@ struct HomeLayout: Equatable {
     /// Whether a tile is on the Home: on a board, and not hidden. The gallery adds the others.
     func isOn(_ tile: HomeTile) -> Bool { !hidden.contains(tile) && order.contains(tile) }
 
-    func isSmall(_ tile: HomeTile) -> Bool { small.contains(tile) }
+    func isSmall(_ tile: HomeTile) -> Bool { small.contains(tile) && !tile.isLargeOnly }
 
     /// The board a tile is on.
     func board(of tile: HomeTile) -> Int? { boards.firstIndex { $0.contains(tile) } }
@@ -186,7 +195,7 @@ struct HomeLayout: Equatable {
         var moved = boards.map { $0.filter { $0 != other } }
         guard let place = moved[board].firstIndex(of: tile) else { return self }
         moved[board].insert(other, at: place)
-        let sized = isSmall(tile) ? small.union([other]) : small.subtracting([other])
+        let sized = isSmall(tile) && !other.isLargeOnly ? small.union([other]) : small.subtracting([other])
         return HomeLayout(boards: moved, hidden: hidden.subtracting([other]), small: sized).hiding(tile)
     }
 
@@ -199,8 +208,9 @@ struct HomeLayout: Equatable {
         return next
     }
 
-    /// Small made large, large made small.
+    /// Small made large, large made small; a view that needs the whole width stays large.
     func resizing(_ tile: HomeTile) -> HomeLayout {
+        guard !tile.isLargeOnly else { return self }
         HomeLayout(boards: boards, hidden: hidden, small: small.symmetricDifference([tile]))
     }
 

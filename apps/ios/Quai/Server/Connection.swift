@@ -49,6 +49,8 @@ final class Connection {
     var upcoming: Components.Schemas.Upcoming?
     /// The media disks over the Storage screen's period, once loaded.
     var storage: Components.Schemas.Storage?
+    /// The media disks over the last 7 days, for the Storage tile shown as its trend: read only while that tile is on the Home.
+    var storageWeek: Components.Schemas.Storage?
     /// Free up space's titles, those whose torrents only seed, once loaded.
     var seedingOnly: Components.Schemas.SeedingOnly?
     /// The trackers' ratios over the Trackers screen's period, once loaded.
@@ -244,6 +246,7 @@ final class Connection {
         suggestions = nil
         upcoming = nil
         storage = nil
+        storageWeek = nil
         seedingOnly = nil
         trackers = nil
         trackersTile = nil

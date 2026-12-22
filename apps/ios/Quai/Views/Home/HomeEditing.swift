@@ -54,7 +54,9 @@ struct HomeTileCell<Content: View>: View {
                     .contextMenu {
                         Button("Edit Home", systemImage: "square.grid.2x2") { edit(.start) }
                         Button("Add a Tile", systemImage: "plus.square.on.square") { edit(.gallery) }
-                        Button(small ? "Make Large" : "Make Small", systemImage: resizeSymbol) { edit(.resize(tile)) }
+                        if !tile.isLargeOnly {
+                            Button(small ? "Make Large" : "Make Small", systemImage: resizeSymbol) { edit(.resize(tile)) }
+                        }
                         ForEach(otherViews) { view in
                             Button("Show as \(view.viewName ?? view.title)", systemImage: view.viewSymbol) { edit(.showAs(tile, view)) }
                         }
@@ -88,12 +90,14 @@ struct HomeTileCell<Content: View>: View {
                 }
             }
             .overlay(alignment: .bottomTrailing) {
-                CornerButton(
-                    systemImage: resizeSymbol,
-                    label: small ? "Make \(tile.title) large" : "Make \(tile.title) small",
-                    offset: CGSize(width: 20, height: 20)
-                ) {
-                    edit(.resize(tile))
+                if !tile.isLargeOnly {
+                    CornerButton(
+                        systemImage: resizeSymbol,
+                        label: small ? "Make \(tile.title) large" : "Make \(tile.title) small",
+                        offset: CGSize(width: 20, height: 20)
+                    ) {
+                        edit(.resize(tile))
+                    }
                 }
             }
             .draggable(tile.rawValue) {

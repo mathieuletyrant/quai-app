@@ -137,10 +137,10 @@ struct HomeTilesTests {
         #expect(HomeTile.upcomingCalendar.kind == .upcoming)
         #expect(HomeTile.upcoming.views == [.upcoming, .upcomingCalendar])
         #expect(HomeTile.transfersSpeeds.views == [.transfers, .transfersSpeeds])
-        #expect(HomeTile.storage.views == [.storage])
+        #expect(HomeTile.services.views == [.services])
         #expect(HomeTile.trackersRatio.title == "Trackers")
         #expect(HomeTile.trackersRatio.viewName == "Ratio")
-        #expect(HomeTile.storage.viewName == nil)
+        #expect(HomeTile.services.viewName == nil)
         // Kept by a name an app from before skips.
         #expect(HomeTile.upcomingCalendar.rawValue == "upcoming:calendar")
     }
@@ -186,6 +186,20 @@ struct HomeTilesTests {
         let hidden = standard.hiding(.upcoming)
         #expect(hidden.replacing(.upcoming, with: .upcomingCalendar) == hidden)
         #expect(standard.replacing(.upcoming, with: .upcoming) == standard)
+    }
+
+    @Test func aViewThatNeedsTheWholeWidthIsNeverSmall() {
+        let standard = HomeLayout.standard
+        #expect(HomeTile.storageTrend.isLargeOnly)
+        #expect(HomeTile.storage.views == [.storage, .storageTrend])
+        let added = standard.adding(.storageTrend, toBoard: 0)
+        #expect(added.resizing(.storageTrend) == added)
+        // In place of a small Storage tile, it is large; back as now, it stays so.
+        let trend = standard.resizing(.storage).replacing(.storage, with: .storageTrend)
+        #expect(!trend.isSmall(.storageTrend))
+        #expect(trend.preferences.small?.contains("storage:trend") == false)
+        // Kept small by an app that knew no better: large all the same.
+        #expect(!layout(["storage:trend"], small: ["storage:trend"]).isSmall(.storageTrend))
     }
 
     @Test func theViewsChosenBeforeEachWasATileBecomeThatViewsTile() {

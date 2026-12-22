@@ -293,7 +293,7 @@ Recently added and Wanted open their titles on a screen of their own (`TileTitle
 On a wide screen (iPhone Duo open, an iPhone on its side) the Home has two columns, and the whole width is a
 column's: the same order, left then right.
 Arranged on the Home itself: a tile's long press resizes or removes it (*Remove*), moves it to another board, opens the **Tile gallery**, or edits the Home (*Edit Home*, also under the tiles), where tiles
-are dragged onto one another to move. Some tiles have several *views* (Upcoming: list, calendar; Trackers: downloads, ratio; Transfers: 24 hours, speeds), each a tile of its own (`upcoming:calendar`): two views of one tile can be on the Home at once, and a tile's long press shows it as another of its views, in its place (*Show as Calendar*). Part of its preferences. A tile with nothing to show stays out wherever it is placed, but Services, which always
+are dragged onto one another to move. Some tiles have several *views* (Upcoming: list, calendar; Trackers: downloads, ratio; Transfers: 24 hours, speeds; Storage: now, trend, large only), each a tile of its own (`upcoming:calendar`): two views of one tile can be on the Home at once, and a tile's long press shows it as another of its views, in its place (*Show as Calendar*). Part of its preferences. A tile with nothing to show stays out wherever it is placed, but Services, which always
 has the services' state to show. To fix, Requests and Alerts aren't tiles: they are the Home counts.
 Nor is the VPN tile arranged: it is there only while the VPN is down, before the others (VPN).
 _Avoid_: dashboard, widgets; variant (a view)

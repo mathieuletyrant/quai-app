@@ -194,6 +194,10 @@ struct HomeView: View {
             .sheet(isPresented: $showsGallery) {
                 TileGallery(layout: layout, add: { edit(.add($0)) }, preview: galleryPreview)
             }
+            // The disk's last 7 days, once a tile draws them: on the Home, or in the gallery.
+            .task(id: layout.isOn(.storageTrend) || showsGallery) {
+                if layout.isOn(.storageTrend) || showsGallery, connection.storageWeek == nil { await connection.loadStorageWeek() }
+            }
             // Once this iPhone's Home is read: the views it chose before each was a tile of its own.
             .task(id: connection.devicePreferences != nil) { keepShownAs() }
             // A fix notified, tapped: its list.
@@ -419,14 +423,18 @@ struct HomeView: View {
     /// A tile in the gallery: as the Home draws it small, or its name alone while it has nothing to show.
     @ViewBuilder private func galleryPreview(_ tile: HomeTile) -> some View {
         if has(tile) {
-            content(tile, small: true)
+            content(tile, small: !tile.isLargeOnly)
+        } else if tile.isLargeOnly {
+            Tile { galleryName(tile) }
         } else {
-            SquareTile {
-                Text(tile.title)
-                    .font(TileFont.label)
-                    .foregroundStyle(TileInk.muted)
-            }
+            SquareTile { galleryName(tile) }
         }
+    }
+
+    private func galleryName(_ tile: HomeTile) -> some View {
+        Text(tile.title)
+            .font(TileFont.label)
+            .foregroundStyle(TileInk.muted)
     }
 
     /// The Upcoming tile shown as a calendar and the Trackers tile as ratios, chosen while a tile had
@@ -446,6 +454,7 @@ struct HomeView: View {
         case .recentlyAdded: libraryTile(.recentlyAdded, small: small)
         case .wanted: libraryTile(.wanted, small: small)
         case .storage: storageTile(small: small)
+        case .storageTrend: storageTrendTile()
         case .services: servicesTile(small: small)
         case .transfers, .transfersSpeeds: transfersTile(tile, small: small)
         case .trackers, .trackersRatio: trackersTile(tile, small: small)
@@ -470,6 +479,15 @@ struct HomeView: View {
             } else {
                 Button { tileTitles = .recentlyAdded } label: { RecentlyAddedTile(highlights: highlights, small: small) }
                     .buttonStyle(TileButtonStyle())
+            }
+        }
+    }
+
+    /// The disk over its last 7 days; as the Storage tile's now until they are read.
+    @ViewBuilder private func storageTrendTile() -> some View {
+        if let disk = connection.library?.disk {
+            opening(.storageTrend) { StorageView() } label: {
+                StorageTile(reading: DiskReading(disk), isLow: diskIsLow, trend: StorageTrend(connection.storageWeek))
             }
         }
     }

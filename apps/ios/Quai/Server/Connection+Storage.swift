@@ -13,6 +13,15 @@ extension Connection {
         }
     }
 
+    /// The disks over the last 7 days, for the Storage tile shown as its trend; its free space follows, as with the screen's.
+    func loadStorageWeek() async {
+        await read(\.storageWeek) {
+            let storage = try await $0.getStorage(query: .init(period: StoragePeriod.week.api, marks: .withFreeUpSpace)).ok.body.json
+            if let fullest = storage.fullestNow { library?.disk = fullest }
+            return storage
+        }
+    }
+
     /// The disks over a period, without touching what the Storage screen shows (its All marks).
     func storage(_ period: StoragePeriod) async throws -> Components.Schemas.Storage {
         try await reading { try await $0.getStorage(query: .init(period: period.api, marks: .withFreeUpSpace)).ok.body.json }

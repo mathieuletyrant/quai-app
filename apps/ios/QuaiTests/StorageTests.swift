@@ -36,6 +36,28 @@ struct StorageTests {
         #expect(Components.Schemas.Storage(period: ._30d, disks: [], unavailable: []).fullestNow == nil)
     }
 
+    @Test func theTilesTrendIsTheFullestDisksLast7DaysAndWhatItsFreeSpaceGainedOrLost() throws {
+        func week(_ readings: [(Double, Double)]) throws -> Components.Schemas.Storage {
+            try .init(period: ._7d, disks: [disk(readings: readings)], unavailable: [])
+        }
+        let filled = try #require(try StorageTrend(week([(1000, 9.3e11), (2000, 9e11), (3000, 8.88e11)])))
+        #expect(filled.points.map(\.value) == [9.3e11, 9e11, 8.88e11])
+        #expect(filled.points.first?.date == Date(timeIntervalSince1970: 1000))
+        #expect(filled.change == "−42 GB")
+        #expect(filled.spoken == "42 GB less than 7 days ago")
+        let freed = try #require(try StorageTrend(week([(1000, 8e11), (2000, 8.12e11)])))
+        #expect(freed.change == "+12 GB")
+        #expect(freed.spoken == "12 GB more than 7 days ago")
+        // It barely moved: the curve alone.
+        let flat = try #require(try StorageTrend(week([(1000, 8e11), (2000, 8.0000001e11)])))
+        #expect(flat.change == nil)
+        #expect(flat.spoken == nil)
+        // One reading, no disk, nothing read yet: no curve.
+        #expect(try StorageTrend(week([(1000, 8e11)])) == nil)
+        #expect(StorageTrend(.init(period: ._7d, disks: [], unavailable: [])) == nil)
+        #expect(StorageTrend(nil) == nil)
+    }
+
     @Test func aTapPicksTheNearestMarkAndTheCurveIsReadAtItsDate() throws {
         let shown = try disk()
         #expect(shown.nearestMark(to: Date(timeIntervalSince1970: 1400))?.id == "a")

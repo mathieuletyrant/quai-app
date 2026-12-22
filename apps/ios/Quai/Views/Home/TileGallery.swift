@@ -14,6 +14,10 @@ struct TileGallery<Preview: View>: View {
         GridItem(.flexible(), spacing: Metrics.tileSpacing, alignment: .top),
     ]
 
+    private func item(_ tile: HomeTile) -> some View {
+        TileGalleryItem(tile: tile, isOn: layout.isOn(tile), add: add, preview: preview)
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
@@ -28,8 +32,10 @@ struct TileGallery<Preview: View>: View {
                             .foregroundStyle(Palette.primaryText)
                             .accessibilityAddTraits(.isHeader)
                         LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
-                            ForEach(kind.views) { TileGalleryItem(tile: $0, isOn: layout.isOn($0), add: add, preview: preview) }
+                            ForEach(kind.views.filter { !$0.isLargeOnly }) { item($0) }
                         }
+                        // A view that needs the whole width, under the others.
+                        ForEach(kind.views.filter(\.isLargeOnly)) { item($0) }
                     }
                 }
             }
