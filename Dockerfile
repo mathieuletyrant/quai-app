@@ -6,7 +6,7 @@
 FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /repo
 RUN corepack enable
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json .npmrc ./
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY packages/api/package.json packages/api/
 COPY packages/domain/package.json packages/domain/
 COPY apps/home/package.json apps/home/
