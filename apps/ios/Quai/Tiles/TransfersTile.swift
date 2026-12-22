@@ -129,16 +129,6 @@ struct TransfersDay: Equatable {
     var spoken: String { "sent \(Format.bytes(uploaded)) and took \(Format.bytes(downloaded)) in 24 hours" }
 }
 
-/// What the small Transfers tile shows, chosen from its menu and kept on the iPhone: the last 24
-/// hours, or the speeds now. The large one shows both.
-enum TransfersShownAs: String, CaseIterable, Identifiable {
-    case day, speeds
-    static let tileStorageKey = "transfersTileShownAs"
-    var id: Self { self }
-    var label: String { self == .day ? "24 Hours" : "Speeds" }
-    var systemImage: String { self == .day ? "chart.bar.xaxis" : "speedometer" }
-}
-
 /// The day's bars: a column an hour, this hour last; what was sent goes up from the middle, what
 /// was taken goes down from it. An hour that took nothing leaves a dash, so the line of hours stays.
 struct TransfersBars: View {
@@ -180,8 +170,8 @@ struct TransfersBars: View {
 /// its header, each read whole, and under them how many torrents download, seed or are stopped; small, the download speed over the upload's. It opens Transfers,
 /// in a home whose Quai Home lists the torrents. With a Quai Home that keeps the transfer readings, it
 /// also draws the last 24 hours (`TransfersBars`) with what they add up to: large, between the speeds
-/// and the counts; small, in place of the speeds when its menu says so (`TransfersShownAs`), unless
-/// no client answers.
+/// and the counts; small, in place of the speeds, unless no client answers. Its other view, the
+/// speeds alone, is a tile of its own (`HomeTile.transfersSpeeds`), which gets no day.
 struct TransfersTile: View {
     let reading: TransfersReading
     /// The last read answered: the dot beats.
@@ -192,10 +182,8 @@ struct TransfersTile: View {
     /// "2 downloading · 8 seeding · 0 stopped": under the large tile's speeds; nil from a Quai Home
     /// that doesn't count them.
     var counts: String?
-    /// The last 24 hours; nil from a Quai Home that keeps none.
+    /// The last 24 hours; nil from a Quai Home that keeps none, and on the tile shown as its speeds.
     var day: TransfersDay?
-    /// Small: its day, or its speeds.
-    var shownAs = TransfersShownAs.day
 
     private var color: Color { reading.isNotAnswering ? Palette.alert : Palette.transfers }
     private var dotBeats: Bool { follows && !reading.isNotAnswering }
@@ -209,21 +197,16 @@ struct TransfersTile: View {
         .accessibilityHint(opens ? "Opens Transfers: every torrent" : "")
     }
 
-    /// The day is on the tile, so VoiceOver says it: always large, small when its menu chose it.
-    private var drawsDay: Bool { Self.drawsDay(small: small, shownAs: shownAs, reading: reading) }
+    /// The day is on the tile, so VoiceOver says it.
+    private var drawsDay: Bool { Self.drawsDay(small: small, reading: reading) }
 
-    nonisolated static func drawsDay(small: Bool, shownAs: TransfersShownAs, reading: TransfersReading) -> Bool {
-        !small || smallShowsDay(shownAs, reading: reading)
+    /// Large, the day is always drawn; small, unless no client answers: a client down is what it says first.
+    nonisolated static func drawsDay(small: Bool, reading: TransfersReading) -> Bool {
+        !small || !reading.isNotAnswering
     }
 
     @ViewBuilder private var smallBody: some View {
         if let day, drawsDay { smallDay(day) } else { smallSpeeds }
-    }
-
-    /// The small tile draws its day when that is chosen, unless no client answers: a client down is
-    /// what it says first.
-    nonisolated static func smallShowsDay(_ shownAs: TransfersShownAs, reading: TransfersReading) -> Bool {
-        shownAs == .day && !reading.isNotAnswering
     }
 
     /// The day's bars, and under them what they add up to.

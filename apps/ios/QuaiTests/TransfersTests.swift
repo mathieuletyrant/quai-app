@@ -125,26 +125,14 @@ struct TransfersTests {
         #expect(TransfersDay([]) == nil)
     }
 
-    @Test func theSmallTileDrawsItsDayWhenChosenUnlessNoClientAnswers() throws {
+    @Test func theDayIsDrawnAndSpokenUnlessTheSmallTileSaysAClientIsDown() throws {
         let seeds = try #require(TransfersReading(transfers(down: 0, up: 228)))
         let down = try #require(TransfersReading(transfers(notAnswering: [.qbittorrent])))
-        #expect(TransfersTile.smallShowsDay(.day, reading: seeds))
-        #expect(!TransfersTile.smallShowsDay(.speeds, reading: seeds))
-        #expect(!TransfersTile.smallShowsDay(.day, reading: down))
-        // The day first: what a home sees before it chooses.
-        #expect(TransfersShownAs.allCases == [.day, .speeds])
-    }
-
-    @Test func theDayIsSpokenOnlyWhereItIsDrawn() throws {
-        let seeds = try #require(TransfersReading(transfers(down: 0, up: 228)))
-        let down = try #require(TransfersReading(transfers(notAnswering: [.qbittorrent])))
-        // Large, it is always drawn, whatever the small tile's menu says.
-        #expect(TransfersTile.drawsDay(small: false, shownAs: .speeds, reading: seeds))
-        #expect(TransfersTile.drawsDay(small: false, shownAs: .day, reading: down))
-        #expect(TransfersTile.drawsDay(small: true, shownAs: .day, reading: seeds))
-        // Small and showing its speeds, by choice or because no client answers: not spoken.
-        #expect(!TransfersTile.drawsDay(small: true, shownAs: .speeds, reading: seeds))
-        #expect(!TransfersTile.drawsDay(small: true, shownAs: .day, reading: down))
+        #expect(TransfersTile.drawsDay(small: false, reading: seeds))
+        #expect(TransfersTile.drawsDay(small: false, reading: down))
+        #expect(TransfersTile.drawsDay(small: true, reading: seeds))
+        // Small, a client down is all it says.
+        #expect(!TransfersTile.drawsDay(small: true, reading: down))
     }
 
     @Test func aBarShowsOnceAnythingMovedHoweverLittle() {

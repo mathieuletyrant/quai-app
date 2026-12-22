@@ -1,13 +1,14 @@
 import SwiftUI
 
-/// What arranging the Home does (GLOSSARY: Home tiles, Board): start or end editing, a tile resized,
-/// hidden, shown again, moved to where another one is, or moved to another board (one past the
-/// last makes it).
+/// What arranging the Home does (GLOSSARY: Home tiles, Board, Tile gallery): start or end editing,
+/// open the gallery, a tile added from it, resized, removed, shown as another view of its kind, moved
+/// to where another one is, or moved to another board (one past the last makes it).
 enum HomeEdit {
-    case start, done, reset
+    case start, done, reset, gallery
     case resize(HomeTile)
     case hide(HomeTile)
-    case show(HomeTile)
+    case add(HomeTile)
+    case showAs(HomeTile, HomeTile)
     case move(HomeTile, to: HomeTile)
     case moveToBoard(HomeTile, Int)
 }
@@ -27,48 +28,17 @@ extension String {
     var draggedTile: HomeTile? { HomeTile(rawValue: self) }
 }
 
-/// A tile's "Show as" choices in its menu, kept on the iPhone: Upcoming as a list or a calendar,
-/// Trackers as downloads or ratio, the small Transfers as its 24 hours or its speeds.
-struct TileShowAs {
-    struct Choice: Identifiable {
-        let id: String
-        let label: String
-        let systemImage: String
-    }
-
-    let choices: [Choice]
-    let selection: Binding<String>
-
-    init<Shown: RawRepresentable & CaseIterable>(
-        _ shown: Binding<Shown>,
-        label: (Shown) -> String,
-        systemImage: (Shown) -> String
-    ) where Shown.RawValue == String {
-        choices = Shown.allCases.map { Choice(id: $0.rawValue, label: label($0), systemImage: systemImage($0)) }
-        // Through a key path, not closures: a generic binding can't be captured in a Sendable one.
-        selection = shown.tileChoice
-    }
-}
-
-private extension RawRepresentable where Self: CaseIterable, RawValue == String {
-    /// Its name, as the menu tags it; an unknown name keeps the choice.
-    var tileChoice: String {
-        get { rawValue }
-        set { self = Self(rawValue: newValue) ?? self }
-    }
-}
-
-/// One tile on the Home. Long-pressed, its menu resizes or hides it, or edits the Home (and shows
-/// Upcoming as a list or as a calendar, Trackers as downloads or ratio). While the
-/// Home is edited, it wobbles, can't be opened, hides with −, resizes with its corner arrows, and
+/// One tile on the Home. Long-pressed, its menu resizes or removes it, shows it as another view of
+/// its kind, opens the gallery, or edits the Home. While the
+/// Home is edited, it wobbles, can't be opened, is removed with −, resizes with its corner arrows, and
 /// is dragged onto another tile to take its place.
 struct HomeTileCell<Content: View>: View {
     let tile: HomeTile
     let small: Bool
     let editing: Bool
     let edit: (HomeEdit) -> Void
-    /// The tile's view, chosen from its menu: Upcoming's and Trackers'; the other tiles have none.
-    var showAs: TileShowAs?
+    /// The other views of its kind it can be shown as, in its menu: those not on the Home.
+    var otherViews: [HomeTile] = []
     /// The boards it can move to, in its menu.
     var boardMoves: [BoardMove] = []
     @ViewBuilder var content: Content
@@ -83,16 +53,15 @@ struct HomeTileCell<Content: View>: View {
                 content
                     .contextMenu {
                         Button("Edit Home", systemImage: "square.grid.2x2") { edit(.start) }
+                        Button("Add a Tile", systemImage: "plus.square.on.square") { edit(.gallery) }
                         Button(small ? "Make Large" : "Make Small", systemImage: resizeSymbol) { edit(.resize(tile)) }
-                        if let showAs {
-                            Picker("Show as", selection: showAs.selection) {
-                                ForEach(showAs.choices) { Label("Show as \($0.label)", systemImage: $0.systemImage).tag($0.id) }
-                            }
+                        ForEach(otherViews) { view in
+                            Button("Show as \(view.viewName ?? view.title)", systemImage: view.viewSymbol) { edit(.showAs(tile, view)) }
                         }
                         ForEach(boardMoves) { move in
                             Button(move.label, systemImage: move.systemImage) { edit(.moveToBoard(tile, move.board)) }
                         }
-                        Button("Hide", systemImage: "eye.slash", role: .destructive) { edit(.hide(tile)) }
+                        Button("Remove", systemImage: "minus.circle", role: .destructive) { edit(.hide(tile)) }
                     }
             }
         }
@@ -114,7 +83,7 @@ struct HomeTileCell<Content: View>: View {
             // − on the top left corner, the size arrows on the bottom right one: both just outside the
             // tile, so they hide nothing of it, and two small tiles side by side keep them apart.
             .overlay(alignment: .topLeading) {
-                CornerButton(systemImage: "minus", label: "Hide \(tile.title)", offset: CGSize(width: -20, height: -20)) {
+                CornerButton(systemImage: "minus", label: "Remove \(tile.title)", offset: CGSize(width: -20, height: -20)) {
                     edit(.hide(tile))
                 }
             }
@@ -174,7 +143,7 @@ private struct CornerButton: View {
     }
 }
 
-/// Over the tiles while the Home is edited: what to do, Reset, Done; under them, the hidden tiles to put back.
+/// Over the tiles while the Home is edited: what to do, + for the gallery, Done, and Reset.
 struct HomeEditBar: View {
     let isStandard: Bool
     let status: String?
@@ -188,6 +157,16 @@ struct HomeEditBar: View {
                     .foregroundStyle(Palette.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
+                Button { edit(.gallery) } label: {
+                    Image(systemName: "plus")
+                        .font(QuaiFont.bodyEmphasized)
+                        .foregroundStyle(Palette.primaryText)
+                        .frame(width: 44, height: 44)
+                        .background(Palette.tile, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Add a tile")
+                .accessibilityIdentifier("add-tile")
                 Button("Done") { edit(.done) }
                     .font(QuaiFont.bodyEmphasized)
                     .foregroundStyle(Palette.onAccent)
@@ -228,35 +207,6 @@ struct EditHomeButton: View {
         // A 44-point touch that takes its text's height only, and sits in the room the screen already leaves at its foot.
         .padding(.top, -14)
         .padding(.bottom, -22)
-    }
-}
-
-/// Under the tiles while the Home is edited: each hidden tile, put back with +.
-struct HiddenTilesBar: View {
-    let tiles: [HomeTile]
-    let edit: (HomeEdit) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("HIDDEN")
-                .font(QuaiFont.eyebrow)
-                .foregroundStyle(Palette.tertiaryText)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8, alignment: .leading)], alignment: .leading, spacing: 8) {
-                ForEach(tiles) { tile in
-                    Button { edit(.show(tile)) } label: {
-                        Label(tile.title, systemImage: "plus")
-                            .font(QuaiFont.subheadline.weight(.semibold))
-                            .foregroundStyle(Palette.primaryText)
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 44)
-                            .background(Palette.tile, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Show \(tile.title)")
-                }
-            }
-        }
-        .padding(.top, 8)
     }
 }
 

@@ -19,10 +19,16 @@ struct WhatsNew {
     /// changed `packages/domain` or `apps/home` too has `needsHome`, the release it ships in: the next minor.
     static let current = WhatsNew(novelties: [
         Novelty(
+            id: "tileGallery",
+            systemImage: "plus.square.on.square",
+            title: "Tile gallery",
+            line: "Every tile with each of its views, to add to a board: Upcoming as a list and as a calendar, side by side. Long-press a tile, then Add a Tile."
+        ),
+        Novelty(
             id: "transferReadings",
             systemImage: "chart.bar.xaxis",
             title: "A day of transfers",
-            line: "The Transfers tile draws the last 24 hours, hour by hour: what was sent and what was taken. Small, a long press shows its speeds instead.",
+            line: "The Transfers tile draws the last 24 hours, hour by hour: what was sent and what was taken. Its speeds alone are another tile, in the gallery.",
             needsHome: "3.50.0"
         ),
         Novelty(

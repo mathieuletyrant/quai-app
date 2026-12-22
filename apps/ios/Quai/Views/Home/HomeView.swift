@@ -73,11 +73,10 @@ struct HomeView: View {
     @Environment(Connection.self) private var connection
     @Environment(\.scenePhase) private var scenePhase
     @Binding var tab: AppTab
-    @AppStorage(UpcomingShownAs.tileStorageKey) private var upcomingTileShownAs = UpcomingShownAs.list
-    @AppStorage(TrackersShownAs.tileStorageKey) private var trackersTileShownAs = TrackersShownAs.downloads
-    @AppStorage(TransfersShownAs.tileStorageKey) private var transfersTileShownAs = TransfersShownAs.day
+    /// The tile gallery is open (GLOSSARY: Tile gallery).
+    @State private var showsGallery: Bool
     @State private var taps = NotificationTaps.shared
-    /// The Home is being arranged: its tiles wobble, move, resize and hide (GLOSSARY: Home tiles).
+    /// The Home is being arranged: its tiles wobble, move, resize and are removed (GLOSSARY: Home tiles).
     @State private var editing: Bool
     /// Why the last change to the Home wasn't saved.
     @State private var saving = Asking()
@@ -108,15 +107,16 @@ struct HomeView: View {
     /// Ties each tile to the screen it opens (`opening`).
     @Namespace private var zoom
 
-    init(tab: Binding<AppTab>, editing: Bool = false) {
+    init(tab: Binding<AppTab>, editing: Bool = false, gallery: Bool = false) {
         _tab = tab
         _editing = State(initialValue: editing)
+        _showsGallery = State(initialValue: gallery)
     }
 
     private var layout: HomeLayout { connection.homeLayout }
 
     private var follow: HomeFollow {
-        HomeFollow(tab: tab, active: scenePhase == .active, shown: isShown, hidden: layout.hidden.contains(.transfers))
+        HomeFollow(tab: tab, active: scenePhase == .active, shown: isShown, hidden: !HomeTile.transfers.views.contains(where: layout.isOn))
     }
 
     private var highlights: LibraryHighlights? { connection.library.map { highlightsShown.of($0.items) } }
@@ -165,12 +165,8 @@ struct HomeView: View {
                         }
                         boards
                             .transition(.opacity)
-                        if editing, !layout.hiddenTiles.isEmpty {
-                            HiddenTilesBar(tiles: layout.hiddenTiles, edit: edit)
-                                .transition(.opacity)
-                        }
-                        // Under tiles only: none yet (nothing read, the server out of reach), nothing to edit.
-                        if !editing, !boardsShown.isEmpty {
+                        // Under tiles only: none yet (nothing read, the server out of reach), nothing to edit. Every tile removed: the way back to the gallery.
+                        if !editing, !boardsShown.isEmpty || layout.shown.isEmpty {
                             EditHomeButton(edit: edit)
                                 .transition(.opacity)
                         }
@@ -195,6 +191,11 @@ struct HomeView: View {
                 isShown = false
                 isCovered = tab == .home
             }
+            .sheet(isPresented: $showsGallery) {
+                TileGallery(layout: layout, add: { edit(.add($0)) }, preview: galleryPreview)
+            }
+            // Once this iPhone's Home is read: the views it chose before each was a tile of its own.
+            .task(id: connection.devicePreferences != nil) { keepShownAs() }
             // A fix notified, tapped: its list.
             .navigationDestination(isPresented: $taps.opensFixes) { FixesView() }
             .navigationDestination(item: $tileTitles) { titles in
@@ -379,7 +380,7 @@ struct HomeView: View {
 
     /// Whether a tile has something to show now: a tile without stays out wherever it is placed.
     private func has(_ tile: HomeTile) -> Bool {
-        switch tile {
+        switch tile.kind {
         // Only undated cleanups (by ratio) would leave the tile empty: Upcoming still lists them.
         case .upcoming: upcoming?.items.contains { $0.at != nil } == true
         case .recentlyAdded, .wanted: highlights.map { !$0.isEmpty } ?? false
@@ -389,13 +390,13 @@ struct HomeView: View {
         // A home without a download client has none.
         case .transfers: transfersReading != nil
         case .trackers: !(connection.trackersTile?.rows.isEmpty ?? true)
-        case .forYou: !(connection.suggestions?.items.isEmpty ?? true)
+        default: !(connection.suggestions?.items.isEmpty ?? true)
         }
     }
 
     private func cell(_ tile: HomeTile) -> some View {
         let small = layout.isSmall(tile)
-        return HomeTileCell(tile: tile, small: small, editing: editing, edit: edit, showAs: showAs(tile), boardMoves: boardMoves(tile)) {
+        return HomeTileCell(tile: tile, small: small, editing: editing, edit: edit, otherViews: otherViews(tile), boardMoves: boardMoves(tile)) {
             content(tile, small: small)
                 .matchedTransitionSource(id: tile, in: zoom) {
                     $0.clipShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
@@ -403,35 +404,60 @@ struct HomeView: View {
         }
     }
 
-    /// Upcoming and Trackers have two views to choose from, Trackers only once its downloads are counted;
-    /// Transfers too while it is small and its Quai Home keeps its hours (large, it shows both).
-    private func showAs(_ tile: HomeTile) -> TileShowAs? {
-        switch tile {
-        case .upcoming: TileShowAs($upcomingTileShownAs, label: \.label, systemImage: \.systemImage)
-        case .trackers where connection.trackersTile?.countsDownloads == true:
-            TileShowAs($trackersTileShownAs, label: \.label, systemImage: \.systemImage)
-        case .transfers where layout.isSmall(.transfers) && connection.transfers?.hours != nil:
-            TileShowAs($transfersTileShownAs, label: \.label, systemImage: \.systemImage)
-        default: nil
+    /// The other views a tile can be shown as: those of its kind not on the Home. Trackers' only once
+    /// its downloads are counted, Transfers' only while its Quai Home keeps its hours: before that,
+    /// both views draw the same.
+    private func otherViews(_ tile: HomeTile) -> [HomeTile] {
+        let differ = switch tile.kind {
+        case .trackers: connection.trackersTile?.countsDownloads == true
+        case .transfers: connection.transfers?.hours != nil
+        default: true
         }
+        return differ ? tile.views.filter { $0 != tile && !layout.isOn($0) } : []
+    }
+
+    /// A tile in the gallery: as the Home draws it small, or its name alone while it has nothing to show.
+    @ViewBuilder private func galleryPreview(_ tile: HomeTile) -> some View {
+        if has(tile) {
+            content(tile, small: true)
+        } else {
+            SquareTile {
+                Text(tile.title)
+                    .font(TileFont.label)
+                    .foregroundStyle(TileInk.muted)
+            }
+        }
+    }
+
+    /// The Upcoming tile shown as a calendar and the Trackers tile as ratios, chosen while a tile had
+    /// one view at a time: each becomes that view's tile, once.
+    private func keepShownAs() {
+        guard connection.devicePreferences != nil else { return }
+        let defaults = UserDefaults.standard
+        let keys = [UpcomingShownAs.tileStorageKey, TrackersShownAs.tileStorageKey]
+        let next = layout.keeping(upcomingShownAs: defaults.string(forKey: keys[0]), trackersShownAs: defaults.string(forKey: keys[1]))
+        keys.forEach(defaults.removeObject(forKey:))
+        if next != layout { save(next) }
     }
 
     @ViewBuilder private func content(_ tile: HomeTile, small: Bool) -> some View {
         switch tile {
-        case .upcoming: upcomingTile(small: small)
+        case .upcoming, .upcomingCalendar: upcomingTile(tile, small: small)
         case .recentlyAdded: libraryTile(.recentlyAdded, small: small)
         case .wanted: libraryTile(.wanted, small: small)
         case .storage: storageTile(small: small)
         case .services: servicesTile(small: small)
-        case .transfers: transfersTile(small: small)
-        case .trackers: trackersTile(small: small)
+        case .transfers, .transfersSpeeds: transfersTile(tile, small: small)
+        case .trackers, .trackersRatio: trackersTile(tile, small: small)
         case .forYou: forYouTile(small: small)
         }
     }
 
-    @ViewBuilder private func upcomingTile(small: Bool) -> some View {
+    @ViewBuilder private func upcomingTile(_ tile: HomeTile, small: Bool) -> some View {
         if let upcoming {
-            opening(.upcoming) { UpcomingView() } label: { UpcomingTile(upcoming: upcoming, small: small, shownAs: upcomingTileShownAs) }
+            opening(tile) { UpcomingView() } label: {
+                UpcomingTile(upcoming: upcoming, small: small, shownAs: tile == .upcomingCalendar ? .calendar : .list)
+            }
         }
     }
 
@@ -490,19 +516,20 @@ struct HomeView: View {
 
     /// It opens Transfers; with a Quai Home from before the torrents' list, nothing: no button, so
     /// nothing gives under the finger.
-    @ViewBuilder private func transfersTile(small: Bool) -> some View {
+    @ViewBuilder private func transfersTile(_ tile: HomeTile, small: Bool) -> some View {
         if let reading = transfersReading {
             let opens = connection.listsTorrents
-            let tile = TransfersTile(
+            let shown = TransfersTile(
                 reading: reading, follows: connection.transfersAnswered, small: small, opens: opens,
-                counts: connection.transfers?.counts?.line(), day: TransfersDay(connection.transfers?.hours),
-                shownAs: transfersTileShownAs
+                counts: connection.transfers?.counts?.line(),
+                // Shown as its speeds, it draws no day.
+                day: tile == .transfersSpeeds ? nil : TransfersDay(connection.transfers?.hours)
             )
             Group {
                 if opens {
-                    opening(.transfers) { TransfersView() } label: { tile }
+                    opening(tile) { TransfersView() } label: { shown }
                 } else {
-                    tile
+                    shown
                 }
             }
             .accessibilityIdentifier("transfers-tile")
@@ -524,10 +551,12 @@ struct HomeView: View {
         }
     }
 
-    @ViewBuilder private func trackersTile(small: Bool) -> some View {
+    @ViewBuilder private func trackersTile(_ tile: HomeTile, small: Bool) -> some View {
         if let trackers = connection.trackersTile {
-            opening(.trackers) { TrackersView() } label: { TrackersTile(trackers: trackers, small: small, shownAs: trackersTileShownAs) }
-                .accessibilityIdentifier("trackers-tile")
+            opening(tile) { TrackersView() } label: {
+                TrackersTile(trackers: trackers, small: small, shownAs: tile == .trackersRatio ? .ratio : .downloads)
+            }
+            .accessibilityIdentifier("trackers-tile")
         }
     }
 
@@ -539,7 +568,9 @@ struct HomeView: View {
         case .reset: save(.standard)
         case let .resize(tile): save(layout.resizing(tile))
         case let .hide(tile): save(layout.hiding(tile))
-        case let .show(tile): save(layout.showing(tile))
+        case .gallery: showsGallery = true
+        case let .add(tile): save(layout.adding(tile, toBoard: boardOnScreen ?? 0))
+        case let .showAs(tile, view): save(layout.replacing(tile, with: view))
         case let .move(tile, target): save(layout.moving(tile, to: target))
         case let .moveToBoard(tile, board):
             followed = tile

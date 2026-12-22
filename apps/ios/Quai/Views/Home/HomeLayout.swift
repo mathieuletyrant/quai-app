@@ -1,13 +1,36 @@
 import SwiftUI
 
-/// One tile of the Home tab, by the name the iPhone's preferences keep (GLOSSARY: Home tiles).
+/// One tile of the Home tab, by the name the iPhone's preferences keep (GLOSSARY: Home tiles): the
+/// eight kinds, then the other views of some, each placed as a tile of its own (`upcoming:calendar`).
 enum HomeTile: String, CaseIterable, Identifiable {
     case upcoming, recentlyAdded, wanted, forYou, storage, services, transfers, trackers
+    case upcomingCalendar = "upcoming:calendar"
+    case transfersSpeeds = "transfers:speeds"
+    case trackersRatio = "trackers:ratio"
 
     var id: String { rawValue }
 
-    var title: String {
+    /// The tile this is a view of: itself, for a kind.
+    var kind: HomeTile {
         switch self {
+        case .upcomingCalendar: .upcoming
+        case .transfersSpeeds: .transfers
+        case .trackersRatio: .trackers
+        default: self
+        }
+    }
+
+    /// Another view of a kind: on the Home only once added from the gallery, and gone when removed.
+    var isOtherView: Bool { kind != self }
+
+    /// The eight kinds, in the app's order: each is on a board, shown or hidden.
+    static let kinds = allCases.filter { !$0.isOtherView }
+
+    /// Every view of this tile's kind, the kind's own first.
+    var views: [HomeTile] { Self.allCases.filter { $0.kind == kind } }
+
+    var title: String {
+        switch kind {
         case .upcoming: "Upcoming"
         case .recentlyAdded: "Recently added"
         case .wanted: "Wanted"
@@ -15,7 +38,32 @@ enum HomeTile: String, CaseIterable, Identifiable {
         case .services: "Services"
         case .transfers: "Transfers"
         case .trackers: "Trackers"
-        case .forYou: "For you"
+        default: "For you"
+        }
+    }
+
+    /// What this view is called in the gallery and in "Show as"; nil for a kind with one view.
+    var viewName: String? {
+        switch self {
+        case .upcoming: "List"
+        case .upcomingCalendar: "Calendar"
+        case .transfers: "24 Hours"
+        case .transfersSpeeds: "Speeds"
+        case .trackers: "Downloads"
+        case .trackersRatio: "Ratio"
+        default: nil
+        }
+    }
+
+    var viewSymbol: String {
+        switch self {
+        case .upcoming: "list.bullet"
+        case .upcomingCalendar: "calendar"
+        case .transfers: "chart.bar.xaxis"
+        case .transfersSpeeds: "speedometer"
+        case .trackers: "arrow.down.to.line"
+        case .trackersRatio: "arrow.up.arrow.down"
+        default: "square"
         }
     }
 }
@@ -24,8 +72,8 @@ enum HomeTile: String, CaseIterable, Identifiable {
 /// and their tiles in order, the ones it hid, and the ones it shows small, half the width.
 struct HomeLayout: Equatable {
     /// Its boards, left to right: each one's tiles top to bottom, hidden ones included where they
-    /// were. Every tile is on one board, and every board has a tile shown: an iPhone that made no
-    /// second board has one.
+    /// were. Every kind is on one board, another view only once added, and every board has a tile
+    /// shown: an iPhone that made no second board has one.
     let boards: [[HomeTile]]
     let hidden: Set<HomeTile>
     let small: Set<HomeTile>
@@ -56,14 +104,14 @@ struct HomeLayout: Equatable {
         self.small = small
     }
 
-    /// The boards as the Home keeps them: a tile once, on the first board that lists it; a tile no
-    /// board lists at the end of the first; and a board left with no tile shown gone, its hidden
-    /// tiles on the board before it (after it, for the first).
+    /// The boards as the Home keeps them: a tile once, on the first board that lists it; a kind no
+    /// board lists at the end of the first (another view no board lists isn't on the Home); and a board
+    /// left with no tile shown gone, its hidden tiles on the board before it (after it, for the first).
     private static func kept(_ boards: [[HomeTile]], hidden: Set<HomeTile>) -> [[HomeTile]] {
         var placed: Set<HomeTile> = []
         var once = boards.map { board in board.filter { placed.insert($0).inserted } }
         if once.isEmpty { once = [[]] }
-        once[0] += HomeTile.allCases.filter { !placed.contains($0) }
+        once[0] += HomeTile.kinds.filter { !placed.contains($0) }
 
         var kept: [[HomeTile]] = []
         var waiting: [HomeTile] = []
@@ -87,8 +135,8 @@ struct HomeLayout: Equatable {
     /// The tiles on the Home, in order.
     var shown: [HomeTile] { order.filter { !hidden.contains($0) } }
 
-    /// The hidden tiles, in order, to put back.
-    var hiddenTiles: [HomeTile] { order.filter(hidden.contains) }
+    /// Whether a tile is on the Home: on a board, and not hidden. The gallery adds the others.
+    func isOn(_ tile: HomeTile) -> Bool { !hidden.contains(tile) && order.contains(tile) }
 
     func isSmall(_ tile: HomeTile) -> Bool { small.contains(tile) }
 
@@ -116,12 +164,39 @@ struct HomeLayout: Equatable {
         return rows
     }
 
+    /// Off the Home: a kind hidden where it is, another view gone from its board.
     func hiding(_ tile: HomeTile) -> HomeLayout {
-        HomeLayout(boards: boards, hidden: hidden.union([tile]), small: small)
+        guard tile.isOtherView else { return HomeLayout(boards: boards, hidden: hidden.union([tile]), small: small) }
+        return HomeLayout(boards: boards.map { $0.filter { $0 != tile } }, hidden: hidden, small: small.subtracting([tile]))
     }
 
-    func showing(_ tile: HomeTile) -> HomeLayout {
-        HomeLayout(boards: boards, hidden: hidden.subtracting([tile]), small: small)
+    /// With a tile the gallery adds, at the end of `board` (the first, when there is no such board);
+    /// as it is when already on the Home.
+    func adding(_ tile: HomeTile, toBoard board: Int) -> HomeLayout {
+        guard !isOn(tile) else { return self }
+        var moved = boards.map { $0.filter { $0 != tile } }
+        moved[moved.indices.contains(board) ? board : 0].append(tile)
+        return HomeLayout(boards: moved, hidden: hidden.subtracting([tile]), small: small)
+    }
+
+    /// With `tile` shown as `other`, another view of its kind: `other` takes its place and its size,
+    /// and `tile` leaves the Home.
+    func replacing(_ tile: HomeTile, with other: HomeTile) -> HomeLayout {
+        guard tile != other, isOn(tile), let board = board(of: tile) else { return self }
+        var moved = boards.map { $0.filter { $0 != other } }
+        guard let place = moved[board].firstIndex(of: tile) else { return self }
+        moved[board].insert(other, at: place)
+        let sized = isSmall(tile) ? small.union([other]) : small.subtracting([other])
+        return HomeLayout(boards: moved, hidden: hidden.subtracting([other]), small: sized).hiding(tile)
+    }
+
+    /// With the views an iPhone chose before each was a tile of its own: its Upcoming tile shown as a
+    /// calendar, its Trackers tile as ratios, by the names the app kept them under.
+    func keeping(upcomingShownAs: String?, trackersShownAs: String?) -> HomeLayout {
+        var next = self
+        if upcomingShownAs == UpcomingShownAs.calendar.rawValue { next = next.replacing(.upcoming, with: .upcomingCalendar) }
+        if trackersShownAs == TrackersShownAs.ratio.rawValue { next = next.replacing(.trackers, with: .trackersRatio) }
+        return next
     }
 
     /// Small made large, large made small.
