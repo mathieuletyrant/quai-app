@@ -26,8 +26,18 @@ export function FieldRow(
       <span className="flex items-center gap-1.5 text-body text-muted md:h-9">
         {label}
         {help && (
-          <span title={help} aria-label={help} role="img" className="cursor-help text-faint hover:text-muted">
+          // Its own bubble: the browser's (a title) comes late, and never on a touch screen.
+          <span
+            tabIndex={0}
+            className="group relative flex cursor-help text-faint outline-none hover:text-muted focus:text-muted"
+          >
             <Icon name="info" size={13} />
+            <span
+              role="tooltip"
+              className="pointer-events-none absolute top-full left-0 z-40 mt-2 hidden w-64 rounded-control bg-raised px-3 py-2 text-caption leading-relaxed text-text-2 shadow-pop ring-1 ring-line-strong group-hover:block group-focus:block"
+            >
+              {help}
+            </span>
           </span>
         )}
       </span>
