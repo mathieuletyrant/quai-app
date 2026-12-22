@@ -16,5 +16,12 @@ catalog:
   typescript: 7.0.2
   "@types/node": 22.20.8
 
-onlyBuiltDependencies:
-  - esbuild
+# A dependency published less than 3 days ago is not resolved, the same wait Renovate applies (renovate.json).
+minimumReleaseAge: 4320
+saveExact: true
+
+# Every dependency with an install script is named here, or the install fails. workerd's only fetches a binary its
+# platform package already brings.
+allowBuilds:
+  esbuild: true
+  workerd: false
