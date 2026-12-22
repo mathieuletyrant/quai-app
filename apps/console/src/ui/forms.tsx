@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode } from "react"
+import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react"
 import { cx } from "./cx.ts"
 import { Icon } from "./icons.tsx"
 
@@ -29,6 +29,20 @@ export function Input({ invalid, className, ...props }: InputHTMLAttributes<HTML
       aria-invalid={invalid || undefined}
       className={cx(fieldClass, invalid ? "border-danger" : "border-line-strong", className)}
     />
+  )
+}
+
+/** One choice among many, in a list that opens: the browser's own, drawn as the other fields. */
+export function Select({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <span className={cx("relative block min-w-0", className)}>
+      <select {...props} className={cx(fieldClass, "appearance-none border-line-strong pr-9")}>{children}</select>
+      <Icon
+        name="chevronDown"
+        size={14}
+        className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted"
+      />
+    </span>
   )
 }
 

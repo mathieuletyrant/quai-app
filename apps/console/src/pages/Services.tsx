@@ -16,6 +16,7 @@ import {
   Code,
   ErrorCallout,
   Field,
+  FieldLabel,
   Icon,
   Input,
   Item,
@@ -25,6 +26,7 @@ import {
   PageBar,
   PageBody,
   Panel,
+  Select,
   SkeletonList,
   type Tone
 } from "../ui"
@@ -154,19 +156,134 @@ const secretName = (service: Service) => takesLogin(service) ? "Password" : "API
 const secretPlaceholder = (setup: ServiceSetup) =>
   setup.hasSecret ? "Leave empty to keep the saved one" : takesLogin(setup.service) ? "Optional" : "Paste it here"
 
-/** The access headers' field never shows a saved value: the names saved, else how they are written. */
-const accessHeadersPlaceholder = (setup: ServiceSetup, removing: boolean) =>
-  removing
-    ? "Removed when saved"
-    : setup.accessHeaderNames.length > 0
-    ? `Leave empty to keep ${setup.accessHeaderNames.join(", ")}`
-    : "CF-Access-Client-Id: …; CF-Access-Client-Secret: …"
+/** The access headers the usual proxies ask for, by proxy: what the list of names offers. */
+const accessHeaderPresets: ReadonlyArray<{ readonly proxy: string; readonly names: ReadonlyArray<string> }> = [
+  { proxy: "Cloudflare Access", names: ["CF-Access-Client-Id", "CF-Access-Client-Secret"] },
+  { proxy: "Pangolin", names: ["P-Access-Token-Id", "P-Access-Token"] }
+]
+const presetNames = accessHeaderPresets.flatMap((preset) => preset.names)
+const isPreset = (name: string) => presetNames.includes(name)
+/** The list's last choice: a name typed by hand. */
+const otherName = "other"
 
-/** The variable that sets them, when Quai Home's environment does. */
-const accessHeadersHint = (setup: ServiceSetup) =>
-  setup.accessHeadersFromEnvironment
-    ? `Set by QUAI_${setup.service.toUpperCase()}_HEADERS on Quai Home: change it there.`
-    : undefined
+/** One access header in the form. A saved one has no value here: the page never reads one back. */
+interface HeaderRow {
+  readonly id: number
+  readonly name: string
+  /** Its name is typed by hand, not picked in the list. */
+  readonly typed: boolean
+  readonly value: string
+  readonly saved: boolean
+}
+
+const savedRows = (setup: ServiceSetup): ReadonlyArray<HeaderRow> =>
+  setup.accessHeaderNames.map((name, id) => ({ id, name, typed: !isPreset(name), value: "", saved: true }))
+
+/** The next header to add: the first of the list not there yet, else one to type. */
+const nextRow = (rows: ReadonlyArray<HeaderRow>): HeaderRow => {
+  const name = presetNames.find((preset) => !rows.some((row) => row.name === preset))
+  const id = Math.max(-1, ...rows.map((row) => row.id)) + 1
+  return { id, name: name ?? "", typed: name === undefined, value: "", saved: false }
+}
+
+/** The access headers as the form sends them: a value left empty keeps the one saved under that name. */
+const accessHeadersPayload = (rows: ReadonlyArray<HeaderRow>) =>
+  rows.filter((row) => row.name.trim() !== "").map((row) => ({
+    name: row.name.trim(),
+    ...(row.value === "" ? {} : { value: row.value })
+  }))
+
+/** A service's access headers, one per line: its name picked in the list or typed, then its value. */
+function AccessHeaders(
+  { setup, rows, onChange }: {
+    setup: ServiceSetup
+    rows: ReadonlyArray<HeaderRow>
+    onChange: (rows: ReadonlyArray<HeaderRow>) => void
+  }
+) {
+  const locked = setup.accessHeadersFromEnvironment
+  const change = (id: number, changed: Partial<HeaderRow>) =>
+    onChange(
+      rows.map((row) => row.id === id ? { ...row, ...changed, saved: row.saved && changed.name === undefined } : row)
+    )
+  return (
+    <div className="flex flex-col gap-2 md:col-span-2">
+      <FieldLabel>Access headers</FieldLabel>
+      {rows.map((row) => (
+        <div key={row.id} className="flex flex-wrap gap-2 md:flex-nowrap">
+          <Select
+            aria-label="Header"
+            className="w-full md:w-64 md:shrink-0"
+            value={row.typed ? otherName : row.name}
+            disabled={locked}
+            onChange={(event) =>
+              change(
+                row.id,
+                event.target.value === otherName
+                  ? { name: "", typed: true }
+                  : { name: event.target.value, typed: false }
+              )}
+          >
+            {accessHeaderPresets.map((preset) => (
+              <optgroup key={preset.proxy} label={preset.proxy}>
+                {preset.names.map((name) => <option key={name} value={name}>{name}</option>)}
+              </optgroup>
+            ))}
+            <option value={otherName}>Other…</option>
+          </Select>
+          {row.typed && (
+            <Input
+              aria-label="Header name"
+              className="md:w-56 md:shrink-0"
+              value={row.name}
+              onChange={(event) => change(row.id, { name: event.target.value })}
+              placeholder="X-Header-Name"
+              disabled={locked}
+              autoComplete="off"
+              spellCheck={false}
+            />
+          )}
+          <Input
+            aria-label="Value"
+            type="password"
+            value={row.value}
+            onChange={(event) => change(row.id, { value: event.target.value })}
+            placeholder={row.saved ? "Leave empty to keep the saved one" : "Value"}
+            disabled={locked}
+            autoComplete="new-password"
+          />
+          {!locked && (
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label={`Remove ${row.name === "" ? "this header" : row.name}`}
+              onClick={() => onChange(rows.filter((other) => other.id !== row.id))}
+            >
+              <Icon name="x" size={14} />
+            </Button>
+          )}
+        </div>
+      ))}
+      {locked
+        ? (
+          <span className="text-caption leading-relaxed text-faint">
+            Set by QUAI_{setup.service.toUpperCase()}_HEADERS on Quai Home: change it there.
+          </span>
+        )
+        : (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="self-start"
+            onClick={() => onChange([...rows, nextRow(rows)])}
+          >
+            Add a header
+          </Button>
+        )}
+    </div>
+  )
+}
 
 /** One part of a service's form, under its name: its connection, its sites. */
 function FormSection({ title, children }: { title: string; children: ReactNode }) {
@@ -289,11 +406,9 @@ function ServiceForm(
   const [url, setUrl] = useState(setup.url ?? setup.suggestedUrl ?? "")
   const [secret, setSecret] = useState("")
   const [username, setUsername] = useState(setup.username ?? "")
-  const [accessHeaders, setAccessHeaders] = useState("")
-  const [removingHeaders, setRemovingHeaders] = useState(false)
+  const [headers, setHeaders] = useState(() => savedRows(setup))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
-  const canRemoveHeaders = setup.accessHeaderNames.length > 0 && !setup.accessHeadersFromEnvironment
 
   const save = async (event: FormEvent) => {
     event.preventDefault()
@@ -304,8 +419,8 @@ function ServiceForm(
         url,
         ...(secret === "" ? {} : { secret }),
         ...(takesUsername(setup.service) ? { username } : {}),
-        // Left out, the saved ones stay; empty, they go.
-        ...(removingHeaders ? { accessHeaders: "" } : accessHeaders === "" ? {} : { accessHeaders })
+        // Those the environment sets aren't this page's to send.
+        ...(setup.accessHeadersFromEnvironment ? {} : { accessHeaders: accessHeadersPayload(headers) })
       }
       const saved = await callHome((api) => api.services.save({ params: { service: setup.service }, payload }))
       onSaved(saved.check)
@@ -348,31 +463,7 @@ function ServiceForm(
             autoComplete="new-password"
           />
         </Field>
-        <Field label="Access headers" hint={accessHeadersHint(setup)} className="md:col-span-2">
-          <span className="flex gap-2">
-            <Input
-              value={accessHeaders}
-              onChange={(event) => setAccessHeaders(event.target.value)}
-              placeholder={accessHeadersPlaceholder(setup, removingHeaders)}
-              disabled={setup.accessHeadersFromEnvironment || removingHeaders}
-              autoComplete="off"
-              spellCheck={false}
-            />
-            {canRemoveHeaders && (
-              <Button
-                type="button"
-                variant="secondary"
-                aria-pressed={removingHeaders}
-                onClick={() => {
-                  setAccessHeaders("")
-                  setRemovingHeaders(!removingHeaders)
-                }}
-              >
-                {removingHeaders ? "Keep" : "Clear"}
-              </Button>
-            )}
-          </span>
-        </Field>
+        <AccessHeaders setup={setup} rows={headers} onChange={setHeaders} />
       </div>
       <ServiceSetupNote service={setup.service} />
       <div className="flex flex-wrap items-center gap-2">

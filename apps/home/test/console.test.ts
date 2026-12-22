@@ -392,17 +392,24 @@ describe("services page", () => {
     }).pipe(Effect.provide(layer))
   })
 
-  it("checks the access headers it saves: left out they stay, empty they go, unreadable they are refused", () => {
-    const before = { url: "http://radarr:7878", secret: "k", accessHeaders: "X-Token: old" }
-    expect(merged("radarr", { url: "http://radarr:7878", accessHeaders: " CF-Access-Client-Id: abc " }, before))
-      .toEqual({ url: "http://radarr:7878", secret: "k", accessHeaders: "CF-Access-Client-Id: abc" })
-    expect(merged("radarr", { url: "http://radarr:7878" }, before)).toEqual(before)
-    expect(merged("radarr", { url: "http://radarr:7878", accessHeaders: " ; " }, before))
-      .toEqual({ url: "http://radarr:7878", secret: "k" })
-    expect(merged("radarr", { url: "http://radarr:7878", accessHeaders: "Authorization: Bearer hidden" }, before))
-      .toEqual(
-        new InvalidService({ message: "Access headers: Authorization can't be set: Quai or HTTP itself sets it" })
-      )
+  it("checks the access headers it saves: left out they stay, none sent they go, one that can't be used is refused", () => {
+    const before = { url: "http://radarr:7878", secret: "k", accessHeaders: [{ name: "X-Token", value: "old" }] }
+    const save = (accessHeaders?: ReadonlyArray<{ name: string; value?: string }>) =>
+      merged("radarr", { url: "http://radarr:7878", ...(accessHeaders === undefined ? {} : { accessHeaders }) }, before)
+    const refused = (message: string) => new InvalidService({ message: `Access headers: ${message}` })
+    expect(save()).toEqual(before)
+    expect(save([])).toEqual({ url: "http://radarr:7878", secret: "k" })
+    // One sent without a value keeps the value saved under its name; a new one comes with its own.
+    expect(save([{ name: "x-token" }, { name: " CF-Access-Client-Id ", value: " abc " }])).toEqual({
+      ...before,
+      accessHeaders: [{ name: "x-token", value: "old" }, { name: "CF-Access-Client-Id", value: "abc" }]
+    })
+    expect(save([{ name: "X-New" }]))
+      .toEqual(refused("X-New has an empty value or one with characters a header can't carry"))
+    expect(save([{ name: "Authorization", value: "Bearer hidden" }]))
+      .toEqual(refused("Authorization can't be set: Quai or HTTP itself sets it"))
+    expect(save([{ name: "X-Token", value: "a" }, { name: "x-token", value: "b" }]))
+      .toEqual(refused("x-token is given twice"))
     // The web addresses saved for the service keep its access headers.
     expect(mergedWeb({ webUrl: "http://umbrel.local:7878" }, before)).toEqual({
       ...before,
@@ -416,7 +423,11 @@ describe("services page", () => {
       const cookie = yield* signIn("pw")
       const saved = yield* request("PUT", "/home-api/services/radarr", {
         cookie,
-        body: { url: "http://radarr:7878", secret: "good", accessHeaders: "CF-Access-Client-Secret: s3cr3t" }
+        body: {
+          url: "http://radarr:7878",
+          secret: "good",
+          accessHeaders: [{ name: "CF-Access-Client-Secret", value: "s3cr3t" }]
+        }
       })
       expect(saved.json.setup.accessHeaderNames).toEqual(["CF-Access-Client-Secret"])
       expect(saved.json.setup.accessHeadersFromEnvironment).toBe(false)
@@ -429,19 +440,19 @@ describe("services page", () => {
       // Unreadable ones are refused, and nothing is saved.
       const refused = yield* request("PUT", "/home-api/services/radarr", {
         cookie,
-        body: { url: "http://radarr:7878", accessHeaders: "no colon" }
+        body: { url: "http://radarr:7878", accessHeaders: [{ name: "no name", value: "x" }] }
       })
       expect(refused.status).toBe(400)
       // Empty clears them; a service removed has none.
       yield* request("PUT", "/home-api/services/radarr", {
         cookie,
-        body: { url: "http://radarr:7878", accessHeaders: "" }
+        body: { url: "http://radarr:7878", accessHeaders: [] }
       })
       expect((yield* settings.accessHeaders).radarr).toBeUndefined()
       // Sonarr's come from the environment: shown as such, and they win over what the page sends.
       const sonarr = yield* request("PUT", "/home-api/services/sonarr", {
         cookie,
-        body: { url: "http://sonarr:8989", secret: "good", accessHeaders: "X-Token: typed" }
+        body: { url: "http://sonarr:8989", secret: "good", accessHeaders: [{ name: "X-Token", value: "typed" }] }
       })
       expect(sonarr.json.setup.accessHeaderNames).toEqual(["X-Env"])
       expect(sonarr.json.setup.accessHeadersFromEnvironment).toBe(true)

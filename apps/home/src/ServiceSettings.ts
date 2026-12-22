@@ -1,4 +1,5 @@
 import {
+  type AccessHeaderInput,
   DownloadClientService,
   type HomeProtocol,
   InvalidService,
@@ -9,7 +10,7 @@ import {
   type WebAddressField
 } from "@quai/api"
 import type { WebUrls } from "@quai/domain/home/HomeLink.ts"
-import { type AccessHeader, readAccessHeaders } from "@quai/domain/PublicAccess.ts"
+import { type AccessHeader, checkAccessHeaders } from "@quai/domain/PublicAccess.ts"
 import { Context, Effect, FileSystem, Layer, PubSub, Redacted, Ref, Schema, type Scope } from "effect"
 import { randomBytes } from "node:crypto"
 import { dirname, join } from "node:path"
@@ -28,8 +29,8 @@ const Saved = Schema.Record(
     url: Schema.optionalKey(Schema.String),
     secret: Schema.optionalKey(Schema.String),
     username: Schema.optionalKey(Schema.String),
-    /** Its access headers, as typed: `Name: value` pairs separated by `;`. */
-    accessHeaders: Schema.optionalKey(Schema.String),
+    /** Its access headers, for a service behind a proxy. */
+    accessHeaders: Schema.optionalKey(Schema.Array(Schema.Struct({ name: Schema.String, value: Schema.String }))),
     webUrl: Schema.optionalKey(Schema.String),
     publicUrl: Schema.optionalKey(Schema.String)
   })
@@ -78,22 +79,30 @@ export type ServiceAccessHeaders = Partial<Record<HomeService, ReadonlyArray<Acc
 
 /** The access headers saved for a service; a file edited by hand into something unreadable has none. */
 const savedAccessHeaders = (saved: SavedService | undefined): ReadonlyArray<AccessHeader> => {
-  const read = saved?.accessHeaders === undefined ? [] : readAccessHeaders(saved.accessHeaders)
+  const read = checkAccessHeaders(saved?.accessHeaders ?? [])
   return typeof read === "string" ? [] : read
 }
 
 /**
- * The access headers the Services page sends, as they are saved: left out, the saved ones; empty, none;
- * else what was typed, refused when it can't be read.
+ * The access headers the Services page sends, as they are saved: left out, the saved ones; none, none;
+ * else those sent, each without a value keeping the one saved under its name, refused when one can't be used.
  */
 const accessHeadersToSave = (
-  typed: string | undefined,
+  sent: ReadonlyArray<AccessHeaderInput> | undefined,
   before: SavedService | undefined
-): string | undefined | InvalidService => {
-  if (typed === undefined) return before?.accessHeaders
-  const read = readAccessHeaders(typed)
-  if (typeof read === "string") return new InvalidService({ message: `Access headers: ${read}` })
-  return read.length === 0 ? undefined : typed.trim()
+): SavedService["accessHeaders"] | InvalidService => {
+  if (sent === undefined) return before?.accessHeaders
+  const savedValue = (name: string) =>
+    before?.accessHeaders?.find((header) => header.name.toLowerCase() === name.trim().toLowerCase())?.value
+  const entries = sent.map((header) => ({
+    name: header.name.trim(),
+    value: header.value === undefined || header.value.trim() === ""
+      ? savedValue(header.name) ?? ""
+      : header.value.trim()
+  }))
+  const checked = checkAccessHeaders(entries)
+  if (typeof checked === "string") return new InvalidService({ message: `Access headers: ${checked}` })
+  return entries.length === 0 ? undefined : entries
 }
 
 /** An address as typed: trimmed, without its trailing slash, and http(s) or refused. */

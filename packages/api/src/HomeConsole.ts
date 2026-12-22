@@ -180,17 +180,24 @@ export const ServiceSetup = Schema.Struct({
 }).annotate({ identifier: "ServiceSetup" })
 export type ServiceSetup = typeof ServiceSetup.Type
 
+/** One access header from the Services page. Its value left out keeps the one saved under that name. */
+export const AccessHeaderInput = Schema.Struct({
+  name: Schema.String,
+  value: Schema.optionalKey(Schema.String)
+}).annotate({ identifier: "AccessHeaderInput" })
+export type AccessHeaderInput = typeof AccessHeaderInput.Type
+
 /**
  * A service's address and key, from the Services page. A secret left out keeps the one saved: the
  * page never reads a key back, it only replaces it. A download client takes a user name and
- * password, the other services a key. Its access headers, for a service behind a proxy, are
- * `Name: value` pairs separated by `;`: left out they keep the saved ones, empty they clear them.
+ * password, the other services a key. Its access headers, for a service behind a proxy, are sent
+ * whole: left out they keep the saved ones, an empty list clears them.
  */
 export const ServiceInput = Schema.Struct({
   url: Schema.String,
   secret: Schema.optionalKey(Schema.String),
   username: Schema.optionalKey(Schema.String),
-  accessHeaders: Schema.optionalKey(Schema.String)
+  accessHeaders: Schema.optionalKey(Schema.Array(AccessHeaderInput))
 }).annotate({ identifier: "ServiceInput" })
 export type ServiceInput = typeof ServiceInput.Type
 

@@ -42,19 +42,17 @@ const reserved = new Set([
 ])
 
 /**
- * Reads access headers as typed: `Name: value` pairs separated by `;` or line breaks, e.g.
- * `CF-Access-Client-Id: abc.access; CF-Access-Client-Secret: def`. A value can't hold a `;`.
- * What can't be read comes back as a sentence that names the entry, never a value.
+ * Checks access headers given one by one: a name HTTP takes and neither Quai nor HTTP owns, once, with a
+ * value a header can carry. What can't be used comes back as a sentence that names the entry, never a value.
  */
-export const readAccessHeaders = (text: string): ReadonlyArray<AccessHeader> | string => {
-  const entries = text.split(/[;\r\n]/).map((entry) => entry.trim()).filter((entry) => entry !== "")
+export const checkAccessHeaders = (
+  entries: ReadonlyArray<{ readonly name: string; readonly value: string }>
+): ReadonlyArray<AccessHeader> | string => {
   const headers: Array<AccessHeader> = []
   const seen = new Set<string>()
   for (const [index, entry] of entries.entries()) {
-    const colon = entry.indexOf(":")
-    if (colon === -1) return `entry ${index + 1} isn't "Name: value"`
-    const name = entry.slice(0, colon).trim()
-    const value = entry.slice(colon + 1).trim()
+    const name = entry.name.trim()
+    const value = entry.value.trim()
     if (!tokenPattern.test(name)) return `entry ${index + 1} has no valid header name`
     if (reserved.has(name.toLowerCase())) return `${name} can't be set: Quai or HTTP itself sets it`
     if (seen.has(name.toLowerCase())) return `${name} is given twice`
@@ -63,6 +61,21 @@ export const readAccessHeaders = (text: string): ReadonlyArray<AccessHeader> | s
     headers.push({ name, value: Redacted.make(value) })
   }
   return headers
+}
+
+/**
+ * Reads access headers written in one line: `Name: value` pairs separated by `;` or line breaks, e.g.
+ * `CF-Access-Client-Id: abc.access; CF-Access-Client-Secret: def`. A value can't hold a `;`.
+ */
+export const readAccessHeaders = (text: string): ReadonlyArray<AccessHeader> | string => {
+  const entries = text.split(/[;\r\n]/).map((entry) => entry.trim()).filter((entry) => entry !== "")
+  const pairs: Array<{ readonly name: string; readonly value: string }> = []
+  for (const [index, entry] of entries.entries()) {
+    const colon = entry.indexOf(":")
+    if (colon === -1) return `entry ${index + 1} isn't "Name: value"`
+    pairs.push({ name: entry.slice(0, colon), value: entry.slice(colon + 1) })
+  }
+  return checkAccessHeaders(pairs)
 }
 
 /**
