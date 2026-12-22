@@ -250,6 +250,8 @@ jobs:
         env:
           TEST_RUNNER_QUAI_PREVIEW_URL: http://127.0.0.1:8787
           TEST_RUNNER_QUAI_SCREENSHOTS_DIR: ${{ github.workspace }}/screenshots
+          # A PR's run takes the main screens; one started by hand (Run workflow, on the branch), every screenshot.
+          TEST_RUNNER_QUAI_SCREENSHOTS: ${{ github.event_name == 'workflow_dispatch' && 'every' || 'main' }}
         run: >
           set -o pipefail &&
           eval xcodebuild test-without-building $XCODE_FLAGS
