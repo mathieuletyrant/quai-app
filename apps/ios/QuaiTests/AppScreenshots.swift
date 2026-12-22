@@ -816,9 +816,34 @@ struct AppScreenshots {
         }
     }
 
-    /// Lets images and animations finish before a screenshot.
-    private static func settle(_ seconds: Double = 2) async throws {
-        try await Task.sleep(for: .seconds(seconds))
+    /// Lets images and animations finish before a screenshot: until the screen in front has drawn the
+    /// same for half a second, two seconds at most (what every screen waited before, most of the
+    /// suite's time). With `seconds`, that long whatever shows: a wait for more than the drawing.
+    private static func settle(_ seconds: Double? = nil) async throws {
+        guard seconds == nil, let window = windows.last else {
+            return try await Task.sleep(for: .seconds(seconds ?? 2))
+        }
+        let deadline = ContinuousClock.now + .seconds(2)
+        var drawn = pixels(of: window)
+        var still = ContinuousClock.now
+        while ContinuousClock.now < deadline, ContinuousClock.now - still < .milliseconds(500) {
+            try await Task.sleep(for: .milliseconds(100))
+            let now = pixels(of: window)
+            if now != drawn {
+                drawn = now
+                still = ContinuousClock.now
+            }
+        }
+    }
+
+    /// What the window draws now, at one pixel a point: enough to tell two frames apart.
+    private static func pixels(of window: UIWindow) -> Data? {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+            _ = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        return image.cgImage?.dataProvider?.data as Data?
     }
 
     private static func screenshot(_ window: UIWindow, _ name: String) {
