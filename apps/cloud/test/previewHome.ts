@@ -239,6 +239,9 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   // What a title is added with.
   "radarr GET /api/v3/qualityprofile": "demo/radarr/qualityprofile.json",
   "sonarr GET /api/v3/qualityprofile": "demo/sonarr/qualityprofile.json",
+  // Edit's and the add sheet's Tags.
+  "radarr GET /api/v3/tag": { json: [{ id: 1, label: "family" }, { id: 2, label: "4k" }] },
+  "sonarr GET /api/v3/tag": { json: [{ id: 1, label: "family" }, { id: 2, label: "anime" }] },
   "sonarr GET /api/v3/queue": shifted("demo/sonarr/queue.json", days),
   "sonarr GET /api/v3/wanted/missing": "demo/sonarr/wanted-missing.json",
   "sonarr GET /api/v3/history/since": previewHistory(
