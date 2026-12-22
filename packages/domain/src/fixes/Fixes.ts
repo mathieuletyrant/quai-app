@@ -23,7 +23,6 @@ import { excluding, settingsRead } from "../integrations/cleanuparr.ts"
 import { readJson } from "../integrations/Integration.ts"
 import {
   candidatesRead,
-  plannedDeletionFixes,
   plannedDeletions,
   protectPath,
   protectReason,
@@ -48,6 +47,7 @@ import {
 } from "./MediaFixes.ts"
 import { movies } from "./movies.ts"
 import { deletionsWithPosters, stuckRemovalsRead } from "./Planned.ts"
+import { plannedDeletionFixes } from "./PlannedDeletion.ts"
 import { ratioFixes } from "./ratio.ts"
 import { series } from "./series.ts"
 import { fixSettingsKey, inKindOrder, readFixSettings } from "./settings.ts"
@@ -88,7 +88,7 @@ export const ReaderSeesToFix = Context.Reference<boolean>("quai/ReaderSeesToFix"
 /** The media adapters, in the order their problems are listed and their services reported. */
 const media = [movies, series] as const
 
-/** Runs `apply` with the adapter of a movie's or a series' target; undefined for a Reclaimerr candidate or a Cleanuparr download. */
+/** Runs `apply` with the adapter of a movie's or a series' target; undefined for a planned deletion or a Cleanuparr download. */
 const withMedia = <R>(
   target: FixTarget,
   apply: <T extends MediaTarget>(adapter: MediaFixes<T>, target: T) => R
@@ -535,7 +535,7 @@ export class Fixes extends Context.Service<Fixes, {
             const found = yield* offering(id, "keep")
             const { target } = found
             switch (target.kind) {
-              case "candidate":
+              case "deletion":
                 return yield* acted(
                   "keep",
                   "Kept, Reclaimerr won't delete it",
@@ -544,7 +544,7 @@ export class Fixes extends Context.Service<Fixes, {
                     write({
                       service: "reclaimerr",
                       method: "POST",
-                      path: protectPath(target.candidateId),
+                      path: protectPath(target.deletionId),
                       body: { reason: protectReason }
                     })
                   )

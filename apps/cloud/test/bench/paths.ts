@@ -5,6 +5,7 @@
  */
 import { HomeProtocol, type LibraryItem, upcomingReleaseDays } from "@quai/api"
 import { blockedMovie, moviesWithoutSource, queuedMovie } from "@quai/domain/fixes/movies.ts"
+import { plannedDeletionFixes } from "@quai/domain/fixes/PlannedDeletion.ts"
 import { blockedEpisodes, episodesWithoutSource, queuedEpisodes } from "@quai/domain/fixes/series.ts"
 import { isImportBlocked } from "@quai/domain/integrations/arr.ts"
 import {
@@ -14,7 +15,7 @@ import {
   unlinkedCategory
 } from "@quai/domain/integrations/cleanuparr.ts"
 import { libraryMovie } from "@quai/domain/integrations/radarr.ts"
-import { plannedDeletionFixes, plannedDeletions } from "@quai/domain/integrations/reclaimerr.ts"
+import { plannedDeletions } from "@quai/domain/integrations/reclaimerr.ts"
 import { librarySeries } from "@quai/domain/integrations/sonarr.ts"
 import { rangeReleases } from "@quai/domain/releases/ReleaseDays.ts"
 import { plannedDeletionItems, releaseItems, seedItems } from "@quai/domain/upcoming/Rows.ts"

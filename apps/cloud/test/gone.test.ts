@@ -107,9 +107,19 @@ describe("gone: the words", () => {
 
   it("the candidate carried out: as Reclaimerr last listed it, else from the event, due now", () => {
     const listed = (fixture("reclaimerr/candidates.json") as { items: Array<{ id: number }> }).items[0] as never
-    expect(carriedOut(up, listed, now)).toMatchObject({ candidate: listed, deletesAt: now / 1000, operation: "delete" })
+    expect(carriedOut(up, listed, now)).toMatchObject({
+      service: "reclaimerr",
+      id: (listed as { id: number }).id,
+      deletesAt: now / 1000,
+      operation: "delete"
+    })
     expect(carriedOut(severance, undefined, now)).toMatchObject({
-      candidate: { id: 47, media_type: "series", title: "Severance S01", tmdb_id: 95396, scope: "season" },
+      id: 47,
+      media: "series",
+      title: "Severance S01",
+      tmdbId: 95396,
+      scope: "season",
+      seasonNumber: 1,
       operation: "delete"
     })
     expect(carriedOut({ ...up, type: "candidate.moved" }, undefined, now).operation).toBe("move")

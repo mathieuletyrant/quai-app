@@ -91,7 +91,7 @@ describe("deletion and removal rows", () => {
       actions: ["keep", "letGo"],
       deletion: { deletesAt, exact, operation: "delete" }
     },
-    target: { kind: "candidate", candidateId: 9, libraryId: "movie:12" }
+    target: { kind: "deletion", deletionId: 9, libraryId: "movie:12" }
   })
   const listed = new Set(["deletion-9", "removal-1"])
 
@@ -126,7 +126,7 @@ describe("deletion and removal rows", () => {
     expect(notListed?.libraryId).toBe("movie:12")
     expect(notListed?.fixId).toBeUndefined()
     // Not found in Radarr or Sonarr: no title to open.
-    const unknown = { ...deletion(now / 1000), target: { kind: "candidate" as const, candidateId: 9 } }
+    const unknown = { ...deletion(now / 1000), target: { kind: "deletion" as const, deletionId: 9 } }
     expect(plannedDeletionItems([unknown], now, new Map(), listed)[0]).not.toHaveProperty("libraryId")
     expect(stuckRemovalItems([removal(now / 1000)], now, new Set())[0]).toMatchObject({ libraryId: "series:4" })
     expect(stuckRemovalItems([removal(now / 1000)], now, new Set())[0]).not.toHaveProperty("fixId")

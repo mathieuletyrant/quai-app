@@ -9,6 +9,7 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import { moviesWithoutSource } from "@quai/domain/fixes/movies.ts"
+import { plannedDeletionFixes } from "@quai/domain/fixes/PlannedDeletion.ts"
 import { episodesWithoutSource } from "@quai/domain/fixes/series.ts"
 import {
   queueCleanerJobRead,
@@ -36,7 +37,7 @@ import {
   RadarrMissing,
   RadarrMovies
 } from "@quai/domain/integrations/radarr.ts"
-import { candidatesRead, plannedDeletionFixes, plannedDeletions } from "@quai/domain/integrations/reclaimerr.ts"
+import { candidatesRead, plannedDeletions } from "@quai/domain/integrations/reclaimerr.ts"
 import {
   searchResults,
   seasonChoices,

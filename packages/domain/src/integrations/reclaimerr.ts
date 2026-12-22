@@ -1,12 +1,8 @@
-import { type HomeOffline, type PlannedDeletion } from "@quai/api"
+import { type HomeOffline } from "@quai/api"
 import { Cron, Effect, Option, Result, Schema } from "effect"
-import type { Detected } from "../fixes/Detected.ts"
-import * as FixId from "../fixes/FixId.ts"
+import type { Planned } from "../fixes/PlannedDeletion.ts"
 import type { HomeReads, Read } from "../home/HomeReads.ts"
-import * as LibraryId from "../library/LibraryId.ts"
-import { epochSeconds, knownYear, posterOf } from "./arr.ts"
-import type { RadarrMovie } from "./radarr.ts"
-import type { SonarrSeries } from "./sonarr.ts"
+import { epochSeconds } from "./arr.ts"
 
 /**
  * Reclaimerr (github.com/jessielw/Reclaimerr): rule-based cleanup for Jellyfin, Plex and Emby. Its
@@ -15,7 +11,7 @@ import type { SonarrSeries } from "./sonarr.ts"
  * `tasks:read` for when its deletion task runs.
  *
  * No events and no Live Activity action. Its planned deletions (`plannedDeletions`) are decided here
- * once and shown three ways: a fix on the To fix list, the Planned deletion alert
+ * once, in the shape every service's are read in (`fixes/PlannedDeletion.ts`), and shown three ways: a fix on the To fix list, the Planned deletion alert
  * (`plannedDeletionAlert.ts`) and a row of Upcoming.
  */
 
@@ -210,15 +206,38 @@ export const deletionRun = (due: number, task: DeletionTask | undefined): Deleti
 /** The states in which Reclaimerr deletes the title on its own, at a known date. */
 const deleting = new Set(["scheduled", "eligible", "postponed"])
 
-/**
- * A planned deletion: a candidate Reclaimerr is going to delete (or move) by itself, at `deletesAt`
- * (epoch seconds, its deletion task's run: `exact`, else the earliest; it may be past, then it goes at
- * the next run).
- */
-export interface PlannedCandidate extends PlannedDeletion {
-  readonly candidate: Candidate
-  readonly exact: boolean
+/** A movie candidate is Radarr's; a series, a season or an episode is Sonarr's. */
+const isMovie = (candidate: Candidate) => candidate.media_type === "movie"
+
+/** How much of its title a candidate takes: Reclaimerr's `scope`, a movie's or a series' whole when it gives none. */
+const scopeOf = (candidate: Candidate): Pick<Planned, "scope" | "seasonNumber"> => {
+  const scope = candidate.scope ?? (isMovie(candidate) ? "movie" : "series")
+  if (isMovie(candidate)) return { scope: scope === "movie" ? "whole" : scope === "version" ? "version" : "part" }
+  const seasonNumber = candidate.season_number ?? undefined
+  if (scope === "season" && seasonNumber !== undefined) return { scope: "season", seasonNumber }
+  return { scope: ["series", "show", "tv"].includes(scope) ? "whole" : "part" }
 }
+
+/**
+ * A candidate as a planned deletion: Reclaimerr deletes (or moves) it at `deletesAt` (epoch seconds,
+ * its deletion task's run: `exact`, else the earliest; it may be past, then it goes at the next run).
+ */
+export const plannedOf = (
+  candidate: Candidate,
+  when: Pick<Planned, "deletesAt" | "exact" | "operation">
+): Planned => ({
+  ...when,
+  service: "reclaimerr",
+  id: candidate.id,
+  title: candidate.title,
+  year: candidate.year ?? undefined,
+  tmdbId: candidate.tmdb_id ?? undefined,
+  media: isMovie(candidate) ? "movie" : "series",
+  ...scopeOf(candidate),
+  sizeBytes: candidate.size_bytes ?? undefined,
+  reason: reasonSummary(candidate.reason),
+  since: epochSeconds(candidate.created_at)
+})
 
 /**
  * Every planned deletion: a deleting state, a known date, not protected, a deletion task that runs
@@ -227,9 +246,9 @@ export interface PlannedCandidate extends PlannedDeletion {
 export const plannedDeletions = (
   candidates: ReadonlyArray<Candidate>,
   task: DeletionTask | undefined
-): ReadonlyArray<PlannedCandidate> =>
+): ReadonlyArray<Planned> =>
   candidates
-    .flatMap((candidate): ReadonlyArray<PlannedCandidate> => {
+    .flatMap((candidate): ReadonlyArray<Planned> => {
       const due = epochSeconds(candidate.auto_delete_eligible_at)
       if (
         !deleting.has(candidate.auto_delete_state) || due === undefined ||
@@ -238,171 +257,9 @@ export const plannedDeletions = (
       const run = deletionRun(due, task)
       if (run === undefined) return []
       const operation = candidate.delete_operation === "move" ? "move" : "delete"
-      return [{ candidate, deletesAt: run.at, exact: run.exact, operation }]
+      return [plannedOf(candidate, { deletesAt: run.at, exact: run.exact, operation })]
     })
     .sort((left, right) => left.deletesAt - right.deletesAt)
-
-/** A movie candidate is Radarr's; a series, a season or an episode is Sonarr's. */
-export const isMovie = (candidate: Candidate) => candidate.media_type === "movie"
-
-/** What Radarr and Sonarr list, to find a candidate's poster (Reclaimerr gives none). */
-export interface PosterSources {
-  readonly movies?: ReadonlyArray<RadarrMovie> | undefined
-  readonly series?: ReadonlyArray<SonarrSeries> | undefined
-}
-
-/** "Marvel's Agents of S.H.I.E.L.D." and "Marvels Agents of SHIELD" are the same title. */
-const normalized = (title: string) => title.normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "")
-
-interface Listed {
-  readonly id: number
-  readonly title: string
-  readonly year?: number | undefined
-  readonly tmdbId?: number | undefined
-  readonly images?: RadarrMovie["images"]
-}
-
-/** A list of titles by TMDB id (the first with it) and by normalized title, in the list's order. */
-interface Titles {
-  readonly byTmdbId: ReadonlyMap<number, Listed>
-  readonly byTitle: ReadonlyMap<string, ReadonlyArray<Listed>>
-}
-
-/** Each list's index, made once however many candidates look it up. */
-const indexes = new WeakMap<ReadonlyArray<Listed>, Titles>()
-
-const titlesOf = (listed: ReadonlyArray<Listed>): Titles => {
-  const known = indexes.get(listed)
-  if (known !== undefined) return known
-  const byTmdbId = new Map<number, Listed>()
-  const byTitle = new Map<string, Array<Listed>>()
-  for (const entry of listed) {
-    if (entry.tmdbId !== undefined && !byTmdbId.has(entry.tmdbId)) byTmdbId.set(entry.tmdbId, entry)
-    const title = normalized(entry.title)
-    const named = byTitle.get(title)
-    if (named === undefined) byTitle.set(title, [entry])
-    else named.push(entry)
-  }
-  const titles = { byTmdbId, byTitle }
-  indexes.set(listed, titles)
-  return titles
-}
-
-/** By TMDB id first; else by title, and year when both know it. None when it's ambiguous. */
-const matching = (candidate: Candidate, listed: ReadonlyArray<Listed>): Listed | undefined => {
-  const titles = titlesOf(listed)
-  const tmdbId = candidate.tmdb_id ?? 0
-  const byId = tmdbId <= 0 ? undefined : titles.byTmdbId.get(tmdbId)
-  if (byId !== undefined) return byId
-  const year = knownYear(candidate.year ?? undefined)
-  const named = titles.byTitle.get(normalized(candidate.title)) ?? []
-  const dated = year === undefined
-    ? named
-    : named.filter((entry) => knownYear(entry.year) === undefined || knownYear(entry.year) === year)
-  return dated.length === 1 ? dated[0] : undefined
-}
-
-/** A movie version and the Radarr movie are the same files when their sizes are within this share. */
-const sameSizeShare = 0.02
-
-/** One version among those the media server has is Radarr's whole file only when it weighs the same. */
-const isRadarrFile = (candidate: Candidate, movie: RadarrMovie) => {
-  const size = candidate.size_bytes ?? 0
-  const onDisk = movie.sizeOnDisk ?? 0
-  return size > 0 && Math.abs(size - onDisk) <= onDisk * sameSizeShare
-}
-
-const movieTitleKey = (
-  candidate: Candidate,
-  scope: string,
-  movies: ReadonlyArray<RadarrMovie> | undefined
-): LibraryId.LibraryId | undefined => {
-  const movie = movies === undefined ? undefined : matching(candidate, movies) as RadarrMovie | undefined
-  if (movie === undefined) return undefined
-  if (scope === "movie") return LibraryId.movie(movie.id)
-  return scope === "version" && isRadarrFile(candidate, movie) ? LibraryId.movie(movie.id) : undefined
-}
-
-const seriesTitleKey = (
-  candidate: Candidate,
-  scope: string,
-  series: ReadonlyArray<SonarrSeries> | undefined
-): LibraryId.LibraryId | undefined => {
-  const found = series === undefined ? undefined : matching(candidate, series)
-  if (found === undefined) return undefined
-  if (scope === "season" && candidate.season_number !== undefined && candidate.season_number !== null) {
-    return LibraryId.season(found.id, candidate.season_number)
-  }
-  return ["series", "show", "tv"].includes(scope) ? LibraryId.series(found.id) : undefined
-}
-
-/**
- * The library title a candidate deletes whole, as Upcoming's space back keys it: `movie:<radarr id>`,
- * `series:<sonarr id>`, a season `series:<id>:s<n>`. Undefined when it isn't found, when only part
- * of it goes (an episode; a movie version other than Radarr's whole file), or when Reclaimerr moves
- * it (its files go elsewhere).
- */
-export const candidateTitleKey = (
-  { candidate, operation }: PlannedCandidate,
-  sources: PosterSources
-): LibraryId.LibraryId | undefined => {
-  if (operation === "move") return undefined
-  const scope = candidate.scope ?? (isMovie(candidate) ? "movie" : "series")
-  return isMovie(candidate)
-    ? movieTitleKey(candidate, scope, sources.movies)
-    : seriesTitleKey(candidate, scope, sources.series)
-}
-
-/** The Radarr movie or Sonarr series the candidate is, when found. */
-const listedOf = (candidate: Candidate, sources: PosterSources): Listed | undefined => {
-  const listed = isMovie(candidate) ? sources.movies : sources.series
-  return listed === undefined ? undefined : matching(candidate, listed)
-}
-
-/** The candidate's poster, from the Radarr movie or Sonarr series it is. */
-export const candidatePoster = (candidate: Candidate, sources: PosterSources): string | undefined =>
-  posterOf(listedOf(candidate, sources)?.images)
-
-/**
- * The whole title the candidate is part of, `movie:<radarr id>` or `series:<sonarr id>`, even when
- * only a season or an episode goes: the page its Upcoming row opens. Undefined when not found.
- */
-export const candidateTitle = (candidate: Candidate, sources: PosterSources): LibraryId.LibraryId | undefined => {
-  const listed = listedOf(candidate, sources)
-  if (listed === undefined) return undefined
-  return isMovie(candidate) ? LibraryId.movie(listed.id) : LibraryId.series(listed.id)
-}
-
-/** Planned deletions as fixes, soonest first, with their posters and titles when found. */
-export const plannedDeletionFixes = (
-  planned: ReadonlyArray<PlannedCandidate>,
-  sources: PosterSources = {}
-): ReadonlyArray<Detected> =>
-  planned.map(({ candidate, deletesAt, exact, operation }): Detected => {
-    const year = knownYear(candidate.year ?? undefined)
-    const since = epochSeconds(candidate.created_at)
-    const posterUrl = candidatePoster(candidate, sources)
-    const libraryId = candidateTitle(candidate, sources)
-    return {
-      fix: {
-        id: FixId.deletion(candidate.id),
-        kind: "plannedDeletion",
-        service: "reclaimerr",
-        title: candidate.title,
-        ...(year === undefined ? {} : { year }),
-        ...(posterUrl === undefined ? {} : { posterUrl }),
-        reason: reasonSummary(candidate.reason),
-        ...(since === undefined ? {} : { since }),
-        actions: ["keep", "letGo"],
-        deletion: { deletesAt, exact, operation }
-      },
-      target: {
-        kind: "candidate",
-        candidateId: candidate.id,
-        ...(libraryId === undefined ? {} : { libraryId })
-      }
-    }
-  })
 
 // Gone: what Reclaimerr carried out, from its event feed.
 
@@ -467,10 +324,10 @@ export const fileEventTitle = (event: FileEvent): string => {
 }
 
 /**
- * The candidate a file event carried out, as Reclaimerr last listed it (`known`), else from the
- * event: what space back is decided on. Its size is only known from the list.
+ * The planned deletion a file event carried out, from the candidate as Reclaimerr last listed it
+ * (`known`), else from the event: what space back is decided on. Its size is only known from the list.
  */
-export const carriedOut = (event: FileEvent, known: Candidate | undefined, now: number): PlannedCandidate => {
+export const carriedOut = (event: FileEvent, known: Candidate | undefined, now: number): Planned => {
   const payload = event.payload
   const episode = payload.episode_number ?? undefined
   const season = payload.season_number ?? undefined
@@ -484,10 +341,9 @@ export const carriedOut = (event: FileEvent, known: Candidate | undefined, now: 
     reason: "",
     auto_delete_state: "eligible"
   }
-  return {
-    candidate,
+  return plannedOf(candidate, {
     deletesAt: Math.floor(now / 1000),
     exact: true,
     operation: event.type === "candidate.moved" ? "move" : "delete"
-  }
+  })
 }

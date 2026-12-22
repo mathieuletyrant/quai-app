@@ -15,8 +15,7 @@ import {
   type FileEvent,
   fileEventsRead,
   type FileEventType,
-  fileEventTypes,
-  isMovie
+  fileEventTypes
 } from "./reclaimerr.ts"
 
 /**
@@ -132,11 +131,11 @@ export const reclaimerrGone = Effect.gen(function*() {
       // Read now when the stack says it, else as Upcoming last worked it out: a service busy with the
       // deletion may not answer right then, and the space it was sure of still comes back.
       const bytes = read?.bytes
-      const spaceBack = bytes !== undefined && bytes > 0 ? bytes : yield* shown.of(planned.candidate.id)
+      const spaceBack = bytes !== undefined && bytes > 0 ? bytes : yield* shown.of(planned.id)
       const left = (spaceBack ?? 0) > 0 || event.type === "candidate.moved"
         ? undefined
-        : torrentsLeft(read, yield* shown.heldBy(planned.candidate.id))
-      const title = planned.candidate.title
+        : torrentsLeft(read, yield* shown.heldBy(planned.id))
+      const title = planned.title
       yield* journal.log(carriedOutNote(title, event, spaceBack, left))
       return goneItem({
         kind: "plannedDeletion",
@@ -146,7 +145,7 @@ export const reclaimerrGone = Effect.gen(function*() {
         detail: carriedOutDetail(event, spaceBack, left),
         ...(spaceBack === undefined || spaceBack <= 0 ? {} : { spaceBack }),
         ...(left === undefined ? {} : { copiesLeft: left }),
-        holds: isMovie(planned.candidate) ? "movies" : "shows",
+        holds: planned.media === "movie" ? "movies" : "shows",
         ...(event.type === "candidate.moved" ? { moved: true } : {})
       })
     })

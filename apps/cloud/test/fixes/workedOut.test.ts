@@ -1,15 +1,15 @@
 import { describe, expect, it } from "@effect/vitest"
 import type { Fix, FixService } from "@quai/api"
 import type { Detected } from "@quai/domain/fixes/Detected.ts"
+import type { Planned } from "@quai/domain/fixes/PlannedDeletion.ts"
 import { carryOver, type Detection, unavailableSince } from "@quai/domain/fixes/WorkedOut.ts"
-import type { PlannedCandidate } from "@quai/domain/integrations/reclaimerr.ts"
 
 const found = (id: string, service: FixService, kind: Fix["kind"] = "importBlocked"): Detected => ({
   fix: { id, kind, service, title: id, reason: "", actions: [] },
   target: { kind: "movie", movieId: 1 } as unknown as Detected["target"]
 })
 
-const planned = { candidate: { id: 7 } } as unknown as PlannedCandidate
+const planned = { id: 7 } as unknown as Planned
 
 const reading = (detection: Partial<Detection>): Detection => ({
   detected: [],

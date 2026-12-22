@@ -1,14 +1,10 @@
 import { describe, expect, it } from "@effect/vitest"
+import { type Planned, plannedTitleKey } from "@quai/domain/fixes/PlannedDeletion.ts"
 import { epochSeconds, type LibraryImports, seasonOfRelease } from "@quai/domain/integrations/arr.ts"
 import type { SeedCleanup } from "@quai/domain/integrations/cleanuparr.ts"
 import type { FinishedTorrent } from "@quai/domain/integrations/downloadClient.ts"
 import { RadarrMovies } from "@quai/domain/integrations/radarr.ts"
-import {
-  type Candidate,
-  CandidatePage,
-  candidateTitleKey,
-  type PlannedCandidate
-} from "@quai/domain/integrations/reclaimerr.ts"
+import { type Candidate, CandidatePage, plannedOf } from "@quai/domain/integrations/reclaimerr.ts"
 import { SonarrSeries } from "@quai/domain/integrations/sonarr.ts"
 import {
   grabKey,
@@ -201,23 +197,23 @@ describe("whether the library still holds a title", () => {
 })
 
 /** A candidate as the planned deletion it would be, whatever its state. */
-const planned = (candidate: Candidate): PlannedCandidate => ({
-  candidate,
-  deletesAt: epochSeconds(candidate.auto_delete_eligible_at) ?? 0,
-  exact: true,
-  operation: candidate.delete_operation === "move" ? "move" : "delete"
-})
+const planned = (candidate: Candidate): Planned =>
+  plannedOf(candidate, {
+    deletesAt: epochSeconds(candidate.auto_delete_eligible_at) ?? 0,
+    exact: true,
+    operation: candidate.delete_operation === "move" ? "move" : "delete"
+  })
 
 describe("the title a Reclaimerr deletion takes", () => {
   it("a movie version is the Radarr movie only when it weighs the same", () => {
-    expect(candidateTitleKey(planned(runner()), { movies: radarrMovie() })).toBe("movie:55")
-    expect(candidateTitleKey(planned(runner()), { movies: radarrMovie({ sizeOnDisk: 2 * 7268360548 }) }))
+    expect(plannedTitleKey(planned(runner()), { movies: radarrMovie() })).toBe("movie:55")
+    expect(plannedTitleKey(planned(runner()), { movies: radarrMovie({ sizeOnDisk: 2 * 7268360548 }) }))
       .toBeUndefined()
-    expect(candidateTitleKey(planned({ ...runner(), scope: "movie" }), { movies: radarrMovie({ sizeOnDisk: 1 }) }))
+    expect(plannedTitleKey(planned({ ...runner(), scope: "movie" }), { movies: radarrMovie({ sizeOnDisk: 1 }) }))
       .toBe("movie:55")
-    expect(candidateTitleKey(planned({ ...runner(), delete_operation: "move" }), { movies: radarrMovie() }))
+    expect(plannedTitleKey(planned({ ...runner(), delete_operation: "move" }), { movies: radarrMovie() }))
       .toBeUndefined()
-    expect(candidateTitleKey(planned(runner()), {})).toBeUndefined()
+    expect(plannedTitleKey(planned(runner()), {})).toBeUndefined()
   })
 
   it("a season, or the whole series; an episode is only part of it", () => {
@@ -228,9 +224,9 @@ describe("the title a Reclaimerr deletion takes", () => {
       tvdbId: 1,
       tmdbId: vampire.tmdb_id
     }])
-    expect(candidateTitleKey(planned(vampire), { series })).toBe(`series:12:s${vampire.season_number}`)
-    expect(candidateTitleKey(planned({ ...vampire, scope: "series" }), { series })).toBe("series:12")
-    expect(candidateTitleKey(planned({ ...vampire, scope: "episode" }), { series })).toBeUndefined()
+    expect(plannedTitleKey(planned(vampire), { series })).toBe(`series:12:s${vampire.season_number}`)
+    expect(plannedTitleKey(planned({ ...vampire, scope: "series" }), { series })).toBe("series:12")
+    expect(plannedTitleKey(planned({ ...vampire, scope: "episode" }), { series })).toBeUndefined()
   })
 })
 
