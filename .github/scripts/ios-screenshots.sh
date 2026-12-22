@@ -21,18 +21,25 @@ fi
 work=$(mktemp -d)
 git -C "$work" init -q
 git -C "$work" remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+# The branch holds every run's screenshots, thousands of PNGs: only its list of files is fetched
+# (no blob, no checkout), and this run's folder is added to that list. Checking the branch out
+# took 3 minutes of each run.
+mkdir -p "$work/$folder"
+cp "$shots"/*.png "$work/$folder/"
 for attempt in 1 2 3; do
-  if git -C "$work" fetch -q --depth 1 origin "$branch" 2>/dev/null; then
-    git -C "$work" checkout -q -B "$branch" FETCH_HEAD
+  parent=()
+  if git -C "$work" fetch -q --depth 1 --filter=blob:none origin "$branch" 2>/dev/null; then
+    git -C "$work" read-tree FETCH_HEAD
+    parent=(-p FETCH_HEAD)
   else
-    git -C "$work" checkout -q --orphan "$branch"
+    git -C "$work" read-tree --empty
   fi
-  mkdir -p "$work/$folder"
-  cp "$shots"/*.png "$work/$folder/"
   git -C "$work" add "$folder"
-  git -C "$work" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-    commit -q -m "Screenshots of run $GITHUB_RUN_ID (${HEAD_SHA:0:7})"
-  if git -C "$work" push -q origin "HEAD:refs/heads/$branch"; then break; fi
+  # --missing-ok: the other runs' PNGs are on GitHub, not here.
+  tree=$(git -C "$work" write-tree --missing-ok)
+  commit=$(git -C "$work" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+    commit-tree "$tree" ${parent[@]+"${parent[@]}"} -m "Screenshots of run $GITHUB_RUN_ID (${HEAD_SHA:0:7})")
+  if git -C "$work" push -q origin "$commit:refs/heads/$branch"; then break; fi
   [ "$attempt" = 3 ] && { echo "Couldn't push the screenshots"; exit 1; }
   sleep $((attempt * 5))
 done

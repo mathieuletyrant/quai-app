@@ -91,6 +91,7 @@ jobs:
               - 'apps/cloud/test/previewHome.ts'
               - 'apps/cloud/test/previewRequests.ts'
               - 'apps/cloud/test/fixtures/**'
+              - '.github/actions/ios-build/**'
               - '.github/scripts/ios-screenshots.sh'
               - '.github/scripts/pr-comment.sh'
               - '.github/workflows/ci.yml'
@@ -201,19 +202,6 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    env:
-      # No coverage, no index, one architecture (the runners are Apple silicon): nothing the CI reads.
-      # The system git: Xcode's own took 6 minutes to resolve the three packages.
-      XCODE_FLAGS: >-
-        -project Quai.xcodeproj -scheme Quai -configuration Debug -derivedDataPath build
-        -scmProvider system -enableCodeCoverage NO
-      # The compilation cache, restored below. No prefix mappings (SWIFT_ENABLE_PREFIX_MAPPING…), which
-      # would keep the checkout's path out of its keys: on Xcode 26.6 "Extract App Intents Metadata"
-      # looks for the mapped paths and fails, and the runner's path is the same each run anyway.
-      COMPILATION_CACHE: >-
-        COMPILATION_CACHE_ENABLE_CACHING=YES
-        COMPILATION_CACHE_CAS_PATH=$HOME/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
-        INDEX_ENABLE_DATA_STORE=NO
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
@@ -230,37 +218,6 @@ jobs:
         with:
           name: ios-client
           path: apps/ios/Quai/Generated
-      - run: brew install xcodegen && (command -v xcbeautify || brew install xcbeautify)
-      - working-directory: apps/ios
-        run: xcodegen generate
-      # Each run fetched and compiled the Swift packages (OpenAPI, HTTPTypes) again before the app's
-      # first file, a few minutes before a compile error showed. DerivedData is kept per Xcode and
-      # project.yml (which lists the packages), the nearest one restored when either changed. The
-      # app's own sources come from a fresh checkout, newer than anything kept, so its targets
-      # always compile again: a cached build can't hide an error or a warning in them. Saved after a
-      # build that passed only (actions/cache's default), and on any branch: a PR pushed again
-      # finds its own.
-      - name: Xcode version
-        id: xcode
-        run: |
-          echo "version=$(xcodebuild -version | paste -sd- - | tr -c 'A-Za-z0-9.\n-' '_')" >> "$GITHUB_OUTPUT"
-          echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: apps/ios/build
-          key: ios-derived-data-${{ steps.xcode.outputs.version }}-${{ hashFiles('apps/ios/project.yml') }}
-          restore-keys: |
-            ios-derived-data-${{ steps.xcode.outputs.version }}-
-      # The app's own targets, which the DerivedData above never spares: Xcode's compilation cache
-      # keys each compile on what it reads, not on a file's date, so a file nobody touched comes back
-      # from the cache with the warnings it had, and a changed one compiles. Kept per commit (the
-      # nearest one restored), and started empty each month: nothing else trims it.
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
-          key: ios-compilation-cache-${{ steps.xcode.outputs.version }}-${{ steps.xcode.outputs.month }}-${{ github.sha }}
-          restore-keys: |
-            ios-compilation-cache-${{ steps.xcode.outputs.version }}-${{ steps.xcode.outputs.month }}-
       # Runner images don't always ship the same simulators (some had none): use any available
       # iPhone, else create one, downloading the iOS runtime if it's missing.
       - name: Pick a simulator
@@ -278,26 +235,10 @@ jobs:
             udid=$(xcrun simctl create "Quai CI" "$type" "$runtime")
           fi
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
-      # A cold simulator takes about 5 minutes to boot, and xcodebuild starts nothing while one
-      # boots: the boot starts once the compiler runs, so the two overlap. The compile errors come
-      # as annotations on the files.
-      - name: Build, and boot the simulator
-        working-directory: apps/ios
-        env:
-          UDID: ${{ steps.simulator.outputs.udid }}
-        run: |
-          # A compiler warning in the app's targets fails the build here, not in Xcode (project.yml).
-          eval xcodebuild build-for-testing $XCODE_FLAGS \
-            -destination "'generic/platform=iOS Simulator'" ARCHS=arm64 \
-            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO QUAI_WARNINGS_AS_ERRORS=YES \
-            $COMPILATION_CACHE > build.log 2>&1 &
-          build=$!
-          until grep -qE '^(SwiftCompile|CompileSwift|SwiftDriver) ' build.log || ! kill -0 "$build" 2> /dev/null; do sleep 1; done
-          echo "Booting the simulator at $(date -u +%T)"
-          xcrun simctl boot "$UDID" > simulator-boot.log 2>&1 &
-          status=0; wait "$build" || status=$?
-          xcbeautify --renderer github-actions < build.log
-          exit "$status"
+      # The project, the caches that main keeps (ios-cache.yml) and the build, the simulator booting meanwhile.
+      - uses: ./.github/actions/ios-build
+        with:
+          simulator: ${{ steps.simulator.outputs.udid }}
       - name: Wait for the simulator and the preview server
         run: |
           xcrun simctl bootstatus ${{ steps.simulator.outputs.udid }} -b
