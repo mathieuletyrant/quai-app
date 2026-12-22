@@ -18,8 +18,10 @@ export interface Planned extends PlannedDeletion {
   readonly id: number
   /** The media server's id of what goes, when the service acts on it by that id (Maintainerr). */
   readonly mediaServerId?: string | undefined
-  /** As the service names it: "Chainsaw Man – Le Film : L'arc de Reze". */
+  /** The movie's or the series' title, as the service names it: "Chainsaw Man – Le Film : L'arc de Reze". */
   readonly title: string
+  /** What its fix is titled when it says more than the title: "Severance S01". */
+  readonly shownAs?: string | undefined
   readonly year?: number | undefined
   /** The title's TMDB id, a movie's or a series'. */
   readonly tmdbId?: number | undefined
@@ -176,7 +178,7 @@ export const plannedDeletionFixes = (
         id: plannedFixId(entry),
         kind: "plannedDeletion",
         service: entry.service,
-        title: entry.title,
+        title: entry.shownAs ?? entry.title,
         ...(year === undefined ? {} : { year }),
         ...(posterUrl === undefined ? {} : { posterUrl }),
         reason: entry.reason,

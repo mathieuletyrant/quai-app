@@ -124,16 +124,20 @@ export const isExcluded = (media: Media, excluded: ReadonlySet<string>): boolean
 
 const twoDigits = (value: number) => String(value).padStart(2, "0")
 
-/** "Up", "Severance S01", "Severance S01E02": a season or an episode after its series' title. */
-const titleOf = (type: string, data: NonNullable<Media["mediaData"]>): string => {
-  const series = data.grandparentTitle ?? data.title
+/** The movie's or the series' title: a season or an episode is found in the library by its series'. */
+const titleOf = (type: string, data: NonNullable<Media["mediaData"]>): string =>
+  type === "season" || type === "episode" ? data.grandparentTitle ?? data.title : data.title
+
+/** "Severance S01", "Severance S01E02": a season or an episode after its series' title; none for a whole title. */
+const shownAsOf = (type: string, data: NonNullable<Media["mediaData"]>): string | undefined => {
+  const series = titleOf(type, data)
   const number = data.index ?? undefined
   if (type === "season" && number !== undefined) return `${series} S${twoDigits(number)}`
   const season = data.parentIndex ?? undefined
   if (type === "episode" && number !== undefined && season !== undefined) {
     return `${series} S${twoDigits(season)}E${twoDigits(number)}`
   }
-  return data.title
+  return undefined
 }
 
 /** How much of its title a media is: a movie's or a show's whole, a season, or less (an episode). */
@@ -159,11 +163,13 @@ export const plannedOf = (
   const since = epochSeconds(media.addDate)
   if (data === undefined || since === undefined) return undefined
   const whole = collection.type === "movie" || collection.type === "show"
+  const shownAs = shownAsOf(collection.type, data)
   return {
     service: "maintainerr",
     id: media.id,
     mediaServerId: media.mediaServerId,
     title: titleOf(collection.type, data),
+    ...(shownAs === undefined ? {} : { shownAs }),
     // A season's year is its own, not its series': only a whole title's helps to find it.
     year: whole ? data.year ?? undefined : undefined,
     tmdbId: media.tmdbId ?? undefined,

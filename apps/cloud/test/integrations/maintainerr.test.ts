@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { appReads, appReadsHeader, DeviceAuth, QuaiApi } from "@quai/api"
 import { plannedDeletionFixes, plannedTitleKey } from "@quai/domain/fixes/PlannedDeletion.ts"
+import { workedOutEveryMs } from "@quai/domain/fixes/WorkedOut.ts"
 import {
   type CollectionReading,
   Collections,
@@ -86,15 +87,18 @@ describe("Maintainerr's planned deletions", () => {
 
   it("a season is named after its series, and is its series' season in Sonarr", () => {
     const planned = plannedDeletions([reading(1, "content-seasons.json", "exclusions-none.json")])
-    expect(planned.map(({ deletesAt, scope, seasonNumber, title, tmdbId, year }) => ({
+    expect(planned.map(({ deletesAt, scope, seasonNumber, shownAs, title, tmdbId, year }) => ({
       title,
+      shownAs,
       scope,
       seasonNumber,
       tmdbId,
       year,
       deletesAt
     }))).toEqual([1, 2].map((seasonNumber) => ({
-      title: `Severance S0${seasonNumber}`,
+      // Its series' title, which finds it in Sonarr; its fix says which season.
+      title: "Severance",
+      shownAs: `Severance S0${seasonNumber}`,
       scope: "season",
       seasonNumber,
       // The series' TMDB id; a season's own year would name another title.
@@ -109,6 +113,11 @@ describe("Maintainerr's planned deletions", () => {
       tmdbId: 95396
     }])
     expect(planned.map((entry) => plannedTitleKey(entry, { series }))).toEqual(["series:12:s1", "series:12:s2"])
+    // No TMDB id on the season: its series is found by its title all the same.
+    const unnumbered = planned.map((entry) => ({ ...entry, tmdbId: undefined }))
+    expect(unnumbered.map((entry) => plannedTitleKey(entry, { series }))).toEqual(["series:12:s1", "series:12:s2"])
+    expect(plannedDeletionFixes(unnumbered, { series }).map((detected) => [detected.fix.title, detected.target]))
+      .toMatchObject([["Severance S01", { libraryId: "series:12" }], ["Severance S02", { libraryId: "series:12" }]])
     expect(plannedDeletionFixes(planned, { series }).map((detected) => [detected.fix.id, detected.target])).toEqual([
       ["deletion-maintainerr-4", {
         kind: "deletion",
@@ -146,7 +155,8 @@ describe("Maintainerr's planned deletions", () => {
       mediaData: { title: "Half Loop", index: 2, parentIndex: 1, grandparentTitle: "Severance" }
     }
     expect(plannedDeletions([{ ...episodes, media: [episode] }])[0]).toMatchObject({
-      title: "Severance S01E02",
+      title: "Severance",
+      shownAs: "Severance S01E02",
       media: "series",
       scope: "part"
     })
@@ -280,6 +290,32 @@ describe("GET /api/fixes with Maintainerr", () => {
       const list = yield* api.fixes.list({ query: {} })
       expect(list.items).toEqual([])
       expect(list.unavailable).toEqual(["maintainerr"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Maintainerr silent: Upcoming keeps what it planned, and says since when it hasn't answered", () =>
+    Effect.gen(function*() {
+      let silent = false
+      const answer = () =>
+        silent
+          ? recordedHome({}, { "maintainerr GET /api/collections": { failed: "unreachable" } })
+          : recordedHome(routes)
+      const { api } = yield* setUp(answer, appReads.maintainerr)
+      const before = (yield* api.upcoming.list({ query: {} })).items.map((item) => item.id)
+      expect(before).toHaveLength(3)
+
+      silent = true
+      yield* TestClock.adjust(workedOutEveryMs)
+      const upcoming = yield* api.upcoming.list({ query: { unavailable: "since" } })
+      expect(upcoming.unavailable).toEqual(["maintainerr"])
+      expect(upcoming.unavailableSince).toEqual([{ service: "maintainerr", since: (now + workedOutEveryMs) / 1000 }])
+      expect(upcoming.items.map((item) => item.id)).toEqual(before)
+
+      // Back: what it says now, and it is no longer said silent.
+      silent = false
+      yield* TestClock.adjust(workedOutEveryMs)
+      const back = yield* api.upcoming.list({ query: { unavailable: "since" } })
+      expect(back).toMatchObject({ unavailable: [], unavailableSince: [] })
+      expect(back.items.map((item) => item.id)).toEqual(before)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("no collection: nothing planned, and Maintainerr answered", () =>
