@@ -1,5 +1,22 @@
 # Changelog
 
+## [3.50.0](https://github.com/mathieuletyrant/quai-app/compare/v3.49.0...v3.50.0) (2026-12-23)
+
+
+### ✨ Features
+
+* a Downloaded tile, and Recently added becomes Added to library ([#505](https://github.com/mathieuletyrant/quai-app/issues/505)) ([bee4612](https://github.com/mathieuletyrant/quai-app/commit/bee46127b8bb22fa234da659990b71c2fedb752e))
+* a playback shows its poster, its player and its viewer, and each iPhone chooses the viewers it follows ([#501](https://github.com/mathieuletyrant/quai-app/issues/501)) ([67357f5](https://github.com/mathieuletyrant/quai-app/commit/67357f584b7685078474704e82cd88357821f0ac))
+* a tile gallery, the Transfers tile's last 24 hours, two more Storage views ([#500](https://github.com/mathieuletyrant/quai-app/issues/500)) ([11e6c67](https://github.com/mathieuletyrant/quai-app/commit/11e6c674ec848a318814b8011d614a58c384433f))
+* Downloaded, a flow's event, and Importing starts on it ([#504](https://github.com/mathieuletyrant/quai-app/issues/504)) ([919d5d5](https://github.com/mathieuletyrant/quai-app/commit/919d5d5e9867f7e4710c04fe7812f742781ea9f4))
+* today's releases are a notification, at the time each iPhone chooses ([#506](https://github.com/mathieuletyrant/quai-app/issues/506)) ([5aca0cb](https://github.com/mathieuletyrant/quai-app/commit/5aca0cbfcc077076ce8dc2d86616d749a747702a))
+
+
+### 🐛 Fixes
+
+* **ios:** Remove, from the long press of a title on its way on the Activity tab too ([#502](https://github.com/mathieuletyrant/quai-app/issues/502)) ([f0c2409](https://github.com/mathieuletyrant/quai-app/commit/f0c24093c2a0241c48d9e9b18aa24d2cf24ab2e3))
+* the Activity tab easier to read, without the Live bar over it ([#507](https://github.com/mathieuletyrant/quai-app/issues/507)) ([a4a4830](https://github.com/mathieuletyrant/quai-app/commit/a4a4830ab63a0446fe07d27c6c768c5642bd0f56))
+
 ## [3.49.0](https://github.com/mathieuletyrant/quai-app/compare/v3.48.1...v3.49.0) (2026-12-22)
 
 
