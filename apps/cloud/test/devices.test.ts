@@ -547,12 +547,17 @@ describe("the viewers an iPhone follows", () => {
       expect(titles(yield* phone.devices.activities())).toEqual(["Dune", "Severance", "Silo"])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("a viewer taken off while they play: their playback leaves the iPhone at its next reading", () =>
+  it.effect("a viewer taken off while they play: their playback leaves the iPhone's list at once, and ends at its next reading", () =>
     Effect.gen(function*() {
       const phone = yield* pairedTo({})
       const engine = yield* Activities
       const outlander = started("Outlander", "Guest")
       yield* engine.handle([outlander, started("Dune", "Admin")])
+      yield* phone.devices.savePreferences({ payload: { viewers: { names: ["Admin"], notNamed: false } } })
+      // Before any reading: the list no longer has it, and has it again if the viewer is followed again.
+      expect(titles(yield* phone.devices.activities())).toEqual(["Dune"])
+      yield* phone.devices.savePreferences({ payload: { viewers: { names: [], notNamed: false } } })
+      expect(titles(yield* phone.devices.activities())).toEqual(["Outlander", "Dune"])
       yield* phone.devices.savePreferences({ payload: { viewers: { names: ["Admin"], notNamed: false } } })
       const pushes = yield* engine.handle({ ...outlander, type: "playback.progress", values: { paused: false } })
       expect(pushes.map((push) => [push._tag, push.activity.title])).toEqual([["End", "Outlander"]])

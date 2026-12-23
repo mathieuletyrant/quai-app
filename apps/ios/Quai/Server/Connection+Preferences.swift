@@ -52,7 +52,7 @@ extension Connection {
     }
 
     /// Follows these viewers from now on. Shown at once; back to those before when the server didn't
-    /// save it.
+    /// save it. What plays is read again: a playback no longer followed leaves the Live bar at once.
     func follow(_ viewers: Components.Schemas.FollowedViewers) async throws {
         guard var next = devicePreferences, followedViewers != viewers else { return }
         let before = next.viewers
@@ -63,5 +63,6 @@ extension Connection {
             if devicePreferences?.viewers == viewers { devicePreferences?.viewers = before }
             throw error
         }
+        await refresh()
     }
 }

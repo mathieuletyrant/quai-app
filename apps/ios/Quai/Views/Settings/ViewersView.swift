@@ -19,7 +19,8 @@ extension Components.Schemas.FollowedViewers {
 }
 
 /// Settings → Viewers: whose playbacks this iPhone follows (GLOSSARY: Viewer), among those its
-/// media servers name, and those no server names. None on: everyone. Saved on the server, per iPhone.
+/// media servers name, and those no server names. None of them on is Everyone, its first row. Saved on
+/// the server, per iPhone.
 struct ViewersView: View {
     @Environment(Connection.self) private var connection
     @State private var asking = Asking()
@@ -28,18 +29,17 @@ struct ViewersView: View {
 
     var body: some View {
         Screen {
-            ScreenHeader(title: "Viewers", subtitle: followed.value)
+            ScreenHeader(title: "Viewers")
         } content: {
-            let offered = Self.offered(connection.viewers, followed: followed)
-            if !offered.isEmpty {
-                GroupedSection(footer: "The media server's accounts. This iPhone shows the playbacks of those turned on, in its Live Activities and in Live now. None on: everyone's.") {
-                    ForEach(offered, id: \.self) { name in
-                        ToggleRow(title: name, isOn: follows(name))
-                            .accessibilityIdentifier("viewer-\(name)")
-                    }
+            GroupedSection(header: "Show playbacks of") {
+                // On while no one is chosen; choosing someone turns it off, and it brings everyone back.
+                ToggleRow(title: "Everyone", isOn: Binding { followed == .everyone } set: { on in if on { choose(.everyone) } })
+                    .disabled(followed == .everyone)
+                    .accessibilityIdentifier("viewer-everyone")
+                ForEach(Self.offered(connection.viewers, followed: followed), id: \.self) { name in
+                    ToggleRow(title: name, isOn: follows(name))
+                        .accessibilityIdentifier("viewer-\(name)")
                 }
-            }
-            GroupedSection(footer: "The playbacks the media server names no one for.") {
                 ToggleRow(title: "Not named", isOn: Binding {
                     followed.notNamed
                 } set: { on in

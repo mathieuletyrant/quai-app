@@ -1,5 +1,6 @@
 import {
   CurrentDevice,
+  followsViewer,
   InvalidPairingCode,
   type JournalNote,
   NoNotificationToken,
@@ -169,6 +170,8 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
             if (flow === undefined || ownerOf(flow.id)?.deviceId !== device.id) {
               return []
             }
+            // A playback of a viewer it just stopped following: gone at once, before its next reading ends it.
+            if (activity.playback !== undefined && !followsViewer(flow.viewers, activity.playback.viewer)) return []
             const content = contentFor(flow, activity)
             if (content === null) return []
             const playback = playbackFor(activity)
