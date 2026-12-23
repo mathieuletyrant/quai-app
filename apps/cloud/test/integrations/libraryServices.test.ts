@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { TitleKind } from "@quai/api"
 import type { QueueRecord } from "@quai/domain/integrations/arr.ts"
-import { libraryServiceOf, libraryServices } from "@quai/domain/integrations/libraryServices.ts"
+import { libraryServiceNamed, libraryServiceOf, libraryServices } from "@quai/domain/integrations/libraryServices.ts"
 
 const row = (ids: Partial<QueueRecord>): QueueRecord => ({ id: 1, ...ids })
 
@@ -10,6 +10,11 @@ describe("library services", () => {
     for (const kind of TitleKind.literals) expect(libraryServiceOf(kind).kind).toBe(kind)
     expect(libraryServices.movie.service).toBe("radarr")
     expect(libraryServices.series.service).toBe("sonarr")
+  })
+
+  it("a library service is found by its name too", () => {
+    expect(libraryServiceNamed("radarr")).toBe(libraryServices.movie)
+    expect(libraryServiceNamed("sonarr")).toBe(libraryServices.series)
   })
 
   it("each asks its own service, at its own paths, for the same things", () => {
@@ -31,18 +36,22 @@ describe("library services", () => {
         library.filesRead(5),
         library.importsRead(5),
         library.queueRowsRead,
+        library.mountsRead,
         library.qualityProfilesRead,
         library.rootFoldersRead,
         library.tagsRead
       ]
       const calls = [
+        library.add({ title: "A title" }),
         library.delete(5, { files: true }),
         library.edit(5, { tags: [] }),
         library.command({ name: "RssSync" }),
         library.releasesCall("movieId=5"),
-        library.grab({ guid: "g", indexerId: 2 })
+        library.grab({ guid: "g", indexerId: 2 }),
+        library.manualImportCall("abc", ""),
+        library.unqueue(4, { blocklist: false })
       ]
-      expect([...reads, ...calls].map(({ service }) => service)).toEqual(Array(13).fill(library.service))
+      expect([...reads, ...calls].map(({ service }) => service)).toEqual(Array(17).fill(library.service))
     }
   })
 
@@ -97,5 +106,44 @@ describe("library services", () => {
       path: "/api/v3/release",
       body: { guid: "g", indexerId: 2 }
     })
+  })
+
+  it("a title is added by posting its lookup to where the service lists its titles", () => {
+    expect(libraryServices.movie.add({ tmdbId: 1 })).toEqual({
+      service: "radarr",
+      method: "POST",
+      path: "/api/v3/movie",
+      body: { tmdbId: 1 }
+    })
+    expect(libraryServices.series.add({ tvdbId: 1 }).path).toBe("/api/v3/series")
+  })
+
+  it("a manual import names its download, encoded, and what narrows it to the title", () => {
+    expect(libraryServices.series.manualImportCall("a b/c", "&seriesId=5")).toEqual({
+      service: "sonarr",
+      method: "GET",
+      path: "/api/v3/manualimport?downloadId=a%20b%2Fc&filterExistingFiles=true&seriesId=5"
+    })
+    expect(libraryServices.movie.manualImportCall("abc", "").path).toBe(
+      "/api/v3/manualimport?downloadId=abc&filterExistingFiles=true"
+    )
+  })
+
+  it("a download taken out of the queue leaves its client too, blocklisted or not, and is never searched again", () => {
+    expect(libraryServices.movie.unqueue(4, { blocklist: true })).toEqual({
+      service: "radarr",
+      method: "DELETE",
+      path: "/api/v3/queue/4?removeFromClient=true&blocklist=true&skipRedownload=true"
+    })
+    expect(libraryServices.series.unqueue(4, { blocklist: false }).path).toBe(
+      "/api/v3/queue/4?removeFromClient=true&blocklist=false&skipRedownload=true"
+    )
+  })
+
+  it("the disks and the root folders are each service's own", () => {
+    expect([libraryServices.movie.mountsRead.path, libraryServices.series.rootFoldersRead.path]).toEqual([
+      "/api/v3/diskspace",
+      "/api/v3/rootfolder"
+    ])
   })
 })

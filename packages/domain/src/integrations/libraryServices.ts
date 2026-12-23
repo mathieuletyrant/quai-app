@@ -1,4 +1,4 @@
-import type { TitleKind } from "@quai/api"
+import type { LibraryService, TitleKind } from "@quai/api"
 import type { LibraryServiceApi } from "./libraryService.ts"
 import { radarrLibrary } from "./radarr.ts"
 import { sonarrLibrary } from "./sonarr.ts"
@@ -14,3 +14,7 @@ export const libraryServices = {
 
 /** The library service that holds the titles of a kind. */
 export const libraryServiceOf = (kind: TitleKind): LibraryServiceApi => libraryServices[kind]
+
+/** The library service of this name. */
+export const libraryServiceNamed = (service: LibraryService): LibraryServiceApi =>
+  service === libraryServices.movie.service ? libraryServices.movie : libraryServices.series

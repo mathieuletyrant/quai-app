@@ -2,7 +2,6 @@ import type { GrabRelease as AskedGrab, JournalMetadatum, MediaFile, Release } f
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
 import type { Read } from "../home/HomeReads.ts"
-import { diskReads, type RootFolders } from "../storage/MediaDisks.ts"
 
 /**
  * What Radarr and Sonarr share: they run on the same framework, so their images, dates, queue,
@@ -583,6 +582,18 @@ export const grabMetadata = (
   return metadata.length === 0 ? {} : { metadata }
 }
 
+/** `GET /api/v3/diskspace`: every mount the service sees, the same disk often several times. */
+export const DiskSpaces = Schema.Array(Schema.Struct({
+  path: Schema.String,
+  freeSpace: Schema.Number,
+  totalSpace: Schema.Number
+}))
+export type DiskSpaces = typeof DiskSpaces.Type
+
+/** `GET /api/v3/rootfolder`: where the service keeps its titles. */
+export const RootFolders = Schema.Array(Schema.Struct({ path: Schema.String }))
+export type RootFolders = typeof RootFolders.Type
+
 /**
  * What Radarr and Sonarr answer alike, at the same paths of their API v3: the part of a library
  * service's interface (`libraryService.ts`) neither writes for itself.
@@ -595,12 +606,14 @@ export const arrLibrary = <S extends "radarr" | "sonarr">(service: S) => {
     schema: QueuePage
   }
   const qualityProfiles: Of<typeof QualityProfiles.Type> = { ...qualityProfilesRead(service), service }
-  const rootFoldersRead: Of<RootFolders> = { ...diskReads[service].roots, service }
+  const mountsRead: Of<DiskSpaces> = { service, path: "/api/v3/diskspace", schema: DiskSpaces }
+  const rootFoldersRead: Of<RootFolders> = { service, path: "/api/v3/rootfolder", schema: RootFolders }
   const tags: Of<typeof Tags.Type> = { ...tagsRead(service), service }
   return {
     service,
     queueRowsRead,
     qualityProfilesRead: qualityProfiles,
+    mountsRead,
     rootFoldersRead,
     tagsRead: tags,
     command: (body: unknown): CallRequest => ({ service, method: "POST", path: "/api/v3/command", body }),
@@ -610,6 +623,16 @@ export const arrLibrary = <S extends "radarr" | "sonarr">(service: S) => {
       method: "POST",
       path: "/api/v3/release",
       body: { guid, indexerId }
+    }),
+    manualImportCall: (downloadId: string, hints: string): CallRequest => ({
+      service,
+      method: "GET",
+      path: `/api/v3/manualimport?downloadId=${encodeURIComponent(downloadId)}&filterExistingFiles=true${hints}`
+    }),
+    unqueue: (queueId: number, { blocklist }: { readonly blocklist: boolean }): CallRequest => ({
+      service,
+      method: "DELETE",
+      path: `/api/v3/queue/${queueId}?removeFromClient=true&blocklist=${blocklist}&skipRedownload=true`
     })
   }
 }

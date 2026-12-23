@@ -62,8 +62,9 @@ _Avoid_: torrent client, downloader, qBittorrent (for whichever the home has)
 name on the wire is `LibraryService`). The service that holds the titles of one kind and has them
 downloaded: Radarr the movies, Sonarr the series. What every one of them answers goes through one
 interface, each in its own API and in the same words: its titles, one title, its files and what they
-were imported from, its queue, the profiles, root folders and tags a title is added or edited with,
-deleting a title, editing it, its commands, its release search and a grab. Quai picks one by the
+were imported from, its queue, its disks, the profiles, root folders and tags a title is added or
+edited with, adding a title, deleting it, editing it, its commands, its release search and a grab,
+a download's manual import and taking it out of the queue. Quai picks one by the
 kind of title (`libraryServiceOf`), never by naming Radarr or Sonarr, and no module outside
 `integrations/` writes one of its paths: adding a library service, or a service's next API, is
 writing that interface for it. What only one of them has stays its own: a series' seasons and

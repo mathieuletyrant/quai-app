@@ -217,6 +217,9 @@ export const FoundMovie = Schema.Struct({ ...LibraryMovie.fields, id: Schema.opt
 export const FoundMovies = Schema.Array(FoundMovie)
 export type FoundMovie = typeof FoundMovie.Type
 
+/** Radarr's lookup of one movie by TMDB id: a 404 when TMDB doesn't know it. */
+export const movieLookupPath = (tmdbId: number) => `/api/v3/movie/lookup/tmdb?tmdbId=${tmdbId}`
+
 /** The *Search*'s movies: Radarr's lookup of the words typed. */
 export const movieSearchRead = (query: string) => lookupRead("movie", query, FoundMovies)
 
@@ -440,6 +443,7 @@ export const radarrLibrary: LibraryServiceApi<"radarr", RadarrMovie> = {
   filesRead: movieFilesRead,
   importsRead: movieImportsRead,
   queuedTitle: (row) => row.movieId ?? undefined,
+  add: (body) => ({ service: "radarr", method: "POST", path: "/api/v3/movie", body }),
   delete: deleteMovie,
   // A movie has no type: what a series' edit says of it isn't sent.
   edit: (id, { seriesType: _, ...edit }) => editMovie(id, edit)

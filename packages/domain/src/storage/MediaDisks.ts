@@ -1,26 +1,15 @@
 import { type DiskHolds, type DiskSpace, type LibraryService } from "@quai/api"
-import { Effect, Option, Schema } from "effect"
+import { Effect, Option } from "effect"
 import type { LinkedHome } from "../home/HomeLink.ts"
-import type { HomeReads, Read } from "../home/HomeReads.ts"
-
-/** `GET /api/v3/diskspace`: every mount the service sees, the same disk often several times. */
-export const DiskSpaces = Schema.Array(Schema.Struct({
-  path: Schema.String,
-  freeSpace: Schema.Number,
-  totalSpace: Schema.Number
-}))
-export type DiskSpaces = typeof DiskSpaces.Type
-
-/** `GET /api/v3/rootfolder`: where the service keeps its titles. */
-export const RootFolders = Schema.Array(Schema.Struct({ path: Schema.String }))
-export type RootFolders = typeof RootFolders.Type
+import type { HomeReads } from "../home/HomeReads.ts"
+import { arrLibrary, type DiskSpaces, type RootFolders } from "../integrations/arr.ts"
 
 const arrServices = ["radarr", "sonarr"] as const satisfies ReadonlyArray<LibraryService>
 
-const readsOf = (service: LibraryService) => ({
-  mounts: { service, path: "/api/v3/diskspace", schema: DiskSpaces } satisfies Read<DiskSpaces>,
-  roots: { service, path: "/api/v3/rootfolder", schema: RootFolders } satisfies Read<RootFolders>
-})
+const readsOf = <S extends LibraryService>(service: S) => {
+  const { mountsRead, rootFoldersRead } = arrLibrary(service)
+  return { mounts: mountsRead, roots: rootFoldersRead }
+}
 
 /** Radarr's and Sonarr's disk lists and root folders, each read once. */
 export const diskReads = { radarr: readsOf("radarr"), sonarr: readsOf("sonarr") } as const

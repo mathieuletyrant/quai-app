@@ -517,6 +517,22 @@ export const searchSeason = (id: number, seasonNumber: number): CallRequest => (
   body: { name: "SeasonSearch", seriesId: id, seasonNumber }
 })
 
+/** Sonarr monitors only what airs from now on of the series (its `future`): none of what it has is downloaded again. */
+export const monitorFutureOnly = (id: number): CallRequest => ({
+  service: "sonarr",
+  method: "POST",
+  path: "/api/v3/seasonpass",
+  body: { series: [{ id, monitored: true }], monitoringOptions: { monitor: "future" } }
+})
+
+/** Sonarr deletes these episode files, by its ids of them. */
+export const deleteEpisodeFiles = (episodeFileIds: ReadonlyArray<number>): CallRequest => ({
+  service: "sonarr",
+  method: "DELETE",
+  path: "/api/v3/episodefile/bulk",
+  body: { episodeFileIds: [...episodeFileIds] }
+})
+
 /** Sonarr monitors these episodes or stops, by Sonarr's ids of them. */
 export const monitorEpisodes = (episodeIds: ReadonlyArray<number>, monitored: boolean): CallRequest => ({
   service: "sonarr",
@@ -572,6 +588,7 @@ export const sonarrLibrary: LibraryServiceApi<"sonarr", SonarrSeries> = {
   filesRead: episodeFilesRead,
   importsRead: seriesImportsRead,
   queuedTitle: (row) => row.seriesId ?? undefined,
+  add: (body) => ({ service: "sonarr", method: "POST", path: "/api/v3/series", body }),
   delete: deleteSeries,
   edit: editSeries
 }

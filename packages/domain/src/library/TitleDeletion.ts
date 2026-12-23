@@ -5,7 +5,7 @@
 import type { TitleTorrent } from "@quai/api"
 import type { CallRequest, DiskFile } from "../home/HomeLink.ts"
 import type { ArrFile, ArrImports } from "../integrations/arr.ts"
-import { followSeries, monitorSeason } from "../integrations/sonarr.ts"
+import { deleteEpisodeFiles, followSeries, monitorFutureOnly, monitorSeason } from "../integrations/sonarr.ts"
 import type { OnDisk } from "../storage/Copies.ts"
 import { baseName, importedFiles } from "./TorrentImports.ts"
 
@@ -109,18 +109,8 @@ export const deletionSpace = (input: DeletionSpaceInput): DeletionSpace | undefi
  */
 export const keepForNextSeasons = (id: number, files: ReadonlyArray<ArrFile>): ReadonlyArray<CallRequest> => [
   followSeries(id),
-  {
-    service: "sonarr",
-    method: "POST",
-    path: "/api/v3/seasonpass",
-    body: { series: [{ id, monitored: true }], monitoringOptions: { monitor: "future" } }
-  },
-  ...(files.length === 0 ? [] : [{
-    service: "sonarr" as const,
-    method: "DELETE" as const,
-    path: "/api/v3/episodefile/bulk",
-    body: { episodeFileIds: files.map((file) => file.id) }
-  }])
+  monitorFutureOnly(id),
+  ...(files.length === 0 ? [] : [deleteEpisodeFiles(files.map((file) => file.id))])
 ]
 
 /** A series over, or gone from TheTVDB, has no next seasons. */
@@ -152,10 +142,5 @@ export const deleteSeason = (
   files: ReadonlyArray<ArrFile>
 ): ReadonlyArray<CallRequest> => [
   monitorSeason(id, season, false),
-  {
-    service: "sonarr",
-    method: "DELETE",
-    path: "/api/v3/episodefile/bulk",
-    body: { episodeFileIds: files.map((file) => file.id) }
-  }
+  deleteEpisodeFiles(files.map((file) => file.id))
 ]

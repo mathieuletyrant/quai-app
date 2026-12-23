@@ -38,6 +38,7 @@ import {
   libraryMovie,
   monitorMovie,
   movieFilesRead,
+  movieLookupPath,
   type RadarrMovie,
   radarrMoviesRead,
   searchMovie
@@ -72,7 +73,6 @@ import {
   looked,
   Lookup,
   misasked,
-  movieLookupPath,
   SeriesLookup,
   seriesLookupTerm
 } from "./AddTitle.ts"
