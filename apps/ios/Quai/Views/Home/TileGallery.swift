@@ -2,8 +2,11 @@ import SwiftUI
 
 /// The tile gallery (GLOSSARY): every kind of tile with each of its views, drawn as the Home would
 /// draw it now, to add to the board on screen. A tile already on the Home is marked, not added twice.
+/// Views that draw the same now are one tile, under its kind's name alone.
 struct TileGallery<Preview: View>: View {
     let layout: HomeLayout
+    /// Whether a kind's views draw differently now.
+    let differ: (HomeTile) -> Bool
     let add: (HomeTile) -> Void
     /// The tile as the Home draws it, small.
     @ViewBuilder let preview: (HomeTile) -> Preview
@@ -14,8 +17,8 @@ struct TileGallery<Preview: View>: View {
         GridItem(.flexible(), spacing: Metrics.tileSpacing, alignment: .top),
     ]
 
-    private func item(_ tile: HomeTile) -> some View {
-        TileGalleryItem(tile: tile, isOn: layout.isOn(tile), add: add, preview: preview)
+    private func item(_ tile: HomeTile, alone: Bool) -> some View {
+        TileGalleryItem(tile: tile, name: alone ? tile.title : tile.viewName ?? tile.title, isOn: layout.isOn(tile), add: add, preview: preview)
     }
 
     var body: some View {
@@ -26,16 +29,17 @@ struct TileGallery<Preview: View>: View {
                     .foregroundStyle(Palette.primaryText)
                     .accessibilityAddTraits(.isHeader)
                 ForEach(HomeTile.kinds) { kind in
+                    let views = layout.galleryViews(of: kind, differ: differ(kind))
                     VStack(alignment: .leading, spacing: 10) {
                         Text(kind.title)
                             .font(QuaiFont.headline)
                             .foregroundStyle(Palette.primaryText)
                             .accessibilityAddTraits(.isHeader)
                         LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
-                            ForEach(kind.views.filter { !$0.isLargeOnly }) { item($0) }
+                            ForEach(views.filter { !$0.isLargeOnly }) { item($0, alone: views.count == 1) }
                         }
                         // A view that needs the whole width, under the others.
-                        ForEach(kind.views.filter(\.isLargeOnly)) { item($0) }
+                        ForEach(views.filter(\.isLargeOnly)) { item($0, alone: views.count == 1) }
                     }
                 }
             }
@@ -63,11 +67,14 @@ struct TileGallery<Preview: View>: View {
 /// it is on the Home.
 private struct TileGalleryItem<Preview: View>: View {
     let tile: HomeTile
+    /// Its view's name, or its kind's when it is the only one offered.
+    let name: String
     let isOn: Bool
     let add: (HomeTile) -> Void
     let preview: (HomeTile) -> Preview
 
-    private var name: String { tile.viewName ?? tile.title }
+    /// "Transfers, Speeds"; "Services" for a kind's name alone.
+    private var spoken: String { name == tile.title ? name : "\(tile.title), \(name)" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -92,7 +99,7 @@ private struct TileGalleryItem<Preview: View>: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(isOn)
-                .accessibilityLabel(isOn ? "\(tile.title), \(name), on the Home" : "Add \(tile.title), \(name)")
+                .accessibilityLabel(isOn ? "\(spoken), on the Home" : "Add \(spoken)")
                 .accessibilityIdentifier("add-\(tile.rawValue)")
             }
             .padding(.leading, 4)

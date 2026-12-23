@@ -192,7 +192,7 @@ struct HomeView: View {
                 isCovered = tab == .home
             }
             .sheet(isPresented: $showsGallery) {
-                TileGallery(layout: layout, add: { edit(.add($0)) }, preview: galleryPreview)
+                TileGallery(layout: layout, differ: viewsDiffer, add: { edit(.add($0)) }, preview: galleryPreview)
             }
             // The disk's last 7 days, once a tile draws them: on the Home, or in the gallery.
             .task(id: layout.isOn(.storageTrend) || showsGallery) {
@@ -413,12 +413,17 @@ struct HomeView: View {
     /// its downloads are counted, Transfers' only while its Quai Home keeps its hours: before that,
     /// both views draw the same.
     private func otherViews(_ tile: HomeTile) -> [HomeTile] {
-        let differ = switch tile.kind {
+        viewsDiffer(tile) ? tile.views.filter { $0 != tile && !layout.isOn($0) } : []
+    }
+
+    /// Whether the views of a tile's kind draw differently now: the tile's menu and the gallery offer
+    /// a second one only then.
+    private func viewsDiffer(_ tile: HomeTile) -> Bool {
+        switch tile.kind {
         case .trackers: connection.trackersTile?.countsDownloads == true
         case .transfers: connection.transfers?.hours != nil
         default: true
         }
-        return differ ? tile.views.filter { $0 != tile && !layout.isOn($0) } : []
     }
 
     /// A tile in the gallery: as the Home draws it small, or its name alone while it has nothing to show.

@@ -150,6 +150,14 @@ struct HomeLayout: Equatable {
     /// Whether a tile is on the Home: on a board, and not hidden. The gallery adds the others.
     func isOn(_ tile: HomeTile) -> Bool { !hidden.contains(tile) && order.contains(tile) }
 
+    /// The views of a kind the gallery offers: each of them, or one alone while they draw the same
+    /// (`differ` false): the one on the Home, else the kind's own.
+    func galleryViews(of kind: HomeTile, differ: Bool) -> [HomeTile] {
+        guard !differ else { return kind.views }
+        let onHome = kind.views.filter(isOn)
+        return [onHome.count == 1 ? onHome[0] : kind.kind]
+    }
+
     func isSmall(_ tile: HomeTile) -> Bool { small.contains(tile) && !tile.isLargeOnly }
 
     /// The board a tile is on.

@@ -145,6 +145,21 @@ struct HomeTilesTests {
         #expect(HomeTile.upcomingCalendar.rawValue == "upcoming:calendar")
     }
 
+    @Test func theGalleryOffersEachViewOfAKindOrOneAloneWhileTheyDrawTheSame() {
+        let standard = HomeLayout.standard
+        #expect(standard.galleryViews(of: .transfers, differ: true) == [.transfers, .transfersSpeeds])
+        // A Quai Home that keeps no hours: both views draw the speeds, the kind's own is offered.
+        #expect(standard.galleryViews(of: .transfers, differ: false) == [.transfers])
+        // The one on the Home is the one marked there, not a second one to add beside it.
+        let speeds = standard.replacing(.transfers, with: .transfersSpeeds)
+        #expect(speeds.galleryViews(of: .transfers, differ: false) == [.transfersSpeeds])
+        // Both on the Home, from when they differed: the kind's own.
+        let both = standard.adding(.transfersSpeeds, toBoard: 0)
+        #expect(both.galleryViews(of: .transfers, differ: false) == [.transfers])
+        // A kind with one view.
+        #expect(standard.galleryViews(of: .services, differ: false) == [.services])
+    }
+
     @Test func anotherViewIsOnTheHomeOnlyOnceAddedAtTheEndOfTheBoardAskedFor() {
         let standard = HomeLayout.standard
         #expect(!standard.isOn(.upcomingCalendar))
