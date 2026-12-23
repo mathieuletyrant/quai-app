@@ -116,7 +116,6 @@ const request = (
       text,
       contentType: response.headers["content-type"],
       encoding: response.headers["content-encoding"],
-      // What tells a browser the answer is data, never a page (`neverAPage`).
       sniffing: response.headers["x-content-type-options"],
       contentPolicy: response.headers["content-security-policy"]
     }
@@ -358,9 +357,19 @@ describe("the app relay", () => {
   it.effect("what a home answers is never a page of the Cloud's: no script of it runs at the Cloud's address", () =>
     Effect.gen(function*() {
       const home = yield* homeRunningQuai({
-        answerApp: () => ({ status: 200, contentType: "text/html", body: "<script>alert(1)</script>" })
+        answerApp: (asked) =>
+          asked.path === "/api/library"
+            ? { status: 200, contentType: "text/html", body: "<script>alert(1)</script>" }
+            : { status: 204 }
       })
-      const answer = yield* request("GET", "/api/library", { token: DeviceToken.make(home.homeId) })
+      const token = DeviceToken.make(home.homeId)
+      // An answer with no body carries them too.
+      expect(yield* request("DELETE", "/api/devices/me", { token })).toMatchObject({
+        status: 204,
+        sniffing: "nosniff",
+        contentPolicy: "default-src 'none'; sandbox"
+      })
+      const answer = yield* request("GET", "/api/library", { token })
       expect(answer.text).toBe("<script>alert(1)</script>")
       expect(answer.contentType).toBe("text/html")
       expect(answer.sniffing).toBe("nosniff")

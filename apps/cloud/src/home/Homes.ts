@@ -67,7 +67,7 @@ export const neverAPage = {
  * asked for it (`accept-encoding` is relayed), and the Cloud never reads it.
  */
 const answered = (answer: AppRelayResponse) => {
-  if (answer.body === "") return HttpServerResponse.empty({ status: answer.status })
+  if (answer.body === "") return HttpServerResponse.empty({ status: answer.status, headers: neverAPage })
   const contentType = answer.contentType ?? "application/json"
   return answer.encoding === "gzip"
     ? HttpServerResponse.uint8Array(Buffer.from(answer.body, "base64"), {
