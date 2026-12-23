@@ -4,6 +4,8 @@ import SwiftUI
 struct ActivityListView: View {
     @Environment(Connection.self) private var connection
 
+    private var live: LiveNow { LiveNow(Today(connection.activities, subjects: connection.flowSubjects)) }
+
     private var eyebrow: String {
         connection.activities.isEmpty ? "Nothing live" : "\(connection.activities.count) live"
     }
@@ -24,7 +26,11 @@ struct ActivityListView: View {
                     }
                 } else {
                     ForEach(connection.activities, id: \.attributes.key) { activity in
-                        ActivityRow(activity: activity)
+                        if live.removes(activity) {
+                            ActivityRow(activity: activity).removesActivity(activity, from: connection)
+                        } else {
+                            ActivityRow(activity: activity)
+                        }
                     }
                 }
                 JournalSection()

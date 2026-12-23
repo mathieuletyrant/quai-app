@@ -138,6 +138,17 @@ struct TodayTests {
         #expect(try LiveNow(Today([activity("download", "Severance", tone: "done")], subjects: [:])).isEmpty)
     }
 
+    @Test func removeIsOfferedOnATitleOnItsWayNeverOnAPlaybackOrOneDone() throws {
+        let importing = try activity("download", "Stick")
+        let playing = try activity("playback", "The Bear")
+        let done = try activity("download", "Severance", tone: "done")
+        let live = LiveNow(Today([importing, playing, done], subjects: ["download": .media, "playback": .playback]))
+        #expect(live.removes(importing))
+        #expect(!live.removes(playing))
+        #expect(!live.removes(done))
+        #expect(!LiveNow(Today([], subjects: [:])).removes(importing))
+    }
+
     @Test func aDownloadWithoutSpeedShowsItsStep() throws {
         let item = try LiveItem.media(activity("download", "Dune", progress: 0.2))
         #expect(item.subtitle == "Searching")
