@@ -125,10 +125,10 @@ struct ServiceTile: View {
             Spacer(minLength: 6)
             // With all it has to say when it fits; else a smaller figure, then one line less.
             ViewThatFits(in: .vertical) {
-                facts(reading, figure: TileFont.figure, lines: 2)
-                facts(reading, figure: TileFont.reading, lines: 2)
-                facts(reading, figure: TileFont.reading, lines: 1)
-                facts(reading, figure: TileFont.reading, lines: 0)
+                facts(reading, large: true, lines: 2)
+                facts(reading, large: false, lines: 2)
+                facts(reading, large: false, lines: 1)
+                facts(reading, large: false, lines: 0)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -151,10 +151,9 @@ struct ServiceTile: View {
         }
     }
 
-    private func facts(_ reading: ServiceTileReading, figure: Font, lines: Int) -> some View {
+    private func facts(_ reading: ServiceTileReading, large: Bool, lines: Int) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(reading.figure)
-                .font(reading.worded ? TileFont.reading : figure)
+            figure(reading.figure, large: large && !reading.worded)
                 .foregroundStyle(reading.alert ? TileInk.alert : color)
                 .lineLimit(reading.worded ? 2 : 1)
                 .minimumScaleFactor(0.6)
@@ -180,6 +179,15 @@ struct ServiceTile: View {
                 }
                 .padding(.top, 6)
             }
+        }
+    }
+
+    /// The figure at a count's size, or at a reading's when it is words or the tile lacks room.
+    @ViewBuilder private func figure(_ text: String, large: Bool) -> some View {
+        if large {
+            Text(text).font(TileFont.figure)
+        } else {
+            Text(text).font(TileFont.reading)
         }
     }
 
