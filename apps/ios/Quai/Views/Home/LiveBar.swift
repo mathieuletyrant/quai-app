@@ -13,15 +13,17 @@ struct LiveNow {
 
     var playing: [RunningActivity] { items.compactMap(\.playing) }
     var media: [RunningActivity] { items.compactMap(\.media) }
+}
 
-    /// Whether Remove (GLOSSARY) is offered on it: a title on its way, never a playback.
-    func removes(_ activity: RunningActivity) -> Bool {
-        media.contains { $0.attributes.key == activity.attributes.key }
+extension RunningActivity {
+    /// Whether Remove (GLOSSARY) is offered on it: a title on its way. Its flow must be known to follow
+    /// media: one not read yet is shown as media, and may be a playback, which Quai Home refuses to remove.
+    func isRemovable(subjects: [String: Components.Schemas.FlowSubject]) -> Bool {
+        subjects[attributes.flowId] == .media && content.tone != .done
     }
 }
 
 extension View {
-    /// Remove (GLOSSARY), on the long press of a title on its way: in Live now and on the Activity tab.
     func removesActivity(_ activity: RunningActivity, from connection: Connection) -> some View {
         contextMenu {
             Button("Remove", systemImage: "minus.circle", role: .destructive) {
@@ -282,7 +284,11 @@ struct LiveSheet: View {
                         PlayingCard(activity: activity)
                     }
                     ForEach(live.media, id: \.attributes.key) { activity in
-                        row(activity).removesActivity(activity, from: connection)
+                        if activity.isRemovable(subjects: connection.flowSubjects) {
+                            row(activity).removesActivity(activity, from: connection)
+                        } else {
+                            row(activity)
+                        }
                     }
                 }
                 .padding(.horizontal, Metrics.gutter)
