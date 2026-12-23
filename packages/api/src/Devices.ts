@@ -19,6 +19,7 @@ import {
   GoneKind,
   PerIphoneAlertSettings
 } from "./Activity.ts"
+import { TitleKind } from "./Title.ts"
 
 /** Which APNs server reaches this iPhone: builds from Xcode use development, TestFlight production. */
 export const ApnsEnvironment = Schema.Literals(["development", "production"]).annotate({
@@ -159,6 +160,32 @@ export const HomeTiles = Schema.Struct({
 }).annotate({ identifier: "HomeTiles" })
 export type HomeTiles = typeof HomeTiles.Type
 
+/**
+ * The viewers (GLOSSARY) an iPhone follows the playbacks of: by name, as the media servers give
+ * them, and whether it also follows a playback whose server names no viewer.
+ */
+export const FollowedViewers = Schema.Struct({
+  names: Schema.Array(Schema.String),
+  notNamed: Schema.Boolean
+}).annotate({ identifier: "FollowedViewers" })
+export type FollowedViewers = typeof FollowedViewers.Type
+
+/** Whether nothing is chosen: the iPhone follows everyone's playbacks, those of no named viewer too. */
+export const followsEveryone = (viewers: FollowedViewers | undefined): boolean =>
+  viewers === undefined || (viewers.names.length === 0 && !viewers.notNamed)
+
+/** Whether two choices follow the same playbacks: nothing chosen and everyone are one. */
+export const sameViewers = (one: FollowedViewers | undefined, other: FollowedViewers | undefined): boolean => {
+  if (followsEveryone(one) || followsEveryone(other)) return followsEveryone(one) && followsEveryone(other)
+  return one!.notNamed === other!.notNamed && one!.names.length === other!.names.length &&
+    one!.names.every((name) => other!.names.includes(name))
+}
+
+/** Whether an iPhone that chose `viewers` follows a playback of `viewer` (absent: its server named none). */
+export const followsViewer = (viewers: FollowedViewers | undefined, viewer: string | undefined): boolean =>
+  viewers === undefined || followsEveryone(viewers) ||
+  (viewer === undefined ? viewers.notNamed : viewers.names.includes(viewer))
+
 /** What this iPhone set for itself. Its flows are its own documents (`FlowsGroup`), not preferences. */
 export const DevicePreferences = Schema.Struct({
   /**
@@ -186,30 +213,22 @@ export const DevicePreferences = Schema.Struct({
   fixes: Schema.optionalKey(Schema.Array(FixKind)),
   /** The Seerr user this iPhone requests as, through Seerr. Absent: it adds titles straight to Radarr and Sonarr. */
   seerrUserId: Schema.optionalKey(Schema.Int),
+  /**
+   * The viewers this iPhone follows the playbacks of: in its Live Activities, its Live bar and its
+   * list. Absent, or nothing chosen: everyone.
+   */
+  viewers: Schema.optionalKey(FollowedViewers),
   /** The Home tab's tiles, ordered and hidden. Absent: every tile, in the app's order. */
   homeTiles: Schema.optionalKey(HomeTiles)
 }).annotate({ identifier: "DevicePreferences" })
 export type DevicePreferences = typeof DevicePreferences.Type
 
-/** A player (GLOSSARY) a playback flow can follow: a TV, a box, a browser a media server plays on. Never an iPhone of Quai's. */
-export const Player = Schema.Struct({
-  /** As its media server names it, and as a flow's filter lists it. */
-  name: Schema.String,
-  /** The media server's user who last played on it, when it says (Jellyfin does). */
-  lastUser: Schema.optionalKey(Schema.String)
-}).annotate({ identifier: "Player" })
-export type Player = typeof Player.Type
-
-/**
- * One of this iPhone's flows, as its settings list and edit it. A playback flow also says which
- * players it can follow (`devices`, as the filter names them): those of its filter, then every one
- * the home's media servers know, most recently used first when they say. Absent when none could be read.
- */
-export const IphoneFlow = Schema.Struct({
-  ...Flow.fields,
-  devices: Schema.optionalKey(Schema.Array(Player))
-}).annotate({ identifier: "IphoneFlow" })
-export type IphoneFlow = typeof IphoneFlow.Type
+/** A viewer (GLOSSARY) an iPhone can choose to follow. */
+export const Viewer = Schema.Struct({
+  /** As its media server names it, and as the iPhone's preferences list it. */
+  name: Schema.String
+}).annotate({ identifier: "Viewer" })
+export type Viewer = typeof Viewer.Type
 
 /** A button pressed on a Live Activity. */
 export const ActivityAction = Schema.Struct({
@@ -238,9 +257,39 @@ export class NotificationRefused extends Schema.TaggedError<NotificationRefused>
   message: Schema.String
 }, { httpApiStatus: 502 }) {}
 
+/** The title a playback is of, by the ids the library knows it by: a movie, or an episode's series. */
+export const PlayedTitle = Schema.Struct({
+  kind: TitleKind,
+  tmdbId: Schema.optionalKey(Schema.Int),
+  tvdbId: Schema.optionalKey(Schema.Int)
+}).annotate({ identifier: "PlayedTitle" })
+export type PlayedTitle = typeof PlayedTitle.Type
+
+/**
+ * What a playback's activity says beyond what its Live Activity shows: where it plays, who plays it,
+ * what title it is of and where it is in it, whatever its flow's step shows.
+ */
+export const Playback = Schema.Struct({
+  /** The player (GLOSSARY), as its media server names it. */
+  player: Schema.String,
+  /** The viewer (GLOSSARY); absent when the server names none. */
+  viewer: Schema.optionalKey(Schema.String),
+  /** Absent when the server knows the title by no id of the library's, or didn't answer. */
+  title: Schema.optionalKey(PlayedTitle),
+  /** Absent when the server doesn't know the runtime. */
+  runtimeSeconds: Schema.optionalKey(Schema.Finite),
+  /** While it plays: epoch seconds the timeline began, so the position is now minus it. */
+  startsAt: Schema.optionalKey(Schema.Finite),
+  /** While paused: where it holds. */
+  positionSeconds: Schema.optionalKey(Schema.Finite)
+}).annotate({ identifier: "Playback" })
+export type Playback = typeof Playback.Type
+
 export const RunningActivity = Schema.Struct({
   attributes: ActivityAttributes,
-  content: ActivityContent
+  content: ActivityContent,
+  /** A playback's activity alone. Absent from a Quai Home before it said so. */
+  playback: Schema.optionalKey(Playback)
 }).annotate({ identifier: "RunningActivity" })
 
 /** Routes the iPhone app calls. */
@@ -312,6 +361,17 @@ export class DevicesGroup extends HttpApiGroup.make("devices")
     HttpApiEndpoint.get("activities", "/activities", { success: Schema.Array(RunningActivity) }).annotate(
       OpenApi.Identifier,
       "listActivities"
+    )
+      .middleware(DeviceAuth)
+  )
+  .add(
+    /**
+     * The viewers this iPhone can choose to follow: those it chose first (known to a media server or
+     * not), then every other the home's media servers name. Empty with no media server, or when none answered.
+     */
+    HttpApiEndpoint.get("viewers", "/viewers", { success: Schema.Array(Viewer) }).annotate(
+      OpenApi.Identifier,
+      "listViewers"
     )
       .middleware(DeviceAuth)
   )
@@ -421,7 +481,7 @@ export class InvalidFlow extends Schema.TaggedError<InvalidFlow>()("InvalidFlow"
  */
 export class FlowsGroup extends HttpApiGroup.make("flows")
   .add(
-    HttpApiEndpoint.get("list", "/flows", { success: Schema.Array(IphoneFlow) }).annotate(
+    HttpApiEndpoint.get("list", "/flows", { success: Schema.Array(Flow) }).annotate(
       OpenApi.Identifier,
       "listFlows"
     )

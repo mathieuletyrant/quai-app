@@ -1,5 +1,6 @@
-import { builtInFlows, type Flow } from "@quai/api"
+import { builtInFlows } from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
+import type { EngineFlow } from "@quai/domain/flows/Engine.ts"
 import type { FlowEvent, Subject } from "@quai/domain/flows/Events.ts"
 import { FlowStore } from "@quai/domain/flows/FlowStore.ts"
 import { HomeDocuments } from "@quai/domain/home/HomeLink.ts"
@@ -24,7 +25,7 @@ export const ev = {
 }
 
 /** A FlowStore that serves fixed flows, for engine tests without a home: they are run as given. */
-export const fixedFlows = (flows: ReadonlyArray<Flow> = builtInFlows) =>
+export const fixedFlows = (flows: ReadonlyArray<EngineFlow> = builtInFlows) =>
   Layer.succeed(FlowStore, {
     all: Effect.succeed(flows),
     of: () => Effect.succeed(flows),
@@ -37,5 +38,5 @@ export const fixedFlows = (flows: ReadonlyArray<Flow> = builtInFlows) =>
   })
 
 /** The engine on fixed flows, its state in in-memory home documents. */
-export const engineWith = (flows: ReadonlyArray<Flow> = builtInFlows) =>
+export const engineWith = (flows: ReadonlyArray<EngineFlow> = builtInFlows) =>
   Activities.layer.pipe(Layer.provide([HomeDocuments.memory, fixedFlows(flows)]))

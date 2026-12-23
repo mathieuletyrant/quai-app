@@ -6,8 +6,7 @@ struct FlowFilterTests {
     // By their raw values: the generated client's case names for "playback.started" aren't the camel case they look like.
     private static let started = Components.Schemas.EventType(rawValue: "playback.started") ?? .allCases[0]
     private static let stopped = Components.Schemas.EventType(rawValue: "playback.stopped") ?? .allCases[0]
-    private let offered = ["Living Room TV", "Kids' iPad", "Firefox"]
-    private let playback = Components.Schemas.IphoneFlow(
+    private let playback = Components.Schemas.Flow(
         id: "playback",
         name: "Playback",
         builtIn: true,
@@ -21,55 +20,12 @@ struct FlowFilterTests {
         lingerMinutes: 0
     )
 
-    @Test func followsEveryDeviceUntilOneIsUnchecked() {
-        let all = Components.Schemas.FlowFilter()
-        #expect(offered.allSatisfy(all.follows))
-        let fewer = all.following("Kids' iPad", false, among: offered)
-        #expect(fewer.devices == ["Living Room TV", "Firefox"])
-        #expect(!fewer.follows("Kids' iPad"))
-    }
-
-    @Test func everyDeviceCheckedAgainFollowsNewOnesToo() {
-        let fewer = Components.Schemas.FlowFilter().following("Firefox", false, among: offered)
-        #expect(fewer.following("Firefox", true, among: offered).devices == nil)
-    }
-
-    /// Quai reads no device named as every device: the editor keeps the last one on.
-    @Test func noDeviceLeftIsEveryDevice() {
-        let one = Components.Schemas.FlowFilter(devices: ["Firefox"])
-        #expect(one.following("Firefox", false, among: offered).devices == nil)
-        #expect(Components.Schemas.FlowFilter(devices: []).follows("Firefox"))
-    }
-
-    @Test func aDeviceJellyfinNoLongerListsIsDropped() {
-        let saved = Components.Schemas.FlowFilter(devices: ["Old TV", "Firefox"])
-        #expect(saved.following("Living Room TV", true, among: offered).devices == ["Living Room TV", "Firefox"])
-    }
-
-    @Test func theEditorSavesTheFlowItself() {
-        let flow = playback.flow
-        #expect(flow.id == "playback" && flow.builtIn && flow.endOn == Self.stopped)
-        #expect(Self.stopped.rawValue == "playback.stopped" && Self.started.rawValue == "playback.started")
-        #expect(flow.steps == playback.steps)
-    }
-
-    @Test func aFlowsRowSaysWhatThisIPhoneShows() {
-        var flow = playback
-        #expect(SettingsView.state(of: flow).isEmpty)
-        flow.filter.devices = ["Firefox"]
-        #expect(SettingsView.state(of: flow) == "1 player")
-        flow.filter.devices = ["Firefox", "Living Room TV"]
-        #expect(SettingsView.state(of: flow) == "2 players")
-        flow.filter.devices = []
-        #expect(SettingsView.state(of: flow).isEmpty)
-    }
-
     @Test func aNewFlowStartsFromOneOfItsKindAndADeletedBuiltInComesBack() {
-        var custom = playback.flow
+        var custom = playback
         custom.id = "tv"
         custom.builtIn = false
         #expect(FlowEditing.bases(in: [custom]).map(\.id) == ["tv"])
-        #expect(FlowEditing.bases(in: [custom, playback.flow]).map(\.id) == ["playback"])
-        #expect(FlowEditing.deletedBuiltIns(in: [custom, playback.flow]).map(\.id) == ["download", "request", "today"])
+        #expect(FlowEditing.bases(in: [custom, playback]).map(\.id) == ["playback"])
+        #expect(FlowEditing.deletedBuiltIns(in: [custom, playback]).map(\.id) == ["download", "request", "today"])
     }
 }

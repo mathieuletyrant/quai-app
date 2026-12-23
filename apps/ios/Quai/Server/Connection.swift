@@ -62,13 +62,15 @@ final class Connection {
     /// The Home's tiles as this iPhone ordered and hid them; the app's order until its preferences are read.
     var homeLayout = HomeLayout.standard
     /// This iPhone's own flows, as last read; nil until read once.
-    var flows: [Components.Schemas.IphoneFlow]?
+    var flows: [Components.Schemas.Flow]?
     /// This iPhone's preferences as last read (notifications, Home tiles); nil until read once.
     var devicePreferences: Components.Schemas.DevicePreferences?
     /// The events and buttons flows are built from, as last read; nil until read once.
     var flowCatalog: FlowCatalog?
     /// The Seerr users this iPhone can request as, as last read; nil until read once.
     var seerrUsers: Components.Schemas.SeerrUsers?
+    /// The viewers this iPhone can follow, as its media servers name them; nil until read once.
+    var viewers: [Components.Schemas.Viewer]?
     @ObservationIgnored let preferencesSave = SettledSave()
     /// The home's alert settings (which kinds Quai watches, their thresholds), as last read; nil until read once.
     var alertSettings: Components.Schemas.AlertSettings?

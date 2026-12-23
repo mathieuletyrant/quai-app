@@ -4,27 +4,26 @@ import type { Activity } from "@quai/domain/flows/Engine.ts"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
 import { readBody, type WatchContext } from "@quai/domain/integrations/Integration.ts"
 import {
-  followedPlayers,
   hasEpisodes,
-  knownPlayers,
   matchTitle,
   mediaServerIntegration,
+  offeredViewers,
   playbackServer,
   watchIds as watchIdsOf
 } from "@quai/domain/integrations/mediaServer.ts"
 import { mediaServersOf } from "@quai/domain/integrations/mediaServers.ts"
 import {
-  Devices,
+  Accounts,
   History,
   historyRead,
   playedTitles,
-  playersOf,
   playingFrom,
   plexServer,
   sessionOf,
   Sessions,
   Titles,
   titlesRead,
+  viewersOf,
   watchedOf
 } from "@quai/domain/integrations/plex.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
@@ -83,7 +82,10 @@ describe("Plex sessions", () => {
         remainingMs: 2_400_000,
         positionMs: 1_200_000,
         runtimeMs: 3_600_000,
-        remote: { player: "a1b2c3d4e5f6-tv" }
+        remote: { player: "a1b2c3d4e5f6-tv" },
+        // Who plays it, and the series its episode is of, by Plex's id: its ids are asked next.
+        viewer: "mathieu",
+        of: { kind: "series", id: "210" }
       },
       {
         key: chrome,
@@ -93,7 +95,9 @@ describe("Plex sessions", () => {
         remainingMs: 4_980_000,
         positionMs: 4_980_000,
         runtimeMs: 9_960_000,
-        remote: { player: "9f8e7d6c5b4a-chrome" }
+        remote: { player: "9f8e7d6c5b4a-chrome" },
+        viewer: "julie",
+        of: { kind: "movie", id: "101" }
       }
     ])
   })
@@ -129,25 +133,33 @@ describe("Plex sessions", () => {
   })
 })
 
-describe("Plex's players", () => {
-  const players = playersOf(Schema.decodeUnknownSync(Devices)(plexFixture("devices")))
+describe("the viewers an iPhone can choose, as Plex lists its accounts", () => {
+  const viewers = viewersOf(Schema.decodeUnknownSync(Accounts)(plexFixture("accounts")))
 
-  it("its devices by name, once each, a nameless one left out; Plex says neither who played last nor when", () => {
-    expect(players).toEqual([{ name: "TV Salon" }, { name: "Chrome" }])
-    expect(playersOf({ MediaContainer: {} })).toEqual([])
+  it("its accounts by name, once each, the one without a name left out; none when Plex lists none", () => {
+    expect(viewers).toEqual(["mathieu", "julie", "Guest"])
+    expect(viewersOf({ MediaContainer: {} })).toEqual([])
   })
 
-  it("a home with both servers lists the players of both, each name once, Jellyfin's first", () => {
-    const jellyfin = [{ name: "Salon TV", lastUser: "Admin" }, { name: "Chrome", lastUser: "Admin" }]
-    const known = knownPlayers([Option.some(jellyfin), Option.some(players)])
-    expect(known).toEqual(Option.some([...jellyfin, { name: "TV Salon" }]))
-    expect(followedPlayers({ ...playback, filter: { devices: ["TV Salon"] } }, known)).toEqual({
-      devices: [{ name: "TV Salon" }, ...jellyfin]
-    })
-    // One server silent: the other's players alone; both silent: nothing to list.
-    expect(knownPlayers([Option.none(), Option.some(players)])).toEqual(Option.some(players))
-    expect(knownPlayers([Option.none(), Option.none()])).toEqual(Option.none())
-    expect(knownPlayers([])).toEqual(Option.none())
+  it("a home with both servers offers the viewers of both, a name both know once, those chosen first", () => {
+    const jellyfin = ["Admin", "Guest"]
+    expect(offeredViewers([], [Option.some(jellyfin), Option.some(viewers)])).toEqual([
+      "Admin",
+      "Guest",
+      "mathieu",
+      "julie"
+    ])
+    expect(offeredViewers(["julie", "Gone"], [Option.some(jellyfin), Option.some(viewers)])).toEqual([
+      "julie",
+      "Gone",
+      "Admin",
+      "Guest",
+      "mathieu"
+    ])
+    // One server silent: the other's viewers alone; both silent, or no server: those chosen alone.
+    expect(offeredViewers([], [Option.none(), Option.some(viewers)])).toEqual(viewers)
+    expect(offeredViewers(["julie"], [Option.none(), Option.none()])).toEqual(["julie"])
+    expect(offeredViewers([], [])).toEqual([])
   })
 })
 
@@ -265,6 +277,25 @@ describe("Plex integration", () => {
       expect(yield* read("sessions-none")).toEqual([["playback.stopped", tv], ["playback.stopped", chrome]])
     }).pipe(Effect.provide(link)))
 
+  it.effect("the titles of what plays are asked of Plex by its ids, both in one read, once", () =>
+    Effect.gen(function*() {
+      const home = yield* makeFakeHome({
+        services: ["plex"],
+        answer: recordedHome({ "plex GET /library/metadata/101,210": "plex/titles.json" })
+      })
+      yield* home.connect
+      const watcher = (yield* plex).watcher!
+      const [watch] = watcher.watches(ctx([playback], []))
+      const read = Effect.map(
+        watcher.read({ watch: watch!, status: 200, body: body("sessions") }, ctx([playback], [])),
+        (events) => events.map((event) => event.subject?.kind === "playback" ? event.subject.of : undefined)
+      )
+      const titles = [{ kind: "series", tmdbId: 157014, tvdbId: 407046 }, { kind: "movie", tmdbId: 693134 }]
+      expect(yield* read).toEqual(titles)
+      expect(yield* read).toEqual(titles)
+      expect(home.calls.map((call) => call.path)).toEqual(["/library/metadata/101,210?includeGuids=1"])
+    }).pipe(Effect.provide(link)))
+
   it.effect("availability of a movie: among the latest by its id; no user to list the library as", () =>
     Effect.gen(function*() {
       const watcher = (yield* plex).watcher!
@@ -335,7 +366,9 @@ describe("Plex integration", () => {
       yield* press("playback.playPause", tv)
       yield* press("playback.playPause", chrome)
       yield* press("playback.stop", tv)
-      expect(home.calls.map((call) => [call.method, call.path])).toEqual([
+      // Its remote's calls: the reading also asked the titles of what plays.
+      const remote = home.calls.filter((call) => !call.path.startsWith("/library/metadata/"))
+      expect(remote.map((call) => [call.method, call.path])).toEqual([
         ["GET", "/player/playback/pause?type=video&commandID=1&X-Plex-Target-Client-Identifier=a1b2c3d4e5f6-tv"],
         ["GET", "/player/playback/play?type=video&commandID=1&X-Plex-Target-Client-Identifier=9f8e7d6c5b4a-chrome"],
         ["POST", "/status/sessions/terminate?sessionId=k3x9q2mfp7w1zr8tyv5n&reason=Stopped+from+Quai"]

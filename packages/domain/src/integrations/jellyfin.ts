@@ -1,4 +1,3 @@
-import type { Player } from "@quai/api"
 import { Effect, Option, Schema } from "effect"
 import type { MediaLookup } from "../flows/Events.ts"
 import type { HomeReads, Read } from "../home/HomeReads.ts"
@@ -9,11 +8,12 @@ import {
   episodeTitle,
   type MediaServer,
   playbackServer,
-  Players,
   type Playing,
   PlayingNow,
+  type PlayingOf,
   type ServerTitle,
   ServerTitles,
+  Viewers,
   type Watched
 } from "./mediaServer.ts"
 
@@ -32,6 +32,7 @@ export const EpisodesResult = Schema.Struct({ Items: Schema.Array(Episode) })
 
 const User = Schema.Struct({
   Id: Schema.String,
+  Name: Schema.optional(Schema.NullOr(Schema.String)),
   Policy: Schema.optional(Schema.Struct({
     IsAdministrator: Schema.optional(Schema.Boolean),
     IsDisabled: Schema.optional(Schema.Boolean)
@@ -47,6 +48,11 @@ export const libraryUser = (users: typeof Users.Type): string | null => {
   const enabled = users.filter((user) => user.Policy?.IsDisabled !== true)
   return (enabled.find((user) => user.Policy?.IsAdministrator === true) ?? enabled[0])?.Id ?? null
 }
+
+/** Jellyfin's enabled users, by name: the viewers an iPhone can choose to follow. */
+export const viewersOf = (users: typeof Users.Type): ReadonlyArray<string> => [
+  ...new Set(users.flatMap((user) => user.Policy?.IsDisabled !== true && user.Name ? [user.Name] : []))
+]
 
 const query = (path: string, params: Record<string, string>) => `${path}?${new URLSearchParams(params).toString()}`
 
@@ -145,49 +151,19 @@ export const playedSeriesIds = (episodes: PlayedResult): ReadonlyArray<string> =
   ...new Set(episodes.Items.flatMap((episode) => episode.SeriesId ? [episode.SeriesId] : []))
 ]
 
-const DeviceInfo = Schema.Struct({
-  Name: Schema.optional(Schema.NullOr(Schema.String)),
-  /** The name set in Jellyfin's dashboard, which its sessions then carry instead of `Name`. */
-  CustomName: Schema.optional(Schema.NullOr(Schema.String)),
-  LastUserName: Schema.optional(Schema.NullOr(Schema.String)),
-  DateLastActivity: Schema.optional(Schema.NullOr(Schema.String))
-})
-export const DevicesResult = Schema.Struct({ Items: Schema.Array(DeviceInfo) })
-
-const nameOf = (device: typeof DeviceInfo.Type) => {
-  const name = (device.CustomName ?? "") !== "" ? device.CustomName : device.Name
-  return name === null || name === undefined || name === "" ? null : name
-}
-
-/** Jellyfin's devices as players: by the name its sessions carry, once each, most recently used first. */
-export const playersOf = (result: typeof DevicesResult.Type): ReadonlyArray<Player> => {
-  const known = new Map<string, Player>()
-  // ISO dates sort as text; a device without one goes last.
-  const sorted = [...result.Items].sort((left, right) =>
-    (right.DateLastActivity ?? "").localeCompare(left.DateLastActivity ?? "")
-  )
-  for (const device of sorted) {
-    const name = nameOf(device)
-    if (name === null || known.has(name)) continue
-    const user = device.LastUserName
-    known.set(name, { name, ...(user === null || user === undefined || user === "" ? {} : { lastUser: user }) })
-  }
-  return [...known.values()]
-}
-
-/** Every device Jellyfin has seen: the players a playback flow can follow. Needs an administrator's key. */
-export const playersRead: Read<ReadonlyArray<Player>> = {
-  service: "jellyfin",
-  path: "/Devices",
-  schema: readAs(DevicesResult, Players, playersOf)
-}
-
 const Session = Schema.Struct({
   Id: Schema.String,
   DeviceName: Schema.optional(Schema.String),
+  UserName: Schema.optional(Schema.NullOr(Schema.String)),
   NowPlayingItem: Schema.optional(Schema.Struct({
     Id: Schema.String,
     Name: Schema.String,
+    /** `Movie`, `Episode`, or what Quai knows no title of (a trailer, a music video). */
+    Type: Schema.optional(Schema.String),
+    /** An episode's series, by Jellyfin's id. */
+    SeriesId: Schema.optional(Schema.NullOr(Schema.String)),
+    /** The item's own: a movie's are its title's, an episode's are not its series'. */
+    ProviderIds: Schema.optional(Schema.NullOr(Schema.Record(Schema.String, Schema.String))),
     SeriesName: Schema.optional(Schema.String),
     ParentIndexNumber: Schema.optional(Schema.Number),
     IndexNumber: Schema.optional(Schema.Number),
@@ -200,10 +176,21 @@ const Session = Schema.Struct({
 })
 export const Sessions = Schema.Array(Session)
 
+type NowPlaying = NonNullable<(typeof Session.Type)["NowPlayingItem"]>
+
+/** The title an item playing is of: an episode's series, to ask its ids of; a movie, with its own. */
+const playingOf = (item: NowPlaying): PlayingOf | undefined => {
+  if (item.SeriesId) return { kind: "series", id: item.SeriesId }
+  if (item.Type !== "Movie") return undefined
+  const ids = Object.entries(item.ProviderIds ?? {}).map(([provider, id]) => [provider.toLowerCase(), id] as const)
+  return { kind: "movie", id: item.Id, ids }
+}
+
 export const playingFrom = (sessions: typeof Sessions.Type): ReadonlyArray<Playing> =>
   sessions.flatMap((session) => {
     const item = session.NowPlayingItem
     if (item === undefined) return []
+    const of = playingOf(item)
     const episode =
       item.SeriesName !== undefined && item.ParentIndexNumber !== undefined && item.IndexNumber !== undefined
         ? episodeTitle(item.SeriesName, item.ParentIndexNumber, item.IndexNumber)
@@ -218,7 +205,9 @@ export const playingFrom = (sessions: typeof Sessions.Type): ReadonlyArray<Playi
       // Jellyfin ticks are 100 ns.
       remainingMs: runtime === undefined ? null : Math.max(0, (runtime - position) / 10_000),
       positionMs: position / 10_000,
-      runtimeMs: runtime === undefined ? null : runtime / 10_000
+      runtimeMs: runtime === undefined ? null : runtime / 10_000,
+      ...(session.UserName ? { viewer: session.UserName } : {}),
+      ...(of === undefined ? {} : { of })
     }]
   })
 
@@ -294,7 +283,18 @@ const watched = (reads: HomeReads["Service"]) =>
 export const jellyfinServer: MediaServer = {
   service: "jellyfin",
   playingRead,
-  playersRead,
+  viewersRead: { service: "jellyfin", path: "/Users", schema: readAs(Users, Viewers, viewersOf) },
+  titlesRead: (ids, listedAs) => ({
+    service: "jellyfin",
+    // Recursive as every other `/Items` read: the titles live in a library folder, not at the root.
+    path: query("/Items", {
+      ...(listedAs === null ? {} : { userId: listedAs }),
+      Ids: [...ids].sort().join(","),
+      Recursive: "true",
+      Fields: "ProviderIds"
+    }),
+    schema: readAs(ItemsResult, ServerTitles, titlesOf)
+  }),
   // Jellyfin toggles by itself, and needs the session alone, which the subject names.
   control: (command, subjectKey) => {
     // A playback whose key names another server (Plex) is none of Jellyfin's.

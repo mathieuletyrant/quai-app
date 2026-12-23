@@ -3,46 +3,6 @@ import Foundation
 typealias Flow = Components.Schemas.Flow
 typealias FlowStep = Components.Schemas.FlowStep
 
-extension Components.Schemas.IphoneFlow {
-    /// The flow itself, as the editor changes and saves it; `devices` stays with the list.
-    var flow: Flow {
-        Flow(
-            id: id,
-            name: name,
-            builtIn: builtIn,
-            enabled: enabled,
-            color: color,
-            icon: icon,
-            subject: subject,
-            filter: filter,
-            steps: steps,
-            endOn: endOn,
-            lingerMinutes: lingerMinutes,
-            stalledAfterMinutes: stalledAfterMinutes,
-            expireAfterMinutes: expireAfterMinutes
-        )
-    }
-}
-
-extension Components.Schemas.FlowFilter {
-    /// Whether a playback flow follows a player: every one while it names none.
-    func follows(_ device: String) -> Bool {
-        guard let devices, !devices.isEmpty else { return true }
-        return devices.contains(device)
-    }
-
-    /// One device checked or unchecked among those offered. Back to every device once all are
-    /// checked, so a player a media server sees later is followed too; none checked is every device too,
-    /// as Quai reads it (the editor keeps the last one on).
-    func following(_ device: String, _ followed: Bool, among offered: [String]) -> Self {
-        var chosen = Set(offered.filter(follows))
-        if followed { chosen.insert(device) } else { chosen.remove(device) }
-        var next = self
-        next.devices = chosen.isEmpty || chosen.isSuperset(of: offered) ? nil : offered.filter(chosen.contains)
-        return next
-    }
-}
-
 /// The events and buttons a flow is built from, as Quai Home lists them.
 struct FlowCatalog: Sendable {
     let events: [Components.Schemas.CatalogEvent]
@@ -232,28 +192,11 @@ enum FlowEditing {
         min(1, flow.steps.count - 1)
     }
 
-    /// The flows as Connection keeps them, with one just saved: in its place, its devices kept, or
-    /// added at the end.
-    static func keeping(_ flow: Flow, in flows: [Components.Schemas.IphoneFlow]) -> [Components.Schemas.IphoneFlow] {
-        let kept = Components.Schemas.IphoneFlow(
-            id: flow.id,
-            name: flow.name,
-            builtIn: flow.builtIn,
-            enabled: flow.enabled,
-            color: flow.color,
-            icon: flow.icon,
-            subject: flow.subject,
-            filter: flow.filter,
-            steps: flow.steps,
-            endOn: flow.endOn,
-            lingerMinutes: flow.lingerMinutes,
-            stalledAfterMinutes: flow.stalledAfterMinutes,
-            expireAfterMinutes: flow.expireAfterMinutes,
-            devices: flows.first { $0.id == flow.id }?.devices
-        )
-        guard let index = flows.firstIndex(where: { $0.id == flow.id }) else { return flows + [kept] }
+    /// The flows as Connection keeps them, with one just saved: in its place, or added at the end.
+    static func keeping(_ flow: Flow, in flows: [Flow]) -> [Flow] {
+        guard let index = flows.firstIndex(where: { $0.id == flow.id }) else { return flows + [flow] }
         var next = flows
-        next[index] = kept
+        next[index] = flow
         return next
     }
 

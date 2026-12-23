@@ -11,8 +11,8 @@ struct FlowSubjectsTests {
         try JSONDecoder().decode([RunningActivity].self, from: Data("[\(json)]".utf8))
     }
 
-    private func flows(_ json: String) throws -> [Components.Schemas.IphoneFlow] {
-        try JSONDecoder().decode([Components.Schemas.IphoneFlow].self, from: Data("[\(json)]".utf8))
+    private func flows(_ json: String) throws -> [Components.Schemas.Flow] {
+        try JSONDecoder().decode([Components.Schemas.Flow].self, from: Data("[\(json)]".utf8))
     }
 
     @Test func learnsANewFlowsSubjectBeforeItsActivityShows() async throws {

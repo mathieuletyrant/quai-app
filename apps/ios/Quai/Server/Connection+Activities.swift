@@ -61,7 +61,7 @@ extension Connection {
     static func shown(
         _ activities: [RunningActivity],
         known: [String: Components.Schemas.FlowSubject],
-        load: () async -> [Components.Schemas.IphoneFlow]?
+        load: () async -> [Components.Schemas.Flow]?
     ) async -> (activities: [RunningActivity], subjects: [String: Components.Schemas.FlowSubject]) {
         await (activities, subjects(for: activities, known: known, load: load))
     }
@@ -71,7 +71,7 @@ extension Connection {
     static func subjects(
         for activities: [RunningActivity],
         known: [String: Components.Schemas.FlowSubject],
-        load: () async -> [Components.Schemas.IphoneFlow]?
+        load: () async -> [Components.Schemas.Flow]?
     ) async -> [String: Components.Schemas.FlowSubject] {
         guard activities.contains(where: { known[$0.attributes.flowId] == nil }), let all = await load() else { return known }
         return Dictionary(all.map { ($0.id, $0.subject) }, uniquingKeysWith: { first, _ in first })

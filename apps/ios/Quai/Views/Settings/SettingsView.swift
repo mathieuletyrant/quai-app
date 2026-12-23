@@ -30,13 +30,6 @@ struct SettingsView: View {
         return names.isEmpty ? "None" : names.joined(separator: ", ")
     }
 
-    /// A flow's row: how many players a playback flow follows, else nothing (a flow
-    /// listed is shown; one this iPhone doesn't want is deleted).
-    static func state(of flow: Components.Schemas.IphoneFlow) -> String {
-        guard flow.subject == .playback, let devices = flow.filter.devices, !devices.isEmpty else { return "" }
-        return devices.count == 1 ? "1 player" : "\(devices.count) players"
-    }
-
     /// "3.15.2", or nothing until Quai Home answered.
     private var homeVersion: String { connection.health?.version ?? "" }
 
@@ -136,6 +129,18 @@ struct SettingsView: View {
                         .accessibilityIdentifier("theme")
                         // Straight to Radarr and Sonarr, or requested in Seerr: nothing to choose without Seerr.
                         if connection.offersRequester { RequesterPicker() }
+                        // Whose playbacks it follows: nothing to choose without a media server.
+                        if connection.offersViewers {
+                            NavigationLink {
+                                ViewersView()
+                            } label: {
+                                ListRow(title: "Viewers", systemImage: "person.2.fill", iconColor: Palette.secondaryText, chevron: true) {
+                                    Text(connection.followedViewers.value).lineLimit(1)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("viewers")
+                        }
                     }
 
                     GroupedSection(header: "Posters") {

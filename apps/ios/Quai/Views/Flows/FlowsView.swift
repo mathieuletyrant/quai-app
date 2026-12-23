@@ -9,7 +9,7 @@ struct FlowsView: View {
     @State private var asking = Asking()
 
     private var all: [Flow] {
-        connection.flows?.map(\.flow) ?? []
+        connection.flows ?? []
     }
 
     var body: some View {
@@ -26,12 +26,7 @@ struct FlowsView: View {
                             NavigationLink {
                                 FlowEditorView(start: .existing(flow.id))
                             } label: {
-                                ListRow(
-                                    title: flow.name,
-                                    systemImage: flow.icon,
-                                    iconColor: Palette.flow(flow.color),
-                                    value: SettingsView.state(of: flow)
-                                )
+                                ListRow(title: flow.name, systemImage: flow.icon, iconColor: Palette.flow(flow.color), value: "")
                             }
                             .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 14))
                             .listRowBackground(Palette.tile)

@@ -32,6 +32,19 @@ const onEvents = (
     return { state: after, pushes: [...before.pushes, ...pushes] }
   }, { state, pushes: [] })
 
+/** Keeps each playback's last reading as one to hear again, and drops those that stopped. */
+const noteReadings = (
+  readings: Map<string, { readonly event: FlowEvent; readonly at: number }>,
+  events: ReadonlyArray<FlowEvent>,
+  at: number
+) => {
+  for (const event of events) {
+    if (event.subject?.kind !== "playback") continue
+    if (event.type === "playback.stopped") readings.delete(event.subject.key)
+    else readings.set(event.subject.key, { event: { ...event, type: "playback.progress" }, at })
+  }
+}
+
 type Send = (pushes: ReadonlyArray<Push>) => Effect.Effect<void>
 
 const keep: Send = () => Effect.void
@@ -48,6 +61,11 @@ export class Activities extends Context.Service<Activities, {
    * the order the engine made them, whichever fiber made them (the Hub's events and its heartbeat).
    */
   readonly handle: (events: FlowEvent | ReadonlyArray<FlowEvent>, send?: Send) => Effect.Effect<ReadonlyArray<Push>>
+  /**
+   * Every playback's last reading, heard again: an iPhone that just changed the viewers it follows
+   * gets theirs, and loses the others', without waiting for the server's next reading.
+   */
+  readonly playbacksAgain: (send?: Send) => Effect.Effect<ReadonlyArray<Push>>
   readonly tick: (send?: Send) => Effect.Effect<ReadonlyArray<Push>>
   /** The title of this key (`movieKey`, `seriesKey`) was deleted: its activities end and are forgotten. */
   readonly deleted: (titleKey: string, send?: Send) => Effect.Effect<ReadonlyArray<Push>>
@@ -61,7 +79,13 @@ export class Activities extends Context.Service<Activities, {
       const store = yield* HomeDocuments
       const flowStore = yield* FlowStore
       const lock = yield* Semaphore.make(1)
+      // In memory only: after a restart, the next reading says what plays.
+      const readings = new Map<string, { readonly event: FlowEvent; readonly at: number }>()
       const load = Effect.map(store.get(activitiesKey), (stored) => fromStored(Option.getOrUndefined(stored)))
+      // No playback flow on: the media servers are no longer read, so a playback may stop unseen.
+      const forgetUnwatched = (flows: Parameters<typeof onTick>[1]) => {
+        if (!flows.some((flow) => flow.enabled && flow.subject === "playback")) readings.clear()
+      }
       const run = (
         transition: (state: EngineState, flows: Parameters<typeof onTick>[1], now: number) => Result,
         send: Send
@@ -88,8 +112,23 @@ export class Activities extends Context.Service<Activities, {
           })
         )
       return {
-        handle: (events, send = keep) => run((state, flows, now) => onEvents(state, flows, [events].flat(), now), send),
-        tick: (send = keep) => run(onTick, send),
+        handle: (events, send = keep) =>
+          run((state, flows, now) => {
+            forgetUnwatched(flows)
+            noteReadings(readings, [events].flat(), now)
+            return onEvents(state, flows, [events].flat(), now)
+          }, send),
+        playbacksAgain: (send = keep) =>
+          run((state, flows, now) => {
+            forgetUnwatched(flows)
+            // However old: Quai Home sends a reading only when it changed, and a paused playback's doesn't.
+            return onEvents(state, flows, [...readings.values()].map((reading) => reading.event), now)
+          }, send),
+        tick: (send = keep) =>
+          run((state, flows, now) => {
+            forgetUnwatched(flows)
+            return onTick(state, flows, now)
+          }, send),
         deleted: (titleKey, send = keep) => run((state, _flows, now) => onDeleted(state, titleKey, now), send),
         removed: (key, send = keep) => run((state, _flows, now) => onRemoved(state, key, now), send),
         snapshot: Effect.orElseSucceed(load, () => emptyState)
