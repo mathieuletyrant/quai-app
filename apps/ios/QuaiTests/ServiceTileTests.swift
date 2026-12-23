@@ -13,12 +13,12 @@ struct ServiceTileTests {
     @Test func itsFigureWhatItCountsAndTwoLines() {
         let reading = ServiceTileReading(
             state(.radarr, figures: [
-                .init(what: "movies", count: 12480), .init(what: "wanted", count: 1112),
+                .init(what: "movies", count: 12_480), .init(what: "wanted", count: 1112),
                 .init(what: "size", bytes: 4_200_000_000_000), .init(what: "episodes", count: 3),
             ]),
             vpn: nil
         )
-        #expect(reading.figure == 12480.formatted())
+        #expect(reading.figure == 12_480.formatted())
         #expect(!reading.worded && !reading.alert)
         #expect(reading.caption == "movies")
         // Two lines at most, the next figures in order.
@@ -27,20 +27,21 @@ struct ServiceTileTests {
 
     @Test func oneOfSomethingIsSaidInTheSingular() {
         #expect(ServiceTileReading(state(.radarr, figures: [.init(what: "movies", count: 1)]), vpn: nil).caption == "movie")
-        #expect(ServiceTileReading(state(.seerr, figures: [.init(what: "toAnswer", count: 1)]), vpn: nil).caption == "request to answer")
-        #expect(ServiceTileReading(state(.seerr, figures: [.init(what: "toAnswer", count: 0)]), vpn: nil).caption == "requests to answer")
+        #expect(ServiceTileReading(state(.radarr, figures: [.init(what: "movies", count: 0)]), vpn: nil).caption == "movies")
+        // Short enough to stand beside its figure: the service's name says of what.
+        #expect(ServiceTileReading(state(.seerr, figures: [.init(what: "toAnswer", count: 2)]), vpn: nil).caption == "to answer")
     }
 
     @Test func aLargeCountIsShortenedAndAMomentIsATimeTodayADateAnotherDay() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
         let now = Date(timeIntervalSince1970: 1_797_000_000)
-        #expect(ServiceTileReading.value(of: .init(what: "episodes", count: 99999)) == 99999.formatted())
+        #expect(ServiceTileReading.value(of: .init(what: "episodes", count: 99_999)) == 99_999.formatted())
         #expect(ServiceTileReading.value(of: .init(what: "episodes", count: 128_000)) == 128_000.formatted(.number.notation(.compactName)))
         let later = now.addingTimeInterval(600)
         #expect(ServiceTileReading.value(of: .init(what: "nextRun", at: later.timeIntervalSince1970 * 1000), now: now, calendar: calendar)
             == later.formatted(date: .omitted, time: .shortened))
-        let nextWeek = now.addingTimeInterval(5 * 86400)
+        let nextWeek = now.addingTimeInterval(5 * 86_400)
         #expect(ServiceTileReading.value(of: .init(what: "next", at: nextWeek.timeIntervalSince1970 * 1000), now: now, calendar: calendar)
             == nextWeek.formatted(.dateTime.month(.abbreviated).day()))
         // A figure that carries nothing has no value.
@@ -69,7 +70,7 @@ struct ServiceTileTests {
     @Test func gluetunShowsItsVpnUpWhereItComesOutDownItsStatus() {
         let up = ServiceTileReading(
             state(.gluetun),
-            vpn: .init(status: "running", up: true, place: "Amsterdam, Netherlands", address: "185.107.56.20", forwardedPort: 51413)
+            vpn: .init(status: "running", up: true, place: "Amsterdam, Netherlands", address: "185.107.56.20", forwardedPort: 51_413)
         )
         #expect(up.figure == "Amsterdam, Netherlands" && up.worded && !up.alert && up.caption == "VPN up")
         #expect(up.lines == [Line(label: "Address", value: "185.107.56.20"), Line(label: "Port", value: "51413")])
