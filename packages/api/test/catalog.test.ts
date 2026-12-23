@@ -14,11 +14,11 @@ describe("flow rules", () => {
     }
   })
 
-  it("the download flow names each step for what is true from its event on: Imported, once the import is done", () => {
+  it("the download flow names each step for what is true from its event on: Importing, once it is downloaded", () => {
     expect(download.steps.map((step) => [step.on, step.label])).toEqual([
       ["media.added", "Searching"],
       ["media.grabbed", "Downloading"],
-      ["media.imported", "Imported"],
+      ["media.downloaded", "Importing"],
       ["media.available", "Ready to watch"]
     ])
   })

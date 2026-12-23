@@ -32,26 +32,20 @@ const decodeSeeded = Schema.decodeUnknownOption(Seeded)
 const isBuiltIn = (id: string) => builtInFlows.some((shipped) => shipped.id === id)
 
 /**
- * The labels a built-in flow's step was shipped with before, by flow and step event: an iPhone's
- * copy that still has one reads the label shipped now. Its own words on that step are kept.
+ * An iPhone's download flow from before Downloaded (GLOSSARY) was an event: its copy of the step
+ * shipped as Importing, on Imported, is read on Downloaded, as it ships now. Only where the copy
+ * kept what was shipped (the step's id, label and event, no step on Downloaded) and another step
+ * follows: last, it ends the activity once imported, which the iPhone may have chosen.
  */
-const labelsBefore: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<string>>>>> = {
-  // "Importing" showed from the import done on, while the media server was awaited.
-  download: { "media.imported": ["Importing"] }
-}
-
-/** An iPhone's flow with the labels shipped now, where it kept those shipped before. */
-export const relabelled = (flow: Flow): Flow => {
-  const before = labelsBefore[flow.id]
-  const shipped = builtInFlows.find((builtIn) => builtIn.id === flow.id)
-  if (before === undefined || shipped === undefined) return flow
-  return {
-    ...flow,
-    steps: flow.steps.map((step) => {
-      const now = shipped.steps.find((candidate) => candidate.on === step.on)
-      return now !== undefined && before[step.on]?.includes(step.label) === true ? { ...step, label: now.label } : step
-    })
-  }
+export const onDownloaded = (flow: Flow): Flow => {
+  const index = flow.steps.findIndex((step) =>
+    step.id === "importing" && step.label === "Importing" && step.on === "media.imported"
+  )
+  const kept = flow.id === "download" && index >= 0 && index < flow.steps.length - 1 &&
+    !flow.steps.some((step) => step.on === "media.downloaded")
+  return kept
+    ? { ...flow, steps: flow.steps.map((step, at) => at === index ? { ...step, on: "media.downloaded" } : step) }
+    : flow
 }
 
 /** A key under `flows/` and what it holds: one iPhone's flow, or a flow of the home from before (one segment). */
@@ -121,7 +115,7 @@ export class FlowStore extends Context.Service<FlowStore, {
             if (parts === null || !paired.has(parts.deviceId) || Option.isNone(flow)) continue
             flows.set(parts.deviceId, [
               ...(flows.get(parts.deviceId) ?? []),
-              relabelled({ ...flow.value, id: parts.id })
+              onDownloaded({ ...flow.value, id: parts.id })
             ])
           }
           return flows

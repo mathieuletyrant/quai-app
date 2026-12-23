@@ -36,35 +36,61 @@ describe("each iPhone's flows", () => {
       )
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("an iPhone paired before the step was renamed reads Imported, on the label it never changed alone", () =>
+  it.effect("an iPhone paired before Downloaded reads its Importing step on it, where it kept the step as shipped", () =>
     Effect.gen(function*() {
       const home = yield* connectedHome
       const store = yield* FlowStore
       const phone = yield* pair("Mathieu")
       const download = builtInFlows.find((flow) => flow.id === "download")!
-      const before = (label: string) => ({
+      type Step = typeof download.steps[number]
+      const before = (change: (step: Step) => Step = (step) => step) => ({
         ...download,
         color: "#123456",
-        steps: download.steps.map((step) => step.on === "media.imported" ? { ...step, label } : step)
+        steps: download.steps.map((step) => step.id === "importing" ? change({ ...step, on: "media.imported" }) : step)
       })
-      const labels = (flows: ReadonlyArray<typeof download>, id: string) =>
-        flows.find((flow) => flow.id === id || flow.id === `${phone}:${id}`)!.steps.map((step) => step.label)
-
+      const events = (flows: ReadonlyArray<typeof download>, id: string) =>
+        flows.find((flow) => flow.id === id || flow.id === `${phone}:${id}`)!.steps.map((step) => step.on)
+      const shippedEvents = download.steps.map((step) => step.on)
+      const beforeEvents = before().steps.map((step) => step.on)
       // Seeded first: what follows is what it kept since.
       yield* store.of(phone)
-      // As shipped before: its other edits are kept, for the app and for the engine.
-      home.documents.set(`flows/${phone}/download`, before("Importing"))
-      // The same words on a flow of its own, and on another step: left as they are.
-      home.documents.set(`flows/${phone}/anime`, { ...before("Importing"), id: "anime", name: "Anime", builtIn: false })
-      const mine = yield* store.of(phone)
-      expect(labels(mine, "download")).toEqual(["Searching", "Downloading", "Imported", "Ready to watch"])
-      expect(mine.find((flow) => flow.id === "download")!.color).toBe("#123456")
-      expect(labels(yield* store.all, "download")).toEqual(["Searching", "Downloading", "Imported", "Ready to watch"])
-      expect(labels(mine, "anime")).toContain("Importing")
 
-      // A label it chose is its own.
-      home.documents.set(`flows/${phone}/download`, before("Copying"))
-      expect(labels(yield* store.of(phone), "download")).toContain("Copying")
+      // As shipped before: its other edits are kept, for the app and for the engine.
+      home.documents.set(`flows/${phone}/download`, before())
+      // The same step in a flow of its own: left as it is.
+      home.documents.set(`flows/${phone}/anime`, { ...before(), id: "anime", name: "Anime", builtIn: false })
+      const mine = yield* store.of(phone)
+      expect(events(mine, "download")).toEqual(shippedEvents)
+      expect(mine.find((flow) => flow.id === "download")!.color).toBe("#123456")
+      expect(events(yield* store.all, "download")).toEqual(shippedEvents)
+      expect(events(mine, "anime")).toEqual(beforeEvents)
+
+      // A step it renamed is its own.
+      home.documents.set(`flows/${phone}/download`, before((step) => ({ ...step, label: "Copying" })))
+      expect(events(yield* store.of(phone), "download")).toEqual(beforeEvents)
+
+      // Last, it ends the activity once imported: that stays.
+      const cut = before()
+      home.documents.set(`flows/${phone}/download`, { ...cut, steps: cut.steps.slice(0, 3) })
+      expect(events(yield* store.of(phone), "download")).toEqual(beforeEvents.slice(0, 3))
+
+      // Downloaded already a step of it: nothing to move.
+      const both = before()
+      home.documents.set(`flows/${phone}/download`, {
+        ...both,
+        steps: [
+          ...both.steps.slice(0, 2),
+          { ...both.steps[2]!, id: "downloaded", on: "media.downloaded" },
+          ...both.steps.slice(2)
+        ]
+      })
+      expect(events(yield* store.of(phone), "download")).toEqual([
+        "media.added",
+        "media.grabbed",
+        "media.downloaded",
+        "media.imported",
+        "media.available"
+      ])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("the home's flows from before, and the choices each iPhone made on them, aren't carried over", () =>

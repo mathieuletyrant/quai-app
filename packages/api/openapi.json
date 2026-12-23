@@ -8379,6 +8379,7 @@
         "enum": [
           "media.added",
           "media.grabbed",
+          "media.downloaded",
           "media.imported",
           "media.importBlocked",
           "media.available",
