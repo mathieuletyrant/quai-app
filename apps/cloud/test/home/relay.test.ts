@@ -14,7 +14,7 @@ import { createPublicKey } from "node:crypto"
 import { gzipSync } from "node:zlib"
 import { maxChannelsPerHome } from "../../src/home/HomeChannels.ts"
 import { HomeLinks, HomeRoute, pushLimit, Timing } from "../../src/home/HomeLinks.ts"
-import { Homes, HomesRoute } from "../../src/home/Homes.ts"
+import { Homes, HomesRoute, neverAPage } from "../../src/home/Homes.ts"
 import { makeApns } from "../../src/push/ApnsClient.ts"
 import { settle } from "../fakeHome.ts"
 import { type AppAnswer, linkedHomeKey, type LinkedHomeOptions, makeLinkedHome, otherHomeKey } from "./linkedHome.ts"
@@ -115,7 +115,10 @@ const request = (
       status: response.status,
       text,
       contentType: response.headers["content-type"],
-      encoding: response.headers["content-encoding"]
+      encoding: response.headers["content-encoding"],
+      // What tells a browser the answer is data, never a page (`neverAPage`).
+      sniffing: response.headers["x-content-type-options"],
+      contentPolicy: response.headers["content-security-policy"]
     }
   })
 
@@ -220,7 +223,9 @@ describe("the app relay", () => {
         status: 200,
         text: library,
         contentType: "application/json",
-        encoding: "gzip"
+        encoding: "gzip",
+        sniffing: neverAPage["x-content-type-options"],
+        contentPolicy: neverAPage["content-security-policy"]
       })
       expect(yield* request("GET", "/api/health", { token })).toMatchObject({
         status: 200,
@@ -339,6 +344,27 @@ describe("the app relay", () => {
       const home = yield* homeRunningQuai({ answerApp: () => ({ status: 200, body: "\"mine\"" }) })
       expect((yield* request("GET", "/api/library", { token: "an-old-secret" })).status).toBe(503)
       expect(home.appRequests).toEqual([])
+    }).pipe(Effect.provide(Cloud)))
+
+  it.effect("a request that names no home isn't relayed to the only home connected", () =>
+    Effect.gen(function*() {
+      const home = yield* homeRunningQuai({ answerApp: () => ({ status: 200, body: "\"mine\"" }) })
+      expect((yield* request("GET", "/api/library")).status).toBe(503)
+      expect((yield* request("POST", "/api/devices", { body: { name: "no code" } })).status).toBe(503)
+      expect((yield* request("POST", "/api/devices", { body: { code: 12345678 } })).status).toBe(503)
+      expect(home.appRequests).toEqual([])
+    }).pipe(Effect.provide(Cloud)))
+
+  it.effect("what a home answers is never a page of the Cloud's: no script of it runs at the Cloud's address", () =>
+    Effect.gen(function*() {
+      const home = yield* homeRunningQuai({
+        answerApp: () => ({ status: 200, contentType: "text/html", body: "<script>alert(1)</script>" })
+      })
+      const answer = yield* request("GET", "/api/library", { token: DeviceToken.make(home.homeId) })
+      expect(answer.text).toBe("<script>alert(1)</script>")
+      expect(answer.contentType).toBe("text/html")
+      expect(answer.sniffing).toBe("nosniff")
+      expect(answer.contentPolicy).toBe("default-src 'none'; sandbox")
     }).pipe(Effect.provide(Cloud)))
 
   it.effect("a legacy token goes to the one home QUAI_HOME_ID explicitly pins", () =>

@@ -53,6 +53,16 @@ const updateRequired = (refusal: Refusal, cloudVersion: string) =>
   }, { status: 503 })
 
 /**
+ * What a browser is told of every answer a home made: it is data, never a page. A home chooses its
+ * answer's type and body, and any Quai Home may link to a Cloud: without these, one could have its
+ * own page and scripts shown at the Cloud's address. The app reads neither header.
+ */
+export const neverAPage = {
+  "x-content-type-options": "nosniff",
+  "content-security-policy": "default-src 'none'; sandbox"
+} as const
+
+/**
  * What the home answered, as the app gets it. A body the home compressed goes on as it is: the app
  * asked for it (`accept-encoding` is relayed), and the Cloud never reads it.
  */
@@ -63,9 +73,9 @@ const answered = (answer: AppRelayResponse) => {
     ? HttpServerResponse.uint8Array(Buffer.from(answer.body, "base64"), {
       status: answer.status,
       contentType,
-      headers: { "content-encoding": "gzip", vary: "accept-encoding" }
+      headers: { ...neverAPage, "content-encoding": "gzip", vary: "accept-encoding" }
     })
-    : HttpServerResponse.text(answer.body, { status: answer.status, contentType })
+    : HttpServerResponse.text(answer.body, { status: answer.status, contentType, headers: neverAPage })
 }
 
 /**
@@ -94,10 +104,11 @@ export const relayed = (relay: AppRelay): HomeHttp =>
 /**
  * Where each request of the app goes: to the home it is for, relayed (`relayed`). An iPhone's by
  * its token's home id, a pairing by the home that said its code is open. A token from before
- * several homes, or a request that names none, goes to the only home connected, when there is
- * exactly one. With no home to send it to, the app is told its home is offline (503), or to update
- * when the Cloud refused its home for its protocol; the Cloud's own health (`/api/health` naming no
- * home) answers here.
+ * several homes goes to the one home `QUAI_HOME_ID` pins. A request that names no home (no token,
+ * no pairing code) reaches none, not even the only one connected: a home hears only from who holds
+ * something of its own. With no home to send it to, the app is told its home is offline (503), or
+ * to update when the Cloud refused its home for its protocol; the Cloud's own health
+ * (`/api/health` naming no home) answers here.
  */
 export class Homes extends Context.Service<Homes, {
   /** The routes that answer this request. */
@@ -125,12 +136,6 @@ export class Homes extends Context.Service<Homes, {
 
     const relayedTo = (relay: Option.Option<AppRelay>) =>
       Option.match(relay, { onNone: () => offline, onSome: relayed })
-
-    /** The only home connected, when there is exactly one: where what names no home may go. */
-    const onlyHome = Effect.gen(function*() {
-      const homes = yield* links.homeIds
-      return homes.length === 1 ? yield* links.relayOf(homes[0]!) : Option.none<AppRelay>()
-    })
 
     /** A legacy token goes only to the one home explicitly pinned, never to an arbitrary connected home. */
     const legacyHome = Effect.gen(function*() {
@@ -163,7 +168,7 @@ export class Homes extends Context.Service<Homes, {
         const code = yield* pairingCodeOf(request)
         if (Option.isSome(code)) return relayedTo(yield* pairingHome(code.value))
         if (request.method === "GET" && pathOf(request.url) === "/api/health") return health
-        return relayedTo(yield* onlyHome)
+        return offline
       })
 
     return { appFor } satisfies Homes["Service"]
