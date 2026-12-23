@@ -111,7 +111,6 @@ struct FlowEditingTests {
         #expect(StepShowing.offered(for: .media) == [.progress, .speed, .eta])
         #expect(StepShowing.offered(for: .playback) == [.timer])
         #expect(StepShowing.offered(for: .request).isEmpty)
-        #expect(StepShowing.offered(for: .day) == [.list])
         let shown = StepShowing.progress.setting(true, in: .init())
         #expect(StepShowing.progress.isOn(in: shown))
         #expect(StepShowing.progress.setting(false, in: shown).progress == nil)

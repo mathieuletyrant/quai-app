@@ -32,27 +32,6 @@ describe("test script", () => {
     })
   })
 
-  it("today's releases: a few lines ticked off, the whole count, then all here", () => {
-    const today = builtInFlows.find((flow) => flow.id === "today")!
-    const beats = testScript(today, 0, "t")
-    expect(beats.map((beat) => `${beat.push._tag}:${beat.push.activity.stepIndex}`)).toEqual([
-      "Start:0",
-      "Update:0",
-      "End:1"
-    ])
-    expect(beats[0]!.push.activity.title).toBe("Today (test)")
-    expect(beats.map((beat) => [beat.push.activity.values.here, beat.push.activity.values.total])).toEqual([[1, 4], [
-      2,
-      4
-    ], [4, 4]])
-    expect(beats[0]!.push.activity.values.items?.map((item) => item.state)).toEqual([
-      "done",
-      "active",
-      "waiting",
-      "waiting"
-    ])
-  })
-
   describe("a button pressed on a test", () => {
     const beats = testScript(requestFlow, 0, "t")
     const toApprove = beats[0]!.push.activity

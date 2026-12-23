@@ -84,6 +84,7 @@ struct ServerSession: Sendable, Equatable {
             ReachabilityMiddleware(lost: lost),
             RequestLogMiddleware(),
             QuaiErrorsMiddleware(),
+            RetiredFlowsMiddleware(),
             AccessHeadersMiddleware(headers: accessHeaders),
             BearerMiddleware(token: token),
         ]

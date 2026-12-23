@@ -103,6 +103,11 @@ export interface AlertRecipient extends Recipient {
   readonly name: string
 }
 
+/** An iPhone notified of today's releases, and the time of day it chose ("09:00"). */
+export interface TodaysReleasesRecipient extends AlertRecipient {
+  readonly at: string
+}
+
 /** `devices/<id>`: one paired iPhone. Its bearer token is kept as a SHA-256 hash only. */
 export const DeviceDocument = Schema.Struct({
   id: Schema.String,
@@ -304,6 +309,8 @@ export class Devices extends Context.Service<Devices, {
   readonly notificationRecipient: (id: DeviceId) => Effect.Effect<Option.Option<AlertRecipient>, HomeOffline>
   /** The kinds of gone at least one iPhone turned on: what is worth watching. */
   readonly goneWanted: Effect.Effect<ReadonlyArray<GoneKind>, HomeOffline>
+  /** The iPhones notified of today's releases: notifications allowed, a time chosen. */
+  readonly todaysReleasesRecipients: Effect.Effect<ReadonlyArray<TodaysReleasesRecipient>, HomeOffline>
   /** The iPhones notified of a new fix of this kind: notifications allowed, the kind wanted. */
   readonly fixRecipients: (kind: FixKind) => Effect.Effect<ReadonlyArray<AlertRecipient>, HomeOffline>
   /** The kinds of fix at least one iPhone that can be notified wants: what is worth working out. */
@@ -573,6 +580,14 @@ export class Devices extends Context.Service<Devices, {
 
         goneRecipients: (kind) =>
           Effect.map(all, (devices) => notified(devices, (device) => (device.preferences.gone ?? []).includes(kind))),
+
+        todaysReleasesRecipients: Effect.map(all, (devices) =>
+          devices.flatMap((device) => {
+            const at = device.preferences.todaysReleasesAt
+            return at === undefined
+              ? []
+              : Option.toArray(Option.map(recipientOf(device), (recipient) => ({ ...recipient, at })))
+          })),
 
         notificationRecipient: (id) => Effect.map(one(id), Option.flatMap(recipientOf)),
 

@@ -29,12 +29,6 @@ import { makeWebhookSetups } from "./noWebhook.ts"
 /** The engine's housekeeping pace, and how often the watches are checked against the flows. */
 export const heartbeat = "5 seconds"
 
-/**
- * How long after a webhook its service's watches are read again: the time Radarr or Sonarr takes to show it in
- * its queue and calendar, and one reading for a whole season imported.
- */
-export const webhookSettleMs = 5000
-
 /** "Radarr, Sonarr", or "no service". */
 const servicesText = (services: LinkedHome["services"]) =>
   services.length === 0 ? "no service" : services.map((service) => journalSourceNames[service]).join(", ")
@@ -49,7 +43,7 @@ const linkedNote = (home: LinkedHome) => ({
 const makeRepeats = () => {
   const last = new Map<string, string>()
   return (event: FlowEvent): boolean => {
-    const key = `${event.flowId ?? ""}|${event.subject?.key ?? ""}`
+    const key = event.subject?.key ?? ""
     const what = `${event.type}|${event.downloadId ?? ""}`
     if (last.get(key) === what) return true
     last.delete(key)
@@ -124,11 +118,8 @@ export class Hub extends Context.Service<Hub, {
     let sent: Sent | null = null
     const repeated = makeRepeats()
     const webhookSetups = makeWebhookSetups()
-    const scope = yield* Effect.scope
     /** One list sent at a time: the last one sent is the last one asked for. */
     const sending = yield* Semaphore.make(1)
-    /** The services whose watches are about to be read again after a webhook. */
-    const settling = new Set<Service>()
 
     const apply = (events: ReadonlyArray<FlowEvent>) =>
       events.length === 0 ? Effect.void : Effect.asVoid(engine.handle(events, notifier.send))
@@ -195,22 +186,6 @@ export class Hub extends Context.Service<Hub, {
         )
       }))
     const sync = send()
-
-    /** After a webhook, the watches that show what it is about, once for all those that come together. */
-    const readAgainSoon = (service: Service) =>
-      Effect.suspend(() => {
-        const shown = [...(sent?.owners.values() ?? [])].some(({ watch, watcher }) =>
-          watcher.afterWebhook === true && watch.service === service
-        )
-        if (!shown || settling.has(service)) return Effect.void
-        settling.add(service)
-        return Effect.sleep(webhookSettleMs).pipe(
-          Effect.andThen(Effect.sync(() => settling.delete(service))),
-          Effect.andThen(send([service])),
-          Effect.forkIn(scope),
-          Effect.asVoid
-        )
-      })
 
     /** Runs one integration's reading, then what it means, then the watches it may change. */
     const fromHome = (service: From, read: (ctx: WatchContext) => Effect.Effect<ReadonlyArray<Signal>>) =>
@@ -286,7 +261,7 @@ export class Hub extends Context.Service<Hub, {
           reader.read(event.body).pipe(
             Effect.catchTag("SchemaError", () => unreadableWebhook(event.service))
           ))
-      ).pipe(Effect.andThen(readAgainSoon(event.service)))
+      )
     }
 
     /** Quai Home's word on a webhook: its alert starts or ends, and the watches follow (its history, read instead). */

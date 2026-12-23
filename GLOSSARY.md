@@ -271,7 +271,7 @@ that fails is `InvalidSignature`, with what to do, never `Unauthorized`: the iPh
 paired.
 
 **iPhone preferences** (`DevicePreferences`). What one iPhone chooses for itself, in the app: what
-it is notified of (alerts, fixes, gone), its Home tiles, its requester. Its flows are its own, not
+it is notified of (alerts, fixes, gone, today's releases), its Home tiles, its requester. Its flows are its own, not
 preferences.
 
 **This home / This iPhone**. The app's words for whose a setting is. *This home*: the same for every
@@ -283,7 +283,7 @@ kind by kind, what notifies it. Off: no notification on this iPhone; what it is 
 in the app. Each kind has one name, the same on every screen: *Service down*, *Disk low*, *\*arr
 health*, *Not connectable*, *VPN down*; *Planned deletion*, *Import blocked*, *Stuck removal*, *No source*, *Not monitored*, *Low ratio*,
 *Ratio back*;
-*Planned deletion*, *Stuck removal*, *Seed cleanup* (gone).
+*Planned deletion*, *Stuck removal*, *Seed cleanup* (gone); *Today's releases*, with its time.
 
 **Home tiles** (`homeTiles`, `HomeLayout`). The tiles of the app's Home tab (Upcoming, *Added to
 library*, Wanted, *Downloaded*, *For you*, Storage, Services, Transfers, Trackers), on the **Board** and in the order an iPhone chose, without the ones it removed,
@@ -408,16 +408,16 @@ _Avoid_: Nobody
 
 **Flow** (`Flow`). The description of one kind of Live Activity: its subject and
 filter, its steps, and when it ends. Each paired iPhone's own: it starts with its copies of the
-built-in flows (Download, Playback, Requests, Today's releases), edits, deletes and resets
+built-in flows (Download, Playback, Requests), edits, deletes and resets
 them, makes its own from the same pieces, and its activities go to it alone. The engine runs every
 iPhone's flows, each by its owned id (`<deviceId>:<flowId>`).
 _Avoid_: automation, rule, workflow
 
 **Subject** (`FlowSubject`). What one activity follows: a title's download (*media*), a media server's
-*playback*, a Seerr *request*, or a *day*.
+*playback*, or a Seerr *request*.
 
 **Step** (`FlowStep`). One stage of a flow, entered by one catalog event, with what it shows
-(progress, timer, list…) and the actions it offers. 1 to 6 per flow.
+(progress, timer…) and the actions it offers. 1 to 6 per flow.
 
 **Event** (`EventType`, the catalog). Something a service did, normalized by its integration
 (`media.grabbed`, `playback.started`, `request.pending`). A *step event* moves an activity to its
@@ -820,8 +820,10 @@ _Avoid_: impact, ratio cost
 cinema release doesn't count). What Today's releases and Upcoming's *coming* rows are made of.
 _Avoid_: "release" alone, airing, calendar entry
 
-**Today's releases**. The built-in flow of subject *day*: one activity for the home's day, listing
-its release days and how many already have their file ("2 of 5 here").
+**Today's releases** (`TodaysReleases`, `todaysReleasesAt`). The notification of what the home's day
+has as release days, here already or not: once a day, at the time (home time) each iPhone chose in
+Settings → Upcoming, *Notify me when*. Off until turned on; nothing out, no notification.
+_Avoid_: daily digest, today's calendar, a flow (it was one)
 
 **Home time**. The time zone a home's day follows: the one the most recently seen iPhone reports,
 else Quai Home's `QUAI_TZ`, else UTC.

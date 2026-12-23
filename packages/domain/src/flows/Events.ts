@@ -1,4 +1,4 @@
-import type { ActivityItem, EventType, JournalMetadatum, PlayedTitle, TitleKind } from "@quai/api"
+import type { EventType, JournalMetadatum, PlayedTitle, TitleKind } from "@quai/api"
 
 /**
  * How to find a title in the media server: set by the service that imported it, read by the one
@@ -87,7 +87,6 @@ export type Subject =
     readonly of?: PlayedTitle
     readonly runtimeMs?: number
   }
-  | { readonly kind: "day"; readonly key: string; readonly title: string }
   | {
     readonly kind: "request"
     readonly key: string
@@ -107,11 +106,6 @@ export interface Values {
   readonly paused?: boolean
   readonly since?: number
   readonly detail?: string
-  /** A step showing a list: its lines. */
-  readonly items?: ReadonlyArray<ActivityItem>
-  /** With `items`: done, out of the whole list. */
-  readonly here?: number
-  readonly total?: number
 }
 
 /**
@@ -120,8 +114,6 @@ export interface Values {
  */
 export interface FlowEvent {
   readonly type: EventType
-  /** Only for this flow (a day flow starting at its own time); absent: every flow it concerns. */
-  readonly flowId?: string
   readonly subject?: Subject
   readonly downloadId?: string
   /** What the journal's line leaves out, as the service said it: a grab's indexer, release, quality. */

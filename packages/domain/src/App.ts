@@ -24,6 +24,7 @@ import { Library } from "./library/Library.ts"
 import { TitleSubtitles } from "./library/TitleSubtitles.ts"
 import { Channels } from "./push/Channels.ts"
 import { Notifier } from "./push/Notifier.ts"
+import { TodaysReleases } from "./releases/TodaysReleases.ts"
 import { Requests } from "./requests/Requests.ts"
 import { Services } from "./services/Services.ts"
 import { TransferReadings } from "./services/TransferReadings.ts"
@@ -65,6 +66,7 @@ export const HomeServices = Layer.mergeAll(
         Storage.layer,
         FreeUpSpace.layer,
         Upcoming.layer,
+        TodaysReleases.layer,
         Services.layer,
         Transfers.layer
       )

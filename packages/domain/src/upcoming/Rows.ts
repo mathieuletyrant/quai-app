@@ -21,6 +21,28 @@ export const episodeRange = (codes: ReadonlyArray<string>): string | undefined =
   return first.slice(0, 3) === last.slice(0, 3) ? `${first}–${last.slice(3)}` : `${first}–${last}`
 }
 
+/** The titles out on some days: a series' episodes of one day together, a movie alone. */
+export const releaseRows = (
+  dated: ReadonlyArray<{ readonly release: DayRelease; readonly day: string }>
+): ReadonlyArray<{
+  readonly day: string
+  readonly first: DayRelease
+  /** The episodes, as one: "S01E07", "S01E07–E08". */
+  readonly episode?: string
+}> => {
+  const rows = new Map<string, { readonly day: string; readonly releases: [DayRelease, ...Array<DayRelease>] }>()
+  for (const { release, day } of dated) {
+    const key = release.kind === "episode" ? `${release.libraryId}@${day}` : release.id
+    const row = rows.get(key)
+    if (row === undefined) rows.set(key, { day, releases: [release] })
+    else row.releases.push(release)
+  }
+  return [...rows.values()].map(({ day, releases }) => {
+    const episode = episodeRange(releases.flatMap((release) => release.episode === undefined ? [] : [release.episode]))
+    return { day, first: releases[0], ...(episode === undefined ? {} : { episode }) }
+  })
+}
+
 /**
  * The releases still to come, as Upcoming rows: a title without its file, an episode at its air
  * time (a series' episodes of one day are one row, at the first one's time), a movie on its day.
@@ -28,33 +50,21 @@ export const episodeRange = (codes: ReadonlyArray<string>): string | undefined =
 export const releaseItems = (
   dated: ReadonlyArray<{ readonly release: DayRelease; readonly day: string }>,
   zone: string
-): ReadonlyArray<UpcomingItem> => {
-  const rows = new Map<string, { readonly day: string; readonly releases: Array<DayRelease> }>()
-  for (const { release, day } of dated) {
-    if (release.status === "available") continue
-    const key = release.kind === "episode" ? `${release.libraryId}@${day}` : release.id
-    const row = rows.get(key)
-    if (row === undefined) rows.set(key, { day, releases: [release] })
-    else row.releases.push(release)
-  }
-  return [...rows.values()].map(({ day, releases }): UpcomingItem => {
-    const first = releases[0]!
-    const episode = episodeRange(releases.flatMap((release) => release.episode === undefined ? [] : [release.episode]))
-    const at = first.airsAt ?? instantOf(day, "00:00", zone) / 1000
-    return {
-      id: `release-${first.id.replace(":", "-")}`,
-      kind: "releaseDay",
-      service: first.kind === "episode" ? "sonarr" : "radarr",
-      title: first.title,
-      ...(episode === undefined ? {} : { episode }),
-      ...(first.posterUrl === undefined ? {} : { posterUrl: first.posterUrl }),
-      libraryId: first.libraryId,
-      at,
-      timed: first.airsAt !== undefined,
-      earliest: false
-    }
-  })
-}
+): ReadonlyArray<UpcomingItem> =>
+  releaseRows(dated.filter(({ release }) => release.status !== "available")).map((
+    { day, episode, first }
+  ): UpcomingItem => ({
+    id: `release-${first.id.replace(":", "-")}`,
+    kind: "releaseDay",
+    service: first.kind === "episode" ? "sonarr" : "radarr",
+    title: first.title,
+    ...(episode === undefined ? {} : { episode }),
+    ...(first.posterUrl === undefined ? {} : { posterUrl: first.posterUrl }),
+    libraryId: first.libraryId,
+    at: first.airsAt ?? instantOf(day, "00:00", zone) / 1000,
+    timed: first.airsAt !== undefined,
+    earliest: false
+  }))
 
 // What goes.
 

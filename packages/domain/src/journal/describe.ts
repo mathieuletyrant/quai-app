@@ -22,16 +22,13 @@ export const eventNote = (event: FlowEvent, from: From): JournalNote | null => {
   const source = sourceOf(from)
   const name = journalSourceNames[source]
   const title = subject.title
-  const about = subject.kind === "media" || subject.kind === "request" || subject.kind === "playback"
-    ? { subject: subject.key, title }
-    : {}
   const note = (text: string, level: JournalNote["level"] = "info"): JournalNote => ({
     level,
     source,
     kind: event.type,
     text,
-    ...about,
-    ...(event.flowId === undefined ? {} : { flowId: event.flowId }),
+    subject: subject.key,
+    title,
     ...(event.metadata === undefined ? {} : { metadata: event.metadata })
   })
   const detail = event.values?.detail
@@ -60,12 +57,6 @@ export const eventNote = (event: FlowEvent, from: From): JournalNote | null => {
       return note(`The request for ${title} was approved`)
     case "request.declined":
       return note(`The request for ${title} was ${detail === "Removed" ? "removed" : "declined"}`)
-    case "releases.today":
-      return note(`Tonight's releases begin${detail === undefined ? "" : `: ${detail}`}`)
-    case "releases.available":
-      return note("Every release of tonight is here")
-    case "releases.dayOver":
-      return note("Midnight: the day's releases are over")
     default:
       return null
   }

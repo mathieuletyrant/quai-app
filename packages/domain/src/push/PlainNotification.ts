@@ -3,14 +3,14 @@ import type { AlertRecipient, Devices } from "../home/Devices.ts"
 import type { Journal } from "../journal/Journal.ts"
 import type { Apns, ApnsError, ApnsRequest } from "./Apns.ts"
 
-/** A plain notification: an alert starting or over, something gone. */
+/** A plain notification: an alert starting or over, something gone, today's releases. */
 export interface Plain {
   readonly title: string
   readonly body?: string | undefined
   /** iOS groups the notifications of one thread: `diskLow`, `gone.plannedDeletion`. */
   readonly thread: string
-  /** What the app opens when it's tapped: `fixes`, the To fix list. None: the app as it was. */
-  readonly open?: "fixes" | undefined
+  /** The screen the app opens when it's tapped: `fixes` (To fix), `upcoming`. None: the app as it was. */
+  readonly open?: "fixes" | "upcoming" | undefined
   /** Its buttons, by the category the app declares (`fix.plannedDeletion`: Keep, Let it go). */
   readonly category?: string | undefined
   /** The fix its buttons act on. */

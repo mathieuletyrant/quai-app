@@ -48,7 +48,8 @@ struct SettingsView: View {
             preferences: preferences,
             services: services,
             alerts: connection.alertSettings,
-            fixes: connection.fixSettings
+            fixes: connection.fixSettings,
+            homeVersion: connection.health?.version
         ))
     }
 

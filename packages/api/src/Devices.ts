@@ -207,6 +207,11 @@ export const DevicePreferences = Schema.Struct({
   /** What this iPhone wants notified once gone. Absent: nothing, Gone is off until turned on. */
   gone: Schema.optionalKey(Schema.Array(GoneKind)),
   /**
+   * The time of day ("09:00", in the home's time) this iPhone is notified of today's releases at.
+   * Absent: it isn't.
+   */
+  todaysReleasesAt: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^([01]\d|2[0-3]):[0-5]\d$/))),
+  /**
    * The fixes this iPhone wants notified when a new one appears on the To fix list. Absent:
    * `defaultNotifiedFixKinds` (planned deletion, import blocked, stuck removal).
    */

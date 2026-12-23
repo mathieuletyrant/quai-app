@@ -279,7 +279,7 @@ describe("preferences", () => {
         notifiedAlerts: ["serviceDown", "diskLow", "arrHealth", "notConnectable"],
         alerts: settingsBeforeVpn
       })
-      expect((yield* phone.flows.list()).map((flow) => flow.id)).toEqual(["download", "playback", "request", "today"])
+      expect((yield* phone.flows.list()).map((flow) => flow.id)).toEqual(["download", "playback", "request"])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("keeps the Home tiles as the iPhone set them, their sizes and names it doesn't know included", () =>
@@ -784,7 +784,6 @@ describe("an iPhone's own flows", () => {
         "download",
         "playback",
         "request",
-        "today",
         "anime"
       ])
 
@@ -822,11 +821,11 @@ describe("an iPhone's own flows", () => {
 
       yield* api.flows.remove({ params: { id: "anime" } })
       // A built-in flow is this iPhone's to delete too, and stays deleted: an iPhone may want no flow.
-      yield* api.flows.remove({ params: { id: "today" } })
+      yield* api.flows.remove({ params: { id: "request" } })
+      expect((yield* api.flows.list()).map((flow) => flow.id)).toEqual(["download", "playback"])
+      expect(Exit.isFailure(yield* Effect.exit(api.flows.remove({ params: { id: "request" } })))).toBe(true)
+      expect((yield* api.flows.reset({ params: { id: "request" } })).id).toBe("request")
       expect((yield* api.flows.list()).map((flow) => flow.id)).toEqual(["download", "playback", "request"])
-      expect(Exit.isFailure(yield* Effect.exit(api.flows.remove({ params: { id: "today" } })))).toBe(true)
-      expect((yield* api.flows.reset({ params: { id: "today" } })).id).toBe("today")
-      expect((yield* api.flows.list()).map((flow) => flow.id)).toEqual(["download", "playback", "request", "today"])
       expect(Exit.isFailure(yield* Effect.exit(api.flows.reset({ params: { id: "anime" } })))).toBe(true)
       // A test plays on the iPhone that asks; a flow that doesn't exist is not found.
       yield* api.flows.test({ params: { id: "download" } })
@@ -859,20 +858,20 @@ describe("an iPhone's own flows", () => {
       const download = (yield* mathieu.api.flows.list()).find((flow) => flow.id === "download")!
       yield* mathieu.api.flows.save({ params: { id: "anime" }, payload: { ...download, id: "anime", name: "Anime" } })
       yield* mathieu.api.flows.save({ params: { id: "download" }, payload: { ...download, color: "#123456" } })
-      expect(yield* ids(julie.api)).toEqual(["download", "playback", "request", "today"])
+      expect(yield* ids(julie.api)).toEqual(["download", "playback", "request"])
       expect((yield* julie.api.flows.list()).find((flow) => flow.id === "download")?.color).toBe("#FFC230")
       expect(Exit.isFailure(yield* Effect.exit(julie.api.flows.remove({ params: { id: "anime" } })))).toBe(true)
       expect(Exit.isFailure(yield* Effect.exit(julie.api.flows.test({ params: { id: "anime" } })))).toBe(true)
 
       // Julie wants no download flow: Mathieu's stays.
       yield* julie.api.flows.remove({ params: { id: "download" } })
-      expect(yield* ids(julie.api)).toEqual(["playback", "request", "today"])
-      expect(yield* ids(mathieu.api)).toEqual(["download", "playback", "request", "today", "anime"])
+      expect(yield* ids(julie.api)).toEqual(["playback", "request"])
+      expect(yield* ids(mathieu.api)).toEqual(["download", "playback", "request", "anime"])
 
       // An iPhone removed from the console: its flows go with it.
       yield* console.removeDevice({ params: { id: mathieu.deviceId } })
       expect([...home.documents.keys()].filter((key) => key.includes(mathieu.deviceId))).toEqual([])
-      expect(yield* ids(julie.api)).toEqual(["playback", "request", "today"])
+      expect(yield* ids(julie.api)).toEqual(["playback", "request"])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("an activity swiped away is forgotten with where it was, until the iPhone shows it again", () =>

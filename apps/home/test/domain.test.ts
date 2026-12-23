@@ -217,7 +217,7 @@ describe("Quai, run by Quai Home", () => {
         expect(preferences.json).toHaveProperty("alerts")
         // The iPhone's own flows: the built-in ones, its copies since it paired.
         const flows = yield* app(connection, "GET", "/api/flows", { token })
-        expect(flows.json.map((flow: { id: string }) => flow.id)).toEqual(["download", "playback", "request", "today"])
+        expect(flows.json.map((flow: { id: string }) => flow.id)).toEqual(["download", "playback", "request"])
         expect((yield* app(connection, "GET", "/api/health")).json).toMatchObject({ status: "ok" })
       })
     ))

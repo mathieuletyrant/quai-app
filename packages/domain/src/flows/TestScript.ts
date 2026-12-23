@@ -1,4 +1,4 @@
-import type { ActionType, ActivityItem, Flow } from "@quai/api"
+import type { ActionType, Flow } from "@quai/api"
 import { type Activity, activityKey, endsAtStep, type Push } from "./Engine.ts"
 import type { Values } from "./Events.ts"
 
@@ -15,26 +15,13 @@ export interface Beat {
 const titles: Record<Flow["subject"], string> = {
   media: "Big Buck Bunny (test)",
   playback: "Big Buck Bunny · TV (test)",
-  request: "Big Buck Bunny (test)",
-  day: "Today (test)"
-}
-
-/** Sample lines of a list, `done` of them here: today's releases, airing from `at`. */
-const sampleItems = (at: number, done: number): Values => {
-  const titles = ["Big Buck Bunny S01E01", "Sintel S01E02", "Tears of Steel", "Elephants Dream S02E01"]
-  const items = titles.map((title, index): ActivityItem => ({
-    title,
-    ...(index < 3 ? { at: Math.floor(at / 1000) + 3600 * (index + 1) } : {}),
-    state: index < done ? "done" : index === done ? "active" : "waiting"
-  }))
-  return { items, here: done, total: titles.length, detail: `${done} of ${titles.length} here` }
+  request: "Big Buck Bunny (test)"
 }
 
 /** What a step shows in the test, with values like a real run's. */
 const sampleValues = (flow: Flow, step: Flow["steps"][number], at: number, last: boolean): Values => {
   if (step.show.timer) return { paused: false, startsAt: at, endsAt: at + 40_000, detail: "TV Salon" }
   if (step.show.since) return { since: at, detail: "Not answering" }
-  if (step.show.list) return sampleItems(at, last ? 4 : 1)
   if (flow.subject === "request") return { detail: last ? "Julie" : "Julie · Movie · 2008" }
   return {}
 }
@@ -86,9 +73,6 @@ export const testScript = (flow: Flow, now: number, id: string): ReadonlyArray<B
           values: { progress, bytesPerSecond: 11_534_336, remainingSeconds: Math.round((1 - progress) * 24) }
         })
       }
-    }
-    if (step.show.list && !ends) {
-      beat(5_000, "Update", { values: sampleItems(clock + 5_000, 2) })
     }
     if (step.actions?.includes("playback.playPause")) {
       // Shows the button's two states: a pause, then playing again from where it was.

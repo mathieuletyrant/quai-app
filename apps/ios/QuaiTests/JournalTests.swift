@@ -131,6 +131,24 @@ struct NotificationRowsTests {
         #expect(!NotificationRows.fixes(home: ["radarr"]).map(\.kind).contains(.lowRatio))
     }
 
+    @Test func offersTodaysReleasesWithRadarrOrSonarr() {
+        #expect(NotificationRows.todaysReleases(home: ["radarr", "sonarr", "plex"], version: "3.50.0") == ["radarr", "sonarr"])
+        #expect(NotificationRows.todaysReleases(home: ["sonarr"], version: "dev") == ["sonarr"])
+        #expect(NotificationRows.todaysReleases(home: ["plex"], version: "3.50.0") == nil)
+        #expect(NotificationRows.todaysReleases(home: ["radarr"], version: "3.49.0") == nil)
+        #expect(NotificationRows.todaysReleases(home: ["radarr"], version: nil) == nil)
+    }
+
+    @Test(arguments: ["00:00", "09:00", "18:05", "23:59"])
+    func aTimeOfDayComesBackFromItsPickerAsItWas(time: String) {
+        #expect(TodaysReleases.time(of: TodaysReleases.date(at: time)) == time)
+    }
+
+    @Test(arguments: ["", "9", "24:00", "12:60", "soon"])
+    func aTimeItCantReadIsTheStandardOne(time: String) {
+        #expect(TodaysReleases.time(of: TodaysReleases.date(at: time)) == "09:00")
+    }
+
     /// Settings' rows for Alerts, To fix and Upcoming say how many notify, among those that can.
     @Test func countsWhatNotifiesPerPage() {
         let services = ["radarr", "reclaimerr", "cleanuparr"]
@@ -148,6 +166,15 @@ struct NotificationRowsTests {
         // A kind the home doesn't watch can't notify: out of the count.
         #expect(count(.alerts, preferences, Components.Schemas.AlertSettings.standard.watching(.arrHealth, false)) == [1, 3])
         #expect(count(.upcoming, preferences, nil) == [1, 3])
+        // Today's releases: one more, from the Quai Home that has it, on once it has its time.
+        let upcoming = { (preferences: Components.Schemas.DevicePreferences) -> [Int] in
+            let counted = NotificationRows.count(.upcoming, preferences: preferences, services: services, homeVersion: "3.50.0")
+            return [counted.on, counted.of]
+        }
+        #expect(upcoming(preferences) == [1, 4])
+        var notified = preferences
+        notified.todaysReleasesAt = "09:00"
+        #expect(upcoming(notified) == [2, 4])
         // Nothing chosen: a planned deletion, an import blocked and a stuck removal.
         #expect(count(.toFix, preferences, nil) == [3, 5])
         var chosen = preferences
