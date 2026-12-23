@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.51.1](https://github.com/mathieuletyrant/quai-app/compare/v3.51.0...v3.51.1) (2026-12-23)
+
+
+### 🐛 Fixes
+
+* **cloud:** bound home link messages before authentication ([#518](https://github.com/mathieuletyrant/quai-app/issues/518)) ([30c0814](https://github.com/mathieuletyrant/quai-app/commit/30c08141d257295e331b94c6120ca8e40b29bcbb))
+* **cloud:** make push rate limit persist across reconnections ([#516](https://github.com/mathieuletyrant/quai-app/issues/516)) ([d6949f8](https://github.com/mathieuletyrant/quai-app/commit/d6949f838c61cb13fde9c57c3638d2a0253452ea))
+
 ## [3.51.0](https://github.com/mathieuletyrant/quai-app/compare/v3.50.1...v3.51.0) (2026-12-23)
 
 
