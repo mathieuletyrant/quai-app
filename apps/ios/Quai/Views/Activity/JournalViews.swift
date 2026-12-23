@@ -30,8 +30,8 @@ struct JournalSummary: Equatable {
         }
         isTitle = false
         sentence = nil
-        // "Sonarr reports a problem: Unable to communicate…", "Sonarr: fixed — Unable to communicate…".
-        for separator in [" — ", ": "] {
+        // An alert's reason: "Sonarr reports a problem: Unable to communicate…", "Sonarr: fixed — Unable to communicate…".
+        for separator in [" — ", ": "] where entry.kind.hasPrefix("alert.") {
             guard let cut = entry.text.range(of: separator), cut.upperBound < entry.text.endIndex else { continue }
             headline = String(entry.text[..<cut.lowerBound])
             detail = String(entry.text[cut.upperBound...])

@@ -91,6 +91,10 @@ struct JournalTests {
         // No title given, or a kind this app doesn't know: its sentence.
         #expect(summary("media.grabbed", "Sonarr grabbed a release of Stick").headline == "Sonarr grabbed a release of Stick")
         #expect(summary("media.new", "Something new for Stick", title: "Stick").headline == "Something new for Stick")
+        // Only an alert is cut at its reason.
+        let monitored = summary("library.monitor", "Monitored Season 1: Stick", title: "Stick")
+        #expect(monitored.headline == "Monitored Season 1: Stick")
+        #expect(monitored.detail == nil)
     }
 
     @Test func groupsTheLinesByDayNewestFirst() throws {
