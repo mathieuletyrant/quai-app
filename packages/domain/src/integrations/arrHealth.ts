@@ -35,6 +35,29 @@ export const healthReads = {
   prowlarr: { service: "prowlarr", path: "/api/v1/health", schema: HealthChecks }
 } as const satisfies Record<ArrService, Read<typeof HealthChecks.Type>>
 
+const Version = Schema.Struct({ version: Schema.String })
+
+/** `GET /system/status`, read for its version alone: "6.0.4.10291". */
+export const versionReads = {
+  radarr: { service: "radarr", path: "/api/v3/system/status", schema: Version, tolerated: true },
+  sonarr: { service: "sonarr", path: "/api/v3/system/status", schema: Version, tolerated: true },
+  prowlarr: { service: "prowlarr", path: "/api/v1/system/status", schema: Version, tolerated: true }
+} as const satisfies Record<ArrService, Read<typeof Version.Type>>
+
+/** One version an *arr knows of itself: `installable` on the latest, when it is later than the one running. */
+const Updates = Schema.Array(Schema.Struct({ version: Schema.String, installable: Schema.optional(Schema.Boolean) }))
+
+/** `GET /update`: its recent versions, the latest first. */
+export const updatesReads = {
+  radarr: { service: "radarr", path: "/api/v3/update", schema: Updates, tolerated: true },
+  sonarr: { service: "sonarr", path: "/api/v3/update", schema: Updates, tolerated: true },
+  prowlarr: { service: "prowlarr", path: "/api/v1/update", schema: Updates, tolerated: true }
+} as const satisfies Record<ArrService, Read<typeof Updates.Type>>
+
+/** The version an *arr can be updated to: its latest, when it says it is later than the one running. */
+export const newVersionOf = (updates: typeof Updates.Type): string | undefined =>
+  updates[0]?.installable === true ? updates[0].version : undefined
+
 const arrServices: ReadonlyArray<ArrService> = ["radarr", "sonarr", "prowlarr"]
 
 export const arrHealthEverySeconds = 300

@@ -26,6 +26,7 @@ import {
   type ActionHandler,
   anyEnabledFlow,
   type Integration,
+  readAs,
   readJson,
   readSnapshot,
   runningWhere,
@@ -94,6 +95,27 @@ export const SeerrRequest = Schema.Struct({
 export type SeerrRequest = typeof SeerrRequest.Type
 
 export const SeerrRequestPage = Schema.Struct({ results: Schema.Array(SeerrRequest) })
+
+/** Public: answers without the key. */
+export const versionRead: Read<string> = {
+  service: "seerr",
+  path: "/api/v1/status",
+  schema: readAs(Schema.Struct({ version: Schema.String }), Schema.String, (status) => status.version),
+  tolerated: true
+}
+
+/** `GET /request/count`: how many requests it holds in each state. */
+export const RequestCount = Schema.Struct({
+  pending: Schema.optional(Schema.Number),
+  approved: Schema.optional(Schema.Number),
+  available: Schema.optional(Schema.Number)
+})
+export const requestCountRead: Read<typeof RequestCount.Type> = {
+  service: "seerr",
+  path: "/api/v1/request/count",
+  schema: RequestCount,
+  tolerated: true
+}
 
 /** The requests waiting for approval: read when the app asks, and watched while a request flow is on. */
 export const pendingRead: Read<typeof SeerrRequestPage.Type> = {

@@ -216,6 +216,10 @@ export const delugeClient = {
   service,
   progressRead: (hashes) => rpc("core.get_torrents_status", [{ id: hashes }, progress.fields], progress.schema),
   transferRead: sessionRead,
+  versionRead: {
+    ...rpc("daemon.get_version", [], readAs(answer(Schema.String), Schema.String, (body) => body.result)),
+    tolerated: true
+  },
   torrentsRead: rpc("core.get_torrents_status", [{}, listed.fields], listed.schema),
   seeding: {
     finishedRead: rpc("core.get_torrents_status", [{}, finished.fields], finished.schema),

@@ -8,6 +8,8 @@ struct TileGallery<Preview: View>: View {
     let layout: HomeLayout
     /// Whether a kind's views draw differently now.
     let differ: (HomeTile) -> Bool
+    /// Whether a view is offered at all: a service tile only for a service the home has.
+    let offered: (HomeTile) -> Bool
     /// A tile, and whether it is added small.
     let add: (HomeTile, Bool) -> Void
     /// The tile as the Home draws it, small or large.
@@ -38,7 +40,7 @@ struct TileGallery<Preview: View>: View {
                 SegmentedPicker(title: "Size", selection: $small, options: [true, false]) { $0 ? "Small" : "Large" }
                     .accessibilityIdentifier("tile-gallery-size")
                 ForEach(HomeTile.kinds) { kind in
-                    let views = layout.galleryViews(of: kind, differ: differ(kind))
+                    let views = layout.galleryViews(of: kind, differ: differ(kind), among: offered)
                     VStack(alignment: .leading, spacing: 10) {
                         Text(kind.title)
                             .font(QuaiFont.headline)
@@ -50,7 +52,8 @@ struct TileGallery<Preview: View>: View {
                                 ForEach(views.filter { !$0.isLargeOnly }) { item($0, alone: views.count == 1) }
                             }
                         } else {
-                            ForEach(views) { item($0, alone: views.count == 1) }
+                            // A service tile is a square alone: among the small ones only.
+                            ForEach(views.filter { !$0.isSmallOnly }) { item($0, alone: views.count == 1) }
                         }
                     }
                 }

@@ -1,0 +1,10 @@
+{
+  "appName": "Radarr",
+  "instanceName": "Radarr",
+  "version": "6.0.4.10291",
+  "buildTime": "2026-10-20T00:00:00Z",
+  "isDocker": true,
+  "branch": "master",
+  "authentication": "forms",
+  "urlBase": ""
+}
