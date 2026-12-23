@@ -16,6 +16,24 @@ struct LiveNow {
 }
 
 extension RunningActivity {
+    /// Whether Remove (GLOSSARY) is offered on it: a title on its way. Its flow must be known to follow
+    /// media: one not read yet is shown as media, and may be a playback, which Quai Home refuses to remove.
+    func isRemovable(subjects: [String: Components.Schemas.FlowSubject]) -> Bool {
+        subjects[attributes.flowId] == .media && content.tone != .done
+    }
+}
+
+extension View {
+    func removesActivity(_ activity: RunningActivity, from connection: Connection) -> some View {
+        contextMenu {
+            Button("Remove", systemImage: "minus.circle", role: .destructive) {
+                Task { await connection.removeActivity(activity) }
+            }
+        }
+    }
+}
+
+extension RunningActivity {
     /// The library's title a media activity follows, read off its key (`<flow>|<subject>`): a
     /// movie by its TMDB id (`movie:tmdb:1`), a series by its TVDB id (`series:tvdb:1`, one activity
     /// per torrent: `series:tvdb:1:dl:<hash>`). Nil for any other subject, or a title not in it.
@@ -300,12 +318,11 @@ struct LiveSheet: View {
                         PlayingCard(activity: activity)
                     }
                     ForEach(live.media, id: \.attributes.key) { activity in
-                        row(activity)
-                            .contextMenu {
-                                Button("Remove", systemImage: "minus.circle", role: .destructive) {
-                                    Task { await connection.removeActivity(activity) }
-                                }
-                            }
+                        if activity.isRemovable(subjects: connection.flowSubjects) {
+                            row(activity).removesActivity(activity, from: connection)
+                        } else {
+                            row(activity)
+                        }
                     }
                 }
                 .padding(.horizontal, Metrics.gutter)

@@ -138,6 +138,17 @@ struct TodayTests {
         #expect(try LiveNow(Today([activity("download", "Severance", tone: "done")], subjects: [:])).isEmpty)
     }
 
+    @Test func removeIsOfferedOnATitleOnItsWayNeverOnAPlaybackOrOneDone() throws {
+        let subjects: [String: Components.Schemas.FlowSubject] = ["download": .media, "playback": .playback]
+        #expect(try activity("download", "Stick").isRemovable(subjects: subjects))
+        #expect(try activity("download", "Dune", progress: 0.2).isRemovable(subjects: subjects))
+        #expect(try !activity("playback", "The Bear").isRemovable(subjects: subjects))
+        #expect(try !activity("download", "Severance", tone: "done").isRemovable(subjects: subjects))
+        // Its flow not read yet: shown as media, but it may be a playback.
+        #expect(try !activity("playback", "The Bear").isRemovable(subjects: ["download": .media]))
+        #expect(try !activity("download", "Stick").isRemovable(subjects: [:]))
+    }
+
     @Test func aDownloadWithoutSpeedShowsItsStep() throws {
         let item = try LiveItem.media(activity("download", "Dune", progress: 0.2))
         #expect(item.subtitle == "Searching")

@@ -24,7 +24,11 @@ struct ActivityListView: View {
                     }
                 } else {
                     ForEach(connection.activities, id: \.attributes.key) { activity in
-                        ActivityRow(activity: activity)
+                        if activity.isRemovable(subjects: connection.flowSubjects) {
+                            ActivityRow(activity: activity).removesActivity(activity, from: connection)
+                        } else {
+                            ActivityRow(activity: activity)
+                        }
                     }
                 }
                 JournalSection()
