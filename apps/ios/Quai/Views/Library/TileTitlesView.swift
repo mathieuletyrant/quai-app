@@ -3,23 +3,30 @@ import SwiftUI
 /// The titles a Library tile of the Home opens, on a screen of their own: the Library tab keeps the
 /// order and the filter the iPhone chose there.
 enum TileTitles: Hashable {
-    case recentlyAdded, wanted, notOutYet
+    case addedToLibrary, downloaded, wanted, notOutYet
 
     var title: String {
         switch self {
-        case .recentlyAdded: "Recently added"
+        case .addedToLibrary: "Added to library"
+        case .downloaded: "Downloaded"
         case .wanted: "Wanted"
         case .notOutYet: "Not out yet"
         }
     }
 
     /// The tile it opens from: Not out yet is the Wanted tile's line.
-    var tile: HomeTile { self == .recentlyAdded ? .recentlyAdded : .wanted }
+    var tile: HomeTile {
+        switch self {
+        case .addedToLibrary: .addedToLibrary
+        case .downloaded: .downloaded
+        case .wanted, .notOutYet: .wanted
+        }
+    }
 
-    /// The titles it keeps; Recently added keeps them all.
+    /// The titles it keeps; Added to library keeps them all, and Downloaded those it is given (`DownloadedItem`).
     var filter: LibraryFilter {
         switch self {
-        case .recentlyAdded: .all
+        case .addedToLibrary, .downloaded: .all
         case .wanted: .wanted
         case .notOutYet: .notOutYet
         }
@@ -33,7 +40,8 @@ enum TileTitles: Hashable {
     /// The title of its screen with nothing to show.
     var emptyTitle: String {
         switch self {
-        case .recentlyAdded: "Nothing here yet"
+        case .addedToLibrary: "Nothing here yet"
+        case .downloaded: "Nothing downloaded lately"
         case .wanted: "Nothing missing"
         case .notOutYet: "Nothing to wait for"
         }
@@ -42,7 +50,8 @@ enum TileTitles: Hashable {
     /// What that screen says under it.
     var emptyMessage: String {
         switch self {
-        case .recentlyAdded: "Movies from Radarr and series from Sonarr show up here."
+        case .addedToLibrary: "Movies from Radarr and series from Sonarr show up here."
+        case .downloaded: "Titles show up here once their files arrive."
         case .wanted: "Every title that is out has its file."
         case .notOutYet: "Every monitored title is out."
         }
@@ -61,29 +70,51 @@ struct TileTitlesView: View {
     @State private var opening = TitleOpening()
     /// The titles shown, worked out once for each change rather than at each drawing.
     @State private var memo = LibraryShown()
+    @State private var highlights = HighlightsShown()
 
     private var items: [LibraryItem] { connection.library?.items ?? [] }
-    private var shown: [LibraryItem] { memo.titles(shows.query(items, scope: scope)) }
+    /// The titles downloaded, last arrived first; none on another tile's screen.
+    private var downloaded: [DownloadedItem] {
+        shows == .downloaded ? highlights.of(items, downloaded: connection.downloaded?.items ?? []).downloaded : []
+    }
+    private var shown: [LibraryItem] {
+        shows == .downloaded ? scope.apply(downloaded.map(\.item)) : memo.titles(shows.query(items, scope: scope))
+    }
     /// Its titles of both kinds: what the kinds are offered for.
-    private var ofAnyKind: [LibraryItem] { items.filter(shows.filter.includes) }
+    private var ofAnyKind: [LibraryItem] {
+        shows == .downloaded ? downloaded.map(\.item) : items.filter(shows.filter.includes)
+    }
+    /// Its reads have answered.
+    private var isRead: Bool { connection.library != nil && (shows != .downloaded || connection.downloaded != nil) }
+    /// What came and when, under each title downloaded; empty on another tile's screen.
+    private var arrivals: [LibraryItem.ID: String] {
+        Dictionary(downloaded.map { ($0.id, $0.arrival()) }, uniquingKeysWith: { first, _ in first })
+    }
 
     var body: some View {
         Screen {
-            ScreenHeader(title: shows.title, subtitle: connection.library == nil ? nil : TileTitles.count(shown.count))
+            ScreenHeader(title: shows.title, subtitle: !isRead ? nil : TileTitles.count(shown.count))
         } content: {
             if KindFilter.offered(for: ofAnyKind) { KindPicker(selection: $scope) }
             if let error = connection.failure(of: \.library) {
                 MessageTile.failure("Can't load the library", error)
             }
-            if connection.library != nil, shown.isEmpty {
+            if shows == .downloaded, let error = connection.failure(of: \.downloaded) {
+                MessageTile.failure("Can't load what was downloaded", error)
+            }
+            if isRead, shown.isEmpty {
                 MessageTile(title: shows.emptyTitle, message: shows.emptyMessage, systemImage: "film.stack", color: Palette.accent)
-            } else if connection.awaits(\.library) {
+            } else if connection.awaits(\.library) || (shows == .downloaded && connection.awaits(\.downloaded)) {
                 ScreenLoading()
             } else {
-                LibraryTitles(titles: shown, opening: $opening)
+                LibraryTitles(titles: shown, captions: arrivals, opening: $opening)
             }
         }
-        .refreshable { await connection.loadLibrary() }
+        .refreshable {
+            async let library: Void = connection.loadLibrary()
+            if shows == .downloaded { await connection.loadDownloaded() }
+            await library
+        }
         .titleOpening($opening)
     }
 }

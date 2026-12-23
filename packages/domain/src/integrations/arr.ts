@@ -478,7 +478,10 @@ export const LibraryImports = Schema.Array(Schema.Struct({
   seriesId: Schema.optional(Schema.Number),
   episodeId: Schema.optional(Schema.Number),
   /** Sonarr's only: an import says its season nowhere else. */
-  episode: Schema.optional(Schema.NullOr(Schema.Struct({ seasonNumber: Schema.Number })))
+  episode: Schema.optional(Schema.NullOr(Schema.Struct({
+    seasonNumber: Schema.Number,
+    episodeNumber: Schema.optional(Schema.Number)
+  })))
 }))
 export type LibraryImports = typeof LibraryImports.Type
 
@@ -490,6 +493,28 @@ export const libraryImportsRead = <S extends "radarr" | "sonarr">(
   service,
   path: historySincePath(ms, importedEvent) + (service === "sonarr" ? "&includeEpisode=true" : ""),
   schema: LibraryImports
+})
+
+/** The library's files deleted since a date, each with the movie or the episode it was for, and why it went. */
+export const DeletedFiles = Schema.Array(Schema.Struct({
+  date: Schema.String,
+  movieId: Schema.optional(Schema.Number),
+  episodeId: Schema.optional(Schema.Number),
+  /** `Upgrade`: another file replaces it. Others: `Manual`, `MissingFromDisk`. */
+  data: Schema.optional(Schema.NullOr(Schema.Struct({ reason: Schema.optional(Schema.NullOr(Schema.String)) })))
+}))
+export type DeletedFiles = typeof DeletedFiles.Type
+
+const fileDeletedEvent = { radarr: "movieFileDeleted", sonarr: "episodeFileDeleted" } as const
+
+/** Every file Radarr or Sonarr deleted since `ms`: what tells a file that replaced another from one the title didn't have. */
+export const deletedFilesRead = <S extends "radarr" | "sonarr">(
+  service: S,
+  ms: number
+): Read<DeletedFiles> & { readonly service: S } => ({
+  service,
+  path: historySincePath(ms, fileDeletedEvent[service]),
+  schema: DeletedFiles
 })
 
 /** A file as a title's page shows it. */

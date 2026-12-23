@@ -2,6 +2,7 @@ import {
   type AddChoices,
   type AddTitle,
   type DeviceId,
+  type Downloaded,
   type EditTitle,
   type Flow,
   type GrabRelease,
@@ -29,7 +30,7 @@ import { isOwnedBy, runningFlow } from "../flows/Owned.ts"
 import { HomeChanges } from "../home/HomeChanges.ts"
 import { HomeLink, linkedHome } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
-import { lookupRead, qualityProfilesRead, tagsRead } from "../integrations/arr.ts"
+import { deletedFilesRead, libraryImportsRead, lookupRead, qualityProfilesRead, tagsRead } from "../integrations/arr.ts"
 import { readJson } from "../integrations/Integration.ts"
 import {
   editMovie,
@@ -76,6 +77,7 @@ import {
   SeriesLookup,
   seriesLookupTerm
 } from "./AddTitle.ts"
+import { downloadedSince, downloadedTitles, lastArrivedFirst } from "./Downloaded.ts"
 import { editChoices, type Edited, editedText, editPlan, type Offered, seriesTypeOf } from "./EditTitle.ts"
 import * as LibraryId from "./LibraryId.ts"
 import { episodesToSearch, movieDetail, movieSearchable, movieWanted, seasonName, seriesDetail } from "./TitleDetail.ts"
@@ -122,6 +124,8 @@ type TitleIds = Pick<AddTitle, "kind" | "tmdbId" | "tvdbId">
 export class Library extends Context.Service<Library, {
   /** As one iPhone sees it: what downloads follows its flows. */
   readonly list: (deviceId: DeviceId) => Effect.Effect<LibraryList, HomeOffline>
+  /** Downloaded (GLOSSARY): the titles whose files arrived lately, last first. */
+  readonly downloaded: Effect.Effect<Downloaded, HomeOffline>
   /** A title's page: a movie's file, a series' seasons. Not found: no such title in Radarr or Sonarr. */
   readonly title: (libraryId: LibraryId.LibraryId) => Effect.Effect<TitleDetail, TitleError>
   /** The title's torrents (GLOSSARY), read in every download client reached. Not found: as `title`. */
@@ -219,6 +223,30 @@ export class Library extends Context.Service<Library, {
           const library = { items, ...(disk === undefined ? {} : { disk }), unavailable }
           return { ...library, version: versionOf(library) }
         })
+
+      const downloaded = Effect.gen(function*() {
+        const since = downloadedSince(yield* Clock.currentTimeMillis)
+        const { unavailable, values } = yield* reads.all({
+          movies: libraryImportsRead("radarr", since),
+          series: libraryImportsRead("sonarr", since),
+          moviesDeleted: deletedFilesRead("radarr", since),
+          seriesDeleted: deletedFilesRead("sonarr", since)
+        })
+        // What a file replaced isn't known: that service's titles are missing, rather than wrong.
+        const of = (
+          service: "radarr" | "sonarr",
+          imports: typeof values.movies,
+          deleted: typeof values.moviesDeleted
+        ) =>
+          unavailable.includes(service)
+            ? []
+            : downloadedTitles(Option.getOrElse(imports, () => []), Option.getOrElse(deleted, () => []))
+        const items = [
+          ...of("radarr", values.movies, values.moviesDeleted),
+          ...of("sonarr", values.series, values.seriesDeleted)
+        ].sort(lastArrivedFirst)
+        return { items, unavailable }
+      })
 
       const nowSeconds = Effect.map(Clock.currentTimeMillis, (ms) => Math.floor(ms / 1000))
 
@@ -717,6 +745,7 @@ export class Library extends Context.Service<Library, {
       return {
         edit,
         list,
+        downloaded,
         title,
         torrents,
         search,

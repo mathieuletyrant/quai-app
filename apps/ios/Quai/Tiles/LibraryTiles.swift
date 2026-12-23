@@ -1,12 +1,16 @@
 import SwiftUI
 
-/// What the Home's Library tiles say: the latest titles added, how many this week, how many wanted
-/// and how many not out yet.
+/// What the Home's Library tiles say: the latest titles added, how many this week, those downloaded,
+/// how many wanted and how many not out yet.
 struct LibraryHighlights {
     /// The latest titles added to Radarr or Sonarr, newest first, at most 4.
     let latest: [LibraryItem]
     /// Added in the last 7 days.
     let addedThisWeek: Int
+    /// The titles whose files arrived lately, last first.
+    let downloaded: [DownloadedItem]
+    /// Those of the last 7 days.
+    let downloadedThisWeek: Int
     /// Monitored, out, and still without their file (the Library's Wanted chip).
     let wanted: Int
     /// The first of them, for the large Wanted tile: at most 3.
@@ -17,7 +21,7 @@ struct LibraryHighlights {
     var isEmpty: Bool { latest.isEmpty }
 
     /// One pass over the library: it can hold thousands of titles (`HighlightsShown` keeps it for the Home).
-    init(_ items: [LibraryItem], now: Date = .now) {
+    init(_ items: [LibraryItem], downloaded: [Components.Schemas.DownloadedTitle] = [], now: Date = .now) {
         let weekAgo = now.addingTimeInterval(-7 * 24 * 3600).timeIntervalSince1970
         var latest: [LibraryItem] = []
         var addedThisWeek = 0
@@ -40,16 +44,18 @@ struct LibraryHighlights {
         }
         self.latest = latest
         self.addedThisWeek = addedThisWeek
+        self.downloaded = DownloadedItem.of(downloaded, in: items)
+        downloadedThisWeek = self.downloaded.count { $0.arrivedAt >= weekAgo }
         self.wanted = wanted
         self.wantedItems = wantedItems
         self.notOutYet = notOutYet
     }
 
-    /// "4 this week", or the latest title's caption when none came this week.
-    var recentCaption: String {
-        if addedThisWeek > 0 { return "\(addedThisWeek) this week" }
-        return latest.first?.caption ?? ""
-    }
+    /// "4 this week"; nil when none was added this week.
+    var recentCaption: String? { addedThisWeek == 0 ? nil : "\(addedThisWeek) this week" }
+
+    /// "7 this week"; nil when none came this week.
+    var downloadedCaption: String? { downloadedThisWeek == 0 ? nil : "\(downloadedThisWeek) this week" }
 
     /// "12 not out yet"; nil when there is none, and the Wanted tile says nothing of them.
     var notOutYetText: String? { notOutYet == 0 ? nil : "\(notOutYet) not out yet" }
@@ -65,7 +71,7 @@ struct LibraryHighlights {
 }
 
 /// The library's highlights, kept between two drawings of the Home, which asks for them several times in
-/// each: worked out again only when the library changes, or after an hour, as the week goes on. Comparing
+/// each: worked out again only when the library or what was downloaded changes, or after an hour, as the week goes on. Comparing
 /// the same library costs nothing while its storage is shared.
 @MainActor
 final class HighlightsShown {
@@ -73,6 +79,7 @@ final class HighlightsShown {
 
     private struct Shown {
         let items: [LibraryItem]
+        let downloaded: [Components.Schemas.DownloadedTitle]
         let at: Date
         let highlights: LibraryHighlights
     }
@@ -81,66 +88,126 @@ final class HighlightsShown {
     /// How many times they were worked out, for the tests.
     private(set) var workings = 0
 
-    func of(_ items: [LibraryItem], now: Date = .now) -> LibraryHighlights {
-        if let shown, now.timeIntervalSince(shown.at) < Self.keptFor, shown.items == items { return shown.highlights }
-        let highlights = LibraryHighlights(items, now: now)
-        shown = Shown(items: items, at: now, highlights: highlights)
+    func of(_ items: [LibraryItem], downloaded: [Components.Schemas.DownloadedTitle] = [], now: Date = .now) -> LibraryHighlights {
+        if let shown, now.timeIntervalSince(shown.at) < Self.keptFor, shown.downloaded == downloaded, shown.items == items { return shown.highlights }
+        let highlights = LibraryHighlights(items, downloaded: downloaded, now: now)
+        shown = Shown(items: items, downloaded: downloaded, at: now, highlights: highlights)
         workings += 1
         return highlights
     }
 }
 
-/// Small, a square: the three latest posters fanned out, the newest title and how many came this
-/// week. Large: the four latest side by side, each with its title.
-struct RecentlyAddedTile: View {
+/// The titles added to the library last (GLOSSARY: Added to library), each with where it stands: on
+/// disk or not. Small, a square: the three latest posters fanned out, and the newest's title. Large:
+/// the four latest side by side.
+struct AddedToLibraryTile: View {
     let highlights: LibraryHighlights
     var small = true
 
     var body: some View {
-        if small { smallBody } else { largeBody }
+        PostersTile(
+            title: "Added to library", systemImage: "film.stack", color: Palette.library, detail: highlights.recentCaption,
+            posters: highlights.latest.map {
+                let pill = $0.statusPill
+                return .init(item: $0, line: pill.text, spoken: pill.text, color: pill.color)
+            },
+            small: small
+        )
+        .accessibilityHint("Opens the titles added, newest first")
+    }
+}
+
+/// The titles whose files arrived last (GLOSSARY: Downloaded), laid out as Added to library's, each
+/// with what came or when.
+struct DownloadedTile: View {
+    let highlights: LibraryHighlights
+    var small = true
+
+    var body: some View {
+        PostersTile(
+            title: "Downloaded", systemImage: "arrow.down.to.line", color: Palette.downloads, detail: highlights.downloadedCaption,
+            posters: highlights.downloaded.prefix(4).map {
+                // A quarter of the width has no room for both.
+                .init(item: $0.item, line: small ? $0.arrival() : $0.episodes ?? $0.ago(), spoken: $0.arrival())
+            },
+            small: small
+        )
+        .accessibilityHint("Opens the titles downloaded, last first")
+    }
+}
+
+/// A tile of titles by their posters: small, the first three fanned out over the first one's title and
+/// line; large, four side by side, each with its own.
+private struct PostersTile: View {
+    struct Entry: Identifiable {
+        let item: LibraryItem
+        /// Under its title.
+        let line: String
+        let spoken: String
+        var color = TileInk.muted
+        var id: String { item.id }
+    }
+
+    let title: String
+    let systemImage: String
+    let color: Color
+    /// Beside the large tile's title.
+    let detail: String?
+    let posters: [Entry]
+    let small: Bool
+
+    var body: some View {
+        Group {
+            if small { smallBody } else { largeBody }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var largeBody: some View {
         Tile {
-            TileHeader(title: "Recently added", systemImage: "sparkles", color: Palette.library, detail: highlights.recentCaption, opens: true)
+            TileHeader(title: title, systemImage: systemImage, color: color, detail: detail, opens: true)
             HStack(alignment: .top, spacing: 10) {
-                ForEach(highlights.latest) { item in
+                ForEach(posters) { entry in
                     VStack(alignment: .leading, spacing: 6) {
-                        Poster(url: PosterSize.small.url(item.posterUrl), title: item.title, cornerRadius: 8)
-                        Text(item.title)
-                            .font(TileFont.captionEmphasized)
-                            .foregroundStyle(TileInk.text)
-                            .lineLimit(1)
+                        Poster(url: PosterSize.small.url(entry.item.posterUrl), title: entry.item.title, cornerRadius: 8)
+                        caption(of: entry)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .largestTextSizeInFixedRoom()
                 }
                 // Four columns, however many titles: a poster keeps its size.
-                ForEach(highlights.latest.count..<4, id: \.self) { _ in
+                ForEach(posters.count..<4, id: \.self) { _ in
                     Color.clear.frame(maxWidth: .infinity)
                 }
             }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens the titles added, newest first")
     }
 
     private var smallBody: some View {
         SquareTile {
-            TileHeader(title: "Recently added", systemImage: "sparkles", color: Palette.library)
+            TileHeader(title: title, systemImage: systemImage, color: color)
             // Small enough to stay a square on the narrowest Home (iPhone Duo closed).
             Spacer(minLength: 4)
-            PosterFan(items: highlights.latest)
+            PosterFan(items: posters.map(\.item))
                 .frame(maxWidth: .infinity)
             Spacer(minLength: 4)
-            Text(highlights.latest.first?.title ?? "")
-                .font(TileFont.nameEmphasized)
+            if let first = posters.first { caption(of: first) }
+        }
+    }
+
+    private func caption(of entry: Entry) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(entry.item.title)
+                .font(TileFont.posterTitle(small: small))
                 .foregroundStyle(TileInk.text)
                 .lineLimit(1)
-            TileCaption(text: highlights.recentCaption)
+            Text(entry.line)
+                .font(TileFont.caption)
+                .foregroundStyle(entry.color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .accessibilityLabel(entry.spoken)
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens the titles added, newest first")
     }
 }
 

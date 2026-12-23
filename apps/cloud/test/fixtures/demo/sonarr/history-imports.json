@@ -1,0 +1,46 @@
+[
+  {
+    "id": 9201,
+    "seriesId": 7,
+    "episodeId": 7108,
+    "eventType": "downloadFolderImported",
+    "date": "2026-11-19T21:10:00Z",
+    "episode": {
+      "seasonNumber": 1,
+      "episodeNumber": 8
+    }
+  },
+  {
+    "id": 9202,
+    "seriesId": 13,
+    "episodeId": 13106,
+    "eventType": "downloadFolderImported",
+    "date": "2026-11-17T23:40:00Z",
+    "episode": {
+      "seasonNumber": 1,
+      "episodeNumber": 6
+    }
+  },
+  {
+    "id": 9203,
+    "seriesId": 11,
+    "episodeId": 11501,
+    "eventType": "downloadFolderImported",
+    "date": "2026-11-16T09:01:00Z",
+    "episode": {
+      "seasonNumber": 5,
+      "episodeNumber": 1
+    }
+  },
+  {
+    "id": 9204,
+    "seriesId": 11,
+    "episodeId": 11502,
+    "eventType": "downloadFolderImported",
+    "date": "2026-11-16T09:02:00Z",
+    "episode": {
+      "seasonNumber": 5,
+      "episodeNumber": 2
+    }
+  }
+]

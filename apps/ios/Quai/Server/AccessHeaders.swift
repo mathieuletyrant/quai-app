@@ -114,6 +114,12 @@ extension Error {
         isCancellation ? shown : quaiMessage
     }
 
+    /// The home answers, but not this: a Quai Home from before the route.
+    var isUnknownRoute: Bool {
+        let error = quaiError as? ConnectionError
+        return error == .gone || error == .server(404)
+    }
+
     /// Quai Cloud wasn't reached (no network, a timeout, a proxy in the way) or Quai Home isn't
     /// linked to it: about the server, not the call. A cancelled call is none.
     var isConnectionFailure: Bool {

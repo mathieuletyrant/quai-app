@@ -30,13 +30,13 @@ struct LibraryHighlightsTests {
         #expect(highlights.notOutYetText == "1 not out yet")
     }
 
-    @Test func saysWhatTheLatestIsWhenNothingCameThisWeek() throws {
+    @Test func saysNothingOfTheWeekWhenNothingCame() throws {
         let library = try items(#"""
         [{"id":"movie:1","kind":"movie","title":"Old","year":2020,"status":"available","addedAt":1790000000,"sizeBytes":1}]
         """#)
         let highlights = LibraryHighlights(library, now: now)
         #expect(highlights.addedThisWeek == 0)
-        #expect(highlights.recentCaption == "Movie · 2020")
+        #expect(highlights.recentCaption == nil)
         #expect(highlights.wanted == 0)
         // All out: the Wanted tile says nothing more.
         #expect(highlights.notOutYetText == nil)

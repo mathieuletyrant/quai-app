@@ -40,6 +40,8 @@ final class Connection {
     private var failures: [PartialKeyPath<Connection>: String] = [:]
     /// The home's movies and series, once loaded.
     var library: Components.Schemas.Library?
+    /// The titles whose files arrived lately (GLOSSARY: Downloaded), once loaded.
+    var downloaded: Components.Schemas.Downloaded?
     var fixes: Components.Schemas.Fixes?
     /// Seerr's requests waiting for approval, once loaded.
     var requests: Components.Schemas.MediaRequests?
@@ -241,6 +243,7 @@ final class Connection {
         flowSubjects = [:]
         failures = [:]
         library = nil
+        downloaded = nil
         fixes = nil
         requests = nil
         suggestions = nil

@@ -81,7 +81,7 @@ enum Palette {
     static let toFix = Color(light: "#C2500A", dark: "#FF8A3D")
     static let playback = Color(light: "#8A45BC", dark: "#B57EDC")
     static let alert = Color(light: "#D2362B", dark: "#FF6B5B")
-    /// The library's new titles (Recently added).
+    /// The library's new titles (Added to library).
     static let library = Color(light: "#C73B74", dark: "#F78FB3")
     /// The disks (Storage).
     static let storage = Color(light: "#55708F", dark: "#8FA8C8")

@@ -26,12 +26,17 @@ extension Connection {
         case .requests: await loadRequests(now: now)
         case .suggestions: await loadSuggestions(now: now)
         case .upcoming: await loadUpcoming(now: now)
-        case .library: await loadLibrary()
+        case .library, .downloaded: await loadTitles(read)
         case .journal: await loadJournal()
         case .services: await loadServices()
         case .trackers: await loadTrackersTile()
         case .seedingOnly: await loadSeedingOnly()
         }
+    }
+
+    /// The library's titles, or those of them that arrived lately.
+    private func loadTitles(_ read: TabRead) async {
+        if read == .downloaded { await loadDownloaded() } else { await loadLibrary() }
     }
 
     /// A read that hasn't answered yet: no value, no failure of its own, and the server not out of
@@ -47,7 +52,7 @@ extension Connection {
 
 /// What a tab shows, read each time it opens.
 enum TabRead: Equatable {
-    case fixes, homeTiles, requests, suggestions, upcoming, library, journal, services, trackers, seedingOnly
+    case fixes, homeTiles, requests, suggestions, upcoming, library, downloaded, journal, services, trackers, seedingOnly
 }
 
 extension AppTab {
@@ -55,7 +60,7 @@ extension AppTab {
     var reads: [TabRead] {
         switch self {
         // What only seeds, for the large Storage tile's line: the list Quai Home keeps, served at once.
-        case .home: [.fixes, .homeTiles, .requests, .suggestions, .upcoming, .library, .services, .trackers, .seedingOnly]
+        case .home: [.fixes, .homeTiles, .requests, .suggestions, .upcoming, .library, .downloaded, .services, .trackers, .seedingOnly]
         case .library: [.library]
         case .activity: [.journal]
         case .settings, .search: []

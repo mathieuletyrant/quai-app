@@ -79,10 +79,10 @@ const ofParent = (path: string, parameter: "movieId" | "seriesId", days: number)
   }
 }
 
-/** The whole library's history: its grabs, and the imports a title's page reads title by title. */
-const previewHistory = (grabs: string, imports: string, days: number): Recording =>
+/** The whole library's history: its grabs, the imports a title's page reads title by title, and the last days' (the Downloaded tile). */
+const previewHistory = (service: "radarr" | "sonarr", titleImports: string, days: number): Recording =>
   historySince(
-    [grabs, imports].flatMap((path) =>
+    [`demo/${service}/history-since.json`, titleImports, `demo/${service}/history-imports.json`].flatMap((path) =>
       (shifted(path, days) as { readonly json: ReadonlyArray<{ readonly eventType: string }> }).json
     )
   )
@@ -220,11 +220,7 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "sonarr GET /api/v3/rootfolder": "demo/sonarr/rootfolder.json",
   "radarr GET /api/v3/queue": shifted("demo/radarr/queue.json", days),
   "radarr GET /api/v3/wanted/missing": "demo/radarr/wanted-missing.json",
-  "radarr GET /api/v3/history/since": previewHistory(
-    "demo/radarr/history-since.json",
-    "demo/radarr/history-movie.json",
-    days
-  ),
+  "radarr GET /api/v3/history/since": previewHistory("radarr", "demo/radarr/history-movie.json", days),
   "radarr GET /api/v3/release": "demo/radarr/release.json",
   "radarr GET /api/v3/manualimport": "demo/radarr/manualimport.json",
   "radarr GET /api/v3/calendar": shifted("demo/radarr/calendar.json", days),
@@ -244,11 +240,7 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "sonarr GET /api/v3/tag": { json: [{ id: 1, label: "family" }, { id: 2, label: "anime" }] },
   "sonarr GET /api/v3/queue": shifted("demo/sonarr/queue.json", days),
   "sonarr GET /api/v3/wanted/missing": "demo/sonarr/wanted-missing.json",
-  "sonarr GET /api/v3/history/since": previewHistory(
-    "demo/sonarr/history-since.json",
-    "demo/sonarr/history-series.json",
-    days
-  ),
+  "sonarr GET /api/v3/history/since": previewHistory("sonarr", "demo/sonarr/history-series.json", days),
   "sonarr GET /api/v3/release": "demo/sonarr/release.json",
   "sonarr GET /api/v3/manualimport": "demo/sonarr/manualimport.json",
   "sonarr GET /api/v3/episode": previewEpisodes(days),

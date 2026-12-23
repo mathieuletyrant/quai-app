@@ -148,8 +148,8 @@ struct PosterFacts: RawRepresentable, Equatable {
 extension LibraryItem {
     /// A small poster as VoiceOver says it, nothing being written under it: the title, what the
     /// posters' caption says, where it stands, then the facts chosen.
-    func spokenPoster(facts: PosterFacts, locale: Locale = .current) -> String {
-        ([title, gridCaption(locale: locale), spokenStatus] + facts.of(self).compactMap { $0.spoken(of: self) })
+    func spokenPoster(facts: PosterFacts, caption: String? = nil, locale: Locale = .current) -> String {
+        ([title, caption ?? gridCaption(locale: locale), spokenStatus] + facts.of(self).compactMap { $0.spoken(of: self) })
             .joined(separator: ", ")
     }
 

@@ -1,9 +1,12 @@
 import SwiftUI
 
 /// One tile of the Home tab, by the name the iPhone's preferences keep (GLOSSARY: Home tiles): the
-/// eight kinds, then the other views of some, each placed as a tile of its own (`upcoming:calendar`).
+/// nine kinds, then the other views of some, each placed as a tile of its own (`upcoming:calendar`).
 enum HomeTile: String, CaseIterable, Identifiable {
-    case upcoming, recentlyAdded, wanted, forYou, storage, services, transfers, trackers
+    case upcoming
+    /// Named as it was first called: the name iPhones' preferences hold.
+    case addedToLibrary = "recentlyAdded"
+    case wanted, downloaded, forYou, storage, services, transfers, trackers
     case upcomingCalendar = "upcoming:calendar"
     case transfersSpeeds = "transfers:speeds"
     case trackersRatio = "trackers:ratio"
@@ -29,7 +32,7 @@ enum HomeTile: String, CaseIterable, Identifiable {
     /// A view that needs the whole width: never small.
     var isLargeOnly: Bool { self == .storageTrend }
 
-    /// The eight kinds, in the app's order: each is on a board, shown or hidden.
+    /// The nine kinds, in the app's order: each is on a board, shown or hidden.
     static let kinds = allCases.filter { !$0.isOtherView }
 
     /// Every view of this tile's kind, the kind's own first.
@@ -38,7 +41,8 @@ enum HomeTile: String, CaseIterable, Identifiable {
     var title: String {
         switch kind {
         case .upcoming: "Upcoming"
-        case .recentlyAdded: "Recently added"
+        case .addedToLibrary: "Added to library"
+        case .downloaded: "Downloaded"
         case .wanted: "Wanted"
         case .storage: "Storage"
         case .services: "Services"
@@ -90,8 +94,8 @@ struct HomeLayout: Equatable {
     let hidden: Set<HomeTile>
     let small: Set<HomeTile>
 
-    /// Small before any choice: Recently added and Wanted, side by side as they always were.
-    static let defaultSmall: Set<HomeTile> = [.recentlyAdded, .wanted]
+    /// Small before any choice: Added to library and Wanted, side by side as they always were.
+    static let defaultSmall: Set<HomeTile> = [.addedToLibrary, .wanted]
     static let standard = HomeLayout(nil)
 
     /// From the iPhone's preferences: its boards (one, its order, when it says none), then any tile

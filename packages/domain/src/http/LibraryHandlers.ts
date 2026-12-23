@@ -18,6 +18,7 @@ export const LibraryHandlers = HttpApiBuilder.group(QuaiApi, "library", (handler
           // The library the app holds is still this one: 304, nothing is sent again.
           return query.unless === answer.version ? undefined : answer
         }))
+      .handle("downloaded", () => library.downloaded)
       .handle("title", ({ params }) => library.title(params.id))
       .handle("torrents", ({ params }) => library.torrents(params.id))
       .handle("subtitles", ({ params }) => subtitles.read(params.id))

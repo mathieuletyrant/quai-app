@@ -26,9 +26,9 @@ struct TileTitlesTests {
         LibraryShown().titles(titles.query(items, scope: scope)).map(\.id)
     }
 
-    @Test func recentlyAddedShowsEveryTitleNewestFirstTheUndatedLast() throws {
+    @Test func addedToLibraryShowsEveryTitleNewestFirstTheUndatedLast() throws {
         let library = try library()
-        #expect(shown(.recentlyAdded, library) == ["series:2", "series:4", "movie:5", "movie:1", "movie:3"])
+        #expect(shown(.addedToLibrary, library) == ["series:2", "series:4", "movie:5", "movie:1", "movie:3"])
     }
 
     @Test func wantedAndNotOutYetKeepOnlyTheirTitlesNewestFirst() throws {
@@ -39,17 +39,18 @@ struct TileTitlesTests {
 
     @Test func aKindKeepsOnlyItsTitles() throws {
         let library = try library()
-        #expect(shown(.recentlyAdded, library, scope: .series) == ["series:2", "series:4"])
+        #expect(shown(.addedToLibrary, library, scope: .series) == ["series:2", "series:4"])
         #expect(shown(.wanted, library, scope: .series).isEmpty)
     }
 
     @Test func anEmptyLibraryShowsNothing() {
-        #expect(shown(.recentlyAdded, []).isEmpty)
+        #expect(shown(.addedToLibrary, []).isEmpty)
         #expect(shown(.wanted, []).isEmpty)
     }
 
     @Test func eachGrowsOutOfItsTileNotOutYetOutOfWanted() {
-        #expect(TileTitles.recentlyAdded.tile == .recentlyAdded)
+        #expect(TileTitles.addedToLibrary.tile == .addedToLibrary)
+        #expect(TileTitles.downloaded.tile == .downloaded)
         #expect(TileTitles.wanted.tile == .wanted)
         #expect(TileTitles.notOutYet.tile == .wanted)
     }

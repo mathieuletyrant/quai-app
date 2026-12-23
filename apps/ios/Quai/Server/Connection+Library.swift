@@ -19,6 +19,17 @@ extension Connection {
         }
     }
 
+    /// The titles whose files arrived lately. None from a Quai Home before them: it has no such tile.
+    func loadDownloaded() async {
+        await read(\.downloaded) { client in
+            do {
+                return try await client.getDownloaded().ok.body.json
+            } catch where error.isUnknownRoute {
+                return .init(items: [], unavailable: [])
+            }
+        }
+    }
+
     /// A title's page beyond its library row: a movie's file, a series' seasons. Read each time it opens.
     func titleDetail(_ item: LibraryItem) async throws -> Components.Schemas.TitleDetail {
         try await reading { try await $0.getTitle(path: .init(id: item.id)).ok.body.json }

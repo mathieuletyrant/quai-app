@@ -285,11 +285,11 @@ health*, *Not connectable*, *VPN down*; *Planned deletion*, *Import blocked*, *S
 *Ratio back*;
 *Planned deletion*, *Stuck removal*, *Seed cleanup* (gone).
 
-**Home tiles** (`homeTiles`, `HomeLayout`). The tiles of the app's Home tab (Upcoming, Recently
-added, Wanted, *For you*, Storage, Services, Transfers, Trackers), on the **Board** and in the order an iPhone chose, without the ones it removed,
+**Home tiles** (`homeTiles`, `HomeLayout`). The tiles of the app's Home tab (Upcoming, *Added to
+library*, Wanted, *Downloaded*, *For you*, Storage, Services, Transfers, Trackers), on the **Board** and in the order an iPhone chose, without the ones it removed,
 each *large* (the whole width) or *small* (half of it: two small tiles in a row share it, a small one
-before a large one stays alone on its half; Recently added and Wanted small until chosen otherwise).
-Recently added and Wanted open their titles on a screen of their own (`TileTitles`), newest first: the **Library**'s order and filter stay the iPhone's.
+before a large one stays alone on its half; Added to library and Wanted small until chosen otherwise).
+Added to library, Downloaded and Wanted open their titles on a screen of their own (`TileTitles`), newest first: the **Library**'s order and filter stay the iPhone's.
 On a wide screen (iPhone Duo open, an iPhone on its side) the Home has two columns, and the whole width is a
 column's: the same order, left then right.
 Arranged on the Home itself: a tile's long press resizes or removes it (*Remove*), moves it to another board, opens the **Tile gallery**, or edits the Home (*Edit Home*, also at the foot of the Home), where tiles
@@ -497,6 +497,16 @@ _Avoid_: media, item (in words people read)
 downloading, wanted…), read in the app. Each title's row holds only what its poster, its card, the
 sorts and the search read; the library has a `version`, and the app holding that one isn't sent it
 again (304).
+
+**Added to library** (`AddedToLibraryTile`, the tile named `recentlyAdded` in an iPhone's preferences). The Home tile of
+the titles last added to Radarr or Sonarr, on disk or not: each says where it stands (*Wanted*, *Not out yet*, *Complete*).
+_Avoid_: Recently added (for the tile), new
+
+**Downloaded** (`Downloaded`, `DownloadedTile`, `GET /api/library/downloaded`). The titles whose files arrived in the last 30
+days, imported by Radarr or Sonarr, last first: a title once, a series with the episodes that came together (within 12 hours).
+A file that replaces one the title had brings nothing new: it doesn't count. The Home tile says what came or when; it isn't
+the Trackers tile's *downloads*, nor a title *downloading* now.
+_Avoid_: Recently downloaded, imported, arrived (an *arrived* is a **Disk mark**)
 
 **Small posters** (`LibraryLayout.smallPosters`). One of the Library's three layouts, chosen on each iPhone
 from its menu, beside the posters (the one it starts with) and the list of cards: four posters in a row on an

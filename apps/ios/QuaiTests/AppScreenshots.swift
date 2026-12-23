@@ -93,7 +93,7 @@ struct AppScreenshots {
         let asked = try await Self.requests(of: connection)
         let reads = [
             "/api/fixes", "/api/devices/me/preferences", "/api/requests", "/api/suggestions", "/api/upcoming",
-            "/api/library", "/api/services", "/api/trackers", "/api/storage/seeding-only",
+            "/api/library", "/api/library/downloaded", "/api/services", "/api/trackers", "/api/storage/seeding-only",
         ]
         for path in reads {
             #expect(asked["GET \(path)"] == 1, "GET \(path) went \(asked["GET \(path)"] ?? 0) times")
@@ -138,7 +138,7 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home-for-you")
     }
 
-    /// The Home scrolled to its end: the Recently added and Wanted tiles, the disk, the services and the trackers.
+    /// The Home scrolled to its end: the Added to library and Wanted tiles, the disk, the services and the trackers.
     @Test(.enabled(if: everyScreen, "not a main screen")) func homeBottom() async throws {
         let connection = try await Self.pairedConnection()
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
@@ -157,12 +157,12 @@ struct AppScreenshots {
     }
 
     /// The Home arranged with small tiles: Upcoming and Storage side by side, Services large,
-    /// Trackers small alone on its half before the large Wanted, Recently added large.
+    /// Trackers small alone on its half before the large Wanted, Added to library large.
     @Test(.enabled(if: everyScreen, "not a main screen")) func homeSmallTiles() async throws {
         let connection = try await Self.pairedConnection()
         var preferences = try await connection.preferences()
         preferences.homeTiles = HomeLayout(
-            order: [.upcoming, .storage, .services, .trackers, .wanted, .recentlyAdded],
+            order: [.upcoming, .storage, .services, .trackers, .wanted, .addedToLibrary],
             hidden: [],
             small: [.upcoming, .storage, .trackers]
         ).preferences
@@ -189,9 +189,9 @@ struct AppScreenshots {
         let connection = try await Self.pairedConnection()
         var preferences = try await connection.preferences()
         preferences.homeTiles = HomeLayout(
-            order: [.services, .trackers, .storage, .upcoming, .recentlyAdded, .wanted],
+            order: [.services, .trackers, .storage, .upcoming, .addedToLibrary, .wanted],
             hidden: [],
-            small: [.services, .trackers, .recentlyAdded, .wanted]
+            small: [.services, .trackers, .addedToLibrary, .wanted]
         ).preferences
         try await connection.save(preferences)
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
@@ -529,6 +529,37 @@ struct AppScreenshots {
         )
         try await Self.settle()
         Self.screenshot(notOutYet, "02-library-not-out-yet")
+    }
+
+    /// Where the Downloaded tile leads: what came and when, under each title.
+    @Test(.enabled(if: everyScreen, "not a main screen")) func downloaded() async throws {
+        let connection = try await Self.pairedConnection()
+        await connection.loadLibrary()
+        await connection.loadDownloaded()
+        #expect(connection.downloaded?.items.isEmpty == false)
+        let window = try Self.show(
+            NavigationStack { TileTitlesView(shows: .downloaded) }.tint(.quaiAccent).preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.settle()
+        Self.screenshot(window, "02-library-downloaded")
+    }
+
+    /// Added to library and Downloaded side by side, then large.
+    @Test func homeDownloaded() async throws {
+        let connection = try await Self.pairedConnection()
+        for (name, small) in [("small", [HomeTile.addedToLibrary, .downloaded]), ("large", [])] {
+            var preferences = try await connection.preferences()
+            preferences.homeTiles = HomeLayout(order: [.addedToLibrary, .downloaded], hidden: [], small: Set(small)).preferences
+            try await connection.save(preferences)
+            let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
+            try await Self.until("the library and what was downloaded", timeout: .seconds(60)) {
+                connection.library != nil && connection.downloaded?.items.isEmpty == false && connection.upcoming != nil
+                    && connection.fixes != nil && connection.requests != nil
+            }
+            try await Self.settle()
+            Self.screenshot(window, "01-home-downloaded-\(name)")
+        }
     }
 
     /// Delete's confirmation over the Library, for the first title whose torrents are the person's to keep seeding or not.
