@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.50.1](https://github.com/mathieuletyrant/quai-app/compare/v3.50.0...v3.50.1) (2026-12-23)
+
+
+### 🐛 Fixes
+
+* Quai Cloud relays no request that names no home, and a home's answer is never a page ([#508](https://github.com/mathieuletyrant/quai-app/issues/508)) ([0b6c1a3](https://github.com/mathieuletyrant/quai-app/commit/0b6c1a3a7cbf6e901037bc7adfff7d8b2a395f00))
+
 ## [3.50.0](https://github.com/mathieuletyrant/quai-app/compare/v3.49.0...v3.50.0) (2026-12-23)
 
 
