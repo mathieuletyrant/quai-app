@@ -188,8 +188,7 @@ const concerns = (event: FlowEvent, activity: Activity, step: FlowStep) =>
 
 /**
  * Downloaded (GLOSSARY): the download client has all of the download. No service says it: it is the
- * progress reaching 100 %, and it takes the activity to the flow's step on it, at once. Null for any
- * other reading, and for a flow with no such step ahead.
+ * progress reaching 100 %, and it takes the activity to the flow's step on it, at once.
  */
 const downloaded = (flow: Flow, activity: Activity, event: FlowEvent, now: number): Change | null => {
   if (event.type !== "download.progress" || (event.values?.progress ?? 0) < 1) return null
