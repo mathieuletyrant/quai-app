@@ -308,6 +308,19 @@ describe("GET /api/services", () => {
       expect((yield* api.overview()).items).toEqual([{ service: "plex", answers: true }])
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("Plex answering without how many it holds: no figures, rather than a library of none", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({
+        services: ["plex"],
+        answer: recordedHome({
+          "plex GET /status/sessions": "plex/sessions-none.json",
+          // Asked for none of its items, the list's own size is always 0: it is no count.
+          "plex GET /library/all": { json: { MediaContainer: { size: 0 } } }
+        })
+      })
+      expect((yield* api.overview()).items).toEqual([{ service: "plex", answers: true }])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("Seerr, Bazarr, qBittorrent and Cleanuparr: each its own figures", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({

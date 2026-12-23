@@ -252,16 +252,17 @@ const watched = (reads: HomeReads["Service"]) =>
  * remotes do: a player that takes no remote control (a browser, some TVs) refuses it. Plex has no
  * toggle, so the playback as last read says which of the two to send.
  */
-/** A list asked for none of its items: Plex still says how many it holds. */
-const Total = Schema.Struct({
-  MediaContainer: Schema.Struct({ totalSize: Schema.optional(Schema.Number), size: Schema.optional(Schema.Number) })
-})
+/**
+ * A list asked for none of its items: Plex still says how many it holds, in `totalSize`. Its `size`
+ * is how many it sent, always 0 here: an answer without `totalSize` is no count.
+ */
+const Total = Schema.Struct({ MediaContainer: Schema.Struct({ totalSize: Schema.Number }) })
 
 /** How many items of a type every library holds together: 1 a movie, 2 a series, 4 an episode. */
 export const totalRead = (type: "1" | "2" | "4"): Read<number> => ({
   service: "plex",
   path: query("/library/all", { type, ...firstPage(0) }),
-  schema: readAs(Total, Schema.Number, (list) => list.MediaContainer.totalSize ?? list.MediaContainer.size ?? 0),
+  schema: readAs(Total, Schema.Number, (list) => list.MediaContainer.totalSize),
   tolerated: true
 })
 
