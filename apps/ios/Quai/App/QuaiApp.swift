@@ -148,9 +148,9 @@ struct RootView: View {
                 .onChange(of: connection.lastError == nil) { _, reached in
                     if reached { Task { await connection.reload(tab) } }
                 }
-                // A fix notified, tapped: the Home opens To fix (`HomeView`).
-                .onChange(of: taps.opensFixes) { _, opens in
-                    if opens {
+                // A notification that names a screen, tapped: the Home opens it (`HomeView`).
+                .onChange(of: taps.opened) { _, screen in
+                    if screen != nil {
                         showsLive = false
                         tab = .home
                     }

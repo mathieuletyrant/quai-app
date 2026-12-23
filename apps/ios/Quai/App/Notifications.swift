@@ -45,18 +45,24 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 }
 
-/// What a tapped notification opens. `opensFixes`: the To fix list, over the Home (a fix notified).
+/// A screen a notification names (`open`), over the Home: To fix (a fix), Upcoming (today's releases).
+enum NotifiedScreen: String, Hashable {
+    case fixes, upcoming
+}
+
+/// What a tapped notification opens.
 @MainActor @Observable
 final class NotificationTaps {
     static let shared = NotificationTaps()
 
-    var opensFixes = false
+    /// The screen it named, until it's left; one named by a later tap takes its place.
+    var opened: NotifiedScreen?
     /// How many were tapped, whatever they open: What's new gives way to each.
     private(set) var count = 0
 
     func didTap(open: String?) {
         count += 1
-        if open == "fixes" { opensFixes = true }
+        if let screen = open.flatMap(NotifiedScreen.init) { opened = screen }
     }
 }
 

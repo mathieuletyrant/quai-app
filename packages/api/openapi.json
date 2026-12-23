@@ -8519,11 +8519,7 @@
           "playback.stopped",
           "request.pending",
           "request.approved",
-          "request.declined",
-          "releases.today",
-          "releases.progress",
-          "releases.available",
-          "releases.dayOver"
+          "request.declined"
         ]
       },
       "FlowStep": {
@@ -8588,9 +8584,6 @@
           },
           "since": {
             "type": "boolean"
-          },
-          "list": {
-            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -8605,9 +8598,6 @@
               "movie",
               "series"
             ]
-          },
-          "startsAt": {
-            "type": "string"
           }
         },
         "additionalProperties": false
@@ -8617,8 +8607,7 @@
         "enum": [
           "media",
           "playback",
-          "request",
-          "day"
+          "request"
         ]
       },
       "InvalidFlowEncoded": {
@@ -8676,8 +8665,7 @@
           "jellyfin",
           "plex",
           "silo",
-          "seerr",
-          "quai"
+          "seerr"
         ]
       },
       "CatalogEvent": {
@@ -11699,22 +11687,6 @@
           },
           "detail": {
             "type": "string"
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ActivityItem"
-            }
-          },
-          "here": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "total": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -11722,33 +11694,6 @@
           "tone"
         ],
         "additionalProperties": false
-      },
-      "ActivityItem": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "type": "string"
-          },
-          "at": {
-            "type": "number"
-          },
-          "state": {
-            "$ref": "#/components/schemas/ActivityItemState"
-          }
-        },
-        "required": [
-          "title",
-          "state"
-        ],
-        "additionalProperties": false
-      },
-      "ActivityItemState": {
-        "type": "string",
-        "enum": [
-          "waiting",
-          "active",
-          "done"
-        ]
       },
       "ActivityTone": {
         "type": "string",
@@ -11889,6 +11834,9 @@
             "items": {
               "$ref": "#/components/schemas/GoneKind"
             }
+          },
+          "todaysReleasesAt": {
+            "type": "string"
           },
           "fixes": {
             "type": "array",

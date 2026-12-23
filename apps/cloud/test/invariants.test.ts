@@ -12,13 +12,7 @@ import { titlesOf } from "@quai/domain/integrations/jellyfin.ts"
 import { matchTitle } from "@quai/domain/integrations/mediaServer.ts"
 import { episodeCode } from "@quai/domain/integrations/sonarr.ts"
 import * as LibraryId from "@quai/domain/library/LibraryId.ts"
-import {
-  activityItems,
-  type DayInputs,
-  dayReleases,
-  maxItems,
-  rangeReleases
-} from "@quai/domain/releases/ReleaseDays.ts"
+import { type DayInputs, dayReleases, rangeReleases } from "@quai/domain/releases/ReleaseDays.ts"
 import { byDate, dueAt, episodeRange, mondayOf, releaseItems } from "@quai/domain/upcoming/Rows.ts"
 import { ShownSpaceBack } from "@quai/domain/upcoming/ShownSpaceBack.ts"
 import {
@@ -358,22 +352,6 @@ describe("the releases of some days", () => {
       for (const row of rows) {
         expect(row.service === "sonarr" ? row.episode !== undefined && row.timed : !row.timed).toBe(true)
       }
-    },
-    runs(300)
-  )
-
-  it.prop(
-    "a Live Activity has 4 lines at most, 40 characters each, those still awaited first when some are cut",
-    { home: Home },
-    ({ home }) => {
-      const releases = rangeReleases(first, days.length, zone, inputsOf(home)).map((entry) => entry.release)
-      const lines = activityItems(releases)
-      expect(lines.length).toBe(Math.min(maxItems, releases.length))
-      expect(lines.every((line) => line.title.length <= 40)).toBe(true)
-      const awaited = releases.filter((release) => release.status !== "available").length
-      expect(lines.filter((line) => line.state !== "done").length).toBe(
-        releases.length <= maxItems ? awaited : Math.min(maxItems, awaited)
-      )
     },
     runs(300)
   )

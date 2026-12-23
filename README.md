@@ -32,13 +32,13 @@ ready to watch.
 - ▶️ **Playback**: what's playing on Jellyfin, Plex or Silo, time left, and Play/Pause from the Lock Screen.
 - 🙋 **Requests**: a Seerr request waiting for your approval, with Approve and Decline buttons.
 - 🗓️ **Upcoming**: what your stack will do on its own, by date: the releases Radarr and Sonarr will grab, the deletions Reclaimerr or Maintainerr plans, what Cleanuparr will remove, and the space that really comes back.
-- 📅 **Today**: one activity for the day, ticking off today's episodes and movies as they arrive.
 Each iPhone has its own flows: it chooses which ones run, and what each step shows, in a small flow editor in the app.
 You choose which ones run, and what each step shows, in a small flow editor in the app.
 
 **Alerts**
 - 🚨 **Notifications** for what may last: a service that stops answering, the media disk running low, a problem Radarr, Sonarr or Prowlarr report, the VPN down (Gluetun, restarted from the alert). One when it starts, one when it's over; what counts is set once for the home in the app (which kinds, after how long, under how much space), and each iPhone chooses which notify it.
 - 🧹 **Gone**: a notification once Reclaimerr deleted a title (with the space that came back, when it surely did), or Cleanuparr removed a stuck download or cleaned a torrent after seeding. Off until turned on, per iPhone.
+- 📅 **Today's releases**: one notification a day with today's episodes and movies, at the time you choose. Off until turned on, per iPhone.
 
 The app is for living with Quai and shaping it (the home's alerts, each iPhone's own flows and notifications), the console for setting it up: services and iPhones, plus the journal of what Quai did.
 

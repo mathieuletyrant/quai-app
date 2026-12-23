@@ -135,14 +135,6 @@ struct FlowEditorView: View {
                 .padding(.horizontal, 14)
                 .rowHeight(48)
             }
-        case .day:
-            GroupedSection(header: "Starts at", footer: "In the home's time, as HH:MM. Earlier when a release airs before.") {
-                TextField("18:00", text: startsAt)
-                    .font(QuaiFont.body.monospacedDigit())
-                    .keyboardType(.numbersAndPunctuation)
-                    .padding(.horizontal, 14)
-                    .rowHeight(48)
-            }
         // Whose playbacks an iPhone follows is its own, for every flow: Settings → Viewers.
         case .playback, .request:
             EmptyView()
@@ -266,10 +258,6 @@ struct FlowEditorView: View {
             get: { draft?.filter.mediaType?.rawValue ?? "any" },
             set: { value in draft?.filter.mediaType = Components.Schemas.FlowFilter.MediaTypePayload(rawValue: value) }
         )
-    }
-
-    private var startsAt: Binding<String> {
-        Binding(get: { draft?.filter.startsAt ?? "" }, set: { text in draft?.filter.startsAt = text.isEmpty ? nil : text })
     }
 
     private var endOn: Binding<String?> {

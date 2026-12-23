@@ -100,6 +100,34 @@ extension GoneKind: NotificationTopic {
     }
 }
 
+/// Today's releases (GLOSSARY): one notification a day, at the time this iPhone chose.
+struct TodaysReleases: NotificationTopic {
+    /// The time it's turned on at.
+    static let standardTime = "09:00"
+
+    let services = ["radarr", "sonarr"]
+    let label = "Today's releases"
+
+    /// "09:00" as its picker holds it, on a day of its own in GMT: a time of day, the home's, whatever
+    /// this iPhone's time zone. One it can't read is the standard time.
+    static func date(at time: String) -> Date {
+        minutes(time).map { Date(timeIntervalSinceReferenceDate: Double($0) * 60) } ?? date(at: standardTime)
+    }
+
+    /// The picker's date as "09:00", whatever the iPhone's language.
+    static func time(of date: Date) -> String {
+        let minutes = Int(date.timeIntervalSinceReferenceDate / 60) % 1440
+        let hour = String(format: "%02d", minutes / 60)
+        return hour + ":" + String(format: "%02d", minutes % 60)
+    }
+
+    private static func minutes(_ time: String) -> Int? {
+        let parts = time.split(separator: ":").compactMap { Int($0) }
+        guard parts.count == 2, 0..<24 ~= parts[0], 0..<60 ~= parts[1] else { return nil }
+        return parts[0] * 60 + parts[1]
+    }
+}
+
 /// The settings that can fire: those whose services Quai Home reaches, each with the services it
 /// shows.
 enum NotificationRows {
@@ -110,7 +138,8 @@ enum NotificationRows {
         preferences: Components.Schemas.DevicePreferences,
         services: [String]?,
         alerts homeAlerts: Components.Schemas.AlertSettings? = nil,
-        fixes homeFixes: Components.Schemas.FixSettings? = nil
+        fixes homeFixes: Components.Schemas.FixSettings? = nil,
+        homeVersion: String? = nil
     ) -> (on: Int, of: Int) {
         switch page {
         case .alerts:
@@ -124,7 +153,9 @@ enum NotificationRows {
         case .upcoming:
             let offered = gone(home: services).map(\.kind)
             let wanted = Set(preferences.gone ?? [])
-            return (offered.filter(wanted.contains).count, offered.count)
+            let releases = todaysReleases(home: services, version: homeVersion) != nil
+            let notified = releases && preferences.todaysReleasesAt != nil
+            return (offered.filter(wanted.contains).count + (notified ? 1 : 0), offered.count + (releases ? 1 : 0))
         }
     }
 
@@ -159,6 +190,12 @@ enum NotificationRows {
         GoneKind.allCases.compactMap { kind in kind.reached(by: home).map { (kind, $0) } }
     }
 
+    /// The services today's releases come from; nil when it isn't on offer: no Radarr nor Sonarr, or a
+    /// Quai Home from before it.
+    static func todaysReleases(home: [String]?, version: String?) -> [String]? {
+        WhatsNew.home(version, has: WhatsNew.todaysReleasesHome) ? TodaysReleases().reached(by: home) : nil
+    }
+
     /// Each kind of a page turned on or off, kept in the kinds' own order.
     static func choosing<Kind: CaseIterable & Hashable>(_ kind: Kind, _ on: Bool, in chosen: [Kind]) -> [Kind] {
         var wanted = Set(chosen)
@@ -168,8 +205,8 @@ enum NotificationRows {
 }
 
 /// A page of this iPhone's notifications in Settings: its alerts (something wrong that lasts), the
-/// fixes it hears of (a decision waits), or what Upcoming showed as going once it's gone (the stack
-/// did it on its own).
+/// fixes it hears of (a decision waits), or Upcoming's: today's releases, and what it showed as going
+/// once it's gone (the stack did it on its own).
 enum NotificationPage: CaseIterable {
     case alerts, toFix, upcoming
 
@@ -201,7 +238,7 @@ enum NotificationPage: CaseIterable {
         switch self {
         case .alerts: "Something wrong that lasts: a notification when it starts, another when it's over."
         case .toFix: "Waiting for your decision: a notification when a new one appears. A planned deletion again the day before."
-        case .upcoming: "What Upcoming showed as going, once the stack did it on its own: one notification each."
+        case .upcoming: "What's out today, and what Upcoming showed as going, once it's gone."
         }
     }
 
@@ -210,7 +247,7 @@ enum NotificationPage: CaseIterable {
         switch self {
         case .alerts: "Off: no notification on this iPhone. The alert still shows on the Home."
         case .toFix: "Off: no notification on this iPhone. It still shows on the To fix list."
-        case .upcoming: "Off: no notification on this iPhone. Upcoming still shows what's going."
+        case .upcoming: "Off: no notification on this iPhone. It still shows in Upcoming."
         }
     }
 }

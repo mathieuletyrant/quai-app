@@ -26,7 +26,7 @@ struct FlowCatalog: Sendable {
 
 /// What a step can show on the Live Activity, as the editor offers it.
 enum StepShowing: String, CaseIterable, Sendable {
-    case progress, speed, eta, timer, since, list
+    case progress, speed, eta, timer, since
 
     var label: String {
         switch self {
@@ -35,7 +35,6 @@ enum StepShowing: String, CaseIterable, Sendable {
         case .eta: "Time left"
         case .timer: "Countdown to end"
         case .since: "Time since"
-        case .list: "Releases, ticked off"
         }
     }
 
@@ -45,7 +44,6 @@ enum StepShowing: String, CaseIterable, Sendable {
         case .media: [.progress, .speed, .eta]
         case .playback: [.timer]
         case .request: []
-        case .day: [.list]
         }
     }
 
@@ -56,7 +54,6 @@ enum StepShowing: String, CaseIterable, Sendable {
         case .eta: show.eta ?? false
         case .timer: show.timer ?? false
         case .since: show.since ?? false
-        case .list: show.list ?? false
         }
     }
 
@@ -69,7 +66,6 @@ enum StepShowing: String, CaseIterable, Sendable {
         case .eta: next.eta = value
         case .timer: next.timer = value
         case .since: next.since = value
-        case .list: next.list = value
         }
         return next
     }
@@ -98,7 +94,6 @@ enum FlowEditing {
         case .media: "Downloads"
         case .playback: "Playback"
         case .request: "Requests"
-        case .day: "Today's releases"
         }
     }
 
@@ -157,7 +152,6 @@ enum FlowEditing {
         BuiltIn(subject: .media, id: "download"),
         BuiltIn(subject: .playback, id: "playback"),
         BuiltIn(subject: .request, id: "request"),
-        BuiltIn(subject: .day, id: "today"),
     ]
 
     /// The built-in flows this iPhone deleted, to add back as Quai ships them.
@@ -171,7 +165,6 @@ enum FlowEditing {
         case .media: "A download flow"
         case .playback: "A playback flow"
         case .request: "A request flow"
-        case .day: "A today's releases flow"
         }
     }
 

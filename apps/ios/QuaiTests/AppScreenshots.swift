@@ -692,6 +692,10 @@ struct AppScreenshots {
         try await Self.settle()
         Self.screenshot(notifications, "05-settings-notifications")
 
+        // Today's releases on, with its time.
+        var preferences = try #require(connection.devicePreferences)
+        preferences.todaysReleasesAt = "09:00"
+        try await connection.save(preferences)
         let upcoming = try Self.show(
             NavigationStack { NotificationSettingsView(page: .upcoming) }.tint(.quaiAccent).preferredColorScheme(.dark),
             connection

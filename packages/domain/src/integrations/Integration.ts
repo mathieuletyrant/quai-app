@@ -84,8 +84,6 @@ export interface Watcher<S extends Signal = FlowEvent> {
     reason: string,
     context: WatchContext
   ) => Effect.Effect<ReadonlyArray<S>>
-  /** Its watches are read again soon after a webhook of their service: they show what the webhook is about. */
-  readonly afterWebhook?: boolean
   /** Every heartbeat while the home is connected: for what only time changes (health's 5 minutes). */
   readonly tick?: (context: WatchContext) => Effect.Effect<ReadonlyArray<S>>
 }

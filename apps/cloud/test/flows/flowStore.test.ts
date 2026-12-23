@@ -93,6 +93,35 @@ describe("each iPhone's flows", () => {
       ])
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("a Today's releases flow kept from when it was one is deleted, its other flows as they were", () =>
+    Effect.gen(function*() {
+      const home = yield* connectedHome
+      const store = yield* FlowStore
+      const phone = yield* pair("Mathieu")
+      yield* store.of(phone)
+      const today = {
+        id: "today",
+        name: "Today's releases",
+        builtIn: true,
+        enabled: true,
+        color: "#4FC3F7",
+        icon: "calendar",
+        subject: "day",
+        filter: { startsAt: "18:00" },
+        steps: [{ id: "today", label: "Today", icon: "calendar", on: "releases.today", show: { list: true } }],
+        endOn: "releases.dayOver",
+        lingerMinutes: 15
+      }
+      home.documents.set(`flows/${phone}/today`, today)
+      home.documents.set(`flows/${phone}/evening`, { ...today, id: "evening", builtIn: false })
+      expect(ids(yield* store.of(phone))).toEqual(shipped)
+      expect([...home.documents.keys()].filter((key) => key.startsWith("flows/")).sort()).toEqual(
+        shipped.map((id) => `flows/${phone}/${id}`).sort()
+      )
+      // It isn't one to bring back.
+      expect(Option.isNone(yield* store.reset(phone, "today"))).toBe(true)
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("the home's flows from before, and the choices each iPhone made on them, aren't carried over", () =>
     Effect.gen(function*() {
       const home = yield* connectedHome
@@ -127,10 +156,10 @@ describe("each iPhone's flows", () => {
       expect((yield* devices.preferences(phone)).seerrUserId).toBe(7)
 
       // Seeded once: a built-in flow it deletes stays deleted, until its reset.
-      expect(yield* store.remove(phone, "today")).toBe(true)
-      expect(ids(yield* store.of(phone))).not.toContain("today")
-      expect(yield* store.remove(phone, "today")).toBe(false)
-      expect(Option.isSome(yield* store.reset(phone, "today"))).toBe(true)
+      expect(yield* store.remove(phone, "request")).toBe(true)
+      expect(ids(yield* store.of(phone))).not.toContain("request")
+      expect(yield* store.remove(phone, "request")).toBe(false)
+      expect(Option.isSome(yield* store.reset(phone, "request"))).toBe(true)
       expect(ids(yield* store.of(phone))).toEqual(shipped)
     }).pipe(Effect.provide(TestApp)))
 
