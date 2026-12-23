@@ -128,6 +128,8 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
             // A kind its app doesn't read (VPN down) stays as it was.
             : notifiedWithUnread(reads, chosen.notifiedAlerts, were)
           const saved = yield* devices.setPreferences(device.id, { ...chosen, notifiedAlerts })
+          // The viewers it follows may have changed: what plays is its own, or no longer, at once.
+          if (chosen.viewers !== undefined) yield* activities.playbacksAgain(notifier.send)
           return { ...saved, notifiedAlerts: notifiedAlerts.filter(readableKind(reads)) }
         }))
       .handle("action", ({ payload }) =>

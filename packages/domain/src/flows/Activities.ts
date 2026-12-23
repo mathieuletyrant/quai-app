@@ -32,6 +32,22 @@ const onEvents = (
     return { state: after, pushes: [...before.pushes, ...pushes] }
   }, { state, pushes: [] })
 
+/** A playback's reading still tells what plays for this long: its server is read every 15 s. */
+const readingLastsMs = 60_000
+
+/** Keeps each playback's last reading as one to hear again, and drops those that stopped. */
+const noteReadings = (
+  readings: Map<string, { readonly event: FlowEvent; readonly at: number }>,
+  events: ReadonlyArray<FlowEvent>,
+  at: number
+) => {
+  for (const event of events) {
+    if (event.subject?.kind !== "playback") continue
+    if (event.type === "playback.stopped") readings.delete(event.subject.key)
+    else readings.set(event.subject.key, { event: { ...event, type: "playback.progress" }, at })
+  }
+}
+
 type Send = (pushes: ReadonlyArray<Push>) => Effect.Effect<void>
 
 const keep: Send = () => Effect.void
@@ -48,6 +64,11 @@ export class Activities extends Context.Service<Activities, {
    * the order the engine made them, whichever fiber made them (the Hub's events and its heartbeat).
    */
   readonly handle: (events: FlowEvent | ReadonlyArray<FlowEvent>, send?: Send) => Effect.Effect<ReadonlyArray<Push>>
+  /**
+   * Every playback's last reading, heard again: an iPhone that just changed the viewers it follows
+   * gets theirs, and loses the others', without waiting for the server's next reading.
+   */
+  readonly playbacksAgain: (send?: Send) => Effect.Effect<ReadonlyArray<Push>>
   readonly tick: (send?: Send) => Effect.Effect<ReadonlyArray<Push>>
   /** The title of this key (`movieKey`, `seriesKey`) was deleted: its activities end and are forgotten. */
   readonly deleted: (titleKey: string, send?: Send) => Effect.Effect<ReadonlyArray<Push>>
@@ -61,6 +82,8 @@ export class Activities extends Context.Service<Activities, {
       const store = yield* HomeDocuments
       const flowStore = yield* FlowStore
       const lock = yield* Semaphore.make(1)
+      // In memory only: after a restart, the next reading says what plays.
+      const readings = new Map<string, { readonly event: FlowEvent; readonly at: number }>()
       const load = Effect.map(store.get(activitiesKey), (stored) => fromStored(Option.getOrUndefined(stored)))
       const run = (
         transition: (state: EngineState, flows: Parameters<typeof onTick>[1], now: number) => Result,
@@ -88,7 +111,17 @@ export class Activities extends Context.Service<Activities, {
           })
         )
       return {
-        handle: (events, send = keep) => run((state, flows, now) => onEvents(state, flows, [events].flat(), now), send),
+        handle: (events, send = keep) =>
+          run((state, flows, now) => {
+            noteReadings(readings, [events].flat(), now)
+            return onEvents(state, flows, [events].flat(), now)
+          }, send),
+        playbacksAgain: (send = keep) =>
+          run((state, flows, now) => {
+            // One not read for a while may have stopped unseen (its flows turned off): not started again.
+            const fresh = [...readings.values()].filter((reading) => now - reading.at <= readingLastsMs)
+            return onEvents(state, flows, fresh.map((reading) => reading.event), now)
+          }, send),
         tick: (send = keep) => run(onTick, send),
         deleted: (titleKey, send = keep) => run((state, _flows, now) => onDeleted(state, titleKey, now), send),
         removed: (key, send = keep) => run((state, _flows, now) => onRemoved(state, key, now), send),

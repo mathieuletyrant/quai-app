@@ -547,24 +547,22 @@ describe("the viewers an iPhone follows", () => {
       expect(titles(yield* phone.devices.activities())).toEqual(["Dune", "Severance", "Silo"])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("a viewer taken off while they play: their playback leaves the iPhone's list at once, and ends at its next reading", () =>
+  it.effect("a viewer taken off while they play: their playback leaves the iPhone at once, and its reading after brings nothing back", () =>
     Effect.gen(function*() {
       const phone = yield* pairedTo({})
       const engine = yield* Activities
       const outlander = started("Outlander", "Guest")
+      const reading = { ...outlander, type: "playback.progress" as const, values: { paused: false } }
       yield* engine.handle([outlander, started("Dune", "Admin")])
       yield* phone.devices.savePreferences({ payload: { viewers: { names: ["Admin"], notNamed: false } } })
-      // Before any reading: the list no longer has it, and has it again if the viewer is followed again.
       expect(titles(yield* phone.devices.activities())).toEqual(["Dune"])
-      yield* phone.devices.savePreferences({ payload: { viewers: { names: [], notNamed: false } } })
-      expect(titles(yield* phone.devices.activities())).toEqual(["Outlander", "Dune"])
-      yield* phone.devices.savePreferences({ payload: { viewers: { names: ["Admin"], notNamed: false } } })
-      const pushes = yield* engine.handle({ ...outlander, type: "playback.progress", values: { paused: false } })
-      expect(pushes.map((push) => [push._tag, push.activity.title])).toEqual([["End", "Outlander"]])
+      // Ended by the change itself: the engine no longer runs it.
+      expect([...(yield* engine.snapshot).activities.values()].map((activity) => activity.title)).toEqual(["Dune"])
+      expect(yield* engine.handle(reading)).toEqual([])
       expect(titles(yield* phone.devices.activities())).toEqual(["Dune"])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("a viewer followed again while they play: their playback is back at its next reading, once", () =>
+  it.effect("a viewer followed again while they play: their playback is back at once, and only once", () =>
     Effect.gen(function*() {
       const phone = yield* pairedTo({})
       const engine = yield* Activities
@@ -575,15 +573,29 @@ describe("the viewers an iPhone follows", () => {
       expect(yield* engine.handle(outlander)).toEqual([])
       expect(yield* engine.handle(reading)).toEqual([])
       yield* phone.devices.savePreferences({ payload: { viewers: { names: [], notNamed: false } } })
-      const pushes = yield* engine.handle(reading)
-      expect(pushes.map((push) => [push._tag, push.activity.title])).toEqual([["Start", "Outlander"]])
       expect(titles(yield* phone.devices.activities())).toEqual(["Outlander"])
-      // The reading after it moves it on, and starts no second one.
+      // Its next reading moves it on, and starts no second one.
       expect((yield* engine.handle(reading)).filter((push) => push._tag === "Start")).toEqual([])
       expect(titles(yield* phone.devices.activities())).toEqual(["Outlander"])
-      // Stopped, then one last late reading: it is not started again.
+      // Stopped: the viewers saved again bring nothing back.
       yield* engine.handle({ ...outlander, type: "playback.stopped" })
-      expect(yield* engine.handle(reading)).toEqual([])
+      yield* phone.devices.savePreferences({ payload: { viewers: { names: [], notNamed: false } } })
+      const running = [...(yield* engine.snapshot).activities.values()].filter((activity) => activity.endedAt === null)
+      expect(running).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a playback not read for a minute may have stopped unseen: following its viewer again starts nothing until it is read", () =>
+    Effect.gen(function*() {
+      const phone = yield* pairedTo({})
+      const engine = yield* Activities
+      const outlander = started("Outlander", "Guest")
+      yield* phone.devices.savePreferences({ payload: { viewers: { names: ["Admin"], notNamed: false } } })
+      yield* engine.handle(outlander)
+      yield* TestClock.adjust("61 seconds")
+      yield* phone.devices.savePreferences({ payload: { viewers: { names: [], notNamed: false } } })
+      expect(titles(yield* phone.devices.activities())).toEqual([])
+      const pushes = yield* engine.handle({ ...outlander, type: "playback.progress", values: { paused: false } })
+      expect(pushes.map((push) => [push._tag, push.activity.title])).toEqual([["Start", "Outlander"]])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a playback's activity says where, whose, of what title and how far in; another activity doesn't", () =>
