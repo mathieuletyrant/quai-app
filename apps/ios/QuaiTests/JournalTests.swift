@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Quai
 
@@ -68,6 +69,20 @@ struct JournalTests {
         // Written before the headlines: its sentence is what is shown.
         #expect(details(headline: nil, text: "Edited Dune", deviceName: "My iPhone") == ["Folder: /movies", "iPhone: My iPhone"])
         #expect(details(headline: nil, text: "Deleted Dune from My iPhone", deviceName: "My iPhone") == ["Folder: /movies"])
+    }
+
+    /// A headline longer than its line reads whole while its entry is folded: unfolding adds only the details.
+    @MainActor @Test func aLongHeadlineIsWholeFoldedAsUnfolded() {
+        func height(_ headline: String, unfolded: Bool = false) -> CGFloat {
+            let entry = JournalEntry(id: "a", at: 0, level: .info, source: .jellyfin, kind: "playback.stopped", text: "", headline: headline, subline: "Stopped")
+            let row = JournalRow(entry: entry, unfolded: unfolded)
+            return UIHostingController(rootView: row).sizeThatFits(in: CGSize(width: 300, height: 5000)).height
+        }
+        let long = "Harbor Lights and the Lantern Keepers · S03E06"
+        #expect(height(long) > height("Stick · S02E09"))
+        #expect(height(long) == height(long, unfolded: true))
+        // One that fits stays on its line.
+        #expect(height("Stick · S02E09") == height("Stick · S02E09", unfolded: true))
     }
 
     @Test func groupsTheLinesByDayNewestFirst() throws {

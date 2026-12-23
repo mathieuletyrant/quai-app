@@ -632,11 +632,12 @@ struct AppScreenshots {
         Self.screenshot(unfolded, "03-activity-unfolded")
     }
 
-    /// What the preview's journal doesn't have: an episode, an alert's long reason, a release's name, and an
-    /// entry of a Quai Home that writes no lines yet.
+    /// What the preview's journal doesn't have: an episode, a headline longer than its line, an alert's long
+    /// reason, a release's name, and an entry of a Quai Home that writes no lines yet.
     private static let longEntries: [JournalEntry] = [
         JournalEntry(id: "1", at: Date.now.timeIntervalSince1970 * 1000, level: .info, source: .sonarr, kind: "media.imported", text: "", headline: "Harbor Lights · S02E09", subline: "Imported"),
         JournalEntry(id: "2", at: Date.now.timeIntervalSince1970 * 1000, level: .warn, source: .sonarr, kind: "alert.raised", text: "", headline: "Reports a problem", subline: "Unable to communicate with qBittorrent. Failed to connect to qBittorrent, please check your settings."),
+        JournalEntry(id: "0", at: Date.now.timeIntervalSince1970 * 1000, level: .info, source: .jellyfin, kind: "playback.stopped", text: "", headline: "Harbor Lights and the Lantern Keepers · S03E06", subline: "Stopped", metadata: [.init(label: "Player", value: "Chrome")]),
         JournalEntry(id: "3", at: Date.now.timeIntervalSince1970 * 1000, level: .info, source: .cleanuparr, kind: "cleanuparr.cleaned", text: "", headline: "Harbor Lights · Season 2", subline: "Seed cleanup", metadata: [.init(label: "Ratio", value: "2.1"), .init(label: "Seeded", value: "14 days"), .init(label: "Space", value: "6 GB back"), .init(label: "Release", value: "Harbor.Lights.S02.2160p.WEB.DV.HDR10.DDP5.1.HEVC-QUAI")]),
         JournalEntry(id: "4", at: Date.now.timeIntervalSince1970 * 1000, level: .info, source: .sonarr, kind: "media.grabbed", text: "Sonarr grabbed a release of Harbor Lights · S02E09"),
     ]
