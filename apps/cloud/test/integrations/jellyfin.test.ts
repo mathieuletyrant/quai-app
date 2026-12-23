@@ -5,23 +5,22 @@ import { HomeLink } from "@quai/domain/home/HomeLink.ts"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
 import type { WatchContext } from "@quai/domain/integrations/Integration.ts"
 import {
-  DevicesResult,
   jellyfinServer,
   libraryUser,
-  playersOf,
   playingFrom,
   sessionOf,
-  titlesOf
+  titlesOf,
+  Users,
+  viewersOf
 } from "@quai/domain/integrations/jellyfin.ts"
 import {
-  followedPlayers,
   matchTitle,
   mediaServerIntegration,
   playbackEvents,
   watchIds as watchIdsOf
 } from "@quai/domain/integrations/mediaServer.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
-import { Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Schema } from "effect"
 import { makeFakeHome, recordedHome, testLink } from "../fakeHome.ts"
 import { fixture } from "../fixtures.ts"
 import { download, playback } from "../flows/helpers.ts"
@@ -101,42 +100,25 @@ describe("Jellyfin identity", () => {
   })
 })
 
-describe("the players a playback flow can follow, as Jellyfin lists its devices", () => {
-  const known = Option.some(playersOf(Schema.decodeUnknownSync(DevicesResult)(fixture("jellyfin/devices.json"))))
-  const withFilter = (devices: Array<string>) => ({ ...playback, filter: { devices } })
+describe("the viewers an iPhone can choose, as Jellyfin lists its users", () => {
+  const decode = Schema.decodeUnknownSync(Users)
 
-  it("every device Jellyfin knows, most recently used first, by the name its sessions carry, once each", () => {
-    expect(followedPlayers(playback, known)).toEqual({
-      devices: [
-        { name: "iPad de Tania", lastUser: "Guest" },
-        { name: "Salon TV", lastUser: "Admin" },
-        { name: "Chrome", lastUser: "Admin" }
-      ]
-    })
+  it("every enabled user, by name", () => {
+    expect(viewersOf(decode(fixture("jellyfin/users.json")))).toEqual(["Admin", "Guest"])
   })
 
-  it("the flow's filter first, in its order, a name Jellyfin doesn't know included; then the others to add", () => {
-    expect(followedPlayers(withFilter(["Chrome", "Chambre TV"]), known)).toEqual({
-      devices: [
-        { name: "Chrome", lastUser: "Admin" },
-        { name: "Chambre TV" },
-        { name: "iPad de Tania", lastUser: "Guest" },
-        { name: "Salon TV", lastUser: "Admin" }
-      ]
-    })
+  it("a disabled user, and one Jellyfin names nothing, are left out; a name twice is once", () => {
+    expect(viewersOf(decode([
+      { Id: "1", Name: "Admin" },
+      { Id: "2", Name: "Old", Policy: { IsDisabled: true } },
+      { Id: "3" },
+      { Id: "4", Name: "" },
+      { Id: "5", Name: "Admin" }
+    ]))).toEqual(["Admin"])
   })
 
-  it("Jellyfin unread: the filter's names alone, or nothing to list", () => {
-    expect(followedPlayers(withFilter(["Salon TV"]), Option.none())).toEqual({ devices: [{ name: "Salon TV" }] })
-    expect(followedPlayers(playback, Option.none())).toEqual({})
-  })
-
-  it("Jellyfin knows no device: an empty list", () => {
-    expect(followedPlayers(playback, Option.some([]))).toEqual({ devices: [] })
-  })
-
-  it("nothing for a flow that follows no playback", () => {
-    expect(followedPlayers(download, known)).toEqual({})
+  it("Jellyfin has no user: none to choose", () => {
+    expect(viewersOf([])).toEqual([])
   })
 })
 
@@ -151,6 +133,46 @@ describe("Jellyfin sessions", () => {
       positionMs: 1_200_000,
       runtimeMs: 3_600_000
     }])
+  })
+
+  it("says who plays, and the title it is of: an episode's series to ask the ids of, a movie with its own", () => {
+    const session = (over: object, item: object) => ({
+      ...sessions[0]!,
+      ...over,
+      NowPlayingItem: { ...sessions[0]!.NowPlayingItem!, ...item }
+    })
+    const [episode, movie, trailer] = playingFrom([
+      session({ UserName: "Guest" }, { Type: "Episode", SeriesId: "ser1", ProviderIds: { Tvdb: "9001" } }),
+      session({ Id: "s2", UserName: "Admin" }, { Id: "m1", Type: "Movie", ProviderIds: { Tmdb: "438631" } }),
+      // What Quai knows no title of, played by no one Jellyfin names.
+      session({ Id: "s3", UserName: null }, { Id: "t1", Type: "Trailer" })
+    ])
+    expect([episode!.viewer, episode!.of]).toEqual(["Guest", { kind: "series", id: "ser1" }])
+    expect([movie!.viewer, movie!.of]).toEqual(["Admin", { kind: "movie", id: "m1", ids: [["tmdb", "438631"]] }])
+    expect("viewer" in trailer! || "of" in trailer!).toBe(false)
+  })
+
+  it("a playback's subject carries its player, its viewer, its title once known and its runtime", () => {
+    const [now] = playingFrom([{ ...sessions[0]!, UserName: "Guest" }])
+    const title = { kind: "series" as const, tvdbId: 371980 }
+    const [started] = playbackEvents(new Map(), [now!], 1_000, () => title)
+    expect(started!.subject).toEqual({
+      kind: "playback",
+      key: "playback:s1:i1",
+      title: "Severance · S02E03",
+      player: "TV Salon",
+      viewer: "Guest",
+      of: title,
+      runtimeMs: 3_600_000
+    })
+    // Neither named: neither said, and no runtime when Jellyfin doesn't know it.
+    const [bare] = playbackEvents(new Map(), [{ ...playingFrom(sessions)[0]!, runtimeMs: null }], 1_000)
+    expect(bare!.subject).toEqual({
+      kind: "playback",
+      key: "playback:s1:i1",
+      title: "Severance · S02E03",
+      player: "TV Salon"
+    })
   })
 
   it("started with a timeline, then position, then stopped; paused holds the fraction", () => {
@@ -320,6 +342,83 @@ describe("Jellyfin integration", () => {
         expect(yield* read([])).toEqual(["playback.stopped"])
       })
     ))
+
+  describe("the title a playback is of", () => {
+    const seriesItems = "jellyfin GET /Items"
+    const playing = (item: object) => [{
+      ...sessions[0]!,
+      NowPlayingItem: { ...sessions[0]!.NowPlayingItem!, ...item }
+    }]
+    const episode = playing({ Type: "Episode", SeriesId: "ser1" })
+    /** Reads what plays, as Quai Home's watch reports it, and says the title each event is of. */
+    const reading = (integration: Effect.Success<typeof jellyfin>) => (body: unknown) => {
+      const [watch] = integration.watcher!.watches(ctx([playback], []))
+      return Effect.map(
+        integration.watcher!.read({ watch: watch!, status: 200, body: JSON.stringify(body) }, ctx([playback], [])),
+        (events) => events.map((event) => event.subject?.kind === "playback" ? event.subject.of : undefined)
+      )
+    }
+    const asked = (home: { readonly calls: ReadonlyArray<{ readonly path: string }> }) =>
+      home.calls.filter((call) => call.path.startsWith("/Items")).length
+
+    it.effect("an episode: its series' ids are asked of Jellyfin once, however long it plays", () =>
+      Effect.gen(function*() {
+        const home = yield* makeFakeHome({
+          answer: recordedHome({
+            [seriesItems]: { json: { Items: [{ Id: "ser1", ProviderIds: { Tvdb: "371980", Tmdb: "95396" } }] } }
+          })
+        })
+        yield* home.connect
+        const read = reading(yield* jellyfin)
+        const severance = { kind: "series", tmdbId: 95396, tvdbId: 371980 }
+        expect(yield* read(episode)).toEqual([severance])
+        expect(yield* read(episode)).toEqual([severance])
+        expect(home.calls.map((call) => call.path)).toEqual(["/Items?Ids=ser1&Recursive=true&Fields=ProviderIds"])
+      }).pipe(Effect.provide(link)))
+
+    it.effect("a movie names its own ids: nothing is asked", () =>
+      Effect.gen(function*() {
+        const home = yield* makeFakeHome({ answer: recordedHome({}) })
+        yield* home.connect
+        const read = reading(yield* jellyfin)
+        const movie = playing({ Id: "m1", Type: "Movie", ProviderIds: { Tmdb: "438631", Imdb: "tt1160419" } })
+        expect(yield* read(movie)).toEqual([{ kind: "movie", tmdbId: 438631 }])
+        expect(asked(home)).toBe(0)
+      }).pipe(Effect.provide(link)))
+
+    it.effect("Jellyfin not answering for the series: no title, asked again at the next reading", () =>
+      Effect.gen(function*() {
+        let answers = false
+        const home = yield* makeFakeHome({
+          answer: recordedHome({
+            [seriesItems]: () =>
+              answers ? { json: { Items: [{ Id: "ser1", ProviderIds: { Tvdb: "371980" } }] } } : { status: 503 }
+          })
+        })
+        yield* home.connect
+        const read = reading(yield* jellyfin)
+        expect(yield* read(episode)).toEqual([undefined])
+        answers = true
+        expect(yield* read(episode)).toEqual([{ kind: "series", tvdbId: 371980 }])
+      }).pipe(Effect.provide(link)))
+
+    it.effect("a title Jellyfin knows by no id of the library's, or no longer has: none, and not asked again", () =>
+      Effect.gen(function*() {
+        const home = yield* makeFakeHome({
+          answer: recordedHome({ [seriesItems]: { json: { Items: [{ Id: "ser1", ProviderIds: { Imdb: "tt1" } }] } } })
+        })
+        yield* home.connect
+        const read = reading(yield* jellyfin)
+        expect(yield* read(episode)).toEqual([undefined])
+        expect(yield* read(episode)).toEqual([undefined])
+        expect(asked(home)).toBe(1)
+      }).pipe(Effect.provide(link)))
+
+    it.effect("no home connected: what plays is still followed, without its title", () =>
+      withJellyfin((integration) =>
+        Effect.map(reading(integration)(episode), (titles) => expect(titles).toEqual([undefined]))
+      ))
+  })
 
   it.effect("its actions are the Jellyfin remote, on the activity's session, as calls through Quai Home", () =>
     Effect.gen(function*() {

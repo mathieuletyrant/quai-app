@@ -237,7 +237,7 @@ export const builtInFlows: ReadonlyArray<Flow> = [
     color: "#B57EDC",
     icon: "play.fill",
     subject: "playback",
-    filter: { devices: [] },
+    filter: {},
     steps: [
       {
         id: "playing",

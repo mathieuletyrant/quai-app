@@ -1,4 +1,4 @@
-import { type Flow, type FlowStep, isDataEvent } from "@quai/api"
+import { type Flow, type FlowStep, type FollowedViewers, followsViewer, isDataEvent, type PlayedTitle } from "@quai/api"
 import {
   type FlowEvent,
   type MediaLookup,
@@ -34,8 +34,8 @@ export interface Activity {
   readonly downloadId: string | null
   /** How to find the title in the media server, once a service told. */
   readonly lookup: MediaLookup | null
-  /** A playback's player (GLOSSARY), which an iPhone may not follow. Absent: any other activity, or one from before. */
-  readonly device?: string
+  /** What a playback is: where, whose, of what. Absent: any other activity, or one from before. */
+  readonly playback?: PlaybackOf
   /** When the current step began. */
   readonly enteredAt: number
   /** Last forward movement: step change or progress increase. */
@@ -48,6 +48,23 @@ export interface Activity {
   /** Fingerprint of the last pushed state, to skip pushes that change nothing. */
   readonly pushedFingerprint: string | null
 }
+
+/** A playback as its activity keeps it, beyond its live values. */
+export interface PlaybackOf {
+  /** The player (GLOSSARY) it plays on. */
+  readonly player: string
+  /** The viewer (GLOSSARY), which its iPhone may not follow; absent when the server names none. */
+  readonly viewer?: string
+  /** The title it is of, once the server said by which ids. */
+  readonly title?: PlayedTitle
+  readonly runtimeMs?: number
+}
+
+/**
+ * A flow as the engine runs it: with the viewers its iPhone follows the playbacks of
+ * (`DevicePreferences.viewers`), the same for each of its playback flows.
+ */
+export type EngineFlow = Flow & { readonly viewers?: FollowedViewers }
 
 export interface EngineState {
   readonly activities: ReadonlyMap<string, Activity>
@@ -80,17 +97,25 @@ const fingerprint = (activity: Activity) => {
   return JSON.stringify([activity.stepIndex, activity.tone, rest, round(endsAt), round(startsAt)])
 }
 
-const matches = (flow: Flow, subject: Subject) => {
+const playbackOf = (subject: Subject): PlaybackOf | undefined =>
+  subject.kind !== "playback" ? undefined : {
+    player: subject.player,
+    ...(subject.viewer === undefined ? {} : { viewer: subject.viewer }),
+    ...(subject.of === undefined ? {} : { title: subject.of }),
+    ...(subject.runtimeMs === undefined ? {} : { runtimeMs: subject.runtimeMs })
+  }
+
+/** Whether the flow's iPhone still follows a running activity: any but a playback of a viewer it doesn't. */
+const follows = (flow: EngineFlow, activity: Activity) =>
+  activity.playback === undefined || followsViewer(flow.viewers, activity.playback.viewer)
+
+const matches = (flow: EngineFlow, subject: Subject) => {
   if (!flow.enabled || flow.subject !== subject.kind) return false
   if (subject.kind === "media" || subject.kind === "request") {
     const wanted = flow.filter.mediaType ?? "any"
     return wanted === "any" || wanted === subject.mediaType
   }
-  if (subject.kind === "playback") {
-    const devices = flow.filter.devices ?? []
-    return devices.length === 0 || devices.includes(subject.device)
-  }
-  return true
+  return subject.kind !== "playback" || followsViewer(flow.viewers, subject.viewer)
 }
 
 /**
@@ -153,12 +178,12 @@ const throttled = (activity: Activity, step: FlowStep, now: number) =>
  * Applies one event to every flow it concerns. Pure: the same state, flows, event and time always
  * give the same result.
  */
-export const onEvent = (state: EngineState, flows: ReadonlyArray<Flow>, event: FlowEvent, now: number): Result =>
+export const onEvent = (state: EngineState, flows: ReadonlyArray<EngineFlow>, event: FlowEvent, now: number): Result =>
   isDataEvent(event.type) ? onDataEvent(state, flows, event, now) : onStepEvent(state, flows, event, now)
 
 // Data events: they update the values of the activities they concern, never their step.
 
-const onDataEvent = (state: EngineState, flows: ReadonlyArray<Flow>, event: FlowEvent, now: number): Result => {
+const onDataEvent = (state: EngineState, flows: ReadonlyArray<EngineFlow>, event: FlowEvent, now: number): Result => {
   const activities = new Map(state.activities)
   const pushes: Array<Push> = []
   for (const activity of state.activities.values()) {
@@ -167,14 +192,36 @@ const onDataEvent = (state: EngineState, flows: ReadonlyArray<Flow>, event: Flow
     const flow = flows.find((candidate) => candidate.id === activity.flowId)
     if (flow === undefined) continue
     const step = flow.steps[activity.stepIndex]
-    if (step === undefined || !flow.enabled) {
+    // Its iPhone stopped following this viewer: it leaves at the playback's next reading.
+    if (step === undefined || !flow.enabled || !follows(flow, activity)) {
       forget(activities, pushes, activity, now)
       continue
     }
     if (!concerns(event, activity, step)) continue
     record(activities, pushes, downloaded(flow, activity, event, now) ?? dataChange(activity, step, event, now))
   }
+  startUnderWay({ activities, pushes }, flows, event, now)
   return { state: { activities }, pushes }
+}
+
+/**
+ * A playback under way that a flow follows and has no activity of (its iPhone follows its viewer
+ * again, its flow was turned on while it played): its next reading starts it, as its start would have.
+ */
+const startUnderWay = (
+  { activities, pushes }: { readonly activities: Map<string, Activity>; readonly pushes: Array<Push> },
+  flows: ReadonlyArray<EngineFlow>,
+  event: FlowEvent,
+  now: number
+) => {
+  const subject = event.subject
+  if (event.type !== "playback.progress" || subject?.kind !== "playback") return
+  for (const flow of flows) {
+    if (event.flowId !== undefined && flow.id !== event.flowId) continue
+    if (!matches(flow, subject) || activities.has(activityKey(flow.id, subject.key))) continue
+    const change = stepChange(flow, undefined, { ...event, type: "playback.started", subject }, now)
+    if (change !== null) record(activities, pushes, change)
+  }
 }
 
 /**
@@ -233,8 +280,12 @@ const downloadRemoved = (activity: Activity, event: FlowEvent, now: number): Cha
 
 const withData = (activity: Activity, event: FlowEvent, now: number): Activity => {
   const moved = movedOn(activity.values.progress, event.values?.progress)
+  // A playback's reading says again what it is: the title it is of may come after it started, and
+  // one that no longer says it (its server didn't answer for the title) takes nothing away.
+  const playback = event.subject === undefined ? undefined : playbackOf(event.subject)
   return {
     ...activity,
+    ...(playback === undefined ? {} : { playback: { ...activity.playback, ...playback } }),
     values: dataValues(activity, event),
     tone: dataTone(activity, event, moved),
     movedAt: moved ? now : activity.movedAt,
@@ -269,7 +320,7 @@ const urgent = (activity: Activity, next: Activity, event: FlowEvent) =>
 
 type SubjectEvent = FlowEvent & { readonly subject: Subject }
 
-const onStepEvent = (state: EngineState, flows: ReadonlyArray<Flow>, event: FlowEvent, now: number): Result => {
+const onStepEvent = (state: EngineState, flows: ReadonlyArray<EngineFlow>, event: FlowEvent, now: number): Result => {
   const subject = event.subject
   if (subject === undefined) return { state, pushes: [] }
   const subjectEvent: SubjectEvent = { ...event, subject }
@@ -332,7 +383,7 @@ const started = (flow: Flow, index: number, event: SubjectEvent, now: number): C
     values: event.values ?? {},
     downloadId: event.downloadId ?? null,
     lookup: lookupOf(event.subject),
-    ...(event.subject.kind === "playback" ? { device: event.subject.device } : {}),
+    ...(event.subject.kind === "playback" ? { playback: playbackOf(event.subject)! } : {}),
     enteredAt: now,
     movedAt: now,
     lastEventAt: now,

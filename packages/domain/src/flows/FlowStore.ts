@@ -10,6 +10,7 @@ import {
 import { Context, Effect, Layer, Option, Schema } from "effect"
 import { Devices } from "../home/Devices.ts"
 import { HomeDocuments, isStoreKey, toOffline } from "../home/HomeLink.ts"
+import type { EngineFlow } from "./Engine.ts"
 import { ownedFlowId } from "./Owned.ts"
 
 const decode = Schema.decodeUnknownOption(FlowSchema)
@@ -61,8 +62,11 @@ const keyParts = (key: string): { readonly deviceId: string; readonly id: string
  * iPhone's.
  */
 export class FlowStore extends Context.Service<FlowStore, {
-  /** Every paired iPhone's flows, by owned id: what the engine runs and Quai Home watches for. */
-  readonly all: Effect.Effect<ReadonlyArray<Flow>, HomeOffline>
+  /**
+   * Every paired iPhone's flows, by owned id, each with the viewers its iPhone follows: what the
+   * engine runs and Quai Home watches for.
+   */
+  readonly all: Effect.Effect<ReadonlyArray<EngineFlow>, HomeOffline>
   /** One iPhone's flows, by their own ids. */
   readonly of: (deviceId: DeviceId) => Effect.Effect<ReadonlyArray<Flow>, HomeOffline>
   readonly save: (deviceId: DeviceId, flow: Flow) => Effect.Effect<Flow, InvalidFlow | HomeOffline>
@@ -142,9 +146,15 @@ export class FlowStore extends Context.Service<FlowStore, {
         all: Effect.gen(function*() {
           const { paired } = yield* prepared
           if (paired.size === 0) return builtInFlows
-          return [...(yield* byIphone(paired))].flatMap(([deviceId, own]) =>
-            ordered(own).map((flow) => ({ ...flow, id: ownedFlowId(deviceId, flow.id) }))
-          )
+          const viewers = yield* devices.viewers
+          return [...(yield* byIphone(paired))].flatMap(([deviceId, own]) => {
+            const followed = viewers.get(deviceId)
+            return ordered(own).map((flow): EngineFlow => ({
+              ...flow,
+              id: ownedFlowId(deviceId, flow.id),
+              ...(followed === undefined ? {} : { viewers: followed })
+            }))
+          })
         }),
         of,
         save: (deviceId, input) =>

@@ -776,6 +776,72 @@
         }
       }
     },
+    "/api/viewers": {
+      "get": {
+        "tags": [
+          "devices"
+        ],
+        "operationId": "listViewers",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Viewer"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/library": {
       "get": {
         "tags": [
@@ -5495,7 +5561,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/IphoneFlow"
+                    "$ref": "#/components/schemas/Flow"
                   }
                 }
               }
@@ -8540,12 +8606,6 @@
               "series"
             ]
           },
-          "devices": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
           "startsAt": {
             "type": "string"
           }
@@ -8648,97 +8708,6 @@
           "label",
           "data",
           "services"
-        ],
-        "additionalProperties": false
-      },
-      "IphoneFlow": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 40
-          },
-          "builtIn": {
-            "type": "boolean"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "color": {
-            "type": "string"
-          },
-          "icon": {
-            "type": "string"
-          },
-          "subject": {
-            "$ref": "#/components/schemas/FlowSubject"
-          },
-          "filter": {
-            "$ref": "#/components/schemas/FlowFilter"
-          },
-          "steps": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FlowStep"
-            },
-            "minItems": 1,
-            "maxItems": 6
-          },
-          "endOn": {
-            "$ref": "#/components/schemas/EventType"
-          },
-          "lingerMinutes": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 60
-          },
-          "stalledAfterMinutes": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 1440
-          },
-          "expireAfterMinutes": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 1440
-          },
-          "devices": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Player"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "builtIn",
-          "enabled",
-          "color",
-          "icon",
-          "subject",
-          "filter",
-          "steps",
-          "lingerMinutes"
-        ],
-        "additionalProperties": false
-      },
-      "Player": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "lastUser": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
         ],
         "additionalProperties": false
       },
@@ -11616,6 +11585,18 @@
           "notMonitored"
         ]
       },
+      "Viewer": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
       "RunningActivity": {
         "type": "object",
         "properties": {
@@ -11624,11 +11605,63 @@
           },
           "content": {
             "$ref": "#/components/schemas/ActivityContent"
+          },
+          "playback": {
+            "$ref": "#/components/schemas/Playback"
           }
         },
         "required": [
           "attributes",
           "content"
+        ],
+        "additionalProperties": false
+      },
+      "Playback": {
+        "type": "object",
+        "properties": {
+          "player": {
+            "type": "string"
+          },
+          "viewer": {
+            "type": "string"
+          },
+          "title": {
+            "$ref": "#/components/schemas/PlayedTitle"
+          },
+          "runtimeSeconds": {
+            "type": "number"
+          },
+          "startsAt": {
+            "type": "number"
+          },
+          "positionSeconds": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "player"
+        ],
+        "additionalProperties": false
+      },
+      "PlayedTitle": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TitleKind"
+          },
+          "tmdbId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "tvdbId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "kind"
         ],
         "additionalProperties": false
       },
@@ -11868,6 +11901,9 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "viewers": {
+            "$ref": "#/components/schemas/FollowedViewers"
+          },
           "homeTiles": {
             "$ref": "#/components/schemas/HomeTiles"
           }
@@ -11908,6 +11944,25 @@
         "required": [
           "order",
           "hidden"
+        ],
+        "additionalProperties": false
+      },
+      "FollowedViewers": {
+        "type": "object",
+        "properties": {
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notNamed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "names",
+          "notNamed"
         ],
         "additionalProperties": false
       },

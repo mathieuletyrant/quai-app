@@ -5,7 +5,6 @@ import { HomeReads } from "@quai/domain/home/HomeReads.ts"
 import { readBody, type WatchContext } from "@quai/domain/integrations/Integration.ts"
 import {
   hasEpisodes,
-  knownPlayers,
   matchTitle,
   mediaServerIntegration,
   playbackServer,
@@ -17,13 +16,13 @@ import {
   historyRead,
   Items,
   playedTitles,
-  playersOf,
   playingFrom,
   seriesOfEpisode,
   sessionOf,
   Sessions,
   siloServer,
   titlesRead,
+  viewersOf,
   watchedOf
 } from "@quai/domain/integrations/silo.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
@@ -90,7 +89,10 @@ describe("Silo sessions", () => {
         paused: false,
         remainingMs: 2_400_000,
         positionMs: 1_200_000,
-        runtimeMs: 3_600_000
+        runtimeMs: 3_600_000,
+        // Whom it plays for, by profile, and the series its episode is of, with the id its own is made of.
+        viewer: "Mathieu",
+        of: { kind: "series", id: "series-tvdb-371980", ids: [["tvdb", "371980"]] }
       },
       {
         key: infuse,
@@ -99,7 +101,9 @@ describe("Silo sessions", () => {
         paused: true,
         remainingMs: 4_980_000,
         positionMs: 4_980_000,
-        runtimeMs: 9_960_000
+        runtimeMs: 9_960_000,
+        viewer: "Julie",
+        of: { kind: "movie", id: "movie-tmdb-693134", ids: [["tmdb", "693134"]] }
       }
     ])
     expect(siloServer.playingRead.path).toBe("/api/v2/admin/sessions?limit=200")
@@ -123,6 +127,14 @@ describe("Silo sessions", () => {
     }])
   })
 
+  it("a play without a profile is its account's; one Silo matched to nothing is of no title", () => {
+    const read = (session: object) =>
+      playingFrom(Schema.decodeUnknownSync(Sessions)({ items: [{ session_id: "s", ...session }] }))[0]!
+    expect(read({ username: "julie", profile_name: "" }).viewer).toBe("julie")
+    expect(read({ username: "julie", profile_name: null, media_item_id: "unmatched-42" }).of).toBeUndefined()
+    expect("viewer" in read({ username: "" })).toBe(false)
+  })
+
   it("a playback's key names Silo, so its buttons go to Silo and never to Jellyfin or Plex", () => {
     expect(playbackServer(tv)).toBe("silo")
     expect(playbackServer("playback:plex:s9:101")).toBe("plex")
@@ -134,27 +146,11 @@ describe("Silo sessions", () => {
   })
 })
 
-describe("Silo's players", () => {
-  const players = playersOf(Schema.decodeUnknownSync(History)(siloFixture("history")))
-
-  it("the apps of its last plays, each once, the latest first, with whom each played for", () => {
-    // A play whose app said no name: Silo's.
-    expect(players).toEqual([
-      { name: "Silo Apple TV", lastUser: "Mathieu" },
-      { name: "Infuse", lastUser: "Julie" },
-      { name: "Silo Android", lastUser: "Mathieu" },
-      { name: "Silo", lastUser: "Mathieu" }
-    ])
-    expect(playersOf({ items: [] })).toEqual([])
-    expect(siloServer.playersRead.path).toBe("/api/v2/admin/playback-history?limit=200")
-  })
-
-  it("a home with Jellyfin, Plex and Silo lists the players of all, each name once, in their order", () => {
-    const jellyfin = [{ name: "Infuse", lastUser: "Admin" }]
-    const plex = [{ name: "TV Salon" }]
-    expect(knownPlayers([Option.some(jellyfin), Option.some(plex), Option.some(players)])).toEqual(
-      Option.some([...jellyfin, ...plex, ...players.filter((player) => player.name !== "Infuse")])
-    )
+describe("the viewers an iPhone can choose, as Silo's last plays name them", () => {
+  it("whom its last plays were for, each once, the latest first: Silo lists its profiles nowhere else", () => {
+    expect(viewersOf(Schema.decodeUnknownSync(History)(siloFixture("history")))).toEqual(["Mathieu", "Julie"])
+    expect(viewersOf({ items: [] })).toEqual([])
+    expect(siloServer.viewersRead.path).toBe("/api/v2/admin/playback-history?limit=200")
   })
 })
 
@@ -314,6 +310,43 @@ describe("Silo integration", () => {
       // Silo not answering (its key refused, say) stops nothing: what played is still thought to play.
       expect(yield* read("sessions", 403)).toEqual([])
       expect(yield* read("sessions-none")).toEqual([["playback.stopped", tv], ["playback.stopped", infuse]])
+    }).pipe(Effect.provide(link)))
+
+  it.effect("the title of what plays is in Silo's own id of it: nothing is asked", () =>
+    Effect.gen(function*() {
+      const home = yield* makeFakeHome({ services: ["silo"], answer: recordedHome({}) })
+      yield* home.connect
+      const watcher = (yield* silo).watcher!
+      const [watch] = watcher.watches(ctx([playback], []))
+      const events = yield* watcher.read({ watch: watch!, status: 200, body: body("sessions") }, ctx([playback], []))
+      expect(events.map((event) => event.subject?.kind === "playback" ? event.subject.of : undefined)).toEqual([
+        { kind: "series", tvdbId: 371980 },
+        { kind: "movie", tmdbId: 693134 }
+      ])
+      expect(home.calls).toEqual([])
+    }).pipe(Effect.provide(link)))
+
+  it.effect("a title Silo names by its IMDb id alone: its other ids are asked of Silo", () =>
+    Effect.gen(function*() {
+      const home = yield* makeFakeHome({
+        services: ["silo"],
+        answer: recordedHome({
+          "silo GET /api/v2/admin/catalog/items": {
+            json: { items: [{ content_id: "movie-imdb-tt15239678", type: "movie", tmdb_id: "693134" }] }
+          }
+        })
+      })
+      yield* home.connect
+      const watcher = (yield* silo).watcher!
+      const [watch] = watcher.watches(ctx([playback], []))
+      const playing = JSON.stringify({ items: [{ session_id: "s", media_item_id: "movie-imdb-tt15239678" }] })
+      const events = yield* watcher.read({ watch: watch!, status: 200, body: playing }, ctx([playback], []))
+      expect(events.map((event) => event.subject?.kind === "playback" ? event.subject.of : undefined)).toEqual([
+        { kind: "movie", tmdbId: 693134 }
+      ])
+      expect(home.calls.map((call) => call.path)).toEqual([
+        "/api/v2/admin/catalog/items?limit=200&content_ids=movie-imdb-tt15239678"
+      ])
     }).pipe(Effect.provide(link)))
 
   it.effect("availability of a movie: found by its ids; no user to list the library as", () =>

@@ -24,15 +24,14 @@ struct FlowEditingTests {
         #expect(try FlowEditing.previewStep(of: flow(steps: [step("a", on: "media.added"), step("b", on: "media.grabbed"), step("c", on: "media.imported")])) == 1)
     }
 
-    @Test func aSavedFlowTakesItsPlaceInTheListKeptItsDevicesToo() throws {
+    @Test func aSavedFlowTakesItsPlaceInTheList() throws {
         let saved = try flow(steps: [step("a", on: "media.added")], name: "Renamed")
-        let listed = Components.Schemas.IphoneFlow(
+        let listed = Components.Schemas.Flow(
             id: "download", name: "Download", builtIn: true, enabled: true, color: "#FFC230", icon: "arrow.down",
-            subject: .media, filter: .init(), steps: saved.steps, lingerMinutes: 15, devices: [.init(name: "TV")]
+            subject: .media, filter: .init(), steps: saved.steps, lingerMinutes: 15
         )
         let kept = FlowEditing.keeping(saved, in: [listed])
         #expect(kept.map(\.name) == ["Renamed"])
-        #expect(kept.first?.devices?.map(\.name) == ["TV"])
         var other = saved
         other.id = "anime"
         #expect(FlowEditing.keeping(other, in: kept).map(\.id) == ["download", "anime"])

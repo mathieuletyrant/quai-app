@@ -37,7 +37,7 @@ const pairPhone = (name: string, apnsEnvironment: "development" | "production", 
 const severance = { kind: "media" as const, key: "series:tvdb:2", title: "Severance", mediaType: "series" as const }
 const alien = { kind: "media" as const, key: "movie:tmdb:3", title: "Alien", mediaType: "movie" as const }
 const heat = { kind: "media" as const, key: "movie:tmdb:4", title: "Heat", mediaType: "movie" as const }
-const tv = { kind: "playback" as const, key: "playback:s1:i1", title: "Dune", device: "TV Salon" }
+const tv = { kind: "playback" as const, key: "playback:s1:i1", title: "Dune", player: "TV Salon" }
 
 /** A flow test's activity, as an iPhone's Test button plays its own flow. */
 const testActivityOf = (phone: DeviceId) =>

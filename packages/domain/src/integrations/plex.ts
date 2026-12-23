@@ -1,4 +1,3 @@
-import type { Player } from "@quai/api"
 import { Effect, Option, Schema } from "effect"
 import type { MediaLookup } from "../flows/Events.ts"
 import type { HomeReads, Read } from "../home/HomeReads.ts"
@@ -8,11 +7,12 @@ import {
   EpisodesOnServer,
   episodeTitle,
   type MediaServer,
-  Players,
   type Playing,
   PlayingNow,
+  type PlayingOf,
   type ServerTitle,
   ServerTitles,
+  Viewers,
   type Watched
 } from "./mediaServer.ts"
 
@@ -35,8 +35,12 @@ const SessionItem = Schema.Struct({
   type: Schema.optional(Schema.String),
   title: Schema.optional(Schema.String),
   grandparentTitle: Schema.optional(Schema.String),
+  /** An episode's series, by Plex's id. */
+  grandparentRatingKey: Schema.optional(Id),
   parentIndex: Schema.optional(Schema.Number),
   index: Schema.optional(Schema.Number),
+  /** The account that plays it, by its name. */
+  User: Schema.optional(Schema.Struct({ title: Schema.optional(Schema.NullOr(Schema.String)) })),
   /** Milliseconds, both. */
   duration: Schema.optional(Schema.Number),
   viewOffset: Schema.optional(Schema.Number),
@@ -55,6 +59,14 @@ const remoteOf = (item: typeof SessionItem.Type) => ({
   ...(item.Player?.machineIdentifier ? { player: item.Player.machineIdentifier } : {})
 })
 
+/** The title a session's item is of, to ask its ids of: a movie's own, an episode's series'. */
+const playingOf = (item: typeof SessionItem.Type): PlayingOf | undefined => {
+  if (item.type === "movie" && item.ratingKey !== undefined) return { kind: "movie", id: String(item.ratingKey) }
+  return item.type === "episode" && item.grandparentRatingKey !== undefined
+    ? { kind: "series", id: String(item.grandparentRatingKey) }
+    : undefined
+}
+
 export const playingFrom = (sessions: typeof Sessions.Type): ReadonlyArray<Playing> =>
   (sessions.MediaContainer.Metadata ?? []).flatMap((item) => {
     // A session without its id can't be told from another, nor stopped: left out.
@@ -66,6 +78,7 @@ export const playingFrom = (sessions: typeof Sessions.Type): ReadonlyArray<Playi
       : null
     const runtime = item.duration
     const position = item.viewOffset ?? 0
+    const of = playingOf(item)
     return [{
       // `plex` names the server: a Jellyfin session never does.
       key: `playback:plex:${session}:${item.ratingKey}`,
@@ -75,7 +88,9 @@ export const playingFrom = (sessions: typeof Sessions.Type): ReadonlyArray<Playi
       remainingMs: runtime === undefined ? null : Math.max(0, runtime - position),
       positionMs: position,
       runtimeMs: runtime === undefined ? null : runtime,
-      remote: remoteOf(item)
+      remote: remoteOf(item),
+      ...(item.User?.title ? { viewer: item.User.title } : {}),
+      ...(of === undefined ? {} : { of })
     }]
   })
 
@@ -92,22 +107,21 @@ export const sessionOf = (subjectKey: string): string | null => {
   return kind === "playback" && server === "plex" && session !== undefined && session !== "" ? session : null
 }
 
-const Device = Schema.Struct({ name: Schema.optional(Schema.NullOr(Schema.String)) })
-export const Devices = Schema.Struct({
-  MediaContainer: Schema.Struct({ Device: Schema.optional(Schema.Array(Device)) })
+const Account = Schema.Struct({ name: Schema.optional(Schema.NullOr(Schema.String)) })
+export const Accounts = Schema.Struct({
+  MediaContainer: Schema.Struct({ Account: Schema.optional(Schema.Array(Account)) })
 })
 
-/** Plex's devices as players: each name once, in Plex's order (it says neither who played last nor when). */
-export const playersOf = (devices: typeof Devices.Type): ReadonlyArray<Player> =>
-  [
-    ...new Set((devices.MediaContainer.Device ?? []).flatMap((device) => device.name ? [device.name] : []))
-  ].map((name) => ({ name }))
+/** Plex's accounts by name, each once: its owner, its home's and those it shares with. One without a name is left out. */
+export const viewersOf = (accounts: typeof Accounts.Type): ReadonlyArray<string> => [
+  ...new Set((accounts.MediaContainer.Account ?? []).flatMap((account) => account.name ? [account.name] : []))
+]
 
-/** Every device the server has seen: the players a playback flow can follow. Needs the owner's token. */
-export const playersRead: Read<ReadonlyArray<Player>> = {
+/** Every account the server knows: the viewers an iPhone can choose to follow. Needs the owner's token. */
+export const viewersRead: Read<ReadonlyArray<string>> = {
   service: "plex",
-  path: "/devices",
-  schema: readAs(Devices, Players, playersOf)
+  path: "/accounts",
+  schema: readAs(Accounts, Viewers, viewersOf)
 }
 
 const Guids = Schema.optional(Schema.Array(Schema.Struct({ id: Schema.optional(Schema.Unknown) })))
@@ -241,7 +255,12 @@ const watched = (reads: HomeReads["Service"]) =>
 export const plexServer: MediaServer = {
   service: "plex",
   playingRead,
-  playersRead,
+  viewersRead,
+  titlesRead: (ids) => ({
+    service: "plex",
+    path: query(`/library/metadata/${[...ids].sort().join(",")}`, { includeGuids: "1" }),
+    schema: readAs(LibraryItems, ServerTitles, titlesOf)
+  }),
   control: (command, subjectKey, playing) => {
     const session = sessionOf(subjectKey)
     if (session === null) return "not a playback of its own"

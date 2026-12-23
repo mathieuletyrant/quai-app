@@ -1,7 +1,15 @@
 import { describe, expect, it } from "@effect/vitest"
 import type { Flow } from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
-import { emptyState, movedOn, onDeleted, onEvent, onTick, type Push } from "@quai/domain/flows/Engine.ts"
+import {
+  emptyState,
+  type EngineFlow,
+  movedOn,
+  onDeleted,
+  onEvent,
+  onTick,
+  type Push
+} from "@quai/domain/flows/Engine.ts"
 import { type Subject, widenLookup } from "@quai/domain/flows/Events.ts"
 import { Deferred, Effect, Fiber } from "effect"
 import { TestClock } from "effect/testing"
@@ -10,7 +18,7 @@ import { download, dune, engineWith, ev, playback, requestFlow } from "./helpers
 
 const tags = (pushes: ReadonlyArray<Push>) => pushes.map((push) => `${push._tag}:${push.activity.stepIndex}`)
 
-const run = <A, E>(effect: Effect.Effect<A, E, Activities>, flows?: ReadonlyArray<Flow>) =>
+const run = <A, E>(effect: Effect.Effect<A, E, Activities>, flows?: ReadonlyArray<EngineFlow>) =>
   effect.pipe(Effect.provide(engineWith(flows)))
 
 describe("download flow", () => {
@@ -334,7 +342,7 @@ describe("download flow", () => {
 })
 
 describe("playback flow", () => {
-  const tv = { kind: "playback" as const, key: "playback:s1:i1", title: "Dune", device: "TV Salon" }
+  const tv = { kind: "playback" as const, key: "playback:s1:i1", title: "Dune", player: "TV Salon" }
   const playing = (endsAt: number) => ({
     type: "playback.started" as const,
     subject: tv,
@@ -349,8 +357,8 @@ describe("playback flow", () => {
         const start = yield* engine.handle(playing(999_000))
         expect(tags(start)).toEqual(["Start:0"])
         expect(start[0]!.activity.endedAt).toBeNull()
-        // Kept, so each iPhone can leave out the devices it doesn't follow.
-        expect(start[0]!.activity.device).toBe("TV Salon")
+        // Kept, so the iPhone's list can say where it plays.
+        expect(start[0]!.activity.playback).toEqual({ player: "TV Salon" })
         const stop = yield* engine.handle({ type: "playback.stopped", subject: tv })
         expect(tags(stop)).toEqual(["End:0"])
         expect(stop[0]!.activity.tone).toBe("done")
@@ -398,14 +406,19 @@ describe("playback flow", () => {
       [playback]
     ))
 
-  it.effect("filtered to a device: other devices start nothing", () =>
+  it.effect("its iPhone follows some viewers: another's playback starts nothing, nor one of no named viewer", () =>
     run(
       Effect.gen(function*() {
         const engine = yield* Activities
-        expect(yield* engine.handle({ type: "playback.started", subject: { ...tv, device: "iPad" } })).toEqual([])
-        expect(tags(yield* engine.handle({ type: "playback.started", subject: tv }))).toEqual(["Start:0"])
+        const by = (viewer?: string) => ({
+          type: "playback.started" as const,
+          subject: { ...tv, key: `playback:s:${viewer}`, ...(viewer === undefined ? {} : { viewer }) }
+        })
+        expect(yield* engine.handle(by("Guest"))).toEqual([])
+        expect(yield* engine.handle(by())).toEqual([])
+        expect(tags(yield* engine.handle(by("Admin")))).toEqual(["Start:0"])
       }),
-      [{ ...playback, filter: { devices: ["TV Salon"] } }]
+      [{ ...playback, viewers: { names: ["Admin"], notNamed: false } }]
     ))
 })
 

@@ -9,6 +9,7 @@ import {
   DevicePreferences as DevicePreferencesSchema,
   type FixKind,
   fixKinds,
+  type FollowedViewers,
   type GoneKind,
   goneKinds,
   type HomeOffline,
@@ -277,6 +278,8 @@ export class Devices extends Context.Service<Devices, {
     id: DeviceId,
     preferences: DevicePreferences
   ) => Effect.Effect<DevicePreferences, HomeOffline>
+  /** The viewers (GLOSSARY) each iPhone chose to follow, by iPhone; none for one that chose nothing. */
+  readonly viewers: Effect.Effect<ReadonlyMap<string, FollowedViewers>, HomeOffline>
   /** Every iPhone, with its token and channel for this activity (the notifier keeps the one whose flow it is). */
   readonly targets: (activityKey: string) => Effect.Effect<ReadonlyArray<PushTarget>, HomeOffline>
   /**
@@ -497,6 +500,12 @@ export class Devices extends Context.Service<Devices, {
 
         setPreferences: (id, preferences) =>
           Effect.as(change(id, (device) => ({ ...device, preferences })), preferences),
+
+        viewers: Effect.map(all, (devices) =>
+          new Map(devices.flatMap((device) => {
+            const chosen = device.preferences.viewers
+            return chosen === undefined ? [] : [[device.id, chosen] as const]
+          }))),
 
         targets: (activityKey) =>
           Effect.map(all, (devices) =>

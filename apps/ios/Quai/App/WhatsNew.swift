@@ -26,6 +26,13 @@ struct WhatsNew {
             needsHome: "3.50.0"
         ),
         Novelty(
+            id: "viewers",
+            systemImage: "play.rectangle.on.rectangle",
+            title: "What plays, and for whom",
+            line: "A playback shows its poster, its player and its viewer. Settings → Viewers chooses whose playbacks this iPhone follows.",
+            needsHome: viewersHome
+        ),
+        Novelty(
             id: "downloadedEvent",
             systemImage: "tray.and.arrow.down.fill",
             title: "Importing, when it starts",
@@ -228,6 +235,8 @@ struct WhatsNew {
     static let boardsHome = "3.45.0"
     /// The first Quai Home that lists its download clients' torrents, for Transfers.
     static let torrentsHome = "3.46.0"
+    /// The first Quai Home that says who plays a title and keeps the viewers an iPhone follows.
+    static let viewersHome = "3.50.0"
 
     /// Whether a Quai Home on `version` has what came with `needed`. A build that isn't a release ("dev") has it all.
     static func home(_ version: String?, has needed: String?) -> Bool {
