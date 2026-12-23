@@ -293,7 +293,7 @@ Recently added and Wanted open their titles on a screen of their own (`TileTitle
 On a wide screen (iPhone Duo open, an iPhone on its side) the Home has two columns, and the whole width is a
 column's: the same order, left then right.
 Arranged on the Home itself: a tile's long press resizes or removes it (*Remove*), moves it to another board, opens the **Tile gallery**, or edits the Home (*Edit Home*, also at the foot of the Home), where tiles
-are dragged onto one another to move. Some tiles have several *views* (Upcoming: list, calendar; Trackers: downloads, ratio; Transfers: 24 hours, speeds; Storage: now, trend (large only), what fills it), each a tile of its own (`upcoming:calendar`): two views of one tile can be on the Home at once, and a tile's long press shows it as another of its views, in its place (*Show as Calendar*). Part of its preferences. A tile with nothing to show stays out wherever it is placed, but Services, which always
+are dragged onto one another to move. Some tiles have several *views* (Upcoming: list, calendar; Trackers: downloads, ratio; Transfers: 24 hours, speeds; Storage: now, trend (large only), what fills it), each a tile of its own (`upcoming:calendar`): two views of one tile can be on the Home at once, and a tile's long press shows it as another of its views, in its place (its views listed there, the one it has checked, as its sizes are: *Small*, *Large*). Part of its preferences. A tile with nothing to show stays out wherever it is placed, but Services, which always
 has the services' state to show. To fix, Requests and Alerts aren't tiles: they are the Home counts.
 Nor is the VPN tile arranged: it is there only while the VPN is down, before the others (VPN).
 _Avoid_: dashboard, widgets; variant (a view)
@@ -307,7 +307,7 @@ _Avoid_: hidden tiles, widget picker
 
 **Board** (`HomeTiles.boards`, `HomeLayout.boards`). One screenful of **Home tiles**: the Home shows one board at a
 time, and a swipe left or right, anywhere on it, goes to the next or the one before. An iPhone has one board until it
-makes a second: a tile's long press moves it to a new board or to another one (*Move to New Board*, *Move to Board 2*);
+makes a second: a tile's long press moves it to a new board or to another one (*Move to New Board*; with several to choose from, *Move to Board*, then *Board 2* or *New Board*);
 while the Home is edited, a tile dragged to an edge and dropped moves to the board on that side, the new board coming
 after the last. Dots beside the Home's title, one a board, once there are two: a tap goes to one, a tile dropped on
 one moves there. A board left with no tile shown goes, its hidden tiles kept on the board before it; one whose tiles

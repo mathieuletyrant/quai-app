@@ -48,7 +48,7 @@ enum HomeTile: String, CaseIterable, Identifiable {
         }
     }
 
-    /// What this view is called in the gallery and in "Show as"; nil for a kind with one view.
+    /// What this view is called in the gallery and in a tile's menu; nil for a kind with one view.
     var viewName: String? {
         switch self {
         case .upcoming: "List"
@@ -156,6 +156,13 @@ struct HomeLayout: Equatable {
         guard !differ else { return kind.views }
         let onHome = kind.views.filter(isOn)
         return [onHome.count == 1 ? onHome[0] : kind.kind]
+    }
+
+    /// The views a tile's menu offers to show it as: its own and those of its kind not on the Home,
+    /// in the kind's order. None while they draw the same (`differ` false), or with no other to offer.
+    func menuViews(of tile: HomeTile, differ: Bool) -> [HomeTile] {
+        let views = tile.views.filter { $0 == tile || !isOn($0) }
+        return differ && views.count > 1 ? views : []
     }
 
     func isSmall(_ tile: HomeTile) -> Bool { small.contains(tile) && !tile.isLargeOnly }

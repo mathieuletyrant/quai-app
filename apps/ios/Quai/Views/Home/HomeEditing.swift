@@ -16,7 +16,8 @@ enum HomeEdit {
 
 /// A board a tile can move to, in its menu: one of the Home's others, or a new one.
 struct BoardMove: Identifiable {
-    let label: String
+    /// "Board 2", "New Board": after "Move to" alone in the menu, by itself among others.
+    let name: String
     let systemImage: String
     /// Its place among the iPhone's boards; one past the last for a new board.
     let board: Int
@@ -29,8 +30,9 @@ extension String {
     var draggedTile: HomeTile? { HomeTile(rawValue: self) }
 }
 
-/// One tile on the Home. Long-pressed, its menu resizes or removes it, shows it as another view of
-/// its kind, opens the gallery, or edits the Home. While the
+/// One tile on the Home. Long-pressed, its menu has what it looks like first (its size and its view,
+/// the one it has checked), then where it is (moved to another board, removed), then the Home's own
+/// (edited, the gallery opened). While the
 /// Home is edited, it wobbles, can't be opened, is removed with −, resizes with its corner arrows, and
 /// is dragged onto another tile to take its place.
 struct HomeTileCell<Content: View>: View {
@@ -38,8 +40,8 @@ struct HomeTileCell<Content: View>: View {
     let small: Bool
     let editing: Bool
     let edit: (HomeEdit) -> Void
-    /// The other views of its kind it can be shown as, in its menu: those not on the Home.
-    var otherViews: [HomeTile] = []
+    /// The views it can be shown as, in its menu, its own among them; none when it has no choice.
+    var views: [HomeTile] = []
     /// The boards it can move to, in its menu.
     var boardMoves: [BoardMove] = []
     @ViewBuilder var content: Content
@@ -53,18 +55,12 @@ struct HomeTileCell<Content: View>: View {
             } else {
                 content
                     .contextMenu {
-                        Button("Edit Home", systemImage: "square.grid.2x2") { edit(.start) }
-                        Button("Add a Tile", systemImage: "plus.square.on.square") { edit(.gallery) }
-                        if !tile.isLargeOnly {
-                            Button(small ? "Make Large" : "Make Small", systemImage: resizeSymbol) { edit(.resize(tile)) }
+                        looks
+                        place
+                        Section {
+                            Button("Edit Home", systemImage: "square.grid.2x2") { edit(.start) }
+                            Button("Add a Tile", systemImage: "plus.square.on.square") { edit(.gallery) }
                         }
-                        ForEach(otherViews) { view in
-                            Button("Show as \(view.viewName ?? view.title)", systemImage: view.viewSymbol) { edit(.showAs(tile, view)) }
-                        }
-                        ForEach(boardMoves) { move in
-                            Button(move.label, systemImage: move.systemImage) { edit(.moveToBoard(tile, move.board)) }
-                        }
-                        Button("Remove", systemImage: "minus.circle", role: .destructive) { edit(.hide(tile)) }
                     }
             }
         }
@@ -72,6 +68,39 @@ struct HomeTileCell<Content: View>: View {
             guard editing, let moved = names.first?.draggedTile else { return false }
             edit(.move(moved, to: tile))
             return true
+        }
+    }
+
+    /// What the tile looks like: its size, then its view, each a choice with the one it has checked.
+    @ViewBuilder private var looks: some View {
+        if !tile.isLargeOnly {
+            Picker("Size", selection: Binding(get: { small }, set: { if $0 != small { edit(.resize(tile)) } })) {
+                Label("Small", systemImage: "square").tag(true)
+                Label("Large", systemImage: "rectangle").tag(false)
+            }
+            .pickerStyle(.inline)
+        }
+        if !views.isEmpty {
+            Picker("View", selection: Binding(get: { tile }, set: { if $0 != tile { edit(.showAs(tile, $0)) } })) {
+                ForEach(views) { Label($0.viewName ?? $0.title, systemImage: $0.viewSymbol).tag($0) }
+            }
+            .pickerStyle(.inline)
+        }
+    }
+
+    /// Where the tile is: moved to another board (one line, whatever their number), or removed.
+    @ViewBuilder private var place: some View {
+        Section {
+            if boardMoves.count == 1, let only = boardMoves.first {
+                Button("Move to \(only.name)", systemImage: only.systemImage) { edit(.moveToBoard(tile, only.board)) }
+            } else if !boardMoves.isEmpty {
+                Menu("Move to Board", systemImage: "rectangle.on.rectangle") {
+                    ForEach(boardMoves) { move in
+                        Button(move.name, systemImage: move.systemImage) { edit(.moveToBoard(tile, move.board)) }
+                    }
+                }
+            }
+            Button("Remove", systemImage: "minus.circle", role: .destructive) { edit(.hide(tile)) }
         }
     }
 

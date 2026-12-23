@@ -360,10 +360,10 @@ struct HomeView: View {
         let own = layout.board(of: tile)
         let shown = boardsShown
         var moves = shown.enumerated().filter { $0.element != own }.map {
-            BoardMove(label: "Move to Board \($0.offset + 1)", systemImage: "rectangle.on.rectangle", board: $0.element)
+            BoardMove(name: "Board \($0.offset + 1)", systemImage: "rectangle.on.rectangle", board: $0.element)
         }
         if connection.keepsBoards, layout.canStartBoard(with: tile) {
-            moves.append(BoardMove(label: "Move to New Board", systemImage: "plus.rectangle.on.rectangle", board: layout.boards.count))
+            moves.append(BoardMove(name: "New Board", systemImage: "plus.rectangle.on.rectangle", board: layout.boards.count))
         }
         return moves
     }
@@ -405,7 +405,7 @@ struct HomeView: View {
 
     private func cell(_ tile: HomeTile) -> some View {
         let small = layout.isSmall(tile)
-        return HomeTileCell(tile: tile, small: small, editing: editing, edit: edit, otherViews: otherViews(tile), boardMoves: boardMoves(tile)) {
+        return HomeTileCell(tile: tile, small: small, editing: editing, edit: edit, views: layout.menuViews(of: tile, differ: viewsDiffer(tile)), boardMoves: boardMoves(tile)) {
             content(tile, small: small)
                 .matchedTransitionSource(id: tile, in: zoom) {
                     $0.clipShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
@@ -413,15 +413,9 @@ struct HomeView: View {
         }
     }
 
-    /// The other views a tile can be shown as: those of its kind not on the Home. Trackers' only once
-    /// its downloads are counted, Transfers' only while its Quai Home keeps its hours: before that,
-    /// both views draw the same.
-    private func otherViews(_ tile: HomeTile) -> [HomeTile] {
-        viewsDiffer(tile) ? tile.views.filter { $0 != tile && !layout.isOn($0) } : []
-    }
-
     /// Whether the views of a tile's kind draw differently now: the tile's menu and the gallery offer
-    /// a second one only then.
+    /// a second one only then. Trackers' only once its downloads are counted, Transfers' only while
+    /// its Quai Home keeps its hours.
     private func viewsDiffer(_ tile: HomeTile) -> Bool {
         switch tile.kind {
         case .trackers: connection.trackersTile?.countsDownloads == true

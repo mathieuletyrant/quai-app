@@ -184,6 +184,21 @@ struct HomeTilesTests {
         #expect(!standard.hiding(.upcoming).isOn(.upcoming, small: false))
     }
 
+    @Test func aTilesMenuOffersItsViewAndThoseOfItsKindNotOnTheHome() {
+        let standard = HomeLayout.standard
+        #expect(standard.menuViews(of: .storage, differ: true) == [.storage, .storageTrend, .storageFills])
+        // Shown as another view, that one is the tile's: the kind's own is offered again.
+        let calendar = standard.replacing(.upcoming, with: .upcomingCalendar)
+        #expect(calendar.menuViews(of: .upcomingCalendar, differ: true) == [.upcoming, .upcomingCalendar])
+        // A view on the Home elsewhere isn't offered: with both there, no choice is left.
+        let both = standard.adding(.upcomingCalendar, toBoard: 0)
+        #expect(both.menuViews(of: .upcoming, differ: true).isEmpty)
+        #expect(standard.adding(.storageTrend, toBoard: 0).menuViews(of: .storage, differ: true) == [.storage, .storageFills])
+        // Views that draw the same now, or a kind with one view: no choice.
+        #expect(standard.menuViews(of: .transfers, differ: false).isEmpty)
+        #expect(standard.menuViews(of: .services, differ: true).isEmpty)
+    }
+
     @Test func anotherViewIsOnTheHomeOnlyOnceAddedAtTheEndOfTheBoardAskedFor() {
         let standard = HomeLayout.standard
         #expect(!standard.isOn(.upcomingCalendar))
