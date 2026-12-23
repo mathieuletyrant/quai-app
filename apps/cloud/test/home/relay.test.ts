@@ -491,6 +491,21 @@ describe("a push request", () => {
       expect(Option.getOrThrow(yield* home.push(push("again"))).error).toBeUndefined()
     }).pipe(Effect.provide(Cloud)))
 
+  it.effect("is still refused past the limit after the home reconnected", () =>
+    Effect.gen(function*() {
+      const home = yield* homeRunningQuai()
+      for (let count = 0; count < pushLimit; count++) {
+        expect(Option.getOrThrow(yield* home.push(push(`p${count}`))).error).toBeUndefined()
+      }
+      yield* home.disconnect
+      yield* home.connect
+      const over = Option.getOrThrow(yield* home.push(push("over")))
+      expect(over.error).toEqual({ status: null, reason: "too many pushes: try again in a minute", tokenGone: false })
+      expect(pushes).toHaveLength(pushLimit)
+      const { linked } = yield* (yield* HomeLinks).status
+      expect(linked).toMatchObject([{ homeId: home.homeId, pushesLastMinute: pushLimit }])
+    }).pipe(Effect.provide(Cloud)))
+
   it.effect("opens a channel, broadcasts on it and closes it, and tells the home when it's gone", () =>
     Effect.gen(function*() {
       const home = yield* homeRunningQuai()

@@ -10,6 +10,7 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Socket } from "effect/socket"
 import { createPublicKey, randomBytes, verify } from "node:crypto"
 import { makeChannelLedger, maxChannelsPerHome } from "./HomeChannels.ts"
+import { makePushLedger } from "./HomePushes.ts"
 import { makeRefusalLedger, type Outdated, outdatedSide, type Refusal } from "./Refusals.ts"
 
 type HomeMessage = HomeProtocol.HomeMessage
@@ -29,11 +30,9 @@ export const Timing = {
   silenceMs: 60_000,
   /** Hello and Proof must each come within this. */
   handshakeMs: 10_000,
-  /** One warning across all unverified connections; the refusal ledger still counts each one. */
-  refusalWarningMs: 60_000,
   /** A home may ask for `pushLimit` pushes in this time; past it they are refused until it has passed. */
   pushWindowMs: 60_000,
-  /** How often the Cloud closes the channels of homes gone for good. */
+  /** How often the Cloud closes the channels of homes gone for good, and forgets the pushes of quiet ones. */
   abandonedSweepMs: 60 * 60_000
 } as const
 
@@ -206,33 +205,9 @@ export class HomeLinks extends Context.Service<HomeLinks, {
         }
       })
 
-    /**
-     * Whether this home may ask for one more push now: at most `pushLimit` in `Timing.pushWindowMs`.
-     * Tracked per home id, not per connection, so reconnecting does not reset the limit.
-     */
-    const homePushTimes = new Map<string, Array<number>>()
-    const mayPush = (homeId: string, now: number) => {
-      const times = homePushTimes.get(homeId) ?? []
-      const kept = times.filter((at) => now - at < Timing.pushWindowMs)
-      if (kept.length >= pushLimit) return false
-      kept.push(now)
-      homePushTimes.set(homeId, kept)
-      return true
-    }
-
+    const pushes = makePushLedger({ limit: pushLimit, windowMs: Timing.pushWindowMs })
     const channels = makeChannelLedger()
     const refusals = makeRefusalLedger()
-    let nextWarningAt = 0
-    const logRefusal = (entry: Refusal) => {
-      if (entry.homeId === null) {
-        if (entry.lastAt < nextWarningAt) return Effect.void
-        nextWarningAt = entry.lastAt + Timing.refusalWarningMs
-        return Effect.logWarning("Quai Cloud refused a connection before verifying its home key")
-      }
-      return Effect.logInfo(
-        `refused home ${entry.homeId} (Quai Home ${entry.homeVersion}, protocol ${entry.protocol}): ${entry.reason}`
-      ).pipe(Effect.annotateLogs({ refusals: entry.count }))
-    }
     const refusal = (reason: string, tokenGone = false) => new ApnsError({ status: null, reason, tokenGone })
     /** A channel APNs no longer holds is no home's any more. */
     const releasedIfGone = (channelId: string) => (error: ApnsError) =>
@@ -274,8 +249,9 @@ export class HomeLinks extends Context.Service<HomeLinks, {
 
     /** Closes with APNs the channels of homes gone for good; one APNs didn't close is tried again next time. */
     const closeAbandoned = Effect.gen(function*() {
-      if (!(yield* apns.configured)) return
       const now = yield* Clock.currentTimeMillis
+      pushes.forgetQuiet(now)
+      if (!(yield* apns.configured)) return
       yield* Effect.forEach(
         channels.abandoned(now),
         (channel) =>
@@ -299,7 +275,7 @@ export class HomeLinks extends Context.Service<HomeLinks, {
         const refused = (reason: string) =>
           HomeProtocol.PushResponse.make({ id, error: { status: null, reason, tokenGone: false } })
         if (!(yield* apns.configured)) return refused("this Quai Cloud has no APNs key")
-        if (!mayPush(connection.homeId, yield* Clock.currentTimeMillis)) {
+        if (!pushes.mayPush(connection.homeId, yield* Clock.currentTimeMillis)) {
           return refused("too many pushes: try again in a minute")
         }
         return yield* apnsCall(connection.homeId, message).pipe(
@@ -401,7 +377,11 @@ export class HomeLinks extends Context.Service<HomeLinks, {
         if (outcome._tag === "Refused") {
           const { homeId, introduced, outdated, reason } = outcome
           const refusal = refusals.refused({ homeId, ...introduced, reason, outdated }, now)
-          yield* logRefusal(refusal)
+          yield* Effect.logInfo(
+            `refused ${
+              homeId === null ? "a Quai Home" : `home ${homeId}`
+            } (Quai Home ${introduced.homeVersion}, protocol ${introduced.protocol}): ${reason}`
+          ).pipe(Effect.annotateLogs({ refusals: refusal.count }))
           yield* send(HomeProtocol.Refused.make({ reason, retryAfterSeconds: outcome.retryAfterSeconds }))
           return yield* close(1008, reason)
         }
@@ -509,20 +489,17 @@ export class HomeLinks extends Context.Service<HomeLinks, {
       outdatedOf: (homeId) =>
         Effect.map(Clock.currentTimeMillis, (now) => Option.fromNullishOr(refusals.outdatedOf(homeId, now))),
       status: Effect.map(Clock.currentTimeMillis, (now) => ({
-        linked: [...connections.values()].map((connection) => {
-          const times = homePushTimes.get(connection.homeId) ?? []
-          return {
-            homeId: connection.homeId,
-            homeVersion: connection.homeVersion,
-            protocol: connection.protocol,
-            connectedAt: connection.connectedAt,
-            lastHeardAt: connection.lastHeardAt,
-            waiting: connection.relayed.size,
-            pushesLastMinute: times.filter((at) => now - at < Timing.pushWindowMs).length,
-            channels: channels.countOf(connection.homeId),
-            pairingCodes: connection.pairingHashes.size
-          }
-        }),
+        linked: [...connections.values()].map((connection) => ({
+          homeId: connection.homeId,
+          homeVersion: connection.homeVersion,
+          protocol: connection.protocol,
+          connectedAt: connection.connectedAt,
+          lastHeardAt: connection.lastHeardAt,
+          waiting: connection.relayed.size,
+          pushesLastMinute: pushes.countOf(connection.homeId, now),
+          channels: channels.countOf(connection.homeId),
+          pairingCodes: connection.pairingHashes.size
+        })),
         refused: refusals.recent(now)
       }))
     } satisfies HomeLinks["Service"]
