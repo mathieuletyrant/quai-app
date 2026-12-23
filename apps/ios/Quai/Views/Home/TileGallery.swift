@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// The tile gallery (GLOSSARY): every kind of tile with each of its views at each of its sizes, drawn
-/// as the Home would draw it now, to add to the board on screen as it is drawn. The size a tile has
-/// on the Home is marked; its other one gives it that size. Views that draw the same now are one
-/// tile, under its kind's name alone.
+/// The tile gallery (GLOSSARY): every kind of tile with each of its views, drawn as the Home would
+/// draw it now, small or large as chosen at its top, to add to the board on screen as it is drawn.
+/// The size a tile has on the Home is marked; its other one gives it that size. Views that draw the
+/// same now are one tile, under its kind's name alone.
 struct TileGallery<Preview: View>: View {
     let layout: HomeLayout
     /// Whether a kind's views draw differently now.
@@ -13,13 +13,15 @@ struct TileGallery<Preview: View>: View {
     /// The tile as the Home draws it, small or large.
     @ViewBuilder let preview: (HomeTile, Bool) -> Preview
     @Environment(\.dismiss) private var dismiss
+    /// The size the tiles are drawn at, and added at.
+    @State private var small = true
 
     private let columns = [
         GridItem(.flexible(), spacing: Metrics.tileSpacing, alignment: .top),
         GridItem(.flexible(), spacing: Metrics.tileSpacing, alignment: .top),
     ]
 
-    private func item(_ tile: HomeTile, small: Bool, alone: Bool) -> some View {
+    private func item(_ tile: HomeTile, alone: Bool) -> some View {
         TileGalleryItem(
             tile: tile, small: small, name: alone ? tile.title : tile.viewName ?? tile.title,
             isOn: layout.isOn(tile, small: small), add: add, preview: preview
@@ -33,6 +35,8 @@ struct TileGallery<Preview: View>: View {
                     .font(QuaiFont.largeTitle)
                     .foregroundStyle(Palette.primaryText)
                     .accessibilityAddTraits(.isHeader)
+                SegmentedPicker(title: "Size", selection: $small, options: [true, false]) { $0 ? "Small" : "Large" }
+                    .accessibilityIdentifier("tile-gallery-size")
                 ForEach(HomeTile.kinds) { kind in
                     let views = layout.galleryViews(of: kind, differ: differ(kind))
                     VStack(alignment: .leading, spacing: 10) {
@@ -40,11 +44,14 @@ struct TileGallery<Preview: View>: View {
                             .font(QuaiFont.headline)
                             .foregroundStyle(Palette.primaryText)
                             .accessibilityAddTraits(.isHeader)
-                        LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
-                            ForEach(views.filter { !$0.isLargeOnly }) { item($0, small: true, alone: views.count == 1) }
+                        if small {
+                            // A view that needs the whole width is among the large ones only.
+                            LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+                                ForEach(views.filter { !$0.isLargeOnly }) { item($0, alone: views.count == 1) }
+                            }
+                        } else {
+                            ForEach(views) { item($0, alone: views.count == 1) }
                         }
-                        // Each view large, the whole width, under the small ones.
-                        ForEach(views) { item($0, small: false, alone: views.count == 1) }
                     }
                 }
             }
