@@ -74,6 +74,7 @@ export type FlowSubject = typeof FlowSubject.Type
 export const EventType = Schema.Literals([
   "media.added",
   "media.grabbed",
+  "media.downloaded",
   "media.imported",
   "media.importBlocked",
   "media.available",

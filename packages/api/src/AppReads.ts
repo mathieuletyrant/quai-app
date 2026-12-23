@@ -14,7 +14,7 @@ export const appReadsHeader = "x-quai-reads"
  * added after Plex. The VPN (`vpn`): Gluetun, the
  * VPN down alert and its button. The subtitles (`subtitles`): Bazarr. The No webhook alert
  * (`noWebhook`). Maintainerr (`maintainerr`), whose planned deletions an app from before reads only
- * Reclaimerr's of.
+ * Reclaimerr's of. Downloaded (`downloaded`), a flow's event an app from before reads as Imported.
  */
 export const appReads = {
   downloadClients: "downloadClients",
@@ -23,7 +23,8 @@ export const appReads = {
   subtitles: "subtitles",
   silo: "silo",
   maintainerr: "maintainerr",
-  noWebhook: "noWebhook"
+  noWebhook: "noWebhook",
+  downloaded: "downloaded"
 } as const
 
 /** A download client an app from before `appReads.downloadClients` can't read: every one but qBittorrent. */
@@ -52,3 +53,6 @@ export const isVpnAlertKind = (kind: string): boolean => kind === "vpnDown"
 
 /** The alert kind an app from before `appReads.noWebhook` can't read. */
 export const isNoWebhookAlertKind = (kind: string): boolean => kind === "noWebhook"
+
+/** The event an app from before `appReads.downloaded` can't read: Downloaded. */
+export const isDownloadedEvent = (type: string): boolean => type === "media.downloaded"

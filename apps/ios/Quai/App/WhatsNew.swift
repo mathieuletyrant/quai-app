@@ -26,6 +26,13 @@ struct WhatsNew {
             needsHome: viewersHome
         ),
         Novelty(
+            id: "downloadedEvent",
+            systemImage: "tray.and.arrow.down.fill",
+            title: "Importing, when it starts",
+            line: "A download's Live Activity says Importing as soon as its download client has all of it. Downloaded is a new event for your own flows, in Settings.",
+            needsHome: "3.50.0"
+        ),
+        Novelty(
             id: "tileGallery",
             systemImage: "plus.square.on.square",
             title: "Tile gallery",

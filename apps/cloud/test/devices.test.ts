@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { appReads, appReadsHeader, defaultAlertSettings, DeviceAuth, QuaiApi } from "@quai/api"
+import { appReads, appReadsHeader, defaultAlertSettings, DeviceAuth, type Flow, QuaiApi } from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
 import { Devices, quietTurned } from "@quai/domain/home/Devices.ts"
 import * as DeviceToken from "@quai/domain/home/DeviceToken.ts"
@@ -727,6 +727,40 @@ describe("the viewers an iPhone follows", () => {
 })
 
 describe("an iPhone's own flows", () => {
+  it.effect("Downloaded: an app from before reads the Importing step on Imported, and what it saves stays on Downloaded", () =>
+    Effect.gen(function*() {
+      yield* connectedHome
+      const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+        payload: { serverUrls: [] }
+      })
+      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { ...iphone, code: qr.code }
+      })
+      const before = yield* signedInTo(["flows"], token)
+      const current = yield* signedInTo(["flows"], token, appReads.downloaded)
+      const events = (flow: Flow) => flow.steps.map((step) => step.on)
+      const downloadOf = (api: typeof before) =>
+        Effect.map(api.flows.list(), (flows) => flows.find((flow) => flow.id === "download")!)
+      const asBefore = ["media.added", "media.grabbed", "media.imported", "media.available"]
+      const asNow = ["media.added", "media.grabbed", "media.downloaded", "media.available"]
+
+      expect(events(yield* downloadOf(before))).toEqual(asBefore)
+      expect(events(yield* downloadOf(current))).toEqual(asNow)
+      expect((yield* before.flows.catalog()).map((event) => event.type)).not.toContain("media.downloaded")
+      expect((yield* current.flows.catalog()).map((event) => event.type)).toContain("media.downloaded")
+
+      // It saves the flow as it read it, another color: read back the same, and on Downloaded by the app that reads it.
+      const saved = yield* before.flows.save({
+        params: { id: "download" },
+        payload: { ...(yield* downloadOf(before)), color: "#123456" }
+      })
+      expect(events(saved)).toEqual(asBefore)
+      expect(yield* downloadOf(current)).toMatchObject({ color: "#123456" })
+      expect(events(yield* downloadOf(current))).toEqual(asNow)
+      expect(events(yield* before.flows.reset({ params: { id: "download" } }))).toEqual(asBefore)
+      expect(events(yield* current.flows.reset({ params: { id: "download" } }))).toEqual(asNow)
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("create, edit and delete a flow; a built-in one deleted comes back by its reset", () =>
     Effect.gen(function*() {
       yield* connectedHome

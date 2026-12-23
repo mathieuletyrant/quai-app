@@ -198,7 +198,7 @@ const onDataEvent = (state: EngineState, flows: ReadonlyArray<EngineFlow>, event
       continue
     }
     if (!concerns(event, activity, step)) continue
-    record(activities, pushes, dataChange(activity, step, event, now))
+    record(activities, pushes, downloaded(flow, activity, event, now) ?? dataChange(activity, step, event, now))
   }
   startUnderWay({ activities, pushes }, flows, event, now)
   return { state: { activities }, pushes }
@@ -232,6 +232,28 @@ const concerns = (event: FlowEvent, activity: Activity, step: FlowStep) =>
   event.type === "download.progress" || event.type === "download.removed"
     ? event.downloadId !== undefined && activity.downloadId === event.downloadId && showsProgress(step)
     : event.subject !== undefined && activity.subjectKey === event.subject.key
+
+/**
+ * Downloaded (GLOSSARY): the download client has all of the download. No service says it: it is the
+ * progress reaching 100 %, and it takes the activity to the flow's step on it, at once.
+ */
+const downloaded = (flow: Flow, activity: Activity, event: FlowEvent, now: number): Change | null => {
+  if (event.type !== "download.progress" || (event.values?.progress ?? 0) < 1) return null
+  const index = flow.steps.findIndex((step) => step.on === "media.downloaded")
+  if (index <= activity.stepIndex) return null
+  const ends = endsAtStep(flow, index)
+  const next: Activity = {
+    ...activity,
+    stepIndex: index,
+    tone: ends ? "done" : "active",
+    values: {},
+    enteredAt: now,
+    movedAt: now,
+    lastEventAt: now,
+    endedAt: ends ? now : null
+  }
+  return { activity: pushed(next, now), push: ends ? "End" : "Update" }
+}
 
 const dataChange = (activity: Activity, step: FlowStep, event: FlowEvent, now: number): Change => {
   if (event.type === "download.removed") return downloadRemoved(activity, event, now)
@@ -323,12 +345,22 @@ const currentActivity = (flow: Flow, previous: Activity | undefined, event: Subj
 
 const stepChange = (flow: Flow, current: Activity | undefined, event: SubjectEvent, now: number): Change | null => {
   if (flow.endOn === event.type) return endedByEvent(current, event, now)
-  const index = flow.steps.findIndex((step) => step.on === event.type)
+  const index = stepOn(flow, event.type)
   if (index < 0) return null
   if (current === undefined) return started(flow, index, event, now)
   if (current.endedAt !== null) return null
-  if (!goesForward(current, index, event)) return { activity: passedOver(current, event, now), push: null }
+  if (!goesForward(current, index, event)) return unblocked(current, index, event, now)
   return movedTo(current, { index, ends: endsAtStep(flow, index) }, event, now)
+}
+
+/**
+ * The flow's step an event leads to. An import done says the download was: a flow with no step on
+ * Imported takes it as Downloaded (a download no client is read for, or imported between two
+ * readings of its client).
+ */
+const stepOn = (flow: Flow, type: FlowEvent["type"]) => {
+  const own = flow.steps.findIndex((step) => step.on === type)
+  return own < 0 && type === "media.imported" ? flow.steps.findIndex((step) => step.on === "media.downloaded") : own
 }
 
 const endedByEvent = (current: Activity | undefined, event: SubjectEvent, now: number): Change | null => {
@@ -373,6 +405,18 @@ const passedOver = (current: Activity, event: SubjectEvent, now: number): Activi
   lookup: widenLookup(current.lookup, lookupOf(event.subject)),
   lastEventAt: now
 })
+
+/**
+ * An event that moves nothing, but for the import done of an activity grey on that step for its
+ * blocked import: it is active again, without what it said, at once.
+ */
+const unblocked = (current: Activity, index: number, event: SubjectEvent, now: number): Change => {
+  const passed = passedOver(current, event, now)
+  const wasBlocked = event.type === "media.imported" && index === current.stepIndex && current.tone === "stalled"
+  return wasBlocked
+    ? { activity: pushed({ ...passed, tone: "active", values: {}, movedAt: now }, now), push: "Update" }
+    : { activity: passed, push: null }
+}
 
 const movedTo = (
   current: Activity,
