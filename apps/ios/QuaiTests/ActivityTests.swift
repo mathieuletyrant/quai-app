@@ -145,7 +145,6 @@ struct TodayTests {
         #expect(live.showsBar(over: .settings))
         #expect(live.showsBar(over: .search))
         #expect(!live.showsBar(over: .activity))
-        // Nothing live: no bar anywhere.
         #expect(!LiveNow(Today([], subjects: [:])).showsBar(over: .home))
     }
 

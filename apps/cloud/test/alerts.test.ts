@@ -416,7 +416,6 @@ describe("alerts", () => {
           ["/3/device/note-mathieu", "Radarr: fixed — Lists unavailable due to failures"],
           ["/3/device/note-mathieu", "Radarr: fixed — Unable to communicate with Transmission"]
         ])
-        // The app's two lines: what is over, then the problem, never one cut out of the other.
         const over = (yield* (yield* Journal).history({ limit: 50 })).entries.filter((entry) =>
           entry.kind === "alert.over" && entry.source === "radarr"
         )

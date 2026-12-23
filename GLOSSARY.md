@@ -499,7 +499,7 @@ and webhooks to their integration and the events to the engine, and beats on `he
 
 **Live bar** (`LiveBar`). The bar above the app's tab bar while something plays or downloads, one
 running activity at a time; a playback by its title's poster, its player and its viewer. Not over the
-Activity tab, which opens on the same activities.
+Activity tab, which opens on the same activities (iOS 26.0 can't take it away: it stays there too).
 
 ## Titles and the stack
 

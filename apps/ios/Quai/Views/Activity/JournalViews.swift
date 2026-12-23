@@ -101,10 +101,10 @@ enum JournalLook {
 }
 
 extension JournalEntry {
-    /// What unfolds under its lines: its metadata, then the iPhone that did it, unless the entry is about it.
+    /// What unfolds under its lines: its metadata, then the iPhone that did it, unless they name it already.
     var details: [Components.Schemas.JournalMetadatum] {
-        let iPhone = headline == nil || deviceName == headline ? nil : deviceName
-        return (metadata ?? []) + (iPhone.map { [.init(label: "iPhone", value: $0)] } ?? [])
+        guard let deviceName, !(headline ?? text).contains(deviceName) else { return metadata ?? [] }
+        return (metadata ?? []) + [.init(label: "iPhone", value: deviceName)]
     }
 }
 

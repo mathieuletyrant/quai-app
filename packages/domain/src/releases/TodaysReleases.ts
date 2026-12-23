@@ -52,12 +52,14 @@ export const todaysReleasesPlain = (releases: ReadonlyArray<DayRelease>): Plain 
   }
 }
 
-/** The journal's line: "Today's releases · 4 titles out today". */
-const noticeNote = (notification: Plain): JournalNote => ({
+/** The journal's line: "Today's releases · 4 titles out today", their names on the app's second line. */
+export const releasesNote = (notification: Plain): JournalNote => ({
   level: "info",
   source: "cloud",
   kind: "releases.today",
-  text: `Today's releases · ${notification.title}`
+  text: `Today's releases · ${notification.title}`,
+  headline: notification.title,
+  ...(notification.body === undefined ? {} : { subline: notification.body })
 })
 
 /**
@@ -115,7 +117,7 @@ export class TodaysReleases extends Context.Service<TodaysReleases, {
             toOffline
           )
           if (notification === null) return
-          yield* journal.log(noticeNote(notification))
+          yield* journal.log(releasesNote(notification))
           yield* sendPlain({ apns, devices, journal }, recipients, notification)
         })
 
