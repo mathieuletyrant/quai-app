@@ -109,8 +109,9 @@ struct LockScreenBanner: View {
             HStack(spacing: 12) {
                 GlyphTile(model: model, size: 40)
                 VStack(alignment: .leading, spacing: 2) {
-                    // Cut in the middle: a long series name keeps its "· S03E07" in sight.
-                    Text(model.attributes.title).font(.headline).lineLimit(1).truncationMode(.middle)
+                    // Whole on two lines; past them, cut in the middle: a long series name keeps its "· S03E07" in sight.
+                    Text(model.attributes.title).font(.headline).lineLimit(2).truncationMode(.middle)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(model.subtitle).font(.subheadline).foregroundStyle(Palette.activityInk.opacity(0.65)).lineLimit(1)
                 }
                 Spacer(minLength: 8)
@@ -158,14 +159,23 @@ struct Headline: View {
                 Text(Model.shownProgress(progress), format: .percent.precision(.fractionLength(0)))
                     .contentTransition(.numericText(value: progress))
             } else if let endsAt = model.endsAt, endsAt > .now {
-                Text(timerInterval: Date.now...endsAt, countsDown: true).frame(maxWidth: 90, alignment: .trailing)
+                Text(timerInterval: Date.now...endsAt, countsDown: true).timerWidth(hours: endsAt.timeIntervalSinceNow >= 3600)
             } else if let since = model.since {
-                Text(timerInterval: since...Date.distantFuture, countsDown: false).frame(maxWidth: 90, alignment: .trailing)
+                // Counting up, it reaches the hour without the views being drawn again.
+                Text(timerInterval: since...Date.distantFuture, countsDown: false).timerWidth(hours: true)
             }
         }
         .font(.title2.monospacedDigit().weight(.bold))
         .foregroundStyle(model.tint)
         .multilineTextAlignment(.trailing)
+    }
+}
+
+private extension Text {
+    /// A running timer takes all the width it is offered: here it takes its digits' width, and leaves the
+    /// rest to the title.
+    func timerWidth(hours: Bool) -> some View {
+        Text(hours ? "0:00:00" : "00:00").hidden().overlay { self.multilineTextAlignment(.trailing) }
     }
 }
 
