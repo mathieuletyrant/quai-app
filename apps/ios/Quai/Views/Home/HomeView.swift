@@ -192,7 +192,7 @@ struct HomeView: View {
                 isCovered = tab == .home
             }
             .sheet(isPresented: $showsGallery) {
-                TileGallery(layout: layout, differ: viewsDiffer, add: { edit(.add($0)) }, preview: galleryPreview)
+                TileGallery(layout: layout, differ: viewsDiffer, add: { edit(.add($0, small: $1)) }, preview: galleryPreview)
             }
             // The disk's last 7 days, once a tile draws them: on the Home, or in the gallery.
             .task(id: layout.isOn(.storageTrend) || showsGallery) {
@@ -426,14 +426,14 @@ struct HomeView: View {
         }
     }
 
-    /// A tile in the gallery: as the Home draws it small, or its name alone while it has nothing to show.
-    @ViewBuilder private func galleryPreview(_ tile: HomeTile) -> some View {
+    /// A tile in the gallery: as the Home draws it at this size, or its name alone while it has nothing to show.
+    @ViewBuilder private func galleryPreview(_ tile: HomeTile, small: Bool) -> some View {
         if has(tile) {
-            content(tile, small: !tile.isLargeOnly)
-        } else if tile.isLargeOnly {
-            Tile { galleryName(tile) }
-        } else {
+            content(tile, small: small)
+        } else if small {
             SquareTile { galleryName(tile) }
+        } else {
+            Tile { galleryName(tile) }
         }
     }
 
@@ -607,7 +607,7 @@ struct HomeView: View {
         case let .resize(tile): save(layout.resizing(tile))
         case let .hide(tile): save(layout.hiding(tile))
         case .gallery: showsGallery = true
-        case let .add(tile): save(layout.adding(tile, toBoard: boardOnScreen ?? 0))
+        case let .add(tile, small): save(layout.adding(tile, small: small, toBoard: boardOnScreen ?? 0))
         case let .showAs(tile, view): save(layout.replacing(tile, with: view))
         case let .move(tile, target): save(layout.moving(tile, to: target))
         case let .moveToBoard(tile, board):

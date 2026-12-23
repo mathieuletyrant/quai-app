@@ -298,10 +298,10 @@ has the services' state to show. To fix, Requests and Alerts aren't tiles: they 
 Nor is the VPN tile arranged: it is there only while the VPN is down, before the others (VPN).
 _Avoid_: dashboard, widgets; variant (a view)
 
-**Tile gallery** (`TileGallery`). Where an iPhone adds **Home tiles**: every tile with each of its views, drawn as the
-Home draws it now, the ones already on the Home marked. Views that draw the same now (Transfers' with a Quai Home
+**Tile gallery** (`TileGallery`). Where an iPhone adds **Home tiles**: every tile with each of its views, small and
+large, drawn as the Home draws it now; the size a tile has on the Home is marked, and its other one gives it that size. Views that draw the same now (Transfers' with a Quai Home
 that keeps no **Transfer readings**, Trackers' before its downloads are counted) are one tile. A tap on + adds one
-at the end of the board on screen. Opened from a tile's long press (*Add a Tile*) and by + while the Home is edited. A
+at the end of the board on screen, at the size it is drawn. Opened from a tile's long press (*Add a Tile*) and by + while the Home is edited. A
 tile removed from the Home is added again there.
 _Avoid_: hidden tiles, widget picker
 

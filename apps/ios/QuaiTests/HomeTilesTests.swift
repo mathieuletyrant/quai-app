@@ -160,6 +160,30 @@ struct HomeTilesTests {
         #expect(standard.galleryViews(of: .services, differ: false) == [.services])
     }
 
+    @Test func theGalleryAddsATileAtTheSizeItDrawsItAndMarksThatSizeAlone() {
+        let standard = HomeLayout.standard
+        #expect(!standard.isOn(.transfersSpeeds, small: true))
+        #expect(!standard.isOn(.transfersSpeeds, small: false))
+        let small = standard.adding(.transfersSpeeds, small: true, toBoard: 0)
+        #expect(small.isOn(.transfersSpeeds, small: true))
+        #expect(!small.isOn(.transfersSpeeds, small: false))
+        let large = standard.adding(.upcomingCalendar, small: false, toBoard: 0)
+        #expect(large.isOn(.upcomingCalendar, small: false))
+        #expect(large.order.last == .upcomingCalendar)
+        // Already on the Home at its other size: it takes this one, where it is.
+        let resized = standard.adding(.upcoming, small: true, toBoard: 0)
+        #expect(resized.order == standard.order)
+        #expect(resized.isOn(.upcoming, small: true))
+        // A tile small before any choice, added large.
+        let wanted = standard.hiding(.wanted).adding(.wanted, small: false, toBoard: 0)
+        #expect(wanted.isOn(.wanted, small: false))
+        // A view that needs the whole width is large, whatever is asked.
+        let trend = standard.adding(.storageTrend, small: true, toBoard: 0)
+        #expect(trend.isOn(.storageTrend, small: false))
+        // Hidden, it is at neither size.
+        #expect(!standard.hiding(.upcoming).isOn(.upcoming, small: false))
+    }
+
     @Test func anotherViewIsOnTheHomeOnlyOnceAddedAtTheEndOfTheBoardAskedFor() {
         let standard = HomeLayout.standard
         #expect(!standard.isOn(.upcomingCalendar))

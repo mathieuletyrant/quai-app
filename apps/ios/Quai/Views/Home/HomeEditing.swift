@@ -7,7 +7,8 @@ enum HomeEdit {
     case start, done, reset, gallery
     case resize(HomeTile)
     case hide(HomeTile)
-    case add(HomeTile)
+    /// From the gallery, at the size it drew it: small, or large.
+    case add(HomeTile, small: Bool)
     case showAs(HomeTile, HomeTile)
     case move(HomeTile, to: HomeTile)
     case moveToBoard(HomeTile, Int)

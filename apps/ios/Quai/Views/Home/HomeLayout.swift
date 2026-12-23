@@ -160,6 +160,9 @@ struct HomeLayout: Equatable {
 
     func isSmall(_ tile: HomeTile) -> Bool { small.contains(tile) && !tile.isLargeOnly }
 
+    /// Whether a tile is on the Home at this size: the gallery marks the size it has, not its other one.
+    func isOn(_ tile: HomeTile, small: Bool) -> Bool { isOn(tile) && isSmall(tile) == small }
+
     /// The board a tile is on.
     func board(of tile: HomeTile) -> Int? { boards.firstIndex { $0.contains(tile) } }
 
@@ -197,6 +200,13 @@ struct HomeLayout: Equatable {
         var moved = boards.map { $0.filter { $0 != tile } }
         moved[moved.indices.contains(board) ? board : 0].append(tile)
         return HomeLayout(boards: moved, hidden: hidden.subtracting([tile]), small: small)
+    }
+
+    /// With a tile the gallery adds at the size it draws it: one already on the Home takes that size,
+    /// where it is. A view that needs the whole width stays large.
+    func adding(_ tile: HomeTile, small: Bool, toBoard board: Int) -> HomeLayout {
+        let added = adding(tile, toBoard: board)
+        return added.isSmall(tile) == small ? added : added.resizing(tile)
     }
 
     /// With `tile` shown as `other`, another view of its kind: `other` takes its place and its size,
