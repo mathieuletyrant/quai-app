@@ -14,6 +14,15 @@ describe("flow rules", () => {
     }
   })
 
+  it("the download flow names each step for what is true from its event on: Imported, once the import is done", () => {
+    expect(download.steps.map((step) => [step.on, step.label])).toEqual([
+      ["media.added", "Searching"],
+      ["media.grabbed", "Downloading"],
+      ["media.imported", "Imported"],
+      ["media.available", "Ready to watch"]
+    ])
+  })
+
   it("refuses two steps on one event, and an end event that is also a step", () => {
     const steps = download.steps.map((step, index) => index === 1 ? { ...step, on: download.steps[0]!.on } : step)
     expect(flowProblem({ ...download, steps })).toBe("Two steps start on the same event.")

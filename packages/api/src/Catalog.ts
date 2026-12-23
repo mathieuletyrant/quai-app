@@ -215,7 +215,8 @@ export const builtInFlows: ReadonlyArray<Flow> = [
         on: "media.grabbed",
         show: { progress: true, speed: true, eta: true }
       },
-      { id: "importing", label: "Importing", icon: "tray.and.arrow.down.fill", on: "media.imported", show: {} },
+      // Named for what is true while it shows: its event is the import done, and what is awaited is the media server.
+      { id: "importing", label: "Imported", icon: "tray.and.arrow.down.fill", on: "media.imported", show: {} },
       { id: "available", label: "Ready to watch", icon: "checkmark", on: "media.available", show: {} }
     ],
     lingerMinutes: 15,

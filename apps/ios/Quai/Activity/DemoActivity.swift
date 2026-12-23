@@ -14,7 +14,7 @@ enum DemoActivity {
             steps: [
                 .init(id: "searching", label: "Searching", icon: "magnifyingglass"),
                 .init(id: "downloading", label: "Downloading", icon: "arrow.down"),
-                .init(id: "importing", label: "Importing", icon: "tray.and.arrow.down.fill"),
+                .init(id: "importing", label: "Imported", icon: "tray.and.arrow.down.fill"),
                 .init(id: "available", label: "Ready to watch", icon: "checkmark"),
             ]
         )
