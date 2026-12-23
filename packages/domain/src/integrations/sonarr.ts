@@ -533,6 +533,10 @@ export const deleteEpisodeFiles = (episodeFileIds: ReadonlyArray<number>): CallR
   body: { episodeFileIds: [...episodeFileIds] }
 })
 
+/** Sonarr's own search for these episodes and no other: a season or series search would look for upgrades too. */
+export const searchEpisodes = (episodeIds: ReadonlyArray<number>): CallRequest =>
+  arrLibrary("sonarr").command({ name: "EpisodeSearch", episodeIds: [...episodeIds] })
+
 /** Sonarr monitors these episodes or stops, by Sonarr's ids of them. */
 export const monitorEpisodes = (episodeIds: ReadonlyArray<number>, monitored: boolean): CallRequest => ({
   service: "sonarr",
@@ -581,7 +585,6 @@ export const followSeries = (id: number): CallRequest => ({
 export const sonarrLibrary: LibraryServiceApi<"sonarr", SonarrSeries> = {
   ...arrLibrary("sonarr"),
   kind: "series",
-  holds: "shows",
   libraryId: LibraryId.series,
   titlesRead: sonarrSeriesRead,
   titleRead: sonarrOneSeriesRead,

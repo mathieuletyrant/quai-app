@@ -1,4 +1,4 @@
-import type { DiskHolds, GrabRelease, LibraryService, TitleKind } from "@quai/api"
+import type { GrabRelease, LibraryService, TitleKind } from "@quai/api"
 import type { CallRequest } from "../home/HomeLink.ts"
 import type { Read } from "../home/HomeReads.ts"
 import type { AddedTitle } from "../library/AddTitle.ts"
@@ -41,8 +41,6 @@ export interface LibraryServiceApi<S extends LibraryService = LibraryService, T 
   readonly service: S
   /** The kind of title it holds. */
   readonly kind: TitleKind
-  /** What its disk marks say it holds. */
-  readonly holds: DiskHolds
   /** A title's library id, from the service's id of it. */
   readonly libraryId: (id: number) => LibraryId
   /** Every title it holds. */
@@ -55,7 +53,7 @@ export interface LibraryServiceApi<S extends LibraryService = LibraryService, T 
   readonly importsRead: (id: number) => Read<ArrImports> & { readonly service: S }
   /** The queue's rows: which download is whose, and how far it is. */
   readonly queueRowsRead: Read<typeof QueuePage.Type> & { readonly service: S }
-  /** The title a queue row downloads for, by the service's id of it. */
+  /** Undefined for a row that names no title of this service (a download it couldn't match). */
   readonly queuedTitle: (row: QueueRecord) => number | undefined
   /** Every mount the service sees, the same disk often several times. */
   readonly mountsRead: Read<DiskSpaces> & { readonly service: S }

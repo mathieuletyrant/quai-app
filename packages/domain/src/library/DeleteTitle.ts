@@ -25,6 +25,7 @@ import { episodesRead } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
 import { Notifier } from "../push/Notifier.ts"
 import { DiskReadings } from "../storage/DiskReadings.ts"
+import { holdsOf } from "../storage/MediaDisks.ts"
 import { ownersOf, removersOf, removeWithFiles } from "../storage/TorrentRemoval.ts"
 import * as LibraryId from "./LibraryId.ts"
 import { deleteSeason, deletionSpace, hasNextSeasons, keepForNextSeasons, seasonShare } from "./TitleDeletion.ts"
@@ -343,7 +344,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
             title: title.named,
             detail: `Deleted${back ? "" : copiesLeftWords(left)}`,
             ...(back ? { bytes: spaceBack } : {}),
-            holds: libraryServiceOf(title.kind).holds
+            holds: holdsOf[title.service]
           })
         })
 

@@ -32,7 +32,8 @@ export interface MediaDisk extends DiskSpace {
   readonly holds: ReadonlyArray<DiskHolds>
 }
 
-const holdsOf: Record<LibraryService, DiskHolds> = { radarr: "movies", sonarr: "shows" }
+/** What a library service's root folders hold, as a disk says it. */
+export const holdsOf: Record<LibraryService, DiskHolds> = { radarr: "movies", sonarr: "shows" }
 
 const holdsNames: Record<DiskHolds, string> = { movies: "Movies", shows: "Shows" }
 

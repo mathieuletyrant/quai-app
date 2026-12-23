@@ -53,6 +53,7 @@ import {
   monitorNextSeasons,
   monitorSeason,
   monitorSeries,
+  searchEpisodes,
   seasonsToAdd,
   sonarrSeriesRead
 } from "../integrations/sonarr.ts"
@@ -351,11 +352,8 @@ export class Library extends Context.Service<Library, {
             service,
             title: series.title,
             text: `Searched for ${count}: ${series.title}`,
-            // Only the episodes missing: a season or series search would look for upgrades too.
-            call: libraryServices.series.command({
-              name: "EpisodeSearch",
-              episodeIds: missing.map((episode) => episode.id)
-            })
+            // Only the episodes missing.
+            call: searchEpisodes(missing.map((episode) => episode.id))
           }
         })
 

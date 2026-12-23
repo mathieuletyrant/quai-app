@@ -64,8 +64,8 @@ downloaded: Radarr the movies, Sonarr the series. What every one of them answers
 interface, each in its own API and in the same words: its titles, one title, its files and what they
 were imported from, its queue, its disks, the profiles, root folders and tags a title is added or
 edited with, adding a title, deleting it, editing it, its commands, its release search and a grab,
-a download's manual import and taking it out of the queue. Quai picks one by the
-kind of title (`libraryServiceOf`), never by naming Radarr or Sonarr, and no module outside
+a download's manual import and taking it out of the queue. Where a title's kind decides the
+service, Quai picks it by that kind (`libraryServiceOf`), and no module outside
 `integrations/` writes one of its paths: adding a library service, or a service's next API, is
 writing that interface for it. What only one of them has stays its own: a series' seasons and
 episodes are read in Sonarr's module.

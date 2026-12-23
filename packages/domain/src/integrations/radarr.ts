@@ -436,7 +436,6 @@ export const editMovie = (id: number, edit: MovieEdit): CallRequest => ({
 export const radarrLibrary: LibraryServiceApi<"radarr", RadarrMovie> = {
   ...arrLibrary("radarr"),
   kind: "movie",
-  holds: "movies",
   libraryId: LibraryId.movie,
   titlesRead: radarrMoviesRead,
   titleRead: radarrMovieRead,
@@ -445,6 +444,5 @@ export const radarrLibrary: LibraryServiceApi<"radarr", RadarrMovie> = {
   queuedTitle: (row) => row.movieId ?? undefined,
   add: (body) => ({ service: "radarr", method: "POST", path: "/api/v3/movie", body }),
   delete: deleteMovie,
-  // A movie has no type: what a series' edit says of it isn't sent.
   edit: (id, { seriesType: _, ...edit }) => editMovie(id, edit)
 }
