@@ -27,7 +27,9 @@ export const Timing = {
   pingMs: 20_000,
   /** This long without any message from Quai Home (its Pongs included), the link is dead. */
   silenceMs: 60_000,
-  /** Hello and Proof must each come within this. */
+  /** Hello must come within this: Quai Home says it at once. */
+  helloMs: 3_000,
+  /** Proof must come within this. */
   handshakeMs: 10_000,
   /** A home may ask for `pushLimit` pushes in this time; past it they are refused until it has passed. */
   pushWindowMs: 60_000,
@@ -38,7 +40,10 @@ export const Timing = {
 /** Pushes one home may ask for in `Timing.pushWindowMs`: a few iPhones following a few downloads stay far under it. */
 export const pushLimit = 300
 
-/** Connections that haven't proved their key yet, at once: each may hold a message of `HomeProtocol.maxMessageBytes` in memory. */
+/**
+ * Connections that haven't proved their key yet, at once: each may hold a message of
+ * `HomeProtocol.maxMessageBytes` in memory. One more closes the oldest, so idle ones never keep a home out.
+ */
 export const maxUnprovenConnections = 8
 
 /** One of the app's requests, as relayed to its home, and what the home answered. */
@@ -302,7 +307,8 @@ export class HomeLinks extends Context.Service<HomeLinks, {
         )
       })
 
-    let unproven = 0
+    /** Completed to close a connection that hasn't proved its key, oldest first. */
+    const unproven = new Set<Deferred.Deferred<void>>()
     const serve = (socket: Socket.Socket) =>
       Effect.gen(function*() {
         const pull = yield* Socket.readerString(socket)
@@ -314,9 +320,6 @@ export class HomeLinks extends Context.Service<HomeLinks, {
           )
         const close = (code: number, reason: string) => Effect.ignore(writer.write(new Socket.CloseEvent(code, reason)))
 
-        // Closed with no Refused: its home did nothing wrong, and tries again as after any cut.
-        if (unproven >= maxUnprovenConnections) return yield* close(1013, "too many connections proving their key")
-
         const frames: Array<string> = []
         const lastHeard = yield* Ref.make(yield* Clock.currentTimeMillis)
         const next: Effect.Effect<Option.Option<HomeMessage>, Socket.SocketError> = Effect.gen(function*() {
@@ -324,13 +327,13 @@ export class HomeLinks extends Context.Service<HomeLinks, {
           yield* Ref.set(lastHeard, yield* Clock.currentTimeMillis)
           return decodeHomeMessage(frames.shift()!)
         })
-        const expect = <T extends HomeMessage["_tag"]>(tag: T) =>
+        const expect = <T extends HomeMessage["_tag"]>(tag: T, withinMs: number) =>
           Effect.gen(function*() {
             const message = yield* next
             return Option.isSome(message) && message.value._tag === tag
               ? Option.some(message.value as Extract<HomeMessage, { readonly _tag: T }>)
               : Option.none()
-          }).pipe(Effect.timeoutOption(Timing.handshakeMs), Effect.map(Option.flatten))
+          }).pipe(Effect.timeoutOption(withinMs), Effect.map(Option.flatten))
 
         /**
          * Hello, then the proof of its key, then whether it is served. A protocol out of range is
@@ -338,7 +341,7 @@ export class HomeLinks extends Context.Service<HomeLinks, {
          * a home that doesn't prove its key is refused for its protocol all the same.
          */
         const handshake = Effect.gen(function*(): Effect.fn.Return<HandshakeOutcome, Socket.SocketError> {
-          const hello = yield* expect("Hello")
+          const hello = yield* expect("Hello", Timing.helloMs)
           if (Option.isNone(hello)) {
             return {
               _tag: "Refused",
@@ -361,7 +364,7 @@ export class HomeLinks extends Context.Service<HomeLinks, {
             `this Cloud speaks protocols ${HomeProtocol.minProtocolVersion} to ${HomeProtocol.protocolVersion}, this Quai Home ${protocol}`
           const nonce = randomBytes(32).toString("base64")
           yield* send(HomeProtocol.Challenge.make({ nonce }))
-          const proof = yield* expect("Proof")
+          const proof = yield* expect("Proof", Timing.handshakeMs)
           if (Option.isNone(proof) || !verifyProof(publicKey, nonce, proof.value.signature)) {
             return outdated === null
               ? refused("the proof doesn't match the public key", 60, null)
@@ -386,8 +389,18 @@ export class HomeLinks extends Context.Service<HomeLinks, {
           return { _tag: "Accepted", homeId, introduced }
         })
 
-        unproven++
-        const outcome = yield* Effect.ensuring(handshake, Effect.sync(() => unproven--))
+        const evicted = yield* Deferred.make<void>()
+        const oldest = unproven.values().next().value
+        if (unproven.size >= maxUnprovenConnections && oldest !== undefined) {
+          unproven.delete(oldest)
+          yield* Deferred.succeed(oldest, undefined)
+        }
+        unproven.add(evicted)
+        const outcome = yield* Effect.raceFirst(handshake, Effect.as(Deferred.await(evicted), null)).pipe(
+          Effect.ensuring(Effect.sync(() => unproven.delete(evicted)))
+        )
+        // Closed with no Refused: its home did nothing wrong, and tries again as after any cut.
+        if (outcome === null) return yield* close(1013, "too many connections proving their key")
         const now = yield* Clock.currentTimeMillis
         if (outcome._tag === "Refused") {
           const { homeId, introduced, outdated, reason } = outcome

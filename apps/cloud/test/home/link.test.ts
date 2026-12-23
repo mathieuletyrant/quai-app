@@ -215,23 +215,44 @@ describe("home link", () => {
       expect(first.appRequests).toEqual([])
     }).pipe(Effect.provide(Links)))
 
-  it.effect("closes a connection past the limit of those that haven't proved their key, without refusing its home", () =>
+  it.effect("closes the oldest connection that hasn't proved its key to let one more in, without refusing its home", () =>
     Effect.gen(function*() {
+      const stalled = []
       for (let count = 0; count < maxUnprovenConnections; count++) {
-        const stalled = yield* makeLinkedHome({ noProof: true, privateKey: otherHomeKey() })
-        yield* stalled.open
-        expect(stalled.state.closed).toBe(false)
+        const home = yield* makeLinkedHome({ noProof: true, privateKey: otherHomeKey() })
+        yield* home.open
+        stalled.push(home)
       }
-      const over = yield* makeLinkedHome()
-      yield* over.open
-      expect(over.state.closed).toBe(true)
-      expect(over.received).toEqual([])
-      expect((yield* (yield* HomeLinks).status).refused).toEqual([])
+      expect(stalled.map((home) => home.state.closed)).toEqual(stalled.map(() => false))
 
-      yield* TestClock.adjust(Timing.handshakeMs)
+      const home = yield* makeLinkedHome()
+      yield* home.connect
+      expect(yield* homeIds).toEqual([home.homeId])
+      expect(stalled.map((stalledHome) => stalledHome.state.closed)).toEqual(stalled.map((_, index) => index === 0))
+      expect(stalled[0]!.state.refused).toBeNull()
+      expect((yield* (yield* HomeLinks).status).refused).toEqual([])
+    }).pipe(Effect.provide(Links)))
+
+  it.effect("expects the Hello within 3 s and the Proof within 10 s", () =>
+    Effect.gen(function*() {
+      const silent = yield* makeLinkedHome({ noHello: true })
+      yield* silent.open
+      yield* TestClock.adjust(Timing.helloMs - 1)
       yield* settle
-      yield* over.connect
-      expect(yield* homeIds).toEqual([over.homeId])
+      expect(silent.state.closed).toBe(false)
+      yield* TestClock.adjust(1)
+      yield* settle
+      expect(silent.state.refused).toEqual({ reason: "expected a Hello", retryAfterSeconds: 60 })
+      expect(silent.state.closed).toBe(true)
+
+      const stalled = yield* makeLinkedHome({ noProof: true })
+      yield* stalled.open
+      yield* TestClock.adjust(Timing.handshakeMs - 1)
+      yield* settle
+      expect(stalled.state.closed).toBe(false)
+      yield* TestClock.adjust(1)
+      yield* settle
+      expect(stalled.state.refused).toEqual({ reason: "the proof doesn't match the public key", retryAfterSeconds: 60 })
     }).pipe(Effect.provide(Links)))
 
   it.effect("a linked home no longer counts among those that haven't proved their key", () =>
