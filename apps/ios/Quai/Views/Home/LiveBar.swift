@@ -366,8 +366,12 @@ struct PlayingCard: View {
                         .font(QuaiFont.headline)
                         .foregroundStyle(Palette.primaryText)
                         .lineLimit(2)
-                    if let playerAndViewer = activity.playerAndViewer {
-                        Text(playerAndViewer).lineLimit(2)
+                    // Each on its line: side by side, they break in the middle beside the buttons.
+                    if let player = activity.playback?.player ?? activity.content.detail {
+                        Text(player).lineLimit(1)
+                    }
+                    if let viewer = activity.playback?.viewer {
+                        Text(viewer).lineLimit(1)
                     }
                 }
                 .font(QuaiFont.subheadline)
