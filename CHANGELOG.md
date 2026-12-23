@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.51.0](https://github.com/mathieuletyrant/quai-app/compare/v3.50.1...v3.51.0) (2026-12-23)
+
+
+### ✨ Features
+
+* a service tile for each service, on the Home and in the tile gallery ([#514](https://github.com/mathieuletyrant/quai-app/issues/514)) ([2f46642](https://github.com/mathieuletyrant/quai-app/commit/2f46642ce70b7927743f2dae26d423529fad42d6))
+
+
+### 🐛 Fixes
+
+* a title reads whole in the journal and on the Lock Screen's Live Activity ([#512](https://github.com/mathieuletyrant/quai-app/issues/512)) ([800a6e1](https://github.com/mathieuletyrant/quai-app/commit/800a6e12b2fbbce4108473e1a2b4e0d3d9bc7dbc))
+
 ## [3.50.1](https://github.com/mathieuletyrant/quai-app/compare/v3.50.0...v3.50.1) (2026-12-23)
 
 
