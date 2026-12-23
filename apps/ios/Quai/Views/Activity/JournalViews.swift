@@ -108,16 +108,15 @@ extension JournalEntry {
     }
 }
 
-/// One entry of the journal: its headline, its subline, then the service and when. One that holds more (a
-/// line longer than its room, its metadata) unfolds on a tap.
+/// One entry of the journal: its headline, whole, its subline, then the service and when. One that holds
+/// more (a subline longer than its room, its metadata) unfolds on a tap.
 struct JournalRow: View {
     let entry: JournalEntry
     @State private var unfolded: Bool
-    @State private var headlineCut = false
     @State private var sublineCut = false
 
     private var hasMetadata: Bool { !entry.details.isEmpty }
-    private var unfolds: Bool { hasMetadata || headlineCut || sublineCut }
+    private var unfolds: Bool { hasMetadata || sublineCut }
 
     /// `unfolded`: its details shown from the start (the screenshots).
     init(entry: JournalEntry, unfolded: Bool = false) {
@@ -183,10 +182,11 @@ struct JournalRow: View {
     @ViewBuilder
     private var headline: some View {
         if let headline = entry.headline {
-            // Cut in its middle: a title keeps its episode in view, a release its group.
-            FoldedLine(text: headline, unfolded: unfolded, isCut: $headlineCut)
+            // Whole on as many lines as it takes: the same text folded and unfolded.
+            Text(headline)
                 .font(QuaiFont.subheadline.weight(.semibold))
-                .truncationMode(.middle)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             // A Quai Home that doesn't write its lines yet: its sentence, whole.
             Text(entry.text)
