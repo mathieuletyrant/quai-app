@@ -119,12 +119,11 @@ struct ServiceTile: View {
         SquareTile {
             header
             Spacer(minLength: 6)
-            // With all it has to say when it fits; else a smaller figure, then one line less.
+            // With its two lines when they fit; else one line less.
             ViewThatFits(in: .vertical) {
-                facts(reading, figure: TileFont.figure, lines: 2)
-                facts(reading, figure: TileFont.reading, lines: 2)
-                facts(reading, figure: TileFont.reading, lines: 1)
-                facts(reading, figure: TileFont.reading, lines: 0)
+                facts(reading, lines: 2)
+                facts(reading, lines: 1)
+                facts(reading, lines: 0)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -147,16 +146,23 @@ struct ServiceTile: View {
         }
     }
 
-    private func facts(_ reading: ServiceTileReading, figure: Font, lines: Int) -> some View {
+    private func facts(_ reading: ServiceTileReading, lines: Int) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(reading.figure)
-                .font(reading.worded ? TileFont.reading : figure)
-                .foregroundStyle(reading.alert ? TileInk.alert : color)
-                .lineLimit(reading.worded ? 2 : 1)
-                .minimumScaleFactor(0.6)
-                .monospacedDigit()
-                .rolls(with: reading.figure)
-            TileCaption(text: reading.caption, alert: reading.alert)
+            if reading.worded {
+                figure(reading, font: TileFont.reading).lineLimit(2).minimumScaleFactor(0.6)
+                TileCaption(text: reading.caption, alert: reading.alert)
+            } else {
+                // The figure and what it counts, read together: side by side, the figure smaller
+                // when it must be, and what it counts under it only when no line holds both.
+                ViewThatFits(in: .horizontal) {
+                    counted(reading, font: TileFont.figure)
+                    counted(reading, font: TileFont.reading)
+                    VStack(alignment: .leading, spacing: 0) {
+                        figure(reading, font: TileFont.reading).lineLimit(1).minimumScaleFactor(0.6)
+                        counts(reading).lineLimit(2)
+                    }
+                }
+            }
             if lines > 0, !reading.lines.isEmpty {
                 VStack(spacing: 2) {
                     ForEach(reading.lines.prefix(lines)) { line in
@@ -172,6 +178,28 @@ struct ServiceTile: View {
                 .padding(.top, 6)
             }
         }
+    }
+
+    private func counted(_ reading: ServiceTileReading, font: Font) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            figure(reading, font: font)
+            counts(reading)
+        }
+        .lineLimit(1)
+        .fixedSize()
+    }
+
+    private func figure(_ reading: ServiceTileReading, font: Font) -> some View {
+        Text(reading.figure)
+            .font(font)
+            .foregroundStyle(reading.alert ? TileInk.alert : color)
+            .monospacedDigit()
+            .rolls(with: reading.figure)
+    }
+
+    /// What the figure counts ("movies"): as readable as a name, not a caption.
+    private func counts(_ reading: ServiceTileReading) -> some View {
+        Text(reading.caption).font(TileFont.headline).foregroundStyle(TileInk.text)
     }
 
     /// "Radarr, 12,480 movies, Wanted 1,112, Size 4.2 TB, version 6.0.4, 6.1.0 available".
