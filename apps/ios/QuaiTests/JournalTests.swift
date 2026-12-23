@@ -57,6 +57,17 @@ struct JournalTests {
         #expect(sentence.subline == nil)
     }
 
+    @Test func theDetailsEndWithTheIPhoneUnlessTheEntryIsAboutIt() {
+        func details(headline: String?, deviceName: String?) -> [String] {
+            JournalEntry(id: "a", at: 0, level: .info, source: .radarr, kind: "library.edit", text: "", headline: headline, deviceName: deviceName, metadata: [.init(label: "Folder", value: "/movies")])
+                .details.map { "\($0.label): \($0.value)" }
+        }
+        #expect(details(headline: "Dune", deviceName: "My iPhone") == ["Folder: /movies", "iPhone: My iPhone"])
+        #expect(details(headline: "My iPhone", deviceName: "My iPhone") == ["Folder: /movies"])
+        #expect(details(headline: "Dune", deviceName: nil) == ["Folder: /movies"])
+        #expect(details(headline: nil, deviceName: "My iPhone") == ["Folder: /movies"])
+    }
+
     @Test func groupsTheLinesByDayNewestFirst() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(identifier: "Europe/Paris"))

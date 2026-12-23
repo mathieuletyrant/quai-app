@@ -1,8 +1,9 @@
 import { type JournalNote } from "@quai/api"
 import { Effect, Option } from "effect"
 import { plannedFixId } from "../fixes/PlannedDeletion.ts"
-import { type CopiesLeft, goneItem, outcomeText } from "../gone/Gone.ts"
+import { type CopiesLeft, goneItem, outcomeMetadata, outcomeText } from "../gone/Gone.ts"
 import { HomeReads } from "../home/HomeReads.ts"
+import { withMetadata } from "../journal/describe.ts"
 import { Journal } from "../journal/Journal.ts"
 import { FinishedTorrents } from "../storage/FinishedTorrents.ts"
 import { ShownSpaceBack } from "../upcoming/ShownSpaceBack.ts"
@@ -45,14 +46,14 @@ export const carriedOutNote = (
   left?: CopiesLeft
 ): JournalNote => {
   const moved = event.type === "candidate.moved"
-  const outcome = outcomeText(spaceBack, left)
   return {
     level: "info",
     source: "reclaimerr",
     kind: moved ? "reclaimerr.moved" : "reclaimerr.deleted",
-    text: `Reclaimerr ${moved ? "moved" : "deleted"} ${title}${outcome}`,
+    text: `Reclaimerr ${moved ? "moved" : "deleted"} ${title}${outcomeText(spaceBack, left)}`,
     headline: title,
-    subline: `${moved ? "Moved" : "Deleted"}${outcome}`,
+    subline: moved ? "Moved" : "Deleted",
+    ...withMetadata(outcomeMetadata(spaceBack, left)),
     title
   }
 }

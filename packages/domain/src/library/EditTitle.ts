@@ -1,4 +1,4 @@
-import { type EditChoices, type EditTitle, SeriesType } from "@quai/api"
+import { type EditChoices, type EditTitle, type JournalMetadatum, SeriesType } from "@quai/api"
 import { Schema } from "effect"
 import type { QualityProfiles, Tags } from "../integrations/arr.ts"
 import { amongListed, byLabel, sameFolder, tagSet, unlistedTag } from "./AddTitle.ts"
@@ -53,6 +53,8 @@ export interface EditPlan {
   readonly changes: EditTitle
   /** "quality profile 2160p", "moved to /movies-4k", "series type anime", "tags fr, kids", "no tags". */
   readonly said: ReadonlyArray<string>
+  /** The same, for the journal: `Profile` · `2160p`, `Folder` · `/movies-4k`. */
+  readonly metadata: ReadonlyArray<JournalMetadatum>
 }
 
 /** The profile asked, when the title doesn't have it already; refused when its service lists none such. */
@@ -61,7 +63,12 @@ const profileChange = (asked: number | undefined, has: EditChoices, service: str
   const profile = has.profiles.find((listed) => listed.id === asked)
   return profile === undefined
     ? `${service} no longer has that quality profile`
-    : { changes: { qualityProfileId: profile.id }, said: `quality profile ${profile.name}` }
+    : {
+      changes: { qualityProfileId: profile.id },
+      said: `quality profile ${profile.name}`,
+      label: "Profile",
+      value: profile.name
+    }
 }
 
 /** The folder asked, when the title isn't in it already; refused when its service lists none such. */
@@ -70,14 +77,16 @@ const folderChange = (asked: string | undefined, has: EditChoices, service: stri
   const folder = has.folders.find((listed) => sameFolder(listed, asked))
   return folder === undefined
     ? `${service} no longer has that folder`
-    : { changes: { rootFolderPath: folder }, said: `moved to ${folder}` }
+    : { changes: { rootFolderPath: folder }, said: `moved to ${folder}`, label: "Folder", value: folder }
 }
 
 /** The type asked, when the series doesn't have it already; refused for a movie. */
 const typeChange = (asked: SeriesType | undefined, has: EditChoices, kind: "movie" | "series") => {
   if (asked === undefined) return undefined
   if (kind === "movie") return "A movie has no series type"
-  return asked === has.seriesType ? undefined : { changes: { seriesType: asked }, said: `series type ${asked}` }
+  return asked === has.seriesType
+    ? undefined
+    : { changes: { seriesType: asked }, said: `series type ${asked}`, label: "Type", value: asked }
 }
 
 /** The tags asked, when they aren't the title's already; refused when its service lists one of them no more. */
@@ -87,7 +96,9 @@ const tagsChange = (asked: ReadonlyArray<number> | undefined, has: EditChoices, 
   const tags = tagSet(asked)
   if (tags.join() === has.tagIds.join()) return undefined
   const labels = has.tags.filter((tag) => tags.includes(tag.id)).map((tag) => tag.label)
-  return { changes: { tags }, said: labels.length === 0 ? "no tags" : `tags ${labels.join(", ")}` }
+  return labels.length === 0
+    ? { changes: { tags }, said: "no tags", label: "Tags", value: "No tags" }
+    : { changes: { tags }, said: `tags ${labels.join(", ")}`, label: "Tags", value: labels.join(", ") }
 }
 
 /**
@@ -112,12 +123,10 @@ export const editPlan = (
   const changed = each.filter((change) => typeof change !== "string")
   return {
     changes: Object.assign({}, ...changed.map((change) => change.changes)),
-    said: changed.map((change) => change.said)
+    said: changed.map((change) => change.said),
+    metadata: changed.map(({ label, value }) => ({ label, value }))
   }
 }
-
-/** The app's second line of it: "Edited: quality profile 2160p, moved to /movies-4k". */
-export const editedSubline = (plan: EditPlan) => `Edited: ${plan.said.join(", ")}`
 
 /** The journal's line: "Edited Dune: quality profile 2160p, moved to /movies-4k". */
 export const editedText = (title: string, plan: EditPlan) => `Edited ${title}: ${plan.said.join(", ")}`

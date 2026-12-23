@@ -252,9 +252,8 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
               ? `Deleted the files of ${title.title}, kept for its next seasons, from ${device}`
               : `Deleted ${title.named} with its files from ${device}`,
             headline: title.named,
-            subline: keep
-              ? `Files deleted, kept for its next seasons, from ${device}`
-              : `Deleted with its files from ${device}`
+            subline: keep ? "Files deleted" : "Deleted with its files",
+            ...(keep ? { metadata: [{ label: "Kept", value: "For its next seasons" }] } : {})
           },
           Effect.forEach(
             calls,
@@ -295,7 +294,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
                   title: title.title,
                   text: `Removed ${torrentsText(theirs.length)} with their files: ${title.named}`,
                   headline: title.named,
-                  subline: `Removed ${torrentsText(theirs.length)} with their files`
+                  subline: `Removed ${torrentsText(theirs.length)}`
                 },
                 removeWithFiles(reads, client, theirs, (message) => new LibraryFailed({ message }))
               )

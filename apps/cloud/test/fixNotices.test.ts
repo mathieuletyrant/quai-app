@@ -109,7 +109,11 @@ describe("which fixes are notified", () => {
 
   it("a planned deletion's journal line: the title, then when it goes", () => {
     const planned = { fix: deletion("d", 5 * day), lastDay: false }
-    expect(noticeNote(planned, 0)).toMatchObject({ headline: "d", subline: "To fix · will be deleted in 5 days" })
+    expect(noticeNote(planned, 0)).toMatchObject({
+      headline: "d",
+      subline: "To fix · will be deleted in 5 days",
+      metadata: [{ label: "Reason", value: "why d" }]
+    })
   })
 
   it("a planned deletion new on its last day is one notification; already there when wanted, no reminder", () => {

@@ -104,7 +104,12 @@ describe("gone: the words", () => {
       subline: "Deleted",
       title: "Up"
     })
-    expect(carriedOutNote("Up", up, 24_491_050_987).subline).toBe("Deleted · 24 GB back")
+    expect(carriedOutNote("Up", up, 24_491_050_987)).toMatchObject({
+      subline: "Deleted",
+      metadata: [{ label: "Space", value: "24 GB back" }]
+    })
+    expect(carriedOutNote("Up", up, undefined, { torrents: 2 }).metadata)
+      .toEqual([{ label: "Files", value: "2 torrents still seed its files" }])
     expect(carriedOutNote("Up", { ...up, type: "candidate.moved" }, undefined)).toMatchObject({
       kind: "reclaimerr.moved",
       subline: "Moved"
@@ -152,9 +157,17 @@ describe("gone: the words", () => {
     }))
     const [cleaned] = Schema.decodeUnknownSync(cleanedRead.schema)(fixture("cleanuparr/events-cleaned.json")).items
     expect(cleanedNote(cleaned!, 6_000_000_000)).toMatchObject({
-      headline: "Fool.Night.S01.1080p.WEB-DL-GRP",
-      subline: "Seed cleanup (ratio 2.1, 14 days) · 6 GB back"
+      headline: "Fool Night · Season 1",
+      subline: "Seed cleanup",
+      metadata: [
+        { label: "Ratio", value: "2.1" },
+        { label: "Seeded", value: "14 days" },
+        { label: "Space", value: "6 GB back" },
+        { label: "Release", value: "Fool.Night.S01.1080p.WEB-DL-GRP" }
+      ]
     })
+    expect(cleanedNote({ ...cleaned!, itemTitle: null, seedRatio: null, seedingTimeHours: null }))
+      .not.toHaveProperty("metadata")
     const { itemTitle: _, ...unnamed } = cleaned!
     expect(cleanedNote(unnamed).headline).toBe("A torrent")
     expect(cleanedNote(cleaned!).text).toBe(

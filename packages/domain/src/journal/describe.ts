@@ -1,6 +1,7 @@
 import {
   type IntegrationSource,
   isDataEvent,
+  type JournalMetadatum,
   type JournalNote,
   type JournalSource,
   journalSourceNames
@@ -12,6 +13,10 @@ export type From = IntegrationSource
 
 export const sourceOf = (service: From): JournalSource => service === "quai" ? "cloud" : service
 
+/** An entry's metadata, no key at all when there is none. */
+export const withMetadata = (metadata: ReadonlyArray<JournalMetadatum>): Pick<JournalNote, "metadata"> =>
+  metadata.length === 0 ? {} : { metadata }
+
 /**
  * What an event from a service means, in one plain line; null for the data events (a download's
  * progress, a playback's position), which change only numbers.
@@ -22,7 +27,11 @@ export const eventNote = (event: FlowEvent, from: From): JournalNote | null => {
   const source = sourceOf(from)
   const name = journalSourceNames[source]
   const title = subject.title
-  const note = (text: string, subline: string): JournalNote => ({
+  const note = (
+    text: string,
+    subline: string,
+    metadata: ReadonlyArray<JournalMetadatum> = []
+  ): JournalNote => ({
     level: "info",
     source,
     kind: event.type,
@@ -31,8 +40,9 @@ export const eventNote = (event: FlowEvent, from: From): JournalNote | null => {
     subline,
     subject: subject.key,
     title,
-    ...(event.metadata === undefined ? {} : { metadata: event.metadata })
+    ...withMetadata([...metadata, ...(event.metadata ?? [])])
   })
+  const player = subject.kind === "playback" ? [{ label: "Player", value: subject.player }] : []
   const on = subject.kind === "playback" ? ` on ${subject.player}` : ""
   const requester = subject.kind === "request" ? subject.requester : "Someone"
   const refused = event.values?.detail === "Removed" ? "removed" : "declined"
@@ -50,13 +60,14 @@ export const eventNote = (event: FlowEvent, from: From): JournalNote | null => {
     case "media.available":
       return note(`${title} is available in ${name}`, "Available")
     case "playback.started":
-      return note(`${title} started playing${on}`, `Started playing${on}`)
+      return note(`${title} started playing${on}`, "Started playing", player)
     case "playback.stopped":
-      return note(`${title} stopped${on}`, `Stopped${on}`)
+      return note(`${title} stopped${on}`, "Stopped", player)
     case "request.pending":
       return note(
         `${requester} asked for ${title}: waiting for approval`,
-        `${requester} asked for it: waiting for approval`
+        "Waiting for approval",
+        subject.kind === "request" ? [{ label: "For", value: subject.requester }] : []
       )
     case "request.approved":
       return note(`The request for ${title} was approved`, "Request approved")

@@ -529,8 +529,8 @@ describe("POST /api/library/:id/delete", () => {
         ["library.delete", "seerr", "iPhone de Julie"]
       ])
       expect(lines.map((entry) => [entry.headline, entry.subline])).toEqual([
-        ["Dune: Part Two", "Deleted with its files from iPhone de Julie"],
-        ["Dune: Part Two", "Removed 2 torrents with their files"],
+        ["Dune: Part Two", "Deleted with its files"],
+        ["Dune: Part Two", "Removed 2 torrents"],
         ["Dune: Part Two", "Removed with its requests"]
       ])
     }).pipe(Effect.provide(TestApp)))

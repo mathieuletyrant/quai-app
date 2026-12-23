@@ -244,8 +244,13 @@ describe("Cleanuparr: the journal of its removals", () => {
         kind: "cleanuparr.removed",
         text:
           "Cleanuparr removed Old.Movie.1999.720p.BluRay.x264-GROUP from the queue (stalled), and from the download client",
-        headline: "Old.Movie.1999.720p.BluRay.x264-GROUP",
-        subline: "Removed from the queue (stalled), and from the download client",
+        headline: "Old Movie (1999)",
+        subline: "Removed from the queue",
+        metadata: [
+          { label: "Reason", value: "Stalled" },
+          { label: "Also", value: "From the download client" },
+          { label: "Release", value: "Old.Movie.1999.720p.BluRay.x264-GROUP" }
+        ],
         title: "Old.Movie.1999.720p.BluRay.x264-GROUP"
       },
       {
@@ -253,8 +258,12 @@ describe("Cleanuparr: the journal of its removals", () => {
         source: "cleanuparr",
         kind: "cleanuparr.removed",
         text: "Cleanuparr removed Some.Show.S03E04.1080p.WEB.h264-ETHEL from the queue (its import kept failing)",
-        headline: "Some.Show.S03E04.1080p.WEB.h264-ETHEL",
-        subline: "Removed from the queue (its import kept failing)",
+        headline: "Some Show · S03E04",
+        subline: "Removed from the queue",
+        metadata: [
+          { label: "Reason", value: "Its import kept failing" },
+          { label: "Release", value: "Some.Show.S03E04.1080p.WEB.h264-ETHEL" }
+        ],
         title: "Some.Show.S03E04.1080p.WEB.h264-ETHEL"
       }
     ])

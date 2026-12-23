@@ -1,6 +1,7 @@
 import {
   type DiskHolds,
   type DownloadClientService,
+  type JournalMetadatum,
   type JournalNote,
   journalSourceNames,
   type RemovalReason
@@ -9,8 +10,9 @@ import { Effect, Option, Schema } from "effect"
 import type { Detected, RemovalTarget } from "../fixes/Detected.ts"
 import * as FixId from "../fixes/FixId.ts"
 import type { QueuedMedia } from "../fixes/MediaFixes.ts"
-import { type CopiesLeft, type GoneItem, goneItem, outcomeText } from "../gone/Gone.ts"
+import { type CopiesLeft, type GoneItem, goneItem, outcomeMetadata, outcomeText } from "../gone/Gone.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
+import { withMetadata } from "../journal/describe.ts"
 import { Journal } from "../journal/Journal.ts"
 import { ShownSpaceBack } from "../upcoming/ShownSpaceBack.ts"
 import { cleanedCopiesLeft, cleanedSpaceBack } from "../upcoming/SpaceBack.ts"
@@ -625,8 +627,13 @@ export const removalNote = (event: RemovalEvent): JournalNote => {
     source: "cleanuparr",
     kind: "cleanuparr.removed",
     text: `Cleanuparr removed ${title} ${removed}`,
-    headline: event.itemTitle ?? "A download",
-    subline: `Removed ${removed}`,
+    headline: event.itemTitle ? shownTitle(event.itemTitle) : "A download",
+    subline: "Removed from the queue",
+    ...withMetadata([
+      ...(why === undefined ? [] : [{ label: "Reason", value: `${why.charAt(0).toUpperCase()}${why.slice(1)}` }]),
+      ...(event.removeFromClient === true ? [{ label: "Also", value: "From the download client" }] : []),
+      ...releaseMetadata(event.itemTitle)
+    ]),
     ...(event.itemTitle ? { title: event.itemTitle } : {})
   }
 }
@@ -634,28 +641,36 @@ export const removalNote = (event: RemovalEvent): JournalNote => {
 /** "Cleanuparr took Dune.Part.Two.2024.1080p-FLUX out of the download client after seeding (ratio 2.1, 14 days) · 6 GB back". */
 export const cleanedNote = (event: CleanedEvent, spaceBack?: number, left?: CopiesLeft): JournalNote => {
   const title = event.itemTitle ?? "a torrent"
-  const outcome = `${seededText(event)}${outcomeText(spaceBack, left)}`
+  const seeded = seededMetadata(event)
+  const seededText = seeded.length === 0
+    ? ""
+    : ` (${seeded.map(({ label, value }) => label === "Ratio" ? `ratio ${value}` : value).join(", ")})`
   return {
     level: "info",
     source: "cleanuparr",
     kind: "cleanuparr.cleaned",
-    text: `Cleanuparr took ${title} out of the download client after seeding${outcome}`,
-    headline: event.itemTitle ?? "A torrent",
-    subline: `Seed cleanup${outcome}`,
+    text: `Cleanuparr took ${title} out of the download client after seeding${seededText}${
+      outcomeText(spaceBack, left)
+    }`,
+    headline: event.itemTitle ? shownTitle(event.itemTitle) : "A torrent",
+    subline: "Seed cleanup",
+    ...withMetadata([...seeded, ...outcomeMetadata(spaceBack, left), ...releaseMetadata(event.itemTitle)]),
     ...(event.itemTitle ? { title: event.itemTitle } : {})
   }
 }
 
-/** " (ratio 2.1, 14 days)": what it seeded, as far as Cleanuparr says. */
-const seededText = (event: CleanedEvent) => {
-  const parts = [
-    ...(event.seedRatio === undefined || event.seedRatio === null ? [] : [`ratio ${event.seedRatio.toFixed(1)}`]),
-    ...(event.seedingTimeHours === undefined || event.seedingTimeHours === null
-      ? []
-      : [seedingTimeText(event.seedingTimeHours)])
-  ]
-  return parts.length === 0 ? "" : ` (${parts.join(", ")})`
-}
+const releaseMetadata = (release: string | null | undefined): ReadonlyArray<JournalMetadatum> =>
+  release ? [{ label: "Release", value: release }] : []
+
+/** `Ratio` · `2.1`, `Seeded` · `14 days`: what it seeded, as far as Cleanuparr says. */
+const seededMetadata = (event: CleanedEvent): ReadonlyArray<JournalMetadatum> => [
+  ...(event.seedRatio === undefined || event.seedRatio === null
+    ? []
+    : [{ label: "Ratio", value: event.seedRatio.toFixed(1) }]),
+  ...(event.seedingTimeHours === undefined || event.seedingTimeHours === null
+    ? []
+    : [{ label: "Seeded", value: seedingTimeText(event.seedingTimeHours) }])
+]
 
 const seedingTimeText = (hours: number) => {
   if (hours < 48) return `${Math.round(hours)} hours`

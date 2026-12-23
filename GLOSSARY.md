@@ -841,15 +841,16 @@ lines, in `/data/journal/` (one JSON line per entry, one file per UTC day), with
 _Avoid_: log, history (that is the *arr's)
 
 **Headline** and **subline** (`JournalEntry.headline`, `.subline`). A journal line as the app shows it, on
-two lines Quai Home writes: what it is about ("Stick · S02E09", "Reports a problem"), then what
-happened or why ("Imported", "Unable to communicate with qBittorrent"); the service, named under them, isn't
-said again. The console, and the app with a Quai Home that writes none, show the whole sentence.
+two short lines Quai Home writes, read at a glance: what it is about ("Stick · S02E09", "Reports a
+problem"), then what happened in a few words ("Imported", "Seed cleanup"; for an alert, its reason). The
+service, named under them, isn't said again, and everything else is metadata. The console, and the app with a
+Quai Home that writes none, show the whole sentence.
 _Avoid_: title (a movie or a series), summary
 
-**Metadata** (`JournalEntry.metadata`). What a journal line leaves out, as labelled values the
-service said, raw and in order: a grab's indexer ("C411 (Prowlarr)"), release and quality. The line
-stays one short sentence; the app shows the metadata under it on a tap, the console as tags, and a search
-looks in their values too.
+**Metadata** (`JournalEntry.metadata`). What a journal entry's headline and subline leave out, as labelled
+values, in order: a grab's indexer ("C411 (Prowlarr)"), release and quality, a removal's reason, a seed
+cleanup's ratio and space back. The app shows it on a tap, the console as tags when the sentence doesn't say
+it already, and a search looks in its values too.
 _Avoid_: details, facts
 
 **Alert** (`Alerts`, `packages/api/src/Alerts.ts`, `packages/domain/src/alerts/`). Something wrong that

@@ -39,8 +39,8 @@ export const quietNote = (deviceName: string, quiet: boolean): JournalNote => ({
   text: quiet
     ? `${deviceName} is quiet: downloads notify once ready, without a Live Activity`
     : `${deviceName} is no longer quiet: downloads show their Live Activity`,
-  headline: quiet ? `${deviceName} is quiet` : `${deviceName} is no longer quiet`,
-  subline: quiet ? "Downloads notify once ready, without a Live Activity" : "Downloads show their Live Activity",
+  headline: deviceName,
+  subline: quiet ? "Quiet" : "No longer quiet",
   deviceName
 })
 

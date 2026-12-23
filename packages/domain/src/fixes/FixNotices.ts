@@ -150,7 +150,8 @@ export const noticeNote = (notice: FixNotice, now: number): JournalNote => ({
   text: `To fix · ${noticeText(notice, now).title}`,
   headline: notice.fix.title,
   subline: `To fix · ${plannedText(notice.fix, now) ?? kindLabels[notice.fix.kind]}`,
-  title: notice.fix.title
+  title: notice.fix.title,
+  metadata: [{ label: "Reason", value: notice.fix.reason }]
 })
 
 /**

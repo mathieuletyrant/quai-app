@@ -637,7 +637,7 @@ struct AppScreenshots {
     private static let longEntries: [JournalEntry] = [
         JournalEntry(id: "1", at: Date.now.timeIntervalSince1970 * 1000, level: .info, source: .sonarr, kind: "media.imported", text: "", headline: "Harbor Lights · S02E09", subline: "Imported"),
         JournalEntry(id: "2", at: Date.now.timeIntervalSince1970 * 1000, level: .warn, source: .sonarr, kind: "alert.raised", text: "", headline: "Reports a problem", subline: "Unable to communicate with qBittorrent. Failed to connect to qBittorrent, please check your settings."),
-        JournalEntry(id: "3", at: Date.now.timeIntervalSince1970 * 1000, level: .info, source: .cleanuparr, kind: "cleanuparr.cleaned", text: "", headline: "Harbor.Lights.S02.2160p.WEB.DV.HDR10.DDP5.1.HEVC-QUAI", subline: "Seed cleanup (ratio 2.1, 14 days) · 6 GB back"),
+        JournalEntry(id: "3", at: Date.now.timeIntervalSince1970 * 1000, level: .info, source: .cleanuparr, kind: "cleanuparr.cleaned", text: "", headline: "Harbor Lights · Season 2", subline: "Seed cleanup", metadata: [.init(label: "Ratio", value: "2.1"), .init(label: "Seeded", value: "14 days"), .init(label: "Space", value: "6 GB back"), .init(label: "Release", value: "Harbor.Lights.S02.2160p.WEB.DV.HDR10.DDP5.1.HEVC-QUAI")]),
         JournalEntry(id: "4", at: Date.now.timeIntervalSince1970 * 1000, level: .info, source: .sonarr, kind: "media.grabbed", text: "Sonarr grabbed a release of Harbor Lights · S02E09"),
     ]
     /// What's new over the Home after an update: in a home that has everything it tells.

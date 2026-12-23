@@ -100,6 +100,14 @@ enum JournalLook {
     ]
 }
 
+extension JournalEntry {
+    /// What unfolds under its lines: its metadata, then the iPhone that did it, unless the entry is about it.
+    var details: [Components.Schemas.JournalMetadatum] {
+        let iPhone = headline == nil || deviceName == headline ? nil : deviceName
+        return (metadata ?? []) + (iPhone.map { [.init(label: "iPhone", value: $0)] } ?? [])
+    }
+}
+
 /// One entry of the journal: its headline, its subline, then the service and when. One that holds more (a
 /// line longer than its room, its metadata) unfolds on a tap.
 struct JournalRow: View {
@@ -108,7 +116,7 @@ struct JournalRow: View {
     @State private var headlineCut = false
     @State private var sublineCut = false
 
-    private var hasMetadata: Bool { entry.metadata?.isEmpty == false }
+    private var hasMetadata: Bool { !entry.details.isEmpty }
     private var unfolds: Bool { hasMetadata || headlineCut || sublineCut }
 
     /// `unfolded`: its details shown from the start (the screenshots).
@@ -164,7 +172,7 @@ struct JournalRow: View {
                 detail: Text(entry.date, format: .relative(presentation: .named, unitsStyle: .narrow))
             )
             if unfolded, hasMetadata {
-                JournalMetadata(metadata: entry.metadata ?? [])
+                JournalMetadata(metadata: entry.details)
                     .padding(.top, 6)
                     .transition(.opacity)
             }

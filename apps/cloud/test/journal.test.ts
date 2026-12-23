@@ -6,6 +6,7 @@ import {
   InvalidAction,
   type JournalEntry,
   journalId,
+  metadataBesideText,
   QuaiApi
 } from "@quai/api"
 import { Devices } from "@quai/domain/home/Devices.ts"
@@ -184,8 +185,9 @@ describe("Cloud journal", () => {
       ])
       expect(lines.map((entry) => [entry.headline, entry.subline])).toEqual([
         ["Dune", "Request approved"],
-        ["Dune", "Request approved: failed, Seerr: HTTP 500"]
+        ["Dune", "Request approved: failed"]
       ])
+      expect(lines.map((entry) => entry.metadata)).toEqual([undefined, [{ label: "Reason", value: "Seerr: HTTP 500" }]])
     }).pipe(Effect.provide(journalOnly)))
 
   it.effect("a service that stops answering the reads is logged once, and once when it's back; a 404 isn't", () =>
@@ -378,10 +380,14 @@ describe("what an event means", () => {
     expect(lines({ type: "media.grabbed", subject: movie })).toEqual(["Dune", "Grabbed"])
     expect(lines({ type: "media.imported", subject: movie })).toEqual(["Dune", "Imported"])
     expect(lines({ type: "media.available", subject: movie })).toEqual(["Dune", "Available"])
-    expect(lines({ type: "playback.started", subject: tv })).toEqual(["Dune", "Started playing on Living room TV"])
-    expect(lines({ type: "playback.stopped", subject: tv })).toEqual(["Dune", "Stopped on Living room TV"])
+    expect(lines({ type: "playback.started", subject: tv })).toEqual(["Dune", "Started playing"])
+    expect(lines({ type: "playback.stopped", subject: tv })).toEqual(["Dune", "Stopped"])
     expect(lines({ type: "request.pending", subject: request }))
-      .toEqual(["Paddington in Peru", "Julie asked for it: waiting for approval"])
+      .toEqual(["Paddington in Peru", "Waiting for approval"])
+    expect(eventNote({ type: "request.pending", subject: request }, "seerr")?.metadata)
+      .toEqual([{ label: "For", value: "Julie" }])
+    expect(eventNote({ type: "playback.started", subject: tv }, "jellyfin")?.metadata)
+      .toEqual([{ label: "Player", value: "Living room TV" }])
     expect(lines({ type: "request.approved", subject: request })).toEqual(["Paddington in Peru", "Request approved"])
     expect(lines({ type: "request.declined", subject: request })).toEqual(["Paddington in Peru", "Request declined"])
     expect(lines({ type: "request.declined", subject: request, values: { detail: "Removed" } }))
@@ -416,6 +422,15 @@ describe("what an event means", () => {
       const [bare] = radarrEvents({ ...movieGrab, release: undefined })
       expect(eventNote(bare!, "radarr")).not.toHaveProperty("metadata")
     }))
+
+  it("beside its sentence, only the metadata it doesn't say already", () => {
+    const metadata = [{ label: "Reason", value: "Stalled" }, { label: "Release", value: "Dune.2024-GRP" }]
+    expect(metadataBesideText({ text: "Cleanuparr removed Dune from the queue (stalled)", metadata })).toEqual([
+      metadata[1]
+    ])
+    expect(metadataBesideText({ text: "Dune", metadata: [] })).toEqual([])
+    expect(metadataBesideText({ text: "Dune" })).toEqual([])
+  })
 
   it.effect("the app's journal: what happened to the titles and the server, not Quai's plumbing, behind the iPhone's token", () =>
     Effect.gen(function*() {

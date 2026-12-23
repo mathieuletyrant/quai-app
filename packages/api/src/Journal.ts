@@ -84,7 +84,7 @@ export const JournalEntry = Schema.Struct({
   text: Schema.String,
   /** The app's first line, what it is about: "Stick · S02E09", "Reports a problem". Every kind the app shows has one. */
   headline: Schema.optionalKey(Schema.String),
-  /** The app's second line, what happened or why: "Imported", "Unable to communicate with qBittorrent". */
+  /** The app's second line, what happened, in a few words: "Imported", "Seed cleanup"; an alert's reason. */
   subline: Schema.optionalKey(Schema.String),
   /** The title it is about, by key (`movie:tmdb:438631`): every line of one title shares it. */
   subject: Schema.optionalKey(Schema.String),
@@ -93,7 +93,7 @@ export const JournalEntry = Schema.Struct({
   flowId: Schema.optionalKey(Schema.String),
   /** The iPhone it went to, or that pressed the button. */
   deviceName: Schema.optionalKey(Schema.String),
-  /** What the line leaves out, as the service said it, in order: a grab's indexer, release, quality. */
+  /** What the headline and subline leave out, in order: a grab's indexer, release and quality, a reason, a ratio. */
   metadata: Schema.optionalKey(Schema.Array(JournalMetadatum))
 }).annotate({ identifier: "JournalEntry" })
 export type JournalEntry = typeof JournalEntry.Type
@@ -135,6 +135,12 @@ export type JournalQuery = typeof JournalQuery.Type
 /** What a search looks in: the line, its title, its iPhone and its metadata's values. */
 const searchedText = (entry: JournalEntry) =>
   [entry.text, entry.title ?? "", entry.deviceName ?? "", ...(entry.metadata ?? []).map((item) => item.value)].join(" ")
+
+/** The metadata its sentence doesn't say already, for a page that shows the sentence (the console). */
+export const metadataBesideText = (entry: Pick<JournalEntry, "metadata" | "text">): ReadonlyArray<JournalMetadatum> => {
+  const text = entry.text.toLowerCase()
+  return (entry.metadata ?? []).filter((item) => !text.includes(item.value.toLowerCase()))
+}
 
 /** Whether an entry passes a query's filters (not its paging). */
 export const journalMatches = (entry: JournalEntry, query: Omit<JournalQuery, "before" | "limit">): boolean => {
