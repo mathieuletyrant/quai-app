@@ -624,8 +624,8 @@ struct AppScreenshots {
                 }
                 .padding()
             }
-                .background(Palette.background)
-                .preferredColorScheme(.dark),
+            .background(Palette.background)
+            .preferredColorScheme(.dark),
             connection
         )
         try await Self.settle()
