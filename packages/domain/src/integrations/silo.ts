@@ -1,4 +1,3 @@
-import type { Player } from "@quai/api"
 import { Effect, Option, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 import type { MediaLookup } from "../flows/Events.ts"
@@ -10,11 +9,12 @@ import {
   EpisodesOnServer,
   episodeTitle,
   type MediaServer,
-  Players,
   type Playing,
   PlayingNow,
+  type PlayingOf,
   type ServerTitle,
   ServerTitles,
+  Viewers,
   type Watched
 } from "./mediaServer.ts"
 
@@ -42,6 +42,9 @@ const Session = Schema.Struct({
   episode_number: Schema.optional(Schema.Number),
   /** The app that plays it, as it named itself: "Silo Apple TV", "Infuse". */
   client_name: Schema.optional(Schema.NullOr(Schema.String)),
+  /** Who plays it: the profile, within the account. */
+  profile_name: Schema.optional(Schema.NullOr(Schema.String)),
+  username: Schema.optional(Schema.NullOr(Schema.String)),
   /** Seconds, both; the duration null when unknown. */
   position_seconds: Schema.optional(Schema.Number),
   file_duration: Schema.optional(Schema.NullOr(Schema.Number)),
@@ -50,6 +53,18 @@ const Session = Schema.Struct({
 export const Sessions = page(Session)
 
 const playerOf = (name: string | null | undefined) => name === null || name === undefined || name === "" ? "Silo" : name
+
+/** Who a play is for: its profile, else its account. */
+const viewerOf = (
+  play: { readonly profile_name?: string | null | undefined; readonly username?: string | null | undefined }
+) => play.profile_name || play.username || undefined
+
+/** The title a content id is of, with the id it is made of: a movie's own, an episode's series'. */
+const playingOf = (contentId: string | undefined): PlayingOf | undefined => {
+  if (contentId === undefined) return undefined
+  const id = contentId.startsWith("movie-") ? contentId : seriesOfEpisode(contentId)
+  return id === null ? undefined : { kind: id.startsWith("movie-") ? "movie" : "series", id, ids: anchorOf(id) }
+}
 
 export const playingFrom = (sessions: typeof Sessions.Type): ReadonlyArray<Playing> =>
   sessions.items.map((session) => {
@@ -61,6 +76,8 @@ export const playingFrom = (sessions: typeof Sessions.Type): ReadonlyArray<Playi
     const runtime = session.file_duration === null || session.file_duration === undefined
       ? null
       : session.file_duration * 1000
+    const viewer = viewerOf(session)
+    const of = playingOf(session.media_item_id)
     return {
       // `silo` names the server: a Jellyfin session never does.
       key: `playback:silo:${session.session_id}:${session.media_item_id ?? ""}`,
@@ -69,7 +86,9 @@ export const playingFrom = (sessions: typeof Sessions.Type): ReadonlyArray<Playi
       paused: session.is_paused === true,
       remainingMs: runtime === null ? null : Math.max(0, runtime - position),
       positionMs: position,
-      runtimeMs: runtime
+      runtimeMs: runtime,
+      ...(viewer === undefined ? {} : { viewer }),
+      ...(of === undefined ? {} : { of })
     }
   })
 
@@ -98,26 +117,16 @@ const Play = Schema.Struct({
 export const History = page(Play)
 export type History = typeof History.Type
 
-/**
- * The players of the plays the server recorded last: each app once, the latest first, with whom it
- * played for. Silo's devices aren't named in its sessions, so a player is the app, as it is there.
- */
-export const playersOf = (history: History): ReadonlyArray<Player> => {
-  const known = new Map<string, Player>()
-  for (const play of history.items) {
-    const name = playerOf(play.client_name)
-    if (known.has(name)) continue
-    const user = play.profile_name || play.username
-    known.set(name, { name, ...(user === undefined || user === "" ? {} : { lastUser: user }) })
-  }
-  return [...known.values()]
-}
+/** Whom the plays the server recorded last were for, each once, the latest first: Silo lists its profiles nowhere else. */
+export const viewersOf = (history: History): ReadonlyArray<string> => [
+  ...new Set(history.items.flatMap((play) => viewerOf(play) ?? []))
+]
 
-/** The plays the server ended last, anyone's, the latest first: the players a playback flow can follow. */
-export const playersRead: Read<ReadonlyArray<Player>> = {
+/** The plays the server ended last, anyone's, the latest first: the viewers an iPhone can choose to follow. */
+export const viewersRead: Read<ReadonlyArray<string>> = {
   service: "silo",
   path: query("/api/v2/admin/playback-history", [["limit", String(pageSize)]]),
-  schema: readAs(History, Players, playersOf)
+  schema: readAs(History, Viewers, viewersOf)
 }
 
 /**
@@ -284,7 +293,12 @@ export const commandIdentity = (nowMs: number) => ({ command_id: randomUUID(), s
 export const siloServer: MediaServer = {
   service: "silo",
   playingRead,
-  playersRead,
+  viewersRead,
+  titlesRead: (ids) => ({
+    service: "silo",
+    path: catalogItems([...ids].sort()),
+    schema: readAs(Items, ServerTitles, titlesOf)
+  }),
   control: (command, subjectKey, playing, nowMs) => {
     const session = sessionOf(subjectKey)
     if (session === null) return "not a playback of its own"

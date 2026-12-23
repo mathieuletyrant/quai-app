@@ -352,7 +352,7 @@ describe("what an event means", () => {
       mediaType: "movie" as const,
       requester: "Julie"
     }
-    const tv = { kind: "playback" as const, key: "playback:s:i", title: "Dune", device: "Living room TV" }
+    const tv = { kind: "playback" as const, key: "playback:s:i", title: "Dune", player: "Living room TV" }
     expect(eventNote({ type: "request.pending", subject: request }, "seerr")).toMatchObject({
       source: "seerr",
       text: "Julie asked for Paddington in Peru: waiting for approval",

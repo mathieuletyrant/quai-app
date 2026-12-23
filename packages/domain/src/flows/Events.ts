@@ -1,4 +1,4 @@
-import type { ActivityItem, EventType, JournalMetadatum, TitleKind } from "@quai/api"
+import type { ActivityItem, EventType, JournalMetadatum, PlayedTitle, TitleKind } from "@quai/api"
 
 /**
  * How to find a title in the media server: set by the service that imported it, read by the one
@@ -75,7 +75,18 @@ export type Subject =
     readonly mediaType: TitleKind
     readonly lookup?: MediaLookup
   }
-  | { readonly kind: "playback"; readonly key: string; readonly title: string; readonly device: string }
+  | {
+    readonly kind: "playback"
+    readonly key: string
+    readonly title: string
+    /** The player (GLOSSARY) it plays on. */
+    readonly player: string
+    /** The viewer (GLOSSARY), when the server names one. */
+    readonly viewer?: string
+    /** The title it is of, once the server said by which ids. */
+    readonly of?: PlayedTitle
+    readonly runtimeMs?: number
+  }
   | { readonly kind: "day"; readonly key: string; readonly title: string }
   | {
     readonly kind: "request"

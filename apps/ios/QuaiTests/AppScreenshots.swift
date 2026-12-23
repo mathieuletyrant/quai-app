@@ -651,19 +651,19 @@ struct AppScreenshots {
         try await Self.settle()
         Self.screenshot(flows, "05-settings-flows")
 
-        // This iPhone's playback flow, the kids' iPad unchecked: its players, each with who
-        // last played there.
-        let playback = try #require(try await connection.listFlows().first { $0.subject == .playback }, "No playback flow in the preview")
-        var chosen = playback.flow
-        chosen.filter.devices = ["Living Room TV", "Firefox"]
-        _ = try await connection.saveFlow(chosen)
-        let flow = try Self.show(
-            NavigationStack { FlowEditorView(start: .existing(playback.id)) }.tint(.quaiAccent).preferredColorScheme(.dark),
+        // The viewers this iPhone follows, among those the media server names: one of them on.
+        try await connection.loadViewers()
+        let named = try #require(connection.viewers?.first?.name, "No viewer in the preview")
+        try await connection.follow(.init(names: [named], notNamed: false))
+        let viewers = try Self.show(
+            NavigationStack { ViewersView() }.tint(.quaiAccent).preferredColorScheme(.dark),
             connection
         )
-        try await Self.until("the flow's toggles") { Self.hasSwitch(in: flow) }
+        try await Self.until("the viewers' toggles") { Self.hasSwitch(in: viewers) }
         try await Self.settle()
-        Self.screenshot(flow, "05-settings-flow-playback")
+        Self.screenshot(viewers, "05-settings-viewers")
+        // Back to everyone: the other screens show every playback.
+        try await connection.follow(.everyone)
 
         // The Download flow in the editor: its name, the preview of its Live Activity, its
         // colour and symbol, what it follows, then its steps.
@@ -749,6 +749,36 @@ struct AppScreenshots {
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home, showsLive: true), connection)
         try await Self.settle()
         Self.screenshot(window, "06-live-sheet")
+        guard everyScreen else { return }
+
+        // A playback as Live now shows it (nothing plays in the preview): a movie of the library by its
+        // poster, how far in it is of how long, its player and its viewer; then paused, one the library hasn't.
+        await connection.loadLibrary()
+        let movie = try #require(connection.library?.items.first { $0.kind == .movie && $0.posterUrl != nil && $0.tmdbId != nil }, "No movie with a poster in the preview")
+        func playing(_ title: String, tmdbId: Int, paused: Bool) throws -> RunningActivity {
+            let at = paused ? #""positionSeconds":2541"# : #""startsAt":\#(Date.now.timeIntervalSince1970 - 2541)"#
+            let json = """
+            {"attributes":{"key":"playback|\(tmdbId)","flowId":"playback","title":"\(title)","color":"#B57EDC","icon":"play.fill",\
+            "steps":[{"id":"playing","label":"Playing","icon":"play.fill","actions":["playback.playPause","playback.stop"]}]},\
+            "content":{"step":0,"tone":"active","paused":\(paused)},\
+            "playback":{"player":"Living Room TV","viewer":"Guest","runtimeSeconds":7938,\(at),"title":{"kind":"movie","tmdbId":\(tmdbId)}}}
+            """
+            return try JSONDecoder().decode(RunningActivity.self, from: Data(json.utf8))
+        }
+        let cards = try Self.show(
+            ScrollView {
+                VStack(spacing: Metrics.tileSpacing) {
+                    try? PlayingCard(activity: playing(movie.title, tmdbId: movie.tmdbId ?? 0, paused: false))
+                    try? PlayingCard(activity: playing("A title the library hasn't", tmdbId: -1, paused: true))
+                }
+                .padding(Metrics.gutter)
+            }
+            .background(Palette.background)
+            .preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.settle(5)
+        Self.screenshot(cards, "06-live-playing")
     }
 
     // MARK: Helpers

@@ -14,8 +14,11 @@ import { ActionRunner } from "../flows/ActionRunner.ts"
 import { Activities } from "../flows/Activities.ts"
 import { FlowStore } from "../flows/FlowStore.ts"
 import { ownerOf } from "../flows/Owned.ts"
-import { attributesFor, contentFor } from "../flows/Targeting.ts"
+import { attributesFor, contentFor, playbackFor } from "../flows/Targeting.ts"
 import { Devices, notifiedAlertKinds } from "../home/Devices.ts"
+import { HomeReads } from "../home/HomeReads.ts"
+import { offeredViewers } from "../integrations/mediaServer.ts"
+import { mediaServersOf } from "../integrations/mediaServers.ts"
 import { Journal } from "../journal/Journal.ts"
 import { Apns } from "../push/Apns.ts"
 import { Notifier } from "../push/Notifier.ts"
@@ -46,8 +49,14 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
     const actions = yield* ActionRunner
     const notifier = yield* Notifier
     const journal = yield* Journal
+    const reads = yield* HomeReads
     const forgetIphone = yield* makeForgetIphone
     const plain = { apns: yield* Apns, devices, journal }
+    /** The viewers each of the home's media servers names: nothing while the home is offline. */
+    const named = Effect.gen(function*() {
+      const servers = mediaServersOf(yield* reads.services)
+      return yield* Effect.forEach(servers, (server) => reads.read(server.viewersRead), { concurrency: "unbounded" })
+    }).pipe(Effect.catchTag("HomeOffline", () => Effect.succeed([])))
     return handlers
       .handle("pair", ({ payload }) =>
         Effect.flatMap(
@@ -161,7 +170,20 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
               return []
             }
             const content = contentFor(flow, activity)
-            return content === null ? [] : [{ attributes: attributesFor(flow, activity), content }]
+            if (content === null) return []
+            const playback = playbackFor(activity)
+            return [{
+              attributes: attributesFor(flow, activity),
+              content,
+              ...(playback === undefined ? {} : { playback })
+            }]
           })
+        }))
+      // Those it chose still list offline, or without a media server: only the others to choose are missing.
+      .handle("viewers", () =>
+        Effect.gen(function*() {
+          const device = yield* CurrentDevice
+          const chosen = (yield* devices.preferences(device.id)).viewers?.names ?? []
+          return offeredViewers(chosen, yield* named).map((name) => ({ name }))
         }))
   }))

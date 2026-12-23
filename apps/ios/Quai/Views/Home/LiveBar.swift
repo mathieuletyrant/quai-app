@@ -31,6 +31,33 @@ extension RunningActivity {
     }
 }
 
+extension Components.Schemas.PlayedTitle {
+    /// The library's title a playback is of: a movie by its TMDB id, a series by its TVDB id, or its
+    /// TMDB one when the media server knows no other. Nil for one not in the library.
+    func match(in library: Components.Schemas.Library?) -> LibraryItem? {
+        library?.items.first { item in
+            guard item.kind == kind else { return false }
+            if kind == .series, let tvdbId, item.tvdbId == tvdbId { return true }
+            guard let tmdbId else { return false }
+            return item.tmdbId == tmdbId
+        }
+    }
+}
+
+extension RunningActivity {
+    /// Where a playback plays and for whom, "Living Room TV · marc"; its player alone when its media
+    /// server names no viewer. Nil when Quai Home says neither (one from before).
+    var playerAndViewer: String? {
+        guard let playback else { return content.detail }
+        return ([playback.player] + (playback.viewer.map { [$0] } ?? [])).joined(separator: " · ")
+    }
+
+    /// The poster of the title a playback is of, as the library has it; nil for one not in it.
+    func poster(in library: Components.Schemas.Library?) -> String? {
+        playback?.title?.match(in: library)?.posterUrl
+    }
+}
+
 /// One thing going on right now, as the bar shows it.
 enum LiveItem: Identifiable {
     case playing(RunningActivity)
@@ -55,12 +82,12 @@ enum LiveItem: Identifiable {
         return activity
     }
 
-    /// The line under the title: "TV Salon", "12.4 MB/s · ≈ 4 min".
+    /// The line under the title: "TV Salon · marc", "12.4 MB/s · ≈ 4 min".
     var subtitle: String {
         let content = activity.content
         switch self {
         case .playing:
-            return content.detail ?? activity.stepLabel
+            return activity.playerAndViewer ?? activity.stepLabel
         case .media:
             if content.tone == .stalled, let detail = content.detail { return detail }
             var parts: [String] = []
@@ -124,6 +151,7 @@ struct LiveBar: View {
 }
 
 private struct LiveBarLabel: View {
+    @Environment(Connection.self) private var connection
     let item: LiveItem
     /// Which item of how many, when there are several.
     let position: (index: Int, count: Int)?
@@ -131,11 +159,17 @@ private struct LiveBarLabel: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: item.activity.attributes.icon)
-                .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(item.color)
-                .frame(width: 30, height: 30)
-                .background(item.color.opacity(0.18), in: Circle())
+            // What plays by its poster; its flow's symbol for a title the library doesn't have.
+            if let poster = item.playing?.poster(in: connection.library) {
+                Poster(url: PosterSize.small.url(poster), title: "", cornerRadius: 4)
+                    .frame(height: 34)
+            } else {
+                Image(systemName: item.activity.attributes.icon)
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(item.color)
+                    .frame(width: 30, height: 30)
+                    .background(item.color.opacity(0.18), in: Circle())
+            }
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.activity.attributes.title)
                     .font(.system(.subheadline, weight: .semibold))
@@ -307,21 +341,43 @@ struct LiveSheet: View {
     }
 }
 
-/// What's playing: the title, where, the timeline moving on its own, and the buttons.
-private struct PlayingCard: View {
+/// What's playing: its poster, its title, the timeline moving on its own, where it plays and for
+/// whom, and the buttons.
+struct PlayingCard: View {
+    @Environment(Connection.self) private var connection
     let activity: RunningActivity
-
-    private var playingLabel: String {
-        activity.content.detail.map { "Playing · \($0)" } ?? "Playing"
-    }
 
     var body: some View {
         Tile {
-            TileLabel(title: activity.content.paused == true ? "Paused" : playingLabel, systemImage: activity.content.paused == true ? "pause.fill" : "play.fill", color: Palette.playback)
-            Text(activity.attributes.title)
-                .font(QuaiFont.headline)
-                .foregroundStyle(Palette.primaryText)
-            PlaybackProgress(content: activity.content)
+            HStack(alignment: .top, spacing: 12) {
+                if let poster = activity.poster(in: connection.library) {
+                    Poster(url: PosterSize.small.url(poster), title: "", cornerRadius: 8)
+                        .frame(width: 64)
+                } else {
+                    Image(systemName: activity.attributes.icon)
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(Palette.playback)
+                        .frame(width: 64, height: 96)
+                        .background(Palette.playback.opacity(0.18), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .accessibilityHidden(true)
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(activity.attributes.title)
+                        .font(QuaiFont.headline)
+                        .foregroundStyle(Palette.primaryText)
+                    PlaybackProgress(activity: activity)
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let player = activity.playback?.player ?? activity.content.detail {
+                            line(player, systemImage: "tv")
+                        }
+                        if let viewer = activity.playback?.viewer {
+                            line(viewer, systemImage: "person.fill")
+                        }
+                    }
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.secondaryText)
+                }
+            }
             HStack {
                 Spacer()
                 PlaybackButtons(activity: activity, size: 52)
@@ -331,23 +387,31 @@ private struct PlayingCard: View {
     }
 }
 
-/// Where playback is: the bar fills on its own while it plays; elapsed and left under it.
+extension PlayingCard {
+    /// A line of the card under a symbol, the symbols in one column whatever their widths.
+    private func line(_ text: String, systemImage: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: systemImage).frame(width: 18)
+            Text(text)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Where playback is: the bar fills on its own while it plays; under it, how far in it is of how
+/// long, "42:21 / 2:12:18", and that it is paused.
 struct PlaybackProgress: View {
-    let content: Components.Schemas.ActivityContent
+    let activity: RunningActivity
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            let position = PlaybackPosition(content, at: context.date)
-            VStack(spacing: 6) {
+            let position = PlaybackPosition(activity, at: context.date)
+            VStack(alignment: .leading, spacing: 6) {
                 ProgressBar(value: position.progress, color: Palette.playback)
-                if let elapsed = position.elapsed, let left = position.left {
-                    HStack {
-                        Text(Format.clock(elapsed))
-                        Spacer()
-                        Text("-" + Format.clock(left))
-                    }
-                    .font(QuaiFont.caption.monospacedDigit())
-                    .foregroundStyle(Palette.secondaryText)
+                if let clock = position.clock(paused: activity.content.paused == true) {
+                    Text(clock)
+                        .font(QuaiFont.caption.monospacedDigit())
+                        .foregroundStyle(Palette.secondaryText)
                 }
             }
         }
@@ -374,5 +438,32 @@ struct PlaybackPosition: Equatable {
         progress = value
         elapsed = value * length
         left = (1 - value) * length
+    }
+
+    /// From what Quai Home says of the playback itself, whatever its flow's step shows: its length,
+    /// and when it started or, paused, where it stopped. Without it (a Quai Home from before, a
+    /// length its media server doesn't give), from the step's timeline.
+    init(_ activity: RunningActivity, at date: Date) {
+        let playback = activity.playback
+        let at = playback?.positionSeconds ?? playback?.startsAt.map { date.timeIntervalSince1970 - $0 }
+        guard let length = playback?.runtimeSeconds, length > 0, let at else {
+            self.init(activity.content, at: date)
+            return
+        }
+        let played = min(max(at, 0), length)
+        self.init(progress: played / length, elapsed: played, left: length - played)
+    }
+
+    private init(progress: Double, elapsed: TimeInterval?, left: TimeInterval?) {
+        self.progress = progress
+        self.elapsed = elapsed
+        self.left = left
+    }
+
+    /// "42:21 / 2:12:18", "Paused · 42:21 / 2:12:18"; "Paused" alone, or nothing, without a timeline.
+    func clock(paused: Bool) -> String? {
+        guard let elapsed, let left else { return paused ? "Paused" : nil }
+        let times = "\(Format.clock(elapsed)) / \(Format.clock(elapsed + left))"
+        return paused ? "Paused · \(times)" : times
     }
 }

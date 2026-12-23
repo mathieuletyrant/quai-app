@@ -62,7 +62,7 @@ _Avoid_: torrent client, downloader, qBittorrent (for whichever the home has)
 home watches its titles on: Jellyfin, Plex or Silo. A home may have several: Quai reads every one
 Quai Home reaches (`mediaServersOf`), Jellyfin first, then Plex, then Silo. Everything Quai reads of
 a server and asks of it goes through one interface, each server answering in its own API and in the
-same words: what plays on it now, the players it has seen, its remote control, the titles it got
+same words: what plays on it now (where, for whom, and of which title), the viewers it names, its remote control, the titles it got
 last and a series' episodes (what makes a download *Ready to watch*: with several servers, once any
 has the title), and what the home watched on it (For you). Adding a server is writing that interface
 for it; what a server can't do, it refuses in words. A playback's key names Plex
@@ -347,12 +347,18 @@ _Avoid_: changelog, release notes, news
 never a fix. One that came with a Quai Home version (`needsHome`) isn't told before the home runs it.
 _Avoid_: feature (what it tells about), announcement, tip
 
-**Player** (`Player`). A TV, a box, a browser a media server plays on, by the name the server gives
-it (Jellyfin's devices, Plex's; Silo's apps, as its plays name them). A playback flow's filter lists the ones it follows (`filter.devices`,
-its name on the wire from when Jellyfin was the only server); a home with two servers lists the
-players of both, a name both know once. Jellyfin says who last played on each, and lists the most
-recently used first, and so does Silo, from its last plays; Plex says neither. Never an iPhone of Quai's.
+**Player** (`player`). A TV, a box, a browser a media server plays on, by the name the server gives
+it (Jellyfin's devices, Plex's; Silo's apps, as its plays name them). A playback says the player it
+is on; nothing is chosen by player (an iPhone chooses its **Viewers**). Never an iPhone of Quai's.
 _Avoid_: Jellyfin device, device (an iPhone's word in code), client
+
+**Viewer** (`viewer`, `FollowedViewers`). Who plays a title on a media server: the server's own
+account, by the name the server gives it (Silo's profile). A playback whose server names none shows
+none: it is *Not named*. Each iPhone chooses the viewers it follows, in Settings → *Viewers*, among
+those the home's media servers name: everything it shows of playbacks, its Live Activities, the
+**Live bar** and its list, is theirs alone. None chosen is *Everyone*, not named included. Not a
+**Requester**, who is Seerr's, nor someone of the house with an iPhone.
+_Avoid_: user (whose: Seerr's, the server's?), watcher, account, Unknown (for one not named)
 
 **Appearance** (`Appearance`). How the app is drawn on an iPhone: *Automatic* (as the iPhone is,
 Settings → Display & Brightness), *Light* or *Dark*. Chosen in Settings → On this iPhone, kept on
@@ -379,7 +385,7 @@ _Avoid_: Nobody
 
 ## Flows and Live Activities
 
-**Flow** (`Flow`, `IphoneFlow`). The description of one kind of Live Activity: its subject and
+**Flow** (`Flow`). The description of one kind of Live Activity: its subject and
 filter, its steps, and when it ends. Each paired iPhone's own: it starts with its copies of the
 built-in flows (Download, Playback, Requests, Today's releases), edits, deletes and resets
 them, makes its own from the same pieces, and its activities go to it alone. The engine runs every
@@ -464,7 +470,7 @@ one service: its webhook reader, its watches, its actions, its alert sources.
 and webhooks to their integration and the events to the engine, and beats on `heartbeat`.
 
 **Live bar** (`LiveBar`). The bar above the app's tab bar while something plays or downloads, one
-running activity at a time.
+running activity at a time; a playback by its title's poster, its player and its viewer.
 
 ## Titles and the stack
 

@@ -151,8 +151,6 @@ export type FlowStep = typeof FlowStep.Type
 export const FlowFilter = Schema.Struct({
   /** media and request flows: which titles. */
   mediaType: Schema.optionalKey(Schema.Literals(["any", "movie", "series"])),
-  /** playback flows: the names of the players (GLOSSARY) followed; empty or absent: every player. */
-  devices: Schema.optionalKey(Schema.Array(Schema.String)),
   /**
    * day flows: the local time ("18:00", the home's time zone) the activity starts at, or earlier
    * (3 hours at most) when the day's first release airs before. Absent: 18:00.

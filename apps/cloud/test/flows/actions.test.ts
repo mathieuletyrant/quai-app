@@ -50,7 +50,7 @@ describe("Live Activity buttons", () => {
       })
     ])
   )
-  const tv = { kind: "playback" as const, key: "playback:s1:i1", title: "Dune", device: "TV Salon" }
+  const tv = { kind: "playback" as const, key: "playback:s1:i1", title: "Dune", player: "TV Salon" }
 
   it.effect("goes to the integration of the action's service, then refreshes that service", () =>
     Effect.gen(function*() {

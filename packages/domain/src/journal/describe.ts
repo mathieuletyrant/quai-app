@@ -49,9 +49,9 @@ export const eventNote = (event: FlowEvent, from: From): JournalNote | null => {
     case "media.available":
       return note(`${title} is available in ${name}`)
     case "playback.started":
-      return note(`${title} started playing${subject.kind === "playback" ? ` on ${subject.device}` : ""}`)
+      return note(`${title} started playing${subject.kind === "playback" ? ` on ${subject.player}` : ""}`)
     case "playback.stopped":
-      return note(`${title} stopped${subject.kind === "playback" ? ` on ${subject.device}` : ""}`)
+      return note(`${title} stopped${subject.kind === "playback" ? ` on ${subject.player}` : ""}`)
     case "request.pending":
       return note(
         `${subject.kind === "request" ? subject.requester : "Someone"} asked for ${title}: waiting for approval`

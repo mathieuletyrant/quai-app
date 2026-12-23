@@ -3,6 +3,7 @@ import {
   type ActivityContent,
   type Flow,
   type FlowStep,
+  type Playback,
   type StepShow,
   stepShows
 } from "@quai/api"
@@ -72,6 +73,28 @@ export const contentFor = (flow: Flow, activity: Activity): ActivityContent | nu
     ...(show.since ? { since: seconds(values.since ?? activity.enteredAt) } : {}),
     ...(values.detail !== undefined ? { detail: values.detail } : {}),
     ...listContent(show, values)
+  }
+}
+
+/**
+ * What a playback's activity says beyond its Live Activity: where it plays, who plays it, the title
+ * it is of and how far in it is, whatever its flow's step shows. Nothing for any other activity.
+ */
+export const playbackFor = (activity: Activity): Playback | undefined => {
+  const playback = activity.playback
+  if (playback === undefined) return undefined
+  const { paused, progress, startsAt } = activity.values
+  const runtime = playback.runtimeMs
+  return {
+    player: playback.player,
+    ...(playback.viewer === undefined ? {} : { viewer: playback.viewer }),
+    ...(playback.title === undefined ? {} : { title: playback.title }),
+    ...(runtime === undefined ? {} : { runtimeSeconds: seconds(runtime) }),
+    // A reading adds to the one before: a pause keeps the timeline it left, which no longer runs.
+    ...(paused !== true && startsAt !== undefined ? { startsAt: seconds(startsAt) } : {}),
+    ...(paused === true && progress !== undefined && runtime !== undefined
+      ? { positionSeconds: seconds(progress * runtime) }
+      : {})
   }
 }
 

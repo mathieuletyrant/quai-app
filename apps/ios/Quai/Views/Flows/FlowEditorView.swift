@@ -17,9 +17,6 @@ struct FlowEditorView: View {
     /// The flow as Quai Home has it; nil while a new one isn't saved.
     @State private var saved: Flow?
     @State private var takenIds: Set<String> = []
-    /// The players (GLOSSARY) a playback flow can follow, as Quai Home last read them from the home's
-    /// media servers; nil when none answered.
-    @State private var offeredDevices: [Components.Schemas.Player]?
     /// Why the flow couldn't be read.
     @State private var status: String?
     @State private var notice: String?
@@ -138,18 +135,6 @@ struct FlowEditorView: View {
                 .padding(.horizontal, 14)
                 .rowHeight(48)
             }
-        case .playback:
-            if let offered = offeredDevices, !offered.isEmpty {
-                deviceToggles(offered)
-            } else {
-                GroupedSection(header: "Players", footer: "No player listed: comma-separated, as the media server names them. Empty: every player.") {
-                    TextField("Every player", text: devicesText)
-                        .font(QuaiFont.body)
-                        .textInputAutocapitalization(.never)
-                        .padding(.horizontal, 14)
-                        .rowHeight(48)
-                }
-            }
         case .day:
             GroupedSection(header: "Starts at", footer: "In the home's time, as HH:MM. Earlier when a release airs before.") {
                 TextField("18:00", text: startsAt)
@@ -158,7 +143,8 @@ struct FlowEditorView: View {
                     .padding(.horizontal, 14)
                     .rowHeight(48)
             }
-        case .request:
+        // Whose playbacks an iPhone follows is its own, for every flow: Settings → Viewers.
+        case .playback, .request:
             EmptyView()
         }
     }
@@ -166,37 +152,6 @@ struct FlowEditorView: View {
     /// Downloads go quiet at night on this iPhone: said where it's turned on.
     private func quietFooter(_ flow: Flow) -> String? {
         flow.subject == .media ? "Quiet at night: add Quai's filter to your Sleep Focus." : nil
-    }
-
-    /// The players a playback flow follows, each with who last played there when known: every one
-    /// while all are on; the last one on stays on.
-    private func deviceToggles(_ offered: [Components.Schemas.Player]) -> some View {
-        let names = offered.map(\.name)
-        let filter = draft?.filter ?? .init()
-        let followedCount = names.filter(filter.follows).count
-        return GroupedSection(header: "Players", footer: "Every player while all are on.") {
-            ForEach(offered, id: \.name) { device in
-                Toggle(isOn: Binding(
-                    get: { filter.follows(device.name) },
-                    set: { followed in
-                        guard let current = draft?.filter else { return }
-                        draft?.filter = current.following(device.name, followed, among: names)
-                    }
-                )) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(device.name).font(QuaiFont.body).foregroundStyle(Palette.primaryText)
-                        if let user = device.lastUser {
-                            Text(user).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
-                        }
-                    }
-                }
-                .tint(.quaiAccent)
-                .disabled(filter.follows(device.name) && followedCount == 1)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 6)
-                .frame(minHeight: 48)
-            }
-        }
     }
 
     private func steps(_ flow: Flow, _ catalog: FlowCatalog) -> some View {
@@ -313,16 +268,6 @@ struct FlowEditorView: View {
         )
     }
 
-    private var devicesText: Binding<String> {
-        Binding(
-            get: { draft?.filter.devices?.joined(separator: ", ") ?? "" },
-            set: { text in
-                let names = text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-                draft?.filter.devices = names
-            }
-        )
-    }
-
     private var startsAt: Binding<String> {
         Binding(get: { draft?.filter.startsAt ?? "" }, set: { text in draft?.filter.startsAt = text.isEmpty ? nil : text })
     }
@@ -383,7 +328,7 @@ struct FlowEditorView: View {
     }
 
     /// The flow edited, from this iPhone's flows; what was already being edited stays.
-    private func start(from all: [Components.Schemas.IphoneFlow]) {
+    private func start(from all: [Components.Schemas.Flow]) {
         takenIds = Set(all.map(\.id))
         switch start {
         case let .existing(id):
@@ -393,12 +338,9 @@ struct FlowEditorView: View {
             }
             // Read again: what isn't being changed follows it.
             let unchanged = draft == nil || draft == saved
-            saved = flow.flow
-            offeredDevices = flow.devices
-            if unchanged { draft = flow.flow }
+            saved = flow
+            if unchanged { draft = flow }
         case let .new(flow):
-            // A new playback flow offers the devices Quai Home listed with another one.
-            offeredDevices = all.first { $0.subject == .playback && $0.devices != nil }?.devices
             if draft == nil { draft = flow }
         }
     }

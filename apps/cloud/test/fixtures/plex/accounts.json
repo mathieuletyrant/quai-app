@@ -1,0 +1,49 @@
+{
+  "MediaContainer": {
+    "size": 4,
+    "allowSync": false,
+    "identifier": "com.plexapp.system.accounts",
+    "Account": [
+      {
+        "id": 0,
+        "key": "/accounts/0",
+        "name": "",
+        "defaultAudioLanguage": "en",
+        "autoSelectAudio": true,
+        "defaultSubtitleLanguage": "en",
+        "subtitleMode": 0,
+        "thumb": ""
+      },
+      {
+        "id": 1,
+        "key": "/accounts/1",
+        "name": "mathieu",
+        "defaultAudioLanguage": "fr",
+        "autoSelectAudio": true,
+        "defaultSubtitleLanguage": "fr",
+        "subtitleMode": 0,
+        "thumb": ""
+      },
+      {
+        "id": 21,
+        "key": "/accounts/21",
+        "name": "julie",
+        "defaultAudioLanguage": "fr",
+        "autoSelectAudio": true,
+        "defaultSubtitleLanguage": "fr",
+        "subtitleMode": 0,
+        "thumb": ""
+      },
+      {
+        "id": 22,
+        "key": "/accounts/22",
+        "name": "Guest",
+        "defaultAudioLanguage": "en",
+        "autoSelectAudio": true,
+        "defaultSubtitleLanguage": "en",
+        "subtitleMode": 0,
+        "thumb": ""
+      }
+    ]
+  }
+}

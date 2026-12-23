@@ -1,7 +1,7 @@
 import Foundation
 import OpenAPIRuntime
 
-// This iPhone's preferences: the Home's tiles, its notifications, the Seerr user it requests as.
+// This iPhone's preferences: the Home's tiles, its notifications, the Seerr user it requests as, the viewers it follows.
 extension Connection {
     /// Whether this Quai Home keeps an iPhone's boards: one from before would drop a second board at the next read.
     var keepsBoards: Bool { WhatsNew.home(health?.version, has: WhatsNew.boardsHome) }
@@ -32,5 +32,36 @@ extension Connection {
         guard let read = try await preferencesSave.read({ try await preferences() }) else { return }
         homeLayout = HomeLayout(read.homeTiles)
         devicePreferences = read
+    }
+
+    /// Settings offers Viewers: the home has a media server, and its Quai Home keeps an iPhone's viewers.
+    /// False until its services are known.
+    var offersViewers: Bool { Self.offersViewers(home: health?.version, services: alerts?.services) }
+
+    nonisolated static func offersViewers(home version: String?, services: [Components.Schemas.Service]?) -> Bool {
+        let servers: [Components.Schemas.Service] = [.jellyfin, .plex, .silo]
+        return WhatsNew.home(version, has: WhatsNew.viewersHome) && servers.contains { services?.contains($0) ?? false }
+    }
+
+    /// The viewers this iPhone follows: everyone until it names some.
+    var followedViewers: Components.Schemas.FollowedViewers { devicePreferences?.viewers ?? .everyone }
+
+    /// Reads the viewers the home's media servers name again, kept in `viewers`.
+    func loadViewers() async throws {
+        viewers = try await reading { try await $0.listViewers().ok.body.json }
+    }
+
+    /// Follows these viewers from now on. Shown at once; back to those before when the server didn't
+    /// save it.
+    func follow(_ viewers: Components.Schemas.FollowedViewers) async throws {
+        guard var next = devicePreferences, followedViewers != viewers else { return }
+        let before = next.viewers
+        next.viewers = viewers
+        do {
+            try await save(next)
+        } catch {
+            if devicePreferences?.viewers == viewers { devicePreferences?.viewers = before }
+            throw error
+        }
     }
 }

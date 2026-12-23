@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { appReads, appReadsHeader, defaultAlertSettings, DeviceAuth, type Flow, QuaiApi } from "@quai/api"
+import { appReads, appReadsHeader, defaultAlertSettings, DeviceAuth, QuaiApi } from "@quai/api"
 import { Activities } from "@quai/domain/flows/Activities.ts"
 import { Devices, quietTurned } from "@quai/domain/home/Devices.ts"
 import * as DeviceToken from "@quai/domain/home/DeviceToken.ts"
@@ -152,7 +152,7 @@ describe("pairing", () => {
       yield* engine.handle({ type: "media.added", subject: dune })
       yield* engine.handle({
         type: "playback.started",
-        subject: { kind: "playback", key: "playback:s1:i1", title: "Dune", device: "TV Salon" }
+        subject: { kind: "playback", key: "playback:s1:i1", title: "Dune", player: "TV Salon" }
       })
       yield* engine.handle({
         type: "request.pending",
@@ -426,7 +426,7 @@ describe("alerts: the home's settings, each iPhone's notifications", () => {
     }).pipe(Effect.provide(TestApp)))
 })
 
-describe("the players to choose from", () => {
+describe("the viewers an iPhone follows", () => {
   const pairedTo = (answer: Parameters<typeof makeFakeHome>[0]) =>
     Effect.gen(function*() {
       yield* Effect.tap(makeFakeHome(answer), (home) => home.connect)
@@ -438,92 +438,203 @@ describe("the players to choose from", () => {
       })
       return yield* signedInTo(["devices", "flows"], token)
     })
-  const playbackOf = (flows: ReadonlyArray<{ readonly id: string; readonly devices?: unknown }>) =>
-    flows.find((flow) => flow.id === "playback")
+  const names = (viewers: ReadonlyArray<{ readonly name: string }>) => viewers.map((viewer) => viewer.name)
+  /** A second iPhone of the home, which chose nothing. */
+  const julie = Effect.gen(function*() {
+    const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+      payload: { serverUrls: [] }
+    })
+    const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+      payload: { ...iphone, name: "iPhone de Julie", code: qr.code }
+    })
+    return yield* signedIn(token)
+  })
+  const titles = (activities: ReadonlyArray<{ readonly attributes: { readonly title: string } }>) =>
+    activities.map((activity) => activity.attributes.title)
+  const started = (title: string, viewer?: string) => ({
+    type: "playback.started" as const,
+    subject: {
+      kind: "playback" as const,
+      key: `playback:s:${title}`,
+      title,
+      player: "Salon TV",
+      ...(viewer === undefined ? {} : { viewer })
+    }
+  })
 
-  it.effect("the playback flow lists Jellyfin's devices as its players; the other flows none", () =>
+  it.effect("Jellyfin's enabled users are the viewers to choose from", () =>
     Effect.gen(function*() {
-      const phone = yield* pairedTo({ answer: recordedHome({ "jellyfin GET /Devices": "jellyfin/devices.json" }) })
-      const flows = yield* phone.flows.list()
-      expect(playbackOf(flows)?.devices).toEqual([
-        { name: "iPad de Tania", lastUser: "Guest" },
-        { name: "Salon TV", lastUser: "Admin" },
-        { name: "Chrome", lastUser: "Admin" }
-      ])
-      expect(flows.filter((flow) => flow.devices !== undefined).map((flow) => flow.id)).toEqual(["playback"])
+      const phone = yield* pairedTo({ answer: recordedHome({ "jellyfin GET /Users": "jellyfin/users.json" }) })
+      expect(names(yield* phone.devices.viewers())).toEqual(["Admin", "Guest"])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("a home on Jellyfin and Plex: the players of both, Jellyfin's first, a name both know once", () =>
+  it.effect("a home on Jellyfin and Plex: the viewers of both, Jellyfin's first, a name both know once", () =>
     Effect.gen(function*() {
       const both = recordedHome({
-        "jellyfin GET /Devices": "jellyfin/devices.json",
-        "plex GET /devices": "plex/devices.json"
+        "jellyfin GET /Users": "jellyfin/users.json",
+        "plex GET /accounts": "plex/accounts.json"
       })
       const phone = yield* pairedTo({ services: ["jellyfin", "plex"], answer: both })
-      expect(playbackOf(yield* phone.flows.list())?.devices).toEqual([
-        { name: "iPad de Tania", lastUser: "Guest" },
-        { name: "Salon TV", lastUser: "Admin" },
-        { name: "Chrome", lastUser: "Admin" },
-        { name: "TV Salon" }
-      ])
+      // Plex's account without a name (its own, of no one) is left out.
+      expect(names(yield* phone.devices.viewers())).toEqual(["Admin", "Guest", "mathieu", "julie"])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("Jellyfin silent beside Plex: Plex's players all the same", () =>
+  it.effect("Jellyfin silent beside Plex: Plex's viewers all the same", () =>
     Effect.gen(function*() {
       const phone = yield* pairedTo({
         services: ["jellyfin", "plex"],
-        answer: recordedHome({ "plex GET /devices": "plex/devices.json" })
+        answer: recordedHome({ "plex GET /accounts": "plex/accounts.json" })
       })
-      expect(playbackOf(yield* phone.flows.list())?.devices).toEqual([{ name: "TV Salon" }, { name: "Chrome" }])
+      expect(names(yield* phone.devices.viewers())).toEqual(["mathieu", "julie", "Guest"])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("Jellyfin not answering, or not reached: the flows list all the same, without devices", () =>
+  it.effect("no media server answering, or none reached: no viewer to choose but those chosen, without failing", () =>
     Effect.gen(function*() {
       const unanswered = yield* pairedTo({ answer: recordedHome({}) })
-      expect(playbackOf(yield* unanswered.flows.list())?.devices).toBeUndefined()
+      expect(yield* unanswered.devices.viewers()).toEqual([])
+      // Those it chose are still listed: they are the iPhone's, whatever its media server says.
+      yield* unanswered.devices.savePreferences({ payload: { viewers: { names: ["Guest"], notNamed: false } } })
+      expect(names(yield* unanswered.devices.viewers())).toEqual(["Guest"])
       const without = yield* pairedTo({
         services: ["radarr"],
-        answer: recordedHome({ "jellyfin GET /Devices": "jellyfin/devices.json" })
+        answer: recordedHome({ "jellyfin GET /Users": "jellyfin/users.json" })
       })
-      expect(playbackOf(yield* without.flows.list())?.devices).toBeUndefined()
+      expect(yield* without.devices.viewers()).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("the devices a playback flow follows come first, then the others Jellyfin knows", () =>
+  it.effect("the viewers an iPhone chose come first, one no server names any more too, then the others", () =>
     Effect.gen(function*() {
-      const phone = yield* pairedTo({ answer: recordedHome({ "jellyfin GET /Devices": "jellyfin/devices.json" }) })
-      const playback = playbackOf(yield* phone.flows.list()) as Flow
-      const { devices: _devices, ...flow } = playback as Flow & { readonly devices?: unknown }
-      yield* phone.flows.save({
-        params: { id: "playback" },
-        payload: { ...flow, filter: { devices: ["Chrome", "Old TV"] } }
+      const phone = yield* pairedTo({ answer: recordedHome({ "jellyfin GET /Users": "jellyfin/users.json" }) })
+      yield* phone.devices.savePreferences({
+        payload: { viewers: { names: ["Guest", "Old account"], notNamed: false } }
       })
-      expect(playbackOf(yield* phone.flows.list())?.devices).toEqual([
-        { name: "Chrome", lastUser: "Admin" },
-        { name: "Old TV" },
-        { name: "iPad de Tania", lastUser: "Guest" },
-        { name: "Salon TV", lastUser: "Admin" }
-      ])
+      expect(names(yield* phone.devices.viewers())).toEqual(["Guest", "Old account", "Admin"])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("a playback on a device one iPhone's flow doesn't follow is its own: another iPhone still has it", () =>
+  it.effect("an iPhone that chose nothing follows everyone, a playback of no named viewer too", () =>
+    Effect.gen(function*() {
+      const phone = yield* pairedTo({})
+      const engine = yield* Activities
+      yield* engine.handle([started("Outlander", "Guest"), started("Dune")])
+      expect(titles(yield* phone.devices.activities())).toEqual(["Outlander", "Dune"])
+      // Viewers chosen then all taken off: everyone again.
+      yield* phone.devices.savePreferences({ payload: { viewers: { names: [], notNamed: false } } })
+      yield* engine.handle(started("Severance", "Admin"))
+      expect(titles(yield* phone.devices.activities())).toEqual(["Outlander", "Dune", "Severance"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a playback of a viewer one iPhone doesn't follow is not its own: another iPhone still has it", () =>
     Effect.gen(function*() {
       const mine = yield* pairedTo({})
-      const playback = playbackOf(yield* mine.flows.list()) as Flow
-      const { devices: _devices, ...flow } = playback as Flow & { readonly devices?: unknown }
-      yield* mine.flows.save({ params: { id: "playback" }, payload: { ...flow, filter: { devices: ["Salon TV"] } } })
+      yield* mine.devices.savePreferences({ payload: { viewers: { names: ["Admin"], notNamed: false } } })
+      const other = yield* julie
+      const engine = yield* Activities
+      yield* engine.handle([started("Outlander", "Guest"), started("Dune", "Admin"), started("Severance")])
+      // Not Guest's, nor the one its server names no viewer of.
+      expect(titles(yield* mine.devices.activities())).toEqual(["Dune"])
+      expect(titles(yield* other.devices.activities())).toEqual(["Outlander", "Dune", "Severance"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Not named chosen: the playbacks no viewer is named of, alone or beside the viewers chosen", () =>
+    Effect.gen(function*() {
+      const phone = yield* pairedTo({})
+      const engine = yield* Activities
+      yield* phone.devices.savePreferences({ payload: { viewers: { names: [], notNamed: true } } })
+      yield* engine.handle([started("Outlander", "Guest"), started("Dune")])
+      expect(titles(yield* phone.devices.activities())).toEqual(["Dune"])
+      yield* phone.devices.savePreferences({ payload: { viewers: { names: ["Admin"], notNamed: true } } })
+      yield* engine.handle([started("Severance", "Admin"), started("Silo")])
+      expect(titles(yield* phone.devices.activities())).toEqual(["Dune", "Severance", "Silo"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a viewer taken off while they play: their playback leaves the iPhone at its next reading", () =>
+    Effect.gen(function*() {
+      const phone = yield* pairedTo({})
+      const engine = yield* Activities
+      const outlander = started("Outlander", "Guest")
+      yield* engine.handle([outlander, started("Dune", "Admin")])
+      yield* phone.devices.savePreferences({ payload: { viewers: { names: ["Admin"], notNamed: false } } })
+      const pushes = yield* engine.handle({ ...outlander, type: "playback.progress", values: { paused: false } })
+      expect(pushes.map((push) => [push._tag, push.activity.title])).toEqual([["End", "Outlander"]])
+      expect(titles(yield* phone.devices.activities())).toEqual(["Dune"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a playback's activity says where, whose, of what title and how far in; another activity doesn't", () =>
+    Effect.gen(function*() {
+      const phone = yield* pairedTo({})
+      const engine = yield* Activities
+      const dune = {
+        kind: "playback" as const,
+        key: "playback:s1:i1",
+        title: "Dune",
+        player: "Salon TV",
+        viewer: "Admin",
+        of: { kind: "movie" as const, tmdbId: 438631 },
+        runtimeMs: 7_200_000
+      }
+      yield* engine.handle([
+        { type: "playback.started", subject: dune, values: { paused: false, startsAt: 60_000, endsAt: 7_260_000 } },
+        { type: "media.added", subject: { kind: "media", key: "movie:tmdb:1", title: "Arrival", mediaType: "movie" } }
+      ])
+      const playing = yield* phone.devices.activities()
+      expect(playing.map((activity) => activity.playback)).toEqual([
+        {
+          player: "Salon TV",
+          viewer: "Admin",
+          title: { kind: "movie", tmdbId: 438631 },
+          runtimeSeconds: 7200,
+          startsAt: 60
+        },
+        undefined
+      ])
+      // Paused a quarter in: where it holds, and no timeline that runs.
+      yield* engine.handle({ type: "playback.progress", subject: dune, values: { paused: true, progress: 0.25 } })
+      expect((yield* phone.devices.activities())[0]?.playback).toEqual({
+        player: "Salon TV",
+        viewer: "Admin",
+        title: { kind: "movie", tmdbId: 438631 },
+        runtimeSeconds: 7200,
+        positionSeconds: 1800
+      })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a playback whose server says neither who nor what, nor how long: its player alone", () =>
+    Effect.gen(function*() {
+      const phone = yield* pairedTo({})
+      yield* (yield* Activities).handle({ ...started("Dune"), values: { paused: true } })
+      expect((yield* phone.devices.activities()).map((activity) => activity.playback)).toEqual([{ player: "Salon TV" }])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a flow saved with a player filter, from before: listed without it, and it follows every player", () =>
+    Effect.gen(function*() {
+      const home = yield* makeFakeHome({})
+      yield* home.connect
       const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
         payload: { serverUrls: [] }
       })
-      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
-        payload: { ...iphone, name: "iPhone de Julie", code: qr.code }
+      const { deviceId, token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { ...iphone, code: qr.code }
       })
-      const julie = yield* signedIn(token)
-      yield* (yield* Activities).handle({
-        type: "playback.started",
-        subject: { kind: "playback", key: "playback:s1:i1", title: "Outlander", device: "iPad de Tania" }
+      const phone = yield* signedInTo(["devices", "flows"], token)
+      const playback = (yield* phone.flows.list()).find((flow) => flow.id === "playback")!
+      home.documents.set(`flows/${deviceId}/playback`, { ...playback, filter: { devices: ["Chrome"] } })
+      expect((yield* phone.flows.list()).find((flow) => flow.id === "playback")?.filter).toEqual({})
+      yield* (yield* Activities).handle(started("Dune", "Admin"))
+      expect(titles(yield* phone.devices.activities())).toEqual(["Dune"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the title a playback is of may come after it started: its next reading says it", () =>
+    Effect.gen(function*() {
+      const phone = yield* pairedTo({})
+      const engine = yield* Activities
+      const dune = started("Dune", "Admin")
+      yield* engine.handle(dune)
+      yield* engine.handle({
+        type: "playback.progress",
+        subject: { ...dune.subject, of: { kind: "movie", tmdbId: 438631 } },
+        values: { paused: false }
       })
-      expect(yield* mine.devices.activities()).toEqual([])
-      expect((yield* julie.devices.activities()).map((activity) => activity.attributes.title)).toEqual(["Outlander"])
+      expect((yield* phone.devices.activities())[0]?.playback?.title).toEqual({ kind: "movie", tmdbId: 438631 })
     }).pipe(Effect.provide(TestApp)))
 })
 
@@ -652,7 +763,7 @@ describe("an iPhone's own flows", () => {
         payload: { ...iphone, code: qr.code }
       })
       const phone = yield* signedIn(token)
-      const tv = { kind: "playback" as const, key: "playback:s1:i1", title: "Dune", device: "TV Salon" }
+      const tv = { kind: "playback" as const, key: "playback:s1:i1", title: "Dune", player: "TV Salon" }
       yield* (yield* Activities).handle({ type: "playback.started", subject: tv, values: { paused: true } })
       const key = `${deviceId}:playback|playback:s1:i1`
       const store = yield* Devices
