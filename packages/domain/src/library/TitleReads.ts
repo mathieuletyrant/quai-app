@@ -5,8 +5,10 @@ import { type DiskFile, HomeLink, toOffline } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
 import type { ArrFile, ArrImports } from "../integrations/arr.ts"
 import { downloadClientsOf } from "../integrations/downloadClients.ts"
-import { movieFilesRead, movieImportsRead, type RadarrMovie, radarrMovieRead } from "../integrations/radarr.ts"
-import { episodeFilesRead, seriesImportsRead, sonarrOneSeriesRead, type SonarrSeries } from "../integrations/sonarr.ts"
+import type { HeldTitle } from "../integrations/libraryService.ts"
+import { libraryServiceOf } from "../integrations/libraryServices.ts"
+import { type RadarrMovie, radarrMovieRead } from "../integrations/radarr.ts"
+import { sonarrOneSeriesRead, type SonarrSeries } from "../integrations/sonarr.ts"
 import { nothingOnDisk, type OnDisk } from "../storage/Copies.ts"
 import { answeredTorrents, type Finished, FinishedTorrents, silentClients } from "../storage/FinishedTorrents.ts"
 import * as LibraryId from "./LibraryId.ts"
@@ -46,6 +48,8 @@ export class TitleReads extends Context.Service<TitleReads, {
   /** Read alone, not found in the whole library: an action on one title costs its service one title. */
   readonly movieOf: (id: number) => Effect.Effect<RadarrMovie, TitleError>
   readonly seriesOf: (id: number) => Effect.Effect<SonarrSeries, TitleError>
+  /** A movie or a series, in what its library service says of either. */
+  readonly held: (title: Pick<LibraryId.Parsed, "kind" | "id">) => Effect.Effect<HeldTitle, TitleError>
   /** The title's torrents (GLOSSARY), read in every download client reached. A season isn't found. */
   readonly seeded: (libraryId: LibraryId.LibraryId) => Effect.Effect<Seeded, TitleError>
 }>()("quai/TitleReads") {
@@ -72,15 +76,18 @@ export class TitleReads extends Context.Service<TitleReads, {
 
       const seriesOf = (id: number) => Effect.flatMap(required(sonarrOneSeriesRead(id)), found)
 
+      const held = ({ id, kind }: Pick<LibraryId.Parsed, "kind" | "id">) =>
+        Effect.flatMap(required(libraryServiceOf(kind).titleRead(id)), found)
+
       /** The title's files of now, and what they were imported from. */
       const filesOf = (libraryId: LibraryId.LibraryId) =>
         Effect.gen(function*() {
           const parsed = yield* wholeTitle(libraryId)
-          const isMovie = parsed.kind === "movie"
-          yield* (isMovie ? Effect.asVoid(movieOf(parsed.id)) : Effect.asVoid(seriesOf(parsed.id)))
+          const library = libraryServiceOf(parsed.kind)
+          yield* held(parsed)
           const [files, history] = yield* Effect.all([
-            required(isMovie ? movieFilesRead(parsed.id) : episodeFilesRead(parsed.id)),
-            required(isMovie ? movieImportsRead(parsed.id) : seriesImportsRead(parsed.id))
+            required(library.filesRead(parsed.id)),
+            required(library.importsRead(parsed.id))
           ], { concurrency: "unbounded" })
           return { files, history }
         })
@@ -119,7 +126,7 @@ export class TitleReads extends Context.Service<TitleReads, {
           return { ...told, torrents: [...torrents], onDisk }
         })
 
-      return { required, movieOf, seriesOf, seeded }
+      return { required, movieOf, seriesOf, held, seeded }
     })
   )
 }

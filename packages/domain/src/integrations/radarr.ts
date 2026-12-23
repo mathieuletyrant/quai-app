@@ -12,6 +12,7 @@ import {
   ArrFiles,
   ArrImage,
   ArrImports,
+  arrLibrary,
   ArrRating,
   epochSeconds,
   grabMetadata,
@@ -24,13 +25,13 @@ import {
   lookupRead,
   posterOf,
   qualityName,
-  QueuePage,
   queuePageSize,
   ratingOf,
   runtimeAndGenres
 } from "./arr.ts"
 import { type HistoryRecord, historyWatcher, releaseOf, webhookEventOf } from "./arrHistory.ts"
 import type { Integration, TitleDeleted } from "./Integration.ts"
+import type { LibraryServiceApi, TitleEdit } from "./libraryService.ts"
 
 const Movie = Schema.Struct({
   title: Schema.String,
@@ -383,11 +384,7 @@ export const RadarrCalendar = Schema.Array(Schema.Struct({
 export type RadarrCalendarMovie = (typeof RadarrCalendar.Type)[number]
 
 /** The queue's rows, without the movies: which download is whose, and how far it is. */
-export const radarrQueueRowsRead: Read<typeof QueuePage.Type> & { readonly service: "radarr" } = {
-  service: "radarr",
-  path: `/api/v3/queue?page=1&pageSize=${queuePageSize}`,
-  schema: QueuePage
-}
+export const radarrQueueRowsRead = arrLibrary("radarr").queueRowsRead
 
 /** Radarr deletes the movie, with its files or leaving them on disk; it may be added again (no exclusion). */
 export const deleteMovie = (id: number, { files }: { readonly files: boolean }): CallRequest => ({
@@ -412,13 +409,8 @@ export const monitorMovie = (id: number, monitored = true): CallRequest => ({
   body: { movieIds: [id], monitored }
 })
 
-/** What Edit changes of a movie: each left as it is when absent. */
-export interface MovieEdit {
-  readonly qualityProfileId?: number
-  readonly rootFolderPath?: string
-  /** All it keeps. */
-  readonly tags?: ReadonlyArray<number>
-}
+/** What Edit changes of a movie: a library service's, but the type only a series has. */
+export type MovieEdit = Omit<TitleEdit, "seriesType">
 
 /**
  * Radarr changes the movie's profile, root folder or tags. A new root folder moves its file
@@ -436,3 +428,19 @@ export const editMovie = (id: number, edit: MovieEdit): CallRequest => ({
     ...(edit.tags === undefined ? {} : { applyTags: "replace" })
   }
 })
+
+/** Radarr as a library service: the movies. */
+export const radarrLibrary: LibraryServiceApi<"radarr", RadarrMovie> = {
+  ...arrLibrary("radarr"),
+  kind: "movie",
+  holds: "movies",
+  libraryId: LibraryId.movie,
+  titlesRead: radarrMoviesRead,
+  titleRead: radarrMovieRead,
+  filesRead: movieFilesRead,
+  importsRead: movieImportsRead,
+  queuedTitle: (row) => row.movieId ?? undefined,
+  delete: deleteMovie,
+  // A movie has no type: what a series' edit says of it isn't sent.
+  edit: (id, { seriesType: _, ...edit }) => editMovie(id, edit)
+}

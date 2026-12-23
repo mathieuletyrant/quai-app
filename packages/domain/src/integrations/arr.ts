@@ -1,6 +1,8 @@
-import type { JournalMetadatum, MediaFile, Release } from "@quai/api"
+import type { GrabRelease as AskedGrab, JournalMetadatum, MediaFile, Release } from "@quai/api"
 import { Schema } from "effect"
+import type { CallRequest } from "../home/HomeLink.ts"
 import type { Read } from "../home/HomeReads.ts"
+import { diskReads, type RootFolders } from "../storage/MediaDisks.ts"
 
 /**
  * What Radarr and Sonarr share: they run on the same framework, so their images, dates, queue,
@@ -579,4 +581,35 @@ export const grabMetadata = (
     { label: "Quality", value: release?.quality }
   ].flatMap(({ label, value }) => value === undefined || value === "" ? [] : [{ label, value }])
   return metadata.length === 0 ? {} : { metadata }
+}
+
+/**
+ * What Radarr and Sonarr answer alike, at the same paths of their API v3: the part of a library
+ * service's interface (`libraryService.ts`) neither writes for itself.
+ */
+export const arrLibrary = <S extends "radarr" | "sonarr">(service: S) => {
+  type Of<A> = Read<A> & { readonly service: S }
+  const queueRowsRead: Of<typeof QueuePage.Type> = {
+    service,
+    path: `/api/v3/queue?page=1&pageSize=${queuePageSize}`,
+    schema: QueuePage
+  }
+  const qualityProfiles: Of<typeof QualityProfiles.Type> = { ...qualityProfilesRead(service), service }
+  const rootFoldersRead: Of<RootFolders> = { ...diskReads[service].roots, service }
+  const tags: Of<typeof Tags.Type> = { ...tagsRead(service), service }
+  return {
+    service,
+    queueRowsRead,
+    qualityProfilesRead: qualityProfiles,
+    rootFoldersRead,
+    tagsRead: tags,
+    command: (body: unknown): CallRequest => ({ service, method: "POST", path: "/api/v3/command", body }),
+    releasesCall: (query: string): CallRequest => ({ service, method: "GET", path: `/api/v3/release?${query}` }),
+    grab: ({ guid, indexerId }: AskedGrab): CallRequest => ({
+      service,
+      method: "POST",
+      path: "/api/v3/release",
+      body: { guid, indexerId }
+    })
+  }
 }

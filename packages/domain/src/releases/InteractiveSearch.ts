@@ -9,8 +9,7 @@ import {
   toReleases
 } from "../integrations/arr.ts"
 import { readJson } from "../integrations/Integration.ts"
-import { radarrQueueRowsRead } from "../integrations/radarr.ts"
-import { sonarrQueueRowsRead } from "../integrations/sonarr.ts"
+import { libraryServiceOf } from "../integrations/libraryServices.ts"
 import { serviceName } from "../library/TitleReads.ts"
 
 /**
@@ -40,14 +39,13 @@ interface Searcher<E> {
 /** It asks every indexer: it may take this long, much longer than a read. */
 const searchTimeoutMs = 55_000
 
-const serviceOf = (wanted: Wanted) => wanted.kind === "movie" ? "radarr" as const : "sonarr" as const
-
-const searchPath = (wanted: Wanted) =>
+/** What a search names to its library service: the movie, the one episode, or the season. */
+const searched = (wanted: Wanted) =>
   wanted.kind === "movie"
-    ? `/api/v3/release?movieId=${wanted.movieId}`
+    ? `movieId=${wanted.movieId}`
     : wanted.episodeIds.length === 1
-    ? `/api/v3/release?episodeId=${wanted.episodeIds[0]}`
-    : `/api/v3/release?seriesId=${wanted.seriesId}&seasonNumber=${wanted.seasonNumber}`
+    ? `episodeId=${wanted.episodeIds[0]}`
+    : `seriesId=${wanted.seriesId}&seasonNumber=${wanted.seasonNumber}`
 
 const isFor = (wanted: Wanted, { episodeId, movieId }: QueueRecord) =>
   wanted.kind === "movie"
@@ -78,19 +76,19 @@ export const searchReleases = <E>(
   wanted: Wanted
 ): Effect.Effect<Releases, HomeOffline | E> =>
   Effect.gen(function*() {
-    const service = serviceOf(wanted)
+    const library = libraryServiceOf(wanted.kind)
     const [body, queue] = yield* Effect.all([
-      reads.write({ service, method: "GET", path: searchPath(wanted) }, failed, { timeoutMs: searchTimeoutMs }),
+      reads.write(library.releasesCall(searched(wanted)), failed, { timeoutMs: searchTimeoutMs }),
       // What a grab would double: not the queue of a minute ago, which a screen may be shown.
       Effect.provideService(
-        reads.read(wanted.kind === "movie" ? radarrQueueRowsRead : sonarrQueueRowsRead),
+        reads.read(library.queueRowsRead),
         AnswersKeptFor,
         answerKeptMs
       )
     ], { concurrency: "unbounded" })
     const records = readJson(ReleaseRecords, body)
     if (Option.isNone(records)) {
-      return yield* Effect.fail(failed(`${serviceName[service]} answered something Quai can't read`))
+      return yield* Effect.fail(failed(`${serviceName[library.service]} answered something Quai can't read`))
     }
     const { items, packsLeftOut } = offered(wanted, records.value)
     return {
@@ -106,11 +104,6 @@ export const searchReleases = <E>(
 export const grabRelease = <E>(
   { failed, reads }: Searcher<E>,
   wanted: Wanted,
-  { guid, indexerId }: GrabRelease
+  release: GrabRelease
 ): Effect.Effect<void, HomeOffline | E> =>
-  Effect.asVoid(
-    reads.write(
-      { service: serviceOf(wanted), method: "POST", path: "/api/v3/release", body: { guid, indexerId } },
-      failed
-    )
-  )
+  Effect.asVoid(reads.write(libraryServiceOf(wanted.kind).grab(release), failed))
