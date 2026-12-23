@@ -584,16 +584,31 @@ describe("the viewers an iPhone follows", () => {
       expect(running).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("a playback not read for a minute may have stopped unseen: following its viewer again starts nothing until it is read", () =>
+  it.effect("a paused playback is not read again while nothing changes: its viewer followed again long after, it is back all the same", () =>
+    Effect.gen(function*() {
+      const phone = yield* pairedTo({})
+      const engine = yield* Activities
+      yield* phone.devices.savePreferences({ payload: { viewers: { names: ["Admin"], notNamed: false } } })
+      yield* engine.handle({ ...started("Outlander", "Guest"), values: { paused: true } })
+      yield* TestClock.adjust("10 minutes")
+      yield* phone.devices.savePreferences({ payload: { viewers: { names: [], notNamed: false } } })
+      expect(titles(yield* phone.devices.activities())).toEqual(["Outlander"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("no playback flow on: the servers are no longer read, so what played is forgotten and not brought back", () =>
     Effect.gen(function*() {
       const phone = yield* pairedTo({})
       const engine = yield* Activities
       const outlander = started("Outlander", "Guest")
       yield* phone.devices.savePreferences({ payload: { viewers: { names: ["Admin"], notNamed: false } } })
       yield* engine.handle(outlander)
-      yield* TestClock.adjust("61 seconds")
+      const playback = (yield* phone.flows.list()).find((flow) => flow.id === "playback")!
+      yield* phone.flows.save({ params: { id: "playback" }, payload: { ...playback, enabled: false } })
+      yield* engine.tick()
+      yield* phone.flows.save({ params: { id: "playback" }, payload: { ...playback, enabled: true } })
       yield* phone.devices.savePreferences({ payload: { viewers: { names: [], notNamed: false } } })
       expect(titles(yield* phone.devices.activities())).toEqual([])
+      // Still playing after all: its next reading starts it.
       const pushes = yield* engine.handle({ ...outlander, type: "playback.progress", values: { paused: false } })
       expect(pushes.map((push) => [push._tag, push.activity.title])).toEqual([["Start", "Outlander"]])
     }).pipe(Effect.provide(TestApp)))

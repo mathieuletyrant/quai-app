@@ -32,9 +32,6 @@ const onEvents = (
     return { state: after, pushes: [...before.pushes, ...pushes] }
   }, { state, pushes: [] })
 
-/** A playback's reading still tells what plays for this long: its server is read every 15 s. */
-const readingLastsMs = 60_000
-
 /** Keeps each playback's last reading as one to hear again, and drops those that stopped. */
 const noteReadings = (
   readings: Map<string, { readonly event: FlowEvent; readonly at: number }>,
@@ -85,6 +82,10 @@ export class Activities extends Context.Service<Activities, {
       // In memory only: after a restart, the next reading says what plays.
       const readings = new Map<string, { readonly event: FlowEvent; readonly at: number }>()
       const load = Effect.map(store.get(activitiesKey), (stored) => fromStored(Option.getOrUndefined(stored)))
+      // No playback flow on: the media servers are no longer read, so a playback may stop unseen.
+      const forgetUnwatched = (flows: Parameters<typeof onTick>[1]) => {
+        if (!flows.some((flow) => flow.enabled && flow.subject === "playback")) readings.clear()
+      }
       const run = (
         transition: (state: EngineState, flows: Parameters<typeof onTick>[1], now: number) => Result,
         send: Send
@@ -113,16 +114,21 @@ export class Activities extends Context.Service<Activities, {
       return {
         handle: (events, send = keep) =>
           run((state, flows, now) => {
+            forgetUnwatched(flows)
             noteReadings(readings, [events].flat(), now)
             return onEvents(state, flows, [events].flat(), now)
           }, send),
         playbacksAgain: (send = keep) =>
           run((state, flows, now) => {
-            // One not read for a while may have stopped unseen (its flows turned off): not started again.
-            const fresh = [...readings.values()].filter((reading) => now - reading.at <= readingLastsMs)
-            return onEvents(state, flows, fresh.map((reading) => reading.event), now)
+            forgetUnwatched(flows)
+            // However old: Quai Home sends a reading only when it changed, and a paused playback's doesn't.
+            return onEvents(state, flows, [...readings.values()].map((reading) => reading.event), now)
           }, send),
-        tick: (send = keep) => run(onTick, send),
+        tick: (send = keep) =>
+          run((state, flows, now) => {
+            forgetUnwatched(flows)
+            return onTick(state, flows, now)
+          }, send),
         deleted: (titleKey, send = keep) => run((state, _flows, now) => onDeleted(state, titleKey, now), send),
         removed: (key, send = keep) => run((state, _flows, now) => onRemoved(state, key, now), send),
         snapshot: Effect.orElseSucceed(load, () => emptyState)

@@ -129,7 +129,8 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
             : notifiedWithUnread(reads, chosen.notifiedAlerts, were)
           const saved = yield* devices.setPreferences(device.id, { ...chosen, notifiedAlerts })
           // The viewers it follows may have changed: what plays is its own, or no longer, at once.
-          if (chosen.viewers !== undefined) yield* activities.playbacksAgain(notifier.send)
+          // Saved without them (an older app) is everyone again, which changes it too.
+          yield* activities.playbacksAgain(notifier.send)
           return { ...saved, notifiedAlerts: notifiedAlerts.filter(readableKind(reads)) }
         }))
       .handle("action", ({ payload }) =>
