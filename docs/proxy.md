@@ -39,7 +39,12 @@ names the ids. `QUAI_MAX_HOMES` caps how many homes are linked at once.
 A token issued before homes had ids (the secret alone) is relayed only when `QUAI_HOME_ID` names
 exactly one home; otherwise the Cloud answers offline rather than risk sending it to another home.
 A pairing code goes only to the home that announced its hash: an unknown or spent code is never
-relayed to another home.
+relayed to another home. A request with neither a token nor a pairing code reaches no home, not
+even the only one linked: the Cloud answers it offline itself (but its own `/api/health`).
+
+What a home answers is passed on as data: the Cloud adds `X-Content-Type-Options: nosniff` and a
+`Content-Security-Policy` that runs nothing, so no Quai Home can have a page of its own shown at
+your Cloud's address.
 
 ## `QUAI_CLOUD_PUBLIC_HEADERS`
 
