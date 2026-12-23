@@ -613,10 +613,17 @@ struct AppScreenshots {
         Self.screenshot(window, "03-activity")
         guard everyScreen else { return }
 
-        // A grab unfolded: its metadata, label and value.
+        // A grab unfolded: its metadata, label and value; then entries longer than their lines, folded and unfolded.
         let grab = try #require(connection.journal.first { $0.metadata?.isEmpty == false })
         let unfolded = try Self.show(
-            ScrollView { Card { JournalRow(entry: grab, unfolded: true) }.padding() }
+            ScrollView {
+                Card(spacing: 16) {
+                    JournalRow(entry: grab, unfolded: true)
+                    ForEach(Self.longEntries, id: \.id) { JournalRow(entry: $0) }
+                    ForEach(Self.longEntries, id: \.id) { JournalRow(entry: $0, unfolded: true) }
+                }
+                .padding()
+            }
                 .background(Palette.background)
                 .preferredColorScheme(.dark),
             connection
@@ -624,6 +631,13 @@ struct AppScreenshots {
         try await Self.settle()
         Self.screenshot(unfolded, "03-activity-unfolded")
     }
+
+    /// What the preview's journal doesn't have: an episode, an alert's long reason, a release's name.
+    private static let longEntries: [JournalEntry] = [
+        JournalEntry(id: "1", at: Date.now.timeIntervalSince1970 * 1000, level: .info, source: .sonarr, kind: "media.imported", text: "Sonarr imported Harbor Lights · S02E09", title: "Harbor Lights · S02E09"),
+        JournalEntry(id: "2", at: Date.now.timeIntervalSince1970 * 1000, level: .warn, source: .sonarr, kind: "alert.raised", text: "Sonarr reports a problem: Unable to communicate with qBittorrent. Failed to connect to qBittorrent, please check your settings."),
+        JournalEntry(id: "3", at: Date.now.timeIntervalSince1970 * 1000, level: .info, source: .cleanuparr, kind: "cleanuparr.cleaned", text: "Cleanuparr took Harbor.Lights.S02.2160p.WEB.DV.HDR10.DDP5.1.HEVC-QUAI out of the download client after seeding (ratio 2.1, 14 days) · 6 GB back", title: "Harbor.Lights.S02.2160p.WEB.DV.HDR10.DDP5.1.HEVC-QUAI"),
+    ]
 
     /// What's new over the Home after an update: in a home that has everything it tells.
     @Test(arguments: everyScreen ? [UIUserInterfaceStyle.dark, .light] : [.dark])

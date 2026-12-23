@@ -55,6 +55,44 @@ struct JournalTests {
         #expect(line("").isEmpty)
     }
 
+    private func summary(_ kind: String, _ text: String, title: String? = nil) -> JournalSummary {
+        JournalSummary(JournalEntry(id: "a", at: 0, level: .info, source: .sonarr, kind: kind, text: text, title: title))
+    }
+
+    @Test func anEntryAboutATitleReadsAsTheTitleThenWhatHappened() {
+        let grabbed = summary("media.grabbed", "Sonarr grabbed a release of Stick · S02E09", title: "Stick · S02E09")
+        #expect(grabbed.headline == "Stick · S02E09")
+        #expect(grabbed.isTitle)
+        #expect(grabbed.detail == "Grabbed")
+        #expect(grabbed.sentence == nil)
+        // Its sentence says why.
+        let removed = summary("cleanuparr.removed", "Cleanuparr removed Dune.2160p from the queue (stalled)", title: "Dune.2160p")
+        #expect(removed.headline == "Dune.2160p")
+        #expect(removed.detail == "Removed from the queue")
+        #expect(removed.sentence == "Cleanuparr removed Dune.2160p from the queue (stalled)")
+    }
+
+    @Test func anAlertReadsAsWhatIsWrongThenItsReason() {
+        let raised = summary("alert.raised", "Sonarr reports a problem: Unable to communicate with qBittorrent: refused")
+        #expect(raised.headline == "Sonarr reports a problem")
+        #expect(!raised.isTitle)
+        #expect(raised.detail == "Unable to communicate with qBittorrent: refused")
+        #expect(raised.sentence == nil)
+        let over = summary("alert.over", "Sonarr: fixed — Unable to communicate: refused")
+        #expect(over.headline == "Sonarr: fixed")
+        #expect(over.detail == "Unable to communicate: refused")
+    }
+
+    @Test func aSentenceWithNothingToCutStaysWhole() {
+        #expect(summary("alert.over", "The VPN is back").headline == "The VPN is back")
+        #expect(summary("alert.over", "The VPN is back").detail == nil)
+        #expect(summary("alert.raised", "Disk low: ").headline == "Disk low: ")
+        #expect(summary("alert.raised", "").headline.isEmpty)
+        // No title given, or a kind this app doesn't know: its sentence.
+        #expect(summary("media.grabbed", "Sonarr grabbed a release of Stick").headline == "Sonarr grabbed a release of Stick")
+        #expect(summary("media.new", "Something new for Stick", title: "Stick").headline == "Something new for Stick")
+    }
+
     @Test func groupsTheLinesByDayNewestFirst() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(identifier: "Europe/Paris"))

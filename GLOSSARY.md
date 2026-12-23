@@ -840,8 +840,8 @@ _Avoid_: log, history (that is the *arr's)
 
 **Metadata** (`JournalEntry.metadata`). What a journal line leaves out, as labelled values the
 service said, raw and in order: a grab's indexer ("C411 (Prowlarr)"), release and quality. The line
-stays one short sentence; the app shows the metadata under it, the console as tags, and a search
-looks in their values too.
+stays one short sentence, which the app shows as the title over what happened, with the metadata on a
+tap; the console shows the metadata as tags, and a search looks in their values too.
 _Avoid_: details, facts
 
 **Alert** (`Alerts`, `packages/api/src/Alerts.ts`, `packages/domain/src/alerts/`). Something wrong that

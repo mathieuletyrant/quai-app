@@ -9,6 +9,67 @@ extension JournalEntry {
     var line: String { text.replacing(" · ", with: "\u{00A0}·\u{00A0}") }
 }
 
+/// How a journal entry reads in a list: what it is about, then what happened, on a line each: "Stick · S02E09"
+/// over "Imported", "Sonarr reports a problem" over its reason.
+struct JournalSummary: Equatable {
+    let headline: String
+    /// What happened to the title, or an alert's reason; nil when the headline says it all.
+    let detail: String?
+    /// Whether the headline is a title, cut in its middle to keep its episode in view.
+    let isTitle: Bool
+    /// The entry's sentence, when it says more than the two lines.
+    let sentence: String?
+
+    init(_ entry: JournalEntry) {
+        if let title = entry.title, let action = Self.actions[entry.kind] {
+            headline = title
+            detail = action
+            isTitle = true
+            sentence = Self.saidWhole.contains(entry.kind) ? nil : entry.line
+            return
+        }
+        isTitle = false
+        sentence = nil
+        // "Sonarr reports a problem: Unable to communicate…", "Sonarr: fixed — Unable to communicate…".
+        for separator in [" — ", ": "] {
+            guard let cut = entry.text.range(of: separator), cut.upperBound < entry.text.endIndex else { continue }
+            headline = String(entry.text[..<cut.lowerBound])
+            detail = String(entry.text[cut.upperBound...])
+            return
+        }
+        headline = entry.line
+        detail = nil
+    }
+
+    /// The kinds whose sentence says no more than the title and the action.
+    private static let saidWhole: Set = ["media.added", "media.grabbed", "media.imported", "media.available", "request.approved"]
+
+    private static let actions: [String: String] = [
+        "media.added": "Added",
+        "media.grabbed": "Grabbed",
+        "media.imported": "Imported",
+        "media.available": "Available",
+        "media.importBlocked": "Import blocked",
+        "library.edit": "Edited",
+        "library.edit.failed": "Edit failed",
+        "library.delete": "Deleted",
+        "library.delete.failed": "Delete failed",
+        "download.removed": "Download gone before its import",
+        "playback.started": "Started playing",
+        "playback.stopped": "Stopped playing",
+        "fix.found": "To fix",
+        "reclaimerr.deleted": "Deleted",
+        "reclaimerr.moved": "Moved",
+        "cleanuparr.removed": "Removed from the queue",
+        "cleanuparr.cleaned": "Seed cleanup",
+        "request.created": "Requested",
+        "request.pending": "Waiting for approval",
+        "request.approved": "Request approved",
+        // Declined, or removed in Seerr: its sentence says which.
+        "request.declined": "Request closed",
+    ]
+}
+
 /// The journal's lines by day, newest first as they came: "Today", "Yesterday", then the date.
 struct JournalDay: Identifiable {
     let title: String
@@ -103,20 +164,27 @@ enum JournalLook {
     ]
 }
 
-/// One line of the journal: what happened, over who it's about and when. One with metadata
-/// unfolds on a tap to show it, label and value: the line stays two rows however much it carries.
+/// One entry of the journal: what it is about, what happened, then the service and when. One that says
+/// more (its sentence, its metadata, a reason longer than its line) unfolds on a tap.
 struct JournalRow: View {
     let entry: JournalEntry
     @State private var unfolded: Bool
+    /// The detail's width on one line, and the room it has: wider, it is cut.
+    @State private var detailWidth: CGFloat = 0
+    @State private var detailRoom: CGFloat = 0
 
-    /// `unfolded`: its metadata shown from the start (the screenshots).
+    private var summary: JournalSummary { JournalSummary(entry) }
+    private var hasDetails: Bool { summary.sentence != nil || entry.metadata?.isEmpty == false }
+    private var unfolds: Bool { hasDetails || detailWidth > detailRoom + 0.5 }
+
+    /// `unfolded`: its details shown from the start (the screenshots).
     init(entry: JournalEntry, unfolded: Bool = false) {
         self.entry = entry
         _unfolded = State(initialValue: unfolded)
     }
 
     var body: some View {
-        if entry.metadata?.isEmpty == false {
+        if unfolds {
             Button {
                 withAnimation(.snappy) { unfolded.toggle() }
             } label: {
@@ -142,13 +210,12 @@ struct JournalRow: View {
     private var lines: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(entry.line)
-                    .font(QuaiFont.subheadline)
+                Text(summary.headline)
+                    .font(QuaiFont.subheadline.weight(.semibold))
                     .foregroundStyle(Palette.primaryText)
-                    .lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .modifier(HeadlineLines(isTitle: summary.isTitle))
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if entry.metadata?.isEmpty == false {
+                if unfolds {
                     Image(systemName: "chevron.down")
                         .font(.system(.caption2, weight: .semibold))
                         .foregroundStyle(Palette.tertiaryText)
@@ -156,17 +223,50 @@ struct JournalRow: View {
                         .accessibilityHidden(true)
                 }
             }
+            if let detail = summary.detail { detailLine(detail) }
             ServiceLine(
                 services: [entry.source.rawValue],
                 detail: Text(entry.date, format: .relative(presentation: .named, unitsStyle: .narrow))
             )
-            if unfolded {
-                JournalMetadata(metadata: entry.metadata ?? [])
+            if unfolded, hasDetails {
+                JournalDetails(sentence: summary.sentence, metadata: entry.metadata ?? [])
                     .padding(.top, 6)
                     .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// One line, whole once unfolded.
+    private func detailLine(_ detail: String) -> some View {
+        Text(detail)
+            .lineLimit(unfolded ? nil : 1)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { detailRoom = $0 }
+            .background {
+                Text(detail)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .hidden()
+                    .accessibilityHidden(true)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { detailWidth = $0 }
+            }
+            .font(QuaiFont.subheadline)
+            .foregroundStyle(Palette.primaryText)
+    }
+}
+
+/// A title keeps to one line, its episode in view; a sentence is never cut short.
+private struct HeadlineLines: ViewModifier {
+    let isTitle: Bool
+
+    func body(content: Content) -> some View {
+        if isTitle {
+            content.oneLineUnlessLarge().truncationMode(.middle)
+        } else {
+            content.fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
@@ -192,8 +292,10 @@ struct JournalIcon: View {
     }
 }
 
-/// An entry's metadata, one row each: its label, then the value as the service said it, whole.
-struct JournalMetadata: View {
+/// What an entry's lines leave out: its sentence, then its metadata, one row each: its label, then the
+/// value as the service said it, whole.
+struct JournalDetails: View {
+    let sentence: String?
     let metadata: [Components.Schemas.JournalMetadatum]
 
     /// The labels' column: "Indexer", "Release", "Quality" fit, the values line up after it. A longer label
@@ -202,6 +304,13 @@ struct JournalMetadata: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if let sentence {
+                Text(sentence)
+                    .font(QuaiFont.caption)
+                    .foregroundStyle(Palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
             ForEach(Array(metadata.enumerated()), id: \.offset) { _, item in
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text(item.label)
