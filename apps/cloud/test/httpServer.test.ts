@@ -1,8 +1,9 @@
 import { describe, expect, it } from "@effect/vitest"
+import { HomeProtocol } from "@quai/api"
 import { Effect, Layer } from "effect"
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Socket } from "effect/socket"
-import { httpServerLayer, maxHomeMessageBytes } from "../src/HttpServer.ts"
+import { httpServerLayer } from "../src/HttpServer.ts"
 
 /** Echos one message, so the transport can be tested without a home's handshake. */
 const EchoRoute = HttpRouter.use((router) =>
@@ -54,11 +55,11 @@ const exchange = (body: string) =>
 describe("the home link's HTTP server", () => {
   it.live("accepts a message at its byte limit and refuses a larger one before authentication", () =>
     Effect.gen(function*() {
-      const atLimit = yield* exchange("x".repeat(maxHomeMessageBytes))
+      const atLimit = yield* exchange("x".repeat(HomeProtocol.maxMessageBytes))
       expect(atLimit._tag).toBe("Message")
-      if (atLimit._tag === "Message") expect(Buffer.byteLength(atLimit.body)).toBe(maxHomeMessageBytes)
+      if (atLimit._tag === "Message") expect(Buffer.byteLength(atLimit.body)).toBe(HomeProtocol.maxMessageBytes)
 
-      const over = yield* exchange("x".repeat(maxHomeMessageBytes + 1))
+      const over = yield* exchange("x".repeat(HomeProtocol.maxMessageBytes + 1))
       expect(over._tag).toBe("Close")
       if (over._tag === "Close") expect(over.code).toBe(1009)
     }).pipe(Effect.provide(server)))

@@ -115,6 +115,12 @@ export const CloseChannel = Schema.TaggedStruct("CloseChannel", {
 })
 export type CloseChannel = typeof CloseChannel.Type
 
+/**
+ * The largest message the home link carries, twice the reference home's uncompressed Library answer (about
+ * 4 MiB): the Cloud closes the link on a larger one, so Quai Home never sends one.
+ */
+export const maxMessageBytes = 8 * 1024 * 1024
+
 /** At most this many pairing codes are open for a home at once, as far as the Cloud remembers. */
 export const maxPairingCodes = 20
 

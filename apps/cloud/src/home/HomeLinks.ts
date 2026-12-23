@@ -38,7 +38,7 @@ export const Timing = {
 /** Pushes one home may ask for in `Timing.pushWindowMs`: a few iPhones following a few downloads stay far under it. */
 export const pushLimit = 300
 
-/** Connections that haven't proved their key yet, at once: each may hold a message of `maxHomeMessageBytes` in memory. */
+/** Connections that haven't proved their key yet, at once: each may hold a message of `HomeProtocol.maxMessageBytes` in memory. */
 export const maxUnprovenConnections = 8
 
 /** One of the app's requests, as relayed to its home, and what the home answered. */
