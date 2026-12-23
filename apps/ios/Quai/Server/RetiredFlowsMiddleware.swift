@@ -31,7 +31,7 @@ struct RetiredFlowsMiddleware: ClientMiddleware {
         return written
     }
 
-    /// An activity's key is its flow and its subject: "today|day:2026-11-20".
+    /// An activity's key is `<flowId>|<subjectKey>`: "today|day:2026-11-20".
     private static func isOfADay(_ entry: [String: Any]) -> Bool {
         let key = (entry["attributes"] as? [String: Any])?["key"] as? String
         return entry["subject"] as? String == "day" || key?.contains("|day:") == true

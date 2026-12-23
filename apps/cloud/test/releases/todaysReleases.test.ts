@@ -224,6 +224,17 @@ describe("today's releases, notified", () => {
     }).pipe(Effect.provide(withPushes(sent)))
   })
 
+  it.effect("first seen past those 10 minutes, a service that doesn't answer isn't waited for", () => {
+    const sent: Array<ApnsRequest> = []
+    const down: Answer = { failed: "connection refused" }
+    return Effect.gen(function*() {
+      yield* linked({ answer: recordedHome({ ...calendars, "sonarr GET /api/v3/calendar": down }) })
+      yield* iPhone("Mathieu", "09:00")
+      yield* checkAt(nine + 30 * minutes)
+      expect(titles(sent)).toEqual(["The Wild Robot is out today"])
+    }).pipe(Effect.provide(withPushes(sent)))
+  })
+
   it.effect("no service answers: asked again until one does", () => {
     const sent: Array<ApnsRequest> = []
     let up = false

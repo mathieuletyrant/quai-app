@@ -430,6 +430,14 @@ describe("what an event means", () => {
           source: "apple",
           kind: "push.refused",
           text: "Apple refused the push"
+        },
+        {
+          id: journalId(20_005, "c", 3),
+          at: 20_005,
+          level: "info",
+          source: "cloud",
+          kind: "releases.today",
+          text: "Today's releases · 4 titles out today"
         }
       )
       yield* home.connect
@@ -451,9 +459,9 @@ describe("what an event means", () => {
         )
       )).journal
       const page = yield* phone.recent({ query: { limit: 1 } })
-      expect(page.entries.map((entry) => entry.kind)).toEqual(["alert.raised"])
+      expect(page.entries.map((entry) => entry.kind)).toEqual(["releases.today"])
       expect(page.more).toBe(true)
       const older = yield* phone.recent({ query: { before: page.entries[0]!.id } })
-      expect(older.entries.map((entry) => entry.kind)).toEqual(["media.grabbed"])
+      expect(older.entries.map((entry) => entry.kind)).toEqual(["alert.raised", "media.grabbed"])
     }).pipe(Effect.provide(TestApp)))
 })
