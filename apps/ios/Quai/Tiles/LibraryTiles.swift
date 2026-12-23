@@ -117,7 +117,7 @@ struct AddedToLibraryTile: View {
     }
 }
 
-/// The titles whose files arrived last (GLOSSARY: Downloaded), laid out as Added to library's, each
+/// The titles whose files arrived last (GLOSSARY: Downloaded, the tile), laid out as Added to library's, each
 /// with what came or when.
 struct DownloadedTile: View {
     let highlights: LibraryHighlights

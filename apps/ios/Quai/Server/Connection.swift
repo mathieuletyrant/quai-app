@@ -40,7 +40,7 @@ final class Connection {
     private var failures: [PartialKeyPath<Connection>: String] = [:]
     /// The home's movies and series, once loaded.
     var library: Components.Schemas.Library?
-    /// The titles whose files arrived lately (GLOSSARY: Downloaded), once loaded.
+    /// The titles whose files arrived lately (GLOSSARY: Downloaded, the tile), once loaded.
     var downloaded: Components.Schemas.Downloaded?
     var fixes: Components.Schemas.Fixes?
     /// Seerr's requests waiting for approval, once loaded.

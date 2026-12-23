@@ -31,6 +31,23 @@ const decodeSeeded = Schema.decodeUnknownOption(Seeded)
 
 const isBuiltIn = (id: string) => builtInFlows.some((shipped) => shipped.id === id)
 
+/**
+ * An iPhone's download flow from before Downloaded (GLOSSARY) was an event: its copy of the step
+ * shipped as Importing, on Imported, is read on Downloaded, as it ships now. Only where the copy
+ * kept what was shipped (the step's id, label and event, no step on Downloaded) and another step
+ * follows: last, it ends the activity once imported, which the iPhone may have chosen.
+ */
+export const onDownloaded = (flow: Flow): Flow => {
+  const index = flow.steps.findIndex((step) =>
+    step.id === "importing" && step.label === "Importing" && step.on === "media.imported"
+  )
+  const kept = flow.id === "download" && index >= 0 && index < flow.steps.length - 1 &&
+    !flow.steps.some((step) => step.on === "media.downloaded")
+  return kept
+    ? { ...flow, steps: flow.steps.map((step, at) => at === index ? { ...step, on: "media.downloaded" } : step) }
+    : flow
+}
+
 /** A key under `flows/` and what it holds: one iPhone's flow, or a flow of the home from before (one segment). */
 const keyParts = (key: string): { readonly deviceId: string; readonly id: string } | null => {
   const [deviceId, id, ...rest] = key.slice(flowsPrefix.length).split("/")
@@ -96,7 +113,10 @@ export class FlowStore extends Context.Service<FlowStore, {
             const parts = keyParts(doc.key)
             const flow = decode(doc.value)
             if (parts === null || !paired.has(parts.deviceId) || Option.isNone(flow)) continue
-            flows.set(parts.deviceId, [...(flows.get(parts.deviceId) ?? []), { ...flow.value, id: parts.id }])
+            flows.set(parts.deviceId, [
+              ...(flows.get(parts.deviceId) ?? []),
+              onDownloaded({ ...flow.value, id: parts.id })
+            ])
           }
           return flows
         })

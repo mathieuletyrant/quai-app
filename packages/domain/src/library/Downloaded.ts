@@ -3,7 +3,7 @@ import { type DeletedFiles, epochSeconds, type LibraryImports } from "../integra
 import * as LibraryId from "./LibraryId.ts"
 
 /**
- * Downloaded (GLOSSARY): the titles whose files arrived lately, by Radarr's and Sonarr's history. A
+ * Downloaded (GLOSSARY, the tile): the titles whose files arrived lately, by Radarr's and Sonarr's history. A
  * file that replaced one the title already had brings nothing new to watch: it isn't there. Pure.
  */
 

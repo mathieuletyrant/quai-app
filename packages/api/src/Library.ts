@@ -295,7 +295,7 @@ export const DownloadedTitle = Schema.Struct({
 export type DownloadedTitle = typeof DownloadedTitle.Type
 
 /**
- * Downloaded (GLOSSARY): the titles whose files Radarr or Sonarr imported in the last 30 days, each
+ * Downloaded (GLOSSARY, the tile): the titles whose files Radarr or Sonarr imported in the last 30 days, each
  * once. Not those that only got another file in place of the one they had. One deleted since may be there.
  */
 export const Downloaded = Schema.Struct({

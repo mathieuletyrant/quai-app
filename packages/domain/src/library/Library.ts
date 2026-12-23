@@ -124,7 +124,7 @@ type TitleIds = Pick<AddTitle, "kind" | "tmdbId" | "tvdbId">
 export class Library extends Context.Service<Library, {
   /** As one iPhone sees it: what downloads follows its flows. */
   readonly list: (deviceId: DeviceId) => Effect.Effect<LibraryList, HomeOffline>
-  /** Downloaded (GLOSSARY): the titles whose files arrived lately, last first. */
+  /** Downloaded (GLOSSARY, the tile): the titles whose files arrived lately, last first. */
   readonly downloaded: Effect.Effect<Downloaded, HomeOffline>
   /** A title's page: a movie's file, a series' seasons. Not found: no such title in Radarr or Sonarr. */
   readonly title: (libraryId: LibraryId.LibraryId) => Effect.Effect<TitleDetail, TitleError>

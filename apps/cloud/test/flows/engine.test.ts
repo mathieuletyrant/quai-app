@@ -34,6 +34,85 @@ describe("download flow", () => {
       expect((yield* engine.snapshot).activities.size).toBe(0)
     })))
 
+  it.effect("downloaded once its download client has all of it: Importing, at once and once, before the import is done", () =>
+    run(Effect.gen(function*() {
+      const engine = yield* Activities
+      yield* engine.handle(ev.grabbed())
+      // Within the progress throttle: a step doesn't wait.
+      yield* TestClock.adjust("5 seconds")
+      expect(tags(yield* engine.handle(ev.progress(0.99)))).toEqual([])
+      const downloaded = yield* engine.handle(ev.progress(1))
+      expect(tags(downloaded)).toEqual(["Update:2"])
+      expect(downloaded[0]!.activity.values).toEqual({})
+      // The client goes on saying 100 % while it seeds; the import done changes nothing on screen.
+      expect(yield* engine.handle(ev.progress(1))).toEqual([])
+      expect(yield* engine.handle(ev.imported())).toEqual([])
+      expect(tags(yield* engine.handle(ev.available()))).toEqual(["End:3"])
+    })))
+
+  it.effect("imported before its client said 100 %, or with no client read (usenet): it was downloaded", () =>
+    run(Effect.gen(function*() {
+      const engine = yield* Activities
+      yield* engine.handle(ev.grabbed())
+      yield* engine.handle(ev.progress(0.95))
+      const lookup = { _tag: "Movie" as const, tmdbId: 1, title: "Dune" }
+      expect(
+        tags(
+          yield* engine.handle(
+            ev.imported({ kind: "media", key: dune.key, title: dune.title, mediaType: "movie", lookup })
+          )
+        )
+      ).toEqual(["Update:2"])
+      // What the import says of the title is kept for the media server.
+      expect([...(yield* engine.snapshot).activities.values()][0]!.lookup).toEqual(lookup)
+      // The torrent taken out of its client after the import ends nothing.
+      expect(yield* engine.handle({ type: "download.removed", downloadId: "abc" })).toEqual([])
+      expect(yield* engine.handle(ev.progress(1))).toEqual([])
+    })))
+
+  it.effect("a flow with a step of its own on Imported goes through both; one that ends on Downloaded ends at 100 %", () =>
+    Effect.gen(function*() {
+      const step = (id: string, on: Flow["steps"][number]["on"]) => ({ id, label: id, icon: "circle", on, show: {} })
+      const both: Flow = {
+        ...download,
+        steps: [download.steps[1]!, step("importing", "media.downloaded"), step("imported", "media.imported")]
+      }
+      yield* run(
+        Effect.gen(function*() {
+          const engine = yield* Activities
+          yield* engine.handle(ev.grabbed())
+          expect(tags(yield* engine.handle(ev.progress(1)))).toEqual(["Update:1"])
+          const end = yield* engine.handle(ev.imported())
+          expect(tags(end)).toEqual(["End:2"])
+          expect(end[0]!.activity.tone).toBe("done")
+        }),
+        [both]
+      )
+      yield* run(
+        Effect.gen(function*() {
+          const engine = yield* Activities
+          yield* engine.handle(ev.grabbed())
+          const end = yield* engine.handle(ev.progress(1))
+          expect(tags(end)).toEqual(["End:1"])
+          expect(end[0]!.activity).toMatchObject({ tone: "done", values: {} })
+        }),
+        [{ ...both, steps: both.steps.slice(0, 2) }]
+      )
+      // No step on Downloaded: 100 % is a reading like another.
+      yield* run(
+        Effect.gen(function*() {
+          const engine = yield* Activities
+          yield* engine.handle(ev.grabbed())
+          yield* TestClock.adjust("30 seconds")
+          const full = yield* engine.handle(ev.progress(1))
+          expect(tags(full)).toEqual(["Update:0"])
+          expect(full[0]!.activity.values.progress).toBe(1)
+          expect(tags(yield* engine.handle(ev.imported()))).toEqual(["End:1"])
+        }),
+        [{ ...both, steps: [both.steps[0]!, both.steps[2]!] }]
+      )
+    }))
+
   it.effect("one push of progress every 30 s at most, the last one flushed on tick", () =>
     run(Effect.gen(function*() {
       const engine = yield* Activities
@@ -135,7 +214,8 @@ describe("download flow", () => {
         subject: dune,
         values: { detail: "Import blocked · see To fix" }
       })
-      expect(tags(blocked)).toEqual(["Update:1"])
+      // Downloaded: it is on Importing when Radarr says it can't.
+      expect(tags(blocked)).toEqual(["Update:2"])
       expect(blocked[0]!.activity.tone).toBe("stalled")
       expect(blocked[0]!.activity.values.detail).toBe("Import blocked · see To fix")
       // The finished torrent still reports: it stays grey.

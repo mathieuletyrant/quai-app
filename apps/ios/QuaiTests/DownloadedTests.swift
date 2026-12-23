@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Quai
 
-/// The titles downloaded, as the Home's tile and its screen show them (GLOSSARY: Downloaded).
+/// The titles downloaded, as the Home's tile and its screen show them (GLOSSARY: Downloaded, the tile).
 struct DownloadedTests {
     /// 2026-11-24 12:00 UTC.
     private let now = Date(timeIntervalSince1970: 1_795_521_600)

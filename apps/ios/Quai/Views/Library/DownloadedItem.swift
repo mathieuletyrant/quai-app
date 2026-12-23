@@ -1,6 +1,6 @@
 import Foundation
 
-/// A title of the library whose file arrived lately (GLOSSARY: Downloaded): what came, and when.
+/// A title of the library whose file arrived lately (GLOSSARY: Downloaded, the tile): what came, and when.
 struct DownloadedItem: Identifiable, Equatable {
     let item: LibraryItem
     /// Epoch seconds its last file arrived.
