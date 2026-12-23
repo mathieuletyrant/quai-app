@@ -298,7 +298,10 @@ export class Requests extends Context.Service<Requests, {
                 source: "seerr",
                 kind: "request.created",
                 title,
-                text: `Requested ${title}${forWhom} from ${device.name}`
+                text: `Requested ${title}${forWhom} from ${device.name}`,
+                headline: title,
+                subline: "Requested",
+                ...(asked === undefined ? {} : { metadata: [{ label: "For", value: asked }] })
               },
               seerr.create(request, userId)
             )

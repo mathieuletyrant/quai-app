@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { defaultNotifiedFixKinds, type DeviceId, type Fix, type Fixes as FixList, type FixKind } from "@quai/api"
 import {
   FixNotices,
+  noticeNote,
   noticePlain,
   type Notices,
   noticesKey,
@@ -104,6 +105,15 @@ describe("which fixes are notified", () => {
     const lastDay = noticesOf(nextDay.next, listOf([deletion("d", 5 * day)]), all, 4 * day + 1)
     expect(ids(lastDay)).toEqual([["d", true]])
     expect(ids(noticesOf(lastDay.next, listOf([deletion("d", 5 * day)]), all, 4 * day + 2))).toEqual([])
+  })
+
+  it("a planned deletion's journal line: the title, then when it goes", () => {
+    const planned = { fix: deletion("d", 5 * day), lastDay: false }
+    expect(noticeNote(planned, 0)).toMatchObject({
+      headline: "d",
+      subline: "To fix · will be deleted in 5 days",
+      metadata: [{ label: "Reason", value: "why d" }]
+    })
   })
 
   it("a planned deletion new on its last day is one notification; already there when wanted, no reminder", () => {
@@ -216,6 +226,12 @@ describe("the fixes notified, on a home", () => {
           entry.text
         )
       ).toEqual(["To fix · No source · n", "To fix · Import blocked · b"])
+      expect(
+        (yield* journal.history({ limit: 10 })).entries.filter((entry) => entry.kind === "fix.found").map((entry) => [
+          entry.headline,
+          entry.subline
+        ])
+      ).toEqual([["n", "To fix · No source"], ["b", "To fix · Import blocked"]])
 
       // Kept at home: the same list after a restart notifies nothing.
       const stored = yield* (yield* HomeDocuments).get(noticesKey)

@@ -13,6 +13,7 @@ import {
   type HomeOffline,
   isAlertKind,
   type JournalSource,
+  journalSourceNames,
   journalSources
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
@@ -32,6 +33,8 @@ export interface Raised {
   readonly detail?: string
   /** The notification when it's over: "Radarr answers again". */
   readonly over: string
+  /** What is over, when `over` alone doesn't say: the problem fixed. */
+  readonly overDetail?: string
   /** Over without a notification: a planned deletion ends because it was handled, mostly by the user. */
   readonly silentOver?: boolean
   /** Its buttons on the app's Home. */
@@ -74,6 +77,7 @@ const StoredAlert = Schema.Struct({
   title: Schema.String,
   detail: Schema.optionalKey(Schema.String),
   over: Schema.String,
+  overDetail: Schema.optionalKey(Schema.String),
   silentOver: Schema.optionalKey(Schema.Boolean),
   actions: Schema.optionalKey(Schema.Array(AlertAction)),
   source: Schema.optionalKey(AlertService),
@@ -106,6 +110,7 @@ export const whatOf = (alert: Pick<StoredAlert, "id" | "kind" | "scope">) =>
 const textsOf = (raised: Raised) => ({
   title: raised.title,
   over: raised.over,
+  ...(raised.overDetail === undefined ? {} : { overDetail: raised.overDetail }),
   ...(raised.detail === undefined ? {} : { detail: raised.detail }),
   ...(raised.silentOver === true ? { silentOver: true } : {}),
   ...(raised.actions === undefined || raised.actions.length === 0 ? {} : { actions: raised.actions }),
@@ -115,8 +120,22 @@ const textsOf = (raised: Raised) => ({
 
 /** An alert still going: its text follows the reading (the disk's free space), no new notification. */
 const stillGoing = (alert: StoredAlert, raised: Raised): StoredAlert => {
-  const { actions: ___, detail: _, measure: _____, silentOver: __, source: ____, ...rest } = alert
+  const { actions: ___, detail: _, measure: _____, overDetail: ______, silentOver: __, source: ____, ...rest } = alert
   return { ...rest, ...textsOf(raised) }
+}
+
+/** "Radarr: fixed — Lists unavailable due to failures", "Radarr answers again". */
+const overText = ({ over, overDetail }: StoredAlert) => overDetail === undefined ? over : `${over} — ${overDetail}`
+
+/**
+ * An alert's text as the journal's headline, without the service the app names right under it: "Radarr
+ * isn't answering" is "Isn't answering", "Radarr: fixed" is "Fixed". One about something else stays whole.
+ */
+export const headlineOf = (text: string, source: JournalSource): string => {
+  const name = journalSourceNames[source]
+  const said = [`${name}: `, `${name}'s `, `${name} `].find((start) => text.startsWith(start))
+  const rest = said === undefined ? text : text.slice(said.length)
+  return rest === "" ? text : rest.charAt(0).toUpperCase() + rest.slice(1)
 }
 
 /** What changes when a reading comes in: the alerts that start, those over, and the new list. */
@@ -234,14 +253,18 @@ export class Alerts extends Context.Service<Alerts, {
           level: "warn",
           source: sourceOf(serviceOf(alert) ?? alert.scope),
           kind: "alert.raised",
-          text: detail === undefined ? alert.title : `${alert.title}: ${detail}`
+          text: detail === undefined ? alert.title : `${alert.title}: ${detail}`,
+          headline: headlineOf(alert.title, sourceOf(serviceOf(alert) ?? alert.scope)),
+          ...(detail === undefined ? {} : { subline: detail })
         })
       const logOver = (alert: StoredAlert) =>
         journal.log({
           level: "info",
           source: sourceOf(serviceOf(alert) ?? alert.scope),
           kind: "alert.over",
-          text: alert.over
+          text: overText(alert),
+          headline: headlineOf(alert.over, sourceOf(serviceOf(alert) ?? alert.scope)),
+          ...(alert.overDetail === undefined ? {} : { subline: alert.overDetail })
         })
 
       const byIds = (ids: ReadonlyArray<string>, known: ReadonlyMap<string, StoredAlert>) =>
@@ -271,7 +294,7 @@ export class Alerts extends Context.Service<Alerts, {
             if (!current[alert.kind].enabled) continue
             yield* logOver(alert)
             // Ended by the user (a let-go deletion): over without a notification.
-            if (alert.silentOver !== true) yield* notify(alert, alert.over, undefined)
+            if (alert.silentOver !== true) yield* notify(alert, overText(alert), undefined)
           }
           if (JSON.stringify(decision.on) !== JSON.stringify(previous)) {
             yield* Effect.mapError(store.put(onKey, decision.on), toOffline)

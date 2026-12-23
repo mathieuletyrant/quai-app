@@ -733,6 +733,9 @@ export class Library extends Context.Service<Library, {
               source: service,
               kind: "library.edit",
               text: editedText(has.title, plan),
+              headline: has.title,
+              subline: "Edited",
+              metadata: plan.metadata,
               title: has.title
             },
             reads.write(

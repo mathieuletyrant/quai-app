@@ -6,6 +6,7 @@ import {
   InvalidAction,
   type JournalEntry,
   journalId,
+  metadataBesideText,
   QuaiApi
 } from "@quai/api"
 import { Devices } from "@quai/domain/home/Devices.ts"
@@ -169,7 +170,9 @@ describe("Cloud journal", () => {
         level: "info",
         source: "seerr",
         kind: "request.approve",
-        text: "Approved Julie's request for Dune"
+        text: "Approved Julie's request for Dune",
+        headline: "Dune",
+        subline: "Request approved"
       } as const
       yield* journal.outcome(note, Effect.void).pipe(
         Effect.provideService(CurrentDevice, { id: "d1" as DeviceId, name: "Julie's iPhone", signs: true })
@@ -180,6 +183,11 @@ describe("Cloud journal", () => {
         ["info", "request.approve", "Approved Julie's request for Dune", "Julie's iPhone"],
         ["warn", "request.approve.failed", "Approved Julie's request for Dune: failed, Seerr: HTTP 500", undefined]
       ])
+      expect(lines.map((entry) => [entry.headline, entry.subline])).toEqual([
+        ["Dune", "Request approved"],
+        ["Dune", "Request approved: failed"]
+      ])
+      expect(lines.map((entry) => entry.metadata)).toEqual([undefined, [{ label: "Reason", value: "Seerr: HTTP 500" }]])
     }).pipe(Effect.provide(journalOnly)))
 
   it.effect("a service that stops answering the reads is logged once, and once when it's back; a 404 isn't", () =>
@@ -362,6 +370,28 @@ describe("what an event means", () => {
     expect(eventNote({ type: "playback.started", subject: tv }, "jellyfin")?.text).toBe(
       "Dune started playing on Living room TV"
     )
+    // The app's two lines: what it is about, then what happened, without the title said again.
+    const movie = { kind: "media" as const, key: "movie:tmdb:1", title: "Dune", mediaType: "movie" as const }
+    const lines = (event: Parameters<typeof eventNote>[0]) => {
+      const note = eventNote(event, "radarr")
+      return [note?.headline, note?.subline]
+    }
+    expect(lines({ type: "media.added", subject: movie })).toEqual(["Dune", "Added"])
+    expect(lines({ type: "media.grabbed", subject: movie })).toEqual(["Dune", "Grabbed"])
+    expect(lines({ type: "media.imported", subject: movie })).toEqual(["Dune", "Imported"])
+    expect(lines({ type: "media.available", subject: movie })).toEqual(["Dune", "Available"])
+    expect(lines({ type: "playback.started", subject: tv })).toEqual(["Dune", "Started playing"])
+    expect(lines({ type: "playback.stopped", subject: tv })).toEqual(["Dune", "Stopped"])
+    expect(lines({ type: "request.pending", subject: request }))
+      .toEqual(["Paddington in Peru", "Waiting for approval"])
+    expect(eventNote({ type: "request.pending", subject: request }, "seerr")?.metadata)
+      .toEqual([{ label: "For", value: "Julie" }])
+    expect(eventNote({ type: "playback.started", subject: tv }, "jellyfin")?.metadata)
+      .toEqual([{ label: "Player", value: "Living room TV" }])
+    expect(lines({ type: "request.approved", subject: request })).toEqual(["Paddington in Peru", "Request approved"])
+    expect(lines({ type: "request.declined", subject: request })).toEqual(["Paddington in Peru", "Request declined"])
+    expect(lines({ type: "request.declined", subject: request, values: { detail: "Removed" } }))
+      .toEqual(["Paddington in Peru", "Request removed"])
     expect(eventNote({ type: "playback.progress", subject: tv }, "jellyfin")).toBeNull()
     expect(eventNote({ type: "download.progress", downloadId: "h" }, "qbittorrent")).toBeNull()
   })
@@ -392,6 +422,15 @@ describe("what an event means", () => {
       const [bare] = radarrEvents({ ...movieGrab, release: undefined })
       expect(eventNote(bare!, "radarr")).not.toHaveProperty("metadata")
     }))
+
+  it("beside its sentence, only the metadata it doesn't say already", () => {
+    const metadata = [{ label: "Reason", value: "Stalled" }, { label: "Release", value: "Dune.2024-GRP" }]
+    expect(metadataBesideText({ text: "Cleanuparr removed Dune from the queue (stalled)", metadata })).toEqual([
+      metadata[1]
+    ])
+    expect(metadataBesideText({ text: "Dune", metadata: [] })).toEqual([])
+    expect(metadataBesideText({ text: "Dune" })).toEqual([])
+  })
 
   it.effect("the app's journal: what happened to the titles and the server, not Quai's plumbing, behind the iPhone's token", () =>
     Effect.gen(function*() {

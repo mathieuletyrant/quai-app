@@ -139,7 +139,7 @@ struct RootView: View {
                     Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
                     Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) { SearchView(link: $searchLink, titleLink: $titleLink) }
                 }
-                .modifier(LiveAccessory(live: LiveNow(Today(connection.activities, subjects: connection.flowSubjects))) { showsLive = true })
+                .modifier(LiveAccessory(live: LiveNow(Today(connection.activities, subjects: connection.flowSubjects)), tab: tab) { showsLive = true })
                 .sheet(isPresented: $showsLive) { LiveSheet() }
                 .task(id: opening) {
                     if opening.reads { await connection.reload(opening.tab) }
@@ -186,16 +186,18 @@ extension RootView {
     }
 }
 
-/// The live bar under the tabs, only while something plays or downloads.
+/// The live bar under the tabs, only while something plays or downloads, and not over the Activity tab.
 private struct LiveAccessory: ViewModifier {
     let live: LiveNow
+    let tab: AppTab
     let open: () -> Void
 
     func body(content: Content) -> some View {
         #if compiler(>=6.2.1)
         if #available(iOS 26.1, *) {
-            content.tabViewBottomAccessory(isEnabled: !live.isEmpty) { LiveBar(live: live, open: open) }
+            content.tabViewBottomAccessory(isEnabled: live.showsBar(over: tab)) { LiveBar(live: live, open: open) }
         } else {
+            // iOS 26.0 can't take the bar away: it stays, over Activity too.
             content.tabViewBottomAccessory { LiveBar(live: live, open: open) }
         }
         #else

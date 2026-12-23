@@ -101,20 +101,20 @@ describe("what an edit changes", () => {
   it("only what differs from what the title has, a folder as its service lists it", () => {
     const asked = { qualityProfileId: 5, rootFolderPath: "/downloads/anime/", seriesType: "anime" } as const
     const plan = editPlan(asked, has, "series", "Sonarr")
-    expect(plan).toEqual({
+    expect(plan).toMatchObject({
       changes: { qualityProfileId: 5, rootFolderPath: "/downloads/anime", seriesType: "anime" },
       said: ["quality profile Ultra-HD", "moved to /downloads/anime", "series type anime"]
     })
     expect(typeof plan === "string" ? plan : editedText("Frieren", plan))
       .toBe("Edited Frieren: quality profile Ultra-HD, moved to /downloads/anime, series type anime")
     expect(editPlan({ ...asked, qualityProfileId: 4, rootFolderPath: "/downloads/shows/" }, has, "series", "Sonarr"))
-      .toEqual({ changes: { seriesType: "anime" }, said: ["series type anime"] })
+      .toMatchObject({ changes: { seriesType: "anime" }, said: ["series type anime"] })
   })
 
   it("all of it already so, or nothing asked: nothing to change", () => {
     const same = { qualityProfileId: 4, rootFolderPath: "/downloads/shows", seriesType: "standard" } as const
-    expect(editPlan(same, has, "series", "Sonarr")).toEqual({ changes: {}, said: [] })
-    expect(editPlan({}, has, "series", "Sonarr")).toEqual({ changes: {}, said: [] })
+    expect(editPlan(same, has, "series", "Sonarr")).toMatchObject({ changes: {}, said: [] })
+    expect(editPlan({}, has, "series", "Sonarr")).toMatchObject({ changes: {}, said: [] })
   })
 
   it("a title in no listed folder, with no listed profile: what is asked is a change", () => {
@@ -125,11 +125,18 @@ describe("what an edit changes", () => {
 
   it("its tags: all it keeps, each once; the same ones in any order, nothing to change; none, no tags", () => {
     expect(editPlan({ tags: [2, 1, 2] }, has, "series", "Sonarr"))
-      .toEqual({ changes: { tags: [1, 2] }, said: ["tags fr, kids"] })
-    expect(editPlan({ tags: [2] }, has, "series", "Sonarr")).toEqual({ changes: { tags: [2] }, said: ["tags kids"] })
-    expect(editPlan({ tags: [] }, has, "series", "Sonarr")).toEqual({ changes: { tags: [] }, said: ["no tags"] })
-    expect(editPlan({ tags: [1] }, has, "series", "Sonarr")).toEqual({ changes: {}, said: [] })
-    expect(editPlan({ tags: [2, 1] }, { ...has, tagIds: [1, 2] }, "series", "Sonarr")).toEqual({
+      .toMatchObject({ changes: { tags: [1, 2] }, said: ["tags fr, kids"] })
+    expect(editPlan({ tags: [2] }, has, "series", "Sonarr")).toMatchObject({
+      changes: { tags: [2] },
+      said: ["tags kids"]
+    })
+    expect(editPlan({ tags: [] }, has, "series", "Sonarr")).toMatchObject({
+      changes: { tags: [] },
+      said: ["no tags"],
+      metadata: [{ label: "Tags", value: "No tags" }]
+    })
+    expect(editPlan({ tags: [1] }, has, "series", "Sonarr")).toMatchObject({ changes: {}, said: [] })
+    expect(editPlan({ tags: [2, 1] }, { ...has, tagIds: [1, 2] }, "series", "Sonarr")).toMatchObject({
       changes: {},
       said: []
     })
@@ -236,7 +243,10 @@ describe("PUT /api/library/:id/edit", () => {
         source: "radarr",
         kind: "library.edit",
         title: "Dune: Part Two",
-        text: "Edited Dune: Part Two: quality profile Ultra-HD"
+        text: "Edited Dune: Part Two: quality profile Ultra-HD",
+        headline: "Dune: Part Two",
+        subline: "Edited",
+        metadata: [{ label: "Profile", value: "Ultra-HD" }]
       })
     }).pipe(Effect.provide(TestApp)))
 
@@ -255,7 +265,8 @@ describe("PUT /api/library/:id/edit", () => {
       const { entries } = yield* (yield* Journal).since(undefined)
       expect(entries.at(-1)).toMatchObject({
         source: "sonarr",
-        text: "Edited Severance: moved to /downloads/anime, series type anime"
+        text: "Edited Severance: moved to /downloads/anime, series type anime",
+        metadata: [{ label: "Folder", value: "/downloads/anime" }, { label: "Type", value: "anime" }]
       })
     }).pipe(Effect.provide(TestApp)))
 

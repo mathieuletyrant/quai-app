@@ -11,6 +11,9 @@ struct LiveNow {
 
     var isEmpty: Bool { items.isEmpty }
 
+    /// Whether the bar floats over a tab: not over Activity, whose page opens on the same activities.
+    func showsBar(over tab: AppTab) -> Bool { !isEmpty && tab != .activity }
+
     var playing: [RunningActivity] { items.compactMap(\.playing) }
     var media: [RunningActivity] { items.compactMap(\.media) }
 }
@@ -20,6 +23,11 @@ extension RunningActivity {
     /// media: one not read yet is shown as media, and may be a playback, which Quai Home refuses to remove.
     func isRemovable(subjects: [String: Components.Schemas.FlowSubject]) -> Bool {
         subjects[attributes.flowId] == .media && content.tone != .done
+    }
+
+    /// Whether it is a playback still going on: it has its own card, with its buttons.
+    func isPlaying(subjects: [String: Components.Schemas.FlowSubject]) -> Bool {
+        subjects[attributes.flowId] == .playback && content.tone != .done
     }
 }
 
@@ -286,15 +294,31 @@ struct PlaybackButtons: View {
     }
 }
 
-/// The bar opened: everything playing and downloading, with the playback buttons. A title on its
+/// Running activities as cards (Live now, the Activity tab): a playback with its buttons. A title on its
 /// way opens its page, to look for another release when nothing comes; its long press removes it
 /// from this iPhone (GLOSSARY: Remove), for one nothing will ever end.
-struct LiveSheet: View {
+struct ActivityCards: View {
     @Environment(Connection.self) private var connection
-    @Environment(\.dismiss) private var dismiss
+    let activities: [RunningActivity]
     @State private var opened: LibraryItem?
 
-    private var live: LiveNow { LiveNow(Today(connection.activities, subjects: connection.flowSubjects)) }
+    var body: some View {
+        VStack(alignment: .leading, spacing: Metrics.tileSpacing) {
+            ForEach(activities, id: \.attributes.key) { activity in
+                if activity.isPlaying(subjects: connection.flowSubjects) {
+                    PlayingCard(activity: activity)
+                } else if activity.isRemovable(subjects: connection.flowSubjects) {
+                    row(activity).removesActivity(activity, from: connection)
+                } else {
+                    row(activity)
+                }
+            }
+        }
+        .sheet(item: $opened) { item in
+            TitleSheet { TitleDetailView(item: item) }
+                .titleSheetSize()
+        }
+    }
 
     @ViewBuilder
     private func row(_ activity: RunningActivity) -> some View {
@@ -306,6 +330,14 @@ struct LiveSheet: View {
             ActivityRow(activity: activity)
         }
     }
+}
+
+/// The bar opened: everything playing and on its way.
+struct LiveSheet: View {
+    @Environment(Connection.self) private var connection
+    @Environment(\.dismiss) private var dismiss
+
+    private var live: LiveNow { LiveNow(Today(connection.activities, subjects: connection.flowSubjects)) }
 
     var body: some View {
         NavigationStack {
@@ -314,16 +346,7 @@ struct LiveSheet: View {
                     if live.isEmpty {
                         MessageTile(title: "Nothing live", message: "Nothing playing or on its way.", systemImage: "moon.stars.fill", color: Palette.accent)
                     }
-                    ForEach(live.playing, id: \.attributes.key) { activity in
-                        PlayingCard(activity: activity)
-                    }
-                    ForEach(live.media, id: \.attributes.key) { activity in
-                        if activity.isRemovable(subjects: connection.flowSubjects) {
-                            row(activity).removesActivity(activity, from: connection)
-                        } else {
-                            row(activity)
-                        }
-                    }
+                    ActivityCards(activities: live.playing + live.media)
                 }
                 .padding(.horizontal, Metrics.gutter)
                 .padding(.vertical, 8)
@@ -336,10 +359,6 @@ struct LiveSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
-            }
-            .sheet(item: $opened) { item in
-                TitleSheet { TitleDetailView(item: item) }
-                    .titleSheetSize()
             }
             .task {
                 // A title on its way may have been added since the library was last read.

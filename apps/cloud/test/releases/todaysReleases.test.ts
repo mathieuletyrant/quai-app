@@ -5,7 +5,7 @@ import { IntegrationsLive } from "@quai/domain/integrations/All.ts"
 import { Journal } from "@quai/domain/journal/Journal.ts"
 import { Apns, type ApnsRequest } from "@quai/domain/push/Apns.ts"
 import type { DayRelease } from "@quai/domain/releases/ReleaseDays.ts"
-import { noticesKey, TodaysReleases, todaysReleasesPlain } from "@quai/domain/releases/TodaysReleases.ts"
+import { noticesKey, releasesNote, TodaysReleases, todaysReleasesPlain } from "@quai/domain/releases/TodaysReleases.ts"
 import { Effect, Layer, Option } from "effect"
 import { TestClock } from "effect/testing"
 import { type Answer, cloud, type FakeHomeOptions, makeFakeHome, recordedHome } from "../fakeHome.ts"
@@ -51,6 +51,16 @@ describe("what the notification of today's releases says", () => {
     const seven = ["A", "B", "C", "D", "E", "F", "G"].map((title, index) => movie(index, title))
     expect(todaysReleasesPlain(seven.slice(0, 5))?.body).toBe("A, B, C, D, E")
     expect(todaysReleasesPlain(seven)).toMatchObject({ title: "7 titles out today", body: "A, B, C, D, E and 2 more" })
+  })
+})
+
+describe("the journal's line of today's releases", () => {
+  it("its headline is the notification's title, its subline the names when there are several", () => {
+    const several = releasesNote(todaysReleasesPlain([movie(1, "Sinners"), movie(2, "Up")])!)
+    expect(several).toMatchObject({ headline: "2 titles out today", subline: "Sinners, Up" })
+    const one = releasesNote(todaysReleasesPlain([movie(1, "Sinners")])!)
+    expect(one.headline).toBe("Sinners is out today")
+    expect(one).not.toHaveProperty("subline")
   })
 })
 

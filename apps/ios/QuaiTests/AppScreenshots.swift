@@ -613,18 +613,33 @@ struct AppScreenshots {
         Self.screenshot(window, "03-activity")
         guard everyScreen else { return }
 
-        // A grab unfolded: its metadata, label and value.
+        // A grab unfolded: its metadata, label and value; then entries longer than their lines, folded and unfolded.
         let grab = try #require(connection.journal.first { $0.metadata?.isEmpty == false })
         let unfolded = try Self.show(
-            ScrollView { Card { JournalRow(entry: grab, unfolded: true) }.padding() }
-                .background(Palette.background)
-                .preferredColorScheme(.dark),
+            ScrollView {
+                Card(spacing: 16) {
+                    JournalRow(entry: grab, unfolded: true)
+                    ForEach(Self.longEntries, id: \.id) { JournalRow(entry: $0) }
+                    ForEach(Self.longEntries, id: \.id) { JournalRow(entry: $0, unfolded: true) }
+                }
+                .padding()
+            }
+            .background(Palette.background)
+            .preferredColorScheme(.dark),
             connection
         )
         try await Self.settle()
         Self.screenshot(unfolded, "03-activity-unfolded")
     }
 
+    /// What the preview's journal doesn't have: an episode, an alert's long reason, a release's name, and an
+    /// entry of a Quai Home that writes no lines yet.
+    private static let longEntries: [JournalEntry] = [
+        JournalEntry(id: "1", at: Date.now.timeIntervalSince1970 * 1000, level: .info, source: .sonarr, kind: "media.imported", text: "", headline: "Harbor Lights · S02E09", subline: "Imported"),
+        JournalEntry(id: "2", at: Date.now.timeIntervalSince1970 * 1000, level: .warn, source: .sonarr, kind: "alert.raised", text: "", headline: "Reports a problem", subline: "Unable to communicate with qBittorrent. Failed to connect to qBittorrent, please check your settings."),
+        JournalEntry(id: "3", at: Date.now.timeIntervalSince1970 * 1000, level: .info, source: .cleanuparr, kind: "cleanuparr.cleaned", text: "", headline: "Harbor Lights · Season 2", subline: "Seed cleanup", metadata: [.init(label: "Ratio", value: "2.1"), .init(label: "Seeded", value: "14 days"), .init(label: "Space", value: "6 GB back"), .init(label: "Release", value: "Harbor.Lights.S02.2160p.WEB.DV.HDR10.DDP5.1.HEVC-QUAI")]),
+        JournalEntry(id: "4", at: Date.now.timeIntervalSince1970 * 1000, level: .info, source: .sonarr, kind: "media.grabbed", text: "Sonarr grabbed a release of Harbor Lights · S02E09"),
+    ]
     /// What's new over the Home after an update: in a home that has everything it tells.
     @Test(arguments: everyScreen ? [UIUserInterfaceStyle.dark, .light] : [.dark])
     func whatsNew(style: UIUserInterfaceStyle) async throws {

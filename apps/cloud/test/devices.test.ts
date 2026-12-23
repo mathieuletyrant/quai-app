@@ -957,7 +957,9 @@ describe("quiet", () => {
       const page = yield* journal.history({ limit: 20 })
       expect(page.entries.find((entry) => entry.kind === "quiet.on")).toMatchObject({
         deviceName: "iPhone de Mathieu",
-        text: "iPhone de Mathieu is quiet: downloads notify once ready, without a Live Activity"
+        text: "iPhone de Mathieu is quiet: downloads notify once ready, without a Live Activity",
+        headline: "iPhone de Mathieu",
+        subline: "Quiet"
       })
     }).pipe(Effect.provide(TestApp)))
 })

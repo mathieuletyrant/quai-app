@@ -46,6 +46,30 @@ struct JournalTests {
         #expect(try JSONDecoder().decode(JournalEntry.self, from: Data(bare.utf8)).metadata == nil)
     }
 
+    @Test func decodesTheLinesQuaiHomeWritesNoneFromOneThatDoesNot() throws {
+        let json = #"{"id":"a","at":0,"level":"warn","source":"sonarr","kind":"alert.raised","text":"Sonarr reports a problem: No answer","headline":"Reports a problem","subline":"No answer"}"#
+        let entry = try JSONDecoder().decode(JournalEntry.self, from: Data(json.utf8))
+        #expect(entry.headline == "Reports a problem")
+        #expect(entry.subline == "No answer")
+        let before = #"{"id":"b","at":0,"level":"warn","source":"sonarr","kind":"alert.raised","text":"Sonarr reports a problem: No answer"}"#
+        let sentence = try JSONDecoder().decode(JournalEntry.self, from: Data(before.utf8))
+        #expect(sentence.headline == nil)
+        #expect(sentence.subline == nil)
+    }
+
+    @Test func theDetailsEndWithTheIPhoneUnlessTheLinesNameIt() {
+        func details(headline: String?, text: String = "", deviceName: String?) -> [String] {
+            JournalEntry(id: "a", at: 0, level: .info, source: .radarr, kind: "library.edit", text: text, headline: headline, deviceName: deviceName, metadata: [.init(label: "Folder", value: "/movies")])
+                .details.map { "\($0.label): \($0.value)" }
+        }
+        #expect(details(headline: "Dune", deviceName: "My iPhone") == ["Folder: /movies", "iPhone: My iPhone"])
+        #expect(details(headline: "My iPhone", deviceName: "My iPhone") == ["Folder: /movies"])
+        #expect(details(headline: "Dune", deviceName: nil) == ["Folder: /movies"])
+        // Written before the headlines: its sentence is what is shown.
+        #expect(details(headline: nil, text: "Edited Dune", deviceName: "My iPhone") == ["Folder: /movies", "iPhone: My iPhone"])
+        #expect(details(headline: nil, text: "Deleted Dune from My iPhone", deviceName: "My iPhone") == ["Folder: /movies"])
+    }
+
     @Test func groupsTheLinesByDayNewestFirst() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(identifier: "Europe/Paris"))

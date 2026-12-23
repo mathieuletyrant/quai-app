@@ -121,7 +121,9 @@ export class Journal extends Context.Service<Journal, {
                 ...by,
                 level: "warn",
                 kind: `${note.kind}.failed`,
-                text: `${note.text}: failed, ${reasonOf(error)}`
+                text: `${note.text}: failed, ${reasonOf(error)}`,
+                ...(note.subline === undefined ? {} : { subline: `${note.subline}: failed` }),
+                metadata: [{ label: "Reason", value: reasonOf(error) }, ...(note.metadata ?? [])]
               })
             )
           )

@@ -1,4 +1,4 @@
-import type { DiskHolds, GoneKind, HomeOffline } from "@quai/api"
+import type { DiskHolds, GoneKind, HomeOffline, JournalMetadatum } from "@quai/api"
 import { Clock, Context, Effect, Layer } from "effect"
 import { Devices } from "../home/Devices.ts"
 import { Journal } from "../journal/Journal.ts"
@@ -70,6 +70,16 @@ export const copiesLeftText = (left: CopiesLeft | undefined) => {
 /** What a gone says after who did it: the space back when sure, else the copies left when sure. */
 export const outcomeText = (spaceBack: number | undefined, left: CopiesLeft | undefined) =>
   spaceBackText(spaceBack) || copiesLeftText(left)
+
+/** The same, as the journal's metadata: `Space` · `24 GB back`, `Files` · `2 torrents still seed its files`. */
+export const outcomeMetadata = (
+  spaceBack: number | undefined,
+  left: CopiesLeft | undefined
+): ReadonlyArray<JournalMetadatum> => {
+  const back = spaceBackText(spaceBack)
+  const value = (back || copiesLeftText(left)).replace(" · ", "")
+  return value === "" ? [] : [{ label: back === "" ? "Files" : "Space", value }]
+}
 
 /** A mark's words for the copies left: " · 2 torrents left", " · a copy left". */
 export const copiesLeftWords = (left: CopiesLeft | undefined) => {

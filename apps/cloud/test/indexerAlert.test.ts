@@ -279,6 +279,8 @@ describe("indexer alerts, watched", () => {
           ["alert.raised", "C411 is failing: Unavailable in Prowlarr"],
           ["alert.over", "C411 works again"]
         ])
+      expect(entries.filter((entry) => entry.kind.startsWith("alert.")).map((entry) => [entry.headline, entry.subline]))
+        .toEqual([["C411 is failing", "Unavailable in Prowlarr"], ["C411 works again", undefined]])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Prowlarr not answering: the indexer alerts stay as they are until it answers again", () =>

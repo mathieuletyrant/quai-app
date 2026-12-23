@@ -100,20 +100,33 @@ enum JournalLook {
     ]
 }
 
-/// One line of the journal: what happened, over who it's about and when. One with metadata
-/// unfolds on a tap to show it, label and value: the line stays two rows however much it carries.
+extension JournalEntry {
+    /// What unfolds under its lines: its metadata, then the iPhone that did it, unless they name it already.
+    var details: [Components.Schemas.JournalMetadatum] {
+        guard let deviceName, !(headline ?? text).contains(deviceName) else { return metadata ?? [] }
+        return (metadata ?? []) + [.init(label: "iPhone", value: deviceName)]
+    }
+}
+
+/// One entry of the journal: its headline, its subline, then the service and when. One that holds more (a
+/// line longer than its room, its metadata) unfolds on a tap.
 struct JournalRow: View {
     let entry: JournalEntry
     @State private var unfolded: Bool
+    @State private var headlineCut = false
+    @State private var sublineCut = false
 
-    /// `unfolded`: its metadata shown from the start (the screenshots).
+    private var hasMetadata: Bool { !entry.details.isEmpty }
+    private var unfolds: Bool { hasMetadata || headlineCut || sublineCut }
+
+    /// `unfolded`: its details shown from the start (the screenshots).
     init(entry: JournalEntry, unfolded: Bool = false) {
         self.entry = entry
         _unfolded = State(initialValue: unfolded)
     }
 
     var body: some View {
-        if entry.metadata?.isEmpty == false {
+        if unfolds {
             Button {
                 withAnimation(.snappy) { unfolded.toggle() }
             } label: {
@@ -139,13 +152,9 @@ struct JournalRow: View {
     private var lines: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(entry.text)
-                    .font(QuaiFont.subheadline)
+                headline
                     .foregroundStyle(Palette.primaryText)
-                    .lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if entry.metadata?.isEmpty == false {
+                if unfolds {
                     Image(systemName: "chevron.down")
                         .font(.system(.caption2, weight: .semibold))
                         .foregroundStyle(Palette.tertiaryText)
@@ -153,17 +162,65 @@ struct JournalRow: View {
                         .accessibilityHidden(true)
                 }
             }
+            if let subline = entry.subline {
+                FoldedLine(text: subline, unfolded: unfolded, isCut: $sublineCut)
+                    .font(QuaiFont.subheadline)
+                    .foregroundStyle(Palette.primaryText)
+            }
             ServiceLine(
                 services: [entry.source.rawValue],
                 detail: Text(entry.date, format: .relative(presentation: .named, unitsStyle: .narrow))
             )
-            if unfolded {
-                JournalMetadata(metadata: entry.metadata ?? [])
+            if unfolded, hasMetadata {
+                JournalMetadata(metadata: entry.details)
                     .padding(.top, 6)
                     .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private var headline: some View {
+        if let headline = entry.headline {
+            // Cut in its middle: a title keeps its episode in view, a release its group.
+            FoldedLine(text: headline, unfolded: unfolded, isCut: $headlineCut)
+                .font(QuaiFont.subheadline.weight(.semibold))
+                .truncationMode(.middle)
+        } else {
+            // A Quai Home that doesn't write its lines yet: its sentence, whole.
+            Text(entry.text)
+                .font(QuaiFont.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// A text on one line, whole once unfolded; `isCut` says whether one line is too short for it.
+private struct FoldedLine: View {
+    let text: String
+    let unfolded: Bool
+    @Binding var isCut: Bool
+    @State private var width: CGFloat = 0
+    @State private var room: CGFloat = 0
+
+    var body: some View {
+        Text(text)
+            .lineLimit(unfolded ? nil : 1)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = $0 }
+            .background {
+                // As wide as it would be on one line.
+                Text(text)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .hidden()
+                    .accessibilityHidden(true)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            }
+            .onChange(of: room > 0 && width > room + 0.5, initial: true) { _, cut in isCut = cut }
     }
 }
 

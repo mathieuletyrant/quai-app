@@ -3,7 +3,8 @@ import {
   type JournalMetadatum,
   type JournalPage as Page,
   type JournalSource,
-  journalSources
+  journalSources,
+  metadataBesideText
 } from "@quai/api"
 import { useEffect, useState } from "react"
 import { call, useLink } from "../../client.ts"
@@ -382,12 +383,11 @@ function JournalRow({ line, fresh, onSubject }: { line: JournalEntry; fresh: boo
 }
 
 function RowTags({ line, onSubject }: { line: JournalEntry; onSubject: () => void }) {
-  if (line.title === undefined && line.deviceName === undefined && line.metadata === undefined) return null
+  const metadata = metadataBesideText(line)
+  if (line.title === undefined && line.deviceName === undefined && metadata.length === 0) return null
   return (
     <>
-      {line.metadata?.map((item) => (
-        <LogTag key={item.label} icon="info" title={metadatumLabel(item)}>{item.value}</LogTag>
-      ))}
+      {metadata.map((item) => <LogTag key={item.label} icon="info" title={metadatumLabel(item)}>{item.value}</LogTag>)}
       {line.deviceName !== undefined && <LogTag icon="phone">{line.deviceName}</LogTag>}
       {line.title !== undefined && line.subject !== undefined && (
         <LogTag icon="filter" title={`Only ${line.title}`} onClick={onSubject}>{line.title}</LogTag>
