@@ -32,14 +32,14 @@ struct ViewersView: View {
         } content: {
             let offered = Self.offered(connection.viewers, followed: followed)
             if !offered.isEmpty {
-                GroupedSection {
+                GroupedSection(footer: "The media server's accounts. This iPhone shows the playbacks of those turned on, in its Live Activities and in Live now. None on: everyone's.") {
                     ForEach(offered, id: \.self) { name in
                         ToggleRow(title: name, isOn: follows(name))
                             .accessibilityIdentifier("viewer-\(name)")
                     }
                 }
             }
-            GroupedSection {
+            GroupedSection(footer: "The playbacks the media server names no one for.") {
                 ToggleRow(title: "Not named", isOn: Binding {
                     followed.notNamed
                 } set: { on in
