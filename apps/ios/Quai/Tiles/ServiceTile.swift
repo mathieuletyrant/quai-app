@@ -20,19 +20,25 @@ struct ServiceTileReading: Equatable {
     let alert: Bool
 
     /// The words for what a figure counts: under the tile's figure (one, several), and as a line's label.
-    private static let words: [String: (one: String, many: String, label: String)] = [
-        "movies": ("movie", "movies", "Movies"), "series": ("series", "series", "Series"),
-        "episodes": ("episode", "episodes", "Episodes"), "wanted": ("wanted", "wanted", "Wanted"),
-        "size": ("on disk", "on disk", "Size"), "indexers": ("indexer", "indexers", "Indexers"),
-        "failing": ("failing", "failing", "Failing"), "torrents": ("torrent", "torrents", "Torrents"),
-        "seeding": ("seeding", "seeding", "Seeding"),
-        "toAnswer": ("to answer", "to answer", "To answer"),
-        "approved": ("approved", "approved", "Approved"), "available": ("available", "available", "Available"),
-        "subtitlesMissing": ("missing", "missing", "Missing"),
-        "going": ("going", "going", "Going"), "next": ("next", "next", "Next"),
-        "toWinBack": ("to win back", "to win back", "To win back"),
-        "struck": ("with strikes", "with strikes", "With strikes"),
-        "nextRun": ("next run", "next run", "Next run"),
+    private struct Words {
+        let one: String
+        let many: String
+        let label: String
+    }
+
+    private static let words: [String: Words] = [
+        "movies": Words(one: "movie", many: "movies", label: "Movies"), "series": Words(one: "series", many: "series", label: "Series"),
+        "episodes": Words(one: "episode", many: "episodes", label: "Episodes"), "wanted": Words(one: "wanted", many: "wanted", label: "Wanted"),
+        "size": Words(one: "on disk", many: "on disk", label: "Size"), "indexers": Words(one: "indexer", many: "indexers", label: "Indexers"),
+        "failing": Words(one: "failing", many: "failing", label: "Failing"), "torrents": Words(one: "torrent", many: "torrents", label: "Torrents"),
+        "seeding": Words(one: "seeding", many: "seeding", label: "Seeding"),
+        "toAnswer": Words(one: "to answer", many: "to answer", label: "To answer"),
+        "approved": Words(one: "approved", many: "approved", label: "Approved"), "available": Words(one: "available", many: "available", label: "Available"),
+        "subtitlesMissing": Words(one: "missing", many: "missing", label: "Missing"),
+        "going": Words(one: "going", many: "going", label: "Going"), "next": Words(one: "next", many: "next", label: "Next"),
+        "toWinBack": Words(one: "to win back", many: "to win back", label: "To win back"),
+        "struck": Words(one: "with strikes", many: "with strikes", label: "With strikes"),
+        "nextRun": Words(one: "next run", many: "next run", label: "Next run"),
     ]
 
     /// A figure's value: its count ("12,480", "128K" from 100,000), its bytes ("4.2 TB") or its
@@ -60,18 +66,16 @@ struct ServiceTileReading: Equatable {
             self.init(vpn)
             return
         }
-        let known = (item.figures ?? []).compactMap { figure -> (figure: Components.Schemas.ServiceFigure, value: String, words: (one: String, many: String, label: String))? in
+        // Each figure the app has words for, as a line; the first one is the tile's figure.
+        let known = (item.figures ?? []).compactMap { figure -> (caption: String, line: Line)? in
             guard let words = Self.words[figure.what], let value = Self.value(of: figure, now: now, calendar: calendar) else { return nil }
-            return (figure, value, words)
+            return (figure.count == 1 ? words.one : words.many, Line(label: words.label, value: value))
         }
         guard let first = known.first else {
             self.init(figure: "Up", worded: true, caption: "answers", lines: [], alert: false)
             return
         }
-        self.init(
-            figure: first.value, worded: false, caption: first.figure.count == 1 ? first.words.one : first.words.many,
-            lines: known.dropFirst().prefix(2).map { Line(label: $0.words.label, value: $0.value) }, alert: false
-        )
+        self.init(figure: first.line.value, worded: false, caption: first.caption, lines: known.dropFirst().prefix(2).map(\.line), alert: false)
     }
 
     /// Gluetun's: where its VPN comes out, its address and the port it forwards; down, its status.
