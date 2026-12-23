@@ -7,9 +7,7 @@ describe("the push requests each home made lately", () => {
     expect(ledger.mayPush("a", 0)).toBe(true)
     expect(ledger.mayPush("a", 500)).toBe(true)
     expect(ledger.mayPush("a", 999)).toBe(false)
-    // A refused one doesn't count.
     expect(ledger.countOf("a", 999)).toBe(2)
-    // Another home is counted apart.
     expect(ledger.mayPush("b", 999)).toBe(true)
     expect(ledger.mayPush("a", 1000)).toBe(true)
     expect(ledger.countOf("a", 1000)).toBe(2)
@@ -31,7 +29,6 @@ describe("the push requests each home made lately", () => {
     expect(ledger.homeIds()).toEqual(["b"])
     ledger.forgetQuiet(1600)
     expect(ledger.homeIds()).toEqual([])
-    // Forgotten, it starts from nothing.
     expect(ledger.mayPush("a", 1600)).toBe(true)
     expect(ledger.countOf("a", 1600)).toBe(1)
   })
