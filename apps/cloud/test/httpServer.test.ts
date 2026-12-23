@@ -53,7 +53,7 @@ const exchange = (body: string) =>
   })
 
 describe("the home link's HTTP server", () => {
-  it.live("accepts a message at its byte limit and refuses a larger one before authentication", () =>
+  it.live("accepts a message at its byte limit and closes with 1009 on a larger one", () =>
     Effect.gen(function*() {
       const atLimit = yield* exchange("x".repeat(HomeProtocol.maxMessageBytes))
       expect(atLimit._tag).toBe("Message")

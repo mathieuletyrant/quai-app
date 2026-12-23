@@ -1,14 +1,14 @@
-import { NodeHttpServer, NodeRuntime } from "@effect/platform-node"
+import { NodeRuntime } from "@effect/platform-node"
 import { HomeRoutes } from "@quai/domain/App.ts"
 import { torrentsWatchId as watchIdOf } from "@quai/domain/integrations/downloadClients.ts"
 
 const torrentsWatchId = watchIdOf("qbittorrent")
 import { Apns } from "@quai/domain/push/Apns.ts"
 import { ServerInfo } from "@quai/domain/Version.ts"
-import { Config, Effect, Layer } from "effect"
+import { Effect, Layer } from "effect"
 import { HttpRouter } from "effect/http"
-import { createServer } from "node:http"
 import { limitedToOneHome } from "../src/home/HomeChannels.ts"
+import { HttpLive } from "../src/HttpServer.ts"
 import { PublicAccessLive } from "../src/PublicAccess.ts"
 import { apnsHosts, credentialsFromEnvironment, makeApns } from "../src/push/ApnsClient.ts"
 import { makeFakeHome, testLink } from "./fakeHome.ts"
@@ -48,13 +48,6 @@ const FakeHomeLinked = Layer.effectDiscard(
       )
     )
     yield* Effect.logInfo("Preview: Quai on a fake Quai Home. Pair with POST /console-api/pairing-codes.")
-  })
-)
-
-const HttpLive = Layer.unwrap(
-  Effect.gen(function*() {
-    const port = yield* Config.Port("QUAI_PORT").pipe(Config.withDefault(8787))
-    return NodeHttpServer.layer(createServer, { port })
   })
 )
 
