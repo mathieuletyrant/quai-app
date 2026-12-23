@@ -135,7 +135,8 @@ struct StorageTests {
     @Test func terabytesFromATerabyteFreeAndAFlatCurveStillHasHeight() {
         let large = ChartScale(freeBytes: [1.39e12, 1.69e12])
         #expect(large.unit == "TB")
-        #expect(large.label(1.4) == "1.4")
+        // As the iPhone writes it: "1.4", "1,4" in French.
+        #expect(large.label(1.4) == 1.4.formatted(.number.precision(.fractionLength(0...1))))
         let flat = ChartScale(freeBytes: [5e11, 5e11])
         #expect(flat.ceiling > flat.curveFloor)
         #expect(!flat.ticks.isEmpty)
