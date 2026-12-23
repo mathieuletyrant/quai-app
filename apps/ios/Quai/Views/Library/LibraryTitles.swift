@@ -25,6 +25,8 @@ extension View {
 /// poster facts chosen): each opens its page, with its long press. The Library's own, and a Home tile's.
 struct LibraryTitles: View {
     let titles: [LibraryItem]
+    /// What is said under a title in place of its year, by its id: when it was downloaded.
+    var captions: [LibraryItem.ID: String] = [:]
     /// Room on the right for the A to Z index.
     var indexed = false
     @Binding var opening: TitleOpening
@@ -36,11 +38,11 @@ struct LibraryTitles: View {
     var body: some View {
         switch layout {
         case .posters:
-            grid(TitleColumns.posters, spacing: 14) { PosterCell(item: $0, facts: posterFacts) }
+            grid(TitleColumns.posters, spacing: 14) { PosterCell(item: $0, facts: posterFacts, caption: captions[$0.id]) }
         case .smallPosters:
-            grid(TitleColumns.smallPosters, spacing: TitleColumns.smallPosterSpacing) { SmallPosterCell(item: $0, facts: posterFacts) }
+            grid(TitleColumns.smallPosters, spacing: TitleColumns.smallPosterSpacing) { SmallPosterCell(item: $0, facts: posterFacts, caption: captions[$0.id]) }
         case .list:
-            grid(TitleColumns.cards, spacing: Metrics.tileSpacing) { LibraryCard(item: $0) }
+            grid(TitleColumns.cards, spacing: Metrics.tileSpacing) { LibraryCard(item: $0, caption: captions[$0.id]) }
         }
     }
 

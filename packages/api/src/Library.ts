@@ -275,6 +275,37 @@ export const EditTitle = Schema.Struct({
 }).annotate({ identifier: "EditTitle" })
 export type EditTitle = typeof EditTitle.Type
 
+/** A series' episodes that arrived together, last. */
+export const DownloadedEpisodes = Schema.Struct({
+  count: Schema.Int,
+  /** Which one, when it came alone and Sonarr says it. */
+  only: Schema.optionalKey(Schema.Struct({ season: Schema.Int, episode: Schema.Int }))
+}).annotate({ identifier: "DownloadedEpisodes" })
+export type DownloadedEpisodes = typeof DownloadedEpisodes.Type
+
+/** A title whose file arrived lately: its row in the `Library`, by its id, says the rest. */
+export const DownloadedTitle = Schema.Struct({
+  /** Its library id: `movie:<id>` or `series:<id>`. */
+  id: Schema.String,
+  /** Epoch seconds its last file arrived. */
+  at: Schema.Finite,
+  /** A series' only. */
+  episodes: Schema.optionalKey(DownloadedEpisodes)
+}).annotate({ identifier: "DownloadedTitle" })
+export type DownloadedTitle = typeof DownloadedTitle.Type
+
+/**
+ * Downloaded (GLOSSARY, the tile): the titles whose files Radarr or Sonarr imported in the last 30 days, each
+ * once. Not those that only got another file in place of the one they had. One deleted since may be there.
+ */
+export const Downloaded = Schema.Struct({
+  /** Last arrived first. */
+  items: Schema.Array(DownloadedTitle),
+  /** Services Quai Home reaches that couldn't be read this time: their titles are missing. */
+  unavailable: Schema.Array(LibraryService)
+}).annotate({ identifier: "Downloaded" })
+export type Downloaded = typeof Downloaded.Type
+
 /** The torrents seeding the files a title has in the library now: only those Quai is sure of. */
 export const TitleTorrents = Schema.Struct({
   /** The ones Radarr or Sonarr imported from first, then their cross-seeds. */
@@ -490,6 +521,10 @@ export class LibraryGroup extends HttpApiGroup.make("library")
       success: [Library, HttpApiSchema.Empty(304)]
     })
       .annotate(OpenApi.Identifier, "getLibrary")
+      .middleware(DeviceAuth),
+    // Read apart from the library: a history takes longer than a list, and only a tile shows it.
+    HttpApiEndpoint.get("downloaded", "/library/downloaded", { success: Downloaded })
+      .annotate(OpenApi.Identifier, "getDownloaded")
       .middleware(DeviceAuth),
     // `id`: a library id, `movie:<id>` or `series:<id>`.
     HttpApiEndpoint.get("title", "/library/:id", {

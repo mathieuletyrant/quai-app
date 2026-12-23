@@ -1008,6 +1008,69 @@
         }
       }
     },
+    "/api/library/downloaded": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "operationId": "getDownloaded",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Downloaded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Downloaded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/library/{id}": {
       "get": {
         "tags": [
@@ -11286,6 +11349,81 @@
           "audioLanguages",
           "subtitleLanguages",
           "sizeBytes"
+        ],
+        "additionalProperties": false
+      },
+      "Downloaded": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DownloadedTitle"
+            }
+          },
+          "unavailable": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryService"
+            }
+          }
+        },
+        "required": [
+          "items",
+          "unavailable"
+        ],
+        "additionalProperties": false
+      },
+      "DownloadedTitle": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "number"
+          },
+          "episodes": {
+            "$ref": "#/components/schemas/DownloadedEpisodes"
+          }
+        },
+        "required": [
+          "id",
+          "at"
+        ],
+        "additionalProperties": false
+      },
+      "DownloadedEpisodes": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "only": {
+            "type": "object",
+            "properties": {
+              "season": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "episode": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "season",
+              "episode"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "count"
         ],
         "additionalProperties": false
       },

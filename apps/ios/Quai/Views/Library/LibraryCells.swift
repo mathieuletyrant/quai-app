@@ -4,6 +4,8 @@ import SwiftUI
 /// and where it stands with its quality. What it is about is its page's.
 struct LibraryCard: View {
     let item: LibraryItem
+    /// In place of its year and length.
+    var caption: String?
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -16,7 +18,7 @@ struct LibraryCard: View {
                     .tracking(-0.2)
                     .foregroundStyle(Palette.primaryText)
                     .lineLimit(2)
-                if let facts = item.cardFacts {
+                if let facts = caption ?? item.cardFacts {
                     Text(facts)
                         .font(QuaiFont.subheadline)
                         .foregroundStyle(Palette.secondaryText)
@@ -116,6 +118,8 @@ extension LibraryItem {
 struct PosterCell: View {
     let item: LibraryItem
     var facts = PosterFacts()
+    /// In place of the grid's own.
+    var caption: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -125,7 +129,7 @@ struct PosterCell: View {
                 .font(.system(.caption, weight: .semibold))
                 .foregroundStyle(Palette.primaryText)
                 .lineLimit(1)
-            Text(item.gridCaption())
+            Text(caption ?? item.gridCaption())
                 .font(.system(.caption2))
                 .foregroundStyle(Palette.tertiaryText)
                 .lineLimit(1)
@@ -139,12 +143,14 @@ struct PosterCell: View {
 struct SmallPosterCell: View {
     let item: LibraryItem
     var facts = PosterFacts()
+    /// In place of the grid's own.
+    var caption: String?
 
     var body: some View {
         Poster(url: item.posterThumbnail, title: item.title, cornerRadius: 10)
             .overlay(alignment: .top) { PosterMarks(item: item, facts: facts.of(item), oneColumn: true).padding(4) }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(item.spokenPoster(facts: facts))
+            .accessibilityLabel(item.spokenPoster(facts: facts, caption: caption))
     }
 }
 

@@ -148,8 +148,8 @@ struct PosterFacts: RawRepresentable, Equatable {
 extension LibraryItem {
     /// A small poster as VoiceOver says it, nothing being written under it: the title, what the
     /// posters' caption says, where it stands, then the facts chosen.
-    func spokenPoster(facts: PosterFacts, locale: Locale = .current) -> String {
-        ([title, gridCaption(locale: locale), spokenStatus] + facts.of(self).compactMap { $0.spoken(of: self) })
+    func spokenPoster(facts: PosterFacts, caption: String? = nil, locale: Locale = .current) -> String {
+        ([title, caption ?? gridCaption(locale: locale), spokenStatus] + facts.of(self).compactMap { $0.spoken(of: self) })
             .joined(separator: ", ")
     }
 
@@ -280,5 +280,13 @@ enum Languages {
             }
             return name.prefix(1).uppercased() + name.dropFirst()
         }.joined(separator: ", ")
+    }
+}
+
+extension [Components.Schemas.LibraryService] {
+    /// The services that didn't answer, over the titles of the others: "Radarr didn't answer: its titles are missing. …"
+    var titlesMissing: String {
+        let names = map { $0 == .radarr ? "Radarr" : "Sonarr" }.joined(separator: " and ")
+        return "\(names) didn't answer: \(count == 1 ? "its" : "their") titles are missing. Pull to try again."
     }
 }

@@ -119,7 +119,7 @@ struct HomeView: View {
         HomeFollow(tab: tab, active: scenePhase == .active, shown: isShown, hidden: !HomeTile.transfers.views.contains(where: layout.isOn))
     }
 
-    private var highlights: LibraryHighlights? { connection.library.map { highlightsShown.of($0.items) } }
+    private var highlights: LibraryHighlights? { connection.library.map { highlightsShown.of($0.items, downloaded: connection.downloaded?.items ?? []) } }
     private var alerts: [Components.Schemas.ActiveAlert] { connection.alerts?.items ?? [] }
     private var fixes: [Fix] { connection.fixes?.items ?? [] }
     private var requests: [Components.Schemas.MediaRequest] { connection.requests?.items ?? [] }
@@ -392,7 +392,8 @@ struct HomeView: View {
         switch tile.kind {
         // Only undated cleanups (by ratio) would leave the tile empty: Upcoming still lists them.
         case .upcoming: upcoming?.items.contains { $0.at != nil } == true
-        case .recentlyAdded, .wanted: highlights.map { !$0.isEmpty } ?? false
+        case .addedToLibrary, .wanted: highlights.map { !$0.isEmpty } ?? false
+        case .downloaded: highlights?.downloaded.isEmpty == false
         case .storage: connection.library?.disk != nil
         // Always there once read: the one tile that says all is well.
         case .services: !(connection.services?.items.isEmpty ?? true)
@@ -455,8 +456,7 @@ struct HomeView: View {
     @ViewBuilder private func content(_ tile: HomeTile, small: Bool) -> some View {
         switch tile {
         case .upcoming, .upcomingCalendar: upcomingTile(tile, small: small)
-        case .recentlyAdded: libraryTile(.recentlyAdded, small: small)
-        case .wanted: libraryTile(.wanted, small: small)
+        case .addedToLibrary, .wanted, .downloaded: libraryTile(tile, small: small)
         case .storage: storageTile(small: small)
         case .storageTrend: storageTrendTile()
         case .storageFills: storageFillsTile(small: small)
@@ -475,14 +475,19 @@ struct HomeView: View {
         }
     }
 
-    /// Recently added or Wanted: each opens its titles on a screen of their own, the Library tab left
+    /// Added to library, Wanted or Downloaded: each opens its titles on a screen of their own, the Library tab left
     /// as the iPhone set it.
     @ViewBuilder private func libraryTile(_ tile: HomeTile, small: Bool) -> some View {
         if let highlights {
-            if tile == .wanted {
+            switch tile {
+            case .wanted:
                 WantedTileButtons(highlights: highlights, small: small) { tileTitles = $0 }
-            } else {
-                Button { tileTitles = .recentlyAdded } label: { RecentlyAddedTile(highlights: highlights, small: small) }
+            case .downloaded:
+                Button { tileTitles = .downloaded } label: { DownloadedTile(highlights: highlights, small: small) }
+                    .buttonStyle(TileButtonStyle())
+                    .accessibilityIdentifier("downloaded-tile")
+            default:
+                Button { tileTitles = .addedToLibrary } label: { AddedToLibraryTile(highlights: highlights, small: small) }
                     .buttonStyle(TileButtonStyle())
             }
         }

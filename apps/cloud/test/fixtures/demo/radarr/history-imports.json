@@ -1,0 +1,15 @@
+[
+  {
+    "movieId": 57,
+    "sourceTitle": "Sintel.2010.MULTi.1080p.BluRay.x264-DEMO",
+    "date": "2026-11-19T18:20:00Z",
+    "downloadId": "B0B12C3D4E5F60718293A4B5C6D7E8F901234567",
+    "eventType": "downloadFolderImported",
+    "data": {
+      "fileId": "570",
+      "droppedPath": "/downloads/complete/radarr/Sintel.2010.MULTi.1080p.BluRay.x264-DEMO.mkv",
+      "downloadClient": "qBittorrent"
+    },
+    "id": 9101
+  }
+]

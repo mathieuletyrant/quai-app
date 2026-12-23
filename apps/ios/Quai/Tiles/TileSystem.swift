@@ -43,6 +43,8 @@ enum TileFont {
     static let name = QuaiFont.subheadline
     /// A row's name that leads it: a title.
     static let nameEmphasized = QuaiFont.subheadline.weight(.semibold)
+    /// A title under its poster: a row's name on a small tile, a caption's size in a large one's quarter of the width.
+    static func posterTitle(small: Bool) -> Font { small ? nameEmphasized : captionEmphasized }
     /// A row's value, at its end (a ratio), or a reading on a large tile's header line.
     static let value = Font.system(.body, weight: .bold)
     /// A note under a value (its change this week).
