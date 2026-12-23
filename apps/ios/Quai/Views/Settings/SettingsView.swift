@@ -134,7 +134,7 @@ struct SettingsView: View {
                             NavigationLink {
                                 ViewersView()
                             } label: {
-                                ListRow(title: "Viewers", systemImage: "person.2.fill", iconColor: Palette.playback, chevron: true) {
+                                ListRow(title: "Viewers", systemImage: "person.2.fill", chevron: true) {
                                     Text(connection.followedViewers.value).lineLimit(1)
                                 }
                             }
