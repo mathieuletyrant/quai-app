@@ -185,7 +185,7 @@ struct NotificationSettingsView: View {
         }
     }
 
-    private func save<Value>(_ path: WritableKeyPath<Components.Schemas.DevicePreferences, Value?>, _ value: Value) {
+    private func save<Value>(_ path: WritableKeyPath<Components.Schemas.DevicePreferences, Value?>, _ value: Value?) {
         guard var next = preferences else { return }
         next[keyPath: path] = value
         let saved = next
