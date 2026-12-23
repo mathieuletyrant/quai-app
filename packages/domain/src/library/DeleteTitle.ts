@@ -19,12 +19,13 @@ import type { CallRequest } from "../home/HomeLink.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { type ArrFile, isStillDownloading } from "../integrations/arr.ts"
 import type { FreeingClient } from "../integrations/downloadClients.ts"
-import { deleteMovie, radarrQueueRowsRead } from "../integrations/radarr.ts"
+import { libraryServiceOf } from "../integrations/libraryServices.ts"
 import { Seerr } from "../integrations/seerr.ts"
-import { deleteSeries, episodesRead, sonarrQueueRowsRead } from "../integrations/sonarr.ts"
+import { episodesRead } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
 import { Notifier } from "../push/Notifier.ts"
 import { DiskReadings } from "../storage/DiskReadings.ts"
+import { holdsOf } from "../storage/MediaDisks.ts"
 import { ownersOf, removersOf, removeWithFiles } from "../storage/TorrentRemoval.ts"
 import * as LibraryId from "./LibraryId.ts"
 import { deleteSeason, deletionSpace, hasNextSeasons, keepForNextSeasons, seasonShare } from "./TitleDeletion.ts"
@@ -135,9 +136,10 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
       /** Refused while Radarr or Sonarr has a download of it: its import would come after. */
       const notDownloading = (title: Title) =>
         Effect.gen(function*() {
-          const queue = yield* titles.required(title.kind === "movie" ? radarrQueueRowsRead : sonarrQueueRowsRead)
+          const library = libraryServiceOf(title.kind)
+          const queue = yield* titles.required(library.queueRowsRead)
           const queued = queue.records.some((row) =>
-            (title.kind === "movie" ? row.movieId : row.seriesId) === title.id && isStillDownloading(row) &&
+            library.queuedTitle(row) === title.id && isStillDownloading(row) &&
             // A season's: another season's download isn't in its way.
             (title.season === undefined || row.seasonNumber === title.season)
           )
@@ -235,7 +237,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
       const libraryCalls = ({ files, title }: WorkedOut, keep: boolean): ReadonlyArray<CallRequest> => {
         if (title.season !== undefined) return deleteSeason(title.id, title.season, files)
         if (keep) return keepForNextSeasons(title.id, files)
-        return [(title.kind === "movie" ? deleteMovie : deleteSeries)(title.id, { files: true })]
+        return [libraryServiceOf(title.kind).delete(title.id, { files: true })]
       }
 
       /** Out of Radarr or Sonarr, with its files; or only its files, for its next seasons or of one season. */
@@ -342,7 +344,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
             title: title.named,
             detail: `Deleted${back ? "" : copiesLeftWords(left)}`,
             ...(back ? { bytes: spaceBack } : {}),
-            holds: title.kind === "movie" ? "movies" : "shows"
+            holds: holdsOf[title.service]
           })
         })
 

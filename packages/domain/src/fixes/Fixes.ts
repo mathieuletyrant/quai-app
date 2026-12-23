@@ -22,6 +22,7 @@ import { atItsOwnPace, workedOutList } from "../home/WorkedOutList.ts"
 import { ManualImportRows } from "../integrations/arr.ts"
 import { excluding, settingsRead } from "../integrations/cleanuparr.ts"
 import { readJson } from "../integrations/Integration.ts"
+import { libraryServiceNamed } from "../integrations/libraryServices.ts"
 import * as maintainerr from "../integrations/maintainerr.ts"
 import {
   candidatesRead,
@@ -418,13 +419,9 @@ export class Fixes extends Context.Service<Fixes, {
           if (target.downloadId === undefined) {
             return yield* Effect.fail(new InvalidFix({ message: "This download has no id to import it by" }))
           }
-          const body = yield* write({
-            service: adapter.service,
-            method: "GET",
-            path: `/api/v3/manualimport?downloadId=${encodeURIComponent(target.downloadId)}&filterExistingFiles=true${
-              adapter.importHints(target)
-            }`
-          })
+          const body = yield* write(
+            libraryServiceNamed(adapter.service).manualImportCall(target.downloadId, adapter.importHints(target))
+          )
           const rows = readJson(ManualImportRows, body)
           if (Option.isNone(rows)) {
             return yield* Effect.fail(
@@ -455,12 +452,9 @@ export class Fixes extends Context.Service<Fixes, {
           const files = yield* Effect.fromResult(
             importFiles(adapter, { target, downloadId, rows, assignments, choices })
           )
-          yield* write({
-            service: adapter.service,
-            method: "POST",
-            path: "/api/v3/command",
-            body: { name: "ManualImport", importMode: "auto", files }
-          })
+          yield* write(
+            libraryServiceNamed(adapter.service).command({ name: "ManualImport", importMode: "auto", files })
+          )
         })
 
       /** What a No source fix misses: what an interactive search looks for, with how to run it. */
@@ -524,12 +518,7 @@ export class Fixes extends Context.Service<Fixes, {
                 onMedia(found, notADownload, (adapter, target) =>
                   isQueued(target)
                     // Never a new search: a blocklisted release is only replaced when the *arr looks again on its own.
-                    ? Effect.asVoid(write({
-                      service: adapter.service,
-                      method: "DELETE",
-                      path:
-                        `/api/v3/queue/${target.queueId}?removeFromClient=true&blocklist=${blocklist}&skipRedownload=true`
-                    }))
+                    ? Effect.asVoid(write(libraryServiceNamed(adapter.service).unqueue(target.queueId, { blocklist })))
                     : undefined)
               )
           )),

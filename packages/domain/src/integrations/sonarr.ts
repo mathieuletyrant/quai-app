@@ -11,6 +11,7 @@ import {
   ArrFiles,
   ArrImage,
   ArrImports,
+  arrLibrary,
   ArrRating,
   epochSeconds,
   grabMetadata,
@@ -22,13 +23,13 @@ import {
   lookedUpTitle,
   lookupRead,
   posterOf,
-  QueuePage,
   queuePageSize,
   ratingOf,
   runtimeAndGenres
 } from "./arr.ts"
 import { type HistoryRecord, historyWatcher, releaseOf, webhookEventOf } from "./arrHistory.ts"
 import type { Integration, TitleDeleted } from "./Integration.ts"
+import type { LibraryServiceApi, TitleEdit } from "./libraryService.ts"
 
 const Series = Schema.Struct({
   title: Schema.String,
@@ -465,11 +466,7 @@ export const SonarrCalendar = Schema.Array(Schema.Struct({
 export type SonarrCalendarEpisode = (typeof SonarrCalendar.Type)[number]
 
 /** The queue's rows, without the series and episodes: which episode, and whether it downloads. */
-export const sonarrQueueRowsRead: Read<typeof QueuePage.Type> & { readonly service: "sonarr" } = {
-  service: "sonarr",
-  path: `/api/v3/queue?page=1&pageSize=${queuePageSize}`,
-  schema: QueuePage
-}
+export const sonarrQueueRowsRead = arrLibrary("sonarr").queueRowsRead
 
 /** Sonarr deletes the series, with its files or leaving them on disk; it may be added again (no exclusion). */
 export const deleteSeries = (id: number, { files }: { readonly files: boolean }): CallRequest => ({
@@ -520,6 +517,26 @@ export const searchSeason = (id: number, seasonNumber: number): CallRequest => (
   body: { name: "SeasonSearch", seriesId: id, seasonNumber }
 })
 
+/** Sonarr monitors only what airs from now on of the series (its `future`): none of what it has is downloaded again. */
+export const monitorFutureOnly = (id: number): CallRequest => ({
+  service: "sonarr",
+  method: "POST",
+  path: "/api/v3/seasonpass",
+  body: { series: [{ id, monitored: true }], monitoringOptions: { monitor: "future" } }
+})
+
+/** Sonarr deletes these episode files, by its ids of them. */
+export const deleteEpisodeFiles = (episodeFileIds: ReadonlyArray<number>): CallRequest => ({
+  service: "sonarr",
+  method: "DELETE",
+  path: "/api/v3/episodefile/bulk",
+  body: { episodeFileIds: [...episodeFileIds] }
+})
+
+/** Sonarr's own search for these episodes and no other: a season or series search would look for upgrades too. */
+export const searchEpisodes = (episodeIds: ReadonlyArray<number>): CallRequest =>
+  arrLibrary("sonarr").command({ name: "EpisodeSearch", episodeIds: [...episodeIds] })
+
 /** Sonarr monitors these episodes or stops, by Sonarr's ids of them. */
 export const monitorEpisodes = (episodeIds: ReadonlyArray<number>, monitored: boolean): CallRequest => ({
   service: "sonarr",
@@ -536,14 +553,8 @@ export const monitorNextSeasons = (id: number, monitored: boolean): CallRequest 
   body: { seriesIds: [id], monitorNewItems: monitored ? "all" : "none" }
 })
 
-/** What Edit changes of a series: each left as it is when absent. */
-export interface SeriesEdit {
-  readonly qualityProfileId?: number
-  readonly rootFolderPath?: string
-  /** All it keeps. */
-  readonly tags?: ReadonlyArray<number>
-  readonly seriesType?: string
-}
+/** What Edit changes of a series: all a library service's. */
+export type SeriesEdit = TitleEdit
 
 /**
  * Sonarr changes the series' profile, root folder, tags or type. A new root folder moves its files
@@ -569,3 +580,18 @@ export const followSeries = (id: number): CallRequest => ({
   path: "/api/v3/series/editor",
   body: { seriesIds: [id], monitored: true, monitorNewItems: "all" }
 })
+
+/** Sonarr as a library service: the series. Their seasons and episodes are its own, read above. */
+export const sonarrLibrary: LibraryServiceApi<"sonarr", SonarrSeries> = {
+  ...arrLibrary("sonarr"),
+  kind: "series",
+  libraryId: LibraryId.series,
+  titlesRead: sonarrSeriesRead,
+  titleRead: sonarrOneSeriesRead,
+  filesRead: episodeFilesRead,
+  importsRead: seriesImportsRead,
+  queuedTitle: (row) => row.seriesId ?? undefined,
+  add: (body) => ({ service: "sonarr", method: "POST", path: "/api/v3/series", body }),
+  delete: deleteSeries,
+  edit: editSeries
+}

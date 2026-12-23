@@ -58,6 +58,19 @@ clients' only to an app that says it reads them (`AppReads`, the `x-quai-reads` 
 the rows that name them out for the others.
 _Avoid_: torrent client, downloader, qBittorrent (for whichever the home has)
 
+**Library service** (`LibraryServiceApi`, `packages/domain/src/integrations/libraryService.ts`; its
+name on the wire is `LibraryService`). The service that holds the titles of one kind and has them
+downloaded: Radarr the movies, Sonarr the series. What every one of them answers goes through one
+interface, each in its own API and in the same words: its titles, one title, its files and what they
+were imported from, its queue, its disks, the profiles, root folders and tags a title is added or
+edited with, adding a title, deleting it, editing it, its commands, its release search and a grab,
+a download's manual import and taking it out of the queue. Where a title's kind decides the
+service, Quai picks it by that kind (`libraryServiceOf`), and no module outside
+`integrations/` writes one of its paths: adding a library service, or a service's next API, is
+writing that interface for it. What only one of them has stays its own: a series' seasons and
+episodes are read in Sonarr's module.
+_Avoid_: arr (Prowlarr and Cleanuparr are *arr too, and hold no title), media manager
+
 **Media server** (`MediaServer`, `packages/domain/src/integrations/mediaServer.ts`). The service the
 home watches its titles on: Jellyfin, Plex or Silo. A home may have several: Quai reads every one
 Quai Home reaches (`mediaServersOf`), Jellyfin first, then Plex, then Silo. Everything Quai reads of

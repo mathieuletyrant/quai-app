@@ -1,5 +1,6 @@
-import type { JournalMetadatum, MediaFile, Release } from "@quai/api"
+import type { GrabRelease as AskedGrab, JournalMetadatum, MediaFile, Release } from "@quai/api"
 import { Schema } from "effect"
+import type { CallRequest } from "../home/HomeLink.ts"
 import type { Read } from "../home/HomeReads.ts"
 
 /**
@@ -579,4 +580,59 @@ export const grabMetadata = (
     { label: "Quality", value: release?.quality }
   ].flatMap(({ label, value }) => value === undefined || value === "" ? [] : [{ label, value }])
   return metadata.length === 0 ? {} : { metadata }
+}
+
+/** `GET /api/v3/diskspace`: every mount the service sees, the same disk often several times. */
+export const DiskSpaces = Schema.Array(Schema.Struct({
+  path: Schema.String,
+  freeSpace: Schema.Number,
+  totalSpace: Schema.Number
+}))
+export type DiskSpaces = typeof DiskSpaces.Type
+
+/** `GET /api/v3/rootfolder`: where the service keeps its titles. */
+export const RootFolders = Schema.Array(Schema.Struct({ path: Schema.String }))
+export type RootFolders = typeof RootFolders.Type
+
+/**
+ * What Radarr and Sonarr answer alike, at the same paths of their API v3: the part of a library
+ * service's interface (`libraryService.ts`) neither writes for itself.
+ */
+export const arrLibrary = <S extends "radarr" | "sonarr">(service: S) => {
+  type Of<A> = Read<A> & { readonly service: S }
+  const queueRowsRead: Of<typeof QueuePage.Type> = {
+    service,
+    path: `/api/v3/queue?page=1&pageSize=${queuePageSize}`,
+    schema: QueuePage
+  }
+  const qualityProfiles: Of<typeof QualityProfiles.Type> = { ...qualityProfilesRead(service), service }
+  const mountsRead: Of<DiskSpaces> = { service, path: "/api/v3/diskspace", schema: DiskSpaces }
+  const rootFoldersRead: Of<RootFolders> = { service, path: "/api/v3/rootfolder", schema: RootFolders }
+  const tags: Of<typeof Tags.Type> = { ...tagsRead(service), service }
+  return {
+    service,
+    queueRowsRead,
+    qualityProfilesRead: qualityProfiles,
+    mountsRead,
+    rootFoldersRead,
+    tagsRead: tags,
+    command: (body: unknown): CallRequest => ({ service, method: "POST", path: "/api/v3/command", body }),
+    releasesCall: (query: string): CallRequest => ({ service, method: "GET", path: `/api/v3/release?${query}` }),
+    grab: ({ guid, indexerId }: AskedGrab): CallRequest => ({
+      service,
+      method: "POST",
+      path: "/api/v3/release",
+      body: { guid, indexerId }
+    }),
+    manualImportCall: (downloadId: string, hints: string): CallRequest => ({
+      service,
+      method: "GET",
+      path: `/api/v3/manualimport?downloadId=${encodeURIComponent(downloadId)}&filterExistingFiles=true${hints}`
+    }),
+    unqueue: (queueId: number, { blocklist }: { readonly blocklist: boolean }): CallRequest => ({
+      service,
+      method: "DELETE",
+      path: `/api/v3/queue/${queueId}?removeFromClient=true&blocklist=${blocklist}&skipRedownload=true`
+    })
+  }
 }

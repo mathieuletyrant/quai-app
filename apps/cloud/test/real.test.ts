@@ -11,6 +11,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { moviesWithoutSource } from "@quai/domain/fixes/movies.ts"
 import { plannedDeletionFixes } from "@quai/domain/fixes/PlannedDeletion.ts"
 import { episodesWithoutSource } from "@quai/domain/fixes/series.ts"
+import { DiskSpaces } from "@quai/domain/integrations/arr.ts"
 import {
   queueCleanerJobRead,
   removalsRead,
@@ -59,7 +60,7 @@ import {
   SonarrSeries
 } from "@quai/domain/integrations/sonarr.ts"
 import { dayReleases } from "@quai/domain/releases/ReleaseDays.ts"
-import { DiskSpaces, mediaDisks } from "@quai/domain/storage/MediaDisks.ts"
+import { mediaDisks } from "@quai/domain/storage/MediaDisks.ts"
 import { Schema } from "effect"
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"

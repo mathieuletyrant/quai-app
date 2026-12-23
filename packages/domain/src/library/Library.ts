@@ -30,19 +30,20 @@ import { isOwnedBy, runningFlow } from "../flows/Owned.ts"
 import { HomeChanges } from "../home/HomeChanges.ts"
 import { HomeLink, linkedHome } from "../home/HomeLink.ts"
 import { HomeReads, type Read } from "../home/HomeReads.ts"
-import { deletedFilesRead, libraryImportsRead, lookupRead, qualityProfilesRead, tagsRead } from "../integrations/arr.ts"
+import { deletedFilesRead, libraryImportsRead, lookupRead } from "../integrations/arr.ts"
 import { readJson } from "../integrations/Integration.ts"
+import type { LibraryServiceApi } from "../integrations/libraryService.ts"
+import { libraryServiceOf, libraryServices } from "../integrations/libraryServices.ts"
 import {
-  editMovie,
   libraryMovie,
   monitorMovie,
   movieFilesRead,
+  movieLookupPath,
   type RadarrMovie,
   radarrMoviesRead,
   searchMovie
 } from "../integrations/radarr.ts"
 import {
-  editSeries,
   episodeFilesRead,
   episodeLabel,
   episodesRead,
@@ -52,17 +53,17 @@ import {
   monitorNextSeasons,
   monitorSeason,
   monitorSeries,
+  searchEpisodes,
   seasonsToAdd,
   sonarrSeriesRead
 } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
 import { grabRelease, searchReleases } from "../releases/InteractiveSearch.ts"
-import { diskReads, readMediaDisks } from "../storage/MediaDisks.ts"
+import { readMediaDisks } from "../storage/MediaDisks.ts"
 import { AddedToPick } from "./AddedToPick.ts"
 import {
   Added,
   addedText,
-  type AddedTitle,
   type AddPlan,
   addPlan,
   amongListed,
@@ -73,7 +74,6 @@ import {
   looked,
   Lookup,
   misasked,
-  movieLookupPath,
   SeriesLookup,
   seriesLookupTerm
 } from "./AddTitle.ts"
@@ -254,12 +254,12 @@ export class Library extends Context.Service<Library, {
        * Radarr's or Sonarr's quality profiles, root folders and tags; none when it didn't list its
        * profiles or folders. Tags it didn't list are left out: the rest still shows.
        */
-      const offeredBy = (service: "radarr" | "sonarr") =>
+      const offeredBy = (library: LibraryServiceApi) =>
         Effect.map(
           Effect.all([
-            reads.read(qualityProfilesRead(service)),
-            reads.read(diskReads[service].roots),
-            reads.read(tagsRead(service))
+            reads.read(library.qualityProfilesRead),
+            reads.read(library.rootFoldersRead),
+            reads.read(library.tagsRead)
           ], { concurrency: "unbounded" }),
           ([profiles, folders, tags]): Option.Option<Offered> =>
             Option.isNone(profiles) || Option.isNone(folders)
@@ -282,7 +282,7 @@ export class Library extends Context.Service<Library, {
         Effect.gen(function*() {
           const parsed = yield* wholeTitle(libraryId)
           if (parsed.kind === "movie") {
-            const [movie, offered] = yield* Effect.all([movieOf(parsed.id), offeredBy("radarr")], {
+            const [movie, offered] = yield* Effect.all([movieOf(parsed.id), offeredBy(libraryServices.movie)], {
               concurrency: "unbounded"
             })
             const files = movie.hasFile === true ? yield* required(movieFilesRead(movie.id)) : []
@@ -292,7 +292,7 @@ export class Library extends Context.Service<Library, {
             seriesOf(parsed.id),
             required(episodesRead(parsed.id)),
             required(episodeFilesRead(parsed.id)),
-            offeredBy("sonarr")
+            offeredBy(libraryServices.series)
           ], { concurrency: "unbounded" })
           return { ...seriesDetail(series, episodes, files, yield* nowSeconds), ...editOf(series, offered) }
         })
@@ -343,7 +343,7 @@ export class Library extends Context.Service<Library, {
               service,
               title: movie.title,
               text: `Searched for: ${movie.title}`,
-              body: searchMovie(movie.id).body
+              call: searchMovie(movie.id)
             }
           }
           const { missing, series, service } = missed
@@ -352,20 +352,17 @@ export class Library extends Context.Service<Library, {
             service,
             title: series.title,
             text: `Searched for ${count}: ${series.title}`,
-            // Only the episodes missing: a season or series search would look for upgrades too.
-            body: { name: "EpisodeSearch", episodeIds: missing.map((episode) => episode.id) }
+            // Only the episodes missing.
+            call: searchEpisodes(missing.map((episode) => episode.id))
           }
         })
 
       const search = (libraryId: LibraryId.LibraryId) =>
         Effect.gen(function*() {
-          const { body, service, text, title } = yield* searchCommand(libraryId)
+          const { call, service, text, title } = yield* searchCommand(libraryId)
           yield* journal.outcome(
             { level: "info", source: service, kind: "library.search", text, title },
-            reads.write(
-              { service, method: "POST", path: "/api/v3/command", body },
-              (message) => new LibraryFailed({ message })
-            )
+            reads.write(call, (message) => new LibraryFailed({ message }))
           )
         })
 
@@ -443,26 +440,23 @@ export class Library extends Context.Service<Library, {
           return yield* fromLookup(Option.map(series, (found) => found[0] ?? "unknown"), "Sonarr")
         })
 
-      const serviceOf = (title: TitleIds) => title.kind === "movie" ? "radarr" as const : "sonarr" as const
-
-      /** The service adding the title: not found when Quai Home doesn't reach it. */
+      /** The library service adding the title: not found when Quai Home doesn't reach it. */
       const reachedFor = (title: TitleIds) =>
         Effect.gen(function*() {
-          const service = serviceOf(title)
-          if (!(yield* reads.services).includes(service)) return yield* new HttpApiError.NotFound()
-          return service
+          const library = libraryServiceOf(title.kind)
+          if (!(yield* reads.services).includes(library.service)) return yield* new HttpApiError.NotFound()
+          return library
         })
 
-      /** What adding to Radarr or Sonarr offers: its titles (the last added), profiles and folders. */
-      const choicesFrom = (service: "radarr" | "sonarr") =>
+      /** What adding to a library service offers: its titles (the last added), profiles and folders. */
+      const choicesFrom = (library: LibraryServiceApi) =>
         Effect.gen(function*() {
-          // Only how each title was added is read: Radarr's and Sonarr's lists alike.
-          const added: Effect.Effect<Option.Option<ReadonlyArray<AddedTitle>>, HomeOffline> = service === "radarr"
-            ? reads.read(radarrMoviesRead)
-            : reads.read(sonarrSeriesRead)
-          const [titles, offered] = yield* Effect.all([added, offeredBy(service)], { concurrency: "unbounded" })
+          // Only how each title was added is read: every library service lists it alike.
+          const [titles, offered] = yield* Effect.all([reads.read(library.titlesRead), offeredBy(library)], {
+            concurrency: "unbounded"
+          })
           if (Option.isNone(titles) || Option.isNone(offered)) {
-            return yield* failed(`${serviceName[service]} didn't answer`)
+            return yield* failed(`${serviceName[library.service]} didn't answer`)
           }
           const { folders, profiles, tags } = offered.value
           return choicesOf(titles.value, profiles, folders, tags)
@@ -470,9 +464,10 @@ export class Library extends Context.Service<Library, {
 
       const choices = (title: TitleIds) =>
         Effect.gen(function*() {
-          const service = yield* reachedFor(title)
+          const library = yield* reachedFor(title)
+          const { service } = library
           const [offered, found] = yield* Effect.all([
-            choicesFrom(service),
+            choicesFrom(library),
             title.kind === "series" ? lookup(title) : Effect.succeed(undefined)
           ], { concurrency: "unbounded" })
           const settings = chosenSettings(offered, {}, serviceName[service])
@@ -496,10 +491,6 @@ export class Library extends Context.Service<Library, {
               : {})
           }
         })
-
-      /** The title's library id. */
-      const libraryIdOf = (request: AddTitle, id: number) =>
-        request.kind === "movie" ? LibraryId.movie(id) : LibraryId.series(id)
 
       /** Runs what adding the title takes, in the journal; Radarr's or Sonarr's id of it. */
       const run = (
@@ -530,10 +521,11 @@ export class Library extends Context.Service<Library, {
 
       const add = (device: { readonly name: string }, request: AddTitle) =>
         Effect.gen(function*() {
-          const service = yield* reachedFor(request)
+          const library = yield* reachedFor(request)
+          const { service } = library
           const wrong = misasked(request)
           if (wrong !== undefined) return yield* failed(wrong)
-          const [offered, found] = yield* Effect.all([choicesFrom(service), lookup(request)], {
+          const [offered, found] = yield* Effect.all([choicesFrom(library), lookup(request)], {
             concurrency: "unbounded"
           })
           const settings = chosenSettings(offered, request, serviceName[service])
@@ -557,7 +549,7 @@ export class Library extends Context.Service<Library, {
               request.kind === "movie" ? FixId.notMonitoredMovie(id) : FixId.notMonitoredSeries(id)
             )
           }
-          return { id: libraryIdOf(request, id) }
+          return { id: library.libraryId(id) }
         })
 
       /**
@@ -711,16 +703,14 @@ export class Library extends Context.Service<Library, {
       const edit = (libraryId: LibraryId.LibraryId, asked: EditTitle) =>
         Effect.gen(function*() {
           const parsed = yield* wholeTitle(libraryId)
-          const service = parsed.kind === "movie" ? "radarr" as const : "sonarr" as const
-          const held: Effect.Effect<Edited, TitleError> = parsed.kind === "movie"
-            ? movieOf(parsed.id)
-            : seriesOf(parsed.id)
+          const library = libraryServiceOf(parsed.kind)
+          const { service } = library
           // The root folders are the costly read (the service scans them): only for a new folder.
           const [has, profiles, roots, tags] = yield* Effect.all([
-            held,
-            listedFor(asked.qualityProfileId, qualityProfilesRead(service)),
-            listedFor(asked.rootFolderPath, diskReads[service].roots),
-            listedFor(asked.tags, tagsRead(service))
+            titles.held(parsed),
+            listedFor(asked.qualityProfileId, library.qualityProfilesRead),
+            listedFor(asked.rootFolderPath, library.rootFoldersRead),
+            listedFor(asked.tags, library.tagsRead)
           ], { concurrency: "unbounded" })
           const offered = { profiles, folders: roots.map((folder) => folder.path), tags }
           const plan = editPlan(asked, editChoices(has, offered), parsed.kind, serviceName[service])
@@ -738,10 +728,7 @@ export class Library extends Context.Service<Library, {
               metadata: plan.metadata,
               title: has.title
             },
-            reads.write(
-              parsed.kind === "movie" ? editMovie(parsed.id, plan.changes) : editSeries(parsed.id, plan.changes),
-              failed
-            )
+            reads.write(library.edit(parsed.id, plan.changes), failed)
           )
         })
 

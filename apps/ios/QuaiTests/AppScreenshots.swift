@@ -294,6 +294,8 @@ struct AppScreenshots {
             connection.upcoming != nil && connection.library != nil && connection.services != nil
         }
         try await Self.settle()
+        // On a slow simulator the tiles are drawn before they take a drag: wait for the first one.
+        try await Self.until("a view of the Home that takes a drag") { !Self.dragInteractions(in: window).isEmpty }
         let drags = Self.dragInteractions(in: window)
         try #require(!drags.isEmpty, "no view of the Home takes a drag")
         let lifts = stride(from: 200.0, to: window.bounds.height - 120, by: 20).map { height in

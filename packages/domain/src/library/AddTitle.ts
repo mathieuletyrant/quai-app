@@ -2,6 +2,7 @@ import type { AddSearch, AddTitle } from "@quai/api"
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
 import { epochSeconds, type QualityProfiles, type Tags } from "../integrations/arr.ts"
+import { libraryServices } from "../integrations/libraryServices.ts"
 import { monitorMovie, searchMovie } from "../integrations/radarr.ts"
 import { followSeries, monitorSeasonsOf, searchSeason } from "../integrations/sonarr.ts"
 
@@ -13,9 +14,6 @@ import { followSeries, monitorSeasonsOf, searchSeason } from "../integrations/so
  * the folder or the tags were chosen. Radarr's or Sonarr's own lookup is the rest of the body, as their sites
  * send it.
  */
-
-/** Radarr's lookup of one movie by TMDB id: a 404 when TMDB doesn't know it. */
-export const movieLookupPath = (tmdbId: number) => `/api/v3/movie/lookup/tmdb?tmdbId=${tmdbId}`
 
 /**
  * Sonarr's lookup term for one series: its TVDB id, Sonarr's own, else its TMDB id (For you, a
@@ -334,13 +332,13 @@ export const addPlan = (lookup: Lookup, settings: AddSettings, request: AddTitle
     if (held.id !== undefined) return movieHeld(held.id, held.hasFile === true, settled)
     return {
       _tag: "Post",
-      call: { service: "radarr", method: "POST", path: "/api/v3/movie", body: movieBody(lookup, settings, settled) }
+      call: libraryServices.movie.add(movieBody(lookup, settings, settled))
     }
   }
   if (held.id !== undefined) return seriesHeld(held.id, request)
   return {
     _tag: "Post",
-    call: { service: "sonarr", method: "POST", path: "/api/v3/series", body: seriesBody(lookup, settings, request) }
+    call: libraryServices.series.add(seriesBody(lookup, settings, request))
   }
 }
 
