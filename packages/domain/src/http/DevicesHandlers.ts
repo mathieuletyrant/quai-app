@@ -5,7 +5,8 @@ import {
   type JournalNote,
   NoNotificationToken,
   NotificationRefused,
-  QuaiApi
+  QuaiApi,
+  sameViewers
 } from "@quai/api"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder, HttpApiError } from "effect/http-api"
@@ -122,15 +123,21 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
           // iPhone chose stays, else that app's switches become its notifications.
           const { alerts: older, mutedAlerts: _, ...chosen } = payload
           const reads = yield* AppReads
-          const were = notifiedAlertKinds(yield* devices.preferences(device.id))
+          const before = yield* devices.preferences(device.id)
+          const were = notifiedAlertKinds(before)
           const notifiedAlerts = chosen.notifiedAlerts === undefined
             ? (older === undefined ? were : notifiedByPerIphoneSettings(older))
             // A kind its app doesn't read (VPN down) stays as it was.
             : notifiedWithUnread(reads, chosen.notifiedAlerts, were)
-          const saved = yield* devices.setPreferences(device.id, { ...chosen, notifiedAlerts })
-          // The viewers it follows may have changed: what plays is its own, or no longer, at once.
-          // Saved without them (an older app) is everyone again, which changes it too.
-          yield* activities.playbacksAgain(notifier.send)
+          // An older app knows no viewers and sends none: those this iPhone chose stay.
+          const viewers = chosen.viewers ?? before.viewers
+          const saved = yield* devices.setPreferences(device.id, {
+            ...chosen,
+            ...(viewers === undefined ? {} : { viewers }),
+            notifiedAlerts
+          })
+          // The viewers it follows changed: what plays is its own, or no longer, at once.
+          if (!sameViewers(before.viewers, viewers)) yield* activities.playbacksAgain(notifier.send)
           return { ...saved, notifiedAlerts: notifiedAlerts.filter(readableKind(reads)) }
         }))
       .handle("action", ({ payload }) =>

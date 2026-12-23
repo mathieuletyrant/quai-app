@@ -258,11 +258,12 @@ const downloadRemoved = (activity: Activity, event: FlowEvent, now: number): Cha
 
 const withData = (activity: Activity, event: FlowEvent, now: number): Activity => {
   const moved = movedOn(activity.values.progress, event.values?.progress)
-  // A playback's reading says again what it is: the title it is of may come after it started.
+  // A playback's reading says again what it is: the title it is of may come after it started, and
+  // one that no longer says it (its server didn't answer for the title) takes nothing away.
   const playback = event.subject === undefined ? undefined : playbackOf(event.subject)
   return {
     ...activity,
-    ...(playback === undefined ? {} : { playback }),
+    ...(playback === undefined ? {} : { playback: { ...activity.playback, ...playback } }),
     values: dataValues(activity, event),
     tone: dataTone(activity, event, moved),
     movedAt: moved ? now : activity.movedAt,

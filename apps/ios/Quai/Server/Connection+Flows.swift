@@ -3,8 +3,7 @@ import OpenAPIRuntime
 
 // This iPhone's own flows (GLOSSARY: Flow), and what they are built from.
 extension Connection {
-    /// This iPhone's flows in full, as the editor changes them; a playback flow with the players
-    /// (GLOSSARY) it can follow. Another iPhone has its own.
+    /// This iPhone's flows in full, as the editor changes them. Another iPhone has its own.
     func listFlows() async throws -> [Components.Schemas.Flow] {
         try await reading { try await $0.listFlows().ok.body.json }
     }

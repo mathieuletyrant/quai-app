@@ -174,6 +174,13 @@ export type FollowedViewers = typeof FollowedViewers.Type
 export const followsEveryone = (viewers: FollowedViewers | undefined): boolean =>
   viewers === undefined || (viewers.names.length === 0 && !viewers.notNamed)
 
+/** Whether two choices follow the same playbacks: nothing chosen and everyone are one. */
+export const sameViewers = (one: FollowedViewers | undefined, other: FollowedViewers | undefined): boolean => {
+  if (followsEveryone(one) || followsEveryone(other)) return followsEveryone(one) && followsEveryone(other)
+  return one!.notNamed === other!.notNamed && one!.names.length === other!.names.length &&
+    one!.names.every((name) => other!.names.includes(name))
+}
+
 /** Whether an iPhone that chose `viewers` follows a playback of `viewer` (absent: its server named none). */
 export const followsViewer = (viewers: FollowedViewers | undefined, viewer: string | undefined): boolean =>
   viewers === undefined || followsEveryone(viewers) ||

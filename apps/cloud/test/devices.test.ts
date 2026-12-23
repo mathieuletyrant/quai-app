@@ -689,6 +689,40 @@ describe("the viewers an iPhone follows", () => {
         values: { paused: false }
       })
       expect((yield* phone.devices.activities())[0]?.playback?.title).toEqual({ kind: "movie", tmdbId: 438631 })
+      // A reading that no longer says it (the server didn't answer for the title) takes it not away.
+      yield* engine.handle({ type: "playback.progress", subject: dune.subject, values: { paused: true } })
+      const playback = (yield* phone.devices.activities())[0]?.playback
+      expect(playback?.title).toEqual({ kind: "movie", tmdbId: 438631 })
+      expect(playback?.viewer).toBe("Admin")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("preferences saved by an older app, without viewers: those this iPhone chose stay", () =>
+    Effect.gen(function*() {
+      const phone = yield* pairedTo({})
+      const engine = yield* Activities
+      const chosen = { names: ["Admin"], notNamed: true }
+      yield* phone.devices.savePreferences({ payload: { viewers: chosen } })
+      const saved = yield* phone.devices.savePreferences({ payload: { notifiedAlerts: ["serviceDown"] } })
+      expect(saved.viewers).toEqual(chosen)
+      expect((yield* phone.devices.preferences()).viewers).toEqual(chosen)
+      yield* engine.handle([started("Outlander", "Guest"), started("Dune", "Admin")])
+      expect(titles(yield* phone.devices.activities())).toEqual(["Dune"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("preferences saved with the same viewers: what plays is not heard again, its next reading is", () =>
+    Effect.gen(function*() {
+      const mine = yield* pairedTo({})
+      const engine = yield* Activities
+      const outlander = started("Outlander", "Guest")
+      yield* mine.devices.savePreferences({ payload: { viewers: { names: ["Admin"], notNamed: false } } })
+      yield* engine.handle(outlander)
+      // Paired after it started, with no one following it: nothing of it runs for this iPhone yet.
+      const other = yield* julie
+      yield* other.devices.savePreferences({ payload: { notifiedAlerts: ["serviceDown"] } })
+      yield* other.devices.savePreferences({ payload: { viewers: { names: [], notNamed: false } } })
+      expect(titles(yield* other.devices.activities())).toEqual([])
+      yield* engine.handle({ ...outlander, type: "playback.progress", values: { paused: false } })
+      expect(titles(yield* other.devices.activities())).toEqual(["Outlander"])
     }).pipe(Effect.provide(TestApp)))
 })
 
