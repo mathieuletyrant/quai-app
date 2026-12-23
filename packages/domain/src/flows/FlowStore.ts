@@ -31,6 +31,29 @@ const decodeSeeded = Schema.decodeUnknownOption(Seeded)
 
 const isBuiltIn = (id: string) => builtInFlows.some((shipped) => shipped.id === id)
 
+/**
+ * The labels a built-in flow's step was shipped with before, by flow and step event: an iPhone's
+ * copy that still has one reads the label shipped now. Its own words on that step are kept.
+ */
+const labelsBefore: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<string>>>>> = {
+  // "Importing" showed from the import done on, while the media server was awaited.
+  download: { "media.imported": ["Importing"] }
+}
+
+/** An iPhone's flow with the labels shipped now, where it kept those shipped before. */
+export const relabelled = (flow: Flow): Flow => {
+  const before = labelsBefore[flow.id]
+  const shipped = builtInFlows.find((builtIn) => builtIn.id === flow.id)
+  if (before === undefined || shipped === undefined) return flow
+  return {
+    ...flow,
+    steps: flow.steps.map((step) => {
+      const now = shipped.steps.find((candidate) => candidate.on === step.on)
+      return now !== undefined && before[step.on]?.includes(step.label) === true ? { ...step, label: now.label } : step
+    })
+  }
+}
+
 /** A key under `flows/` and what it holds: one iPhone's flow, or a flow of the home from before (one segment). */
 const keyParts = (key: string): { readonly deviceId: string; readonly id: string } | null => {
   const [deviceId, id, ...rest] = key.slice(flowsPrefix.length).split("/")
@@ -96,7 +119,10 @@ export class FlowStore extends Context.Service<FlowStore, {
             const parts = keyParts(doc.key)
             const flow = decode(doc.value)
             if (parts === null || !paired.has(parts.deviceId) || Option.isNone(flow)) continue
-            flows.set(parts.deviceId, [...(flows.get(parts.deviceId) ?? []), { ...flow.value, id: parts.id }])
+            flows.set(parts.deviceId, [
+              ...(flows.get(parts.deviceId) ?? []),
+              relabelled({ ...flow.value, id: parts.id })
+            ])
           }
           return flows
         })

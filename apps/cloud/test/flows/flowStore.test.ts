@@ -36,6 +36,37 @@ describe("each iPhone's flows", () => {
       )
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("an iPhone paired before the step was renamed reads Imported, on the label it never changed alone", () =>
+    Effect.gen(function*() {
+      const home = yield* connectedHome
+      const store = yield* FlowStore
+      const phone = yield* pair("Mathieu")
+      const download = builtInFlows.find((flow) => flow.id === "download")!
+      const before = (label: string) => ({
+        ...download,
+        color: "#123456",
+        steps: download.steps.map((step) => step.on === "media.imported" ? { ...step, label } : step)
+      })
+      const labels = (flows: ReadonlyArray<typeof download>, id: string) =>
+        flows.find((flow) => flow.id === id || flow.id === `${phone}:${id}`)!.steps.map((step) => step.label)
+
+      // Seeded first: what follows is what it kept since.
+      yield* store.of(phone)
+      // As shipped before: its other edits are kept, for the app and for the engine.
+      home.documents.set(`flows/${phone}/download`, before("Importing"))
+      // The same words on a flow of its own, and on another step: left as they are.
+      home.documents.set(`flows/${phone}/anime`, { ...before("Importing"), id: "anime", name: "Anime", builtIn: false })
+      const mine = yield* store.of(phone)
+      expect(labels(mine, "download")).toEqual(["Searching", "Downloading", "Imported", "Ready to watch"])
+      expect(mine.find((flow) => flow.id === "download")!.color).toBe("#123456")
+      expect(labels(yield* store.all, "download")).toEqual(["Searching", "Downloading", "Imported", "Ready to watch"])
+      expect(labels(mine, "anime")).toContain("Importing")
+
+      // A label it chose is its own.
+      home.documents.set(`flows/${phone}/download`, before("Copying"))
+      expect(labels(yield* store.of(phone), "download")).toContain("Copying")
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("the home's flows from before, and the choices each iPhone made on them, aren't carried over", () =>
     Effect.gen(function*() {
       const home = yield* connectedHome
