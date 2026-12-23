@@ -38,6 +38,9 @@ export const Timing = {
 /** Pushes one home may ask for in `Timing.pushWindowMs`: a few iPhones following a few downloads stay far under it. */
 export const pushLimit = 300
 
+/** Connections that haven't proved their key yet, at once: each may hold a message of `maxHomeMessageBytes` in memory. */
+export const maxUnprovenConnections = 8
+
 /** One of the app's requests, as relayed to its home, and what the home answered. */
 export type AppRelayRequest = Omit<HomeProtocol.AppRequest, "_tag" | "id">
 export interface AppRelayResponse {
@@ -299,6 +302,7 @@ export class HomeLinks extends Context.Service<HomeLinks, {
         )
       })
 
+    let unproven = 0
     const serve = (socket: Socket.Socket) =>
       Effect.gen(function*() {
         const pull = yield* Socket.readerString(socket)
@@ -309,6 +313,9 @@ export class HomeLinks extends Context.Service<HomeLinks, {
             Effect.catch((error) => Effect.logDebug(`could not send ${message._tag}`, error))
           )
         const close = (code: number, reason: string) => Effect.ignore(writer.write(new Socket.CloseEvent(code, reason)))
+
+        // Closed with no Refused: its home did nothing wrong, and tries again as after any cut.
+        if (unproven >= maxUnprovenConnections) return yield* close(1013, "too many connections proving their key")
 
         const frames: Array<string> = []
         const lastHeard = yield* Ref.make(yield* Clock.currentTimeMillis)
@@ -379,7 +386,8 @@ export class HomeLinks extends Context.Service<HomeLinks, {
           return { _tag: "Accepted", homeId, introduced }
         })
 
-        const outcome = yield* handshake
+        unproven++
+        const outcome = yield* Effect.ensuring(handshake, Effect.sync(() => unproven--))
         const now = yield* Clock.currentTimeMillis
         if (outcome._tag === "Refused") {
           const { homeId, introduced, outdated, reason } = outcome

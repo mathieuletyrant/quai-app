@@ -10,7 +10,7 @@ import { HttpRouter, HttpServer } from "effect/http"
 import { Socket } from "effect/socket"
 import { TestClock } from "effect/testing"
 import { createPublicKey, generateKeyPairSync, sign } from "node:crypto"
-import { HomeLinks, HomeRoute } from "../../src/home/HomeLinks.ts"
+import { HomeLinks, HomeRoute, maxUnprovenConnections, Timing } from "../../src/home/HomeLinks.ts"
 import { makeApns } from "../../src/push/ApnsClient.ts"
 import { settle } from "../fakeHome.ts"
 import { makeLinkedHome, otherHomeKey } from "./linkedHome.ts"
@@ -213,6 +213,33 @@ describe("home link", () => {
       const relay = Option.getOrThrow(yield* (yield* HomeLinks).relayOf(first.homeId))
       expect((yield* relay({ method: "GET", path: "/api/library", headers: {} })).body).toBe("\"again\"")
       expect(first.appRequests).toEqual([])
+    }).pipe(Effect.provide(Links)))
+
+  it.effect("closes a connection past the limit of those that haven't proved their key, without refusing its home", () =>
+    Effect.gen(function*() {
+      for (let count = 0; count < maxUnprovenConnections; count++) {
+        const stalled = yield* makeLinkedHome({ noProof: true, privateKey: otherHomeKey() })
+        yield* stalled.open
+        expect(stalled.state.closed).toBe(false)
+      }
+      const over = yield* makeLinkedHome()
+      yield* over.open
+      expect(over.state.closed).toBe(true)
+      expect(over.received).toEqual([])
+      expect((yield* (yield* HomeLinks).status).refused).toEqual([])
+
+      yield* TestClock.adjust(Timing.handshakeMs)
+      yield* settle
+      yield* over.connect
+      expect(yield* homeIds).toEqual([over.homeId])
+    }).pipe(Effect.provide(Links)))
+
+  it.effect("a linked home no longer counts among those that haven't proved their key", () =>
+    Effect.gen(function*() {
+      for (let count = 0; count <= maxUnprovenConnections; count++) {
+        yield* (yield* makeLinkedHome({ privateKey: otherHomeKey() })).connect
+      }
+      expect(yield* homeIds).toHaveLength(maxUnprovenConnections + 1)
     }).pipe(Effect.provide(Links)))
 
   it.effect("pings every 20 s; a home silent for 60 s is dropped", () =>

@@ -36,6 +36,8 @@ export interface LinkedHomeOptions {
   readonly privateKey?: KeyObject
   /** Doesn't answer Pings. */
   readonly deaf?: boolean
+  /** Doesn't answer the Challenge: its handshake stays open. */
+  readonly noProof?: boolean
 }
 
 const close = Symbol("close")
@@ -75,7 +77,7 @@ export const makeLinkedHome = (options: LinkedHomeOptions = {}) =>
 
     const responders: Responders = {
       Challenge: (message) =>
-        HomeProtocol.Proof.make({
+        options.noProof === true ? null : HomeProtocol.Proof.make({
           signature: sign(
             null,
             Buffer.from(HomeProtocol.challengePayload(message.nonce)),

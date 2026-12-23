@@ -3,10 +3,10 @@ import { Config, Effect, Layer } from "effect"
 import { createServer } from "node:http"
 
 /**
- * The largest message the home link carries. The reference home's uncompressed Library answer is about
- * 4 MiB: this leaves headroom without leaving `ws`'s 100 MiB default to peers that haven't proved their key.
+ * The largest message the home link carries, twice the reference home's uncompressed Library answer (about
+ * 4 MiB), in place of `ws`'s 100 MiB default: a peer that hasn't proved its key is held to it too.
  */
-export const maxHomeMessageBytes = 16 * 1024 * 1024
+export const maxHomeMessageBytes = 8 * 1024 * 1024
 
 /** The Cloud's HTTP server, on `port`, with its home link's messages bounded before the handshake. */
 export const httpServerLayer = (port: number) =>
