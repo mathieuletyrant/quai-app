@@ -5,7 +5,7 @@ import { HomeError, offlineMessage } from "@quai/domain/home/HomeLink.ts"
 import { PublicAccess } from "@quai/domain/PublicAccess.ts"
 import { Apns, ApnsError } from "@quai/domain/push/Apns.ts"
 import { ServerInfo } from "@quai/domain/Version.ts"
-import { Clock, Config, Context, Deferred, Effect, Layer, Option, Redacted, Ref, Schema } from "effect"
+import { Clock, Config, Context, Deferred, Effect, Layer, Option, Random, Redacted, Ref, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Socket } from "effect/socket"
 import { createPublicKey, randomBytes, verify } from "node:crypto"
@@ -30,6 +30,8 @@ export const Timing = {
   silenceMs: 60_000,
   /** Hello and Proof must each come within this. */
   handshakeMs: 10_000,
+  /** One log line at most in this time for the unproven connections closed to let others in. */
+  evictionLogMs: 60_000,
   /** A home may ask for `pushLimit` pushes in this time; past it they are refused until it has passed. */
   pushWindowMs: 60_000,
   /** How often the Cloud closes the channels of homes gone for good, and forgets the pushes of quiet ones. */
@@ -38,6 +40,13 @@ export const Timing = {
 
 /** Pushes one home may ask for in `Timing.pushWindowMs`: a few iPhones following a few downloads stay far under it. */
 export const pushLimit = 300
+
+/**
+ * Connections that haven't proved their key yet, at once: each may hold a message of
+ * `HomeProtocol.maxMessageBytes` in memory. One more closes any one of them, so idle ones never keep a home
+ * out, and a peer opening connections in a loop doesn't close every home's before its proof.
+ */
+export const maxUnprovenConnections = 8
 
 /** One of the app's requests, as relayed to its home, and what the home answered. */
 export type AppRelayRequest = Omit<HomeProtocol.AppRequest, "_tag" | "id">
@@ -292,6 +301,25 @@ export class HomeLinks extends Context.Service<HomeLinks, {
         )
       })
 
+    /** Completed to close a connection that hasn't proved its key. */
+    const unproven = new Set<Deferred.Deferred<void>>()
+    let unloggedEvictions = 0
+    let nextEvictionLogAt = 0
+    /** Makes room for one more unproven connection: closes any one of them when every place is taken. */
+    const makeRoom = Effect.gen(function*() {
+      if (unproven.size < maxUnprovenConnections) return
+      const picked = [...unproven][Math.floor((yield* Random.next) * unproven.size)]!
+      unproven.delete(picked)
+      yield* Deferred.succeed(picked, undefined)
+      unloggedEvictions++
+      const now = yield* Clock.currentTimeMillis
+      if (now < nextEvictionLogAt) return
+      yield* Effect.logWarning(
+        `closed ${unloggedEvictions} of the connections that hadn't proved their key, to let others in`
+      )
+      unloggedEvictions = 0
+      nextEvictionLogAt = now + Timing.evictionLogMs
+    })
     const serve = (socket: Socket.Socket) =>
       Effect.gen(function*() {
         const pull = yield* Socket.readerString(socket)
@@ -372,7 +400,14 @@ export class HomeLinks extends Context.Service<HomeLinks, {
           return { _tag: "Accepted", homeId, introduced }
         })
 
-        const outcome = yield* handshake
+        const evicted = yield* Deferred.make<void>()
+        yield* makeRoom
+        unproven.add(evicted)
+        const outcome = yield* Effect.raceFirst(handshake, Effect.as(Deferred.await(evicted), null)).pipe(
+          Effect.ensuring(Effect.sync(() => unproven.delete(evicted)))
+        )
+        // Closed with no Refused: its home did nothing wrong, and tries again as after any cut.
+        if (outcome === null) return yield* close(1013, "too many connections proving their key")
         const now = yield* Clock.currentTimeMillis
         if (outcome._tag === "Refused") {
           const { homeId, introduced, outdated, reason } = outcome

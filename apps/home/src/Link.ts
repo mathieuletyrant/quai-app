@@ -214,7 +214,16 @@ export class Link extends Context.Service<Link, {
                 ? { status: 503, body: JSON.stringify({ _tag: "HomeOffline", message: startingMessage }) }
                 : { status: 404, body: "" }
               : yield* handler(request)
-            yield* write(HomeProtocol.AppResponse.make({ id, ...answer }))
+            const response = HomeProtocol.AppResponse.make({ id, ...answer })
+            const bytes = Buffer.byteLength(JSON.stringify(response))
+            if (bytes <= HomeProtocol.maxMessageBytes) return yield* write(response)
+            // Sent, it would have the Cloud close the link, and every other request fail with it.
+            yield* Effect.logWarning(
+              `the answer to ${request.method} ${
+                request.path.split("?")[0]
+              } is ${bytes} bytes, over the ${HomeProtocol.maxMessageBytes} the link to the cloud carries: not sent`
+            )
+            yield* write(HomeProtocol.AppResponse.make({ id, status: 500, body: "" }))
           })
 
         /** What APNs answered a push still waiting on this connection. */

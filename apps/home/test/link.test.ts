@@ -172,6 +172,38 @@ describe("link", () => {
       })
     ))
 
+  it.effect("answers 500 in place of an answer too large for the home link, and stays linked", () =>
+    withLink(({ connections }) =>
+      Effect.gen(function*() {
+        const link = yield* Link
+        yield* link.answerApp((request) =>
+          Effect.succeed({
+            status: 200,
+            body: "x".repeat(Number(new URLSearchParams(request.path.split("?")[1]).get("bytes")))
+          })
+        )
+        const connection = yield* linked(connections)
+        const ask = (id: string, bytes: number) =>
+          Effect.andThen(
+            cloud(connection, {
+              _tag: "AppRequest",
+              id,
+              method: "GET",
+              path: `/api/library?bytes=${bytes}`,
+              headers: {}
+            }),
+            Queue.take(connection.sent)
+          )
+        const envelope = Buffer.byteLength(
+          JSON.stringify(HomeProtocol.AppResponse.make({ id: "a1", status: 200, body: "" }))
+        )
+        const fits = HomeProtocol.maxMessageBytes - envelope
+        expect((yield* ask("a1", fits)).body).toHaveLength(fits)
+        expect(yield* ask("a2", fits + 1)).toEqual({ _tag: "AppResponse", id: "a2", status: 500, body: "" })
+        expect((yield* ask("a3", 2)).body).toBe("xx")
+      })
+    ))
+
   it.effect("answers only the API's routes to the Cloud: never the console's, and 503 until its routes are up", () =>
     withLink(({ connections }) =>
       Effect.gen(function*() {

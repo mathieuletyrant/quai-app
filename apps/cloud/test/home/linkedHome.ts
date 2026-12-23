@@ -36,6 +36,10 @@ export interface LinkedHomeOptions {
   readonly privateKey?: KeyObject
   /** Doesn't answer Pings. */
   readonly deaf?: boolean
+  /** Doesn't answer the Challenge: its handshake stays open. */
+  readonly noProof?: boolean
+  /** Connects and says nothing. */
+  readonly noHello?: boolean
 }
 
 const close = Symbol("close")
@@ -75,7 +79,7 @@ export const makeLinkedHome = (options: LinkedHomeOptions = {}) =>
 
     const responders: Responders = {
       Challenge: (message) =>
-        HomeProtocol.Proof.make({
+        options.noProof === true ? null : HomeProtocol.Proof.make({
           signature: sign(
             null,
             Buffer.from(HomeProtocol.challengePayload(message.nonce)),
@@ -156,16 +160,18 @@ export const makeLinkedHome = (options: LinkedHomeOptions = {}) =>
         })
       })
       yield* Effect.forkScoped(links.serve(socket))
-      yield* Queue.offer(
-        toCloud,
-        JSON.stringify(
-          HomeProtocol.Hello.make({
-            protocol: options.protocol ?? HomeProtocol.protocolVersion,
-            homeVersion: options.homeVersion ?? "test",
-            publicKey
-          })
+      if (options.noHello !== true) {
+        yield* Queue.offer(
+          toCloud,
+          JSON.stringify(
+            HomeProtocol.Hello.make({
+              protocol: options.protocol ?? HomeProtocol.protocolVersion,
+              homeVersion: options.homeVersion ?? "test",
+              publicKey
+            })
+          )
         )
-      )
+      }
       yield* settle
     })
 

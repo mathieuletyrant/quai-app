@@ -5,12 +5,12 @@ import * as HomeId from "@quai/api/HomeId"
 import { PublicAccess } from "@quai/domain/PublicAccess.ts"
 import { Apns } from "@quai/domain/push/Apns.ts"
 import { ServerInfo } from "@quai/domain/Version.ts"
-import { ConfigProvider, Effect, Layer, Option, Queue, Schema } from "effect"
+import { ConfigProvider, Effect, Layer, Logger, Option, Queue, Random, Schema } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import { Socket } from "effect/socket"
 import { TestClock } from "effect/testing"
 import { createPublicKey, generateKeyPairSync, sign } from "node:crypto"
-import { HomeLinks, HomeRoute } from "../../src/home/HomeLinks.ts"
+import { HomeLinks, HomeRoute, maxUnprovenConnections, Timing } from "../../src/home/HomeLinks.ts"
 import { makeApns } from "../../src/push/ApnsClient.ts"
 import { settle } from "../fakeHome.ts"
 import { makeLinkedHome, otherHomeKey } from "./linkedHome.ts"
@@ -213,6 +213,77 @@ describe("home link", () => {
       const relay = Option.getOrThrow(yield* (yield* HomeLinks).relayOf(first.homeId))
       expect((yield* relay({ method: "GET", path: "/api/library", headers: {} })).body).toBe("\"again\"")
       expect(first.appRequests).toEqual([])
+    }).pipe(Effect.provide(Links)))
+
+  it.effect("closes any one connection that hasn't proved its key to let one more in, and says so once a minute", () => {
+    const warnings: Array<string> = []
+    const captured = Logger.layer([Logger.make(({ logLevel, message }) => {
+      if (logLevel === "Warn") warnings.push(String(message))
+    })])
+    // The last of those waiting: the oldest is no likelier to go than any other.
+    const last = { nextIntUnsafe: () => 0, nextDoubleUnsafe: () => 0.99 }
+    return Effect.gen(function*() {
+      const stalled = []
+      for (let count = 0; count < maxUnprovenConnections; count++) {
+        const home = yield* makeLinkedHome({ noProof: true, privateKey: otherHomeKey() })
+        yield* home.open
+        stalled.push(home)
+      }
+      expect(stalled.map((home) => home.state.closed)).toEqual(stalled.map(() => false))
+      expect(warnings).toEqual([])
+
+      const home = yield* makeLinkedHome()
+      yield* home.connect
+      expect(yield* homeIds).toEqual([home.homeId])
+      const closed = stalled.at(-1)!
+      expect(stalled.filter((stalledHome) => stalledHome.state.closed)).toEqual([closed])
+      expect(closed.state.refused).toBeNull()
+      expect((yield* (yield* HomeLinks).status).refused).toEqual([])
+      const warning = (count: number) =>
+        `closed ${count} of the connections that hadn't proved their key, to let others in`
+      expect(warnings).toEqual([warning(1)])
+
+      for (let count = 0; count < 2; count++) {
+        yield* (yield* makeLinkedHome({ noProof: true, privateKey: otherHomeKey() })).open
+      }
+      expect(warnings).toEqual([warning(1)])
+      // Their handshakes timed out meanwhile: every place is free again.
+      yield* TestClock.adjust(Timing.evictionLogMs)
+      for (let count = 0; count <= maxUnprovenConnections; count++) {
+        yield* (yield* makeLinkedHome({ noProof: true, privateKey: otherHomeKey() })).open
+      }
+      expect(warnings).toEqual([warning(1), warning(2)])
+    }).pipe(Effect.provideService(Random.Random, last), Effect.provide(Links), Effect.provide(captured))
+  })
+
+  it.effect("expects the Hello, then the Proof, within 10 s each", () =>
+    Effect.gen(function*() {
+      const silent = yield* makeLinkedHome({ noHello: true })
+      yield* silent.open
+      yield* TestClock.adjust(Timing.handshakeMs - 1)
+      yield* settle
+      expect(silent.state.closed).toBe(false)
+      yield* TestClock.adjust(1)
+      yield* settle
+      expect(silent.state.refused).toEqual({ reason: "expected a Hello", retryAfterSeconds: 60 })
+      expect(silent.state.closed).toBe(true)
+
+      const stalled = yield* makeLinkedHome({ noProof: true })
+      yield* stalled.open
+      yield* TestClock.adjust(Timing.handshakeMs - 1)
+      yield* settle
+      expect(stalled.state.closed).toBe(false)
+      yield* TestClock.adjust(1)
+      yield* settle
+      expect(stalled.state.refused).toEqual({ reason: "the proof doesn't match the public key", retryAfterSeconds: 60 })
+    }).pipe(Effect.provide(Links)))
+
+  it.effect("a linked home no longer counts among those that haven't proved their key", () =>
+    Effect.gen(function*() {
+      for (let count = 0; count <= maxUnprovenConnections; count++) {
+        yield* (yield* makeLinkedHome({ privateKey: otherHomeKey() })).connect
+      }
+      expect(yield* homeIds).toHaveLength(maxUnprovenConnections + 1)
     }).pipe(Effect.provide(Links)))
 
   it.effect("pings every 20 s; a home silent for 60 s is dropped", () =>
