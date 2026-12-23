@@ -150,6 +150,19 @@ describe("Deluge's speeds and removal", () => {
       dl_info_speed: 12_400_000,
       up_info_speed: 3000
     })
+    // What it took and sent since it started, when it counts them: the transfer readings' counters.
+    const counting = answered({
+      payload_download_rate: 0,
+      payload_upload_rate: 0,
+      total_payload_download: 48_000,
+      total_payload_upload: 91_000
+    })
+    expect(Option.getOrThrow(readJson(delugeClient.transferRead.schema, counting))).toEqual({
+      dl_info_speed: 0,
+      up_info_speed: 0,
+      dl_info_data: 48_000,
+      up_info_data: 91_000
+    })
   })
 
   it("takes torrents out with their files; one it couldn't is a refusal in its words", () => {
@@ -181,7 +194,13 @@ describe("Deluge's connection (Not connectable)", () => {
         path: "/json",
         body: {
           method: "core.get_session_status",
-          params: [["payload_download_rate", "payload_upload_rate", "has_incoming_connections"]],
+          params: [[
+            "payload_download_rate",
+            "payload_upload_rate",
+            "has_incoming_connections",
+            "total_payload_download",
+            "total_payload_upload"
+          ]],
           id: 1
         },
         everySeconds: 60

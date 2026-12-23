@@ -163,7 +163,28 @@ describe("Transmission's finished torrents", () => {
 describe("Transmission's speeds and removal", () => {
   it("its session's speeds, for the Transfers tile", () => {
     const transfer = Option.getOrThrow(readJson(transmissionClient.transferRead.schema, body("session-stats")))
-    expect(transfer).toEqual({ dl_info_speed: 0, up_info_speed: 0 })
+    // With what it took and sent over every session: the transfer readings' counters.
+    expect(transfer).toEqual({ dl_info_speed: 0, up_info_speed: 0, dl_info_data: 0, up_info_data: 0 })
+    const counting = {
+      arguments: {
+        downloadSpeed: 5,
+        uploadSpeed: 6,
+        "cumulative-stats": { downloadedBytes: 48_000, uploadedBytes: 91_000 }
+      },
+      result: "success"
+    }
+    expect(Option.getOrThrow(readJson(transmissionClient.transferRead.schema, JSON.stringify(counting)))).toEqual({
+      dl_info_speed: 5,
+      up_info_speed: 6,
+      dl_info_data: 48_000,
+      up_info_data: 91_000
+    })
+    // One that doesn't say them: its speeds alone.
+    const silent = { arguments: { downloadSpeed: 5, uploadSpeed: 6 }, result: "success" }
+    expect(Option.getOrThrow(readJson(transmissionClient.transferRead.schema, JSON.stringify(silent)))).toEqual({
+      dl_info_speed: 5,
+      up_info_speed: 6
+    })
   })
 
   it("takes torrents out with their files; a 200 that isn't a success is a refusal in its words", () => {

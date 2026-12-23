@@ -19,6 +19,17 @@ export const TorrentCounts = Schema.Struct({
 }).annotate({ identifier: "TorrentCounts" })
 export type TorrentCounts = typeof TorrentCounts.Type
 
+/** One hour of the **Transfer readings** (GLOSSARY): what the download clients sent and took in it. */
+export const TransferHour = Schema.Struct({
+  /** Epoch milliseconds the hour starts. */
+  at: Schema.Finite,
+  /** Bytes sent to peers. */
+  uploadedBytes: Schema.Finite,
+  /** Bytes taken from peers. */
+  downloadedBytes: Schema.Finite
+}).annotate({ identifier: "TransferHour" })
+export type TransferHour = typeof TransferHour.Type
+
 /**
  * The Home's Transfers tile (GLOSSARY): the speeds of the home's download clients, read now, and
  * how many torrents they have. With neither speeds nor a client that didn't answer, the home has no
@@ -29,6 +40,11 @@ export const Transfers = Schema.Struct({
   speeds: Schema.optionalKey(TransferSpeeds),
   /** The torrents of every download client that listed them, counted together. Absent when none did. */
   counts: Schema.optionalKey(TorrentCounts),
+  /**
+   * GLOSSARY: Transfer readings. The last 24 hours, oldest first, this hour last; an hour nothing
+   * was kept for is at zero. Absent while none of them was kept.
+   */
+  hours: Schema.optionalKey(Schema.Array(TransferHour)),
   /** The download clients Quai Home reaches that didn't answer. */
   notAnswering: Schema.Array(DownloadClientService)
 }).annotate({ identifier: "Transfers" })

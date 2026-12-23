@@ -99,6 +99,35 @@ struct ScreenTests {
         #expect(scrolls.allSatisfy { $0.refreshControl == nil })
     }
 
+    /// A page that fills (the Home) keeps the view taking the room left at its foot, over the tab
+    /// bar's clearance, however short the content.
+    @Test func aPageThatFillsKeepsItsLastViewAtItsFoot() async throws {
+        let foot = try await Self.foot(fillsPage: true)
+        #expect(abs(foot.maxY - (foot.pageMaxY - Metrics.tabBarClearance)) < 1, "\(foot.maxY) in \(foot.pageMaxY)")
+    }
+
+    /// Any other page leaves its content where it ends.
+    @Test func aPageThatDoesNotFillLeavesItsLastViewUnderTheContent() async throws {
+        let foot = try await Self.foot(fillsPage: false)
+        #expect(foot.maxY < foot.pageMaxY / 2, "\(foot.maxY) in \(foot.pageMaxY)")
+    }
+
+    /// Where a short page's last view ends, and where the page itself does, on the screen.
+    private static func foot(fillsPage: Bool) async throws -> Foot {
+        let foot = Foot()
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: ShortPage(fillsPage: fillsPage, foot: foot))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        for _ in 0..<30 where foot.maxY == 0 || foot.pageMaxY == 0 {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        // The page's height is measured, then laid out with.
+        try await Task.sleep(for: .milliseconds(300))
+        return foot
+    }
+
     /// A side of the bar's items: SwiftUI puts a toolbar's in item groups, not in the bar button items.
     private static func items(_ groups: [UIBarButtonItemGroup], _ items: [UIBarButtonItem]?) -> [UIBarButtonItem] {
         groups.flatMap(\.barButtonItems) + (items ?? [])
@@ -131,6 +160,32 @@ private final class Pages {
     var path: [Int] = []
     /// The pages pushed have swipeable rows.
     var swipeable = false
+}
+
+/// Where `ShortPage`'s last view and the page end, on the screen.
+@MainActor @Observable
+private final class Foot {
+    var maxY: CGFloat = 0
+    var pageMaxY: CGFloat = 0
+}
+
+/// A page with little on it, its last view taking the room left, as the Home's Edit Home does.
+private struct ShortPage: View {
+    let fillsPage: Bool
+    let foot: Foot
+
+    var body: some View {
+        NavigationStack {
+            Screen(fillsPage: fillsPage) { Text("Short") } content: {
+                Text("Row")
+                Color.clear
+                    .frame(height: 10)
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { foot.maxY = $0 }
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { foot.pageMaxY = $0 }
+        }
+    }
 }
 
 /// A sheet with a stack of its own, shown over a page.

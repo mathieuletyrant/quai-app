@@ -86,6 +86,62 @@ struct TransfersTests {
         #expect(TransfersReading(transfers()) == nil)
     }
 
+    private func hours(_ moved: [(Double, Double)]) -> [Components.Schemas.TransferHour] {
+        moved.enumerated().map { .init(at: Double($0.offset) * 3_600_000, uploadedBytes: $0.element.0, downloadedBytes: $0.element.1) }
+    }
+
+    @Test func theDayAddsItsHoursUpAndScalesEachBarToTheBusiestHour() throws {
+        let day = try #require(TransfersDay(hours([(100, 0), (400, 2000), (200, 1000)])))
+        #expect(day.uploaded == 700)
+        #expect(day.downloaded == 3000)
+        // What is sent and what is taken each have their own scale.
+        #expect(day.sent == [0.25, 1, 0.5])
+        #expect(day.taken == [0, 1, 0.5])
+        #expect(day.sentLine == "↑ \(Format.bytes(700))")
+        #expect(day.takenLine == "↓ \(Format.bytes(3000))")
+        #expect(day.sends)
+        #expect(day.takes)
+    }
+
+    @Test func aDayWhereNothingMovedIsFlatAndAtZero() throws {
+        let day = try #require(TransfersDay(hours([(0, 0), (0, 0)])))
+        #expect(day.sent == [0, 0])
+        #expect(day.taken == [0, 0])
+        #expect(!day.sends)
+        #expect(!day.takes)
+        #expect(day.takenLine == "↓ \(Format.bytes(0))")
+    }
+
+    @Test func aHomeOnlySeedingHasNothingTaken() throws {
+        let day = try #require(TransfersDay(hours([(228, 0), (456, 0)])))
+        #expect(day.sent == [0.5, 1])
+        #expect(day.taken == [0, 0])
+        #expect(day.sends)
+        #expect(!day.takes)
+    }
+
+    @Test func noDayFromAQuaiHomeThatKeepsNoHours() {
+        #expect(TransfersDay(nil) == nil)
+        #expect(TransfersDay([]) == nil)
+    }
+
+    @Test func theDayIsDrawnAndSpokenUnlessTheSmallTileSaysAClientIsDown() throws {
+        let seeds = try #require(TransfersReading(transfers(down: 0, up: 228)))
+        let down = try #require(TransfersReading(transfers(notAnswering: [.qbittorrent])))
+        #expect(TransfersTile.drawsDay(small: false, reading: seeds))
+        #expect(TransfersTile.drawsDay(small: false, reading: down))
+        #expect(TransfersTile.drawsDay(small: true, reading: seeds))
+        // Small, a client down is all it says.
+        #expect(!TransfersTile.drawsDay(small: true, reading: down))
+    }
+
+    @Test func aBarShowsOnceAnythingMovedHoweverLittle() {
+        #expect(TransfersBars.height(0, in: 30) == 0)
+        #expect(TransfersBars.height(0.001, in: 30) == 2)
+        #expect(TransfersBars.height(0.5, in: 30) == 15)
+        #expect(TransfersBars.height(1, in: 30) == 30)
+    }
+
     @Test func aSpeedOfZeroIsANumberNotAWord() {
         #expect(Format.speed(0).hasPrefix("0"))
     }

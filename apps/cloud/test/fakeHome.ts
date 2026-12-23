@@ -30,6 +30,7 @@ import { Journal } from "@quai/domain/journal/Journal.ts"
 import { AddedToPick } from "@quai/domain/library/AddedToPick.ts"
 import { Channels } from "@quai/domain/push/Channels.ts"
 import { Notifier } from "@quai/domain/push/Notifier.ts"
+import { TransferReadings } from "@quai/domain/services/TransferReadings.ts"
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
 import { FinishedTorrents } from "@quai/domain/storage/FinishedTorrents.ts"
 import { ShownSpaceBack } from "@quai/domain/upcoming/ShownSpaceBack.ts"
@@ -394,7 +395,13 @@ export const cloud = <E, R>(
     Layer.provideMerge(Layer.mergeAll(Notifier.layer, Alerts.layer, Gone.layer)),
     Layer.provideMerge(Layer.mergeAll(Activities.layer, Channels.layer, integrations)),
     Layer.provideMerge(
-      Layer.mergeAll(DiskReadings.layer, ShownSpaceBack.layer, FinishedTorrents.layer, AddedToPick.layer)
+      Layer.mergeAll(
+        DiskReadings.layer,
+        TransferReadings.layerWithoutLoop,
+        ShownSpaceBack.layer,
+        FinishedTorrents.layer,
+        AddedToPick.layer
+      )
     ),
     Layer.provideMerge(HomeTime.layer),
     Layer.provideMerge(FlowStore.layer.pipe(Layer.provideMerge(Devices.layer))),

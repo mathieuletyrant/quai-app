@@ -118,6 +118,13 @@ export const Transfer = Schema.Struct({
   /** Bytes per second. */
   dl_info_speed: Schema.Number,
   up_info_speed: Schema.Number,
+  /**
+   * Bytes it took and sent since it counts them: since it started (qBittorrent, Deluge, rTorrent) or
+   * ever (Transmission). Only what was added between two reads is used (GLOSSARY: Transfer
+   * readings). Absent when its answer doesn't say.
+   */
+  dl_info_data: Schema.optional(Schema.Number),
+  up_info_data: Schema.optional(Schema.Number),
   /** With the speeds when the client says it in the same answer (qBittorrent): `connected`, or why not. */
   connection_status: Schema.optional(Schema.String)
 })
