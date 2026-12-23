@@ -30,12 +30,6 @@ struct Model {
     }
     var since: Date? { state.since.map { Date(timeIntervalSince1970: $0) } }
 
-    /// The lines of a step showing a list; empty otherwise.
-    var items: [QuaiActivityAttributes.Item] { state.items ?? [] }
-    /// Done out of the whole list: the server's count, since the lines stop at 4.
-    var doneCount: Int { state.here ?? items.filter(\.isDone).count }
-    var totalCount: Int { max(state.total ?? items.count, 1) }
-
     /// "Downloading · ≈ 4 min · 11 MB/s", "Playing · TV Salon", "Import blocked · see To fix"
     var subtitle: String {
         // Grey with a reason (an import waiting for someone): the reason alone.
@@ -87,12 +81,8 @@ struct QuaiLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 8) {
-                        if model.items.isEmpty {
-                            Timeline(model: model)
-                        } else {
-                            ItemList(model: model, limit: 3)
-                        }
-                        if model.attributes.showsSteps, model.items.isEmpty { Stepper(model: model) }
+                        Timeline(model: model)
+                        if model.attributes.showsSteps { Stepper(model: model) }
                         if !model.actions.isEmpty { ActionButtons(model: model) }
                     }
                     .padding(.horizontal, 4)
@@ -126,12 +116,8 @@ struct LockScreenBanner: View {
                 Spacer(minLength: 8)
                 Headline(model: model)
             }
-            if model.items.isEmpty {
-                Timeline(model: model)
-            } else {
-                ItemList(model: model, limit: 4)
-            }
-            if model.attributes.showsSteps, model.items.isEmpty { Stepper(model: model) }
+            Timeline(model: model)
+            if model.attributes.showsSteps { Stepper(model: model) }
             if !model.actions.isEmpty { ActionButtons(model: model) }
         }
         .foregroundStyle(Palette.activityInk)
@@ -166,8 +152,6 @@ struct Headline: View {
         Group {
             if model.state.tone == .done {
                 Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(Palette.ready)
-            } else if !model.items.isEmpty {
-                Text("\(model.doneCount)/\(model.totalCount)")
             } else if model.paused {
                 Image(systemName: "pause.circle.fill").font(.title2)
             } else if let progress = model.state.progress {
@@ -192,8 +176,6 @@ struct CompactValue: View {
         Group {
             if let progress = model.state.progress, model.state.tone != .done {
                 Text(Model.shownProgress(progress), format: .percent.precision(.fractionLength(0)))
-            } else if !model.items.isEmpty, model.state.tone != .done {
-                Text("\(model.doneCount)/\(model.totalCount)")
             } else if let endsAt = model.endsAt, endsAt > .now, model.state.tone != .done {
                 Text(timerInterval: Date.now...endsAt, countsDown: true).frame(maxWidth: 52)
             } else {
@@ -245,35 +227,6 @@ struct ActionButtons: View {
     }
 }
 
-/// A step's lines (today's releases): a check once here, an arrow while on its way, the air
-/// time in this iPhone's own time zone.
-struct ItemList: View {
-    let model: Model
-    let limit: Int
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            ForEach(Array(model.items.prefix(limit).enumerated()), id: \.offset) { _, item in
-                HStack(spacing: 8) {
-                    Image(systemName: item.isDone ? "checkmark.circle.fill" : item.isActive ? "arrow.down.circle" : "circle")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(item.isDone ? Palette.ready : item.isActive ? model.tint : Palette.activityInk.opacity(0.45))
-                    Text(item.title)
-                        .font(.subheadline.weight(item.isDone ? .regular : .semibold))
-                        .foregroundStyle(Palette.activityInk.opacity(item.isDone ? 0.6 : 0.95))
-                        .lineLimit(1)
-                    Spacer(minLength: 6)
-                    if let at = item.at {
-                        Text(Date(timeIntervalSince1970: at), style: .time)
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(Palette.activityInk.opacity(0.55))
-                    }
-                }
-            }
-        }
-    }
-}
-
 struct ProgressBar: View {
     let value: Double
     let tint: Color
@@ -317,8 +270,7 @@ struct Ring: View {
 
     var body: some View {
         let steps = max(model.attributes.steps.count - 1, 1)
-        let listed = model.items.isEmpty ? nil : max(min(Double(model.doneCount) / Double(model.totalCount), 1), 0.08)
-        let value = model.state.tone == .done ? 1 : (model.state.progress ?? listed ?? max(Double(model.state.step) / Double(steps), 0.08))
+        let value = model.state.tone == .done ? 1 : (model.state.progress ?? max(Double(model.state.step) / Double(steps), 0.08))
         ZStack {
             Circle().stroke(Palette.track, lineWidth: lineWidth)
             Circle()

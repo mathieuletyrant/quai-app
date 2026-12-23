@@ -10,7 +10,6 @@ import { Integrations } from "./Integration.ts"
 import { mediaServerIntegrations } from "./mediaServers.ts"
 import { radarr } from "./radarr.ts"
 import { reclaimerrGone } from "./reclaimerrGone.ts"
-import { releases } from "./releases.ts"
 import { Seerr, seerr } from "./seerr.ts"
 import { sonarr } from "./sonarr.ts"
 
@@ -27,7 +26,6 @@ export const IntegrationsLive = Layer.effect(
       mediaServerIntegrations,
       Effect.all([
         seerr,
-        releases,
         health,
         cleanuparr,
         disk,

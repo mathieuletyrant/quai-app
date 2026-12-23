@@ -65,7 +65,7 @@ export const defaultNotifiedFixKinds: ReadonlyArray<FixKind> = [
   "ratioBack"
 ]
 
-export const FlowSubject = Schema.Literals(["media", "playback", "request", "day"]).annotate({
+export const FlowSubject = Schema.Literals(["media", "playback", "request"]).annotate({
   identifier: "FlowSubject"
 })
 export type FlowSubject = typeof FlowSubject.Type
@@ -85,37 +85,29 @@ export const EventType = Schema.Literals([
   "playback.stopped",
   "request.pending",
   "request.approved",
-  "request.declined",
-  "releases.today",
-  "releases.progress",
-  "releases.available",
-  "releases.dayOver"
+  "request.declined"
 ]).annotate({ identifier: "EventType" })
 export type EventType = typeof EventType.Type
 
 /**
- * Where a catalog event comes from and where an action goes: a service, or `quai` for what Quai
- * decides itself (the day's end). Not every service: only those a flow hears from.
+ * Where a catalog event comes from and where an action goes. Not every service: only those a flow
+ * hears from.
  */
-export const ServiceName = Schema.Literals([
-  ...Service.pick([
-    "radarr",
-    "sonarr",
-    "qbittorrent",
-    "transmission",
-    "deluge",
-    "rtorrent",
-    "jellyfin",
-    "plex",
-    "silo",
-    "seerr"
-  ])
-    .literals,
-  "quai"
+export const ServiceName = Service.pick([
+  "radarr",
+  "sonarr",
+  "qbittorrent",
+  "transmission",
+  "deluge",
+  "rtorrent",
+  "jellyfin",
+  "plex",
+  "silo",
+  "seerr"
 ]).annotate({ identifier: "ServiceName" })
 export type ServiceName = typeof ServiceName.Type
 
-/** What an integration is for on the server: a service, or Quai's own checks (alerts, the day's end). */
+/** What an integration is for on the server: a service, or Quai's own checks (alerts). */
 export type IntegrationSource = Service | "quai"
 
 /** Buttons a step can offer on the Live Activity. */
@@ -129,9 +121,7 @@ export const StepShow = Schema.Struct({
   speed: Schema.optionalKey(Schema.Boolean),
   eta: Schema.optionalKey(Schema.Boolean),
   timer: Schema.optionalKey(Schema.Boolean),
-  since: Schema.optionalKey(Schema.Boolean),
-  /** A short list of items, each with its state (the day's releases). */
-  list: Schema.optionalKey(Schema.Boolean)
+  since: Schema.optionalKey(Schema.Boolean)
 }).annotate({ identifier: "StepShow" })
 export type StepShow = typeof StepShow.Type
 
@@ -151,12 +141,7 @@ export type FlowStep = typeof FlowStep.Type
 
 export const FlowFilter = Schema.Struct({
   /** media and request flows: which titles. */
-  mediaType: Schema.optionalKey(Schema.Literals(["any", "movie", "series"])),
-  /**
-   * day flows: the local time ("18:00", the home's time zone) the activity starts at, or earlier
-   * (3 hours at most) when the day's first release airs before. Absent: 18:00.
-   */
-  startsAt: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^([01]\d|2[0-3]):[0-5]\d$/)))
+  mediaType: Schema.optionalKey(Schema.Literals(["any", "movie", "series"]))
 }).annotate({ identifier: "FlowFilter" })
 export type FlowFilter = typeof FlowFilter.Type
 
@@ -204,20 +189,6 @@ export type ActivityAttributes = typeof ActivityAttributes.Type
 
 export const ActivityTone = Schema.Literals(["active", "stalled", "done"]).annotate({ identifier: "ActivityTone" })
 
-/** One line of a step showing a list: `waiting` (not there yet), `active` (on its way), `done`. */
-export const ActivityItemState = Schema.Literals(["waiting", "active", "done"]).annotate({
-  identifier: "ActivityItemState"
-})
-
-export const ActivityItem = Schema.Struct({
-  /** Short: "Severance S02E03". */
-  title: Schema.String,
-  /** Epoch seconds it airs at, when known: the iPhone writes it in its own time. */
-  at: Schema.optionalKey(Schema.Finite),
-  state: ActivityItemState
-}).annotate({ identifier: "ActivityItem" })
-export type ActivityItem = typeof ActivityItem.Type
-
 /**
  * What the activity shows now: pushed as APNs `content-state`. Values are left out when the step
  * doesn't show them (Swift reads a missing key as nil; the generator drops `anyOf [X, null]`).
@@ -237,12 +208,7 @@ export const ActivityContent = Schema.Struct({
   paused: Schema.optionalKey(Schema.Boolean),
   /** Epoch seconds the step began, for its timer (how long a service hasn't answered). */
   since: Schema.optionalKey(Schema.Finite),
-  detail: Schema.optionalKey(Schema.String),
-  /** At most 4 lines (the day's releases): the push stays well under APNs' 4 KB. */
-  items: Schema.optionalKey(Schema.Array(ActivityItem)),
-  /** With `items`: how many of the whole list are done, out of how many (the lines may be cut). */
-  here: Schema.optionalKey(Schema.Int),
-  total: Schema.optionalKey(Schema.Int)
+  detail: Schema.optionalKey(Schema.String)
 }).annotate({ identifier: "ActivityContent" })
 export type ActivityContent = typeof ActivityContent.Type
 

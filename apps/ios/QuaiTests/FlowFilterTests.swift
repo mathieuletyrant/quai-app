@@ -26,6 +26,6 @@ struct FlowFilterTests {
         custom.builtIn = false
         #expect(FlowEditing.bases(in: [custom]).map(\.id) == ["tv"])
         #expect(FlowEditing.bases(in: [custom, playback]).map(\.id) == ["playback"])
-        #expect(FlowEditing.deletedBuiltIns(in: [custom, playback]).map(\.id) == ["download", "request", "today"])
+        #expect(FlowEditing.deletedBuiltIns(in: [custom, playback]).map(\.id) == ["download", "request"])
     }
 }

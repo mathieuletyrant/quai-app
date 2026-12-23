@@ -27,6 +27,7 @@ struct NotificationSettingsView: View {
     private var services: [String]? { connection.alerts?.services?.map(\.rawValue) }
     private var alertRows: [(kind: AlertKind, services: [String])] { NotificationRows.alerts(home: services, settings: home) }
     private var goneRows: [(kind: GoneKind, services: [String])] { NotificationRows.gone(home: services) }
+    private var releaseServices: [String]? { NotificationRows.todaysReleases(home: services, version: connection.health?.version) }
     private var fixRows: [(kind: FixKind, services: [String])] { NotificationRows.fixes(home: services) }
 
     /// The home's alert settings, saved as they change.
@@ -134,8 +135,14 @@ struct NotificationSettingsView: View {
                     )
                 }
             }
-        case .upcoming where !goneRows.isEmpty:
+        case .upcoming where !goneRows.isEmpty || releaseServices != nil:
             GroupedSection(header: "This iPhone · Notify me when", footer: page.footer) {
+                if let releaseServices {
+                    TodaysReleasesRows(services: releaseServices, time: Binding(
+                        get: { preferences.todaysReleasesAt },
+                        set: { save(\.todaysReleasesAt, $0) }
+                    ))
+                }
                 ForEach(goneRows, id: \.kind) { row in
                     NotificationToggle(label: row.kind.label, services: row.services, isOn: Binding(
                         get: { (preferences.gone ?? []).contains(row.kind) },
@@ -224,6 +231,32 @@ struct NotificationToggle: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(minHeight: 62)
+    }
+}
+
+/// Today's releases: its toggle, then, on, the time of day it comes at.
+struct TodaysReleasesRows: View {
+    let services: [String]
+    /// "09:00"; nil: off.
+    @Binding var time: String?
+
+    var body: some View {
+        NotificationToggle(label: TodaysReleases().label, services: services, isOn: Binding(
+            get: { time != nil },
+            set: { on in time = on ? TodaysReleases.standardTime : nil }
+        ))
+        if let time {
+            DatePicker(selection: Binding(
+                get: { TodaysReleases.date(at: time) },
+                set: { self.time = TodaysReleases.time(of: $0) }
+            ), displayedComponents: .hourAndMinute) {
+                Text("At").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
+            }
+            .environment(\.timeZone, .gmt)
+            .tint(.quaiAccent)
+            .padding(.horizontal, 14)
+            .rowHeight(48)
+        }
     }
 }
 

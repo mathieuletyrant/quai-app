@@ -234,8 +234,7 @@ export const appJournalKinds: ReadonlyArray<string> = [
   "request.created",
   "request.pending",
   "request.approved",
-  "request.declined",
-  "releases.available"
+  "request.declined"
 ]
 
 /** The app's journal: the Home's recent entries and the Activity tab's history, a page at a time. */

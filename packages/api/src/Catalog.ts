@@ -91,29 +91,7 @@ export const catalog: ReadonlyArray<{
     services: ["seerr"]
   },
   { type: "request.approved", subject: "request", label: "Request approved (Seerr)", data: false, services: ["seerr"] },
-  { type: "request.declined", subject: "request", label: "Request declined (Seerr)", data: false, services: ["seerr"] },
-  {
-    type: "releases.today",
-    subject: "day",
-    label: "Today's releases begin (Radarr, Sonarr)",
-    data: false,
-    services: ["radarr", "sonarr"]
-  },
-  {
-    type: "releases.progress",
-    subject: "day",
-    label: "A release grabbed or available (Radarr, Sonarr)",
-    data: true,
-    services: ["radarr", "sonarr"]
-  },
-  {
-    type: "releases.available",
-    subject: "day",
-    label: "Every release available (Radarr, Sonarr)",
-    data: false,
-    services: ["radarr", "sonarr"]
-  },
-  { type: "releases.dayOver", subject: "day", label: "Midnight", data: false, services: ["quai"] }
+  { type: "request.declined", subject: "request", label: "Request declined (Seerr)", data: false, services: ["seerr"] }
 ]
 
 /**
@@ -143,8 +121,7 @@ export const stepShows: Record<FlowSubject, ReadonlyArray<keyof StepShow>> = {
   media: ["progress", "speed", "eta"],
   // The countdown draws the bar too (held where it is while paused).
   playback: ["timer"],
-  request: [],
-  day: ["list"]
+  request: []
 }
 
 const sameIdProblem = (flow: Flow) =>
@@ -198,9 +175,6 @@ export const flowProblem = (flow: Flow): string | null =>
   nameProblem(flow) ?? sameIdProblem(flow) ?? stepEventProblem(flow) ?? buttonProblem(flow) ??
     requestExpiryProblem(flow) ??
     sameEventProblem(flow) ?? endProblem(flow)
-
-/** When a day flow starts, in the home's time zone, unless a release airs earlier. */
-export const defaultStartsAt = "18:00"
 
 /** The flows Quai ships with. Editable and resettable in the app; not deletable. */
 export const builtInFlows: ReadonlyArray<Flow> = [
@@ -274,21 +248,5 @@ export const builtInFlows: ReadonlyArray<Flow> = [
     ],
     endOn: "request.declined",
     lingerMinutes: 5
-  },
-  {
-    id: "today",
-    name: "Today's releases",
-    builtIn: true,
-    enabled: true,
-    color: "#4FC3F7",
-    icon: "calendar",
-    subject: "day",
-    filter: { startsAt: defaultStartsAt },
-    steps: [
-      { id: "today", label: "Today", icon: "calendar", on: "releases.today", show: { list: true } },
-      { id: "all-here", label: "All here", icon: "checkmark", on: "releases.available", show: { list: true } }
-    ],
-    endOn: "releases.dayOver",
-    lingerMinutes: 15
   }
 ]

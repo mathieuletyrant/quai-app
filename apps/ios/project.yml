@@ -131,6 +131,7 @@ targets:
       - Quai/Server/QuaiErrors.swift
       - Quai/Server/RequestLog.swift
       - Quai/Server/ReachabilityMiddleware.swift
+      - Quai/Server/RetiredFlowsMiddleware.swift
       - Quai/Server/ServerSession.swift
       - Quai/Server/SigningMiddleware.swift
       - Quai/Server/SilentServerTransport.swift

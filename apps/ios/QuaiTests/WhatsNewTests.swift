@@ -180,4 +180,17 @@ final class WhatsNewOpeningTests {
         taps.didTap(open: "fixes")
         #expect(taps.count == 2)
     }
+
+    /// The screen a notification names, the last one tapped; a name from a newer Quai Home opens none.
+    @Test func aTappedNotificationOpensTheScreenItNames() {
+        let taps = NotificationTaps()
+        taps.didTap(open: nil)
+        #expect(taps.opened == nil)
+        taps.didTap(open: "fixes")
+        #expect(taps.opened == .fixes)
+        taps.didTap(open: "upcoming")
+        #expect(taps.opened == .upcoming)
+        taps.didTap(open: "somewhere")
+        #expect(taps.opened == .upcoming)
+    }
 }

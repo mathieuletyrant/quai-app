@@ -94,7 +94,7 @@ describe("everything lives at home", () => {
         `devices/${deviceId}`,
         // Its own flows: the built-in ones it got at pairing, and the one it added.
         `flows-seeded/${deviceId}`,
-        ...["anime", "download", "playback", "request", "today"].map((id) => `flows/${deviceId}/${id}`),
+        ...["anime", "download", "playback", "request"].map((id) => `flows/${deviceId}/${id}`),
         `pairing/${createHash("sha256").update(code).digest("hex")}`,
         "state/activities"
       ])
@@ -108,7 +108,7 @@ describe("everything lives at home", () => {
         expect((yield* api.console.devices()).map((paired) => paired.id)).toEqual([deviceId])
         const flows = yield* phone.flows.list()
         expect(flows.find((flow) => flow.id === "download")?.color).toBe("#123456")
-        expect(flows.map((flow) => flow.id)).toEqual(["download", "playback", "request", "today", "anime"])
+        expect(flows.map((flow) => flow.id)).toEqual(["download", "playback", "request", "anime"])
         const { activities } = yield* (yield* Activities).snapshot
         expect([...activities.values()].map((activity) => [activity.title, activity.stepIndex])).toEqual([["Dune", 0]])
         // The channel its Live Activity started on, to end it.

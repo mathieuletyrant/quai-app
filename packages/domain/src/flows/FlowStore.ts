@@ -49,6 +49,12 @@ export const onDownloaded = (flow: Flow): Flow => {
     : flow
 }
 
+/**
+ * A flow kept from when today's releases were one (its subject was *day*): they are a notification
+ * now, and no flow follows a day.
+ */
+const followsDay = Schema.is(Schema.Struct({ subject: Schema.Literal("day") }))
+
 /** A key under `flows/` and what it holds: one iPhone's flow, or a flow of the home from before (one segment). */
 const keyParts = (key: string): { readonly deviceId: string; readonly id: string } | null => {
   const [deviceId, id, ...rest] = key.slice(flowsPrefix.length).split("/")
@@ -91,11 +97,12 @@ export class FlowStore extends Context.Service<FlowStore, {
 
       /**
        * Gives each paired iPhone its built-in flows the first time it is seen, and drops the home's
-       * flows from before flows were per iPhone (`flows/<flowId>`): they aren't carried over.
+       * flows from before flows were per iPhone (`flows/<flowId>`) and the flows of a day: they
+       * aren't carried over.
        */
       const prepared = Effect.gen(function*() {
         const docs = yield* Effect.mapError(store.list(flowsPrefix), toOffline)
-        for (const doc of docs) if (keyParts(doc.key) === null) yield* remove(doc.key)
+        for (const doc of docs) if (keyParts(doc.key) === null || followsDay(doc.value)) yield* remove(doc.key)
         const seeded = new Set(
           (yield* Effect.mapError(store.list("flows-seeded/"), toOffline)).map((doc) =>
             doc.key.slice("flows-seeded/".length)

@@ -1,5 +1,4 @@
-import { type ActivityItem, defaultStartsAt } from "@quai/api"
-import { dayOf, dayRange, instantOf, nextDay } from "../home/Day.ts"
+import { dayOf, dayRange, nextDay } from "../home/Day.ts"
 import type { Read } from "../home/HomeReads.ts"
 import { epochSeconds, posterOf, QueuePage, type QueueRecord } from "../integrations/arr.ts"
 import {
@@ -59,12 +58,9 @@ export interface DayReads {
   readonly radarrQueue: Read<typeof QueuePage.Type> & { readonly service: "radarr" }
 }
 
-/** What one of the day's reads answers. */
-export type DayValue<K extends keyof DayReads> = DayReads[K] extends Read<infer A> ? A : never
-
 /**
- * What is read of some days in the home's time zone (`days` from `firstDay`), defined once for the
- * app's Today tile (read when asked), Upcoming (its worked-out list) and the day flows (watched).
+ * What is read of some days in the home's time zone (`days` from `firstDay`), defined once for
+ * the notification of today's releases and Upcoming (its worked-out list).
  */
 export const rangeReads = (firstDay: string, days: number, zone: string): DayReads => {
   const { start } = dayRange(firstDay, zone)
@@ -88,14 +84,6 @@ const lastDayOf = (firstDay: string, days: number) => {
   for (let index = 1; index < days; index++) day = nextDay(day)
   return day
 }
-
-/** What was read of the day (a read left out wasn't), as the releases take it. */
-export const dayInputs = (read: { readonly [K in keyof DayReads]?: DayValue<K> | undefined }): DayInputs => ({
-  episodes: read.episodes,
-  movies: read.movies,
-  sonarrQueue: read.sonarrQueue?.records,
-  radarrQueue: read.radarrQueue?.records
-})
 
 /** Where each queued title stands, by the id the queue's rows carry for it: downloading as soon as one row is. */
 const queuedStatuses = (
@@ -196,50 +184,3 @@ export const rangeReleases = (
  */
 export const dayReleases = (day: string, zone: string, inputs: DayInputs): ReadonlyArray<DayRelease> =>
   rangeReleases(day, 1, zone, inputs).map((dated) => dated.release)
-
-/** The Live Activity shows this many lines: 4 keep the push far under 4 KB and fit the Lock Screen. */
-export const maxItems = 4
-
-const short = (text: string, max: number) => text.length <= max ? text : `${text.slice(0, max - 1)}…`
-
-const stateOf = (status: DayRelease["status"]): ActivityItem["state"] =>
-  status === "available" ? "done" : status === "missing" ? "waiting" : "active"
-
-/** The lines of the activity: those still awaited first, then those here, at most 4. */
-export const activityItems = (releases: ReadonlyArray<DayRelease>): ReadonlyArray<ActivityItem> => {
-  const lines = releases.map((release): ActivityItem => ({
-    title: short(release.episode === undefined ? release.title : `${release.title} ${release.episode}`, 40),
-    ...(release.airsAt === undefined ? {} : { at: release.airsAt }),
-    state: stateOf(release.status)
-  }))
-  return lines.length <= maxItems
-    ? lines
-    : [...lines.filter((line) => line.state !== "done"), ...lines.filter((line) => line.state === "done")].slice(
-      0,
-      maxItems
-    )
-}
-
-/** "2 of 5 here" */
-export const summary = (releases: ReadonlyArray<DayRelease>) =>
-  `${releases.filter((release) => release.status === "available").length} of ${releases.length} here`
-
-export const allAvailable = (releases: ReadonlyArray<DayRelease>) =>
-  releases.length > 0 && releases.every((release) => release.status === "available")
-
-/**
- * How much earlier than the flow's time a release airing earlier starts the activity. iOS stops
- * updating a Live Activity after about 8 hours: started at 03:00 for a night of releases, it would
- * be frozen by the evening.
- */
-export const earliestStartMs = 3 * 3600_000
-
-/**
- * When the day's activity starts: the flow's time, or the first release's air time if earlier,
- * but never more than 3 hours before the flow's time.
- */
-export const startsAt = (day: string, zone: string, time: string | undefined, releases: ReadonlyArray<DayRelease>) => {
-  const configured = instantOf(day, time ?? defaultStartsAt, zone)
-  const first = Math.min(...releases.flatMap((release) => release.airsAt === undefined ? [] : [release.airsAt * 1000]))
-  return Math.max(configured - earliestStartMs, Math.min(configured, first))
-}

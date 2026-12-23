@@ -53,12 +53,6 @@ const timelineContent = (show: StepShow, values: Values) => ({
     : {})
 })
 
-const listContent = (show: StepShow, values: Values) => ({
-  ...(show.list && values.items !== undefined ? { items: values.items } : {}),
-  ...(show.list && values.here !== undefined ? { here: values.here } : {}),
-  ...(show.list && values.total !== undefined ? { total: values.total } : {})
-})
-
 /** What the iPhone draws now: only the values the current step shows. Null when the flow has no such step. */
 export const contentFor = (flow: Flow, activity: Activity): ActivityContent | null => {
   const step = flow.steps[activity.stepIndex]
@@ -71,8 +65,7 @@ export const contentFor = (flow: Flow, activity: Activity): ActivityContent | nu
     ...downloadContent(show, values),
     ...timelineContent(show, values),
     ...(show.since ? { since: seconds(values.since ?? activity.enteredAt) } : {}),
-    ...(values.detail !== undefined ? { detail: values.detail } : {}),
-    ...listContent(show, values)
+    ...(values.detail !== undefined ? { detail: values.detail } : {})
   }
 }
 

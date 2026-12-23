@@ -188,7 +188,6 @@ const onDataEvent = (state: EngineState, flows: ReadonlyArray<EngineFlow>, event
   const pushes: Array<Push> = []
   for (const activity of state.activities.values()) {
     if (activity.endedAt !== null) continue
-    if (event.flowId !== undefined && activity.flowId !== event.flowId) continue
     const flow = flows.find((candidate) => candidate.id === activity.flowId)
     if (flow === undefined) continue
     const step = flow.steps[activity.stepIndex]
@@ -217,7 +216,6 @@ const startUnderWay = (
   const subject = event.subject
   if (event.type !== "playback.progress" || subject?.kind !== "playback") return
   for (const flow of flows) {
-    if (event.flowId !== undefined && flow.id !== event.flowId) continue
     if (!matches(flow, subject) || activities.has(activityKey(flow.id, subject.key))) continue
     const change = stepChange(flow, undefined, { ...event, type: "playback.started", subject }, now)
     if (change !== null) record(activities, pushes, change)
@@ -327,7 +325,6 @@ const onStepEvent = (state: EngineState, flows: ReadonlyArray<EngineFlow>, event
   const activities = new Map(state.activities)
   const pushes: Array<Push> = []
   for (const flow of flows) {
-    if (event.flowId !== undefined && flow.id !== event.flowId) continue
     if (!matches(flow, subject)) continue
     const current = currentActivity(flow, activities.get(activityKey(flow.id, subject.key)), subjectEvent)
     const change = stepChange(flow, current, subjectEvent, now)

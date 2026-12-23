@@ -22,8 +22,8 @@ struct Today {
             switch subjects[activity.attributes.flowId] ?? .media {
             case .playback:
                 if !done { playing.append(activity) }
-            case .request, .day:
-                // Requests and Upcoming have their own tiles, read when the screen opens.
+            case .request:
+                // Requests have their own tile, read when the screen opens.
                 break
             case .media:
                 if done {
@@ -201,8 +201,13 @@ struct HomeView: View {
             }
             // Once this iPhone's Home is read: the views it chose before each was a tile of its own.
             .task(id: connection.devicePreferences != nil) { keepShownAs() }
-            // A fix notified, tapped: its list.
-            .navigationDestination(isPresented: $taps.opensFixes) { FixesView() }
+            // A notification that names a screen, tapped.
+            .navigationDestination(item: $taps.opened) { screen in
+                switch screen {
+                case .fixes: FixesView()
+                case .upcoming: UpcomingView()
+                }
+            }
             .navigationDestination(item: $tileTitles) { titles in
                 TileTitlesView(shows: titles).zooms(from: titles.tile, in: zoom)
             }
