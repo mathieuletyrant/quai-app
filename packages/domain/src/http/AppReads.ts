@@ -3,7 +3,9 @@ import {
   type AlertKind,
   type AlertSettings,
   appReads,
+  type Flow,
   type HomeAlertSettings,
+  isDownloadedEvent,
   isLaterDownloadClient,
   isLaterMediaServer,
   isMaintainerrService,
@@ -31,6 +33,8 @@ export interface AppReads {
   readonly noWebhook: boolean
   /** Maintainerr, its planned deletions with it. */
   readonly maintainerr: boolean
+  /** Downloaded, a flow's event. */
+  readonly downloaded: boolean
 }
 
 export const AppReads = Context.Reference<AppReads>("quai/AppReads", {
@@ -41,7 +45,8 @@ export const AppReads = Context.Reference<AppReads>("quai/AppReads", {
     subtitles: true,
     silo: true,
     noWebhook: true,
-    maintainerr: true
+    maintainerr: true,
+    downloaded: true
   })
 })
 
@@ -55,7 +60,8 @@ export const appReadsOf = (header: string | undefined): AppReads => {
     subtitles: named.includes(appReads.subtitles),
     silo: named.includes(appReads.silo),
     noWebhook: named.includes(appReads.noWebhook),
-    maintainerr: named.includes(appReads.maintainerr)
+    maintainerr: named.includes(appReads.maintainerr),
+    downloaded: named.includes(appReads.downloaded)
   }
 }
 
@@ -107,3 +113,25 @@ export const notifiedWithUnread = (
   sent: ReadonlyArray<AlertKind>,
   were: ReadonlyArray<AlertKind>
 ): ReadonlyArray<AlertKind> => [...sent, ...were.filter((kind) => !readableKind(reads)(kind) && !sent.includes(kind))]
+
+/** The catalog's events the app can read: without Downloaded for an app from before, whose answer it would fail. */
+export const readableEvents = <A extends { readonly type: string }>(
+  reads: AppReads,
+  events: ReadonlyArray<A>
+): ReadonlyArray<A> => reads.downloaded ? events : events.filter((event) => !isDownloadedEvent(event.type))
+
+/**
+ * A flow as the app can read it. An app from before reads a step on Downloaded as on Imported, the
+ * event that step had before (what it saves back is read on Downloaded again: `onDownloaded`); in
+ * a flow that has a step on Imported too, the step on Downloaded is left out.
+ */
+export const readableFlow = <F extends Pick<Flow, "steps">>(reads: AppReads, flow: F): F => {
+  if (reads.downloaded || !flow.steps.some((step) => isDownloadedEvent(step.on))) return flow
+  const hasImported = flow.steps.some((step) => step.on === "media.imported")
+  return {
+    ...flow,
+    steps: hasImported
+      ? flow.steps.filter((step) => !isDownloadedEvent(step.on))
+      : flow.steps.map((step) => isDownloadedEvent(step.on) ? { ...step, on: "media.imported" as const } : step)
+  }
+}

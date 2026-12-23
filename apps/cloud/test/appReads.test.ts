@@ -16,6 +16,8 @@ import {
   readable,
   readableAlerts,
   readableAlertSettings,
+  readableEvents,
+  readableFlow,
   readableKind,
   readableOnly
 } from "@quai/domain/http/AppReads.ts"
@@ -33,7 +35,8 @@ describe("what the app says it reads", () => {
       subtitles: false,
       silo: false,
       noWebhook: false,
-      maintainerr: false
+      maintainerr: false,
+      downloaded: false
     })
     expect(current).toEqual({
       downloadClients: true,
@@ -42,7 +45,8 @@ describe("what the app says it reads", () => {
       subtitles: false,
       silo: false,
       noWebhook: false,
-      maintainerr: false
+      maintainerr: false,
+      downloaded: false
     })
     expect(appReadsOf(" other , downloadClients ")).toEqual({
       downloadClients: true,
@@ -51,7 +55,8 @@ describe("what the app says it reads", () => {
       subtitles: false,
       silo: false,
       noWebhook: false,
-      maintainerr: false
+      maintainerr: false,
+      downloaded: false
     })
     expect(appReadsOf("")).toEqual({
       downloadClients: false,
@@ -60,7 +65,8 @@ describe("what the app says it reads", () => {
       subtitles: false,
       silo: false,
       noWebhook: false,
-      maintainerr: false
+      maintainerr: false,
+      downloaded: false
     })
     expect(appReadsOf("downloadclients")).toEqual({
       downloadClients: false,
@@ -69,7 +75,8 @@ describe("what the app says it reads", () => {
       subtitles: false,
       silo: false,
       noWebhook: false,
-      maintainerr: false
+      maintainerr: false,
+      downloaded: false
     })
     expect(appReadsOf("downloadClients,mediaServers")).toEqual({
       downloadClients: true,
@@ -78,7 +85,8 @@ describe("what the app says it reads", () => {
       subtitles: false,
       silo: false,
       noWebhook: false,
-      maintainerr: false
+      maintainerr: false,
+      downloaded: false
     })
   })
 
@@ -181,7 +189,8 @@ describe("what the app says it reads", () => {
       subtitles: false,
       silo: false,
       noWebhook: false,
-      maintainerr: false
+      maintainerr: false,
+      downloaded: false
     })
     expect(appReadsOf("vpn")).toEqual({
       downloadClients: false,
@@ -190,7 +199,8 @@ describe("what the app says it reads", () => {
       subtitles: false,
       silo: false,
       noWebhook: false,
-      maintainerr: false
+      maintainerr: false,
+      downloaded: false
     })
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(before))).toEqual(["qbittorrent", "radarr"])
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(appReadsOf("downloadClients,mediaServers")))).toEqual([
@@ -320,7 +330,8 @@ describe("what the app says it reads", () => {
       subtitles: true,
       silo: false,
       noWebhook: false,
-      maintainerr: false
+      maintainerr: false,
+      downloaded: false
     })
     expect(["bazarr", "gluetun", "radarr"].filter(readable(readsVpn))).toEqual(["gluetun", "radarr"])
     expect(["bazarr", "gluetun", "radarr"].filter(readable(appReadsOf("vpn,subtitles")))).toHaveLength(3)
@@ -338,5 +349,32 @@ describe("what the app says it reads", () => {
         services: ["radarr", "bazarr"]
       })
     ).toEqual({ items: [down], enabled: ["serviceDown"], services: ["radarr"] })
+  })
+
+  it("Downloaded, a flow's event: an app from before reads it as Imported, and not among the events to pick", () => {
+    const step = (on: "media.grabbed" | "media.downloaded" | "media.imported") => ({
+      id: on,
+      label: on,
+      icon: "circle",
+      on,
+      show: {}
+    })
+    const reads = appReadsOf(appReads.downloaded)
+    const flow = { name: "Download", steps: [step("media.grabbed"), step("media.downloaded")] }
+    expect(readableFlow(reads, flow)).toBe(flow)
+    expect(readableFlow(before, flow)).toEqual({
+      name: "Download",
+      steps: [step("media.grabbed"), { ...step("media.downloaded"), on: "media.imported" }]
+    })
+    // Imported a step of it already: two steps on one event would be a flow it can't save.
+    const both = { steps: [step("media.downloaded"), step("media.imported")] }
+    expect(readableFlow(before, both)).toEqual({ steps: [step("media.imported")] })
+    // No step on it, no step at all: as it is.
+    const none = { steps: [step("media.grabbed")] }
+    expect(readableFlow(before, none)).toBe(none)
+    expect(readableFlow(before, { steps: [] })).toEqual({ steps: [] })
+    const events = [{ type: "media.grabbed" }, { type: "media.downloaded" }]
+    expect(readableEvents(before, events)).toEqual([{ type: "media.grabbed" }])
+    expect(readableEvents(reads, events)).toBe(events)
   })
 })

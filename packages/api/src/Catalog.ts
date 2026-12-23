@@ -21,6 +21,13 @@ export const catalog: ReadonlyArray<{
     services: ["radarr", "sonarr"]
   },
   {
+    type: "media.downloaded",
+    subject: "media",
+    label: "Downloaded (the download client)",
+    data: false,
+    services: DownloadClientService.literals
+  },
+  {
     type: "media.imported",
     subject: "media",
     label: "Imported (Radarr, Sonarr)",
@@ -215,7 +222,8 @@ export const builtInFlows: ReadonlyArray<Flow> = [
         on: "media.grabbed",
         show: { progress: true, speed: true, eta: true }
       },
-      { id: "importing", label: "Importing", icon: "tray.and.arrow.down.fill", on: "media.imported", show: {} },
+      // From the download done, when Radarr or Sonarr starts importing it, until the media server has the title.
+      { id: "importing", label: "Importing", icon: "tray.and.arrow.down.fill", on: "media.downloaded", show: {} },
       { id: "available", label: "Ready to watch", icon: "checkmark", on: "media.available", show: {} }
     ],
     lingerMinutes: 15,

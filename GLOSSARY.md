@@ -418,6 +418,13 @@ _Avoid_: automation, rule, workflow
 step; a *data event* only updates the current step's values. Not a journal line, and not a service's
 own events (Cleanuparr's `QueueItemDeleted`).
 
+**Downloaded** (`media.downloaded`). The step event of a download its download client has all of:
+no service says it, it is the client's progress reaching 100 %, when Radarr or Sonarr starts
+importing. The built-in Download flow's *Importing* step starts on it. Not *Imported*
+(`media.imported`: Radarr's or Sonarr's import done), which a flow with no step of its own on it
+takes as Downloaded: a download no client is read for (usenet), or imported between two readings.
+_Avoid_: completed, download finished
+
 **Action** (`ActionType`). A button a step offers on the Live Activity (Play/Pause, Stop, Approve,
 Decline), run by the service through Quai Home. Not a fix's buttons.
 _Avoid_: intent, command
