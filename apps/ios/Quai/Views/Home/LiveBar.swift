@@ -341,77 +341,63 @@ struct LiveSheet: View {
     }
 }
 
-/// What's playing: its poster, its title, the timeline moving on its own, where it plays and for
-/// whom, and the buttons.
+/// What's playing: its poster, its title, where it plays and for whom, the buttons beside them, and
+/// under them the timeline moving on its own.
 struct PlayingCard: View {
     @Environment(Connection.self) private var connection
     let activity: RunningActivity
 
     var body: some View {
         Tile {
-            HStack(alignment: .top, spacing: 12) {
+            HStack(spacing: 12) {
                 if let poster = activity.poster(in: connection.library) {
-                    Poster(url: PosterSize.small.url(poster), title: "", cornerRadius: 8)
-                        .frame(width: 64)
+                    Poster(url: PosterSize.small.url(poster), title: "", cornerRadius: 6)
+                        .frame(width: 44)
                 } else {
                     Image(systemName: activity.attributes.icon)
-                        .font(.system(size: 22, weight: .bold))
+                        .font(.system(size: 17, weight: .bold))
                         .foregroundStyle(Palette.playback)
-                        .frame(width: 64, height: 96)
-                        .background(Palette.playback.opacity(0.18), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .frame(width: 44, height: 66)
+                        .background(Palette.playback.opacity(0.18), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         .accessibilityHidden(true)
                 }
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(activity.attributes.title)
                         .font(QuaiFont.headline)
                         .foregroundStyle(Palette.primaryText)
-                    PlaybackProgress(activity: activity)
-                    VStack(alignment: .leading, spacing: 4) {
-                        if let player = activity.playback?.player ?? activity.content.detail {
-                            line(player, systemImage: "tv")
-                        }
-                        if let viewer = activity.playback?.viewer {
-                            line(viewer, systemImage: "person.fill")
-                        }
+                        .lineLimit(2)
+                    if let playerAndViewer = activity.playerAndViewer {
+                        Text(playerAndViewer).lineLimit(2)
                     }
-                    .font(QuaiFont.caption)
-                    .foregroundStyle(Palette.secondaryText)
                 }
+                .font(QuaiFont.subheadline)
+                .foregroundStyle(Palette.secondaryText)
+                Spacer(minLength: 8)
+                PlaybackButtons(activity: activity, size: 40)
             }
-            HStack {
-                Spacer()
-                PlaybackButtons(activity: activity, size: 52)
-                Spacer()
-            }
+            PlaybackProgress(activity: activity)
         }
     }
 }
 
-extension PlayingCard {
-    /// A line of the card under a symbol, the symbols in one column whatever their widths.
-    private func line(_ text: String, systemImage: String) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: systemImage).frame(width: 18)
-            Text(text)
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// Where playback is: the bar fills on its own while it plays; under it, how far in it is of how
-/// long, "42:21 / 2:12:18", and that it is paused.
+/// Where playback is: the bar fills on its own while it plays; under it, how far in it is, and that
+/// it is paused, facing how long it is: "42:21" and "2:12:18".
 struct PlaybackProgress: View {
     let activity: RunningActivity
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let position = PlaybackPosition(activity, at: context.date)
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(spacing: 6) {
                 ProgressBar(value: position.progress, color: Palette.playback)
-                if let clock = position.clock(paused: activity.content.paused == true) {
-                    Text(clock)
-                        .font(QuaiFont.caption.monospacedDigit())
-                        .foregroundStyle(Palette.secondaryText)
+                if let times = position.times(paused: activity.content.paused == true) {
+                    HStack {
+                        Text(times.at)
+                        Spacer()
+                        if let length = times.length { Text(length) }
+                    }
+                    .font(QuaiFont.caption.monospacedDigit())
+                    .foregroundStyle(Palette.secondaryText)
                 }
             }
         }
@@ -460,10 +446,11 @@ struct PlaybackPosition: Equatable {
         self.left = left
     }
 
-    /// "42:21 / 2:12:18", "Paused · 42:21 / 2:12:18"; "Paused" alone, or nothing, without a timeline.
-    func clock(paused: Bool) -> String? {
-        guard let elapsed, let left else { return paused ? "Paused" : nil }
-        let times = "\(Format.clock(elapsed)) / \(Format.clock(elapsed + left))"
-        return paused ? "Paused · \(times)" : times
+    /// How far in it is and how long it is, "42:21" of "2:12:18"; "Paused · 42:21" when paused.
+    /// Without a timeline, "Paused" alone, or nothing.
+    func times(paused: Bool) -> (at: String, length: String?)? {
+        guard let elapsed, let left else { return paused ? ("Paused", nil) : nil }
+        let at = Format.clock(elapsed)
+        return (paused ? "Paused · \(at)" : at, Format.clock(elapsed + left))
     }
 }

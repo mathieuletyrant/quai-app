@@ -71,10 +71,12 @@ struct PlaybackCardTests {
         let now = Date(timeIntervalSince1970: 10_000)
         let running = try PlaybackPosition(playing(#"{"player":"TV","runtimeSeconds":7938,"startsAt":7459}"#), at: now)
         #expect(running.elapsed == 2541)
-        #expect(running.clock(paused: false) == "42:21 / 2:12:18")
+        #expect(running.times(paused: false)?.at == "42:21")
+        #expect(running.times(paused: false)?.length == "2:12:18")
         // Paused: where it stopped, whatever the time.
         let paused = try PlaybackPosition(playing(#"{"player":"TV","runtimeSeconds":7938,"positionSeconds":2541}"#), at: now)
-        #expect(paused.clock(paused: true) == "Paused · 42:21 / 2:12:18")
+        #expect(paused.times(paused: true)?.at == "Paused · 42:21")
+        #expect(paused.times(paused: true)?.length == "2:12:18")
         #expect(paused.progress == 2541.0 / 7938.0)
         // Past its end, or before its start: kept within the title.
         let over = try PlaybackPosition(playing(#"{"player":"TV","runtimeSeconds":100,"startsAt":1}"#), at: now)
@@ -85,10 +87,12 @@ struct PlaybackCardTests {
     @Test func withoutItsLengthTheStepsTimeline() throws {
         let now = Date(timeIntervalSince1970: 1250)
         let fromStep = try PlaybackPosition(playing(#"{"player":"TV"}"#, content: #","startsAt":1000,"endsAt":2000"#), at: now)
-        #expect(fromStep.clock(paused: false) == "4:10 / 16:40")
+        #expect(fromStep.times(paused: false)?.at == "4:10")
+        #expect(fromStep.times(paused: false)?.length == "16:40")
         let none = try PlaybackPosition(playing(nil), at: now)
-        #expect(none.clock(paused: false) == nil)
-        #expect(none.clock(paused: true) == "Paused")
+        #expect(none.times(paused: false) == nil)
+        #expect(none.times(paused: true)?.at == "Paused")
+        #expect(none.times(paused: true)?.length == nil)
     }
 
     @Test func itsPosterIsTheLibrarysByItsIds() throws {
