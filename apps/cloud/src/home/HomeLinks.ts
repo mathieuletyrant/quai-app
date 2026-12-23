@@ -27,9 +27,7 @@ export const Timing = {
   pingMs: 20_000,
   /** This long without any message from Quai Home (its Pongs included), the link is dead. */
   silenceMs: 60_000,
-  /** Hello must come within this: Quai Home says it at once. */
-  helloMs: 3_000,
-  /** Proof must come within this. */
+  /** Hello and Proof must each come within this. */
   handshakeMs: 10_000,
   /** A home may ask for `pushLimit` pushes in this time; past it they are refused until it has passed. */
   pushWindowMs: 60_000,
@@ -327,13 +325,13 @@ export class HomeLinks extends Context.Service<HomeLinks, {
           yield* Ref.set(lastHeard, yield* Clock.currentTimeMillis)
           return decodeHomeMessage(frames.shift()!)
         })
-        const expect = <T extends HomeMessage["_tag"]>(tag: T, withinMs: number) =>
+        const expect = <T extends HomeMessage["_tag"]>(tag: T) =>
           Effect.gen(function*() {
             const message = yield* next
             return Option.isSome(message) && message.value._tag === tag
               ? Option.some(message.value as Extract<HomeMessage, { readonly _tag: T }>)
               : Option.none()
-          }).pipe(Effect.timeoutOption(withinMs), Effect.map(Option.flatten))
+          }).pipe(Effect.timeoutOption(Timing.handshakeMs), Effect.map(Option.flatten))
 
         /**
          * Hello, then the proof of its key, then whether it is served. A protocol out of range is
@@ -341,7 +339,7 @@ export class HomeLinks extends Context.Service<HomeLinks, {
          * a home that doesn't prove its key is refused for its protocol all the same.
          */
         const handshake = Effect.gen(function*(): Effect.fn.Return<HandshakeOutcome, Socket.SocketError> {
-          const hello = yield* expect("Hello", Timing.helloMs)
+          const hello = yield* expect("Hello")
           if (Option.isNone(hello)) {
             return {
               _tag: "Refused",
@@ -364,7 +362,7 @@ export class HomeLinks extends Context.Service<HomeLinks, {
             `this Cloud speaks protocols ${HomeProtocol.minProtocolVersion} to ${HomeProtocol.protocolVersion}, this Quai Home ${protocol}`
           const nonce = randomBytes(32).toString("base64")
           yield* send(HomeProtocol.Challenge.make({ nonce }))
-          const proof = yield* expect("Proof", Timing.handshakeMs)
+          const proof = yield* expect("Proof")
           if (Option.isNone(proof) || !verifyProof(publicKey, nonce, proof.value.signature)) {
             return outdated === null
               ? refused("the proof doesn't match the public key", 60, null)

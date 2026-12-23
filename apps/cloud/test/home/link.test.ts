@@ -233,11 +233,11 @@ describe("home link", () => {
       expect((yield* (yield* HomeLinks).status).refused).toEqual([])
     }).pipe(Effect.provide(Links)))
 
-  it.effect("expects the Hello within 3 s and the Proof within 10 s", () =>
+  it.effect("expects the Hello, then the Proof, within 10 s each", () =>
     Effect.gen(function*() {
       const silent = yield* makeLinkedHome({ noHello: true })
       yield* silent.open
-      yield* TestClock.adjust(Timing.helloMs - 1)
+      yield* TestClock.adjust(Timing.handshakeMs - 1)
       yield* settle
       expect(silent.state.closed).toBe(false)
       yield* TestClock.adjust(1)
