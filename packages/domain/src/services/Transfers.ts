@@ -24,6 +24,7 @@ import { canRemove, downloadClientsOf } from "../integrations/downloadClients.ts
 import { Journal } from "../journal/Journal.ts"
 import { trackerHost } from "../storage/SeedingOnly.ts"
 import { removeWithFiles } from "../storage/TorrentRemoval.ts"
+import { TransferReadings } from "./TransferReadings.ts"
 
 /**
  * The download clients' speeds as one: those that answered added up, and the ones that didn't by
@@ -121,6 +122,7 @@ export class Transfers extends Context.Service<Transfers, {
       const reads = yield* HomeReads
       const link = yield* HomeLink
       const journal = yield* Journal
+      const readings = yield* TransferReadings
 
       /** What each of the home's download clients says to `read`, asked together; none for one that didn't answer. */
       const ask = <A>(read: (client: DownloadClient) => Read<A>) =>
@@ -181,14 +183,15 @@ export class Transfers extends Context.Service<Transfers, {
         })
 
       return {
-        // The speeds and the torrents, asked together: the tile says both.
+        // The speeds and the torrents, asked together, and the hours kept: the tile says them all.
         read: Effect.map(
-          Effect.all([ask((client) => client.transferRead), ask((client) => client.torrentsRead)], {
+          Effect.all([ask((client) => client.transferRead), ask((client) => client.torrentsRead), readings.lastDay], {
             concurrency: "unbounded"
           }),
-          ([speeds, listed]) => ({
+          ([speeds, listed, lastDay]) => ({
             ...transfersOf(speeds),
-            ...Option.match(countsOf(listed), { onNone: () => ({}), onSome: (counts) => ({ counts }) })
+            ...Option.match(countsOf(listed), { onNone: () => ({}), onSome: (counts) => ({ counts }) }),
+            ...Option.match(lastDay, { onNone: () => ({}), onSome: (hours) => ({ hours }) })
           })
         ),
         torrents: Effect.map(ask((client) => client.torrentsRead), torrentsOf),

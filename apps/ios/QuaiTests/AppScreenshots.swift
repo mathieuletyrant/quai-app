@@ -217,6 +217,26 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home-editing")
     }
 
+    /// The tile gallery over the Home: every tile with each of its views, as the Home draws it, Upcoming's
+    /// calendar already on the Home.
+    @Test func tileGallery() async throws {
+        let connection = try await Self.pairedConnection()
+        var preferences = try await connection.preferences()
+        preferences.homeTiles = HomeLayout.standard.adding(.upcomingCalendar, toBoard: 0).preferences
+        try await connection.save(preferences)
+        // The Home alone reads nothing by itself: the tabs do, when one opens.
+        await connection.reload(.home)
+        let window = try Self.show(HomeView(tab: .constant(.home), gallery: true).tint(.quaiAccent).preferredColorScheme(.dark), connection)
+        try await Self.until("the Home's tiles, the library and the trackers", timeout: .seconds(60)) {
+            connection.upcoming != nil && connection.library != nil && connection.trackersTile != nil && connection.services != nil
+        }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-tile-gallery")
+        // Closed before the next screen: a sheet left open keeps the scene's drags to itself.
+        window.rootViewController?.dismiss(animated: false)
+        try await Self.settle()
+    }
+
     /// A tile of the Home being arranged is picked up from its middle, not only from its corner
     /// buttons: UIKit is asked what a finger held there would lift, down the middle of the screen.
     /// A corner button is 44 pt high: 100 pt in a row that lift are a tile.
@@ -265,9 +285,10 @@ struct AppScreenshots {
 
     /// The Home with its Upcoming tile as a calendar: this week's strip over the soonest rows.
     @Test(.enabled(if: everyScreen, "not a main screen")) func homeUpcomingTileAsACalendar() async throws {
-        UserDefaults.standard.set(UpcomingShownAs.calendar.rawValue, forKey: UpcomingShownAs.tileStorageKey)
-        defer { UserDefaults.standard.removeObject(forKey: UpcomingShownAs.tileStorageKey) }
         let connection = try await Self.pairedConnection()
+        var preferences = try await connection.preferences()
+        preferences.homeTiles = HomeLayout.standard.replacing(.upcoming, with: .upcomingCalendar).preferences
+        try await connection.save(preferences)
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
         try await Self.until("the Home's tiles and counts", timeout: .seconds(60)) {
             connection.fixes != nil && connection.requests != nil && connection.upcoming != nil && connection.alerts != nil

@@ -162,19 +162,30 @@ const Files = readAs(
 /** No peer came in since it started: what libtorrent says of its listening port. */
 export const noIncoming = "noIncoming"
 
-const sessionFields = ["payload_download_rate", "payload_upload_rate", "has_incoming_connections"]
+const sessionFields = [
+  "payload_download_rate",
+  "payload_upload_rate",
+  "has_incoming_connections",
+  "total_payload_download",
+  "total_payload_upload"
+]
 
 const TransferOfSession = readAs(
   answer(Schema.Struct({
     payload_download_rate: Schema.Number,
     payload_upload_rate: Schema.Number,
     /** 1 once a peer came in; left out by an older daemon. */
-    has_incoming_connections: Schema.optional(Schema.Number)
+    has_incoming_connections: Schema.optional(Schema.Number),
+    /** Bytes of the torrents' data since the daemon started; left out by one that doesn't count them. */
+    total_payload_download: Schema.optional(Schema.Number),
+    total_payload_upload: Schema.optional(Schema.Number)
   })),
   Transfer,
   ({ result }) => ({
     dl_info_speed: result.payload_download_rate,
     up_info_speed: result.payload_upload_rate,
+    ...(result.total_payload_download === undefined ? {} : { dl_info_data: result.total_payload_download }),
+    ...(result.total_payload_upload === undefined ? {} : { up_info_data: result.total_payload_upload }),
     ...(result.has_incoming_connections === undefined
       ? {}
       : { connection_status: result.has_incoming_connections === 0 ? noIncoming : "connected" })

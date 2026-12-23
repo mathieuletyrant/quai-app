@@ -286,21 +286,28 @@ health*, *Not connectable*, *VPN down*; *Planned deletion*, *Import blocked*, *S
 *Planned deletion*, *Stuck removal*, *Seed cleanup* (gone).
 
 **Home tiles** (`homeTiles`, `HomeLayout`). The tiles of the app's Home tab (Upcoming, Recently
-added, Wanted, *For you*, Storage, Services, Transfers, Trackers), on the **Board** and in the order an iPhone chose, without the ones it hid,
+added, Wanted, *For you*, Storage, Services, Transfers, Trackers), on the **Board** and in the order an iPhone chose, without the ones it removed,
 each *large* (the whole width) or *small* (half of it: two small tiles in a row share it, a small one
 before a large one stays alone on its half; Recently added and Wanted small until chosen otherwise).
 Recently added and Wanted open their titles on a screen of their own (`TileTitles`), newest first: the **Library**'s order and filter stay the iPhone's.
 On a wide screen (iPhone Duo open, an iPhone on its side) the Home has two columns, and the whole width is a
 column's: the same order, left then right.
-Arranged on the Home itself: a tile's long press resizes or hides it, moves it to another board, or edits the Home (*Edit Home*, also under the tiles), where tiles
-are dragged onto one another to move. The Upcoming tile's long press also chooses its view (list or calendar). Part of its preferences. A tile with nothing to show stays out wherever it is placed, but Services, which always
+Arranged on the Home itself: a tile's long press resizes or removes it (*Remove*), moves it to another board, opens the **Tile gallery**, or edits the Home (*Edit Home*, also at the foot of the Home), where tiles
+are dragged onto one another to move. Some tiles have several *views* (Upcoming: list, calendar; Trackers: downloads, ratio; Transfers: 24 hours, speeds; Storage: now, trend (large only), what fills it), each a tile of its own (`upcoming:calendar`): two views of one tile can be on the Home at once, and a tile's long press shows it as another of its views, in its place (its views listed there, the one it has checked, as its sizes are: *Small*, *Large*). Part of its preferences. A tile with nothing to show stays out wherever it is placed, but Services, which always
 has the services' state to show. To fix, Requests and Alerts aren't tiles: they are the Home counts.
 Nor is the VPN tile arranged: it is there only while the VPN is down, before the others (VPN).
-_Avoid_: dashboard, widgets
+_Avoid_: dashboard, widgets; variant (a view)
+
+**Tile gallery** (`TileGallery`). Where an iPhone adds **Home tiles**: every tile with each of its views, drawn as
+the Home draws it now, small or large as chosen at its top (*Small*, *Large*); the size a tile has on the Home is marked, and its other one gives it that size. Views that draw the same now (Transfers' with a Quai Home
+that keeps no **Transfer readings**, Trackers' before its downloads are counted) are one tile. A tap on + adds one
+at the end of the board on screen, at the size it is drawn. Opened from a tile's long press (*Add a Tile*) and by + while the Home is edited. A
+tile removed from the Home is added again there.
+_Avoid_: hidden tiles, widget picker
 
 **Board** (`HomeTiles.boards`, `HomeLayout.boards`). One screenful of **Home tiles**: the Home shows one board at a
 time, and a swipe left or right, anywhere on it, goes to the next or the one before. An iPhone has one board until it
-makes a second: a tile's long press moves it to a new board or to another one (*Move to New Board*, *Move to Board 2*);
+makes a second: a tile's long press moves it to a new board or to another one (*Move to New Board*; with several to choose from, *Move to Board*, then *Board 2* or *New Board*);
 while the Home is edited, a tile dragged to an edge and dropped moves to the board on that side, the new board coming
 after the last. Dots beside the Home's title, one a board, once there are two: a tap goes to one, a tile dropped on
 one moves there. A board left with no tile shown goes, its hidden tiles kept on the board before it; one whose tiles
@@ -312,7 +319,10 @@ _Avoid_: page (a title's, a tracker's), screen, tab, dashboard
 and send now: their speeds, down and up, added up over every client that answered, whatever the
 torrents are (one added by hand, with no **Download** behind it, counts). Idle when nothing moves;
 the client's name when none answers; no tile in a home without a download client. Large, it also
-counts their torrents by what each does now: downloading, seeding, *stopped*. The one Home tile
+counts their torrents by what each does now: downloading, seeding, *stopped*. With the **Transfer
+readings**, it draws the last 24 hours, a bar an hour (what was sent up from the middle, what was
+taken down from it), with what they add up to: large, between the speeds and the counts; small, in
+place of the speeds; the speeds alone are its other view (**Tile gallery**), and the small tile's whenever no client answers. The one Home tile
 that is followed (**Follow**). It opens the screen of the same name: every torrent of the download
 clients (`Torrent`), finished or not, each with what it does now (*downloading*, *seeding*, *paused*
 or *error*: queued, checked or stalled, it is still downloading or seeding), how far it is, its
@@ -325,6 +335,17 @@ after a confirmation (not rTorrent's, which deletes no file); a long press offer
 A row of a **title's torrents** opens it on that title's alone, a chip taking the title off. With
 a Quai Home before 3.46.0, the tile and those rows open nothing.
 _Avoid_: downloads (a **Download** is a title's), speeds (for the tile), traffic
+
+**Transfer readings** (`TransferReadings`, `TransferHour`). What the home's download clients sent and
+took, hour by hour, kept for good by Quai Home (from 3.50.0). Each client counts the bytes it sends
+and takes (since it started, or ever for Transmission); Quai Home reads these counters every 5
+minutes and gives what they added since to the hour of the read, every client's together. A counter
+lower than before is a client that restarted: it counts from zero. Nothing is given to an hour the
+first time a client is read, nor after more than an hour without a read (Quai Home was off): what
+moved then is no hour's. The counters are kept in the same document as their hours, so one is never
+written without the other. The **Transfers** tile shows the last 24 hours; none while no hour of them
+was kept.
+_Avoid_: traffic, volume, transfer history
 
 **Follow**. A screen reading something again every few seconds while it is shown, and only then: the
 Home follows its Transfers tile, and Transfers its torrents, every 5 seconds. What is followed stops being read once its screen

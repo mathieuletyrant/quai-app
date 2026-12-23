@@ -7580,6 +7580,12 @@
           "counts": {
             "$ref": "#/components/schemas/TorrentCounts"
           },
+          "hours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransferHour"
+            }
+          },
           "notAnswering": {
             "type": "array",
             "items": {
@@ -7595,6 +7601,26 @@
         },
         "required": [
           "notAnswering"
+        ],
+        "additionalProperties": false
+      },
+      "TransferHour": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "number"
+          },
+          "uploadedBytes": {
+            "type": "number"
+          },
+          "downloadedBytes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "at",
+          "uploadedBytes",
+          "downloadedBytes"
         ],
         "additionalProperties": false
       },
