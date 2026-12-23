@@ -89,7 +89,7 @@ struct HomeTileCell<Content: View>: View {
     }
 
     /// Where the tile is: moved to another board (one line, whatever their number), or removed.
-    @ViewBuilder private var place: some View {
+    private var place: some View {
         Section {
             if boardMoves.count == 1, let only = boardMoves.first {
                 Button("Move to \(only.name)", systemImage: only.systemImage) { edit(.moveToBoard(tile, only.board)) }
