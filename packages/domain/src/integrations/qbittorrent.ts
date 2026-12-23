@@ -1,4 +1,4 @@
-import { Schema, SchemaGetter } from "effect"
+import { Option, Schema, SchemaGetter } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
 import type { Read } from "../home/HomeReads.ts"
 import {
@@ -77,6 +77,14 @@ export const qbittorrentClient = {
     schema: Torrents
   }),
   transferRead,
+  // Its version as text, not JSON: "v5.1.2".
+  versionRead: {
+    service,
+    path: "/api/v2/app/version",
+    parse: (body) => Option.some(body.trim()),
+    schema: Schema.String,
+    tolerated: true
+  },
   torrentsRead: { service, path: "/api/v2/torrents/info", schema: Schema.Array(ListedTorrent) },
   seeding: { finishedRead: finishedTorrentsRead, filesRead: torrentFilesRead },
   // Its transfer info says it, from what it sees itself: every minute costs nothing.

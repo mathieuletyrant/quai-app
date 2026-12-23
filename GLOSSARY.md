@@ -306,10 +306,19 @@ Added to library, Downloaded and Wanted open their titles on a screen of their o
 On a wide screen (iPhone Duo open, an iPhone on its side) the Home has two columns, and the whole width is a
 column's: the same order, left then right.
 Arranged on the Home itself: a tile's long press resizes or removes it (*Remove*), moves it to another board, opens the **Tile gallery**, or edits the Home (*Edit Home*, also at the foot of the Home), where tiles
-are dragged onto one another to move. Some tiles have several *views* (Upcoming: list, calendar; Trackers: downloads, ratio; Transfers: 24 hours, speeds; Storage: now, trend (large only), what fills it), each a tile of its own (`upcoming:calendar`): two views of one tile can be on the Home at once, and a tile's long press shows it as another of its views, in its place (its views listed there, the one it has checked, as its sizes are: *Small*, *Large*). Part of its preferences. A tile with nothing to show stays out wherever it is placed, but Services, which always
+are dragged onto one another to move. Some tiles have several *views* (Upcoming: list, calendar; Trackers: downloads, ratio; Transfers: 24 hours, speeds; Storage: now, trend (large only), what fills it; Services: all, and a **Service tile** for each service the home has (small only)), each a tile of its own (`upcoming:calendar`): two views of one tile can be on the Home at once, and a tile's long press shows it as another of its views, in its place (its views listed there, the one it has checked, as its sizes are: *Small*, *Large*). Part of its preferences. A tile with nothing to show stays out wherever it is placed, but Services, which always
 has the services' state to show. To fix, Requests and Alerts aren't tiles: they are the Home counts.
 Nor is the VPN tile arranged: it is there only while the VPN is down, before the others (VPN).
 _Avoid_: dashboard, widgets; variant (a view)
+
+**Service tile** (`ServiceTile`, `services:radarr`). One service on the Home, a view of the Services tile: a
+small tile in the service's color with its version (the later one it can be updated to, in green with an arrow),
+one figure and two lines more, from what the service says of itself (`ServiceFigure`: Radarr's movies, wanted
+and size; a download client's torrents, seeding and size; a media server's movies, series and episodes…). None
+of it is live: no speed, nothing playing. *Down* and since when, for a service that doesn't answer; *Up*, for one
+that says nothing of itself (Silo); Gluetun's shows where its VPN comes out, its address and its port. Read with
+the Services tile, in the same call. It opens the Services screen.
+_Avoid_: service card, service widget
 
 **Tile gallery** (`TileGallery`). Where an iPhone adds **Home tiles**: every tile with each of its views, drawn as
 the Home draws it now, small or large as chosen at its top (*Small*, *Large*); the size a tile has on the Home is marked, and its other one gives it that size. Views that draw the same now (Transfers' with a Quai Home

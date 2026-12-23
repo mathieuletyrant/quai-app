@@ -3,11 +3,39 @@ import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 import { AlertService } from "./Alerts.ts"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
 
+/**
+ * One figure a service says of itself, for its service tile (GLOSSARY): what it counts, and how
+ * much, as a count, bytes or a moment, whichever it is.
+ */
+export const ServiceFigure = Schema.Struct({
+  /**
+   * What it counts, by a name the app has the words for: `movies`, `series`, `episodes`, `wanted`,
+   * `size`, `indexers`, `failing`, `torrents`, `seeding`, `toAnswer`, `approved`, `available`,
+   * `subtitlesMissing`, `going`, `next`, `toWinBack`, `struck`, `nextRun`. Names, not a closed
+   * list: an app that doesn't know one skips it.
+   */
+  what: Schema.String,
+  count: Schema.optionalKey(Schema.Finite),
+  bytes: Schema.optionalKey(Schema.Finite),
+  /** Epoch milliseconds. */
+  at: Schema.optionalKey(Schema.Finite)
+}).annotate({ identifier: "ServiceFigure" })
+export type ServiceFigure = typeof ServiceFigure.Type
+
 /** One service Quai Home reaches, as the Home's Services tile shows it. */
 export const ServiceState = Schema.Struct({
   service: AlertService,
   /** It answered Quai this time. */
   answers: Schema.Boolean,
+  /** Its version, as it says it ("6.0.4.10291"). Absent when it didn't say, and for one that says none. */
+  version: Schema.optionalKey(Schema.String),
+  /** A later version it says it can be updated to (Radarr, Sonarr, Prowlarr). Absent when it has none. */
+  newVersion: Schema.optionalKey(Schema.String),
+  /**
+   * What it says of itself for its service tile: the first is the tile's figure, the next ones its
+   * lines. Absent when it said none, and for Gluetun, whose tile reads `vpn`.
+   */
+  figures: Schema.optionalKey(Schema.Array(ServiceFigure)),
   /** Epoch milliseconds it stopped answering, while its service down alert is on. */
   notAnsweringSince: Schema.optionalKey(Schema.Finite),
   /**

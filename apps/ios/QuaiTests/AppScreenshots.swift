@@ -217,6 +217,53 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home-editing")
     }
 
+    /// The Home with a service tile for each service of the home, two in a row: each in its service's
+    /// color, with its version, its figure and its lines.
+    @Test func homeServiceTiles() async throws {
+        let connection = try await Self.pairedConnection()
+        var preferences = try await connection.preferences()
+        preferences.homeTiles = HomeLayout(
+            order: [.radarr, .sonarr, .prowlarr, .qbittorrent, .jellyfin, .seerr, .reclaimerr, .cleanuparr],
+            hidden: [],
+            small: []
+        ).preferences
+        try await connection.save(preferences)
+        let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
+        try await Self.until("the services") { connection.services != nil }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-service-tiles")
+    }
+
+    /// Service tiles of a large home, and of services that say little: counts in the thousands and
+    /// past 100,000 beside what they count, a service down, one that says nothing of itself, a VPN.
+    @Test(.enabled(if: everyScreen, "not a main screen")) func serviceTilesOfALargeHome() async throws {
+        typealias Figure = Components.Schemas.ServiceFigure
+        func state(_ service: Components.Schemas.Service, answers: Bool = true, version: String? = nil, _ figures: [Figure]) -> ServiceState {
+            .init(service: service, answers: answers, version: version, figures: figures, notAnsweringSince: answers ? nil : 1_797_000_000_000)
+        }
+        let items = [
+            state(.qbittorrent, version: "5.1.2", [.init(what: "torrents", count: 1248), .init(what: "seeding", count: 1190), .init(what: "size", bytes: 18_400_000_000_000)]),
+            state(.radarr, version: "6.0.4.10291", [.init(what: "movies", count: 12_480), .init(what: "wanted", count: 1112), .init(what: "size", bytes: 42_000_000_000_000)]),
+            state(.plex, version: "1.42.2.10156", [.init(what: "movies", count: 128_400), .init(what: "series", count: 9320), .init(what: "episodes", count: 412_000)]),
+            state(.bazarr, version: "1.5.2", [.init(what: "subtitlesMissing", count: 3204), .init(what: "episodes", count: 2890), .init(what: "movies", count: 314)]),
+            state(.cleanuparr, [.init(what: "struck", count: 136), .init(what: "nextRun", at: 1_797_000_000_000)]),
+            state(.seerr, version: "3.0.1", [.init(what: "toAnswer", count: 1024), .init(what: "approved", count: 31_400), .init(what: "available", count: 28_700)]),
+            state(.sonarr, answers: false, version: "4.0.16.2944", []),
+            state(.silo, []),
+        ]
+        let vpn = Components.Schemas.VpnState(status: "running", up: true, place: "Amsterdam, Netherlands", address: "185.107.56.20", forwardedPort: 51_413)
+        let tiles = ScrollView {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
+                ForEach(items) { ServiceTile(item: $0, vpn: nil) }
+                ServiceTile(item: state(.gluetun, []), vpn: vpn)
+            }
+            .padding()
+        }
+        let window = try Self.show(tiles.preferredColorScheme(.dark), Connection())
+        try await Self.settle()
+        Self.screenshot(window, "06-service-tiles-large-home")
+    }
+
     /// The tile gallery over the Home: every tile with each of its views, as the Home draws it, Upcoming's
     /// calendar already on the Home.
     @Test func tileGallery() async throws {

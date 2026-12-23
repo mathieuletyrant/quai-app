@@ -73,7 +73,7 @@ struct HomeTileCell<Content: View>: View {
 
     /// What the tile looks like: its size, then its view, each a choice with the one it has checked.
     @ViewBuilder private var looks: some View {
-        if !tile.isLargeOnly {
+        if tile.resizes {
             Picker("Size", selection: Binding(get: { small }, set: { if $0 != small { edit(.resize(tile)) } })) {
                 Label("Small", systemImage: "square").tag(true)
                 Label("Large", systemImage: "rectangle").tag(false)
@@ -120,7 +120,7 @@ struct HomeTileCell<Content: View>: View {
                 }
             }
             .overlay(alignment: .bottomTrailing) {
-                if !tile.isLargeOnly {
+                if tile.resizes {
                     CornerButton(
                         systemImage: resizeSymbol,
                         label: small ? "Make \(tile.title) large" : "Make \(tile.title) small",

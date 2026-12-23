@@ -192,7 +192,7 @@ struct HomeView: View {
                 isCovered = tab == .home
             }
             .sheet(isPresented: $showsGallery) {
-                TileGallery(layout: layout, differ: viewsDiffer, add: { edit(.add($0, small: $1)) }, preview: galleryPreview)
+                TileGallery(layout: layout, differ: viewsDiffer, offered: offers, add: { edit(.add($0, small: $1)) }, preview: galleryPreview)
             }
             // The disk's last 7 days, once a tile draws them: on the Home, or in the gallery.
             .task(id: layout.isOn(.storageTrend) || showsGallery) {
@@ -394,7 +394,9 @@ struct HomeView: View {
 
     /// Whether a tile has something to show now: a tile without stays out wherever it is placed.
     private func has(_ tile: HomeTile) -> Bool {
-        switch tile.kind {
+        // A service tile: once its service is one the home has.
+        if let service = tile.service { return connection.services?.items.contains { $0.id == service } == true }
+        return switch tile.kind {
         // Only undated cleanups (by ratio) would leave the tile empty: Upcoming still lists them.
         case .upcoming: upcoming?.items.contains { $0.at != nil } == true
         case .addedToLibrary, .wanted: highlights.map { !$0.isEmpty } ?? false
@@ -411,13 +413,17 @@ struct HomeView: View {
 
     private func cell(_ tile: HomeTile) -> some View {
         let small = layout.isSmall(tile)
-        return HomeTileCell(tile: tile, small: small, editing: editing, edit: edit, views: layout.menuViews(of: tile, differ: viewsDiffer(tile)), boardMoves: boardMoves(tile)) {
+        return HomeTileCell(tile: tile, small: small, editing: editing, edit: edit, views: layout.menuViews(of: tile, differ: viewsDiffer(tile), among: offers), boardMoves: boardMoves(tile)) {
             content(tile, small: small)
                 .matchedTransitionSource(id: tile, in: zoom) {
                     $0.clipShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
                 }
         }
     }
+
+    /// Whether a view is offered, in the gallery and in a tile's menu: a service tile only for a
+    /// service the home has.
+    private func offers(_ tile: HomeTile) -> Bool { tile.service == nil || has(tile) }
 
     /// Whether the views of a tile's kind draw differently now: the tile's menu and the gallery offer
     /// a second one only then. Trackers' only once its downloads are counted, Transfers' only while
@@ -459,6 +465,14 @@ struct HomeView: View {
     }
 
     @ViewBuilder private func content(_ tile: HomeTile, small: Bool) -> some View {
+        if let service = tile.service {
+            serviceTile(tile, of: service)
+        } else {
+            kindContent(tile, small: small)
+        }
+    }
+
+    @ViewBuilder private func kindContent(_ tile: HomeTile, small: Bool) -> some View {
         switch tile {
         case .upcoming, .upcomingCalendar: upcomingTile(tile, small: small)
         case .addedToLibrary, .wanted, .downloaded: libraryTile(tile, small: small)
@@ -469,6 +483,8 @@ struct HomeView: View {
         case .transfers, .transfersSpeeds: transfersTile(tile, small: small)
         case .trackers, .trackersRatio: trackersTile(tile, small: small)
         case .forYou: forYouTile(small: small)
+        // A service tile is drawn by `content`.
+        default: EmptyView()
         }
     }
 
@@ -555,6 +571,14 @@ struct HomeView: View {
         if let services = connection.services {
             opening(.services) { ServicesView() } label: { ServicesTile(overview: services, small: small) }
                 .accessibilityIdentifier("services-tile")
+        }
+    }
+
+    /// One service's tile: it opens the Services screen, as the Services tile does.
+    @ViewBuilder private func serviceTile(_ tile: HomeTile, of service: String) -> some View {
+        if let services = connection.services, let item = services.items.first(where: { $0.id == service }) {
+            opening(tile) { ServicesView() } label: { ServiceTile(item: item, vpn: services.vpn) }
+                .accessibilityIdentifier("service-tile-\(service)")
         }
     }
 

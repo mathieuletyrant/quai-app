@@ -14,6 +14,18 @@ enum ServiceLook {
 
     static func name(_ service: String) -> String { knownNames[service] ?? service }
 
+    private static let symbols: [String: String] = [
+        "radarr": "film", "sonarr": "tv", "prowlarr": "magnifyingglass",
+        "qbittorrent": "arrow.up.arrow.down", "transmission": "arrow.up.arrow.down", "deluge": "arrow.up.arrow.down",
+        "rtorrent": "arrow.up.arrow.down",
+        "jellyfin": "play.rectangle", "plex": "play.rectangle", "silo": "play.rectangle",
+        "seerr": "person.crop.circle.badge.questionmark", "bazarr": "captions.bubble",
+        "reclaimerr": "trash", "maintainerr": "trash", "cleanuparr": "wand.and.sparkles", "gluetun": "lock.shield",
+    ]
+
+    /// What a service does, as a symbol: its service tile's.
+    static func symbol(_ service: String) -> String { symbols[service] ?? "server.rack" }
+
     /// Quai's own parts (Quai Home, Quai Cloud) and Apple are grey.
     static func color(_ service: String) -> Color { Palette.services[service] ?? Palette.secondaryText }
 

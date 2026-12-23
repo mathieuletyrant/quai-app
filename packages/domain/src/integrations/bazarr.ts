@@ -17,6 +17,13 @@ export const bazarrStatusRead: Read<typeof BazarrStatus.Type> = {
   schema: BazarrStatus
 }
 
+/** `GET /badges`: how many episodes and movies miss a subtitle its profiles want. */
+export const Badges = Schema.Struct({
+  episodes: Schema.optional(Schema.Number),
+  movies: Schema.optional(Schema.Number)
+})
+export const badgesRead: Read<typeof Badges.Type> = { service, path: "/api/badges", schema: Badges, tolerated: true }
+
 /** Subtitles in one language, as Bazarr says them: those a file has, or those it misses. */
 const BazarrLanguage = Schema.Struct({
   /** ISO 639-1, or a code of Bazarr's own (`ownCodes`). Null for a language it doesn't know. */

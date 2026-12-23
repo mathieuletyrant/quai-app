@@ -53,6 +53,15 @@ export type Collection = typeof Collection.Type
 
 export const Collections = Schema.Array(Collection)
 
+/** `GET /app/status`, read for its version alone. Its API takes no key. */
+const Status = Schema.Struct({ version: Schema.String })
+export const statusRead: Read<typeof Status.Type> = {
+  service: "maintainerr",
+  path: "/api/app/status",
+  schema: Status,
+  tolerated: true
+}
+
 export const collectionsRead: Read<typeof Collections.Type> = {
   service: "maintainerr",
   path: collectionsPath,

@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// One tile of the Home tab, by the name the iPhone's preferences keep (GLOSSARY: Home tiles): the
-/// nine kinds, then the other views of some, each placed as a tile of its own (`upcoming:calendar`).
+/// nine kinds, then the other views of some, each placed as a tile of its own (`upcoming:calendar`),
+/// a service tile among them for each service (`services:radarr`).
 enum HomeTile: String, CaseIterable, Identifiable {
     case upcoming
     /// Named as it was first called: the name iPhones' preferences hold.
@@ -12,12 +13,36 @@ enum HomeTile: String, CaseIterable, Identifiable {
     case trackersRatio = "trackers:ratio"
     case storageTrend = "storage:trend"
     case storageFills = "storage:fills"
+    // The service tiles (GLOSSARY), in the Services tile's order.
+    case radarr = "services:radarr"
+    case sonarr = "services:sonarr"
+    case prowlarr = "services:prowlarr"
+    case qbittorrent = "services:qbittorrent"
+    case transmission = "services:transmission"
+    case deluge = "services:deluge"
+    case rtorrent = "services:rtorrent"
+    case jellyfin = "services:jellyfin"
+    case plex = "services:plex"
+    case silo = "services:silo"
+    case seerr = "services:seerr"
+    case reclaimerr = "services:reclaimerr"
+    case maintainerr = "services:maintainerr"
+    case cleanuparr = "services:cleanuparr"
+    case bazarr = "services:bazarr"
+    case gluetun = "services:gluetun"
 
     var id: String { rawValue }
 
+    /// The service a service tile is of, by the name the API gives it ("radarr"); nil for any other tile.
+    var service: String? {
+        let prefix = "services:"
+        return rawValue.hasPrefix(prefix) ? String(rawValue.dropFirst(prefix.count)) : nil
+    }
+
     /// The tile this is a view of: itself, for a kind.
     var kind: HomeTile {
-        switch self {
+        if service != nil { return .services }
+        return switch self {
         case .upcomingCalendar: .upcoming
         case .transfersSpeeds: .transfers
         case .trackersRatio: .trackers
@@ -31,6 +56,12 @@ enum HomeTile: String, CaseIterable, Identifiable {
 
     /// A view that needs the whole width: never small.
     var isLargeOnly: Bool { self == .storageTrend }
+
+    /// A view drawn as a square alone: a service tile, never large.
+    var isSmallOnly: Bool { service != nil }
+
+    /// Whether it has two sizes to choose from.
+    var resizes: Bool { !isLargeOnly && !isSmallOnly }
 
     /// The nine kinds, in the app's order: each is on a board, shown or hidden.
     static let kinds = allCases.filter { !$0.isOtherView }
@@ -54,7 +85,9 @@ enum HomeTile: String, CaseIterable, Identifiable {
 
     /// What this view is called in the gallery and in a tile's menu; nil for a kind with one view.
     var viewName: String? {
-        switch self {
+        if let service { return ServiceLook.name(service) }
+        return switch self {
+        case .services: "All"
         case .upcoming: "List"
         case .upcomingCalendar: "Calendar"
         case .transfers: "24 Hours"
@@ -69,7 +102,9 @@ enum HomeTile: String, CaseIterable, Identifiable {
     }
 
     var viewSymbol: String {
-        switch self {
+        if let service { return ServiceLook.symbol(service) }
+        return switch self {
+        case .services: "server.rack"
         case .upcoming: "list.bullet"
         case .upcomingCalendar: "calendar"
         case .transfers: "chart.bar.xaxis"
@@ -155,21 +190,22 @@ struct HomeLayout: Equatable {
     func isOn(_ tile: HomeTile) -> Bool { !hidden.contains(tile) && order.contains(tile) }
 
     /// The views of a kind the gallery offers: each of them, or one alone while they draw the same
-    /// (`differ` false): the one on the Home, else the kind's own.
-    func galleryViews(of kind: HomeTile, differ: Bool) -> [HomeTile] {
-        guard !differ else { return kind.views }
+    /// (`differ` false): the one on the Home, else the kind's own. Only those `offered`: a service tile
+    /// for a service the home has.
+    func galleryViews(of kind: HomeTile, differ: Bool, among offered: (HomeTile) -> Bool = { _ in true }) -> [HomeTile] {
+        guard !differ else { return kind.views.filter(offered) }
         let onHome = kind.views.filter(isOn)
         return [onHome.count == 1 ? onHome[0] : kind.kind]
     }
 
     /// The views a tile's menu offers to show it as: its own and those of its kind not on the Home,
     /// in the kind's order. None while they draw the same (`differ` false), or with no other to offer.
-    func menuViews(of tile: HomeTile, differ: Bool) -> [HomeTile] {
-        let views = tile.views.filter { $0 == tile || !isOn($0) }
+    func menuViews(of tile: HomeTile, differ: Bool, among offered: (HomeTile) -> Bool = { _ in true }) -> [HomeTile] {
+        let views = tile.views.filter { $0 == tile || (!isOn($0) && offered($0)) }
         return differ && views.count > 1 ? views : []
     }
 
-    func isSmall(_ tile: HomeTile) -> Bool { small.contains(tile) && !tile.isLargeOnly }
+    func isSmall(_ tile: HomeTile) -> Bool { tile.isSmallOnly || (small.contains(tile) && !tile.isLargeOnly) }
 
     /// Whether a tile is on the Home at this size: the gallery marks the size it has, not its other one.
     func isOn(_ tile: HomeTile, small: Bool) -> Bool { isOn(tile) && isSmall(tile) == small }
@@ -232,7 +268,7 @@ struct HomeLayout: Equatable {
         var moved = boards.map { $0.filter { $0 != other } }
         guard let place = moved[board].firstIndex(of: tile) else { return self }
         moved[board].insert(other, at: place)
-        let sized = isSmall(tile) && !other.isLargeOnly ? small.union([other]) : small.subtracting([other])
+        let sized = isSmall(tile) && other.resizes ? small.union([other]) : small.subtracting([other])
         return HomeLayout(boards: moved, hidden: hidden.subtracting([other]), small: sized).hiding(tile)
     }
 
@@ -245,9 +281,9 @@ struct HomeLayout: Equatable {
         return next
     }
 
-    /// Small made large, large made small; a view that needs the whole width stays large.
+    /// Small made large, large made small; a view that needs the whole width stays large, a service tile small.
     func resizing(_ tile: HomeTile) -> HomeLayout {
-        guard !tile.isLargeOnly else { return self }
+        guard tile.resizes else { return self }
         return HomeLayout(boards: boards, hidden: hidden, small: small.symmetricDifference([tile]))
     }
 

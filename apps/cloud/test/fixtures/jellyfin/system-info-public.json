@@ -1,0 +1,9 @@
+{
+  "LocalAddress": "http://jellyfin:8096",
+  "ServerName": "home",
+  "Version": "10.11.3",
+  "ProductName": "Jellyfin Server",
+  "OperatingSystem": "",
+  "Id": "0f0e0d0c0b0a09080706050403020100",
+  "StartupWizardCompleted": true
+}

@@ -137,10 +137,10 @@ struct HomeTilesTests {
         #expect(HomeTile.upcomingCalendar.kind == .upcoming)
         #expect(HomeTile.upcoming.views == [.upcoming, .upcomingCalendar])
         #expect(HomeTile.transfersSpeeds.views == [.transfers, .transfersSpeeds])
-        #expect(HomeTile.services.views == [.services])
+        #expect(HomeTile.forYou.views == [.forYou])
         #expect(HomeTile.trackersRatio.title == "Trackers")
         #expect(HomeTile.trackersRatio.viewName == "Ratio")
-        #expect(HomeTile.services.viewName == nil)
+        #expect(HomeTile.forYou.viewName == nil)
         // Kept by a name an app from before skips.
         #expect(HomeTile.upcomingCalendar.rawValue == "upcoming:calendar")
     }
@@ -196,7 +196,7 @@ struct HomeTilesTests {
         #expect(standard.adding(.storageTrend, toBoard: 0).menuViews(of: .storage, differ: true) == [.storage, .storageFills])
         // Views that draw the same now, or a kind with one view: no choice.
         #expect(standard.menuViews(of: .transfers, differ: false).isEmpty)
-        #expect(standard.menuViews(of: .services, differ: true).isEmpty)
+        #expect(standard.menuViews(of: .forYou, differ: true).isEmpty)
     }
 
     @Test func anotherViewIsOnTheHomeOnlyOnceAddedAtTheEndOfTheBoardAskedFor() {
@@ -245,6 +245,41 @@ struct HomeTilesTests {
         let hidden = standard.hiding(.upcoming)
         #expect(hidden.replacing(.upcoming, with: .upcomingCalendar) == hidden)
         #expect(standard.replacing(.upcoming, with: .upcoming) == standard)
+    }
+
+    @Test func aServiceTileIsAViewOfServicesAlwaysSmallAndOfferedOnlyForAServiceTheHomeHas() {
+        let standard = HomeLayout.standard
+        #expect(HomeTile.radarr.service == "radarr")
+        #expect(HomeTile.services.service == nil)
+        #expect(HomeTile.radarr.kind == .services)
+        #expect(HomeTile.radarr.viewName == "Radarr")
+        #expect(HomeTile.services.viewName == "All")
+        #expect(HomeTile.services.views.first == .services)
+        #expect(HomeTile.services.views.count == 17)
+        // Not a kind: on the Home only once added.
+        #expect(!HomeTile.kinds.contains(.radarr))
+        #expect(!standard.isOn(.radarr))
+        // Small whatever the preferences say, and never resized.
+        let added = standard.adding(.radarr, small: true, toBoard: 0)
+        #expect(added.isOn(.radarr, small: true))
+        #expect(added.resizing(.radarr) == added)
+        #expect(standard.adding(.radarr, small: false, toBoard: 0).isSmall(.radarr))
+        #expect(!HomeTile.radarr.resizes)
+        #expect(HomeTile.services.resizes)
+        #expect(!HomeTile.storageTrend.resizes)
+        // Kept by name, and read back.
+        #expect(added.preferences.order.last == "services:radarr")
+        #expect(HomeLayout(added.preferences) == added)
+        // The gallery and a tile's menu offer the services the home has, and no other.
+        let has: (HomeTile) -> Bool = { $0.service == nil || $0 == .radarr || $0 == .seerr }
+        #expect(standard.galleryViews(of: .services, differ: true, among: has) == [.services, .radarr, .seerr])
+        #expect(standard.menuViews(of: .services, differ: true, among: has) == [.services, .radarr, .seerr])
+        #expect(added.menuViews(of: .services, differ: true, among: has) == [.services, .seerr])
+        // A home with one service only still has its tile to offer; with none read yet, the Services tile alone, so no menu.
+        #expect(standard.menuViews(of: .services, differ: true, among: { $0.service == nil }).isEmpty)
+        // Shown as the Services tile again, it takes its place, small as it was.
+        let back = added.replacing(.radarr, with: .seerr)
+        #expect(back.isOn(.seerr) && !back.isOn(.radarr) && back.isSmall(.seerr))
     }
 
     @Test func aViewThatNeedsTheWholeWidthIsNeverSmall() {

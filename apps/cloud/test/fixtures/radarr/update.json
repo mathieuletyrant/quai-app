@@ -1,0 +1,18 @@
+[
+  {
+    "version": "6.1.0.10330",
+    "branch": "master",
+    "releaseDate": "2026-12-15T00:00:00Z",
+    "installed": false,
+    "installable": true,
+    "latest": true
+  },
+  {
+    "version": "6.0.4.10291",
+    "branch": "master",
+    "releaseDate": "2026-10-20T00:00:00Z",
+    "installed": true,
+    "installable": false,
+    "latest": false
+  }
+]
