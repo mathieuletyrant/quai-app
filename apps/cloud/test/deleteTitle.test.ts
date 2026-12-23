@@ -528,6 +528,11 @@ describe("POST /api/library/:id/delete", () => {
         ["library.delete", "qbittorrent", "iPhone de Julie"],
         ["library.delete", "seerr", "iPhone de Julie"]
       ])
+      expect(lines.map((entry) => [entry.headline, entry.subline])).toEqual([
+        ["Dune: Part Two", "Deleted with its files from iPhone de Julie"],
+        ["Dune: Part Two", "Removed 2 torrents with their files"],
+        ["Dune: Part Two", "Removed with its requests"]
+      ])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("left seeding, its torrents are in Free up space", () =>

@@ -116,5 +116,8 @@ export const editPlan = (
   }
 }
 
+/** The app's second line of it: "Edited: quality profile 2160p, moved to /movies-4k". */
+export const editedSubline = (plan: EditPlan) => `Edited: ${plan.said.join(", ")}`
+
 /** The journal's line: "Edited Dune: quality profile 2160p, moved to /movies-4k". */
 export const editedText = (title: string, plan: EditPlan) => `Edited ${title}: ${plan.said.join(", ")}`

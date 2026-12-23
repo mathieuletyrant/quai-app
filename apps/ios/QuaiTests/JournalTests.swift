@@ -46,55 +46,15 @@ struct JournalTests {
         #expect(try JSONDecoder().decode(JournalEntry.self, from: Data(bare.utf8)).metadata == nil)
     }
 
-    @Test func aLineNeverBreaksAroundTheDotOfAnEpisode() {
-        func line(_ text: String) -> String {
-            JournalEntry(id: "a", at: 0, level: .info, source: .sonarr, kind: "media.grabbed", text: text).line
-        }
-        #expect(line("Sonarr grabbed a release of Stick · S02E09") == "Sonarr grabbed a release of Stick\u{00A0}·\u{00A0}S02E09")
-        #expect(line("Radarr grabbed a release of Dune") == "Radarr grabbed a release of Dune")
-        #expect(line("").isEmpty)
-    }
-
-    private func summary(_ kind: String, _ text: String, title: String? = nil) -> JournalSummary {
-        JournalSummary(JournalEntry(id: "a", at: 0, level: .info, source: .sonarr, kind: kind, text: text, title: title))
-    }
-
-    @Test func anEntryAboutATitleReadsAsTheTitleThenWhatHappened() {
-        let grabbed = summary("media.grabbed", "Sonarr grabbed a release of Stick · S02E09", title: "Stick · S02E09")
-        #expect(grabbed.headline == "Stick · S02E09")
-        #expect(grabbed.isTitle)
-        #expect(grabbed.detail == "Grabbed")
-        #expect(grabbed.sentence == nil)
-        // Its sentence says why.
-        let removed = summary("cleanuparr.removed", "Cleanuparr removed Dune.2160p from the queue (stalled)", title: "Dune.2160p")
-        #expect(removed.headline == "Dune.2160p")
-        #expect(removed.detail == "Removed from the queue")
-        #expect(removed.sentence == "Cleanuparr removed Dune.2160p from the queue (stalled)")
-    }
-
-    @Test func anAlertReadsAsWhatIsWrongThenItsReason() {
-        let raised = summary("alert.raised", "Sonarr reports a problem: Unable to communicate with qBittorrent: refused")
-        #expect(raised.headline == "Sonarr reports a problem")
-        #expect(!raised.isTitle)
-        #expect(raised.detail == "Unable to communicate with qBittorrent: refused")
-        #expect(raised.sentence == nil)
-        let over = summary("alert.over", "Sonarr: fixed — Unable to communicate: refused")
-        #expect(over.headline == "Sonarr: fixed")
-        #expect(over.detail == "Unable to communicate: refused")
-    }
-
-    @Test func aSentenceWithNothingToCutStaysWhole() {
-        #expect(summary("alert.over", "The VPN is back").headline == "The VPN is back")
-        #expect(summary("alert.over", "The VPN is back").detail == nil)
-        #expect(summary("alert.raised", "Disk low: ").headline == "Disk low: ")
-        #expect(summary("alert.raised", "").headline.isEmpty)
-        // No title given, or a kind this app doesn't know: its sentence.
-        #expect(summary("media.grabbed", "Sonarr grabbed a release of Stick").headline == "Sonarr grabbed a release of Stick")
-        #expect(summary("media.new", "Something new for Stick", title: "Stick").headline == "Something new for Stick")
-        // Only an alert is cut at its reason.
-        let monitored = summary("library.monitor", "Monitored Season 1: Stick", title: "Stick")
-        #expect(monitored.headline == "Monitored Season 1: Stick")
-        #expect(monitored.detail == nil)
+    @Test func decodesTheLinesQuaiHomeWritesNoneFromOneThatDoesNot() throws {
+        let json = #"{"id":"a","at":0,"level":"warn","source":"sonarr","kind":"alert.raised","text":"Sonarr reports a problem: No answer","headline":"Reports a problem","subline":"No answer"}"#
+        let entry = try JSONDecoder().decode(JournalEntry.self, from: Data(json.utf8))
+        #expect(entry.headline == "Reports a problem")
+        #expect(entry.subline == "No answer")
+        let before = #"{"id":"b","at":0,"level":"warn","source":"sonarr","kind":"alert.raised","text":"Sonarr reports a problem: No answer"}"#
+        let sentence = try JSONDecoder().decode(JournalEntry.self, from: Data(before.utf8))
+        #expect(sentence.headline == nil)
+        #expect(sentence.subline == nil)
     }
 
     @Test func groupsTheLinesByDayNewestFirst() throws {

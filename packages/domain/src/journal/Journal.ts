@@ -111,6 +111,7 @@ export class Journal extends Context.Service<Journal, {
       log,
       outcome: (note, effect) =>
         Effect.gen(function*() {
+          const failedWith = (line: string, error: unknown) => `${line}: failed, ${reasonOf(error)}`
           const device = yield* Effect.serviceOption(CurrentDevice)
           const by = Option.isSome(device) && note.deviceName === undefined ? { deviceName: device.value.name } : {}
           return yield* effect.pipe(
@@ -121,7 +122,8 @@ export class Journal extends Context.Service<Journal, {
                 ...by,
                 level: "warn",
                 kind: `${note.kind}.failed`,
-                text: `${note.text}: failed, ${reasonOf(error)}`
+                text: failedWith(note.text, error),
+                ...(note.subline === undefined ? {} : { subline: failedWith(note.subline, error) })
               })
             )
           )

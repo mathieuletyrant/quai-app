@@ -78,7 +78,15 @@ import {
   seriesLookupTerm
 } from "./AddTitle.ts"
 import { downloadedSince, downloadedTitles, lastArrivedFirst } from "./Downloaded.ts"
-import { editChoices, type Edited, editedText, editPlan, type Offered, seriesTypeOf } from "./EditTitle.ts"
+import {
+  editChoices,
+  type Edited,
+  editedSubline,
+  editedText,
+  editPlan,
+  type Offered,
+  seriesTypeOf
+} from "./EditTitle.ts"
 import * as LibraryId from "./LibraryId.ts"
 import { episodesToSearch, movieDetail, movieSearchable, movieWanted, seasonName, seriesDetail } from "./TitleDetail.ts"
 import { serviceName, type TitleError, TitleReads, wholeTitle } from "./TitleReads.ts"
@@ -733,6 +741,8 @@ export class Library extends Context.Service<Library, {
               source: service,
               kind: "library.edit",
               text: editedText(has.title, plan),
+              headline: has.title,
+              subline: editedSubline(plan),
               title: has.title
             },
             reads.write(

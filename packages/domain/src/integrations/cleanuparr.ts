@@ -617,13 +617,16 @@ const removedBecause: Record<string, string> = {
 export const removalNote = (event: RemovalEvent): JournalNote => {
   const title = event.itemTitle ?? "a download"
   const why = removedBecause[event.deleteReason ?? ""]
+  const removed = `from the queue${why === undefined ? "" : ` (${why})`}${
+    event.removeFromClient === true ? ", and from the download client" : ""
+  }`
   return {
     level: "info",
     source: "cleanuparr",
     kind: "cleanuparr.removed",
-    text: `Cleanuparr removed ${title} from the queue${why === undefined ? "" : ` (${why})`}${
-      event.removeFromClient === true ? ", and from the download client" : ""
-    }`,
+    text: `Cleanuparr removed ${title} ${removed}`,
+    headline: event.itemTitle ?? "A download",
+    subline: `Removed ${removed}`,
     ...(event.itemTitle ? { title: event.itemTitle } : {})
   }
 }
@@ -631,13 +634,14 @@ export const removalNote = (event: RemovalEvent): JournalNote => {
 /** "Cleanuparr took Dune.Part.Two.2024.1080p-FLUX out of the download client after seeding (ratio 2.1, 14 days) · 6 GB back". */
 export const cleanedNote = (event: CleanedEvent, spaceBack?: number, left?: CopiesLeft): JournalNote => {
   const title = event.itemTitle ?? "a torrent"
+  const outcome = `${seededText(event)}${outcomeText(spaceBack, left)}`
   return {
     level: "info",
     source: "cleanuparr",
     kind: "cleanuparr.cleaned",
-    text: `Cleanuparr took ${title} out of the download client after seeding${seededText(event)}${
-      outcomeText(spaceBack, left)
-    }`,
+    text: `Cleanuparr took ${title} out of the download client after seeding${outcome}`,
+    headline: event.itemTitle ?? "A torrent",
+    subline: `Seed cleanup${outcome}`,
     ...(event.itemTitle ? { title: event.itemTitle } : {})
   }
 }

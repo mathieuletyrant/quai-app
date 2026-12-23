@@ -45,11 +45,14 @@ export const carriedOutNote = (
   left?: CopiesLeft
 ): JournalNote => {
   const moved = event.type === "candidate.moved"
+  const outcome = outcomeText(spaceBack, left)
   return {
     level: "info",
     source: "reclaimerr",
     kind: moved ? "reclaimerr.moved" : "reclaimerr.deleted",
-    text: `Reclaimerr ${moved ? "moved" : "deleted"} ${title}${outcomeText(spaceBack, left)}`,
+    text: `Reclaimerr ${moved ? "moved" : "deleted"} ${title}${outcome}`,
+    headline: title,
+    subline: `${moved ? "Moved" : "Deleted"}${outcome}`,
     title
   }
 }

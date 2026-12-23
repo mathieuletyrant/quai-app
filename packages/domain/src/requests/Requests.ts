@@ -298,7 +298,9 @@ export class Requests extends Context.Service<Requests, {
                 source: "seerr",
                 kind: "request.created",
                 title,
-                text: `Requested ${title}${forWhom} from ${device.name}`
+                text: `Requested ${title}${forWhom} from ${device.name}`,
+                headline: title,
+                subline: `Requested${forWhom} from ${device.name}`
               },
               seerr.create(request, userId)
             )

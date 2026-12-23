@@ -7439,6 +7439,12 @@
           "text": {
             "type": "string"
           },
+          "headline": {
+            "type": "string"
+          },
+          "subline": {
+            "type": "string"
+          },
           "subject": {
             "type": "string"
           },

@@ -114,13 +114,16 @@ const kindLabels: Record<FixKind, string> = {
  * ("tomorrow" on its last day), else "Import blocked · Dune"; the fix's reason under it.
  */
 export const noticeText = ({ fix }: FixNotice, now: number): { readonly title: string; readonly body: string } => {
-  const deletion = fix.deletion
-  if (deletion !== undefined) {
-    const verb = deletion.operation === "move" ? "moved" : "deleted"
-    return { title: `${fix.title} will be ${verb} ${dayOf(deletion.deletesAt * 1000, now)}`, body: fix.reason }
-  }
+  const planned = plannedText(fix, now)
+  if (planned !== undefined) return { title: `${fix.title} ${planned}`, body: fix.reason }
   return { title: `${kindLabels[fix.kind]} · ${fix.title}`, body: fix.reason }
 }
+
+/** "will be deleted in 7 days", for a planned deletion. */
+const plannedText = ({ deletion }: Fix, now: number) =>
+  deletion === undefined
+    ? undefined
+    : `will be ${deletion.operation === "move" ? "moved" : "deleted"} ${dayOf(deletion.deletesAt * 1000, now)}`
 
 /** Fixes whose notification has buttons: the category the app declares for them. */
 const categories: Partial<Record<FixKind, string>> = { plannedDeletion: "fix.plannedDeletion" }
@@ -145,6 +148,8 @@ export const noticeNote = (notice: FixNotice, now: number): JournalNote => ({
   source: notice.fix.service as FixService,
   kind: "fix.found",
   text: `To fix · ${noticeText(notice, now).title}`,
+  headline: notice.fix.title,
+  subline: `To fix · ${plannedText(notice.fix, now) ?? kindLabels[notice.fix.kind]}`,
   title: notice.fix.title
 })
 

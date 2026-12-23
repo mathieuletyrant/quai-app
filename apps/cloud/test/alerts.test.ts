@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { type AlertKind, defaultAlertSettings, type DeviceId } from "@quai/api"
-import { Alerts, alertState, reconcile } from "@quai/domain/alerts/Alerts.ts"
+import { Alerts, alertState, headlineOf, reconcile } from "@quai/domain/alerts/Alerts.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import { HomeDocuments } from "@quai/domain/home/HomeLink.ts"
 import { IntegrationsLive } from "@quai/domain/integrations/All.ts"
@@ -416,6 +416,15 @@ describe("alerts", () => {
           ["/3/device/note-mathieu", "Radarr: fixed — Lists unavailable due to failures"],
           ["/3/device/note-mathieu", "Radarr: fixed — Unable to communicate with Transmission"]
         ])
+        // The app's two lines: what is over, then the problem, never one cut out of the other.
+        const over = (yield* (yield* Journal).history({ limit: 50 })).entries.filter((entry) =>
+          entry.kind === "alert.over" && entry.source === "radarr"
+        )
+        expect(over.map((entry) => [entry.headline, entry.subline, entry.text])).toContainEqual([
+          "Fixed",
+          "Unable to communicate with Transmission",
+          "Radarr: fixed — Unable to communicate with Transmission"
+        ])
         expect((yield* alerts.active).items).toEqual([])
       }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.succeed(Apns, apns)))))
     }))
@@ -589,4 +598,17 @@ describe("alerts", () => {
         expect((yield* alerts.active).items).toHaveLength(2)
       }).pipe(Effect.provide(cloud(IntegrationsLive).pipe(Layer.provide(Layer.succeed(Apns, apns)))))
     }))
+})
+
+describe("headlineOf", () => {
+  it("leaves out the service the app names under it, and only that one", () => {
+    expect(headlineOf("Radarr isn't answering", "radarr")).toBe("Isn't answering")
+    expect(headlineOf("Sonarr reports a problem", "sonarr")).toBe("Reports a problem")
+    expect(headlineOf("Sonarr: fixed", "sonarr")).toBe("Fixed")
+    expect(headlineOf("Radarr's webhook to Quai Home is set up", "radarr")).toBe("Webhook to Quai Home is set up")
+    expect(headlineOf("C411 is failing", "prowlarr")).toBe("C411 is failing")
+    expect(headlineOf("Radarr isn't answering", "home")).toBe("Radarr isn't answering")
+    expect(headlineOf("Radarrs are here", "radarr")).toBe("Radarrs are here")
+    expect(headlineOf("", "radarr")).toBe("")
+  })
 })

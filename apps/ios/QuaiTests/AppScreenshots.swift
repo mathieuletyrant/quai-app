@@ -632,13 +632,14 @@ struct AppScreenshots {
         Self.screenshot(unfolded, "03-activity-unfolded")
     }
 
-    /// What the preview's journal doesn't have: an episode, an alert's long reason, a release's name.
+    /// What the preview's journal doesn't have: an episode, an alert's long reason, a release's name, and an
+    /// entry of a Quai Home that writes no lines yet.
     private static let longEntries: [JournalEntry] = [
-        JournalEntry(id: "1", at: Date.now.timeIntervalSince1970 * 1000, level: .info, source: .sonarr, kind: "media.imported", text: "Sonarr imported Harbor Lights · S02E09", title: "Harbor Lights · S02E09"),
-        JournalEntry(id: "2", at: Date.now.timeIntervalSince1970 * 1000, level: .warn, source: .sonarr, kind: "alert.raised", text: "Sonarr reports a problem: Unable to communicate with qBittorrent. Failed to connect to qBittorrent, please check your settings."),
-        JournalEntry(id: "3", at: Date.now.timeIntervalSince1970 * 1000, level: .info, source: .cleanuparr, kind: "cleanuparr.cleaned", text: "Cleanuparr took Harbor.Lights.S02.2160p.WEB.DV.HDR10.DDP5.1.HEVC-QUAI out of the download client after seeding (ratio 2.1, 14 days) · 6 GB back", title: "Harbor.Lights.S02.2160p.WEB.DV.HDR10.DDP5.1.HEVC-QUAI"),
+        JournalEntry(id: "1", at: Date.now.timeIntervalSince1970 * 1000, level: .info, source: .sonarr, kind: "media.imported", text: "", headline: "Harbor Lights · S02E09", subline: "Imported"),
+        JournalEntry(id: "2", at: Date.now.timeIntervalSince1970 * 1000, level: .warn, source: .sonarr, kind: "alert.raised", text: "", headline: "Reports a problem", subline: "Unable to communicate with qBittorrent. Failed to connect to qBittorrent, please check your settings."),
+        JournalEntry(id: "3", at: Date.now.timeIntervalSince1970 * 1000, level: .info, source: .cleanuparr, kind: "cleanuparr.cleaned", text: "", headline: "Harbor.Lights.S02.2160p.WEB.DV.HDR10.DDP5.1.HEVC-QUAI", subline: "Seed cleanup (ratio 2.1, 14 days) · 6 GB back"),
+        JournalEntry(id: "4", at: Date.now.timeIntervalSince1970 * 1000, level: .info, source: .sonarr, kind: "media.grabbed", text: "Sonarr grabbed a release of Harbor Lights · S02E09"),
     ]
-
     /// What's new over the Home after an update: in a home that has everything it tells.
     @Test(arguments: everyScreen ? [UIUserInterfaceStyle.dark, .light] : [.dark])
     func whatsNew(style: UIUserInterfaceStyle) async throws {

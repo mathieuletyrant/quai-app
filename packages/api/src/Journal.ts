@@ -82,6 +82,10 @@ export const JournalEntry = Schema.Struct({
   kind: Schema.String,
   /** One plain line: "Radarr grabbed Dune (2021)". */
   text: Schema.String,
+  /** The app's first line, what it is about: "Stick · S02E09", "Reports a problem". Every kind the app shows has one. */
+  headline: Schema.optionalKey(Schema.String),
+  /** The app's second line, what happened or why: "Imported", "Unable to communicate with qBittorrent". */
+  subline: Schema.optionalKey(Schema.String),
   /** The title it is about, by key (`movie:tmdb:438631`): every line of one title shares it. */
   subject: Schema.optionalKey(Schema.String),
   /** That title, as shown. */

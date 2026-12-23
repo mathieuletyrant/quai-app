@@ -236,7 +236,9 @@ describe("PUT /api/library/:id/edit", () => {
         source: "radarr",
         kind: "library.edit",
         title: "Dune: Part Two",
-        text: "Edited Dune: Part Two: quality profile Ultra-HD"
+        text: "Edited Dune: Part Two: quality profile Ultra-HD",
+        headline: "Dune: Part Two",
+        subline: "Edited: quality profile Ultra-HD"
       })
     }).pipe(Effect.provide(TestApp)))
 

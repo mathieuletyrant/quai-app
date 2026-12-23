@@ -250,7 +250,11 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
             title: title.title,
             text: keep
               ? `Deleted the files of ${title.title}, kept for its next seasons, from ${device}`
-              : `Deleted ${title.named} with its files from ${device}`
+              : `Deleted ${title.named} with its files from ${device}`,
+            headline: title.named,
+            subline: keep
+              ? `Files deleted, kept for its next seasons, from ${device}`
+              : `Deleted with its files from ${device}`
           },
           Effect.forEach(
             calls,
@@ -289,7 +293,9 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
                   source: client.service,
                   kind: "library.delete",
                   title: title.title,
-                  text: `Removed ${torrentsText(theirs.length)} with their files: ${title.named}`
+                  text: `Removed ${torrentsText(theirs.length)} with their files: ${title.named}`,
+                  headline: title.named,
+                  subline: `Removed ${torrentsText(theirs.length)} with their files`
                 },
                 removeWithFiles(reads, client, theirs, (message) => new LibraryFailed({ message }))
               )
@@ -312,7 +318,9 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
               source: "seerr",
               kind: "library.delete",
               title: title.title,
-              text: `Removed with its requests: ${title.title}`
+              text: `Removed with its requests: ${title.title}`,
+              headline: title.title,
+              subline: "Removed with its requests"
             },
             Effect.flatMap(Effect.fromResult(held), (id) => id === undefined ? Effect.void : seerr.drop(id))
           )

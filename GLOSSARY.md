@@ -840,10 +840,16 @@ lines, in `/data/journal/` (one JSON line per entry, one file per UTC day), with
 (webhooks in, services it can't reach). The console reads pages back from there.
 _Avoid_: log, history (that is the *arr's)
 
+**Headline** and **subline** (`JournalEntry.headline`, `.subline`). A journal line as the app shows it, on
+two lines Quai Home writes: what it is about ("Stick · S02E09", "Reports a problem"), then what
+happened or why ("Imported", "Unable to communicate with qBittorrent"); the service, named under them, isn't
+said again. The console, and the app with a Quai Home that writes none, show the whole sentence.
+_Avoid_: title (a movie or a series), summary
+
 **Metadata** (`JournalEntry.metadata`). What a journal line leaves out, as labelled values the
 service said, raw and in order: a grab's indexer ("C411 (Prowlarr)"), release and quality. The line
-stays one short sentence, which the app shows as the title over what happened, with the metadata on a
-tap; the console shows the metadata as tags, and a search looks in their values too.
+stays one short sentence; the app shows the metadata under it on a tap, the console as tags, and a search
+looks in their values too.
 _Avoid_: details, facts
 
 **Alert** (`Alerts`, `packages/api/src/Alerts.ts`, `packages/domain/src/alerts/`). Something wrong that
