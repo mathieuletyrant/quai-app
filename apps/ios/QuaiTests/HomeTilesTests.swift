@@ -196,6 +196,11 @@ struct HomeTilesTests {
         #expect(standard.adding(.trackersRatio, toBoard: 7).order.last == .trackersRatio)
         #expect(added.preferences.order.last == "upcoming:calendar")
         #expect(HomeLayout(added.preferences) == added)
+        // From the new board's page, while the Home is edited: the tile makes that board, and the next one goes there too.
+        let made = standard.adding(.upcomingCalendar, toBoard: 1)
+        #expect(made.boards == [HomeTile.kinds, [.upcomingCalendar]])
+        #expect(made.adding(.trackersRatio, toBoard: 1).boards[1] == [.upcomingCalendar, .trackersRatio])
+        #expect(made.adding(.storage, toBoard: 1) == made)
         // On the second board, beside its kind on the first.
         let two = standard.moving(.storage, toBoard: 1).adding(.upcomingCalendar, toBoard: 1)
         #expect(two.boards[1] == [.storage, .upcomingCalendar])

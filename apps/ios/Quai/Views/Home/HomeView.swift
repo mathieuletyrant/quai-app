@@ -321,6 +321,10 @@ struct HomeView: View {
             guard let board, let next = pages.contains(board) ? board : pages.last(where: { $0 < board }) ?? pages.first else { return }
             show(next, animated: next != board)
         }
+        // The gallery closed: the boards were laid out again under it, and the scroll may not be where the board on screen is.
+        .onChange(of: showsGallery) {
+            if !showsGallery, let boardOnScreen { show(boardOnScreen, animated: false) }
+        }
         // A page of another width (the iPhone turned, opened or closed): the same board, where it now is.
         .onChange(of: boardsWidth) {
             if let boardOnScreen { show(boardOnScreen, animated: false) }

@@ -193,12 +193,17 @@ struct HomeLayout: Equatable {
         return HomeLayout(boards: boards.map { $0.filter { $0 != tile } }, hidden: hidden, small: small.subtracting([tile]))
     }
 
-    /// With a tile the gallery adds, at the end of `board` (the first, when there is no such board);
-    /// as it is when already on the Home.
+    /// With a tile the gallery adds, at the end of `board`; the board just past the last one (the new
+    /// board, while the Home is edited) is made for it, and any other that isn't there is the first.
+    /// As it is when already on the Home.
     func adding(_ tile: HomeTile, toBoard board: Int) -> HomeLayout {
         guard !isOn(tile) else { return self }
         var moved = boards.map { $0.filter { $0 != tile } }
-        moved[moved.indices.contains(board) ? board : 0].append(tile)
+        if board == moved.count {
+            moved.append([tile])
+        } else {
+            moved[moved.indices.contains(board) ? board : 0].append(tile)
+        }
         return HomeLayout(boards: moved, hidden: hidden.subtracting([tile]), small: small)
     }
 
