@@ -200,7 +200,28 @@ const onDataEvent = (state: EngineState, flows: ReadonlyArray<EngineFlow>, event
     if (!concerns(event, activity, step)) continue
     record(activities, pushes, dataChange(activity, step, event, now))
   }
+  startUnderWay({ activities, pushes }, flows, event, now)
   return { state: { activities }, pushes }
+}
+
+/**
+ * A playback under way that a flow follows and has no activity of (its iPhone follows its viewer
+ * again, its flow was turned on while it played): its next reading starts it, as its start would have.
+ */
+const startUnderWay = (
+  { activities, pushes }: { readonly activities: Map<string, Activity>; readonly pushes: Array<Push> },
+  flows: ReadonlyArray<EngineFlow>,
+  event: FlowEvent,
+  now: number
+) => {
+  const subject = event.subject
+  if (event.type !== "playback.progress" || subject?.kind !== "playback") return
+  for (const flow of flows) {
+    if (event.flowId !== undefined && flow.id !== event.flowId) continue
+    if (!matches(flow, subject) || activities.has(activityKey(flow.id, subject.key))) continue
+    const change = stepChange(flow, undefined, { ...event, type: "playback.started", subject }, now)
+    if (change !== null) record(activities, pushes, change)
+  }
 }
 
 /**

@@ -564,6 +564,28 @@ describe("the viewers an iPhone follows", () => {
       expect(titles(yield* phone.devices.activities())).toEqual(["Dune"])
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("a viewer followed again while they play: their playback is back at its next reading, once", () =>
+    Effect.gen(function*() {
+      const phone = yield* pairedTo({})
+      const engine = yield* Activities
+      const outlander = started("Outlander", "Guest")
+      const reading = { ...outlander, type: "playback.progress" as const, values: { paused: false } }
+      yield* phone.devices.savePreferences({ payload: { viewers: { names: ["Admin"], notNamed: false } } })
+      // It started while its viewer wasn't followed: nothing, at its start nor at its readings.
+      expect(yield* engine.handle(outlander)).toEqual([])
+      expect(yield* engine.handle(reading)).toEqual([])
+      yield* phone.devices.savePreferences({ payload: { viewers: { names: [], notNamed: false } } })
+      const pushes = yield* engine.handle(reading)
+      expect(pushes.map((push) => [push._tag, push.activity.title])).toEqual([["Start", "Outlander"]])
+      expect(titles(yield* phone.devices.activities())).toEqual(["Outlander"])
+      // The reading after it moves it on, and starts no second one.
+      expect((yield* engine.handle(reading)).filter((push) => push._tag === "Start")).toEqual([])
+      expect(titles(yield* phone.devices.activities())).toEqual(["Outlander"])
+      // Stopped, then one last late reading: it is not started again.
+      yield* engine.handle({ ...outlander, type: "playback.stopped" })
+      expect(yield* engine.handle(reading)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("a playback's activity says where, whose, of what title and how far in; another activity doesn't", () =>
     Effect.gen(function*() {
       const phone = yield* pairedTo({})
