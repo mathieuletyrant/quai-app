@@ -280,9 +280,40 @@ const watched = (reads: HomeReads["Service"]) =>
   })
 
 /** Jellyfin as a media server: its sessions, its devices, its `/Items`, its remote control. */
+/** `GET /Items/Counts`: what the whole library holds. */
+const Counts = Schema.Struct({
+  MovieCount: Schema.optional(Schema.Number),
+  SeriesCount: Schema.optional(Schema.Number),
+  EpisodeCount: Schema.optional(Schema.Number)
+})
+export const countsRead: Read<typeof Counts.Type> = {
+  service: "jellyfin",
+  path: "/Items/Counts",
+  schema: Counts,
+  tolerated: true
+}
+
+/** Public: answers without the key. */
+export const versionRead: Read<string> = {
+  service: "jellyfin",
+  path: "/System/Info/Public",
+  schema: readAs(Schema.Struct({ Version: Schema.String }), Schema.String, (info) => info.Version),
+  tolerated: true
+}
+
 export const jellyfinServer: MediaServer = {
   service: "jellyfin",
   playingRead,
+  versionRead,
+  counts: (reads) =>
+    Effect.map(
+      reads.read(countsRead),
+      Option.map((counts) => ({
+        movies: counts.MovieCount ?? 0,
+        series: counts.SeriesCount ?? 0,
+        episodes: counts.EpisodeCount ?? 0
+      }))
+    ),
   viewersRead: { service: "jellyfin", path: "/Users", schema: readAs(Users, Viewers, viewersOf) },
   titlesRead: (ids, listedAs) => ({
     service: "jellyfin",

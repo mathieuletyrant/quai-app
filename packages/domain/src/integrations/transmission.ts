@@ -11,7 +11,7 @@ import {
   Transfer,
   unknownEta
 } from "./downloadClient.ts"
-import { readJson } from "./Integration.ts"
+import { readAs, readJson } from "./Integration.ts"
 
 const service = "transmission"
 
@@ -222,6 +222,14 @@ export const transmissionClient = {
   service,
   progressRead: (hashes) => rpc("torrent-get", { ids: hashes, fields: progress.fields }, progress.schema),
   transferRead: rpc("session-stats", undefined, TransferOfStats),
+  versionRead: {
+    ...rpc(
+      "session-get",
+      { fields: ["version"] },
+      readAs(answer({ version: Schema.String }), Schema.String, (body) => body.arguments.version)
+    ),
+    tolerated: true
+  },
   torrentsRead: rpc("torrent-get", { fields: listed.fields }, listed.schema),
   seeding: {
     finishedRead: rpc("torrent-get", { fields: finished.fields }, finished.schema),

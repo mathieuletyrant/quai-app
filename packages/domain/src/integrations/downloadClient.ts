@@ -162,6 +162,8 @@ export interface DownloadClient {
    */
   readonly progressRead: (ids: ReadonlyArray<string>) => Read<ReadonlyArray<TorrentProgress>>
   readonly transferRead: Read<Transfer>
+  /** Its version, as it says it: "v5.1.2", "4.0.6 (38c164933e)". */
+  readonly versionRead: Read<string>
   /** Every torrent it has, finished or not, with its speeds: what Transfers lists. */
   readonly torrentsRead: Read<ReadonlyArray<ListedTorrent>>
   /** What it says of the torrents it finished, which it seeds. */

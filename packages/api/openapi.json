@@ -8130,6 +8130,18 @@
           "answers": {
             "type": "boolean"
           },
+          "version": {
+            "type": "string"
+          },
+          "newVersion": {
+            "type": "string"
+          },
+          "figures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceFigure"
+            }
+          },
           "notAnsweringSince": {
             "type": "number"
           },
@@ -8149,6 +8161,27 @@
         "required": [
           "service",
           "answers"
+        ],
+        "additionalProperties": false
+      },
+      "ServiceFigure": {
+        "type": "object",
+        "properties": {
+          "what": {
+            "type": "string"
+          },
+          "count": {
+            "type": "number"
+          },
+          "bytes": {
+            "type": "number"
+          },
+          "at": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "what"
         ],
         "additionalProperties": false
       },

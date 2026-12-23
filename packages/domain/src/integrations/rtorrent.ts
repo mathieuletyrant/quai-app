@@ -207,6 +207,7 @@ export const rtorrentClient = {
     ]),
     TransferOfThrottle
   ),
+  versionRead: { ...call("system.client_version", [], Schema.String), tolerated: true },
   torrentsRead: call("d.multicall2", ["", "main", ...listedFields], Listed),
   seeding: {
     finishedRead: call("d.multicall2", ["", "main", ...finishedFields], Finished),

@@ -19,6 +19,7 @@ import { radarrMoviesRead } from "../integrations/radarr.ts"
 import { candidatesRead } from "../integrations/reclaimerr.ts"
 import { pendingRead } from "../integrations/seerr.ts"
 import { sonarrSeriesRead } from "../integrations/sonarr.ts"
+import { readServiceTile } from "./ServiceFigures.ts"
 
 /**
  * The read that says whether each service answers, in the tile's order. Each is one the Home
@@ -55,8 +56,8 @@ export const siteOf = (service: HomeProtocol.HomeService, webUrls: WebUrls) => {
 }
 
 /**
- * The Home's Services tile: whether each service Quai Home reaches answers, read now, and where
- * each service's site opens. It acts on nothing.
+ * The Home's Services tile: whether each service Quai Home reaches answers, read now, where each
+ * service's site opens, and what each says of itself for its service tile. It acts on nothing.
  */
 export class Services extends Context.Service<Services, {
   readonly overview: Effect.Effect<ServicesOverview, HomeOffline>
@@ -94,9 +95,18 @@ export class Services extends Context.Service<Services, {
         )
         const details = vpnDetails(vpnState)
         const webUrls = home.webUrls ?? {}
+        // Only of a service that answered: one that doesn't is asked nothing more.
+        const tiles = new Map(
+          yield* Effect.forEach(
+            answered.filter(([, answers]) => answers),
+            ([service]) => Effect.map(readServiceTile(service, reads), (tile) => [service, tile] as const),
+            { concurrency: "unbounded" }
+          )
+        )
         return {
           items: answered.map(([service, answers]) => ({
             ...serviceState(service, answers, going),
+            ...tiles.get(service),
             ...siteOf(service, webUrls),
             ...(service === "gluetun" && details.length > 0 ? { details } : {})
           })),

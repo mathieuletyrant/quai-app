@@ -331,6 +331,22 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
     }
   }),
   "prowlarr GET /api/v1/health": "demo/prowlarr/health.json",
+  // What each service says of itself for its service tile: its version, and what Quai reads nowhere else.
+  "radarr GET /api/v3/system/status": "radarr/system-status.json",
+  "radarr GET /api/v3/update": "radarr/update.json",
+  "sonarr GET /api/v3/system/status": { json: { version: "4.0.16.2944" } },
+  "sonarr GET /api/v3/update": {
+    json: [{ version: "4.0.16.2944", installed: true, installable: false, latest: true }]
+  },
+  "prowlarr GET /api/v1/system/status": { json: { version: "2.3.0.5236" } },
+  "prowlarr GET /api/v1/update": {
+    json: [{ version: "2.3.0.5236", installed: true, installable: false, latest: true }]
+  },
+  "qbittorrent GET /api/v2/app/version": { body: "v5.1.2" },
+  "jellyfin GET /System/Info/Public": "jellyfin/system-info-public.json",
+  "jellyfin GET /Items/Counts": "jellyfin/counts.json",
+  "seerr GET /api/v1/status": "seerr/status.json",
+  "seerr GET /api/v1/request/count": "seerr/request-count.json",
   "jellyfin GET /Sessions": { json: [] },
   "jellyfin GET /Items": previewJellyfinItems,
   // Its users: whom For you's watched titles are read for, and the viewers each iPhone can follow.

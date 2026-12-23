@@ -115,10 +115,21 @@ export const episodeTitle = (series: string, season: number, episode: number) =>
  * `mediaServers.ts`; the playback flow, a download's "Ready to watch", For you and the Services
  * tile follow.
  */
+/** What a media server's library holds. */
+export interface LibraryCounts {
+  readonly movies: number
+  readonly series: number
+  readonly episodes: number
+}
+
 export interface MediaServer {
   readonly service: MediaServerService
   /** What plays on it now. */
   readonly playingRead: Read<ReadonlyArray<Playing>>
+  /** Its version, as it says it, for a server whose answer Quai knows. */
+  readonly versionRead?: Read<string>
+  /** How many movies, series and episodes its library holds, for a server that counts them; None when it didn't answer. */
+  readonly counts?: (reads: HomeReads["Service"]) => Effect.Effect<Option.Option<LibraryCounts>, HomeOffline>
   /** The viewers it names, each once: those an iPhone can choose to follow. */
   readonly viewersRead: Read<ReadonlyArray<string>>
   /**
