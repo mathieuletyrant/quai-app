@@ -10,6 +10,7 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Socket } from "effect/socket"
 import { createPublicKey, randomBytes, verify } from "node:crypto"
 import { makeChannelLedger, maxChannelsPerHome } from "./HomeChannels.ts"
+import { makePushLedger } from "./HomePushes.ts"
 import { makeRefusalLedger, type Outdated, outdatedSide, type Refusal } from "./Refusals.ts"
 
 type HomeMessage = HomeProtocol.HomeMessage
@@ -31,7 +32,7 @@ export const Timing = {
   handshakeMs: 10_000,
   /** A home may ask for `pushLimit` pushes in this time; past it they are refused until it has passed. */
   pushWindowMs: 60_000,
-  /** How often the Cloud closes the channels of homes gone for good. */
+  /** How often the Cloud closes the channels of homes gone for good, and forgets the pushes of quiet ones. */
   abandonedSweepMs: 60 * 60_000
 } as const
 
@@ -62,8 +63,6 @@ interface Connection {
   readonly send: (message: CloudMessage) => Effect.Effect<void>
   /** The app's requests relayed on this connection, waiting for the home's answer. */
   readonly relayed: Map<string, Deferred.Deferred<HomeProtocol.AppResponse, HomeError>>
-  /** When each push of the last `Timing.pushWindowMs` was asked for. */
-  pushedAt: Array<number>
   /** The hashes of the pairing codes the home said are open. */
   pairingHashes: ReadonlySet<string>
   /** Completed to close this connection: another one of the same home replaced it. */
@@ -206,14 +205,7 @@ export class HomeLinks extends Context.Service<HomeLinks, {
         }
       })
 
-    /** Whether this home may ask for one more push now: at most `pushLimit` in `Timing.pushWindowMs`. */
-    const mayPush = (connection: Connection, now: number) => {
-      connection.pushedAt = connection.pushedAt.filter((at) => now - at < Timing.pushWindowMs)
-      if (connection.pushedAt.length >= pushLimit) return false
-      connection.pushedAt.push(now)
-      return true
-    }
-
+    const pushes = makePushLedger({ limit: pushLimit, windowMs: Timing.pushWindowMs })
     const channels = makeChannelLedger()
     const refusals = makeRefusalLedger()
     const refusal = (reason: string, tokenGone = false) => new ApnsError({ status: null, reason, tokenGone })
@@ -257,8 +249,9 @@ export class HomeLinks extends Context.Service<HomeLinks, {
 
     /** Closes with APNs the channels of homes gone for good; one APNs didn't close is tried again next time. */
     const closeAbandoned = Effect.gen(function*() {
-      if (!(yield* apns.configured)) return
       const now = yield* Clock.currentTimeMillis
+      pushes.forgetQuiet(now)
+      if (!(yield* apns.configured)) return
       yield* Effect.forEach(
         channels.abandoned(now),
         (channel) =>
@@ -282,7 +275,7 @@ export class HomeLinks extends Context.Service<HomeLinks, {
         const refused = (reason: string) =>
           HomeProtocol.PushResponse.make({ id, error: { status: null, reason, tokenGone: false } })
         if (!(yield* apns.configured)) return refused("this Quai Cloud has no APNs key")
-        if (!mayPush(connection, yield* Clock.currentTimeMillis)) {
+        if (!pushes.mayPush(connection.homeId, yield* Clock.currentTimeMillis)) {
           return refused("too many pushes: try again in a minute")
         }
         return yield* apnsCall(connection.homeId, message).pipe(
@@ -402,7 +395,6 @@ export class HomeLinks extends Context.Service<HomeLinks, {
           lastHeardAt: now,
           send,
           relayed: new Map(),
-          pushedAt: [],
           pairingHashes: new Set(),
           replaced: yield* Deferred.make<void>()
         }
@@ -504,7 +496,7 @@ export class HomeLinks extends Context.Service<HomeLinks, {
           connectedAt: connection.connectedAt,
           lastHeardAt: connection.lastHeardAt,
           waiting: connection.relayed.size,
-          pushesLastMinute: connection.pushedAt.filter((at) => now - at < Timing.pushWindowMs).length,
+          pushesLastMinute: pushes.countOf(connection.homeId, now),
           channels: channels.countOf(connection.homeId),
           pairingCodes: connection.pairingHashes.size
         })),
