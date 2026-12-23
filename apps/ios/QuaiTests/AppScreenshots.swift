@@ -217,6 +217,23 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home-editing")
     }
 
+    /// The Home with a service tile for each service of the home, two in a row: each in its service's
+    /// color, with its version, its figure and its lines.
+    @Test func homeServiceTiles() async throws {
+        let connection = try await Self.pairedConnection()
+        var preferences = try await connection.preferences()
+        preferences.homeTiles = HomeLayout(
+            order: [.radarr, .sonarr, .prowlarr, .qbittorrent, .jellyfin, .seerr, .reclaimerr, .cleanuparr],
+            hidden: [],
+            small: []
+        ).preferences
+        try await connection.save(preferences)
+        let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
+        try await Self.until("the services") { connection.services != nil }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-service-tiles")
+    }
+
     /// The tile gallery over the Home: every tile with each of its views, as the Home draws it, Upcoming's
     /// calendar already on the Home.
     @Test func tileGallery() async throws {

@@ -19,6 +19,13 @@ struct WhatsNew {
     /// changed `packages/domain` or `apps/home` too has `needsHome`, the release it ships in: the next minor.
     static let current = WhatsNew(novelties: [
         Novelty(
+            id: "serviceTiles",
+            systemImage: "square.grid.2x2",
+            title: "A tile for each service",
+            line: "Radarr, Jellyfin, your download client: each with its version and its figures, in its color. Add them from the tile gallery.",
+            needsHome: serviceTilesHome
+        ),
+        Novelty(
             id: "todaysReleases",
             systemImage: "calendar.badge.clock",
             title: "Today's releases",
@@ -244,6 +251,8 @@ struct WhatsNew {
     static let torrentsHome = "3.46.0"
     /// The first Quai Home that says who plays a title and keeps the viewers an iPhone follows.
     static let viewersHome = "3.50.0"
+    /// The first Quai Home that says each service's version and figures, for its service tile.
+    static let serviceTilesHome = "3.51.0"
     /// The first Quai Home that notifies today's releases.
     static let todaysReleasesHome = "3.50.0"
 
