@@ -148,6 +148,9 @@ describe("rTorrent's speeds, and what it doesn't do", () => {
     expect(transfer).toEqual({ dl_info_speed: 0, up_info_speed: 0 })
     const going = Option.getOrThrow(readBody(rtorrentClient.transferRead, answers([12_400_000, "fault"])))
     expect(going).toEqual({ dl_info_speed: 12_400_000, up_info_speed: 0 })
+    // What it took and sent since it started, after the speeds: the transfer readings' counters.
+    const counting = Option.getOrThrow(readBody(rtorrentClient.transferRead, answers([0, 228, 48_000, 91_000])))
+    expect(counting).toEqual({ dl_info_speed: 0, up_info_speed: 228, dl_info_data: 48_000, up_info_data: 91_000 })
   })
 
   it.effect("it deletes no file and doesn't tell whether peers reach it: no removal, no connection watched", () =>

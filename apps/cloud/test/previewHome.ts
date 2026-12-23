@@ -331,7 +331,13 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   // The download's progress in Activity comes from the watch's snapshots below.
   "qbittorrent GET /api/v2/torrents/info": previewListedOn(days),
   "qbittorrent GET /api/v2/torrents/files": previewTorrentFiles,
-  "qbittorrent GET /api/v2/transfer/info": "demo/qbittorrent/transfer-info.json",
+  "qbittorrent GET /api/v2/transfer/info": () => ({
+    json: {
+      ...(fixture("demo/qbittorrent/transfer-info.json") as object),
+      dl_info_data: previewCounted(Date.now()).downloaded,
+      up_info_data: previewCounted(Date.now()).uploaded
+    }
+  }),
   "prowlarr GET /api/v1/health": "demo/prowlarr/health.json",
   "jellyfin GET /Sessions": { json: [] },
   "jellyfin GET /Items": previewJellyfinItems,
@@ -604,9 +610,54 @@ export const previewHomeOptions = (days: number): FakeHomeOptions => ({
   })
 })
 
-/** What the preview's home has kept up to `now`: its disk's and its trackers' readings, its fix settings. */
+/**
+ * What the preview's qBittorrent counts by `now`, in bytes: always climbing, faster and slower in
+ * waves (6 hours for what it sends, 10 for what it takes), so the transfer readings' hours differ.
+ */
+export const previewCounted = (now: number) => {
+  const seconds = now / 1000
+  // The sum, up to now, of a speed of `perSecond` bytes moving by `swing` of itself over `hours`.
+  const climbed = (perSecond: number, swing: number, hours: number) => {
+    const turn = (2 * Math.PI) / (hours * 3600)
+    return Math.round(perSecond * (seconds - (swing / turn) * Math.cos(turn * seconds)))
+  }
+  return { uploaded: climbed(600_000, 0.6, 6), downloaded: climbed(1_500_000, 0.95, 10) }
+}
+
+/**
+ * The preview's transfer readings (GLOSSARY) up to `now`: the last 30 hours as its qBittorrent
+ * counted them, and its counters now, so the hours read from here on follow.
+ */
+export const transfersHistory = (now: number): ReadonlyArray<readonly [string, unknown]> => {
+  const hour = 3600_000
+  const last = now - (((now % hour) + hour) % hour)
+  const byMonth = new Map<string, Array<[number, number, number]>>()
+  for (let at = last - 30 * hour; at <= last; at += hour) {
+    const from = previewCounted(at)
+    const to = previewCounted(Math.min(at + hour, now))
+    const month = new Date(at).toISOString().slice(0, 7)
+    byMonth.set(month, [...(byMonth.get(month) ?? []), [
+      at,
+      to.uploaded - from.uploaded,
+      to.downloaded - from.downloaded
+    ]])
+  }
+  const counted = previewCounted(now)
+  const thisMonth = new Date(last).toISOString().slice(0, 7)
+  return [...byMonth].map(([month, hours]) =>
+    [
+      `transfers/readings/${month}`,
+      month === thisMonth
+        ? { hours, counters: { qbittorrent: [now, counted.uploaded, counted.downloaded] } }
+        : { hours }
+    ] as const
+  )
+}
+
+/** What the preview's home has kept up to `now`: its disk's, its trackers' and its transfers' readings, its fix settings. */
 export const previewDocuments = (now: number): ReadonlyArray<readonly [string, unknown]> => [
   ...storageHistory(now),
   ...trackersHistory(now),
+  ...transfersHistory(now),
   ...previewTrackerSettings(now)
 ]

@@ -8,7 +8,7 @@ struct HomeTilesTests {
     }
 
     @Test func anIPhoneThatMadeNoSecondBoardHasOneAndSaysNoneInItsPreferences() {
-        #expect(HomeLayout.standard.boards == [HomeTile.allCases])
+        #expect(HomeLayout.standard.boards == [HomeTile.kinds])
         #expect(HomeLayout.standard.preferences.boards == nil)
         #expect(layout(["storage", "services"]).boards.count == 1)
     }
@@ -35,12 +35,12 @@ struct HomeTilesTests {
         #expect(emptied.boards[0].suffix(2) == [.storage, .services])
         #expect(emptied.preferences.boards == nil)
         // Put back, a tile is on the board its own was folded into.
-        #expect(emptied.showing(.storage).board(of: .storage) == 0)
+        #expect(emptied.adding(.storage, toBoard: 0).board(of: .storage) == 0)
     }
 
     @Test func everyTileHiddenLeavesOneBoardToPutThemBackOn() {
-        let none = HomeTile.allCases.reduce(HomeLayout.standard) { $0.hiding($1) }
-        #expect(none.boards == [HomeTile.allCases])
+        let none = HomeTile.kinds.reduce(HomeLayout.standard) { $0.hiding($1) }
+        #expect(none.boards == [HomeTile.kinds])
         #expect(none.boardsShown().isEmpty)
         #expect(none.rows().isEmpty)
     }
@@ -102,7 +102,7 @@ struct HomeTilesTests {
     }
 
     @Test func withoutPreferencesTheAppsOrderEveryTileShownRecentlyAddedAndWantedSmallSideBySide() {
-        #expect(HomeLayout.standard.order == HomeTile.allCases)
+        #expect(HomeLayout.standard.order == HomeTile.kinds)
         #expect(HomeLayout.standard.hidden.isEmpty)
         #expect(HomeLayout.standard.rows() == [[.upcoming], [.recentlyAdded, .wanted], [.forYou], [.storage], [.services], [.transfers], [.trackers]])
     }
@@ -129,7 +129,150 @@ struct HomeTilesTests {
         #expect(mine.hidden == [.upcoming])
         #expect(mine.rows().first == [.recentlyAdded, .wanted])
         #expect(mine.rows { $0 != .storage }.contains([.storage]) == false)
-        #expect(mine.hiddenTiles == [.upcoming])
+        #expect(!mine.isOn(.upcoming))
+    }
+
+    @Test func aKindHasItsViewsItsOwnFirstAndEachIsATileOfItsOwn() {
+        #expect(HomeTile.kinds == [.upcoming, .recentlyAdded, .wanted, .forYou, .storage, .services, .transfers, .trackers])
+        #expect(HomeTile.upcomingCalendar.kind == .upcoming)
+        #expect(HomeTile.upcoming.views == [.upcoming, .upcomingCalendar])
+        #expect(HomeTile.transfersSpeeds.views == [.transfers, .transfersSpeeds])
+        #expect(HomeTile.services.views == [.services])
+        #expect(HomeTile.trackersRatio.title == "Trackers")
+        #expect(HomeTile.trackersRatio.viewName == "Ratio")
+        #expect(HomeTile.services.viewName == nil)
+        // Kept by a name an app from before skips.
+        #expect(HomeTile.upcomingCalendar.rawValue == "upcoming:calendar")
+    }
+
+    @Test func theGalleryOffersEachViewOfAKindOrOneAloneWhileTheyDrawTheSame() {
+        let standard = HomeLayout.standard
+        #expect(standard.galleryViews(of: .transfers, differ: true) == [.transfers, .transfersSpeeds])
+        // A Quai Home that keeps no hours: both views draw the speeds, the kind's own is offered.
+        #expect(standard.galleryViews(of: .transfers, differ: false) == [.transfers])
+        // The one on the Home is the one marked there, not a second one to add beside it.
+        let speeds = standard.replacing(.transfers, with: .transfersSpeeds)
+        #expect(speeds.galleryViews(of: .transfers, differ: false) == [.transfersSpeeds])
+        // Both on the Home, from when they differed: the kind's own.
+        let both = standard.adding(.transfersSpeeds, toBoard: 0)
+        #expect(both.galleryViews(of: .transfers, differ: false) == [.transfers])
+        // A kind with one view.
+        #expect(standard.galleryViews(of: .services, differ: false) == [.services])
+    }
+
+    @Test func theGalleryAddsATileAtTheSizeItDrawsItAndMarksThatSizeAlone() {
+        let standard = HomeLayout.standard
+        #expect(!standard.isOn(.transfersSpeeds, small: true))
+        #expect(!standard.isOn(.transfersSpeeds, small: false))
+        let small = standard.adding(.transfersSpeeds, small: true, toBoard: 0)
+        #expect(small.isOn(.transfersSpeeds, small: true))
+        #expect(!small.isOn(.transfersSpeeds, small: false))
+        let large = standard.adding(.upcomingCalendar, small: false, toBoard: 0)
+        #expect(large.isOn(.upcomingCalendar, small: false))
+        #expect(large.order.last == .upcomingCalendar)
+        // Already on the Home at its other size: it takes this one, where it is.
+        let resized = standard.adding(.upcoming, small: true, toBoard: 0)
+        #expect(resized.order == standard.order)
+        #expect(resized.isOn(.upcoming, small: true))
+        // A tile small before any choice, added large.
+        let wanted = standard.hiding(.wanted).adding(.wanted, small: false, toBoard: 0)
+        #expect(wanted.isOn(.wanted, small: false))
+        // A view that needs the whole width is large, whatever is asked.
+        let trend = standard.adding(.storageTrend, small: true, toBoard: 0)
+        #expect(trend.isOn(.storageTrend, small: false))
+        // Hidden, it is at neither size.
+        #expect(!standard.hiding(.upcoming).isOn(.upcoming, small: false))
+    }
+
+    @Test func aTilesMenuOffersItsViewAndThoseOfItsKindNotOnTheHome() {
+        let standard = HomeLayout.standard
+        #expect(standard.menuViews(of: .storage, differ: true) == [.storage, .storageTrend, .storageFills])
+        // Shown as another view, that one is the tile's: the kind's own is offered again.
+        let calendar = standard.replacing(.upcoming, with: .upcomingCalendar)
+        #expect(calendar.menuViews(of: .upcomingCalendar, differ: true) == [.upcoming, .upcomingCalendar])
+        // A view on the Home elsewhere isn't offered: with both there, no choice is left.
+        let both = standard.adding(.upcomingCalendar, toBoard: 0)
+        #expect(both.menuViews(of: .upcoming, differ: true).isEmpty)
+        #expect(standard.adding(.storageTrend, toBoard: 0).menuViews(of: .storage, differ: true) == [.storage, .storageFills])
+        // Views that draw the same now, or a kind with one view: no choice.
+        #expect(standard.menuViews(of: .transfers, differ: false).isEmpty)
+        #expect(standard.menuViews(of: .services, differ: true).isEmpty)
+    }
+
+    @Test func anotherViewIsOnTheHomeOnlyOnceAddedAtTheEndOfTheBoardAskedFor() {
+        let standard = HomeLayout.standard
+        #expect(!standard.isOn(.upcomingCalendar))
+        let added = standard.adding(.upcomingCalendar, toBoard: 0)
+        #expect(added.boards == [HomeTile.kinds + [.upcomingCalendar]])
+        #expect(added.isOn(.upcoming))
+        #expect(added.isOn(.upcomingCalendar))
+        // Already there: not twice. A board that isn't there: the first.
+        #expect(added.adding(.upcomingCalendar, toBoard: 0) == added)
+        #expect(standard.adding(.trackersRatio, toBoard: 7).order.last == .trackersRatio)
+        #expect(added.preferences.order.last == "upcoming:calendar")
+        #expect(HomeLayout(added.preferences) == added)
+        // From the new board's page, while the Home is edited: the tile makes that board, and the next one goes there too.
+        let made = standard.adding(.upcomingCalendar, toBoard: 1)
+        #expect(made.boards == [HomeTile.kinds, [.upcomingCalendar]])
+        #expect(made.adding(.trackersRatio, toBoard: 1).boards[1] == [.upcomingCalendar, .trackersRatio])
+        #expect(made.adding(.storage, toBoard: 1) == made)
+        // On the second board, beside its kind on the first.
+        let two = standard.moving(.storage, toBoard: 1).adding(.upcomingCalendar, toBoard: 1)
+        #expect(two.boards[1] == [.storage, .upcomingCalendar])
+    }
+
+    @Test func removedAnotherViewLeavesItsBoardAndAKindStaysHiddenWhereItWas() {
+        let standard = HomeLayout.standard
+        #expect(standard.adding(.upcomingCalendar, toBoard: 0).hiding(.upcomingCalendar) == standard)
+        let without = standard.hiding(.storage)
+        #expect(without.order == HomeTile.kinds)
+        #expect(!without.isOn(.storage))
+        // Added again from the gallery: at the end of the board on screen.
+        let back = without.adding(.storage, toBoard: 0)
+        #expect(back.isOn(.storage))
+        #expect(back.order.last == .storage)
+    }
+
+    @Test func shownAsAnotherViewATileGivesItItsPlaceAndItsSize() {
+        let standard = HomeLayout.standard
+        let calendar = standard.replacing(.upcoming, with: .upcomingCalendar)
+        #expect(calendar.rows().first == [.upcomingCalendar])
+        #expect(!calendar.isOn(.upcoming))
+        #expect(calendar.replacing(.upcomingCalendar, with: .upcoming) == standard)
+        #expect(standard.resizing(.trackers).replacing(.trackers, with: .trackersRatio).isSmall(.trackersRatio))
+        #expect(!standard.replacing(.trackers, with: .trackersRatio).isSmall(.trackersRatio))
+        // A tile that isn't on the Home is shown as nothing.
+        let hidden = standard.hiding(.upcoming)
+        #expect(hidden.replacing(.upcoming, with: .upcomingCalendar) == hidden)
+        #expect(standard.replacing(.upcoming, with: .upcoming) == standard)
+    }
+
+    @Test func aViewThatNeedsTheWholeWidthIsNeverSmall() {
+        let standard = HomeLayout.standard
+        #expect(HomeTile.storageTrend.isLargeOnly)
+        #expect(HomeTile.storage.views == [.storage, .storageTrend, .storageFills])
+        #expect(!HomeTile.storageFills.isLargeOnly)
+        let added = standard.adding(.storageTrend, toBoard: 0)
+        #expect(added.resizing(.storageTrend) == added)
+        // In place of a small Storage tile, it is large; back as now, it stays so.
+        let trend = standard.resizing(.storage).replacing(.storage, with: .storageTrend)
+        #expect(!trend.isSmall(.storageTrend))
+        #expect(trend.preferences.small?.contains("storage:trend") == false)
+        // Kept small by an app that knew no better: large all the same.
+        #expect(!layout(["storage:trend"], small: ["storage:trend"]).isSmall(.storageTrend))
+    }
+
+    @Test func theViewsChosenBeforeEachWasATileBecomeThatViewsTile() {
+        let standard = HomeLayout.standard
+        let kept = standard.keeping(upcomingShownAs: "calendar", trackersShownAs: "ratio")
+        #expect(kept.isOn(.upcomingCalendar))
+        #expect(kept.isOn(.trackersRatio))
+        #expect(!kept.isOn(.upcoming))
+        #expect(!kept.isOn(.trackers))
+        #expect(kept.order.first == .upcomingCalendar)
+        // The views a tile had at first, or none chosen: as it is.
+        #expect(standard.keeping(upcomingShownAs: "list", trackersShownAs: "downloads") == standard)
+        #expect(standard.keeping(upcomingShownAs: nil, trackersShownAs: nil) == standard)
     }
 
     @Test func movingATileTakesThePlaceItIsDroppedOn() {
@@ -146,7 +289,7 @@ struct HomeTilesTests {
         #expect(mine.preferences.small == ["recentlyAdded", "storage"])
         #expect(mine.preferences.hidden == ["trackers"])
         #expect(HomeLayout(mine.preferences) == mine)
-        #expect(mine.showing(.trackers).hidden.isEmpty)
+        #expect(mine.adding(.trackers, toBoard: 0).hidden.isEmpty)
     }
 
     @Test func anIPhoneThatChoseNoSizeYetKeepsRecentlyAddedAndWantedSmall() {

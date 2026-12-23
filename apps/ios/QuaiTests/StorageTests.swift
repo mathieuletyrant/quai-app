@@ -36,6 +36,56 @@ struct StorageTests {
         #expect(Components.Schemas.Storage(period: ._30d, disks: [], unavailable: []).fullestNow == nil)
     }
 
+    @Test func theTilesTrendIsTheFullestDisksLast7DaysAndWhatItsFreeSpaceGainedOrLost() throws {
+        func week(_ readings: [(Double, Double)]) throws -> Components.Schemas.Storage {
+            try .init(period: ._7d, disks: [disk(readings: readings)], unavailable: [])
+        }
+        let filled = try #require(try StorageTrend(week([(1000, 9.3e11), (2000, 9e11), (3000, 8.88e11)])))
+        #expect(filled.points.map(\.value) == [9.3e11, 9e11, 8.88e11])
+        #expect(filled.points.first?.date == Date(timeIntervalSince1970: 1000))
+        #expect(filled.change == "−42 GB")
+        #expect(filled.spoken == "42 GB less than 7 days ago")
+        let freed = try #require(try StorageTrend(week([(1000, 8e11), (2000, 8.12e11)])))
+        #expect(freed.change == "+12 GB")
+        #expect(freed.spoken == "12 GB more than 7 days ago")
+        // It barely moved: the curve alone.
+        let flat = try #require(try StorageTrend(week([(1000, 8e11), (2000, 8.0000001e11)])))
+        #expect(flat.change == nil)
+        #expect(flat.spoken == nil)
+        // One reading, no disk, nothing read yet: no curve.
+        #expect(try StorageTrend(week([(1000, 8e11)])) == nil)
+        #expect(StorageTrend(.init(period: ._7d, disks: [], unavailable: [])) == nil)
+        #expect(StorageTrend(nil) == nil)
+    }
+
+    @Test func whatFillsTheDiskIsTheLibrarysMoviesItsSeriesAndWhatOnlySeeds() throws {
+        let json = #"""
+        [{"id":"movie:1","kind":"movie","title":"A","status":"available","sizeBytes":400000000000},
+         {"id":"movie:2","kind":"movie","title":"B","status":"available","sizeBytes":212000000000},
+         {"id":"movie:3","kind":"movie","title":"C","status":"wanted","sizeBytes":0},
+         {"id":"series:4","kind":"series","title":"D","status":"available","sizeBytes":371000000000}]
+        """#
+        let library = try JSONDecoder().decode([LibraryItem].self, from: Data(json.utf8))
+        let seeding = Components.Schemas.SeedingOnly(items: [], sizeBytes: 96e9, unavailable: [])
+        let fills = try #require(StorageFills(library: library, seedingOnly: seeding))
+        #expect(fills.parts.map(\.name) == ["Movies", "Series", "Only seeding"])
+        #expect(fills.parts.map(\.size) == ["612 GB", "371 GB", "96 GB"])
+        #expect(fills.spoken == "Movies 612 GB, Series 371 GB, Only seeding 96 GB")
+        // The bar is the disk: each part's share of its size.
+        #expect(fills.shares(of: 2e12).map { ($0 * 1000).rounded() } == [306, 186, 48])
+        // Several disks, the tile's only the fullest: more than it holds, the bar is what they add up to.
+        #expect(abs(fills.shares(of: 5e11).reduce(0, +) - 1) < 1e-9)
+
+        // Nothing only seeds, or its list isn't read: movies and series.
+        let libraryOnly = try #require(StorageFills(library: library, seedingOnly: nil))
+        #expect(libraryOnly.parts.map(\.name) == ["Movies", "Series"])
+        #expect(libraryOnly.shares(of: 2e12).count == 2)
+        // Nothing on disk, no library read: nothing to tell apart.
+        #expect(StorageFills(library: [library[2]], seedingOnly: seeding) == nil)
+        #expect(StorageFills(library: [], seedingOnly: seeding) == nil)
+        #expect(StorageFills(library: nil, seedingOnly: seeding) == nil)
+    }
+
     @Test func aTapPicksTheNearestMarkAndTheCurveIsReadAtItsDate() throws {
         let shown = try disk()
         #expect(shown.nearestMark(to: Date(timeIntervalSince1970: 1400))?.id == "a")
@@ -85,7 +135,8 @@ struct StorageTests {
     @Test func terabytesFromATerabyteFreeAndAFlatCurveStillHasHeight() {
         let large = ChartScale(freeBytes: [1.39e12, 1.69e12])
         #expect(large.unit == "TB")
-        #expect(large.label(1.4) == "1.4")
+        // As the iPhone writes it: "1.4", "1,4" in French.
+        #expect(large.label(1.4) == 1.4.formatted(.number.precision(.fractionLength(0...1))))
         let flat = ChartScale(freeBytes: [5e11, 5e11])
         #expect(flat.ceiling > flat.curveFloor)
         #expect(!flat.ticks.isEmpty)

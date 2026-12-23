@@ -155,6 +155,10 @@ describe("the demo home", () => {
       expect(listed.torrents.filter((torrent) => torrent.state === "downloading").map((torrent) => torrent.name))
         .toEqual(["Big.Buck.Bunny.2024.MULTi.1080p.BluRay.x264"])
       expect((yield* api.transfers.transfers()).counts).toEqual({ downloading: 1, seeding: 10, stopped: 0 })
+      // Its last 24 hours, each with something sent and taken: the tile's bars.
+      const hours = (yield* api.transfers.transfers()).hours ?? []
+      expect(hours).toHaveLength(24)
+      expect(hours.slice(0, -1).every((hour) => hour.uploadedBytes > 0 && hour.downloadedBytes > 0)).toBe(true)
       // The Trackers tile, on made-up trackers: no real site is named.
       const { otherIndexers, trackers } = yield* api.trackers.trackers({ query: {} })
       expect(otherIndexers?.map((indexer) => [indexer.name, indexer.kind, indexer.indexerState?.state])).toEqual([

@@ -12,6 +12,10 @@ extension Connection {
             for read in tab.reads {
                 group.addTask { await self.load(read, now: now) }
             }
+            // The disk's last 7 days, only for the tile that draws them. An iPhone whose Home isn't read yet: the Home asks once it is.
+            if tab == .home, homeLayout.isOn(.storageTrend) {
+                group.addTask { await self.loadStorageWeek() }
+            }
         }
     }
 
