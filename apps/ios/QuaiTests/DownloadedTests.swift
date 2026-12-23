@@ -27,6 +27,24 @@ struct DownloadedTests {
         #expect(DownloadedItem.of(titles, in: []).isEmpty)
     }
 
+    @Test func aKindKeepsItsTitlesInTheOrderTheyArrived() throws {
+        let titles = [title("movie:1", hoursAgo: 1), title("series:2", hoursAgo: 2)]
+        let items = try DownloadedItem.of(titles, in: library()).map(\.item)
+        #expect(KindFilter.all.apply(items).map(\.id) == ["movie:1", "series:2"])
+        #expect(KindFilter.movies.apply(items).map(\.id) == ["movie:1"])
+        #expect(KindFilter.series.apply(items).map(\.id) == ["series:2"])
+    }
+
+    @Test func itsScreenSaysWhenNothingArrivedAndWhoDidNotAnswer() {
+        #expect(TileTitles.downloaded.filter == .all)
+        #expect(TileTitles.downloaded.emptyTitle == "Nothing downloaded lately")
+        #expect(TileTitles.downloaded.emptyMessage == "Titles show up here once their files arrive.")
+        let one: [Components.Schemas.LibraryService] = [.radarr]
+        #expect(one.titlesMissing == "Radarr didn't answer: its titles are missing. Pull to try again.")
+        let both: [Components.Schemas.LibraryService] = [.radarr, .sonarr]
+        #expect(both.titlesMissing == "Radarr and Sonarr didn't answer: their titles are missing. Pull to try again.")
+    }
+
     @Test func saysWhatCameAndWhen() throws {
         func arrival(_ title: Components.Schemas.DownloadedTitle) throws -> String? {
             try DownloadedItem.of([title], in: library()).first?.arrival(now: now, locale: english)

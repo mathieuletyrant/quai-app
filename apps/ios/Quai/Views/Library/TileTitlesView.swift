@@ -84,8 +84,11 @@ struct TileTitlesView: View {
     private var ofAnyKind: [LibraryItem] {
         shows == .downloaded ? downloaded.map(\.item) : items.filter(shows.filter.includes)
     }
-    /// Its reads have answered.
     private var isRead: Bool { connection.library != nil && (shows != .downloaded || connection.downloaded != nil) }
+    /// The services whose titles downloaded are missing: they didn't answer. None on another tile's screen.
+    private var unavailable: [Components.Schemas.LibraryService] {
+        shows == .downloaded ? connection.downloaded?.unavailable ?? [] : []
+    }
     /// What came and when, under each title downloaded; empty on another tile's screen.
     private var arrivals: [LibraryItem.ID: String] {
         Dictionary(downloaded.map { ($0.id, $0.arrival()) }, uniquingKeysWith: { first, _ in first })
@@ -102,8 +105,12 @@ struct TileTitlesView: View {
             if shows == .downloaded, let error = connection.failure(of: \.downloaded) {
                 MessageTile.failure("Can't load what was downloaded", error)
             }
+            if !unavailable.isEmpty { ScreenNote(unavailable.titlesMissing) }
             if isRead, shown.isEmpty {
-                MessageTile(title: shows.emptyTitle, message: shows.emptyMessage, systemImage: "film.stack", color: Palette.accent)
+                // Nothing to say of what arrived while a service didn't answer: the note above says it.
+                if unavailable.isEmpty {
+                    MessageTile(title: shows.emptyTitle, message: shows.emptyMessage, systemImage: "film.stack", color: Palette.accent)
+                }
             } else if connection.awaits(\.library) || (shows == .downloaded && connection.awaits(\.downloaded)) {
                 ScreenLoading()
             } else {

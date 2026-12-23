@@ -68,6 +68,12 @@ describe("the titles downloaded", () => {
     )).toEqual([{ id: "movie:12", at: seconds("2026-11-10T10:00:00Z") }])
   })
 
+  it("arrives when the better file its own was deleted for never came, not when it took hours to copy", () => {
+    const gone = [deleted({ movieId: 12 }, "2026-11-20T04:00:00Z", "Upgrade")]
+    expect(titles([movie(12, "2026-11-20T10:00:00Z")], gone)).toEqual([])
+    expect(titles([movie(12, "2026-11-20T10:00:01Z")], gone)).toHaveLength(1)
+  })
+
   it("a title downloaded again after its file was deleted, by hand or from the disk, arrived", () => {
     for (const reason of ["Manual", "MissingFromDisk"]) {
       expect(titles([movie(12, "2026-11-20T10:00:00Z")], [deleted({ movieId: 12 }, "2026-11-19T10:00:00Z", reason)]))

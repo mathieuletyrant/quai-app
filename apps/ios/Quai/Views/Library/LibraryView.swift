@@ -48,7 +48,7 @@ struct LibraryView: View {
                         MessageTile.failure("Can't load the library", error)
                     }
                     if let unavailable = connection.library?.unavailable, !unavailable.isEmpty {
-                        ScreenNote(unavailableNote(unavailable))
+                        ScreenNote(unavailable.titlesMissing)
                     }
                     titles
                 }
@@ -87,11 +87,6 @@ struct LibraryView: View {
             parts.append("\(Format.bytes(disk.freeBytes)) free")
         }
         return parts.joined(separator: " · ")
-    }
-
-    private func unavailableNote(_ services: [Components.Schemas.LibraryService]) -> String {
-        let names = services.map { $0 == .radarr ? "Radarr" : "Sonarr" }.joined(separator: " and ")
-        return "\(names) didn't answer: \(services.count == 1 ? "its" : "their") titles are missing. Pull to try again."
     }
 
     /// Add on the left; on the right, the order and what shows (which titles, posters or cards).

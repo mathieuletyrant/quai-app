@@ -282,3 +282,11 @@ enum Languages {
         }.joined(separator: ", ")
     }
 }
+
+extension [Components.Schemas.LibraryService] {
+    /// The services that didn't answer, over the titles of the others: "Radarr didn't answer: its titles are missing. …"
+    var titlesMissing: String {
+        let names = map { $0 == .radarr ? "Radarr" : "Sonarr" }.joined(separator: " and ")
+        return "\(names) didn't answer: \(count == 1 ? "its" : "their") titles are missing. Pull to try again."
+    }
+}

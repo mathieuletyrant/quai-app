@@ -52,7 +52,7 @@ struct LibraryHighlights {
     }
 
     /// "4 this week"; nil when none was added this week.
-    var recentCaption: String? { addedThisWeek == 0 ? nil : "\(addedThisWeek) this week" }
+    var addedCaption: String? { addedThisWeek == 0 ? nil : "\(addedThisWeek) this week" }
 
     /// "7 this week"; nil when none came this week.
     var downloadedCaption: String? { downloadedThisWeek == 0 ? nil : "\(downloadedThisWeek) this week" }
@@ -106,7 +106,7 @@ struct AddedToLibraryTile: View {
 
     var body: some View {
         PostersTile(
-            title: "Added to library", systemImage: "film.stack", color: Palette.library, detail: highlights.recentCaption,
+            title: "Added to library", systemImage: "film.stack", color: Palette.library, detail: highlights.addedCaption,
             posters: highlights.latest.map {
                 let pill = $0.statusPill
                 return .init(item: $0, line: pill.text, spoken: pill.text, color: pill.color)

@@ -21,7 +21,7 @@ struct LibraryHighlightsTests {
         let highlights = LibraryHighlights(library, now: now)
         #expect(highlights.latest.map(\.id) == ["movie:2", "series:3", "movie:4", "movie:1"])
         #expect(highlights.addedThisWeek == 3)
-        #expect(highlights.recentCaption == "3 this week")
+        #expect(highlights.addedCaption == "3 this week")
         #expect(highlights.wanted == 2)
         // The large Wanted tile's titles, as the library lists them.
         #expect(highlights.wantedItems.map(\.id) == ["movie:2", "movie:5"])
@@ -36,7 +36,7 @@ struct LibraryHighlightsTests {
         """#)
         let highlights = LibraryHighlights(library, now: now)
         #expect(highlights.addedThisWeek == 0)
-        #expect(highlights.recentCaption == nil)
+        #expect(highlights.addedCaption == nil)
         #expect(highlights.wanted == 0)
         // All out: the Wanted tile says nothing more.
         #expect(highlights.notOutYetText == nil)

@@ -16,6 +16,9 @@ export const downloadedSince = (nowMs: number) => Math.floor((nowMs - lookbackMs
 /** A series' episodes that arrived at most this long before its last one came with it, a season's pack or an evening's. */
 export const togetherSeconds = 12 * 3600
 
+/** A file deleted for a better one that hasn't come this long after never came: the next one to arrive is new. Long enough to copy a large file across disks. */
+export const replacedWithinSeconds = 6 * 3600
+
 type Import = LibraryImports[number]
 
 /** What a file is for: a movie or an episode, by its service's id. */
@@ -28,13 +31,17 @@ const newlyArrived = (imports: LibraryImports, deleted: DeletedFiles): ReadonlyA
     ...deleted.filter(({ data }) => data?.reason === "Upgrade").map((row) => ({ row, arrived: undefined })),
     ...imports.map((row) => ({ row, arrived: row }))
   ].map((event) => ({ ...event, at: epochSeconds(event.row.date) ?? 0 })).sort((left, right) => left.at - right.at)
-  const awaitsItsReplacement = new Set<number>()
-  return events.flatMap(({ arrived, row }) => {
+  const deletedForBetterAt = new Map<number, number>()
+  return events.flatMap(({ arrived, at, row }) => {
     const holder = holderOf(row)
     if (holder === undefined) return []
-    if (arrived !== undefined) return awaitsItsReplacement.delete(holder) ? [] : [arrived]
-    awaitsItsReplacement.add(holder)
-    return []
+    if (arrived === undefined) {
+      deletedForBetterAt.set(holder, at)
+      return []
+    }
+    const deletedAt = deletedForBetterAt.get(holder)
+    deletedForBetterAt.delete(holder)
+    return deletedAt !== undefined && at - deletedAt <= replacedWithinSeconds ? [] : [arrived]
   })
 }
 
