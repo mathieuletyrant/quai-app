@@ -23,6 +23,8 @@ Quai: an iPhone app for a home's *arr stack; `apps/site/public/llms.txt` is the 
 - **Reuse before writing**: extend the module that owns the concept (a `Read`, an integration, a `ui/` component,
   `integrations/arr.ts`). One rule in one module, its test next to it. A function the lint finds too complex is cut
   along the decisions it makes, each named in the glossary's words.
+- Code that only serves an older version of Quai gets its row in [`docs/temporary-code.md`](docs/temporary-code.md): when to
+  remove it.
 - Comments carry what the code can't (why, a service's quirk, a gotcha); an export keeps a one-line doc.
 - Effect 4 (pinned): https://effect.website/llms.txt, or the `.d.ts` in `node_modules/effect/dist/`. One service = one
   `Context.Service` with a `static readonly layer`. The domain calls a service through `HomeReads` and watches through

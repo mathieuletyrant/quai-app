@@ -51,7 +51,7 @@ export const onDownloaded = (flow: Flow): Flow => {
 
 /**
  * A flow kept from when today's releases were one (its subject was *day*): they are a notification
- * now, and no flow follows a day.
+ * now, and no flow follows a day. Temporary (docs/temporary-code.md).
  */
 const followsDay = Schema.is(Schema.Struct({ subject: Schema.Literal("day") }))
 

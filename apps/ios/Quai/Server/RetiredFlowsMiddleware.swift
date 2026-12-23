@@ -4,7 +4,7 @@ import OpenAPIRuntime
 
 /// A Quai Home from before 3.50 still has flows of a day (today's releases, a notification since), and
 /// the generated client refuses a whole list for one subject it doesn't know: they are taken out of its
-/// answers. Goes once no Quai Home that old is supported.
+/// answers. Temporary (docs/temporary-code.md).
 struct RetiredFlowsMiddleware: ClientMiddleware {
     // swiftlint:disable:next function_parameter_count - ClientMiddleware's own signature
     func intercept(
