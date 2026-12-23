@@ -498,7 +498,8 @@ one service: its webhook reader, its watches, its actions, its alert sources.
 and webhooks to their integration and the events to the engine, and beats on `heartbeat`.
 
 **Live bar** (`LiveBar`). The bar above the app's tab bar while something plays or downloads, one
-running activity at a time; a playback by its title's poster, its player and its viewer.
+running activity at a time; a playback by its title's poster, its player and its viewer. Not over the
+Activity tab, which opens on the same activities.
 
 ## Titles and the stack
 

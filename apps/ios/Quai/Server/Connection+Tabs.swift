@@ -62,7 +62,8 @@ extension AppTab {
         // What only seeds, for the large Storage tile's line: the list Quai Home keeps, served at once.
         case .home: [.fixes, .homeTiles, .requests, .suggestions, .upcoming, .library, .downloaded, .services, .trackers, .seedingOnly]
         case .library: [.library]
-        case .activity: [.journal]
+        // The library: a running activity shows its title's poster and opens its page.
+        case .activity: [.journal, .library]
         case .settings, .search: []
         }
     }

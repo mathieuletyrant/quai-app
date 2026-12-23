@@ -4,6 +4,9 @@ typealias JournalEntry = Components.Schemas.JournalEntry
 
 extension JournalEntry {
     var date: Date { Date(timeIntervalSince1970: at / 1000) }
+
+    /// Its text for a narrow row: a break never leaves the "·" of "Stick · S02E09" at the start of a line.
+    var line: String { text.replacing(" · ", with: "\u{00A0}·\u{00A0}") }
 }
 
 /// The journal's lines by day, newest first as they came: "Today", "Yesterday", then the date.
@@ -139,7 +142,7 @@ struct JournalRow: View {
     private var lines: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(entry.text)
+                Text(entry.line)
                     .font(QuaiFont.subheadline)
                     .foregroundStyle(Palette.primaryText)
                     .lineLimit(3)

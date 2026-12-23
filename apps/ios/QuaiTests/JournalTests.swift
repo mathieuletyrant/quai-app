@@ -46,6 +46,15 @@ struct JournalTests {
         #expect(try JSONDecoder().decode(JournalEntry.self, from: Data(bare.utf8)).metadata == nil)
     }
 
+    @Test func aLineNeverBreaksAroundTheDotOfAnEpisode() {
+        func line(_ text: String) -> String {
+            JournalEntry(id: "a", at: 0, level: .info, source: .sonarr, kind: "media.grabbed", text: text).line
+        }
+        #expect(line("Sonarr grabbed a release of Stick · S02E09") == "Sonarr grabbed a release of Stick\u{00A0}·\u{00A0}S02E09")
+        #expect(line("Radarr grabbed a release of Dune") == "Radarr grabbed a release of Dune")
+        #expect(line("").isEmpty)
+    }
+
     @Test func groupsTheLinesByDayNewestFirst() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(identifier: "Europe/Paris"))

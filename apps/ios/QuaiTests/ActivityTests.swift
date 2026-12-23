@@ -138,6 +138,26 @@ struct TodayTests {
         #expect(try LiveNow(Today([activity("download", "Severance", tone: "done")], subjects: [:])).isEmpty)
     }
 
+    @Test func theLiveBarFloatsOverEveryTabButActivity() throws {
+        let live = try LiveNow(Today([activity("download", "Nero")], subjects: [:]))
+        #expect(live.showsBar(over: .home))
+        #expect(live.showsBar(over: .library))
+        #expect(live.showsBar(over: .settings))
+        #expect(live.showsBar(over: .search))
+        #expect(!live.showsBar(over: .activity))
+        // Nothing live: no bar anywhere.
+        #expect(!LiveNow(Today([], subjects: [:])).showsBar(over: .home))
+    }
+
+    @Test func onlyAPlaybackGoingOnHasThePlaybackCard() throws {
+        let subjects: [String: Components.Schemas.FlowSubject] = ["download": .media, "playback": .playback]
+        #expect(try activity("playback", "The Bear").isPlaying(subjects: subjects))
+        #expect(try !activity("playback", "The Bear", tone: "done").isPlaying(subjects: subjects))
+        #expect(try !activity("download", "Dune", progress: 0.2).isPlaying(subjects: subjects))
+        // Its flow not read yet.
+        #expect(try !activity("playback", "The Bear").isPlaying(subjects: [:]))
+    }
+
     @Test func removeIsOfferedOnATitleOnItsWayNeverOnAPlaybackOrOneDone() throws {
         let subjects: [String: Components.Schemas.FlowSubject] = ["download": .media, "playback": .playback]
         #expect(try activity("download", "Stick").isRemovable(subjects: subjects))

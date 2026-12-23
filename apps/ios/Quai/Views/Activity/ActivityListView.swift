@@ -23,13 +23,7 @@ struct ActivityListView: View {
                         )
                     }
                 } else {
-                    ForEach(connection.activities, id: \.attributes.key) { activity in
-                        if activity.isRemovable(subjects: connection.flowSubjects) {
-                            ActivityRow(activity: activity).removesActivity(activity, from: connection)
-                        } else {
-                            ActivityRow(activity: activity)
-                        }
-                    }
+                    ActivityCards(activities: connection.activities)
                 }
                 JournalSection()
             }
@@ -107,7 +101,7 @@ private struct StepTrack: View {
     }
 }
 
-/// What Quai saw happen, newest first, a page at a time: the history of the titles, the requests and the server.
+/// What Quai saw happen, newest first, a page at a time, a card per day under its name.
 private struct JournalSection: View {
     @Environment(Connection.self) private var connection
     @State private var loadingOlder = false
@@ -116,34 +110,33 @@ private struct JournalSection: View {
         if let error = connection.failure(of: \.journal) {
             MessageTile.failure("Can't load the history", error)
         }
-        if !connection.journal.isEmpty {
-            SectionHeader(title: "History")
-                .padding(.top, 8)
-            Card(spacing: 16) {
-                ForEach(JournalDay.days(connection.journal)) { day in
-                    Text(day.title.uppercased())
-                        .font(QuaiFont.caption.weight(.semibold))
-                        .foregroundStyle(Palette.secondaryText)
-                        .accessibilityAddTraits(.isHeader)
+        let days = JournalDay.days(connection.journal)
+        ForEach(days) { day in
+            VStack(alignment: .leading, spacing: 0) {
+                SectionHeader(title: day.title)
+                Card(spacing: 16) {
                     ForEach(day.entries, id: \.id) { entry in
                         JournalRow(entry: entry)
                     }
-                }
-                if connection.journalHasMore {
-                    Button {
-                        Task {
-                            loadingOlder = true
-                            await connection.loadOlderJournal()
-                            loadingOlder = false
-                        }
-                    } label: {
-                        Text(loadingOlder ? "Loading…" : "Show older")
-                            .font(QuaiFont.bodyEmphasized)
-                            .frame(maxWidth: .infinity)
-                    }
-                    .disabled(loadingOlder)
+                    if connection.journalHasMore, day.id == days.last?.id { showOlder }
                 }
             }
+            .padding(.top, 8)
         }
+    }
+
+    private var showOlder: some View {
+        Button {
+            Task {
+                loadingOlder = true
+                await connection.loadOlderJournal()
+                loadingOlder = false
+            }
+        } label: {
+            Text(loadingOlder ? "Loading…" : "Show older")
+                .font(QuaiFont.bodyEmphasized)
+                .frame(maxWidth: .infinity)
+        }
+        .disabled(loadingOlder)
     }
 }
