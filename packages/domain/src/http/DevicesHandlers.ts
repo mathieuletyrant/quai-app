@@ -128,7 +128,8 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
             ? (older === undefined ? were : notifiedByPerIphoneSettings(older))
             // A kind its app doesn't read (VPN down) stays as it was.
             : notifiedWithUnread(reads, chosen.notifiedAlerts, were)
-          // An older app knows no viewers and sends none: those this iPhone chose stay.
+          // Temporary (docs/temporary-code.md): the viewers an app from before chose for the whole iPhone.
+          // An older app still knows no viewers and sends none: those this iPhone chose stay.
           const viewers = chosen.viewers ?? before.viewers
           const saved = yield* devices.setPreferences(device.id, {
             ...chosen,
@@ -191,7 +192,7 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
             }]
           })
         }))
-      // Those it chose still list offline, or without a media server: only the others to choose are missing.
+      // Those an app from before chose for the whole iPhone (temporary: docs/temporary-code.md) still list offline, or without a media server: only the others to choose are missing.
       .handle("viewers", () =>
         Effect.gen(function*() {
           const device = yield* CurrentDevice

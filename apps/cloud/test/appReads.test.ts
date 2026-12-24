@@ -18,6 +18,7 @@ import {
   readableAlertSettings,
   readableEvents,
   readableFlow,
+  readableFollows,
   readableKind,
   readableOnly
 } from "@quai/domain/http/AppReads.ts"
@@ -36,7 +37,8 @@ describe("what the app says it reads", () => {
       silo: false,
       noWebhook: false,
       maintainerr: false,
-      downloaded: false
+      downloaded: false,
+      flowFollows: false
     })
     expect(current).toEqual({
       downloadClients: true,
@@ -46,7 +48,8 @@ describe("what the app says it reads", () => {
       silo: false,
       noWebhook: false,
       maintainerr: false,
-      downloaded: false
+      downloaded: false,
+      flowFollows: false
     })
     expect(appReadsOf(" other , downloadClients ")).toEqual({
       downloadClients: true,
@@ -56,7 +59,8 @@ describe("what the app says it reads", () => {
       silo: false,
       noWebhook: false,
       maintainerr: false,
-      downloaded: false
+      downloaded: false,
+      flowFollows: false
     })
     expect(appReadsOf("")).toEqual({
       downloadClients: false,
@@ -66,7 +70,8 @@ describe("what the app says it reads", () => {
       silo: false,
       noWebhook: false,
       maintainerr: false,
-      downloaded: false
+      downloaded: false,
+      flowFollows: false
     })
     expect(appReadsOf("downloadclients")).toEqual({
       downloadClients: false,
@@ -76,7 +81,8 @@ describe("what the app says it reads", () => {
       silo: false,
       noWebhook: false,
       maintainerr: false,
-      downloaded: false
+      downloaded: false,
+      flowFollows: false
     })
     expect(appReadsOf("downloadClients,mediaServers")).toEqual({
       downloadClients: true,
@@ -86,7 +92,8 @@ describe("what the app says it reads", () => {
       silo: false,
       noWebhook: false,
       maintainerr: false,
-      downloaded: false
+      downloaded: false,
+      flowFollows: false
     })
   })
 
@@ -190,7 +197,8 @@ describe("what the app says it reads", () => {
       silo: false,
       noWebhook: false,
       maintainerr: false,
-      downloaded: false
+      downloaded: false,
+      flowFollows: false
     })
     expect(appReadsOf("vpn")).toEqual({
       downloadClients: false,
@@ -200,7 +208,8 @@ describe("what the app says it reads", () => {
       silo: false,
       noWebhook: false,
       maintainerr: false,
-      downloaded: false
+      downloaded: false,
+      flowFollows: false
     })
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(before))).toEqual(["qbittorrent", "radarr"])
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(appReadsOf("downloadClients,mediaServers")))).toEqual([
@@ -331,7 +340,8 @@ describe("what the app says it reads", () => {
       silo: false,
       noWebhook: false,
       maintainerr: false,
-      downloaded: false
+      downloaded: false,
+      flowFollows: false
     })
     expect(["bazarr", "gluetun", "radarr"].filter(readable(readsVpn))).toEqual(["gluetun", "radarr"])
     expect(["bazarr", "gluetun", "radarr"].filter(readable(appReadsOf("vpn,subtitles")))).toHaveLength(3)
@@ -349,6 +359,19 @@ describe("what the app says it reads", () => {
         services: ["radarr", "bazarr"]
       })
     ).toEqual({ items: [down], enabled: ["serviceDown"], services: ["radarr"] })
+  })
+
+  it("the players and viewers a playback flow follows: an app from before reads a filter without them", () => {
+    const follows = { filter: { players: ["TV"], viewers: { names: ["Admin"], notNamed: false } } }
+    expect(readableFollows(appReadsOf(appReads.flowFollows), follows)).toBe(follows)
+    expect(readableFollows(before, follows)).toEqual({ filter: {} })
+    expect(readableFollows(before, { filter: { mediaType: "movie", players: [] } })).toEqual({
+      filter: { mediaType: "movie" }
+    })
+    // Neither in it: as it is.
+    const none = { filter: { mediaType: "any" as const } }
+    expect(readableFollows(before, none)).toBe(none)
+    expect(appReadsOf(appReads.flowFollows).flowFollows).toBe(true)
   })
 
   it("Downloaded, a flow's event: an app from before reads it as Imported, and not among the events to pick", () => {

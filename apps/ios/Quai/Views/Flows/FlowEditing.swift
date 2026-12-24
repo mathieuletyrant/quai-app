@@ -4,6 +4,9 @@ typealias Flow = Components.Schemas.Flow
 typealias FlowStep = Components.Schemas.FlowStep
 
 extension Components.Schemas.FlowFilter {
+    /// The viewers a playback flow follows (GLOSSARY: Viewer); none chosen is everyone.
+    var followedViewers: Components.Schemas.FollowedViewers { viewers ?? .everyone }
+
     /// The players a playback flow follows (GLOSSARY: Player); none is every player.
     var followedPlayers: [String] { players ?? [] }
 

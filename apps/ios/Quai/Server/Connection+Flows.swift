@@ -15,8 +15,8 @@ extension Connection {
         flowCatalog = FlowCatalog(events: events, actions: actions)
     }
 
-    /// A playback flow chooses its players: its Quai Home keeps them and lists those to choose from.
-    var offersPlayers: Bool { WhatsNew.home(health?.version, has: WhatsNew.playersHome) }
+    /// A playback flow chooses its viewers and its players: its Quai Home keeps them in its filter.
+    var playbackFlowsFollow: Bool { WhatsNew.home(health?.version, has: WhatsNew.flowFollowsHome) }
 
     /// Reads the players the home's media servers know again, kept in `players`.
     func loadPlayers() async throws {

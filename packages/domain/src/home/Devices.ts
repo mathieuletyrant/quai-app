@@ -283,7 +283,7 @@ export class Devices extends Context.Service<Devices, {
     id: DeviceId,
     preferences: DevicePreferences
   ) => Effect.Effect<DevicePreferences, HomeOffline>
-  /** The viewers (GLOSSARY) each iPhone chose to follow, by iPhone; none for one that chose nothing. */
+  /** Temporary (docs/temporary-code.md): the viewers an app from before chose for its whole iPhone, by iPhone; none for one that chose nothing. */
   readonly viewers: Effect.Effect<ReadonlyMap<string, FollowedViewers>, HomeOffline>
   /** Every iPhone, with its token and channel for this activity (the notifier keeps the one whose flow it is). */
   readonly targets: (activityKey: string) => Effect.Effect<ReadonlyArray<PushTarget>, HomeOffline>

@@ -10,7 +10,7 @@ struct BearerMiddleware: ClientMiddleware {
     /// the media servers after Jellyfin, the VPN (Gluetun, the VPN down alert and its button), the subtitles (Bazarr),
     /// Silo, the No webhook alert, Maintainerr, Downloaded (a flow's event).
     static let readsHeader = "x-quai-reads"
-    static let reads = "downloadClients,mediaServers,vpn,subtitles,silo,noWebhook,maintainerr,downloaded"
+    static let reads = "downloadClients,mediaServers,vpn,subtitles,silo,noWebhook,maintainerr,downloaded,flowFollows"
 
     // swiftlint:disable:next function_parameter_count - ClientMiddleware's own signature
     func intercept(

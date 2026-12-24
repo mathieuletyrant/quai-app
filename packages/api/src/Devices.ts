@@ -16,6 +16,7 @@ import {
   CatalogEvent,
   FixKind,
   Flow,
+  FollowedViewers,
   GoneKind,
   PerIphoneAlertSettings
 } from "./Activity.ts"
@@ -160,32 +161,6 @@ export const HomeTiles = Schema.Struct({
 }).annotate({ identifier: "HomeTiles" })
 export type HomeTiles = typeof HomeTiles.Type
 
-/**
- * The viewers (GLOSSARY) an iPhone follows the playbacks of: by name, as the media servers give
- * them, and whether it also follows a playback whose server names no viewer.
- */
-export const FollowedViewers = Schema.Struct({
-  names: Schema.Array(Schema.String),
-  notNamed: Schema.Boolean
-}).annotate({ identifier: "FollowedViewers" })
-export type FollowedViewers = typeof FollowedViewers.Type
-
-/** Whether nothing is chosen: the iPhone follows everyone's playbacks, those of no named viewer too. */
-export const followsEveryone = (viewers: FollowedViewers | undefined): boolean =>
-  viewers === undefined || (viewers.names.length === 0 && !viewers.notNamed)
-
-/** Whether two choices follow the same playbacks: nothing chosen and everyone are one. */
-export const sameViewers = (one: FollowedViewers | undefined, other: FollowedViewers | undefined): boolean => {
-  if (followsEveryone(one) || followsEveryone(other)) return followsEveryone(one) && followsEveryone(other)
-  return one!.notNamed === other!.notNamed && one!.names.length === other!.names.length &&
-    one!.names.every((name) => other!.names.includes(name))
-}
-
-/** Whether an iPhone that chose `viewers` follows a playback of `viewer` (absent: its server named none). */
-export const followsViewer = (viewers: FollowedViewers | undefined, viewer: string | undefined): boolean =>
-  viewers === undefined || followsEveryone(viewers) ||
-  (viewer === undefined ? viewers.notNamed : viewers.names.includes(viewer))
-
 /** What this iPhone set for itself. Its flows are its own documents (`FlowsGroup`), not preferences. */
 export const DevicePreferences = Schema.Struct({
   /**
@@ -219,8 +194,8 @@ export const DevicePreferences = Schema.Struct({
   /** The Seerr user this iPhone requests as, through Seerr. Absent: it adds titles straight to Radarr and Sonarr. */
   seerrUserId: Schema.optionalKey(Schema.Int),
   /**
-   * The viewers this iPhone follows the playbacks of: in its Live Activities, its Live bar and its
-   * list. Absent, or nothing chosen: everyone.
+   * Temporary (docs/temporary-code.md): the viewers an app from before chose for the whole iPhone.
+   * Its playback flows whose filter names none follow them (`followingChosenViewers`).
    */
   viewers: Schema.optionalKey(FollowedViewers),
   /** The Home tab's tiles, ordered and hidden. Absent: every tile, in the app's order. */

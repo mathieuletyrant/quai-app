@@ -406,7 +406,7 @@ describe("playback flow", () => {
       [playback]
     ))
 
-  it.effect("its iPhone follows some viewers: another's playback starts nothing, nor one of no named viewer", () =>
+  it.effect("it follows some viewers: another's playback starts nothing, nor one of no named viewer", () =>
     run(
       Effect.gen(function*() {
         const engine = yield* Activities
@@ -418,7 +418,7 @@ describe("playback flow", () => {
         expect(yield* engine.handle(by())).toEqual([])
         expect(tags(yield* engine.handle(by("Admin")))).toEqual(["Start:0"])
       }),
-      [{ ...playback, viewers: { names: ["Admin"], notNamed: false } }]
+      [{ ...playback, filter: { viewers: { names: ["Admin"], notNamed: false } } }]
     ))
 
   it.effect("it follows some players: a playback on another starts nothing; no player named is every player", () =>
@@ -444,7 +444,7 @@ describe("playback flow", () => {
         expect(yield* engine.handle(start("Guest"))).toEqual([])
         expect(tags(yield* engine.handle(start("Admin")))).toEqual(["Start:0"])
       }),
-      [{ ...playback, filter: { players: [tv.player] }, viewers: { names: ["Admin"], notNamed: false } }]
+      [{ ...playback, filter: { players: [tv.player], viewers: { names: ["Admin"], notNamed: false } } }]
     ))
 })
 

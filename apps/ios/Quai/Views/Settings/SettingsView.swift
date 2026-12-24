@@ -131,7 +131,8 @@ struct SettingsView: View {
                         // Straight to Radarr and Sonarr, or requested in Seerr: nothing to choose without Seerr.
                         if connection.offersRequester { RequesterPicker() }
                         // Whose playbacks it follows: nothing to choose without a media server.
-                        if connection.offersViewers {
+                        // Temporary (docs/temporary-code.md): a Quai Home from before a playback flow chose its viewers.
+                        if connection.offersViewers, !connection.playbackFlowsFollow {
                             NavigationLink {
                                 ViewersView()
                             } label: {

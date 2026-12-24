@@ -32,6 +32,7 @@ export const fixedFlows = (flows: ReadonlyArray<EngineFlow> = builtInFlows) =>
     save: (_deviceId, flow) => Effect.succeed(flow),
     remove: () => Effect.succeed(false),
     reset: () => Effect.succeed(Option.none()),
+    ownViewers: () => Effect.void,
     forget: () => Effect.void,
     newcomers: Effect.succeed(new Set<string>()),
     tookOver: () => Effect.void

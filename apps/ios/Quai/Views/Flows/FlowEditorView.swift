@@ -135,10 +135,17 @@ struct FlowEditorView: View {
                 .padding(.horizontal, 14)
                 .rowHeight(48)
             }
-        // Whose playbacks an iPhone follows is its own, for every flow (Settings → Viewers); on which
-        // players is each flow's.
+        // Whose playbacks a flow follows, and on which players.
         case .playback:
-            if connection.offersPlayers { players(flow.filter) }
+            if connection.playbackFlowsFollow {
+                GroupedSection(header: "Viewers") {
+                    ViewerRows(
+                        offered: ViewersView.offered(connection.viewers, followed: flow.filter.followedViewers),
+                        followed: Binding { flow.filter.followedViewers } set: { draft?.filter.viewers = $0 }
+                    )
+                }
+                players(flow.filter)
+            }
         case .request:
             EmptyView()
         }
@@ -338,7 +345,10 @@ struct FlowEditorView: View {
             if catalog == nil { status = error.message(replacing: status) }
         }
         // Those the flow follows list all the same when the media servers aren't read.
-        if draft?.subject == .playback, connection.offersPlayers { try? await connection.loadPlayers() }
+        if draft?.subject == .playback, connection.playbackFlowsFollow {
+            try? await connection.loadViewers()
+            try? await connection.loadPlayers()
+        }
     }
 
     /// The flow edited, from this iPhone's flows; what was already being edited stays.

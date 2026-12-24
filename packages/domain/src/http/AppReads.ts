@@ -35,6 +35,8 @@ export interface AppReads {
   readonly maintainerr: boolean
   /** Downloaded, a flow's event. */
   readonly downloaded: boolean
+  /** The players and the viewers a playback flow follows, in its filter. */
+  readonly flowFollows: boolean
 }
 
 export const AppReads = Context.Reference<AppReads>("quai/AppReads", {
@@ -46,7 +48,8 @@ export const AppReads = Context.Reference<AppReads>("quai/AppReads", {
     silo: true,
     noWebhook: true,
     maintainerr: true,
-    downloaded: true
+    downloaded: true,
+    flowFollows: true
   })
 })
 
@@ -61,7 +64,8 @@ export const appReadsOf = (header: string | undefined): AppReads => {
     silo: named.includes(appReads.silo),
     noWebhook: named.includes(appReads.noWebhook),
     maintainerr: named.includes(appReads.maintainerr),
-    downloaded: named.includes(appReads.downloaded)
+    downloaded: named.includes(appReads.downloaded),
+    flowFollows: named.includes(appReads.flowFollows)
   }
 }
 
@@ -119,6 +123,16 @@ export const readableEvents = <A extends { readonly type: string }>(
   reads: AppReads,
   events: ReadonlyArray<A>
 ): ReadonlyArray<A> => reads.downloaded ? events : events.filter((event) => !isDownloadedEvent(event.type))
+
+/**
+ * A flow's filter as the app can read it: without the players and the viewers it follows for an
+ * app from before, whose whole list of flows they would fail.
+ */
+export const readableFollows = <F extends Pick<Flow, "filter">>(reads: AppReads, flow: F): F => {
+  if (reads.flowFollows || (flow.filter.players === undefined && flow.filter.viewers === undefined)) return flow
+  const { players: _players, viewers: _viewers, ...filter } = flow.filter
+  return { ...flow, filter }
+}
 
 /**
  * A flow as the app can read it. An app from before reads a step on Downloaded as on Imported, the

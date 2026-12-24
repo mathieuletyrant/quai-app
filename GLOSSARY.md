@@ -395,16 +395,15 @@ _Avoid_: feature (what it tells about), announcement, tip
 **Player** (`player`). A TV, a box, a browser a media server plays on, by the name the server gives
 it (Jellyfin's devices, Plex's; Silo's apps, as its plays name them). A playback says the player it
 is on, and a playback flow can follow some players alone (its filter's `players`; none named is
-every player): a choice of each flow, where the **Viewers** are its iPhone's, for all it shows of
-playbacks. Never an iPhone of Quai's.
+every player), as it follows some **Viewers** alone. Never an iPhone of Quai's.
 _Avoid_: Jellyfin device, device (an iPhone's word in code), client
 
 **Viewer** (`viewer`, `FollowedViewers`). Who plays a title on a media server: the server's own
 account, by the name the server gives it (Silo's profile). A playback whose server names none shows
-none: it is *Not named*. Each iPhone chooses the viewers it follows, in Settings → *Viewers*, among
-those the home's media servers name: everything it shows of playbacks, its Live Activities, the
-**Live bar** and its list, is theirs alone. None chosen is *Everyone*, not named included. Not a
-**Requester**, who is Seerr's, nor someone of the house with an iPhone.
+none: it is *Not named*. A playback flow chooses the viewers it follows (its filter's `viewers`),
+in its editor, among those the home's media servers name: its Live Activities are theirs alone, and
+so are the **Live bar** and its list, which show the flows' playbacks. None chosen is *Everyone*,
+not named included. Not a **Requester**, who is Seerr's, nor someone of the house with an iPhone.
 _Avoid_: user (whose: Seerr's, the server's?), watcher, account, Unknown (for one not named)
 
 **Appearance** (`Appearance`). How the app is drawn on an iPhone: *Automatic* (as the iPhone is,

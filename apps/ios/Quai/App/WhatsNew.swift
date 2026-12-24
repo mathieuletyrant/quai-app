@@ -21,9 +21,9 @@ struct WhatsNew {
         Novelty(
             id: "flowPlayers",
             systemImage: "tv",
-            title: "A playback flow for some players",
-            line: "A playback flow follows the players you choose: the living room TV and not the tablet. In Settings → Flows, under its look.",
-            needsHome: playersHome
+            title: "A playback flow for whom, and where",
+            line: "A playback flow follows the viewers and the players you choose: yours on the living room TV, not the tablet. In Settings → Flows; Viewers moved there.",
+            needsHome: flowFollowsHome
         ),
         Novelty(
             id: "serviceTiles",
@@ -50,7 +50,7 @@ struct WhatsNew {
             id: "viewers",
             systemImage: "play.rectangle.on.rectangle",
             title: "What plays, and for whom",
-            line: "A playback shows its poster, its player and its viewer. Settings → Viewers chooses whose playbacks this iPhone follows.",
+            line: "A playback shows its poster, its player and its viewer, and you choose whose playbacks this iPhone follows.",
             needsHome: viewersHome
         ),
         Novelty(
@@ -258,8 +258,8 @@ struct WhatsNew {
     static let torrentsHome = "3.46.0"
     /// The first Quai Home that says who plays a title and keeps the viewers an iPhone follows.
     static let viewersHome = "3.50.0"
-    /// The first Quai Home that keeps the players a playback flow follows.
-    static let playersHome = "3.52.0"
+    /// The first Quai Home that keeps the viewers and the players a playback flow follows.
+    static let flowFollowsHome = "3.52.0"
     /// The first Quai Home that says each service's version and figures, for its service tile.
     static let serviceTilesHome = "3.51.0"
     /// The first Quai Home that notifies today's releases.

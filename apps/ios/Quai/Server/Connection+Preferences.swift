@@ -34,7 +34,8 @@ extension Connection {
         devicePreferences = read
     }
 
-    /// Settings offers Viewers: the home has a media server, and its Quai Home keeps an iPhone's viewers.
+    /// Temporary (docs/temporary-code.md): Settings offers Viewers on a Quai Home that keeps them for
+    /// the whole iPhone, before a playback flow chose its own. The home has a media server.
     /// False until its services are known.
     var offersViewers: Bool { Self.offersViewers(home: health?.version, services: alerts?.services) }
 

@@ -8712,8 +8712,33 @@
               "maxLength": 100
             },
             "maxItems": 50
+          },
+          "viewers": {
+            "$ref": "#/components/schemas/FollowedViewers"
           }
         },
+        "additionalProperties": false
+      },
+      "FollowedViewers": {
+        "type": "object",
+        "properties": {
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "maxItems": 50
+          },
+          "notNamed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "names",
+          "notNamed"
+        ],
         "additionalProperties": false
       },
       "FlowSubject": {
@@ -12018,25 +12043,6 @@
         "required": [
           "order",
           "hidden"
-        ],
-        "additionalProperties": false
-      },
-      "FollowedViewers": {
-        "type": "object",
-        "properties": {
-          "names": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "notNamed": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "names",
-          "notNamed"
         ],
         "additionalProperties": false
       },

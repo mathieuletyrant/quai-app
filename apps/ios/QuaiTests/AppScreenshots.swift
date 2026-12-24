@@ -772,19 +772,15 @@ struct AppScreenshots {
         try await Self.settle()
         Self.screenshot(flows, "05-settings-flows")
 
-        // The viewers this iPhone follows, among those the media server names: one of them on.
-        try await connection.loadViewers()
-        let named = try #require(connection.viewers?.first?.name, "No viewer in the preview")
-        try await connection.follow(.init(names: [named], notNamed: false))
-        let viewers = try Self.show(
-            NavigationStack { ViewersView() }.tint(.quaiAccent).preferredColorScheme(.dark),
+        // The Playback flow in the editor: the viewers and the players it follows, among those the
+        // media server names, everyone and every player on.
+        let playback = try Self.show(
+            NavigationStack { FlowEditorView(start: .existing("playback")) }.tint(.quaiAccent).preferredColorScheme(.dark),
             connection
         )
-        try await Self.until("the viewers' toggles") { Self.hasSwitch(in: viewers) }
+        try await Self.until("the playback editor's switches") { Self.hasSwitch(in: playback) }
         try await Self.settle()
-        Self.screenshot(viewers, "05-settings-viewers")
-        // Back to everyone: the other screens show every playback.
-        try await connection.follow(.everyone)
+        Self.screenshot(playback, "05-settings-flow-playback")
 
         // The Download flow in the editor: its name, the preview of its Live Activity, its
         // colour and symbol, what it follows, then its steps.
