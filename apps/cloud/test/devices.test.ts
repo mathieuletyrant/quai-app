@@ -878,6 +878,11 @@ describe("the viewers an iPhone follows", () => {
       yield* current.flows.save({ params: { id: "playback" }, payload: { ...playback, filter: follows } })
       expect(yield* filterOf(before)).toEqual({})
       expect(yield* filterOf(current)).toEqual(follows)
+      // The app from before saves the flow as it read it, renamed: what it follows stays.
+      const read = (yield* before.flows.list()).find((flow) => flow.id === "playback")!
+      const renamed = yield* before.flows.save({ params: { id: "playback" }, payload: { ...read, name: "TV" } })
+      expect(renamed).toMatchObject({ name: "TV", filter: {} })
+      expect(yield* filterOf(current)).toEqual(follows)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a playback flow reset to how Quai ships it follows every player again, at once", () =>

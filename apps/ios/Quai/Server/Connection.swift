@@ -267,6 +267,8 @@ final class Connection {
         devicePreferences = nil
         flowCatalog = nil
         seerrUsers = nil
+        viewers = nil
+        players = nil
         alertSettings = nil
         fixSettings = nil
         journal = []

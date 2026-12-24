@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { builtInFlows } from "@quai/api"
-import { FlowStore } from "@quai/domain/flows/FlowStore.ts"
+import { FlowStore, followingChosenViewers } from "@quai/domain/flows/FlowStore.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import { Effect, Exit, Option } from "effect"
 import { connectedHome, TestApp } from "../testApp.ts"
@@ -14,6 +14,62 @@ const pair = (name: string) =>
 
 const ids = (flows: ReadonlyArray<{ readonly id: string }>) => flows.map((flow) => flow.id)
 const shipped = ids(builtInFlows)
+
+describe("the viewers an app from before chose for its whole iPhone", () => {
+  const chosen = { names: ["Admin"], notNamed: false }
+  const playback = builtInFlows.find((flow) => flow.id === "playback")!
+  const download = builtInFlows.find((flow) => flow.id === "download")!
+
+  it("are a playback flow's while it names none; another flow, or one with its own, is as it is", () => {
+    expect(followingChosenViewers(playback, chosen).filter).toEqual({ viewers: chosen })
+    expect(followingChosenViewers(download, chosen)).toBe(download)
+    expect(followingChosenViewers(playback, undefined)).toBe(playback)
+    const own = { ...playback, filter: { players: ["TV"], viewers: { names: [], notNamed: false } } }
+    expect(followingChosenViewers(own, chosen)).toBe(own)
+    // Its players stay beside them.
+    expect(followingChosenViewers({ ...playback, filter: { players: ["TV"] } }, chosen).filter).toEqual({
+      players: ["TV"],
+      viewers: chosen
+    })
+  })
+
+  it.effect("the engine follows them, and they become the flows' own, no longer the preferences'", () =>
+    Effect.gen(function*() {
+      const home = yield* connectedHome
+      const store = yield* FlowStore
+      const devices = yield* Devices
+      const phone = yield* pair("Mathieu")
+      const other = yield* pair("Julie")
+      yield* store.save(phone, {
+        ...playback,
+        id: "tv",
+        builtIn: false,
+        filter: { viewers: { names: ["Guest"], notNamed: true } }
+      })
+      const preferences = yield* devices.preferences(phone)
+      yield* devices.setPreferences(phone, { ...preferences, viewers: chosen })
+      const viewersOf = (id: string) =>
+        Effect.map(store.all, (flows) => flows.find((flow) => flow.id === id)?.filter.viewers)
+      // Followed by the engine while they are the preferences': the stored flow names none.
+      expect(yield* viewersOf(`${phone}:playback`)).toEqual(chosen)
+      expect(yield* viewersOf(`${other}:playback`)).toBeUndefined()
+      expect(home.documents.get(`flows/${phone}/playback`)).toMatchObject({ filter: {} })
+
+      yield* store.ownViewers(phone)
+      expect(home.documents.get(`flows/${phone}/playback`)).toMatchObject({ filter: { viewers: chosen } })
+      // The flow with its own keeps them; the other flows, and the other iPhone's, are untouched.
+      expect(home.documents.get(`flows/${phone}/tv`)).toMatchObject({
+        filter: { viewers: { names: ["Guest"], notNamed: true } }
+      })
+      expect(home.documents.get(`flows/${phone}/download`)).toMatchObject({ filter: { mediaType: "any" } })
+      expect(home.documents.get(`flows/${other}/playback`)).toMatchObject({ filter: {} })
+      expect(yield* devices.preferences(phone)).toEqual(preferences)
+      expect(yield* viewersOf(`${phone}:playback`)).toEqual(chosen)
+      // None chosen: nothing to move, nothing changed.
+      yield* store.ownViewers(other)
+      expect(home.documents.get(`flows/${other}/playback`)).toMatchObject({ filter: {} })
+    }).pipe(Effect.provide(TestApp)))
+})
 
 describe("each iPhone's flows", () => {
   it.effect("no iPhone paired: the built-in flows run, for none", () =>

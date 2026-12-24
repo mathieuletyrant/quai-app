@@ -1,4 +1,4 @@
-import { actionCatalog, catalog, CurrentDevice, type Flow, QuaiApi } from "@quai/api"
+import { actionCatalog, catalog, CurrentDevice, type DeviceId, type Flow, QuaiApi } from "@quai/api"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder, HttpApiError } from "effect/http-api"
 import { Activities } from "../flows/Activities.ts"
@@ -42,6 +42,25 @@ export const FlowsHandlers = HttpApiBuilder.group(QuaiApi, "flows", (handlers) =
       if ((yield* AppReads).flowFollows) yield* store.ownViewers(device.id)
       return device
     })
+    /**
+     * A flow as its app saves it. An app from before reads no player nor viewer in a filter
+     * (`readableFollows`) and sends none back: those the flow follows stay.
+     */
+    const asSaved = (deviceId: DeviceId, flow: Flow) =>
+      Effect.gen(function*() {
+        if ((yield* AppReads).flowFollows) return flow
+        const kept = (yield* store.of(deviceId)).find((own) => own.id === flow.id)?.filter
+        if (kept === undefined) return flow
+        const { players, viewers } = kept
+        return {
+          ...flow,
+          filter: {
+            ...flow.filter,
+            ...(players === undefined ? {} : { players }),
+            ...(viewers === undefined ? {} : { viewers })
+          }
+        }
+      })
     return handlers
       .handle("list", () =>
         Effect.gen(function*() {
@@ -60,7 +79,12 @@ export const FlowsHandlers = HttpApiBuilder.group(QuaiApi, "flows", (handlers) =
       .handle("players", () => Effect.map(known, (answers) => knownPlayers(answers).map((name) => ({ name }))))
       .handle("save", ({ params, payload }) =>
         Effect.flatMap(asking, (device) =>
-          asRead(Effect.tap(synced(store.save(device.id, { ...payload, id: params.id })), playbacksAgain))))
+          asRead(Effect.tap(
+            synced(
+              Effect.flatMap(asSaved(device.id, { ...payload, id: params.id }), (flow) => store.save(device.id, flow))
+            ),
+            playbacksAgain
+          ))))
       .handle("remove", ({ params }) =>
         Effect.flatMap(CurrentDevice, (device) =>
           Effect.flatMap(synced(store.remove(device.id, params.id)), (removed) =>

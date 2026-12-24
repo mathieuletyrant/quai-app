@@ -18,14 +18,12 @@ extension Components.Schemas.FollowedViewers {
     }
 }
 
-/// The rows that choose viewers (GLOSSARY: Viewer): Everyone first, on while no one is chosen, then
-/// those offered, then Not named for the playbacks no server names a viewer of.
+/// The rows that choose viewers (GLOSSARY: Viewer): none of them on is Everyone, its first row.
 struct ViewerRows: View {
     let offered: [String]
     @Binding var followed: Components.Schemas.FollowedViewers
 
     var body: some View {
-        // Choosing someone turns Everyone off, and it brings everyone back.
         ToggleRow(title: "Everyone", isOn: Binding { followed == .everyone } set: { on in if on { followed = .everyone } })
             .disabled(followed == .everyone)
             .accessibilityIdentifier("viewer-everyone")
