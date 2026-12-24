@@ -153,10 +153,10 @@ export const publicIpWatchId = "gluetun:publicip"
 /** Its forwarded port, watched too: what shows it when Gluetun missed its address. */
 export const forwardedPortWatchId = "gluetun:portforward"
 
-/** The same, where Gluetun 3.40 and before say it: whichever route this Gluetun has answers. */
+/** The same, on the route Gluetun 3.40 and before answer on: both are watched, this Gluetun answers on one. */
 export const forwardedPortBeforeWatchId = "gluetun:portforwarded"
 
-/** How often Quai Home reads the VPN's status and address while the home watches VPN down. */
+/** How often Quai Home reads the VPN's status, address and forwarded port while the home watches VPN down. */
 export const vpnEverySeconds = 60
 
 const up = alertState("vpnDown", service, [])
@@ -192,7 +192,7 @@ export const gluetun = Effect.sync((): Integration => {
   let ip = Option.none<PublicIp>()
   let port = Option.none<ForwardedPort>()
   let portBefore = Option.none<ForwardedPort>()
-  /** What a watch beside the status read, kept; anything but a 200 (or no snapshot: a failed read) is unread. */
+  // No snapshot: `failed`, a read Quai Home couldn't make.
   const kept = <A>(read: Read<A>, keep: (said: Option.Option<A>) => void) => (snapshot?: Snapshot) =>
     Effect.map(snapshot?.status === 200 ? readSnapshot(read, snapshot) : Effect.succeed(Option.none<A>()), keep)
   const beside: Readonly<Record<string, (snapshot?: Snapshot) => Effect.Effect<void>>> = {
