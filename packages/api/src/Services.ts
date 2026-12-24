@@ -59,7 +59,7 @@ export type ServiceState = typeof ServiceState.Type
 export const VpnState = Schema.Struct({
   /**
    * Its status in Gluetun's word: `running`, `stopped`, `starting`, `stopping`, `crashed`; or Quai's
-   * `no way out`: Gluetun says it runs, but nothing went through it (it has no address).
+   * `no way out`: Gluetun says it runs, but has neither an address nor a forwarded port.
    */
   status: Schema.String,
   /** It runs, and something goes through it. */
