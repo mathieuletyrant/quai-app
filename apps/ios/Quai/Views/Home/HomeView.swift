@@ -80,7 +80,7 @@ struct HomeView: View {
     @State private var editing: Bool
     /// Why the last change to the Home wasn't saved.
     @State private var saving = Asking()
-    /// Free up space, opened from the large Storage tile's line.
+    /// Free up space, opened from a large Storage tile's line.
     @State private var freesUpSpace = false
     /// The board on screen, by its place among the iPhone's boards (GLOSSARY: Board).
     @State private var board: Int? = 0
@@ -193,6 +193,13 @@ struct HomeView: View {
             }
             .sheet(isPresented: $showsGallery) {
                 TileGallery(layout: layout, differ: viewsDiffer, offered: offers, add: { edit(.add($0, small: $1)) }, preview: galleryPreview)
+            }
+            // On the Home, not a Storage tile's line: several views can carry it, and once all is removed
+            // the line goes, the sheet saying what came back stays. Closed, the disk's free space read again.
+            .sheet(isPresented: $freesUpSpace, onDismiss: reloadDisk) {
+                FreeUpSpaceSheet()
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
             }
             // The disk's last 7 days, once a tile draws them: on the Home, or in the gallery.
             .task(id: layout.isOn(.storageTrend) || showsGallery) {
@@ -476,9 +483,7 @@ struct HomeView: View {
         switch tile {
         case .upcoming, .upcomingCalendar: upcomingTile(tile, small: small)
         case .addedToLibrary, .wanted, .downloaded: libraryTile(tile, small: small)
-        case .storage: storageTile(small: small)
-        case .storageTrend: storageTrendTile()
-        case .storageFills: storageFillsTile(small: small)
+        case .storage, .storageTrend, .storageFills: storageTile(tile, small: small)
         case .services: servicesTile(small: small)
         case .transfers, .transfersSpeeds: transfersTile(tile, small: small)
         case .trackers, .trackersRatio: trackersTile(tile, small: small)
@@ -514,51 +519,31 @@ struct HomeView: View {
         }
     }
 
-    /// What fills the disk, from what the Home has already read: the library's titles and what only seeds.
-    @ViewBuilder private func storageFillsTile(small: Bool) -> some View {
+    /// The Storage tile in one of its views: now, its trend, what fills it. Large, while anything only
+    /// seeds, Free up space's line under it opens it, the rest Storage.
+    @ViewBuilder private func storageTile(_ tile: HomeTile, small: Bool) -> some View {
         if let disk = connection.library?.disk {
-            opening(.storageFills) { StorageView() } label: {
-                StorageTile(reading: DiskReading(disk), isLow: diskIsLow, small: small, fills: storageFills)
-            }
-        }
-    }
-
-    private var storageFills: StorageFills? {
-        StorageFills(library: connection.library?.items, seedingOnly: connection.seedingOnly)
-    }
-
-    /// The disk over its last 7 days; as the Storage tile's now until they are read.
-    @ViewBuilder private func storageTrendTile() -> some View {
-        if let disk = connection.library?.disk {
-            opening(.storageTrend) { StorageView() } label: {
-                StorageTile(reading: DiskReading(disk), isLow: diskIsLow, trend: StorageTrend(connection.storageWeek))
-            }
-        }
-    }
-
-    /// Large, while anything only seeds: Free up space's line under the bar opens it, the rest Storage.
-    @ViewBuilder private func storageTile(small: Bool) -> some View {
-        if let disk = connection.library?.disk {
-            let reading = DiskReading(disk)
-            Group {
-                if !small, let seedingOnly = connection.seedingOnly, !seedingOnly.items.isEmpty {
-                    SplitTile {
-                        opening(.storage, isPart: true) { StorageView() } label: { StorageTile(reading: reading, isLow: diskIsLow, framed: false) }
-                    } line: {
-                        FreeUpSpaceLine(list: seedingOnly, isLow: diskIsLow) { freesUpSpace = true }
-                    }
-                } else {
-                    opening(.storage) { StorageView() } label: { StorageTile(reading: reading, isLow: diskIsLow, small: small) }
+            if let seedingOnly = FreeUpSpaceLine.list(connection.seedingOnly, small: small) {
+                SplitTile {
+                    opening(tile, isPart: true) { StorageView() } label: { storageView(tile, of: disk, small: false, framed: false) }
+                } line: {
+                    FreeUpSpaceLine(list: seedingOnly, isLow: diskIsLow) { freesUpSpace = true }
                 }
-            }
-            // On the tile, not its line: once all is removed the line goes, the sheet saying what came back stays.
-            // Closed, the disk's free space read again.
-            .sheet(isPresented: $freesUpSpace, onDismiss: reloadDisk) {
-                FreeUpSpaceSheet()
-                    .presentationDetents([.large])
-                    .presentationDragIndicator(.visible)
+            } else {
+                opening(tile) { StorageView() } label: { storageView(tile, of: disk, small: small, framed: true) }
             }
         }
+    }
+
+    private func storageView(_ tile: HomeTile, of disk: Components.Schemas.DiskSpace, small: Bool, framed: Bool) -> StorageTile {
+        StorageTile(
+            reading: DiskReading(disk),
+            isLow: diskIsLow,
+            small: small,
+            framed: framed,
+            trend: tile == .storageTrend ? StorageTrend(connection.storageWeek) : nil,
+            fills: tile == .storageFills ? StorageFills(library: connection.library?.items, seedingOnly: connection.seedingOnly) : nil
+        )
     }
 
     /// The disk's free space again, after Free up space.
