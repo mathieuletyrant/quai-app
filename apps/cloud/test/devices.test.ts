@@ -436,7 +436,7 @@ describe("the viewers an iPhone follows", () => {
       const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
         payload: { ...iphone, code: qr.code }
       })
-      return yield* signedInTo(["devices", "flows"], token)
+      return yield* signedInTo(["devices", "flows"], token, appReads.flowFollows)
     })
   const names = (viewers: ReadonlyArray<{ readonly name: string }>) => viewers.map((viewer) => viewer.name)
   /** A second iPhone of the home, which chose nothing. */
@@ -447,7 +447,7 @@ describe("the viewers an iPhone follows", () => {
     const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
       payload: { ...iphone, name: "iPhone de Julie", code: qr.code }
     })
-    return yield* signedIn(token)
+    return yield* signedInTo(["devices", "flows"], token, appReads.flowFollows)
   })
   const titles = (activities: ReadonlyArray<{ readonly attributes: { readonly title: string } }>) =>
     activities.map((activity) => activity.attributes.title)
@@ -602,7 +602,8 @@ describe("the viewers an iPhone follows", () => {
       const outlander = started("Outlander", "Guest")
       yield* phone.devices.savePreferences({ payload: { viewers: { names: ["Admin"], notNamed: false } } })
       yield* engine.handle(outlander)
-      const playback = (yield* phone.flows.list()).find((flow) => flow.id === "playback")!
+      // As an app from before saves it: its filter names no viewer.
+      const playback = { ...(yield* phone.flows.list()).find((flow) => flow.id === "playback")!, filter: {} }
       yield* phone.flows.save({ params: { id: "playback" }, payload: { ...playback, enabled: false } })
       yield* engine.tick()
       yield* phone.flows.save({ params: { id: "playback" }, payload: { ...playback, enabled: true } })
@@ -797,6 +798,86 @@ describe("the viewers an iPhone follows", () => {
       // No player named: every player again.
       yield* followingPlayers(phone, [])
       expect(titles(yield* phone.devices.activities())).toEqual(["Dune", "Outlander"])
+    }).pipe(Effect.provide(TestApp)))
+
+  /** The iPhone's playback flow saved to follow these viewers alone. */
+  const followingViewers = (
+    phone: { readonly flows: Effect.Success<typeof julie>["flows"] },
+    viewers: { readonly names: Array<string>; readonly notNamed: boolean }
+  ) =>
+    Effect.gen(function*() {
+      const playback = (yield* phone.flows.list()).find((flow) => flow.id === "playback")!
+      return yield* phone.flows.save({
+        params: { id: "playback" },
+        payload: { ...playback, filter: { ...playback.filter, viewers } }
+      })
+    })
+
+  it.effect("a playback flow follows the viewers its filter names: another's playback is not its own, at once", () =>
+    Effect.gen(function*() {
+      const mine = yield* pairedTo({})
+      const other = yield* julie
+      const engine = yield* Activities
+      yield* engine.handle([started("Outlander", "Guest"), started("Dune", "Admin"), started("Severance")])
+      const saved = yield* followingViewers(mine, { names: ["Admin"], notNamed: false })
+      expect(saved.filter.viewers).toEqual({ names: ["Admin"], notNamed: false })
+      expect(titles(yield* mine.devices.activities())).toEqual(["Dune"])
+      expect(titles(yield* other.devices.activities())).toEqual(["Outlander", "Dune", "Severance"])
+      // Not named beside them, then everyone again: back at once.
+      yield* followingViewers(mine, { names: ["Admin"], notNamed: true })
+      expect(titles(yield* mine.devices.activities())).toEqual(["Dune", "Severance"])
+      yield* followingViewers(mine, { names: [], notNamed: false })
+      expect(titles(yield* mine.devices.activities())).toEqual(["Dune", "Severance", "Outlander"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("the viewers an app from before chose for its iPhone are its playback flows', until a flow has its own", () =>
+    Effect.gen(function*() {
+      const phone = yield* pairedTo({})
+      const engine = yield* Activities
+      const filters = Effect.map(phone.flows.list(), (flows) => flows.map((flow) => [flow.id, flow.filter.viewers]))
+      yield* phone.devices.savePreferences({ payload: { viewers: { names: ["Admin"], notNamed: false } } })
+      // Read in the flow's filter, the playback flow's alone.
+      expect(yield* filters).toEqual([
+        ["download", undefined],
+        ["playback", { names: ["Admin"], notNamed: false }],
+        ["request", undefined]
+      ])
+      yield* engine.handle([started("Outlander", "Guest"), started("Dune", "Admin")])
+      expect(titles(yield* phone.devices.activities())).toEqual(["Dune"])
+      // They are the flow's own from then on, no longer the iPhone's preferences'.
+      expect((yield* phone.devices.preferences()).viewers).toBeUndefined()
+      yield* followingViewers(phone, { names: [], notNamed: false })
+      expect(titles(yield* phone.devices.activities())).toEqual(["Dune", "Outlander"])
+      expect((yield* filters)[1]).toEqual(["playback", { names: [], notNamed: false }])
+      // Reset: everyone, as Quai ships it, not the viewers chosen before.
+      yield* followingViewers(phone, { names: ["Admin"], notNamed: false })
+      expect((yield* phone.flows.reset({ params: { id: "playback" } })).filter).toEqual({})
+      expect(titles(yield* phone.devices.activities())).toEqual(["Dune", "Outlander"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an app from before reads a filter without players nor viewers, which would fail its whole list", () =>
+    Effect.gen(function*() {
+      yield* Effect.tap(makeFakeHome({}), (home) => home.connect)
+      const qr = yield* (yield* HttpApiTest.groups(QuaiApi, ["console"])).console.createPairingCode({
+        payload: { serverUrls: [] }
+      })
+      const { token } = yield* (yield* HttpApiTest.groups(QuaiApi, ["devices"])).devices.pair({
+        payload: { ...iphone, code: qr.code }
+      })
+      const before = yield* signedInTo(["devices", "flows"], token)
+      const current = yield* signedInTo(["devices", "flows"], token, appReads.flowFollows)
+      const filterOf = (api: typeof before) =>
+        Effect.map(api.flows.list(), (flows) => flows.find((flow) => flow.id === "playback")!.filter)
+      // The viewers it chose for the whole iPhone, and a flow the app after it saved.
+      yield* before.devices.savePreferences({ payload: { viewers: { names: ["Admin"], notNamed: false } } })
+      expect(yield* filterOf(before)).toEqual({})
+      expect(yield* filterOf(current)).toEqual({ viewers: { names: ["Admin"], notNamed: false } })
+      // Saved by the app after it, with players beside them.
+      const playback = (yield* current.flows.list()).find((flow) => flow.id === "playback")!
+      const follows = { players: ["Salon TV"], viewers: { names: ["Admin"], notNamed: false } }
+      yield* current.flows.save({ params: { id: "playback" }, payload: { ...playback, filter: follows } })
+      expect(yield* filterOf(before)).toEqual({})
+      expect(yield* filterOf(current)).toEqual(follows)
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a playback flow reset to how Quai ships it follows every player again, at once", () =>

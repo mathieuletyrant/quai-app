@@ -27,6 +27,11 @@ describe("flow rules", () => {
     expect(withPlayers(Array.from({ length: 51 }, (_, index) => `TV ${index}`))).toBe("None")
     expect(withPlayers(["x".repeat(100)])).toBe("Some")
     expect(withPlayers(["x".repeat(101)])).toBe("None")
+    const withViewers = (names: ReadonlyArray<string>) =>
+      Schema.decodeUnknownOption(Flow)({ ...playback, filter: { viewers: { names, notNamed: true } } })._tag
+    expect(withViewers(Array.from({ length: 50 }, (_, index) => `viewer ${index}`))).toBe("Some")
+    expect(withViewers(Array.from({ length: 51 }, (_, index) => `viewer ${index}`))).toBe("None")
+    expect(withViewers(["x".repeat(101)])).toBe("None")
   })
 
   it("every built-in flow passes them and only shows what its kind of flow can", () => {

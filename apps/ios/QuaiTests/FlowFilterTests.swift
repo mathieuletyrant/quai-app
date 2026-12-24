@@ -20,6 +20,13 @@ struct FlowFilterTests {
         lingerMinutes: 0
     )
 
+    @Test func aPlaybackFlowFollowsEveryoneUntilItsFilterNamesViewers() {
+        var filter = Components.Schemas.FlowFilter()
+        #expect(filter.followedViewers == .everyone)
+        filter.viewers = .init(names: ["marc"], notNamed: true)
+        #expect(filter.followedViewers == .init(names: ["marc"], notNamed: true))
+    }
+
     @Test func aPlaybackFlowFollowsEveryPlayerUntilItNamesSome() {
         let every = Components.Schemas.FlowFilter()
         #expect(every.followedPlayers.isEmpty)

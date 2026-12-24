@@ -4,6 +4,7 @@ import {
   type Flow,
   Flow as FlowSchema,
   flowProblem,
+  type FollowedViewers,
   type HomeOffline,
   InvalidFlow
 } from "@quai/api"
@@ -62,6 +63,16 @@ const keyParts = (key: string): { readonly deviceId: string; readonly id: string
 }
 
 /**
+ * Temporary (docs/temporary-code.md): a playback flow whose filter names no viewers follows those
+ * an app from before chose for its whole iPhone (`DevicePreferences.viewers`), until it is saved
+ * with its own.
+ */
+export const followingChosenViewers = (flow: Flow, chosen: FollowedViewers | undefined): Flow =>
+  flow.subject !== "playback" || flow.filter.viewers !== undefined || chosen === undefined
+    ? flow
+    : { ...flow, filter: { ...flow.filter, viewers: chosen } }
+
+/**
  * Every iPhone's flows, kept as home documents (GLOSSARY: Flow). A paired iPhone starts with its
  * own copies of the built-in flows; it edits, deletes and resets its own, and only its own. The
  * engine runs them all together, each by its owned id (`ownedFlowId`), so an activity is one
@@ -69,8 +80,7 @@ const keyParts = (key: string): { readonly deviceId: string; readonly id: string
  */
 export class FlowStore extends Context.Service<FlowStore, {
   /**
-   * Every paired iPhone's flows, by owned id, each with the viewers its iPhone follows: what the
-   * engine runs and Quai Home watches for.
+   * Every paired iPhone's flows, by owned id: what the engine runs and Quai Home watches for.
    */
   readonly all: Effect.Effect<ReadonlyArray<EngineFlow>, HomeOffline>
   /** One iPhone's flows, by their own ids. */
@@ -80,6 +90,12 @@ export class FlowStore extends Context.Service<FlowStore, {
   readonly remove: (deviceId: DeviceId, id: string) => Effect.Effect<boolean, HomeOffline>
   /** A built-in flow back as shipped, also one the iPhone deleted; `None` for any other id. */
   readonly reset: (deviceId: DeviceId, id: string) => Effect.Effect<Option.Option<Flow>, HomeOffline>
+  /**
+   * Temporary (docs/temporary-code.md): the viewers an app from before chose for the whole iPhone
+   * become its playback flows' own, where a flow names none, and are no longer its preferences'.
+   * For an iPhone whose app now chooses them flow by flow.
+   */
+  readonly ownViewers: (deviceId: DeviceId) => Effect.Effect<void, HomeOffline>
   /** An iPhone removed: its flows go with it. */
   readonly forget: (deviceId: DeviceId) => Effect.Effect<void, HomeOffline>
   /** The iPhones just given their flows, whose flows haven't taken over the running activities yet. */
@@ -155,11 +171,10 @@ export class FlowStore extends Context.Service<FlowStore, {
           if (paired.size === 0) return builtInFlows
           const viewers = yield* devices.viewers
           return [...(yield* byIphone(paired))].flatMap(([deviceId, own]) => {
-            const followed = viewers.get(deviceId)
+            const chosen = viewers.get(deviceId)
             return ordered(own).map((flow): EngineFlow => ({
-              ...flow,
-              id: ownedFlowId(deviceId, flow.id),
-              ...(followed === undefined ? {} : { viewers: followed })
+              ...followingChosenViewers(flow, chosen),
+              id: ownedFlowId(deviceId, flow.id)
             }))
           })
         }),
@@ -194,6 +209,16 @@ export class FlowStore extends Context.Service<FlowStore, {
             yield* prepared
             yield* put(flowKey(deviceId, id), shipped)
             return Option.some(shipped)
+          }),
+        ownViewers: (deviceId) =>
+          Effect.gen(function*() {
+            const { viewers: chosen, ...preferences } = yield* devices.preferences(deviceId)
+            if (chosen === undefined) return
+            for (const flow of yield* of(deviceId)) {
+              const own = followingChosenViewers(flow, chosen)
+              if (own !== flow) yield* put(flowKey(deviceId, flow.id), own)
+            }
+            yield* devices.setPreferences(deviceId, preferences)
           }),
         forget: (deviceId) =>
           Effect.gen(function*() {

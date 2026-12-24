@@ -139,13 +139,42 @@ export const FlowStep = Schema.Struct({
 }).annotate({ identifier: "FlowStep" })
 export type FlowStep = typeof FlowStep.Type
 
+/** A player's or a viewer's name in a flow's filter, as its media server gives it. */
+const FollowedName = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(100))
+
+/**
+ * The viewers (GLOSSARY) a playback flow follows the playbacks of: by name, as the media servers
+ * give them (50 at most), and whether it also follows a playback whose server names no viewer.
+ */
+export const FollowedViewers = Schema.Struct({
+  names: Schema.Array(FollowedName).check(Schema.isMaxLength(50)),
+  notNamed: Schema.Boolean
+}).annotate({ identifier: "FollowedViewers" })
+export type FollowedViewers = typeof FollowedViewers.Type
+
+/** Whether nothing is chosen: the flow follows everyone's playbacks, those of no named viewer too. */
+export const followsEveryone = (viewers: FollowedViewers | undefined): boolean =>
+  viewers === undefined || (viewers.names.length === 0 && !viewers.notNamed)
+
+/** Whether two choices follow the same playbacks: nothing chosen and everyone are one. */
+export const sameViewers = (one: FollowedViewers | undefined, other: FollowedViewers | undefined): boolean => {
+  if (followsEveryone(one) || followsEveryone(other)) return followsEveryone(one) && followsEveryone(other)
+  return one!.notNamed === other!.notNamed && one!.names.length === other!.names.length &&
+    one!.names.every((name) => other!.names.includes(name))
+}
+
+/** Whether a flow that chose `viewers` follows a playback of `viewer` (absent: its server named none). */
+export const followsViewer = (viewers: FollowedViewers | undefined, viewer: string | undefined): boolean =>
+  viewers === undefined || followsEveryone(viewers) ||
+  (viewer === undefined ? viewers.notNamed : viewers.names.includes(viewer))
+
 export const FlowFilter = Schema.Struct({
   /** media and request flows: which titles. */
   mediaType: Schema.optionalKey(Schema.Literals(["any", "movie", "series"])),
   /** playback flows: the players (GLOSSARY) followed, by name, 50 at most; none or absent: every player. */
-  players: Schema.optionalKey(
-    Schema.Array(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(100))).check(Schema.isMaxLength(50))
-  )
+  players: Schema.optionalKey(Schema.Array(FollowedName).check(Schema.isMaxLength(50))),
+  /** playback flows: the viewers (GLOSSARY) followed; nothing chosen or absent: everyone. */
+  viewers: Schema.optionalKey(FollowedViewers)
 }).annotate({ identifier: "FlowFilter" })
 export type FlowFilter = typeof FlowFilter.Type
 
