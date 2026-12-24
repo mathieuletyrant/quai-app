@@ -441,7 +441,22 @@ describe("GET /api/services", () => {
       })
     }).pipe(Effect.provide(TestApp)))
 
-  it.effect("Gluetun saying its VPN runs without an address: down, no way out", () =>
+  it.effect("Gluetun saying its VPN runs without an address nor a forwarded port: down, no way out", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({
+        services: ["gluetun"],
+        answer: recordedHome({
+          ...gluetunRoutes,
+          "gluetun GET /v1/publicip/ip": "gluetun/publicip-none.json",
+          "gluetun GET /v1/portforward": "gluetun/portforward-none.json"
+        })
+      })
+      const overview = yield* api.overview()
+      expect(overview.items).toEqual([{ service: "gluetun", answers: true, details: ["VPN down · no way out"] }])
+      expect(overview.vpn).toEqual({ status: "no way out", up: false })
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Gluetun without an address but forwarding a port: up, it only missed its address", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({
         services: ["gluetun"],
@@ -451,9 +466,9 @@ describe("GET /api/services", () => {
       expect(overview.items).toEqual([{
         service: "gluetun",
         answers: true,
-        details: ["VPN down · no way out", "port 51413 forwarded"]
+        details: ["VPN up", "port 51413 forwarded"]
       }])
-      expect(overview.vpn).toEqual({ status: "no way out", up: false, forwardedPort: 51413 })
+      expect(overview.vpn).toEqual({ status: "running", up: true, forwardedPort: 51413 })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Gluetun answering its VPN's status alone (a role that allows nothing else), or not at all", () =>
