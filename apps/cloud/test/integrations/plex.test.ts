@@ -5,6 +5,7 @@ import { HomeReads } from "@quai/domain/home/HomeReads.ts"
 import { readBody, type WatchContext } from "@quai/domain/integrations/Integration.ts"
 import {
   hasEpisodes,
+  knownPlayers,
   matchTitle,
   mediaServerIntegration,
   offeredViewers,
@@ -14,9 +15,11 @@ import {
 import { mediaServersOf } from "@quai/domain/integrations/mediaServers.ts"
 import {
   Accounts,
+  Devices,
   History,
   historyRead,
   playedTitles,
+  playersOf,
   playingFrom,
   plexServer,
   sessionOf,
@@ -130,6 +133,30 @@ describe("Plex sessions", () => {
     expect(sessionOf(tv)).toBe("k3x9q2mfp7w1zr8tyv5n")
     expect(sessionOf("playback:s1:i1")).toBeNull()
     expect(sessionOf("movie:tmdb:1")).toBeNull()
+  })
+})
+
+describe("the players a playback flow can follow, as Plex lists its devices", () => {
+  const players = playersOf(Schema.decodeUnknownSync(Devices)(plexFixture("devices")))
+
+  it("its devices by name, once each, a nameless one left out; none when Plex lists none", () => {
+    expect(players).toEqual(["TV Salon", "Chrome"])
+    expect(playersOf({ MediaContainer: {} })).toEqual([])
+    expect(plexServer.playersRead.path).toBe("/devices")
+  })
+
+  it("the names its sessions carry are among them: a playback's player is one a flow can follow", () => {
+    const playing = playingFrom(Schema.decodeUnknownSync(Sessions)(plexFixture("sessions")))
+    expect(playing.map((entry) => entry.player).filter((player) => !players.includes(player))).toEqual([])
+  })
+
+  it("a home with both servers lists the players of both, a name both know once, Jellyfin's first", () => {
+    const jellyfin = ["Salon TV", "Chrome"]
+    expect(knownPlayers([Option.some(jellyfin), Option.some(players)])).toEqual(["Salon TV", "Chrome", "TV Salon"])
+    // One server silent: the other's players alone; both silent, or no server: none.
+    expect(knownPlayers([Option.none(), Option.some(players)])).toEqual(players)
+    expect(knownPlayers([Option.none(), Option.none()])).toEqual([])
+    expect(knownPlayers([])).toEqual([])
   })
 })
 

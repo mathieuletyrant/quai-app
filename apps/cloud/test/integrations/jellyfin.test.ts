@@ -5,8 +5,10 @@ import { HomeLink } from "@quai/domain/home/HomeLink.ts"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
 import type { WatchContext } from "@quai/domain/integrations/Integration.ts"
 import {
+  DevicesResult,
   jellyfinServer,
   libraryUser,
+  playersOf,
   playingFrom,
   sessionOf,
   titlesOf,
@@ -119,6 +121,26 @@ describe("the viewers an iPhone can choose, as Jellyfin lists its users", () => 
 
   it("Jellyfin has no user: none to choose", () => {
     expect(viewersOf([])).toEqual([])
+  })
+})
+
+describe("the players a playback flow can follow, as Jellyfin lists its devices", () => {
+  const decode = Schema.decodeUnknownSync(DevicesResult)
+
+  it("every device, most recently used first, by the name its sessions carry, once each", () => {
+    expect(playersOf(decode(fixture("jellyfin/devices.json")))).toEqual(["iPad de Tania", "Salon TV", "Chrome"])
+    expect(jellyfinServer.playersRead.path).toBe("/Devices")
+  })
+
+  it("a device Jellyfin names nothing is left out, one without a date goes last; no device, none to choose", () => {
+    expect(playersOf(decode({
+      Items: [
+        { Name: "Undated" },
+        { Name: null, CustomName: "" },
+        { Name: "TV", DateLastActivity: "2026-11-28T20:31:52.0000000Z" }
+      ]
+    }))).toEqual(["TV", "Undated"])
+    expect(playersOf({ Items: [] })).toEqual([])
   })
 })
 

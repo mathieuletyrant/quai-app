@@ -73,6 +73,8 @@ final class Connection {
     var seerrUsers: Components.Schemas.SeerrUsers?
     /// The viewers this iPhone can follow, as its media servers name them; nil until read once.
     var viewers: [Components.Schemas.Viewer]?
+    /// The players a playback flow can follow, as the media servers name them; nil until read once.
+    var players: [Components.Schemas.Player]?
     @ObservationIgnored let preferencesSave = SettledSave()
     /// The home's alert settings (which kinds Quai watches, their thresholds), as last read; nil until read once.
     var alertSettings: Components.Schemas.AlertSettings?

@@ -135,9 +135,31 @@ struct FlowEditorView: View {
                 .padding(.horizontal, 14)
                 .rowHeight(48)
             }
-        // Whose playbacks an iPhone follows is its own, for every flow: Settings → Viewers.
-        case .playback, .request:
+        // Whose playbacks an iPhone follows is its own, for every flow (Settings → Viewers); on which
+        // players is each flow's.
+        case .playback:
+            if connection.offersPlayers { players(flow.filter) }
+        case .request:
             EmptyView()
+        }
+    }
+
+    /// The players this flow follows, among those the media servers know. None of them on is every
+    /// player, its first row.
+    private func players(_ filter: Components.Schemas.FlowFilter) -> some View {
+        GroupedSection(header: "Players") {
+            // On while none is chosen; choosing one turns it off, and it brings every player back.
+            ToggleRow(title: "Every player", isOn: Binding { filter.followedPlayers.isEmpty } set: { on in if on { draft?.filter.players = nil } })
+                .disabled(filter.followedPlayers.isEmpty)
+                .accessibilityIdentifier("player-every")
+            ForEach(FlowEditing.offeredPlayers(connection.players, followed: filter.followedPlayers), id: \.self) { name in
+                ToggleRow(title: name, isOn: Binding {
+                    filter.followedPlayers.contains(name)
+                } set: { on in
+                    draft?.filter = filter.following(player: name, on)
+                })
+                .accessibilityIdentifier("player-\(name)")
+            }
         }
     }
 
@@ -247,8 +269,9 @@ struct FlowEditorView: View {
         Binding(
             get: { draft.flatMap { $0.steps.indices.contains(index) ? $0.steps[index] : nil } ?? Self.placeholder.steps[0] },
             set: { step in
-                guard draft?.steps.indices.contains(index) == true else { return }
-                draft?.steps[index] = step
+                guard var flow = draft, flow.steps.indices.contains(index) else { return }
+                flow.steps[index] = step
+                draft = FlowEditing.endingApart(flow)
             }
         )
     }
@@ -284,8 +307,9 @@ struct FlowEditorView: View {
     // MARK: Changes
 
     private func addStep(_ catalog: FlowCatalog) {
-        guard let flow = draft, let step = FlowEditing.newStep(for: flow, events: catalog.stepEvents(flow.subject)) else { return }
-        draft?.steps.append(step)
+        guard var flow = draft, let step = FlowEditing.newStep(for: flow, events: catalog.stepEvents(flow.subject)) else { return }
+        flow.steps.append(step)
+        draft = FlowEditing.endingApart(flow)
     }
 
     private func moveStep(_ index: Int, by offset: Int) {
@@ -313,6 +337,8 @@ struct FlowEditorView: View {
         } catch {
             if catalog == nil { status = error.message(replacing: status) }
         }
+        // Those the flow follows list all the same when the media servers aren't read.
+        if draft?.subject == .playback, connection.offersPlayers { try? await connection.loadPlayers() }
     }
 
     /// The flow edited, from this iPhone's flows; what was already being edited stays.

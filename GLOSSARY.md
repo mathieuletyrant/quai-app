@@ -394,7 +394,9 @@ _Avoid_: feature (what it tells about), announcement, tip
 
 **Player** (`player`). A TV, a box, a browser a media server plays on, by the name the server gives
 it (Jellyfin's devices, Plex's; Silo's apps, as its plays name them). A playback says the player it
-is on; nothing is chosen by player (an iPhone chooses its **Viewers**). Never an iPhone of Quai's.
+is on, and a playback flow can follow some players alone (its filter's `players`; none named is
+every player): a choice of each flow, where the **Viewers** are its iPhone's, for all it shows of
+playbacks. Never an iPhone of Quai's.
 _Avoid_: Jellyfin device, device (an iPhone's word in code), client
 
 **Viewer** (`viewer`, `FollowedViewers`). Who plays a title on a media server: the server's own

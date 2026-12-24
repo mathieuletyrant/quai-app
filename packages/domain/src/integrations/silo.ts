@@ -9,6 +9,7 @@ import {
   EpisodesOnServer,
   episodeTitle,
   type MediaServer,
+  Players,
   type Playing,
   PlayingNow,
   type PlayingOf,
@@ -127,6 +128,21 @@ export const viewersRead: Read<ReadonlyArray<string>> = {
   service: "silo",
   path: query("/api/v2/admin/playback-history", [["limit", String(pageSize)]]),
   schema: readAs(History, Viewers, viewersOf)
+}
+
+/**
+ * The players of the plays the server recorded last: each app once, the latest first. Silo's
+ * devices aren't named in its sessions, so a player is the app, as it is there.
+ */
+export const playersOf = (history: History): ReadonlyArray<string> => [
+  ...new Set(history.items.map((play) => playerOf(play.client_name)))
+]
+
+/** The plays the server ended last, anyone's, the latest first: the players a playback flow can follow. */
+export const playersRead: Read<ReadonlyArray<string>> = {
+  service: "silo",
+  path: viewersRead.path,
+  schema: readAs(History, Players, playersOf)
 }
 
 /**
@@ -294,6 +310,7 @@ export const siloServer: MediaServer = {
   service: "silo",
   playingRead,
   viewersRead,
+  playersRead,
   titlesRead: (ids) => ({
     service: "silo",
     path: catalogItems([...ids].sort()),

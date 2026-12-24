@@ -16,6 +16,7 @@ import {
   historyRead,
   Items,
   playedTitles,
+  playersOf,
   playingFrom,
   seriesOfEpisode,
   sessionOf,
@@ -143,6 +144,19 @@ describe("Silo sessions", () => {
     expect(sessionOf("playback:plex:s9:101")).toBeNull()
     expect(sessionOf("playback:s1:i1")).toBeNull()
     expect(sessionOf("movie:tmdb:1")).toBeNull()
+  })
+})
+
+describe("the players a playback flow can follow, as Silo's last plays name them", () => {
+  it("the apps of its last plays, each once, the latest first; a play whose app said no name is Silo's", () => {
+    expect(playersOf(Schema.decodeUnknownSync(History)(siloFixture("history")))).toEqual([
+      "Silo Apple TV",
+      "Infuse",
+      "Silo Android",
+      "Silo"
+    ])
+    expect(playersOf({ items: [] })).toEqual([])
+    expect(siloServer.playersRead.path).toBe("/api/v2/admin/playback-history?limit=200")
   })
 })
 

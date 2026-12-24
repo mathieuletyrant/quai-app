@@ -420,6 +420,32 @@ describe("playback flow", () => {
       }),
       [{ ...playback, viewers: { names: ["Admin"], notNamed: false } }]
     ))
+
+  it.effect("it follows some players: a playback on another starts nothing; no player named is every player", () =>
+    run(
+      Effect.gen(function*() {
+        const engine = yield* Activities
+        const on = (player: string) => ({
+          type: "playback.started" as const,
+          subject: { ...tv, key: `playback:s:${player}`, player }
+        })
+        // The second flow names none: it follows both.
+        expect(tags(yield* engine.handle(on("iPad")))).toEqual(["Start:0"])
+        expect(tags(yield* engine.handle(on(tv.player)))).toEqual(["Start:0", "Start:0"])
+      }),
+      [{ ...playback, filter: { players: [tv.player] } }, { ...playback, id: "every", filter: { players: [] } }]
+    ))
+
+  it.effect("its player and its viewer both count: a followed player's playback of a viewer not followed starts nothing", () =>
+    run(
+      Effect.gen(function*() {
+        const engine = yield* Activities
+        const start = (viewer: string) => ({ type: "playback.started" as const, subject: { ...tv, viewer } })
+        expect(yield* engine.handle(start("Guest"))).toEqual([])
+        expect(tags(yield* engine.handle(start("Admin")))).toEqual(["Start:0"])
+      }),
+      [{ ...playback, filter: { players: [tv.player] }, viewers: { names: ["Admin"], notNamed: false } }]
+    ))
 })
 
 describe("request flow", () => {

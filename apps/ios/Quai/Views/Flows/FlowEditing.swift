@@ -3,6 +3,19 @@ import Foundation
 typealias Flow = Components.Schemas.Flow
 typealias FlowStep = Components.Schemas.FlowStep
 
+extension Components.Schemas.FlowFilter {
+    /// The players a playback flow follows (GLOSSARY: Player); none is every player.
+    var followedPlayers: [String] { players ?? [] }
+
+    /// One player followed or no longer, the others as they were; the last one taken off is every player again.
+    func following(player name: String, _ followed: Bool) -> Self {
+        var next = self
+        let kept = followedPlayers.filter { $0 != name } + (followed ? [name] : [])
+        next.players = kept.isEmpty ? nil : kept
+        return next
+    }
+}
+
 /// The events and buttons a flow is built from, as Quai Home lists them.
 struct FlowCatalog: Sendable {
     let events: [Components.Schemas.CatalogEvent]
@@ -213,6 +226,22 @@ enum FlowEditing {
             number += 1
         }
         return FlowStep(id: "step-\(number)", label: String(eventName(event.label).prefix(maxLabel)), icon: "sparkles", on: event._type, show: .init())
+    }
+
+    /// The players a playback flow can follow, as Quai Home lists them, then those it follows that no
+    /// media server lists any more, so each can still be taken off.
+    static func offeredPlayers(_ listed: [Components.Schemas.Player]?, followed: [String]) -> [String] {
+        let names = listed?.map(\.name) ?? []
+        return names + followed.filter { !names.contains($0) }
+    }
+
+    /// The flow with its end event kept apart from its steps: once a step starts on it, the flow
+    /// ends at its last step. Quai Home refuses an event that is both.
+    static func endingApart(_ flow: Flow) -> Flow {
+        guard let end = flow.endOn, flow.steps.contains(where: { $0.on == end }) else { return flow }
+        var next = flow
+        next.endOn = nil
+        return next
     }
 
     /// Why the flow can't be saved as it is, before asking Quai Home (which checks the rest).
