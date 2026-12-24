@@ -535,8 +535,6 @@ struct HomeView: View {
         }
     }
 
-    /// What a view of the Storage tile draws: the trend as now until the last 7 days are read, what
-    /// fills the disk from what the Home has already read (the library's titles and what only seeds).
     private func storageView(_ tile: HomeTile, of disk: Components.Schemas.DiskSpace, small: Bool, framed: Bool) -> StorageTile {
         StorageTile(
             reading: DiskReading(disk),
