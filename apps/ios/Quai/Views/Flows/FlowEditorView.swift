@@ -135,7 +135,6 @@ struct FlowEditorView: View {
                 .padding(.horizontal, 14)
                 .rowHeight(48)
             }
-        // Whose playbacks a flow follows, and on which players.
         case .playback:
             if connection.playbackFlowsFollow {
                 GroupedSection(header: "Viewers") {
@@ -155,7 +154,6 @@ struct FlowEditorView: View {
     /// player, its first row.
     private func players(_ filter: Components.Schemas.FlowFilter) -> some View {
         GroupedSection(header: "Players") {
-            // On while none is chosen; choosing one turns it off, and it brings every player back.
             ToggleRow(title: "Every player", isOn: Binding { filter.followedPlayers.isEmpty } set: { on in if on { draft?.filter.players = nil } })
                 .disabled(filter.followedPlayers.isEmpty)
                 .accessibilityIdentifier("player-every")
