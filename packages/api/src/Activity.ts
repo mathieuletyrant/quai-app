@@ -141,9 +141,15 @@ export type FlowStep = typeof FlowStep.Type
 
 export const FlowFilter = Schema.Struct({
   /** media and request flows: which titles. */
-  mediaType: Schema.optionalKey(Schema.Literals(["any", "movie", "series"]))
+  mediaType: Schema.optionalKey(Schema.Literals(["any", "movie", "series"])),
+  /** playback flows: the players (GLOSSARY) followed, by name; none or absent: every player. */
+  players: Schema.optionalKey(Schema.Array(Schema.String))
 }).annotate({ identifier: "FlowFilter" })
 export type FlowFilter = typeof FlowFilter.Type
+
+/** Whether a playback flow with this filter follows a playback on `player`: every player while it names none. */
+export const followsPlayer = (filter: FlowFilter, player: string): boolean =>
+  filter.players === undefined || filter.players.length === 0 || filter.players.includes(player)
 
 export const Flow = Schema.Struct({
   id: Slug,

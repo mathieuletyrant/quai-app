@@ -351,6 +351,8 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "jellyfin GET /Items": previewJellyfinItems,
   // Its users: whom For you's watched titles are read for, and the viewers each iPhone can follow.
   "jellyfin GET /Users": "demo/jellyfin/users.json",
+  // Its devices: the players a playback flow can follow.
+  "jellyfin GET /Devices": "demo/jellyfin/devices.json",
   // Test again on the indexer alert: Prowlarr's test, then Radarr's and Sonarr's, pass; the recorded health stays as it is.
   "prowlarr POST /api/v1/indexer/testall": {
     json: [{ id: 1, isValid: true, isWarning: false, validationFailures: [] }]

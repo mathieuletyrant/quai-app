@@ -7,6 +7,7 @@ import {
   EpisodesOnServer,
   episodeTitle,
   type MediaServer,
+  Players,
   type Playing,
   PlayingNow,
   type PlayingOf,
@@ -122,6 +123,23 @@ export const viewersRead: Read<ReadonlyArray<string>> = {
   service: "plex",
   path: "/accounts",
   schema: readAs(Accounts, Viewers, viewersOf)
+}
+
+const Device = Schema.Struct({ name: Schema.optional(Schema.NullOr(Schema.String)) })
+export const Devices = Schema.Struct({
+  MediaContainer: Schema.Struct({ Device: Schema.optional(Schema.Array(Device)) })
+})
+
+/** Plex's devices as players: each name once, in Plex's order (it doesn't say when each played last). */
+export const playersOf = (devices: typeof Devices.Type): ReadonlyArray<string> => [
+  ...new Set((devices.MediaContainer.Device ?? []).flatMap((device) => device.name ? [device.name] : []))
+]
+
+/** Every device the server has seen: the players a playback flow can follow. Needs the owner's token. */
+export const playersRead: Read<ReadonlyArray<string>> = {
+  service: "plex",
+  path: "/devices",
+  schema: readAs(Devices, Players, playersOf)
 }
 
 const Guids = Schema.optional(Schema.Array(Schema.Struct({ id: Schema.optional(Schema.Unknown) })))
@@ -290,6 +308,7 @@ export const plexServer: MediaServer = {
       (totals) => Option.map(Option.all(totals), ([movies, series, episodes]) => ({ movies, series, episodes }))
     ),
   viewersRead,
+  playersRead,
   titlesRead: (ids) => ({
     service: "plex",
     path: query(`/library/metadata/${[...ids].sort().join(",")}`, { includeGuids: "1" }),

@@ -235,6 +235,13 @@ export const Viewer = Schema.Struct({
 }).annotate({ identifier: "Viewer" })
 export type Viewer = typeof Viewer.Type
 
+/** A player (GLOSSARY) a playback flow can follow. */
+export const Player = Schema.Struct({
+  /** As its media server names it, and as a flow's filter lists it. */
+  name: Schema.String
+}).annotate({ identifier: "Player" })
+export type Player = typeof Player.Type
+
 /** A button pressed on a Live Activity. */
 export const ActivityAction = Schema.Struct({
   /** `attributes.key` of the activity. */
@@ -500,6 +507,14 @@ export class FlowsGroup extends HttpApiGroup.make("flows")
   .add(
     HttpApiEndpoint.get("actions", "/flows/actions", { success: Schema.Array(CatalogAction) })
       .annotate(OpenApi.Identifier, "getActionCatalog")
+  )
+  .add(
+    /**
+     * The players a playback flow can follow: every one the home's media servers know, a name
+     * several know once. Empty with no media server, or when none answered.
+     */
+    HttpApiEndpoint.get("players", "/flows/players", { success: Schema.Array(Player) })
+      .annotate(OpenApi.Identifier, "listPlayers")
   )
   .add(
     HttpApiEndpoint.put("save", "/flows/:id", {

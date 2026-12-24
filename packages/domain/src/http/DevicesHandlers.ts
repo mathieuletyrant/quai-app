@@ -1,6 +1,5 @@
 import {
   CurrentDevice,
-  followsViewer,
   InvalidPairingCode,
   type JournalNote,
   NoNotificationToken,
@@ -14,6 +13,7 @@ import { Alerts } from "../alerts/Alerts.ts"
 import { notifiedByPerIphoneSettings, olderAppSettings } from "../alerts/Decision.ts"
 import { ActionRunner } from "../flows/ActionRunner.ts"
 import { Activities } from "../flows/Activities.ts"
+import { followsPlayback } from "../flows/Engine.ts"
 import { FlowStore } from "../flows/FlowStore.ts"
 import { ownerOf } from "../flows/Owned.ts"
 import { attributesFor, contentFor, playbackFor } from "../flows/Targeting.ts"
@@ -182,8 +182,8 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
             if (flow === undefined || ownerOf(flow.id)?.deviceId !== device.id) {
               return []
             }
-            // A playback of a viewer it just stopped following: gone at once, before its next reading ends it.
-            if (activity.playback !== undefined && !followsViewer(flow.viewers, activity.playback.viewer)) return []
+            // A playback of a viewer, or on a player, it just stopped following: gone at once, before its next reading ends it.
+            if (activity.playback !== undefined && !followsPlayback(flow, activity.playback)) return []
             const content = contentFor(flow, activity)
             if (content === null) return []
             const playback = playbackFor(activity)

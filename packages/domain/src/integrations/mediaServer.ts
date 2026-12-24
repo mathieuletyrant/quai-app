@@ -98,6 +98,7 @@ export const PlayingNow = Schema.Array(Schema.Struct({
   }))
 }))
 export const Viewers = Schema.Array(Schema.String)
+export const Players = Schema.Array(Schema.String)
 export const ServerTitles = Schema.Array(
   Schema.Struct({ id: Schema.String, ids: Schema.Array(Schema.Tuple([Schema.String, Schema.String])) })
 )
@@ -132,6 +133,8 @@ export interface MediaServer {
   readonly counts?: (reads: HomeReads["Service"]) => Effect.Effect<Option.Option<LibraryCounts>, HomeOffline>
   /** The viewers it names, each once: those an iPhone can choose to follow. */
   readonly viewersRead: Read<ReadonlyArray<string>>
+  /** The players it has seen, each once, most recently used first when it says: those a playback flow can follow. */
+  readonly playersRead: Read<ReadonlyArray<string>>
   /**
    * These titles, by its own ids of them, with every id it knows them by: what a playback is of,
    * when its session doesn't say. `listedAs` as for its library.
@@ -266,6 +269,11 @@ export const hasEpisodes = (onServer: ReadonlyArray<EpisodeOnServer>, lookup: Ep
   const present = new Set(onServer.map((episode) => `${episode.season}:${episode.episode}`))
   return lookup.episodes.every((episode) => present.has(`${episode.season}:${episode.episode}`))
 }
+
+/** The players the home's media servers know, a name several know once, in the servers' order. */
+export const knownPlayers = (answers: ReadonlyArray<Option.Option<ReadonlyArray<string>>>): ReadonlyArray<string> => [
+  ...new Set(answers.flatMap(Option.toArray).flat())
+]
 
 /**
  * The viewers an iPhone can choose to follow: those it chose first (in its order, named by a media

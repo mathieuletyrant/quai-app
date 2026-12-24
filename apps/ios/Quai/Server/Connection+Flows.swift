@@ -15,6 +15,14 @@ extension Connection {
         flowCatalog = FlowCatalog(events: events, actions: actions)
     }
 
+    /// A playback flow chooses its players: its Quai Home keeps them and lists those to choose from.
+    var offersPlayers: Bool { WhatsNew.home(health?.version, has: WhatsNew.playersHome) }
+
+    /// Reads the players the home's media servers know again, kept in `players`.
+    func loadPlayers() async throws {
+        players = try await reading { try await $0.listPlayers().ok.body.json }
+    }
+
     /// Saves a flow under its id (a new one: from its name); the list follows at once.
     func saveFlow(_ flow: Components.Schemas.Flow) async throws -> Components.Schemas.Flow {
         let saved = try await requiredClient().saveFlow(path: .init(id: flow.id), body: .json(flow)).ok.body.json

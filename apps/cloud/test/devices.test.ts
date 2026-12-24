@@ -724,6 +724,80 @@ describe("the viewers an iPhone follows", () => {
       yield* engine.handle({ ...outlander, type: "playback.progress", values: { paused: false } })
       expect(titles(yield* other.devices.activities())).toEqual(["Outlander"])
     }).pipe(Effect.provide(TestApp)))
+
+  /** One of the iPhone's playback flows saved to follow these players alone; none, every player again. */
+  const followingPlayers = (phone: { readonly flows: Effect.Success<typeof julie>["flows"] }, players: Array<string>) =>
+    Effect.gen(function*() {
+      const playback = (yield* phone.flows.list()).find((flow) => flow.id === "playback")!
+      return yield* phone.flows.save({ params: { id: "playback" }, payload: { ...playback, filter: { players } } })
+    })
+  const startedOn = (title: string, player: string) => ({
+    ...started(title),
+    subject: { ...started(title).subject, player }
+  })
+
+  it.effect("Jellyfin's devices are the players a playback flow can follow, most recently used first", () =>
+    Effect.gen(function*() {
+      const phone = yield* pairedTo({ answer: recordedHome({ "jellyfin GET /Devices": "jellyfin/devices.json" }) })
+      expect(names(yield* phone.flows.players())).toEqual(["iPad de Tania", "Salon TV", "Chrome"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a home on Jellyfin and Plex: the players of both, Jellyfin's first, a name both know once", () =>
+    Effect.gen(function*() {
+      const phone = yield* pairedTo({
+        services: ["jellyfin", "plex"],
+        answer: recordedHome({
+          "jellyfin GET /Devices": "jellyfin/devices.json",
+          "plex GET /devices": "plex/devices.json"
+        })
+      })
+      expect(names(yield* phone.flows.players())).toEqual(["iPad de Tania", "Salon TV", "Chrome", "TV Salon"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Jellyfin silent beside Plex: Plex's players all the same", () =>
+    Effect.gen(function*() {
+      const phone = yield* pairedTo({
+        services: ["jellyfin", "plex"],
+        answer: recordedHome({ "plex GET /devices": "plex/devices.json" })
+      })
+      expect(names(yield* phone.flows.players())).toEqual(["TV Salon", "Chrome"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("no media server answering, or none in the home: no player to choose, without failing", () =>
+    Effect.gen(function*() {
+      const unanswered = yield* pairedTo({ answer: recordedHome({}) })
+      expect(yield* unanswered.flows.players()).toEqual([])
+      const without = yield* pairedTo({
+        services: ["radarr"],
+        answer: recordedHome({ "jellyfin GET /Devices": "jellyfin/devices.json" })
+      })
+      expect(yield* without.flows.players()).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a playback on a player one iPhone's flow doesn't follow is not its own: another iPhone still has it", () =>
+    Effect.gen(function*() {
+      const mine = yield* pairedTo({})
+      const saved = yield* followingPlayers(mine, ["Salon TV"])
+      expect(saved.filter).toEqual({ players: ["Salon TV"] })
+      const other = yield* julie
+      yield* (yield* Activities).handle([startedOn("Outlander", "iPad de Tania"), startedOn("Dune", "Salon TV")])
+      expect(titles(yield* mine.devices.activities())).toEqual(["Dune"])
+      expect(titles(yield* other.devices.activities())).toEqual(["Outlander", "Dune"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a player taken off a flow while it plays: its playback leaves at once; followed again, it is back at once", () =>
+    Effect.gen(function*() {
+      const phone = yield* pairedTo({})
+      const engine = yield* Activities
+      yield* engine.handle([startedOn("Outlander", "iPad de Tania"), startedOn("Dune", "Salon TV")])
+      yield* followingPlayers(phone, ["Salon TV"])
+      expect(titles(yield* phone.devices.activities())).toEqual(["Dune"])
+      // Ended by the change itself: the engine no longer runs it.
+      expect([...(yield* engine.snapshot).activities.values()].map((activity) => activity.title)).toEqual(["Dune"])
+      // No player named: every player again.
+      yield* followingPlayers(phone, [])
+      expect(titles(yield* phone.devices.activities())).toEqual(["Dune", "Outlander"])
+    }).pipe(Effect.provide(TestApp)))
 })
 
 describe("an iPhone's own flows", () => {

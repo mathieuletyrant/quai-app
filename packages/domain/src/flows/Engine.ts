@@ -1,4 +1,12 @@
-import { type Flow, type FlowStep, type FollowedViewers, followsViewer, isDataEvent, type PlayedTitle } from "@quai/api"
+import {
+  type Flow,
+  type FlowStep,
+  type FollowedViewers,
+  followsPlayer,
+  followsViewer,
+  isDataEvent,
+  type PlayedTitle
+} from "@quai/api"
 import {
   type FlowEvent,
   type MediaLookup,
@@ -105,9 +113,13 @@ const playbackOf = (subject: Subject): PlaybackOf | undefined =>
     ...(subject.runtimeMs === undefined ? {} : { runtimeMs: subject.runtimeMs })
   }
 
-/** Whether the flow's iPhone still follows a running activity: any but a playback of a viewer it doesn't. */
+/** Whether a flow follows a playback: its iPhone follows its viewer, and the flow its player. */
+export const followsPlayback = (flow: EngineFlow, playback: Pick<PlaybackOf, "player" | "viewer">) =>
+  followsViewer(flow.viewers, playback.viewer) && followsPlayer(flow.filter, playback.player)
+
+/** Whether the flow still follows a running activity: any but a playback of a viewer or on a player it doesn't. */
 const follows = (flow: EngineFlow, activity: Activity) =>
-  activity.playback === undefined || followsViewer(flow.viewers, activity.playback.viewer)
+  activity.playback === undefined || followsPlayback(flow, activity.playback)
 
 const matches = (flow: EngineFlow, subject: Subject) => {
   if (!flow.enabled || flow.subject !== subject.kind) return false
@@ -115,7 +127,7 @@ const matches = (flow: EngineFlow, subject: Subject) => {
     const wanted = flow.filter.mediaType ?? "any"
     return wanted === "any" || wanted === subject.mediaType
   }
-  return subject.kind !== "playback" || followsViewer(flow.viewers, subject.viewer)
+  return subject.kind !== "playback" || followsPlayback(flow, subject)
 }
 
 /**
@@ -191,7 +203,7 @@ const onDataEvent = (state: EngineState, flows: ReadonlyArray<EngineFlow>, event
     const flow = flows.find((candidate) => candidate.id === activity.flowId)
     if (flow === undefined) continue
     const step = flow.steps[activity.stepIndex]
-    // Its iPhone stopped following this viewer: it leaves at the playback's next reading.
+    // Its iPhone stopped following this viewer, its flow this player: it leaves at the playback's next reading.
     if (step === undefined || !flow.enabled || !follows(flow, activity)) {
       forget(activities, pushes, activity, now)
       continue
@@ -205,7 +217,7 @@ const onDataEvent = (state: EngineState, flows: ReadonlyArray<EngineFlow>, event
 
 /**
  * A playback under way that a flow follows and has no activity of (its iPhone follows its viewer
- * again, its flow was turned on while it played): its next reading starts it, as its start would have.
+ * again, its flow its player, or the flow was turned on while it played): its next reading starts it, as its start would have.
  */
 const startUnderWay = (
   { activities, pushes }: { readonly activities: Map<string, Activity>; readonly pushes: Array<Push> },

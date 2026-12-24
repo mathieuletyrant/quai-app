@@ -8,6 +8,7 @@ import {
   episodeTitle,
   type MediaServer,
   playbackServer,
+  Players,
   type Playing,
   PlayingNow,
   type PlayingOf,
@@ -53,6 +54,30 @@ export const libraryUser = (users: typeof Users.Type): string | null => {
 export const viewersOf = (users: typeof Users.Type): ReadonlyArray<string> => [
   ...new Set(users.flatMap((user) => user.Policy?.IsDisabled !== true && user.Name ? [user.Name] : []))
 ]
+
+const DeviceInfo = Schema.Struct({
+  Name: Schema.optional(Schema.NullOr(Schema.String)),
+  /** The name set in Jellyfin's dashboard, which its sessions then carry instead of `Name`. */
+  CustomName: Schema.optional(Schema.NullOr(Schema.String)),
+  DateLastActivity: Schema.optional(Schema.NullOr(Schema.String))
+})
+export const DevicesResult = Schema.Struct({ Items: Schema.Array(DeviceInfo) })
+
+/** Jellyfin's devices as players: by the name its sessions carry, once each, most recently used first. */
+export const playersOf = (result: typeof DevicesResult.Type): ReadonlyArray<string> => {
+  // ISO dates sort as text; a device without one goes last.
+  const sorted = [...result.Items].sort((left, right) =>
+    (right.DateLastActivity ?? "").localeCompare(left.DateLastActivity ?? "")
+  )
+  return [...new Set(sorted.flatMap((device) => device.CustomName || device.Name || []))]
+}
+
+/** Every device Jellyfin has seen: the players a playback flow can follow. Needs an administrator's key. */
+export const playersRead: Read<ReadonlyArray<string>> = {
+  service: "jellyfin",
+  path: "/Devices",
+  schema: readAs(DevicesResult, Players, playersOf)
+}
 
 const query = (path: string, params: Record<string, string>) => `${path}?${new URLSearchParams(params).toString()}`
 
@@ -315,6 +340,7 @@ export const jellyfinServer: MediaServer = {
       }))
     ),
   viewersRead: { service: "jellyfin", path: "/Users", schema: readAs(Users, Viewers, viewersOf) },
+  playersRead,
   titlesRead: (ids, listedAs) => ({
     service: "jellyfin",
     // Recursive as every other `/Items` read: the titles live in a library folder, not at the root.
