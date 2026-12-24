@@ -33,6 +33,19 @@ struct FreeUpSpaceTests {
         #expect(seeding.note == nil)
     }
 
+    @Test func aLargeStorageTileCarriesTheLineWhileAnythingOnlySeeds() throws {
+        let seeding = try list(#"""
+        {"items":[{"id":"a","title":"Up (2009)","sizeBytes":1,"why":"notInLibrary","torrents":[{"hash":"a","name":"Up","ratio":1}]}],
+         "sizeBytes":1,"unavailable":[]}
+        """#)
+        let nothing = try list(#"{"items":[],"sizeBytes":0,"unavailable":[]}"#)
+        #expect(FreeUpSpaceLine.list(seeding, small: false) == seeding)
+        // No room on a small tile; nothing to say while nothing only seeds, or before the list is read.
+        #expect(FreeUpSpaceLine.list(seeding, small: true) == nil)
+        #expect(FreeUpSpaceLine.list(nothing, small: false) == nil)
+        #expect(FreeUpSpaceLine.list(nil, small: false) == nil)
+    }
+
     @Test func aTitleShowsItsShortestSeedTimeAndEachTorrentItsOwn() throws {
         let seeding = try list(#"""
         {"items":[

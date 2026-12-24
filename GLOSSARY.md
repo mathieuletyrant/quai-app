@@ -708,7 +708,7 @@ _Avoid_: orphan, unlinked (that's Cleanuparr's word for its own check), dead tor
 
 **Free up space**. The sheet that lists what is *seeding only*, largest first, to remove some in one
 go: their torrents leave the download client with their files. Opened from Storage (a row there while anything
-only seeds, whatever the free space), from the Home's large Storage tile (a line under its bar, the same while) and from a Disk low alert. Quai Home works it out every 15 minutes (its
+only seeds, whatever the free space), from the Home's large Storage tile, whichever its view (a line under it, the same while) and from a Disk low alert. Quai Home works it out every 15 minutes (its
 *check*, whose time the sheet shows), so it shows at once; a pull, and a removal, work it out again. A
 worked-out list: Radarr or Sonarr not answering keeps the titles of the check before, with since when
 (none right after a removal); without a download client, nothing is listed.

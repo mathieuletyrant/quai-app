@@ -319,7 +319,7 @@ struct StorageTile: View {
     }
 }
 
-/// The large Storage tile's line while anything only seeds: what comes back, opening Free up space.
+/// A large Storage tile's line while anything only seeds, under any of its views: what comes back, opening Free up space.
 /// Orange with the tile while the disk is low.
 struct FreeUpSpaceLine: View {
     let list: Components.Schemas.SeedingOnly
@@ -327,6 +327,12 @@ struct FreeUpSpaceLine: View {
     let open: () -> Void
 
     private var color: Color { isLow ? Palette.toFix : Palette.storage }
+
+    /// What a Storage tile's line lists, whichever the tile's view: nil on a small tile, and while nothing only seeds.
+    static func list(_ seedingOnly: Components.Schemas.SeedingOnly?, small: Bool) -> Components.Schemas.SeedingOnly? {
+        guard !small, let seedingOnly, !seedingOnly.items.isEmpty else { return nil }
+        return seedingOnly
+    }
 
     var body: some View {
         Button(action: open) {
