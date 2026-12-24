@@ -20,7 +20,7 @@ import { attributesFor, contentFor, playbackFor } from "../flows/Targeting.ts"
 import { Devices, notifiedAlertKinds } from "../home/Devices.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { offeredViewers } from "../integrations/mediaServer.ts"
-import { mediaServersOf } from "../integrations/mediaServers.ts"
+import { readOfEach } from "../integrations/mediaServers.ts"
 import { Journal } from "../journal/Journal.ts"
 import { Apns } from "../push/Apns.ts"
 import { Notifier } from "../push/Notifier.ts"
@@ -56,11 +56,8 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
     const reads = yield* HomeReads
     const forgetIphone = yield* makeForgetIphone
     const plain = { apns: yield* Apns, devices, journal }
-    /** The viewers each of the home's media servers names: nothing while the home is offline. */
-    const named = Effect.gen(function*() {
-      const servers = mediaServersOf(yield* reads.services)
-      return yield* Effect.forEach(servers, (server) => reads.read(server.viewersRead), { concurrency: "unbounded" })
-    }).pipe(Effect.catchTag("HomeOffline", () => Effect.succeed([])))
+    /** The viewers each of the home's media servers names. */
+    const named = Effect.provideService(readOfEach((server) => server.viewersRead), HomeReads, reads)
     return handlers
       .handle("pair", ({ payload }) =>
         Effect.flatMap(

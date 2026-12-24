@@ -142,8 +142,10 @@ export type FlowStep = typeof FlowStep.Type
 export const FlowFilter = Schema.Struct({
   /** media and request flows: which titles. */
   mediaType: Schema.optionalKey(Schema.Literals(["any", "movie", "series"])),
-  /** playback flows: the players (GLOSSARY) followed, by name; none or absent: every player. */
-  players: Schema.optionalKey(Schema.Array(Schema.String))
+  /** playback flows: the players (GLOSSARY) followed, by name, 50 at most; none or absent: every player. */
+  players: Schema.optionalKey(
+    Schema.Array(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(100))).check(Schema.isMaxLength(50))
+  )
 }).annotate({ identifier: "FlowFilter" })
 export type FlowFilter = typeof FlowFilter.Type
 

@@ -8,7 +8,7 @@ import { TestRunner } from "../flows/TestRunner.ts"
 import { HomeReads } from "../home/HomeReads.ts"
 import { Hub } from "../integrations/Hub.ts"
 import { knownPlayers } from "../integrations/mediaServer.ts"
-import { mediaServersOf } from "../integrations/mediaServers.ts"
+import { readOfEach } from "../integrations/mediaServers.ts"
 import { Notifier } from "../push/Notifier.ts"
 import { AppReads, readable, readableEvents, readableFlow } from "./AppReads.ts"
 
@@ -21,12 +21,9 @@ export const FlowsHandlers = HttpApiBuilder.group(QuaiApi, "flows", (handlers) =
     const reads = yield* HomeReads
     const activities = yield* Activities
     const notifier = yield* Notifier
-    /** The players each of the home's media servers knows: nothing while the home is offline. */
-    const known = Effect.gen(function*() {
-      const servers = mediaServersOf(yield* reads.services)
-      return yield* Effect.forEach(servers, (server) => reads.read(server.playersRead), { concurrency: "unbounded" })
-    }).pipe(Effect.catchTag("HomeOffline", () => Effect.succeed([])))
-    // A playback flow saved may follow other players: what plays is its own, or no longer, at once.
+    /** The players each of the home's media servers knows. */
+    const known = Effect.provideService(readOfEach((server) => server.playersRead), HomeReads, reads)
+    // A playback flow saved or reset may follow other players: what plays is its own, or no longer, at once.
     const playbacksAgain = (flow: Flow) =>
       flow.subject === "playback" ? activities.playbacksAgain(notifier.send) : Effect.void
     // A flow added, changed or deleted changes what Quai Home must watch.
@@ -61,7 +58,7 @@ export const FlowsHandlers = HttpApiBuilder.group(QuaiApi, "flows", (handlers) =
             removed ? Effect.void : Effect.fail(new HttpApiError.NotFound()))))
       .handle("reset", ({ params }) =>
         Effect.flatMap(CurrentDevice, (device) =>
-          asRead(Effect.flatMap(synced(store.reset(device.id, params.id)), orNotFound))))
+          asRead(Effect.tap(Effect.flatMap(synced(store.reset(device.id, params.id)), orNotFound), playbacksAgain))))
       // On the iPhone that asks: one of its own flows.
       .handle("test", ({ params }) =>
         Effect.gen(function*() {

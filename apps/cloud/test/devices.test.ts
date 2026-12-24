@@ -798,6 +798,18 @@ describe("the viewers an iPhone follows", () => {
       yield* followingPlayers(phone, [])
       expect(titles(yield* phone.devices.activities())).toEqual(["Dune", "Outlander"])
     }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a playback flow reset to how Quai ships it follows every player again, at once", () =>
+    Effect.gen(function*() {
+      const phone = yield* pairedTo({})
+      const engine = yield* Activities
+      yield* followingPlayers(phone, ["Salon TV"])
+      // Paused: its server sends no reading again while nothing changes.
+      yield* engine.handle({ ...startedOn("Outlander", "iPad de Tania"), values: { paused: true } })
+      expect(titles(yield* phone.devices.activities())).toEqual([])
+      expect((yield* phone.flows.reset({ params: { id: "playback" } })).filter).toEqual({})
+      expect(titles(yield* phone.devices.activities())).toEqual(["Outlander"])
+    }).pipe(Effect.provide(TestApp)))
 })
 
 describe("an iPhone's own flows", () => {
