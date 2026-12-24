@@ -329,7 +329,7 @@ struct FreeUpSpaceLine: View {
     private var color: Color { isLow ? Palette.toFix : Palette.storage }
 
     /// What a Storage tile's line lists, whichever the tile's view: nil on a small tile, and while nothing only seeds.
-    static func list(_ seedingOnly: Components.Schemas.SeedingOnly?, small: Bool) -> Components.Schemas.SeedingOnly? {
+    nonisolated static func list(_ seedingOnly: Components.Schemas.SeedingOnly?, small: Bool) -> Components.Schemas.SeedingOnly? {
         guard !small, let seedingOnly, !seedingOnly.items.isEmpty else { return nil }
         return seedingOnly
     }
