@@ -107,7 +107,7 @@ struct SettingsView: View {
                     }
 
                     GroupedSection(header: "Notifications") {
-                        ForEach(NotificationPage.allCases, id: \.self) { page in
+                        ForEach(NotificationRows.pages(home: connection.alerts?.services?.map(\.rawValue)), id: \.self) { page in
                             NavigationLink {
                                 NotificationSettingsView(page: page)
                             } label: {

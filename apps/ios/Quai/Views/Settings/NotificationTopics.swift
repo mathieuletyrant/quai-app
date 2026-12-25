@@ -81,6 +81,9 @@ extension Components.Schemas.DevicePreferences {
 
     /// The alerts this iPhone is notified of: its choice, else every kind (Quai Home answers it).
     var notifiedAlertKinds: [AlertKind] { notifiedAlerts ?? AlertKind.allCases }
+
+    /// Whether this iPhone is notified of what Spotarr spotted in the links it shared: its choice, else it is.
+    var notifiesSpotted: Bool { spotted ?? true }
 }
 
 extension GoneKind: NotificationTopic {
@@ -128,6 +131,12 @@ struct TodaysReleases: NotificationTopic {
     }
 }
 
+/// Spotted (GLOSSARY): one notification when the Identification of a link shared from this iPhone ends.
+struct SpottedTopic: NotificationTopic {
+    let services = ["spotarr"]
+    let label = "Spotted"
+}
+
 /// The settings that can fire: those whose services Quai Home reaches, each with the services it
 /// shows.
 enum NotificationRows {
@@ -156,7 +165,20 @@ enum NotificationRows {
             let releases = todaysReleases(home: services, version: homeVersion) != nil
             let notified = releases && preferences.todaysReleasesAt != nil
             return (offered.filter(wanted.contains).count + (notified ? 1 : 0), offered.count + (releases ? 1 : 0))
+        case .spotted:
+            let offered = spotted(home: services) != nil
+            return (offered && preferences.notifiesSpotted ? 1 : 0, offered ? 1 : 0)
         }
+    }
+
+    /// The pages Settings lists: Spotted only in a home with Spotarr.
+    static func pages(home: [String]?) -> [NotificationPage] {
+        NotificationPage.allCases.filter { $0 != .spotted || spotted(home: home) != nil }
+    }
+
+    /// The service Spotted comes from; nil when it isn't on offer: a home without Spotarr.
+    static func spotted(home: [String]?) -> [String]? {
+        SpottedTopic().reached(by: home)
     }
 
     /// "2 of 3", "None": a page's row in Settings.
@@ -206,15 +228,16 @@ enum NotificationRows {
 
 /// A page of this iPhone's notifications in Settings: its alerts (something wrong that lasts), the
 /// fixes it hears of (a decision waits), or Upcoming's: today's releases, and what it showed as going
-/// once it's gone (the stack did it on its own).
+/// once it's gone (the stack did it on its own); or Spotted: what Spotarr found in a link it shared.
 enum NotificationPage: CaseIterable {
-    case alerts, toFix, upcoming
+    case alerts, toFix, upcoming, spotted
 
     var title: String {
         switch self {
         case .alerts: "Alerts"
         case .toFix: "To fix"
         case .upcoming: "Upcoming"
+        case .spotted: "Spotted"
         }
     }
 
@@ -223,6 +246,7 @@ enum NotificationPage: CaseIterable {
         case .alerts: "exclamationmark.triangle.fill"
         case .toFix: "wrench.and.screwdriver.fill"
         case .upcoming: "calendar"
+        case .spotted: "sparkle.magnifyingglass"
         }
     }
 
@@ -231,6 +255,7 @@ enum NotificationPage: CaseIterable {
         case .alerts: Palette.alert
         case .toFix: Palette.toFix
         case .upcoming: Palette.releases
+        case .spotted: Palette.services["spotarr"] ?? Palette.accent
         }
     }
 
@@ -239,6 +264,7 @@ enum NotificationPage: CaseIterable {
         case .alerts: "Something wrong that lasts: a notification when it starts, another when it's over."
         case .toFix: "Waiting for your decision: a notification when a new one appears. A planned deletion again the day before."
         case .upcoming: "What's out today, and what Upcoming showed as going, once it's gone."
+        case .spotted: "A link shared from this iPhone: a notification when its identification ends, unless you were still looking at it."
         }
     }
 
@@ -248,6 +274,7 @@ enum NotificationPage: CaseIterable {
         case .alerts: "Off: no notification on this iPhone. The alert still shows on the Home."
         case .toFix: "Off: no notification on this iPhone. It still shows on the To fix list."
         case .upcoming: "Off: no notification on this iPhone. It still shows in Upcoming."
+        case .spotted: "Off: no notification on this iPhone. What was spotted still shows in the app."
         }
     }
 }

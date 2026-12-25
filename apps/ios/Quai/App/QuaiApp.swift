@@ -155,6 +155,13 @@ struct RootView: View {
                         tab = .home
                     }
                 }
+                // A Spotted notification, tapped: the Home opens its Share's page.
+                .onChange(of: taps.share) { _, share in
+                    if share != nil {
+                        showsLive = false
+                        tab = .home
+                    }
+                }
                 .onChange(of: searchLink, initial: true) { _, link in
                     if link != nil { openSearch() }
                 }

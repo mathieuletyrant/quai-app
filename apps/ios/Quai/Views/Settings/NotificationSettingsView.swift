@@ -7,9 +7,9 @@ typealias GoneKind = Components.Schemas.GoneKind
 
 typealias FixKind = Components.Schemas.FixKind
 
-/// Settings → Alerts, To fix or Upcoming. Alerts and To fix: This home (which kinds Quai watches,
+/// Settings → Alerts, To fix, Upcoming or Spotted. Alerts and To fix: This home (which kinds Quai watches,
 /// and an alert's threshold, the same for every iPhone), then This iPhone (the kinds it is notified
-/// of). Upcoming: This iPhone only. Shown at once from what Connection kept, read again behind;
+/// of). Upcoming and Spotted: This iPhone only. Shown at once from what Connection kept, read again behind;
 /// saved as they change.
 struct NotificationSettingsView: View {
     let page: NotificationPage
@@ -29,6 +29,7 @@ struct NotificationSettingsView: View {
     private var goneRows: [(kind: GoneKind, services: [String])] { NotificationRows.gone(home: services) }
     private var releaseServices: [String]? { NotificationRows.todaysReleases(home: services, version: connection.health?.version) }
     private var fixRows: [(kind: FixKind, services: [String])] { NotificationRows.fixes(home: services) }
+    private var spottedServices: [String]? { NotificationRows.spotted(home: services) }
 
     /// The home's alert settings, saved as they change.
     private var homeSettings: Binding<Components.Schemas.AlertSettings> {
@@ -147,6 +148,15 @@ struct NotificationSettingsView: View {
                     NotificationToggle(label: row.kind.label, services: row.services, isOn: Binding(
                         get: { (preferences.gone ?? []).contains(row.kind) },
                         set: { on in save(\.gone, NotificationRows.choosing(row.kind, on, in: preferences.gone ?? [])) }
+                    ))
+                }
+            }
+        case .spotted:
+            if let spottedServices {
+                GroupedSection(header: "This iPhone · Notify me when", footer: page.footer) {
+                    NotificationToggle(label: SpottedTopic().label, services: spottedServices, isOn: Binding(
+                        get: { preferences.notifiesSpotted },
+                        set: { on in save(\.spotted, on) }
                     ))
                 }
             }

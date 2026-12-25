@@ -229,6 +229,26 @@ struct NotificationRowsTests {
         #expect(NotificationRows.summary((0, 5)) == "None")
     }
 
+    /// Spotted: its page only in a home with Spotarr, on until this iPhone turns it off.
+    @Test func spottedIsOnAtFirstInAHomeWithSpotarr() {
+        #expect(NotificationRows.pages(home: ["radarr", "sonarr"]) == [.alerts, .toFix, .upcoming])
+        #expect(NotificationRows.pages(home: ["radarr", "spotarr"]) == [.alerts, .toFix, .upcoming, .spotted])
+        // The services not read yet: every page.
+        #expect(NotificationRows.pages(home: nil) == NotificationPage.allCases)
+        #expect(NotificationRows.spotted(home: ["spotarr"]) == ["spotarr"])
+        #expect(NotificationRows.spotted(home: ["radarr"]) == nil)
+        let count = { (preferences: Components.Schemas.DevicePreferences, services: [String]) -> [Int] in
+            let counted = NotificationRows.count(.spotted, preferences: preferences, services: services)
+            return [counted.on, counted.of]
+        }
+        #expect(count(.init(), ["spotarr"]) == [1, 1])
+        #expect(count(.init(spotted: true), ["spotarr"]) == [1, 1])
+        #expect(count(.init(spotted: false), ["spotarr"]) == [0, 1])
+        #expect(count(.init(), ["radarr"]) == [0, 0])
+        #expect(Components.Schemas.DevicePreferences().notifiesSpotted)
+        #expect(!Components.Schemas.DevicePreferences(spotted: false).notifiesSpotted)
+    }
+
     /// This iPhone's alert switch: greyed and off while the home doesn't watch the kind, its
     /// choice kept for when it does again.
     @Test func anAlertTheHomeDoesntWatchCantNotify() {

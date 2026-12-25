@@ -193,4 +193,23 @@ final class WhatsNewOpeningTests {
         taps.didTap(open: "somewhere")
         #expect(taps.opened == .upcoming)
     }
+
+    /// Spotted's notification names its Share, the last one tapped; no other notification names one.
+    @Test func aTappedSpottedNotificationKeepsItsShare() {
+        #expect(NotifiedShare(open: "fixes", id: "shr_1", source: "instagram.com") == nil)
+        #expect(NotifiedShare(open: "share", id: nil, source: "instagram.com") == nil)
+        #expect(NotifiedShare(open: "share", id: "", source: nil) == nil)
+        #expect(NotifiedShare(open: "share", id: "shr_1", source: nil)?.source == "")
+        let taps = NotificationTaps()
+        taps.didTap(open: "share", share: NotifiedShare(open: "share", id: "shr_1", source: "instagram.com"))
+        #expect(taps.share?.id == "shr_1")
+        #expect(taps.share?.source == "instagram.com")
+        // It names no screen of the Home's.
+        #expect(taps.opened == nil)
+        taps.didTap(open: "fixes")
+        #expect(taps.share?.id == "shr_1")
+        taps.didTap(open: "share", share: NotifiedShare(open: "share", id: "shr_2", source: "tiktok.com"))
+        #expect(taps.share?.id == "shr_2")
+        #expect(taps.count == 3)
+    }
 }
