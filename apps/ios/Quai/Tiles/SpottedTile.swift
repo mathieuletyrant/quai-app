@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The Home's Spotted tile: large, the posters of the four titles spotted last; small, the last
-/// one. Hidden while nothing is spotted.
+/// one; "Nothing spotted yet" until there is one, as the tile is the way into Spotted.
 struct SpottedTile: View {
     let titles: [SpottedTitle]
     var small = false
@@ -20,6 +20,7 @@ struct SpottedTile: View {
     private var largeBody: some View {
         Tile {
             TileHeader(title: "Spotted", systemImage: ServiceLook.symbol("spotarr"), color: ServiceLook.color("spotarr"), opens: true)
+            if shown.isEmpty { TileCaption(text: Self.nothingYet) }
             HStack(alignment: .top, spacing: 10) {
                 ForEach(shown) { spotted in
                     VStack(alignment: .leading, spacing: 4) {
@@ -68,9 +69,15 @@ struct SpottedTile: View {
                     }
                 }
                 Spacer(minLength: 8)
+            } else {
+                TileCaption(text: Self.nothingYet)
+                Spacer(minLength: 8)
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens Spotted")
     }
+
+    /// What the tile says in a home whose Spotarr has found no title yet.
+    static let nothingYet = "Nothing spotted yet"
 }

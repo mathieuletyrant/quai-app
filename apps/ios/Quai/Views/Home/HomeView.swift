@@ -419,7 +419,7 @@ struct HomeView: View {
         case .transfers: transfersReading != nil
         case .trackers: !(connection.trackersTile?.rows.isEmpty ?? true)
         // A home without Spotarr has none.
-        case .spotted: connection.offersSpotted && !(connection.spotted?.items.isEmpty ?? true)
+        case .spotted: connection.offersSpotted && connection.spotted != nil
         default: !(connection.suggestions?.items.isEmpty ?? true)
         }
     }
@@ -616,9 +616,9 @@ struct HomeView: View {
         }
     }
 
-    /// Only while Spotarr found a title: the ones spotted last. It opens Spotted.
+    /// The titles spotted last, or that nothing is yet: the only way into Spotted and its Link.
     @ViewBuilder private func spottedTile(small: Bool) -> some View {
-        if let titles = connection.spotted?.items, !titles.isEmpty {
+        if let titles = connection.spotted?.items {
             opening(.spotted) { SpottedView() } label: { SpottedTile(titles: titles, small: small) }
                 .accessibilityIdentifier("spotted-tile")
         }

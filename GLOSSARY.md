@@ -882,8 +882,8 @@ _Avoid_: evidence, metadata, context
 _Avoid_: prompt, note, comment
 
 **Spotted** (`SpottedView`, `SpottedTile`). The screen, the Home tile and the notification of what Spotarr found. The tile
-shows the four titles spotted last (small, the last one) and opens the screen; no tile in a home without Spotarr, nor
-while nothing is spotted. Quai reads Spotarr only when the Home or Spotted is shown, and during an **Identification**. A *spotted* title is a
+shows the four titles spotted last (small, the last one) and opens the screen; no tile in a home without Spotarr; with
+it, the tile is there even before anything is spotted, as the way to Spotted and its Link. Quai reads Spotarr only when the Home or Spotted is shown, and during an **Identification**. A *spotted* title is a
 **Candidate** as Quai shows it: once, whatever the number of Shares that found it, with the latest of them. It is
 *In library* or it is not, and nothing else: not "Requested", not a download's progress, not "To add". Quai works
 that out from its own **Library**, as for a **Search** result; Spotarr's own library state isn't read. A spotted
