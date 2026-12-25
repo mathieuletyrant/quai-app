@@ -148,8 +148,8 @@ export class Spotted extends Context.Service<Spotted, {
           if (Option.isNone(decoded)) {
             return yield* Effect.fail(new SpottedFailed({ message: "Spotarr answered what Quai can't read" }))
           }
-          // A write forgets what was read of the library: it is read again only for a Share that has titles to place.
-          if ((decoded.value.share.candidates ?? []).length === 0) return shareOf(decoded.value, () => false)
+          const hasTitlesToPlace = (decoded.value.share.candidates ?? []).length > 0
+          if (!hasTitlesToPlace) return shareOf(decoded.value, () => false)
           return shareOf(decoded.value, (yield* inLibrary).held)
         })
 

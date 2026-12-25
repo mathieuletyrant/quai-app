@@ -46,6 +46,9 @@ struct ShareSheetTests {
         #expect(ShareSheetFeature(.link(long)) == nil)
         #expect(SpottedLimits.takes(reel))
         #expect(try !SpottedLimits.takes(#require(URL(string: "ftp://x.test/a"))))
+        // Too long to send, still a web link: its Share's page opens it.
+        #expect(SpottedLimits.isWeb(long))
+        #expect(try SpottedLimits.isWeb(#require(URL(string: "HTTPS://x.test/a"))))
     }
 
     @Test func whatHoldsNoWebLinkIsNothingForQuai() throws {

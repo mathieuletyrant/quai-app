@@ -9,8 +9,9 @@ struct NewShareSheet: View {
     @FocusState private var typing: Bool
 
     private var trimmed: String { link.trimmingCharacters(in: .whitespacesAndNewlines) }
-    /// A web link Spotarr takes: anything else is refused by Quai Home.
-    private var canSend: Bool { (URL(string: trimmed).map(SpottedLimits.takes) ?? false) && !asking.isWaiting }
+    /// What was typed as a web link Spotarr takes; nil for anything else, which Quai Home would refuse.
+    private var typed: URL? { URL(string: trimmed).flatMap { SpottedLimits.takes($0) ? $0 : nil } }
+    private var canSend: Bool { typed != nil && !asking.isWaiting }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -43,7 +44,8 @@ struct NewShareSheet: View {
     }
 
     private func send() {
-        let url = trimmed
+        // The link as its `URL` writes it: what was measured is what is sent.
+        guard let url = typed?.absoluteString else { return }
         asking.run {
             try await connection.sendShare(url)
         } then: { _ in

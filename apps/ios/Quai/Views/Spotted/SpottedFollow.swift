@@ -29,9 +29,15 @@ enum SpottedLimits {
     /// The longest Hint, in characters.
     static let hint = 500
 
-    /// A web link (http or https) short enough: the only thing sent to Spotarr.
-    static func takes(_ link: URL) -> Bool {
+    /// A web link: http or https.
+    static func isWeb(_ link: URL) -> Bool {
         let scheme = link.scheme?.lowercased()
-        return (scheme == "http" || scheme == "https") && link.absoluteString.count <= Self.link
+        return scheme == "http" || scheme == "https"
+    }
+
+    /// A web link short enough: the only thing sent to Spotarr. A `URL` writes itself in ASCII, so its characters
+    /// count as Quai Home counts them.
+    static func takes(_ link: URL) -> Bool {
+        isWeb(link) && link.absoluteString.count <= Self.link
     }
 }
