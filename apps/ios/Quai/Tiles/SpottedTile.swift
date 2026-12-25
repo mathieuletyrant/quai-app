@@ -5,6 +5,8 @@ import SwiftUI
 struct SpottedTile: View {
     let titles: [SpottedTitle]
     var small = false
+    /// An Identification is on its way: the Home reads the tile again every few seconds, and its dot says so.
+    var follows = false
 
     private var shown: [SpottedTitle] { Self.latest(of: titles, small: small) }
 
@@ -19,7 +21,7 @@ struct SpottedTile: View {
 
     private var largeBody: some View {
         Tile {
-            TileHeader(title: "Spotted", systemImage: ServiceLook.symbol("spotarr"), color: ServiceLook.color("spotarr"), opens: true)
+            TileHeader(title: "Spotted", systemImage: ServiceLook.symbol("spotarr"), color: ServiceLook.color("spotarr"), opens: true, follows: follows ? true : nil)
             if shown.isEmpty { TileCaption(text: Self.nothingYet) }
             HStack(alignment: .top, spacing: 10) {
                 ForEach(shown) { spotted in
@@ -54,7 +56,7 @@ struct SpottedTile: View {
 
     private var smallBody: some View {
         SquareTile {
-            TileHeader(title: "Spotted", systemImage: ServiceLook.symbol("spotarr"), color: ServiceLook.color("spotarr"))
+            TileHeader(title: "Spotted", systemImage: ServiceLook.symbol("spotarr"), color: ServiceLook.color("spotarr"), follows: follows ? true : nil)
             Spacer(minLength: 8)
             if let last = shown.first {
                 HStack(alignment: .center, spacing: 10) {

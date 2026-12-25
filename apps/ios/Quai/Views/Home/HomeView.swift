@@ -119,6 +119,15 @@ struct HomeView: View {
         HomeFollow(tab: tab, active: scenePhase == .active, shown: isShown, hidden: !HomeTile.transfers.views.contains(where: layout.isOn))
     }
 
+    /// Whether the Home follows its Spotted tile: as Transfers', and only while an Identification is on its way.
+    private var spottedFollow: HomeFollow {
+        let identifying = connection.spotted?.isIdentifying == true
+        return HomeFollow(
+            tab: tab, active: scenePhase == .active, shown: isShown,
+            hidden: !identifying || !HomeTile.spotted.views.contains(where: layout.isOn)
+        )
+    }
+
     private var highlights: LibraryHighlights? { connection.library.map { highlightsShown.of($0.items, downloaded: connection.downloaded?.items ?? []) } }
     private var alerts: [Components.Schemas.ActiveAlert] { connection.alerts?.items ?? [] }
     private var fixes: [Fix] { connection.fixes?.items ?? [] }
@@ -238,6 +247,15 @@ struct HomeView: View {
                 }
             }
             // The Transfers tile is followed: read again every few seconds, only while it can be seen.
+            // The Spotted tile, followed only while an Identification is on its way: its titles show as they are found.
+            .task(id: spottedFollow) {
+                guard spottedFollow.follows else { return }
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: SpottedFollow.period)
+                    if Task.isCancelled { return }
+                    await connection.loadSpotted()
+                }
+            }
             .task(id: follow) {
                 guard follow.follows else { return }
                 while !Task.isCancelled {
@@ -619,7 +637,7 @@ struct HomeView: View {
     /// The titles spotted last, or that nothing is yet: the only way into Spotted and its Link.
     @ViewBuilder private func spottedTile(small: Bool) -> some View {
         if let titles = connection.spotted?.items {
-            opening(.spotted) { SpottedView() } label: { SpottedTile(titles: titles, small: small) }
+            opening(.spotted) { SpottedView() } label: { SpottedTile(titles: titles, small: small, follows: connection.spotted?.isIdentifying == true) }
                 .accessibilityIdentifier("spotted-tile")
         }
     }
