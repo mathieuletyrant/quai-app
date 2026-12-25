@@ -117,7 +117,7 @@ struct SpottedQueryTests {
     }
 
     @Test func anEmptyListHasNoCells() {
-        let empty = Spotted(items: [], shares: [], status: .ok)
+        let empty = Spotted(items: [], shares: [], status: .ok, unavailable: [])
         #expect(SpottedQuery().cells(of: empty).isEmpty)
         #expect(!empty.isIdentifying)
         #expect(empty.counted == "0 titles")
@@ -139,7 +139,7 @@ struct SpottedQueryTests {
     }
 
     @Test func spotarrSilentSaysSinceWhenWhenItKnows() {
-        var list = Spotted(items: [], shares: [], status: .unavailable)
+        var list = Spotted(items: [], shares: [], status: .unavailable, unavailable: [])
         #expect(list.silentText == "Pull to try again.")
         list.unavailableSince = 1000
         #expect(list.silentText.hasPrefix("Since "))

@@ -39,7 +39,7 @@ struct SpottedView: View {
 
     private var cells: [SpottedCell] {
         guard let list else { return [] }
-        return query.cells(of: .init(items: items, shares: list.shares, status: list.status, unavailableSince: list.unavailableSince))
+        return query.cells(of: .init(items: items, shares: list.shares, status: list.status, unavailable: list.unavailable, unavailableSince: list.unavailableSince))
     }
 
     private var activeGenre: String? { query.activeGenre(in: items) }
@@ -56,6 +56,9 @@ struct SpottedView: View {
             KindPicker(selection: $kind)
             if isNarrowed { activeFilters }
             ReadStates(\.spotted, failing: "Can't load what was spotted", isEmpty: cells.isEmpty) {
+                if let unavailable = list?.unavailable, !unavailable.isEmpty {
+                    ScreenNote(unavailable.inLibraryUnknown)
+                }
                 if let notice = requests.notice {
                     MessageTile(title: requests.noticeTitle, message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
                 }

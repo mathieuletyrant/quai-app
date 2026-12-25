@@ -215,3 +215,11 @@ struct SpottedQuery: Equatable {
         shares(of: list).map(SpottedCell.share) + titles(of: list.items).map(SpottedCell.title)
     }
 }
+
+extension [Components.Schemas.LibraryService] {
+    /// The services that didn't answer, over the spotted titles: "Radarr didn't answer: its titles read as not in library."
+    var inLibraryUnknown: String {
+        let names = map { $0 == .radarr ? "Radarr" : "Sonarr" }.joined(separator: " and ")
+        return "\(names) didn't answer: \(count == 1 ? "its" : "their") titles read as not in library. Pull to try again."
+    }
+}
