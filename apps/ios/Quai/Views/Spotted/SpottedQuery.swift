@@ -105,10 +105,9 @@ enum SpottedSort: String, CaseIterable, Identifiable {
     }
 }
 
-/// Which spotted titles show, kept on the iPhone.
+/// Which spotted titles show: everything each time Spotted opens.
 enum SpottedShow: String, CaseIterable, Identifiable {
     case everything, notInLibrary, inLibrary
-    static let storageKey = "spottedShow"
     var id: Self { self }
 
     var label: String {
