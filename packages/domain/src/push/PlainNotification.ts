@@ -9,8 +9,10 @@ export interface Plain {
   readonly body?: string | undefined
   /** iOS groups the notifications of one thread: `diskLow`, `gone.plannedDeletion`. */
   readonly thread: string
-  /** The screen the app opens when it's tapped: `fixes` (To fix), `upcoming`. None: the app as it was. */
-  readonly open?: "fixes" | "upcoming" | undefined
+  /** The screen the app opens when it's tapped: `fixes` (To fix), `upcoming`, `share` (a Share's page). None: the app as it was. */
+  readonly open?: "fixes" | "upcoming" | "share" | undefined
+  /** The Share whose page it opens, and where its link comes from: the page says it until it is read. */
+  readonly share?: { readonly id: string; readonly source: string } | undefined
   /** Its buttons, by the category the app declares (`fix.plannedDeletion`: Keep, Let it go). */
   readonly category?: string | undefined
   /** The fix its buttons act on. */
@@ -33,7 +35,8 @@ const plainRequest = (recipient: AlertRecipient, notification: Plain): ApnsReque
       ...(notification.category === undefined ? {} : { category: notification.category })
     },
     ...(notification.open === undefined ? {} : { open: notification.open }),
-    ...(notification.fix === undefined ? {} : { fix: notification.fix })
+    ...(notification.fix === undefined ? {} : { fix: notification.fix }),
+    ...(notification.share === undefined ? {} : { share: notification.share.id, source: notification.share.source })
   }
 })
 

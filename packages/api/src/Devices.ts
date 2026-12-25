@@ -191,6 +191,11 @@ export const DevicePreferences = Schema.Struct({
    * `defaultNotifiedFixKinds` (planned deletion, import blocked, stuck removal).
    */
   fixes: Schema.optionalKey(Schema.Array(FixKind)),
+  /**
+   * Spotted: whether this iPhone is notified of what Spotarr spotted in a link it shared itself, once
+   * its Identification ended. Absent: it is.
+   */
+  spotted: Schema.optionalKey(Schema.Boolean),
   /** The Seerr user this iPhone requests as, through Seerr. Absent: it adds titles straight to Radarr and Sonarr. */
   seerrUserId: Schema.optionalKey(Schema.Int),
   /**

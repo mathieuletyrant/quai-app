@@ -185,8 +185,8 @@ acts on what it reads and for what the app follows (`answerKeptMs`). A write for
 that service's: what changed is read again.
 
 **Watch**. A GET Quai Home polls on its own, every few seconds to an hour, while a flow needs it
-(or the journal: Cleanuparr's removals, while Quai Home reaches it), sending a snapshot when the
-answer changes. The Hub sets the list.
+(or the journal: Cleanuparr's removals, while Quai Home reaches it; or a **Share** sent through Quai,
+while its Identification runs), sending a snapshot when the answer changes. The Hub sets the list.
 _Avoid_: subscription, poller
 
 **Worked-out list**. A list Quai Home works out on its own, at its own pace, again after an action
@@ -293,12 +293,12 @@ preferences.
 iPhone, set from any of them (which alerts Quai watches and their thresholds). *This iPhone*: its
 own (its notifications, its flows, its Home tiles, its requester).
 
-**Notify me when**. The section of Settings → Alerts, To fix and Upcoming where this iPhone chooses,
+**Notify me when**. The section of Settings → Alerts, To fix, Upcoming and Spotted where this iPhone chooses,
 kind by kind, what notifies it. Off: no notification on this iPhone; what it is about still shows
 in the app. Each kind has one name, the same on every screen: *Service down*, *Disk low*, *\*arr
 health*, *Not connectable*, *VPN down*; *Planned deletion*, *Import blocked*, *Stuck removal*, *No source*, *Not monitored*, *Low ratio*,
 *Ratio back*;
-*Planned deletion*, *Stuck removal*, *Seed cleanup* (gone); *Today's releases*, with its time.
+*Planned deletion*, *Stuck removal*, *Seed cleanup* (gone); *Today's releases*, with its time; *Spotted*.
 
 **Home tiles** (`homeTiles`, `HomeLayout`). The tiles of the app's Home tab (Upcoming, *Added to
 library*, Wanted, *Downloaded*, *For you*, *Spotted*, Storage, Services, Transfers, Trackers), on the **Board** and in the order an iPhone chose, without the ones it removed,
@@ -888,6 +888,12 @@ it, the tile is there even before anything is spotted, as the way to Spotted and
 *In library* or it is not, and nothing else: not "Requested", not a download's progress, not "To add". Quai works
 that out from its own **Library**, as for a **Search** result; Spotarr's own library state isn't read. A spotted
 title is added with Quai's own **Add** or **Request**, as the iPhone's *Add or request* says.
+The notification says how an Identification ended, "2 titles spotted" or "Nothing spotted", to the
+iPhone that shared the link through Quai and no other, unless it still **Follows** the Share and
+read the result itself; its tap opens the Share's page. Quai Home **Watches** such a Share
+(`WatchedShares`) every 3 seconds while its Identification runs, 6 minutes at most, and remembers
+which iPhone shared only until it ended. A Share sent another way (Spotarr's Shortcut, its site)
+is neither watched nor notified.
 _Avoid_: identified, found, discovered, suggestions (those are **For you**'s), watchlist
 
 ## What can go wrong

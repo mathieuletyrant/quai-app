@@ -12,6 +12,7 @@ import { radarr } from "./radarr.ts"
 import { reclaimerrGone } from "./reclaimerrGone.ts"
 import { Seerr, seerr } from "./seerr.ts"
 import { sonarr } from "./sonarr.ts"
+import { spotarrShares } from "./spotarrShares.ts"
 
 /**
  * The integrations of this Cloud, and the Seerr requests they share with the Requests list. Adding a
@@ -31,7 +32,8 @@ export const IntegrationsLive = Layer.effect(
         disk,
         arrHealth,
         reclaimerrGone,
-        gluetun
+        gluetun,
+        spotarrShares
       ])
     ]),
     (groups) => groups.flat()
