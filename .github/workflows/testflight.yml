@@ -66,12 +66,13 @@ jobs:
             -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO
           # An unsigned archive carries no entitlements, and the export signs with those it finds
           # in the app: without aps-environment, iOS gives the app no notification token. Signed
-          # ad hoc (no certificate) with the app's entitlements, and the App Intents extension
-          # with its own (the app's Keychain), the export keeps them.
+          # ad hoc (no certificate) with the app's entitlements, and the App Intents extension and
+          # the share sheet's each with its own (the app's Keychain), the export keeps them.
           # Nothing built with an older SDK reaches the store (see runs-on).
           sdk="$(/usr/libexec/PlistBuddy -c 'Print :DTPlatformVersion' "$RUNNER_TEMP/Quai.xcarchive/Products/Applications/Quai.app/Info.plist")"
           if [ "${sdk%%.*}" -lt 27 ]; then echo "::error::Built with the iOS $sdk SDK: iPhone Duo needs 27 or later."; exit 1; fi
-          scripts/sign-archive.sh "$RUNNER_TEMP/Quai.xcarchive" Quai/Quai.entitlements QuaiIntents/QuaiIntents.entitlements
+          scripts/sign-archive.sh "$RUNNER_TEMP/Quai.xcarchive" Quai/Quai.entitlements QuaiIntents/QuaiIntents.entitlements \
+            QuaiShareSheet/QuaiShareSheet.entitlements
           # Exported once to look inside before anything reaches App Store Connect.
           cp ExportOptions.plist "$RUNNER_TEMP/ExportLocal.plist"
           /usr/libexec/PlistBuddy -c "Set :destination export" "$RUNNER_TEMP/ExportLocal.plist"

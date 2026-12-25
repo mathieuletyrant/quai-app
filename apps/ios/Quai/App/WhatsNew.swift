@@ -19,6 +19,13 @@ struct WhatsNew {
     /// changed `packages/domain` or `apps/home` too has `needsHome`, the release it ships in: the next minor.
     static let current = WhatsNew(novelties: [
         Novelty(
+            id: "shareSheet",
+            systemImage: "square.and.arrow.up",
+            title: "Share a link to Quai",
+            line: "From Instagram, TikTok, YouTube or Safari: Share, then Quai. Spotarr identifies the link and the titles it spots show right there.",
+            needsHome: spottedHome
+        ),
+        Novelty(
             id: "spotted",
             systemImage: "sparkle.magnifyingglass",
             title: "Spotted",

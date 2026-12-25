@@ -60,6 +60,16 @@ struct TitleLinkTests {
         let series = try #require(try link("quai://series/603"))
         #expect(series.title(among: [result(.series, tmdb: 603, tvdb: 9)]) == nil)
     }
+
+    /// What Quai's share sheet opens to add a spotted title.
+    @Test func aTitleHasTheLinkThatNamesIt() throws {
+        #expect(TitleLink.url(for: result(.movie, tmdb: 603))?.absoluteString == "quai://movie/603")
+        #expect(TitleLink.url(for: result(.series, tmdb: 95_396, tvdb: 371_980))?.absoluteString == "quai://series/371980")
+        #expect(TitleLink.url(for: result(.series, tmdb: 95_396)) == nil)
+        let link = try #require(TitleLink.url(for: result(.movie, tmdb: 603)).flatMap(TitleLink.init))
+        #expect(link.kind == .movie)
+        #expect(link.id == 603)
+    }
 }
 
 struct SearchLinkTests {

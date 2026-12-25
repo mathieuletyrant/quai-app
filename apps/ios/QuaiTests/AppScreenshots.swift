@@ -154,6 +154,23 @@ struct AppScreenshots {
         Self.screenshot(page, "08-spotted-share")
     }
 
+    /// Quai's share sheet over the app that shared: a link being identified, then its titles.
+    @Test func shareSheet() async throws {
+        let connection = try await Self.pairedConnection()
+        await connection.loadSpotted()
+        let titles = try #require(connection.spotted).items.prefix(3).map(\.title)
+        let link = try #require(URL(string: "https://www.instagram.com/reel/DQx7paperc0mets/"))
+        let page = ShareLink.url(id: "shr_demo-5", source: "instagram.com")
+        for (name, shown) in [("identifying", SpottedSheet.identifying), ("titles", .titles(titles))] {
+            let sheet = ShareSheetFrame(name: "Spotted", done: {}, content: {
+                SpottedSheetContent(link: link, shown: shown, page: page, requests: false, open: { _ in })
+            })
+            let window = try Self.show(sheet.background(Palette.stalled).tint(.quaiAccent), connection)
+            try await Self.settle(3)
+            Self.screenshot(window, "09-share-sheet-\(name)")
+        }
+    }
+
     /// The Spotted tile on the Home, small then large, with Added to library beside it.
     @Test(.enabled(if: everyScreen, "not a main screen")) func homeSpotted() async throws {
         let connection = try await Self.pairedConnection()

@@ -14,7 +14,7 @@ cd "$ios/../.."
 # follow the appearance by themselves. A SwiftLint custom rule can't say it: those need SourceKit,
 # which SwiftLint on Linux (the CI) doesn't have. Perl, as macOS's grep has no lookbehind.
 colors='white|black|red|green|blue|orange|yellow|pink|purple|gray|cyan|mint|teal|indigo|brown'
-found=$(find apps/ios/Quai apps/ios/QuaiWidgets apps/ios/Shared -name '*.swift' \
+found=$(find apps/ios/Quai apps/ios/QuaiWidgets apps/ios/QuaiShareSheet apps/ios/Shared -name '*.swift' \
   ! -path 'apps/ios/Shared/Palette.swift' ! -path 'apps/ios/Quai/Generated/*' -print0 |
   xargs -0 perl -ne "print \"\$ARGV:\$.\\n\" if m{\\b(UI)?Color\\((hex|light|red|white|hue|uiColor|cgColor):|\\b(UI)?Color\\.($colors)\\b|(?<![\\w.)\\]])\\.($colors)\\b} && !m{^\\s*//}; close ARGV if eof")
 # Each line found, as an error on it: annotated on GitHub, else file:line.
@@ -31,7 +31,7 @@ fi
 
 # Connection's state is written by Connection and its extensions (Quai/Server/Connection*.swift) alone: they are in
 # other files, so Swift's `private(set)` can't say it. A screen reads it, and asks Connection to change it.
-writes=$(find apps/ios/Quai apps/ios/QuaiWidgets apps/ios/QuaiIntents -name '*.swift' \
+writes=$(find apps/ios/Quai apps/ios/QuaiWidgets apps/ios/QuaiIntents apps/ios/QuaiShareSheet -name '*.swift' \
   ! -path 'apps/ios/Quai/Server/Connection*.swift' ! -path 'apps/ios/Quai/Generated/*' -print0 |
   xargs -0 perl -ne "print \"\$ARGV:\$.\\n\" if m{\\bconnection\\??\\.\\w+(?:\\??\\.\\w+)*\\s*(?:[-+]?=(?!=)|\\.(?:append|removeAll|insert|remove)\\()} && !m{^\\s*//}; close ARGV if eof")
 if [ -n "$writes" ]; then

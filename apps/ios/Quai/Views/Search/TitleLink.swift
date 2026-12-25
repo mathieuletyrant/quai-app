@@ -25,7 +25,13 @@ struct TitleLink: Equatable {
 
     /// The title it names among what that search found. Both services answer: Sonarr has a series
     /// for a movie's TMDB number too, so the kind decides.
-    func title(among results: [SearchResult]) -> SearchResult? {
+    func title(among results: [Components.Schemas.SearchResult]) -> Components.Schemas.SearchResult? {
         results.first { $0.kind == kind && (kind == .movie ? $0.tmdbId : $0.tvdbId) == id }
+    }
+
+    /// The link that names this title; nil for one without the id its service knows it by.
+    static func url(for result: Components.Schemas.SearchResult) -> URL? {
+        guard let id = result.kind == .movie ? result.tmdbId : result.tvdbId else { return nil }
+        return URL(string: "quai://\(result.kind.rawValue)/\(id)")
     }
 }
