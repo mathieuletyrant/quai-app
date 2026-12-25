@@ -5,6 +5,15 @@ export interface ReviewSettings {
   readonly QUAI_REVIEW_CODE?: string
 }
 
+export const demoContainer = "quai-demo"
+export const reviewContainer = "quai-review"
+
+/**
+ * How long a container stays up without a request; asleep, it costs nothing and forgets its iPhones.
+ * Cloudflare bills each one for every second it is up. The review home outlasts App Review's pauses.
+ */
+export const sleepAfterOf = (container: string) => container === demoContainer ? "1h" : "72h"
+
 /** A made-up home this Worker serves: its container's name, and the code that pairs any number of iPhones with it. */
 export interface MadeUpHome {
   readonly container: string
@@ -20,10 +29,10 @@ export const homeAt = (hostname: string, settings: ReviewSettings): MadeUpHome |
   switch (hostname) {
     // The demo home: whoever tries Quai, from the app's first screen or the site. Its code is public.
     case "demo.quai.stream":
-      return { container: "quai-demo", code: "QUAIDEMO" }
+      return { container: demoContainer, code: "QUAIDEMO" }
     // App Review's: its code is told to Apple alone, in the review notes, so it isn't written here.
     case "review.quai.stream":
-      return { container: "quai-review", code: settings.QUAI_REVIEW_CODE?.trim().toUpperCase() || undefined }
+      return { container: reviewContainer, code: settings.QUAI_REVIEW_CODE?.trim().toUpperCase() || undefined }
     default:
       return undefined
   }
@@ -42,10 +51,11 @@ export const isCodeOf = (home: MadeUpHome, code: unknown) =>
 export const withFreshCode = <A extends PairRequest>(body: A, fresh: string): A => ({ ...body, code: fresh })
 
 /**
- * Where a request may go. The demo's console routes answer only the Worker (`/console-api`, a fresh
- * pairing code): from outside, nobody pairs other iPhones' codes or removes the demo's iPhones.
+ * Where a request may go: the app's routes. The demo's console routes answer only the Worker
+ * (`/console-api`, a fresh pairing code): from outside, nobody pairs other iPhones' codes or removes
+ * the demo's iPhones. The rest is robots looking for flaws, which would wake the container.
  */
 export const isPublic = (path: string) => {
   const route = canonicalPath(path)
-  return route !== undefined && !route.toLowerCase().startsWith("/console-api")
+  return route !== undefined && route.startsWith("/api/")
 }
