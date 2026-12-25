@@ -203,7 +203,6 @@ struct ShareWithoutTitleCell: View {
         .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
     }
 
-    /// In place of a poster, 2:3 as one.
     private func tile(cornerRadius: CGFloat) -> some View {
         Color.clear
             .aspectRatio(2.0 / 3.0, contentMode: .fit)

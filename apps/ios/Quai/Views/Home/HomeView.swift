@@ -244,9 +244,10 @@ struct HomeView: View {
                 while !Task.isCancelled {
                     await connection.loadAlerts()
                     try? await Task.sleep(for: .seconds(15))
+                    // The alerts failed when the Home opened, so Spotted went unread: read now that they say the home has Spotarr.
+                    if connection.offersSpotted, connection.spotted == nil { await connection.loadSpotted() }
                 }
             }
-            // The Transfers tile is followed: read again every few seconds, only while it can be seen.
             // The Spotted tile, followed only while an Identification is on its way: its titles show as they are found.
             .task(id: spottedFollow) {
                 guard spottedFollow.follows else { return }
@@ -256,6 +257,7 @@ struct HomeView: View {
                     await connection.loadSpotted()
                 }
             }
+            // The Transfers tile is followed: read again every few seconds, only while it can be seen.
             .task(id: follow) {
                 guard follow.follows else { return }
                 while !Task.isCancelled {
