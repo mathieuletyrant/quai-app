@@ -71,7 +71,7 @@ extension SpottedTitle {
 
     /// On the Spotted tile's Latest view: "Movie · 2025 · ★ 7.6"; what it is, then its rating if it has one.
     var factsLine: String {
-        ([title.facts, Rating.label(title.rating)] as [String?]).compactMap(\.self).joined(separator: " · ")
+        title.ratedFacts
     }
 
     /// On the Spotted tile's Latest view: "instagram · 2 days ago"; where its link comes from, then when.

@@ -17,14 +17,19 @@ enum Received: Equatable {
         }
     }
 
+    /// How much of a shared text is read for a link, in characters.
+    private static let readOfAText = 10_000
+
     private static func isWeb(_ link: URL) -> Bool {
         let scheme = link.scheme?.lowercased()
         return scheme == "http" || scheme == "https"
     }
 
     private static func links(in text: String) -> [URL] {
+        // A link is looked for at the text's start only: a whole document shared isn't read through.
+        let start = String(text.prefix(readOfAText))
         let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
-        let found = detector?.matches(in: text, options: [], range: NSRange(text.startIndex..., in: text)) ?? []
+        let found = detector?.matches(in: start, options: [], range: NSRange(start.startIndex..., in: start)) ?? []
         return found.compactMap(\.url)
     }
 }
@@ -35,12 +40,10 @@ enum ShareSheetFeature: Equatable {
     /// A link goes to Spotarr, which identifies it (GLOSSARY: Share).
     case spotted(link: URL)
 
-    /// Nil when Quai takes nothing of what was received.
+    /// Nil when Quai takes nothing of what was received: nothing, or a link too long for Spotarr.
     init?(_ received: Received) {
-        switch received {
-        case let .link(link): self = .spotted(link: link)
-        case .nothing: return nil
-        }
+        guard case let .link(link) = received, SpottedLimits.takes(link) else { return nil }
+        self = .spotted(link: link)
     }
 
     /// Its name, at the sheet's top.

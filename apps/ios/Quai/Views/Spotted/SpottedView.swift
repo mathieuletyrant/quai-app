@@ -207,10 +207,6 @@ struct SpottedView: View {
     /// Followed (GLOSSARY: Follow): the list read again until no Identification is on its way.
     private func follow() async {
         guard follows else { return }
-        while !Task.isCancelled {
-            try? await Task.sleep(for: SpottedFollow.period)
-            if Task.isCancelled { return }
-            await connection.loadSpotted()
-        }
+        await SpottedFollow.each { await connection.loadSpotted() }
     }
 }

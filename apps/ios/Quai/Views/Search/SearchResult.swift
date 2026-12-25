@@ -11,13 +11,6 @@ extension SearchResult: Identifiable {
         return "\(kind.rawValue):tvdb:\(tvdbId ?? 0)"
     }
 
-    /// "Movie · 2021"
-    var facts: String {
-        var parts = [kind == .movie ? "Movie" : "Series"]
-        if let year { parts.append(String(year)) }
-        return parts.joined(separator: " · ")
-    }
-
     /// Its page's: "Series · 2024 · 1h 00m · HBO".
     var pageFacts: String {
         ([facts, Format.runtime(runtimeMinutes), network] as [String?]).compactMap(\.self).joined(separator: " · ")

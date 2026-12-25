@@ -9,7 +9,8 @@ struct NewShareSheet: View {
     @FocusState private var typing: Bool
 
     private var trimmed: String { link.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var canSend: Bool { !trimmed.isEmpty && !asking.isWaiting }
+    /// A web link Spotarr takes: anything else is refused by Quai Home.
+    private var canSend: Bool { (URL(string: trimmed).map(SpottedLimits.takes) ?? false) && !asking.isWaiting }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -42,8 +43,7 @@ struct NewShareSheet: View {
     }
 
     private func send() {
-        // Spotarr takes 2000 characters at most.
-        let url = String(trimmed.prefix(2000))
+        let url = trimmed
         asking.run {
             try await connection.sendShare(url)
         } then: { _ in
@@ -101,8 +101,8 @@ struct RetryIdentificationSheet: View {
     }
 
     private func retry() {
-        // Spotarr takes a Hint of 500 characters at most; none typed, none sent.
-        let typed = String(hint.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500))
+        // Spotarr takes no longer a Hint; none typed, none sent.
+        let typed = String(hint.trimmingCharacters(in: .whitespacesAndNewlines).prefix(SpottedLimits.hint))
         asking.run {
             try await connection.retry(share.id, hint: typed.isEmpty ? nil : typed, effort: effort)
         } then: { answered in

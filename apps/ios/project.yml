@@ -175,6 +175,7 @@ targets:
       - Quai/ShareSheet
       - Quai/Design/PosterSize.swift
       - Quai/Views/Search/RequestButton.swift
+      - Quai/Views/Search/TitleFacts.swift
       - Quai/Views/Search/TitleLink.swift
       - Quai/Views/Spotted/SpottedFollow.swift
       - Quai/Server/AccessHeaders.swift

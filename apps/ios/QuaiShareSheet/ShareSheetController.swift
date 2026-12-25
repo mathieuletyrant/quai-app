@@ -61,6 +61,8 @@ final class ShareSheetController: UIViewController {
 
     /// Opens Quai on one of its links, then closes the sheet.
     private func open(_ link: URL) {
+        // Only Quai's own links leave the sheet this way.
+        guard link.scheme == "quai" else { return done() }
         var responder: UIResponder? = self
         while let current = responder {
             if let application = current as? UIApplication {

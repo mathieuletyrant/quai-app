@@ -258,11 +258,7 @@ struct HomeView: View {
             // The Spotted tile, followed only while an Identification is on its way: its titles show as they are found.
             .task(id: spottedFollow) {
                 guard spottedFollow.follows else { return }
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: SpottedFollow.period)
-                    if Task.isCancelled { return }
-                    await connection.loadSpotted()
-                }
+                await SpottedFollow.each { await connection.loadSpotted() }
             }
             // The Transfers tile is followed: read again every few seconds, only while it can be seen.
             .task(id: follow) {
