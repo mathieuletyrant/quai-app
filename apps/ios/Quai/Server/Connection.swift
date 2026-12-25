@@ -177,6 +177,8 @@ final class Connection {
     }
 
     private func spendCode(of link: PairingLink, name: String) async throws {
+        // The demo home is in the app: no code to spend, no server to reach.
+        if let demo = link.serverURLs.first, PairingLink.isDemo(demo) { return await adopt(DemoHome.session, at: demo) }
         let url = try await ServerSession.firstReachable(link.serverURLs, accessHeaders: link.accessHeaders)
         let middlewares: [any ClientMiddleware] = [
             RequestLogMiddleware(), QuaiErrorsMiddleware(), AccessHeadersMiddleware(headers: link.accessHeaders),
@@ -201,6 +203,11 @@ final class Connection {
             consoleURLs: link.consoleURLs,
             deviceKey: deviceKey
         )
+        await adopt(session, at: url)
+    }
+
+    /// The session pairing made becomes this iPhone's: stored, then read.
+    private func adopt(_ session: ServerSession, at url: URL) async {
         session.save()
         self.session = session
         serverURL = url

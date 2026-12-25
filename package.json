@@ -20,6 +20,7 @@
     "dev:site": "pnpm --filter @quai/site dev",
     "gen:openapi": "pnpm --filter @quai/api gen:openapi",
     "gen:client": "apps/ios/scripts/gen-client.sh",
+    "gen:demo": "pnpm --filter @quai/cloud record-demo",
     "lint": "eslint .",
     "format": "eslint . --fix"
   },

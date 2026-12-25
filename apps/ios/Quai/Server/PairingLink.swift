@@ -35,14 +35,11 @@ struct PairingLink: Equatable {
 extension PairingLink {
     /// Our Quai Cloud, which most homes link to.
     static let hostedCloud = "https://cloud.quai.stream"
-    /// The demo home (GLOSSARY: Demo home). Its code is public, and any number of iPhones pair with it.
-    static let demo = PairingLink(code: "QUAIDEMO", serverURLs: [URL(string: "https://demo.quai.stream")].compactMap(\.self))
+    /// The demo home (GLOSSARY: Demo home), which is in the app (`DemoHome`): pairing with it asks nobody.
+    static let demo = PairingLink(code: DemoHome.code, serverURLs: DemoHome.addresses)
 
     /// Whether this server is the demo home's.
-    static func isDemo(_ server: URL?) -> Bool {
-        guard let host = server?.host() else { return false }
-        return demo.serverURLs.first?.host() == host
-    }
+    static func isDemo(_ server: URL?) -> Bool { DemoHome.isAt(server) }
 
     /// What a QR code holds, when it is the console's.
     init?(scanned text: String) {

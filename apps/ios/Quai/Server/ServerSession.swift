@@ -79,6 +79,8 @@ struct ServerSession: Sendable, Equatable {
     /// `ConnectionError.blockedByProxy` when only a proxy answered, `.unreachable` otherwise. `lost`:
     /// a call of this client didn't reach the server.
     func connect(lost: @escaping @MainActor @Sendable () -> Void = {}) async throws -> (url: URL, client: Client) {
+        // The demo home answers from the app itself: no address to reach, nothing to sign.
+        if let demo = DemoHome.client(for: self) { return demo }
         let url = try await Self.firstReachable(urls, accessHeaders: accessHeaders)
         var middlewares: [any ClientMiddleware] = [
             ReachabilityMiddleware(lost: lost),

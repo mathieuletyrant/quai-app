@@ -5,6 +5,8 @@
 // hosted Quai Cloud's APNs key (the Worker's secrets), so a reviewer sees Live Activities: a flow's
 // Test, and the demo's own downloads. A home's code pairs any number of iPhones: the Worker trades it for a fresh
 // one-time code, which only it can ask for.
+// Temporary (docs/temporary-code.md): the demo home is in the app now (`apps/ios/Quai/Demo`); this one answers the
+// apps from before it, and App Review.
 import { Container } from "@cloudflare/containers"
 import {
   demoContainer,

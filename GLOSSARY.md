@@ -250,11 +250,12 @@ service didn't answer as expected this time (timeout, refused call, non-2xx, unr
 other services still show. A service Quai Home doesn't reach at all is neither: it is skipped.
 Not the *service down* alert, which is unavailable for minutes in a row.
 
-**Demo home**. A home with no stack: Quai Cloud linked to a fake Quai Home answering from recorded
-responses, on demo.quai.stream, for whoever tries Quai before installing Quai
-Home (the site says how). Everyone on it shares it: what one sets for *this home*, the others see. Its trackers are made up (`demoTrackers`: Aurora, Lantern, Old Reel), so
-its Trackers tile names no real site. Paired with the code `QUAIDEMO`, by any number of iPhones at once; it pushes with the
-hosted Cloud's APNs key, so a flow's Test shows a Live Activity.
+**Demo home**. A home with no stack, in the app itself: it answers what the preview server (a fake Quai Home on
+recorded responses) answered when the app was built, with no server and no network, for whoever tries Quai before
+installing Quai Home (the site says how). Each iPhone has its own. Its trackers are made up (`demoTrackers`: Aurora,
+Lantern, Old Reel), so its Trackers tile names no real site. Opened with **Try the demo home** or the code `QUAIDEMO`.
+It keeps the settings saved in it until the app restarts and refuses the other actions; it sends no push. An app from
+before it pairs with the same home as a server, on demo.quai.stream, shared by everyone on it.
 
 **Review home**. App Review's own demo home, on review.quai.stream: the same
 made-up home in a container apart, so no visitor changes what a reviewer sees nor takes its Live

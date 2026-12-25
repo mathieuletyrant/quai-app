@@ -41,6 +41,10 @@ targets:
       - path: Quai
         excludes: [openapi.json, openapi-generator-config.yaml]
       - Shared
+      # The demo home's posters, the site's own files: in the bundle as a `posters` folder (Quai/Demo).
+      - path: ../site/public/posters
+        type: folder
+        buildPhase: resources
     info:
       path: Quai/Info.plist
       properties:
@@ -119,6 +123,9 @@ targets:
     sources:
       - QuaiIntents
       - Quai/App/QuietFilter.swift
+      # ServerSession's client for the demo home. Its recording stays in the app's bundle, read from there.
+      - path: Quai/Demo
+        excludes: [Recorded]
       - Quai/Server/AccessHeaders.swift
       # ServerSession logs each call: the extension's lines go to its own container, not the app's report.
       - Quai/Server/AppLog.swift
