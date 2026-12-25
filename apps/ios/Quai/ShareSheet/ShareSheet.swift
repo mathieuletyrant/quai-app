@@ -42,6 +42,13 @@ enum ShareSheetFeature: Equatable {
         case .nothing: return nil
         }
     }
+
+    /// Its name, at the sheet's top.
+    var name: String {
+        switch self {
+        case .spotted: "Spotted"
+        }
+    }
 }
 
 /// Whether this iPhone can ask its home from the share sheet, whatever the feature.

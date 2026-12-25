@@ -124,6 +124,23 @@ struct ShareSheetTests {
         #expect(SpottedSheet.offer(for: title("Unknown", tmdb: nil)) == .nothing)
     }
 
+    @Test func aTitlesFactsSayItsKindYearAndRating() {
+        let dune = SearchResult(kind: .movie, tmdbId: 438_631, title: "Dune", year: 2021, state: .requestable, rating: 7.84)
+        #expect(SpottedSheet.facts(of: dune) == "Movie · 2021 · ★ 7.8")
+        #expect(SpottedSheet.facts(of: SearchResult(kind: .series, title: "Severance", state: .requestable)) == "Series")
+    }
+
+    // The link's card.
+
+    @Test func theLinkIsShownWithoutItsSchemeOrClosingSlash() throws {
+        #expect(SpottedSheet.shown(reel) == "instagram.com/reel/abc")
+        #expect(try SpottedSheet.shown(#require(URL(string: "http://youtu.be/abc?t=4"))) == "youtu.be/abc?t=4")
+    }
+
+    @Test func theSheetIsNamedByTheFeatureThatTakesTheShare() {
+        #expect(ShareSheetFeature.spotted(link: reel).name == "Spotted")
+    }
+
     // Open in Quai.
 
     @Test func aSharesLinkNamesItAndWhereItComesFrom() throws {

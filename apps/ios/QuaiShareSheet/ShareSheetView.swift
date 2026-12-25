@@ -14,16 +14,25 @@ struct ShareSheetView: View {
     @State private var received: Received?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            header
-            content
+        VStack(spacing: 0) {
             Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 18) {
+                header
+                content
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background { ground }
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Palette.background.ignoresSafeArea())
         .tint(.quaiAccent)
         .task { received = await receive() }
+    }
+
+    /// The sheet's ground: rounded at its top, down to the screen's foot.
+    private var ground: some View {
+        UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26, style: .continuous)
+            .fill(Palette.background)
+            .ignoresSafeArea(edges: .bottom)
     }
 
     private var header: some View {
@@ -35,7 +44,7 @@ struct ShareSheetView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .accessibilityHidden(true)
             }
-            Text(verbatim: "Quai")
+            Text(verbatim: name)
                 .font(.headline)
                 .foregroundStyle(Palette.primaryText)
             Spacer()
@@ -43,6 +52,11 @@ struct ShareSheetView: View {
                 .fontWeight(.semibold)
                 .accessibilityIdentifier("share-sheet-done")
         }
+    }
+
+    /// The feature that takes what was received, else Quai.
+    private var name: String {
+        received.flatMap(ShareSheetFeature.init)?.name ?? "Quai"
     }
 
     @ViewBuilder private var content: some View {
@@ -69,8 +83,11 @@ struct ShareSheetLine: View {
 
     var body: some View {
         Text(text)
-            .font(.body)
-            .foregroundStyle(Palette.secondaryText)
+            .font(.body.weight(.semibold))
+            .foregroundStyle(Palette.primaryText)
+            .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 20)
     }
 }
