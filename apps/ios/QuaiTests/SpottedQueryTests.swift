@@ -20,7 +20,8 @@ struct SpottedQueryTests {
             {"id":"s6","source":"instagram.com","sharedAt":600,"identification":"processing"},
             {"id":"s5","source":"vimeo.com","sharedAt":500,"identification":"noMatch"}
           ],
-          "status": "ok"
+          "status": "ok",
+          "unavailable": []
         }
         """#.utf8))
     }
