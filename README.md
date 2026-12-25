@@ -40,6 +40,7 @@ You choose which ones run, and what each step shows, in a small flow editor in t
 - 🚨 **Notifications** for what may last: a service that stops answering, the media disk running low, a problem Radarr, Sonarr or Prowlarr report, the VPN down (Gluetun, restarted from the alert). One when it starts, one when it's over; what counts is set once for the home in the app (which kinds, after how long, under how much space), and each iPhone chooses which notify it.
 - 🧹 **Gone**: a notification once Reclaimerr deleted a title (with the space that came back, when it surely did), or Cleanuparr removed a stuck download or cleaned a torrent after seeding. Off until turned on, per iPhone.
 - 📅 **Today's releases**: one notification a day with today's episodes and movies, at the time you choose. Off until turned on, per iPhone.
+- 🔎 **Spotted**: a notification once Spotarr identified a link shared through Quai, with the titles it spotted, to the iPhone that shared it.
 
 The app is for living with Quai and shaping it (the home's alerts, each iPhone's own flows and notifications), the console for setting it up: services and iPhones, plus the journal of what Quai did.
 

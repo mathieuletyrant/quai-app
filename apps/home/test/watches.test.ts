@@ -121,6 +121,26 @@ describe("watches", () => {
       })
     ))
 
+  it.effect("a Share's watch, every 3 seconds, is in range: Spotarr is asked by POST, as it reads", () =>
+    withWatcher((watcher, sent) =>
+      Effect.gen(function*() {
+        const share: Watch = {
+          id: "spotarr:share:shr_1",
+          service: "spotarr",
+          path: "/api/spotarr.v1.SpotarrService/GetShare",
+          body: { id: "shr_1" },
+          everySeconds: 3
+        }
+        const asked = `POST ${share.path} {"id":"shr_1"}`
+        answers[asked] = "{}"
+        yield* watcher.set([share])
+        yield* after(0)
+        expect(sent).toEqual([snapshot(share.id, "{}")])
+        yield* after(3)
+        expect(polls).toEqual([asked, asked])
+      })
+    ))
+
   it.effect("setting the watches replaces the whole set; a watch kept as it was isn't sent again", () =>
     withWatcher((watcher, sent) =>
       Effect.gen(function*() {

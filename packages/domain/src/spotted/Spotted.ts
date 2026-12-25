@@ -1,9 +1,11 @@
 import {
+  type DeviceId,
   type HomeOffline,
   type LibraryService,
   type NewShare,
   type RetryIdentification,
   type Share,
+  type ShareWithoutTitle,
   type Spotted as SpottedList,
   SpottedFailed,
   type TitleKind
@@ -13,6 +15,7 @@ import { HttpApiError } from "effect/http-api"
 import { Alerts } from "../alerts/Alerts.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
 import { AnswersKeptFor, HomeReads } from "../home/HomeReads.ts"
+import { Hub } from "../integrations/Hub.ts"
 import { radarrMoviesRead } from "../integrations/radarr.ts"
 import { sonarrSeriesRead } from "../integrations/sonarr.ts"
 import {
@@ -26,6 +29,7 @@ import {
   SpotarrShare,
   spottedOf
 } from "../integrations/spotarr.ts"
+import { WatchedShares } from "./WatchedShares.ts"
 
 /**
  * How long one of Spotarr's answers serves the app: an Identification is followed every few
@@ -42,15 +46,36 @@ const decodeShare = Schema.decodeUnknownOption(Schema.fromJsonString(SpotarrShar
 const saysNotFound = (body: string | undefined) => body !== undefined && body.includes("\"not_found\"")
 
 /**
- * Spotted (GLOSSARY): what Spotarr found behind the links the home shared. Read when the app asks,
- * never on Quai Home's own. Whether a title is in the library is Quai's to say, from Radarr and
- * Sonarr. Quai never asks Spotarr to add one.
+ * How the list shows each Share: still identifying, or ended (it has a title, or it is listed
+ * without one as ended). Spotarr gives a Share its Candidates only as its Identification ends.
+ */
+const shownShares = (spotted: SpottedList) => {
+  const identifies = (share: ShareWithoutTitle) =>
+    share.identification === "queued" || share.identification === "processing"
+  return {
+    identifying: new Set(spotted.shares.filter(identifies).map((share) => share.id)),
+    ended: new Set([
+      ...spotted.items.map((item) => item.shareId),
+      ...spotted.shares.filter((share) => !identifies(share)).map((share) => share.id)
+    ])
+  }
+}
+
+/**
+ * Spotted (GLOSSARY): what Spotarr found behind the links the home shared. Read when the app asks;
+ * on Quai Home's own only for a Share sent through Quai, while its Identification runs
+ * (`WatchedShares`). Whether a title is in the library is Quai's to say, from Radarr and Sonarr.
+ * Quai never asks Spotarr to add one.
  */
 export class Spotted extends Context.Service<Spotted, {
-  readonly list: Effect.Effect<SpottedList, HomeOffline>
-  readonly share: (id: string) => Effect.Effect<Share, SpottedError>
-  /** Sends a link: the Share as Spotarr made it, its Identification queued. */
-  readonly send: (share: NewShare) => Effect.Effect<Share, SpottedError>
+  readonly list: (reader: DeviceId) => Effect.Effect<SpottedList, HomeOffline>
+  /** A Share, for the iPhone that reads it: the one that shared it follows its Identification this way. */
+  readonly share: (id: string, reader: DeviceId) => Effect.Effect<Share, SpottedError>
+  /** Sends a link: the Share as Spotarr made it, its Identification queued, and watched for the iPhone that sent it. */
+  readonly send: (
+    share: NewShare,
+    by: { readonly id: DeviceId; readonly name: string }
+  ) => Effect.Effect<Share, SpottedError>
   readonly retry: (id: string, retry: RetryIdentification) => Effect.Effect<Share, SpottedError>
   readonly remove: (id: string) => Effect.Effect<void, SpottedError>
 }>()("quai/Spotted") {
@@ -59,6 +84,8 @@ export class Spotted extends Context.Service<Spotted, {
     Effect.gen(function*() {
       const reads = yield* HomeReads
       const alerts = yield* Alerts
+      const watched = yield* WatchedShares
+      const hub = yield* Hub
 
       const reaches = Effect.map(reads.services, (services) => services.includes("spotarr"))
       /** A home without Spotarr has no Share: Not found. */
@@ -126,9 +153,14 @@ export class Spotted extends Context.Service<Spotted, {
         })
 
       return {
-        list,
+        // The iPhone that reads the list sees how its own Shares stand: told to what watches them.
+        list: (reader) =>
+          Effect.tap(list, (spotted) =>
+            spotted.status === "ok"
+              ? watched.listReadBy(reader, shownShares(spotted))
+              : Effect.void),
 
-        share: (id) =>
+        share: (id, reader) =>
           Effect.gen(function*() {
             yield* reached
             const answer = yield* fresh(reads.read(shareRead(id)))
@@ -136,14 +168,23 @@ export class Spotted extends Context.Service<Spotted, {
               return yield* Effect.fail(new SpottedFailed({ message: "Spotarr didn't answer" }))
             }
             if (answer.value === "unknown") return yield* Effect.fail(new HttpApiError.NotFound())
-            return shareOf(answer.value, (yield* inLibrary).held)
+            const share = shareOf(answer.value, (yield* inLibrary).held)
+            yield* watched.readBy(reader, share)
+            return share
           }),
 
-        send: (share) => Effect.flatMap(changed(createShareCall(share.url.trim())), shareIn),
+        send: (share, by) =>
+          Effect.gen(function*() {
+            const sent = yield* Effect.flatMap(changed(createShareCall(share.url.trim())), shareIn)
+            yield* watched.sent(sent, by)
+            // Quai Home reads it from now, not from the next heartbeat.
+            yield* hub.sync
+            return sent
+          }),
 
         retry: (id, retry) => Effect.flatMap(changed(retryCall(id, retry)), shareIn),
 
-        remove: (id) => Effect.asVoid(changed(deleteShareCall(id)))
+        remove: (id) => Effect.andThen(changed(deleteShareCall(id)), watched.deleted(id))
       }
     })
   )

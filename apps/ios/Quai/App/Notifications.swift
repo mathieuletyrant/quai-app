@@ -32,8 +32,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         [.banner, .list, .sound]
     }
 
-    /// A notification tapped: one that names a screen (`open`) opens it. A fix's button (Keep, Let it
-    /// go) acts on its fix instead, without opening the app.
+    /// A notification tapped: one that names a screen (`open`) opens it, Spotted's the page of its
+    /// Share (`share`, with its `source`). A fix's button (Keep, Let it go) acts on its fix instead,
+    /// without opening the app.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let userInfo = response.notification.request.content.userInfo
         if let choice = FixNotification.choice(action: response.actionIdentifier, fixId: userInfo["fix"] as? String) {
@@ -41,13 +42,28 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             return
         }
         let open = userInfo["open"] as? String
-        await MainActor.run { NotificationTaps.shared.didTap(open: open) }
+        let share = NotifiedShare(open: open, id: userInfo["share"] as? String, source: userInfo["source"] as? String)
+        await MainActor.run { NotificationTaps.shared.didTap(open: open, share: share) }
     }
 }
 
 /// A screen a notification names (`open`), over the Home: To fix (a fix), Upcoming (today's releases).
 enum NotifiedScreen: String, Hashable {
     case fixes, upcoming
+}
+
+/// The Share a Spotted notification names: its page opens when it's tapped.
+struct NotifiedShare: Hashable, Identifiable, Sendable {
+    let id: String
+    /// Where its link comes from: its page says it until the Share is read.
+    let source: String
+
+    /// Nil for any other notification (`open` isn't `share`), or one that names no Share.
+    init?(open: String?, id: String?, source: String?) {
+        guard open == "share", let id, !id.isEmpty else { return nil }
+        self.id = id
+        self.source = source ?? ""
+    }
 }
 
 /// What a tapped notification opens.
@@ -57,12 +73,19 @@ final class NotificationTaps {
 
     /// The screen it named, until it's left; one named by a later tap takes its place.
     var opened: NotifiedScreen?
+    /// The Share it named, until its page is left; one named by a later tap takes its place.
+    var share: NotifiedShare?
     /// How many were tapped, whatever they open: What's new gives way to each.
     private(set) var count = 0
 
-    func didTap(open: String?) {
+    func didTap(open: String?, share: NotifiedShare? = nil) {
         count += 1
         if let screen = open.flatMap(NotifiedScreen.init) { opened = screen }
+        // A Share's page opens over the Home: a screen named by an earlier tap would be pushed under it.
+        if let share {
+            self.share = share
+            opened = nil
+        }
     }
 }
 

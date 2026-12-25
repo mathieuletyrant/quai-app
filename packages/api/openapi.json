@@ -12665,6 +12665,9 @@
               "$ref": "#/components/schemas/FixKind"
             }
           },
+          "spotted": {
+            "type": "boolean"
+          },
           "seerrUserId": {
             "type": "integer",
             "minimum": -9007199254740991,

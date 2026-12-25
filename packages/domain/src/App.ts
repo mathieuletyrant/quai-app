@@ -30,6 +30,7 @@ import { Services } from "./services/Services.ts"
 import { TransferReadings } from "./services/TransferReadings.ts"
 import { Transfers } from "./services/Transfers.ts"
 import { Spotted } from "./spotted/Spotted.ts"
+import { WatchedShares } from "./spotted/WatchedShares.ts"
 import { DiskReadings } from "./storage/DiskReadings.ts"
 import { FinishedTorrents } from "./storage/FinishedTorrents.ts"
 import { FreeUpSpace } from "./storage/FreeUpSpace.ts"
@@ -54,7 +55,9 @@ export const HomeServices = Layer.mergeAll(
   Requests.layer,
   Suggestions.layer,
   AlertActions.layer,
-  RatioReadings.layer
+  RatioReadings.layer,
+  // After the Hub: a Share just sent is watched at once.
+  Spotted.layer
 )
   .pipe(
     Layer.provideMerge(
@@ -69,7 +72,6 @@ export const HomeServices = Layer.mergeAll(
         Upcoming.layer,
         TodaysReleases.layer,
         Services.layer,
-        Spotted.layer,
         Transfers.layer
       )
     ),
@@ -84,7 +86,8 @@ export const HomeServices = Layer.mergeAll(
         TransferReadings.layer,
         ShownSpaceBack.layer,
         FinishedTorrents.layer,
-        AddedToPick.layer
+        AddedToPick.layer,
+        WatchedShares.layer
       )
     ),
     Layer.provideMerge(HomeTime.layer),

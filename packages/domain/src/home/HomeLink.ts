@@ -100,7 +100,8 @@ export interface Watch {
 /** The watches to read again at once when a list is set: those of some services, or all of them. */
 export type ReadAgain = ReadonlyArray<HomeService> | "all"
 
-export const minWatchSeconds = 5
+/** 2 seconds: a Share is read every 3 while its Identification runs. */
+export const minWatchSeconds = 2
 export const maxWatchSeconds = 3600
 
 /**
