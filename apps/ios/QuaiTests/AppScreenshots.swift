@@ -138,6 +138,19 @@ struct AppScreenshots {
         Self.screenshot(window, "01-home-for-you")
     }
 
+    /// Spotted: what the demo home's Spotarr found, then a Share's page.
+    @Test(.enabled(if: everyScreen, "not a main screen")) func spotted() async throws {
+        let connection = try await Self.pairedConnection()
+        let window = try Self.show(NavigationStack { SpottedView() }.tint(.quaiAccent), connection)
+        try await Self.until("what was spotted") { connection.spotted != nil }
+        try await Self.settle()
+        Self.screenshot(window, "08-spotted")
+
+        let page = try Self.show(ShareView(id: "shr_demo-5", source: "instagram.com").tint(.quaiAccent), connection)
+        try await Self.settle(3)
+        Self.screenshot(page, "08-spotted-share")
+    }
+
     /// The Home scrolled to its end: the Added to library and Wanted tiles, the disk, the services and the trackers.
     @Test(.enabled(if: everyScreen, "not a main screen")) func homeBottom() async throws {
         let connection = try await Self.pairedConnection()

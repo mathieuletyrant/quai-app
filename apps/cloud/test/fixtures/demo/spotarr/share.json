@@ -1,0 +1,59 @@
+{
+  "share": {
+    "id": "shr_demo-5",
+    "createdAt": "2026-12-24T19:12:00.000Z",
+    "input": {
+      "url": "https://www.instagram.com/reel/demo/"
+    },
+    "source": "instagram.com",
+    "identification": {
+      "status": "IDENTIFICATION_STATUS_READY",
+      "method": "METHOD_LLM",
+      "durationMs": 23400,
+      "extractors": [
+        "video"
+      ],
+      "clues": {
+        "caption": "The comet scene, on paper",
+        "author": "@cinema.daily",
+        "subtitles": "We fold the sky and let it go."
+      },
+      "reasoning": "The folded comets and the line come from Paper Comets; Glass Orchard shares its director and is less likely."
+    },
+    "candidates": [
+      {
+        "tmdbId": 910001,
+        "type": "MEDIA_TYPE_MOVIE",
+        "title": "Paper Comets",
+        "year": 2025,
+        "posterUrl": "https://quai.stream/posters/paper-comets.jpg",
+        "confidence": 0.92,
+        "libraryState": "LIBRARY_STATE_ABSENT",
+        "tmdbRating": 7.6,
+        "tmdbVotes": 7200,
+        "status": "CANDIDATE_STATUS_CAN_ADD",
+        "genres": [
+          "Animation",
+          "Adventure"
+        ],
+        "overview": "A boy folds comets out of paper."
+      },
+      {
+        "tmdbId": 910002,
+        "type": "MEDIA_TYPE_MOVIE",
+        "title": "Glass Orchard",
+        "year": 2024,
+        "posterUrl": "https://quai.stream/posters/glass-orchard.jpg",
+        "confidence": 0.41,
+        "libraryState": "LIBRARY_STATE_ABSENT",
+        "tmdbRating": 6.9,
+        "tmdbVotes": 1200,
+        "status": "CANDIDATE_STATUS_CAN_ADD",
+        "genres": [
+          "Drama"
+        ]
+      }
+    ],
+    "summary": "SUMMARY_TO_CHOOSE"
+  }
+}
