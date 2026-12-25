@@ -29,8 +29,8 @@ struct DemoHomeTests {
     /// What the demo home answers: its status, and its body as text.
     private func ask(
         _ transport: DemoTransport,
-        _ method: HTTPRequest.Method = .get,
         _ path: String,
+        _ method: HTTPRequest.Method = .get,
         saving body: String? = nil
     ) async throws -> (status: Int, body: String) {
         let request = HTTPRequest(method: method, scheme: "https", authority: "demo.quai.stream", path: path)
@@ -134,7 +134,7 @@ struct DemoHomeTests {
 
     @Test func theAppsOwnHousekeepingIsAnsweredDone() async throws {
         let home = transport(quiet: ["PATCH /api/devices/me"])
-        let answer = try await ask(home, .patch, "/api/devices/me", saving: #"{"quiet":true}"#)
+        let answer = try await ask(home, "/api/devices/me", .patch, saving: #"{"quiet":true}"#)
         #expect(answer.status == 204)
     }
 
@@ -143,7 +143,7 @@ struct DemoHomeTests {
         let home = transport(["GET \(path)": #"{"fixes":[]}"#, "GET /api/fixes/settings": #"{"ratio":1}"#], kept: [path, "/api/fixes/settings"])
         // Nothing saved yet: the recorded one.
         #expect(try await ask(home, path).body == #"{"fixes":[]}"#)
-        let saved = try await ask(home, .put, path, saving: #"{"fixes":["noSource"]}"#)
+        let saved = try await ask(home, path, .put, saving: #"{"fixes":["noSource"]}"#)
         #expect(saved.status == 200)
         #expect(saved.body == #"{"fixes":["noSource"]}"#)
         #expect(try await ask(home, path).body == #"{"fixes":["noSource"]}"#)
@@ -154,7 +154,7 @@ struct DemoHomeTests {
     @Test func anyOtherWriteIsRefusedInWords() async throws {
         let home = transport(["GET /api/requests": #"{"items":[]}"#])
         for (method, path) in [(HTTPRequest.Method.post, "/api/requests/12/approve"), (.put, "/api/flows/download"), (.delete, "/api/spotted/3")] {
-            let answer = try await ask(home, method, path)
+            let answer = try await ask(home, path, method)
             #expect(answer.status == 403)
             #expect(ConnectionError(status: answer.status, body: Data(answer.body.utf8)) == .refused("Not available in the demo home"))
         }
