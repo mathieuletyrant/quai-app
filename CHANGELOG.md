@@ -1,5 +1,21 @@
 # Changelog
 
+## [3.52.0](https://github.com/mathieuletyrant/quai-app/compare/v3.51.1...v3.52.0) (2026-12-25)
+
+
+### ✨ Features
+
+* a playback flow chooses its viewers, beside its players ([615edb7](https://github.com/mathieuletyrant/quai-app/commit/615edb796e25eaf174194695aa7b224d937b5d5a))
+* a playback flow follows the players it chooses, and a step on its end event saves ([79561b5](https://github.com/mathieuletyrant/quai-app/commit/79561b51ab90b21d3f1fd1849244b416011c6863))
+
+
+### 🐛 Fixes
+
+* a playback flow reset follows every player at once, and a flow names 50 players at most ([441efac](https://github.com/mathieuletyrant/quai-app/commit/441efac8e5e5996a0e4c42c5e5f000625ee568a2))
+* a VPN forwarding a port is up, even when Gluetun missed its address ([#523](https://github.com/mathieuletyrant/quai-app/issues/523)) ([77a57e8](https://github.com/mathieuletyrant/quai-app/commit/77a57e84a76693add92a968b9beec3c641b943fd))
+* an app from before saving a flow keeps the players and viewers it follows ([b98722d](https://github.com/mathieuletyrant/quai-app/commit/b98722d1d6ad87007453cbcae0980fa0c9b799da))
+* every view of the large Storage tile carries Free up space's line ([#519](https://github.com/mathieuletyrant/quai-app/issues/519)) ([69a0ef6](https://github.com/mathieuletyrant/quai-app/commit/69a0ef6be4c519fe9f50de044b8ef56f81cc9e8a))
+
 ## [3.51.1](https://github.com/mathieuletyrant/quai-app/compare/v3.51.0...v3.51.1) (2026-12-23)
 
 
