@@ -10,7 +10,8 @@ struct SpottedView: View {
     @State private var kind = KindFilter.all
     @State private var genre: String?
     @State private var source: String?
-    @AppStorage(SpottedSort.storageKey) private var sort = SpottedSort.recent
+    /// Not kept: Spotted opens from its tile, in the tile's order, the titles spotted last first.
+    @State private var sort = SpottedSort.recent
     @AppStorage(SpottedShow.storageKey) private var show = SpottedShow.everything
     /// The Library's own: one choice for both screens.
     @AppStorage(LibraryLayout.storageKey) private var layout = LibraryLayout.posters

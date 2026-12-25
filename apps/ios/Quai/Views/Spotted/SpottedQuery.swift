@@ -55,10 +55,9 @@ enum SpottedFollow {
     static let period = Duration.seconds(3)
 }
 
-/// How Spotted orders its titles, kept on the iPhone.
+/// How Spotted orders its titles: recently spotted each time it opens, as its Home tile shows them.
 enum SpottedSort: String, CaseIterable, Identifiable {
     case recent, title, rating, year
-    static let storageKey = "spottedSort"
     var id: Self { self }
 
     var label: String {
