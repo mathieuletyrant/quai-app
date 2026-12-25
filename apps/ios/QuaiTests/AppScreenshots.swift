@@ -171,7 +171,7 @@ struct AppScreenshots {
         }
     }
 
-    /// The Spotted tile as its Latest view: the last title in full, the three before it under.
+    /// The Spotted tile as its Latest view: the last title in full, the four before it under.
     @Test(.enabled(if: everyScreen, "not a main screen")) func homeSpottedLatest() async throws {
         let connection = try await Self.pairedConnection()
         var preferences = try await connection.preferences()

@@ -46,6 +46,9 @@ struct SpottedQueryTests {
         // Fewer than four, or none: as many as there are.
         #expect(SpottedTile.latest(of: Array(items.prefix(2)), small: false).count == 2)
         #expect(SpottedTile.latest(of: [], small: false).isEmpty)
+        // As Latest, one more: the last one in full, then the four before it.
+        #expect(SpottedTile.latest(of: items, small: false, shownAs: .latest).count == min(items.count, 5))
+        #expect(SpottedTile.latest(of: items, small: false, shownAs: .latest).first?.title.title == "The Runner")
     }
 
     @Test func recentlySpottedUntilTheIPhoneChooses() throws {

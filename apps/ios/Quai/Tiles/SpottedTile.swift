@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The views of the Spotted tile: the four last posters side by side, or the latest title in full with the three before it.
+/// The views of the Spotted tile: the four last posters side by side, or the latest title in full with the four before it.
 enum SpottedShownAs { case posters, latest }
 
 /// The Home's Spotted tile: large, the posters of the four titles spotted last, or the latest one
@@ -13,11 +13,13 @@ struct SpottedTile: View {
     /// An Identification is on its way: the Home reads the tile again every few seconds, and its dot says so.
     var follows = false
 
-    private var shown: [SpottedTitle] { Self.latest(of: titles, small: small) }
+    private var shown: [SpottedTitle] { Self.latest(of: titles, small: small, shownAs: shownAs) }
 
-    /// The titles a tile shows: the four spotted last, the latest first, or the last one on a small tile.
-    nonisolated static func latest(of titles: [SpottedTitle], small: Bool) -> [SpottedTitle] {
-        Array(SpottedSort.recent.sorted(titles).prefix(small ? 1 : 4))
+    /// The titles a tile shows, the latest first: the four spotted last, one more as Latest (the last
+    /// one in full, four small posters under it), or the last one alone on a small tile.
+    nonisolated static func latest(of titles: [SpottedTitle], small: Bool, shownAs: SpottedShownAs = .posters) -> [SpottedTitle] {
+        let count = small ? 1 : shownAs == .latest ? 5 : 4
+        return Array(SpottedSort.recent.sorted(titles).prefix(count))
     }
 
     var body: some View {
@@ -28,7 +30,7 @@ struct SpottedTile: View {
         TileHeader(title: "Spotted", systemImage: ServiceLook.symbol("spotarr"), color: ServiceLook.color("spotarr"), opens: true, follows: follows ? true : nil)
     }
 
-    /// The latest title in full: what it is, then where its link comes from and when; the three before it under.
+    /// The latest title in full: what it is, then where its link comes from and when; the four before it under.
     private func latestBody(_ latest: SpottedTitle) -> some View {
         Tile {
             header
