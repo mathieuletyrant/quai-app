@@ -185,8 +185,10 @@ struct DemoHomeTests {
         #expect(try await !client.getServices().ok.body.json.items.isEmpty)
         _ = try await client.getPreferences().ok.body.json
         _ = try await client.updateDevice(body: .json(.init(quiet: true))).noContent
-        await #expect(throws: ConnectionError.refused("Not available in the demo home")) {
+        // The client wraps what a middleware throws; the screens read the refusal under it.
+        let refusal = await #expect(throws: ClientError.self) {
             _ = try await client.approveRequest(path: .init(id: "12")).noContent
         }
+        #expect(refusal?.underlyingError as? ConnectionError == .refused("Not available in the demo home"))
     }
 }
