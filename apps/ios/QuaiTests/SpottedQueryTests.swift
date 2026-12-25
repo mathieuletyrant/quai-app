@@ -163,7 +163,7 @@ struct SpottedQueryTests {
 
     @Test func anIdentificationSaysItsMethodItsEffortAndHowLongItTook() throws {
         let identified = try share(#""identification":"ready","clues":{},"method":"llm","effort":"high","tookSeconds":22.6"#)
-        #expect(identified.methodLabel == "AI")
+        #expect(identified.methodLabel == "Clues")
         #expect(identified.effort?.label == "High")
         #expect(identified.tookLabel == "23 s")
         #expect(try share(#""identification":"ready","clues":{},"method":"directId""#).methodLabel == "Link")

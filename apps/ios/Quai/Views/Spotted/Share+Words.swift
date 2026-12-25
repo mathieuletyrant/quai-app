@@ -34,11 +34,11 @@ extension Components.Schemas.Share {
         return ([source, clues.author, when] as [String?]).compactMap(\.self).joined(separator: " · ")
     }
 
-    /// How Spotarr identified: "AI", or "Link" when the link names the title itself; a way this version
-    /// doesn't know, in Spotarr's word.
+    /// How Spotarr identified: "Clues" (GLOSSARY: never "AI" in words people read), or "Link" when the link
+    /// names the title itself; a way this version doesn't know, in Spotarr's word.
     var methodLabel: String? {
         switch method {
-        case "llm": "AI"
+        case "llm": "Clues"
         case "directId": "Link"
         default: method
         }
