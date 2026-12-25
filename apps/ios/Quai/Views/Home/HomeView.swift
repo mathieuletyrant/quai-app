@@ -228,6 +228,10 @@ struct HomeView: View {
                 case .upcoming: UpcomingView()
                 }
             }
+            // A Spotted notification, tapped: its Share's page.
+            .sheet(item: $taps.share) { share in
+                ShareView(id: share.id, source: share.source)
+            }
             .navigationDestination(item: $tileTitles) { titles in
                 TileTitlesView(shows: titles).zooms(from: titles.tile, in: zoom)
             }
