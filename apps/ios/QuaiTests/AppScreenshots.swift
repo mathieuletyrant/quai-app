@@ -171,6 +171,21 @@ struct AppScreenshots {
         }
     }
 
+    /// The Spotted tile as its Latest view: the last title in full, the three before it under.
+    @Test(.enabled(if: everyScreen, "not a main screen")) func homeSpottedLatest() async throws {
+        let connection = try await Self.pairedConnection()
+        var preferences = try await connection.preferences()
+        preferences.homeTiles = HomeLayout(order: [.spottedLatest, .spotted], hidden: [], small: []).preferences
+        try await connection.save(preferences)
+        let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
+        try await Self.until("what was spotted and the library", timeout: .seconds(60)) {
+            connection.spotted != nil && connection.library != nil && connection.upcoming != nil
+                && connection.fixes != nil && connection.requests != nil
+        }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-spotted-latest")
+    }
+
     /// The Home scrolled to its end: the Added to library and Wanted tiles, the disk, the services and the trackers.
     @Test(.enabled(if: everyScreen, "not a main screen")) func homeBottom() async throws {
         let connection = try await Self.pairedConnection()

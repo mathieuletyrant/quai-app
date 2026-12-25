@@ -1,10 +1,15 @@
 import SwiftUI
 
-/// The Home's Spotted tile: large, the posters of the four titles spotted last; small, the last
-/// one; "Nothing spotted yet" until there is one, as the tile is the way into Spotted.
+/// The views of the Spotted tile: the four last posters side by side, or the latest title in full with the three before it.
+enum SpottedShownAs { case posters, latest }
+
+/// The Home's Spotted tile: large, the posters of the four titles spotted last, or the latest one
+/// with where and when it was spotted; small, the last one; "Nothing spotted yet" until there is
+/// one, as the tile is the way into Spotted.
 struct SpottedTile: View {
     let titles: [SpottedTitle]
     var small = false
+    var shownAs = SpottedShownAs.posters
     /// An Identification is on its way: the Home reads the tile again every few seconds, and its dot says so.
     var follows = false
 
@@ -16,12 +21,46 @@ struct SpottedTile: View {
     }
 
     var body: some View {
-        if small { smallBody } else { largeBody }
+        if small { smallBody } else if shownAs == .latest, let latest = shown.first { latestBody(latest) } else { largeBody }
+    }
+
+    private var header: some View {
+        TileHeader(title: "Spotted", systemImage: ServiceLook.symbol("spotarr"), color: ServiceLook.color("spotarr"), opens: true, follows: follows ? true : nil)
+    }
+
+    /// The latest title in full: what it is, then where its link comes from and when; the three before it under.
+    private func latestBody(_ latest: SpottedTitle) -> some View {
+        Tile {
+            header
+            HStack(alignment: .top, spacing: 14) {
+                Poster(url: PosterSize.small.url(latest.title.posterUrl), title: latest.title.title, cornerRadius: 10)
+                    .frame(width: 104)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(latest.title.title)
+                        .font(TileFont.headline)
+                        .foregroundStyle(TileInk.text)
+                        .lineLimit(2)
+                    TileCaption(text: latest.factsLine)
+                    TileCaption(text: latest.sourceLine())
+                    Spacer(minLength: 8)
+                    HStack(spacing: 8) {
+                        ForEach(shown.dropFirst()) { spotted in
+                            Poster(url: PosterSize.small.url(spotted.title.posterUrl), title: spotted.title.title, cornerRadius: 6)
+                                .frame(width: 40)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens Spotted")
     }
 
     private var largeBody: some View {
         Tile {
-            TileHeader(title: "Spotted", systemImage: ServiceLook.symbol("spotarr"), color: ServiceLook.color("spotarr"), opens: true, follows: follows ? true : nil)
+            header
             if shown.isEmpty { TileCaption(text: Self.nothingYet) }
             HStack(alignment: .top, spacing: 10) {
                 ForEach(shown) { spotted in

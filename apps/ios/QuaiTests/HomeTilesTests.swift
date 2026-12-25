@@ -142,7 +142,12 @@ struct HomeTilesTests {
         #expect(HomeTile.trackersRatio.viewName == "Ratio")
         #expect(HomeTile.forYou.viewName == nil)
         #expect(HomeTile.spotted.title == "Spotted")
-        #expect(HomeTile.spotted.views == [.spotted])
+        #expect(HomeTile.spotted.views == [.spotted, .spottedLatest])
+        #expect(HomeTile.spotted.viewName == "Posters")
+        #expect(HomeTile.spottedLatest.viewName == "Latest")
+        #expect(HomeTile.spottedLatest.kind == .spotted)
+        // The latest title in full needs the whole width.
+        #expect(HomeTile.spottedLatest.isLargeOnly)
         // Kept by a name an app from before skips.
         #expect(HomeTile.upcomingCalendar.rawValue == "upcoming:calendar")
     }
@@ -161,8 +166,8 @@ struct HomeTilesTests {
         // A kind with one view.
         #expect(standard.galleryViews(of: .services, differ: false) == [.services])
         // Spotted, only in a home with Spotarr: without it, no view to list.
-        #expect(standard.galleryViews(of: .spotted, differ: true) == [.spotted])
-        #expect(standard.galleryViews(of: .spotted, differ: true, among: { $0 != .spotted }).isEmpty)
+        #expect(standard.galleryViews(of: .spotted, differ: true) == [.spotted, .spottedLatest])
+        #expect(standard.galleryViews(of: .spotted, differ: true, among: { $0.kind != .spotted }).isEmpty)
     }
 
     @Test func theGalleryAddsATileAtTheSizeItDrawsItAndMarksThatSizeAlone() {

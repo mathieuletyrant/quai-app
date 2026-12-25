@@ -13,6 +13,7 @@ enum HomeTile: String, CaseIterable, Identifiable {
     case trackersRatio = "trackers:ratio"
     case storageTrend = "storage:trend"
     case storageFills = "storage:fills"
+    case spottedLatest = "spotted:latest"
     // The service tiles (GLOSSARY), in the Services tile's order.
     case radarr = "services:radarr"
     case sonarr = "services:sonarr"
@@ -48,6 +49,7 @@ enum HomeTile: String, CaseIterable, Identifiable {
         case .transfersSpeeds: .transfers
         case .trackersRatio: .trackers
         case .storageTrend, .storageFills: .storage
+        case .spottedLatest: .spotted
         default: self
         }
     }
@@ -56,7 +58,7 @@ enum HomeTile: String, CaseIterable, Identifiable {
     var isOtherView: Bool { kind != self }
 
     /// A view that needs the whole width: never small.
-    var isLargeOnly: Bool { self == .storageTrend }
+    var isLargeOnly: Bool { self == .storageTrend || self == .spottedLatest }
 
     /// A view drawn as a square alone: a service tile, never large.
     var isSmallOnly: Bool { service != nil }
@@ -99,6 +101,8 @@ enum HomeTile: String, CaseIterable, Identifiable {
         case .storage: "Now"
         case .storageTrend: "Trend"
         case .storageFills: "What Fills It"
+        case .spotted: "Posters"
+        case .spottedLatest: "Latest"
         default: nil
         }
     }
@@ -116,6 +120,8 @@ enum HomeTile: String, CaseIterable, Identifiable {
         case .storage: "internaldrive"
         case .storageTrend: "chart.xyaxis.line"
         case .storageFills: "square.stack.3d.up"
+        case .spotted: "rectangle.grid.1x2"
+        case .spottedLatest: "star"
         default: "square"
         }
     }

@@ -239,4 +239,21 @@ struct SpottedQueryTests {
         title.title.rating = nil
         #expect(title.caption(now: now, locale: Locale(identifier: "en_US")) == "2 days ago")
     }
+
+    /// The Latest view's two lines: what the title is, then where its link comes from and when.
+    @Test func latestViewSaysWhatWhereAndWhen() throws {
+        var title = try #require(try spotted().items.first)
+        title.source = "www.instagram.com"
+        title.spottedAt = 1_000_000
+        title.title.kind = .movie
+        title.title.year = 2025
+        title.title.rating = 7.6
+        let now = Date(timeIntervalSince1970: 1_000_000 + 2 * 86_400)
+        #expect(title.factsLine == "Movie · 2025 · ★ 7.6")
+        #expect(title.sourceLine(now: now, locale: Locale(identifier: "en_US")) == "instagram · 2 days ago")
+        // Without a rating or a year: the kind alone.
+        title.title.rating = nil
+        title.title.year = nil
+        #expect(title.factsLine == "Movie")
+    }
 }

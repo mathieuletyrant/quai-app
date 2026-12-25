@@ -308,7 +308,7 @@ Added to library, Downloaded and Wanted open their titles on a screen of their o
 On a wide screen (iPhone Duo open, an iPhone on its side) the Home has two columns, and the whole width is a
 column's: the same order, left then right.
 Arranged on the Home itself: a tile's long press resizes or removes it (*Remove*), moves it to another board, opens the **Tile gallery**, or edits the Home (*Edit Home*, also at the foot of the Home), where tiles
-are dragged onto one another to move. Some tiles have several *views* (Upcoming: list, calendar; Trackers: downloads, ratio; Transfers: 24 hours, speeds; Storage: now, trend (large only), what fills it; Services: all, and a **Service tile** for each service the home has (small only)), each a tile of its own (`upcoming:calendar`): two views of one tile can be on the Home at once, and a tile's long press shows it as another of its views, in its place (its views listed there, the one it has checked, as its sizes are: *Small*, *Large*). Part of its preferences. A tile with nothing to show stays out wherever it is placed, but Services, which always
+are dragged onto one another to move. Some tiles have several *views* (Upcoming: list, calendar; Trackers: downloads, ratio; Transfers: 24 hours, speeds; Storage: now, trend (large only), what fills it; Spotted: posters, latest (large only); Services: all, and a **Service tile** for each service the home has (small only)), each a tile of its own (`upcoming:calendar`): two views of one tile can be on the Home at once, and a tile's long press shows it as another of its views, in its place (its views listed there, the one it has checked, as its sizes are: *Small*, *Large*). Part of its preferences. A tile with nothing to show stays out wherever it is placed, but Services, which always
 has the services' state to show. To fix, Requests and Alerts aren't tiles: they are the Home counts.
 Nor is the VPN tile arranged: it is there only while the VPN is down, before the others (VPN).
 _Avoid_: dashboard, widgets; variant (a view)
@@ -882,7 +882,7 @@ _Avoid_: evidence, metadata, context
 _Avoid_: prompt, note, comment
 
 **Spotted** (`SpottedView`, `SpottedTile`). The screen, the Home tile and the notification of what Spotarr found. The tile
-shows the four titles spotted last (small, the last one) and opens the screen; no tile in a home without Spotarr; with
+shows the four titles spotted last (small, the last one) and opens the screen; its *Latest* view shows the last one in full (what it is, where its link comes from, when) over the three before it; no tile in a home without Spotarr; with
 it, the tile is there even before anything is spotted, as the way to Spotted and its Link. Quai reads Spotarr only when the Home or Spotted is shown, and during an **Identification**. A *spotted* title is a
 **Candidate** as Quai shows it: once, whatever the number of Shares that found it, with the latest of them. It is
 *In library* or it is not, and nothing else: not "Requested", not a download's progress, not "To add". Quai works

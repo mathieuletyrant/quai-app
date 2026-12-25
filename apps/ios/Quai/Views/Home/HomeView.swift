@@ -457,7 +457,7 @@ struct HomeView: View {
     /// Whether a view is offered, in the gallery and in a tile's menu: a service tile only for a
     /// service the home has, Spotted only in a home with Spotarr.
     private func offers(_ tile: HomeTile) -> Bool {
-        if tile == .spotted { return connection.offersSpotted }
+        if tile.kind == .spotted { return connection.offersSpotted }
         return tile.service == nil || has(tile)
     }
 
@@ -517,7 +517,7 @@ struct HomeView: View {
         case .transfers, .transfersSpeeds: transfersTile(tile, small: small)
         case .trackers, .trackersRatio: trackersTile(tile, small: small)
         case .forYou: forYouTile(small: small)
-        case .spotted: spottedTile(small: small)
+        case .spotted, .spottedLatest: spottedTile(tile, small: small)
         // A service tile is drawn by `content`.
         default: EmptyView()
         }
@@ -637,9 +637,9 @@ struct HomeView: View {
     }
 
     /// The titles spotted last, or that nothing is yet: the only way into Spotted and its Link.
-    @ViewBuilder private func spottedTile(small: Bool) -> some View {
+    @ViewBuilder private func spottedTile(_ tile: HomeTile, small: Bool) -> some View {
         if let titles = connection.spotted?.items {
-            opening(.spotted) { SpottedView() } label: { SpottedTile(titles: titles, small: small, follows: connection.spotted?.isIdentifying == true) }
+            opening(.spotted) { SpottedView() } label: { SpottedTile(titles: titles, small: small, shownAs: tile == .spottedLatest ? .latest : .posters, follows: connection.spotted?.isIdentifying == true) }
                 .accessibilityIdentifier("spotted-tile")
         }
     }

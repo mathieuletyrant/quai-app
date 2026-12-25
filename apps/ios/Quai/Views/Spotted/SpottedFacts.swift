@@ -66,12 +66,26 @@ struct SpottedFacts: RawRepresentable, Equatable {
 extension SpottedTitle {
     /// Under a poster: "2 days ago · ★ 7.6"; when it was spotted, then its rating if it has one.
     func caption(now: Date = .now, locale: Locale = .current) -> String {
+        ([when(now: now, locale: locale), Rating.label(title.rating)] as [String?]).compactMap(\.self).joined(separator: " · ")
+    }
+
+    /// On the Spotted tile's Latest view: "Movie · 2025 · ★ 7.6"; what it is, then its rating if it has one.
+    var factsLine: String {
+        ([title.facts, Rating.label(title.rating)] as [String?]).compactMap(\.self).joined(separator: " · ")
+    }
+
+    /// On the Spotted tile's Latest view: "instagram · 2 days ago"; where its link comes from, then when.
+    func sourceLine(now: Date = .now, locale: Locale = .current) -> String {
+        "\(SpottedFact.site(of: source)) · \(when(now: now, locale: locale))"
+    }
+
+    /// When it was spotted, from now: "2 days ago".
+    private func when(now: Date, locale: Locale) -> String {
         let formatter = RelativeDateTimeFormatter()
         formatter.locale = locale
         formatter.dateTimeStyle = .named
         // A clock a little ahead of the iPhone's: never "in 3 seconds".
-        let when = formatter.localizedString(for: min(Date(timeIntervalSince1970: spottedAt), now), relativeTo: now)
-        return ([when, Rating.label(title.rating)] as [String?]).compactMap(\.self).joined(separator: " · ")
+        return formatter.localizedString(for: min(Date(timeIntervalSince1970: spottedAt), now), relativeTo: now)
     }
 
     /// A cell as VoiceOver says it: its title, whether it is in library, then the facts its poster shows.
