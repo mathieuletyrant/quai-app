@@ -270,7 +270,7 @@ describe("POST /api/spotted", () => {
   it.effect("a link Spotarr refuses, or Spotarr silent: refused at once, in words; nothing is kept for later", () =>
     Effect.gen(function*() {
       const refused = yield* phoneOn({ [rpc("CreateShare")]: refusal(400, "create-refused") })
-      expect(yield* Effect.flip(refused.api.send({ payload: { url: "ftp://x" } }))).toMatchObject({
+      expect(yield* Effect.flip(refused.api.send({ payload: { url: "https://x.test/refused" } }))).toMatchObject({
         _tag: "SpottedFailed",
         message: "url: only http and https links"
       })
@@ -286,6 +286,24 @@ describe("POST /api/spotted", () => {
       const { api, home } = yield* phoneOn()
       yield* Effect.flip(api.send({ payload: { url: "" } }))
       expect(asked(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("only a web link is taken: spaces, another scheme and a bare word are refused before Spotarr is asked", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn()
+      for (
+        const url of ["   ", "file:///etc/passwd", "ftp://x.test/a", "javascript:alert(1)", "x.test/a", "https://"]
+      ) {
+        yield* Effect.flip(api.send({ payload: { url } }))
+      }
+      expect(asked(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a link not identified yet doesn't read the library", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn()
+      yield* api.send({ payload: { url: "https://www.instagram.com/reel/abc/" } })
+      expect(home.calls.filter((call) => call.service === "radarr" || call.service === "sonarr")).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 })
 
