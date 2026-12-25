@@ -307,6 +307,29 @@ describe("POST /api/spotted", () => {
     }).pipe(Effect.provide(TestApp)))
 })
 
+describe("a changed Share and the library", () => {
+  const library = (home: FakeHome) =>
+    home.calls.filter((call) => call.service === "radarr" || call.service === "sonarr")
+
+  it.effect("a link Spotarr identifies at once has its titles placed in the library", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ [rpc("CreateShare")]: "spotarr/share.json" })
+      const share = yield* api.send({ payload: { url: "https://www.themoviedb.org/movie/693134" } })
+      expect(share.candidates.map((candidate) => [candidate.title.title, candidate.title.state])).toEqual([
+        ["Dune: Part Two", "available"],
+        ["Dune", "requestable"]
+      ])
+      expect(library(home).length).toBeGreaterThan(0)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a retry, queued again without a title, doesn't read the library", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn()
+      yield* api.retry({ params: { id: "shr_1" }, payload: {} })
+      expect(library(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+})
+
 describe("POST /api/spotted/:id/retry", () => {
   it.effect("passes the Hint and the effort, and answers the Share queued again", () =>
     Effect.gen(function*() {

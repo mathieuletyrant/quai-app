@@ -10,26 +10,16 @@ enum Received: Equatable {
     /// "Watch this https://…").
     init(links: [URL], texts: [String]) {
         let written = texts.flatMap(Self.links(in:))
-        if let link = (links + written).first(where: Self.isWeb) {
+        if let link = (links + written).first(where: SpottedLimits.isWeb) {
             self = .link(link)
         } else {
             self = .nothing
         }
     }
 
-    /// How much of a shared text is read for a link, in characters.
-    private static let readOfAText = 10_000
-
-    private static func isWeb(_ link: URL) -> Bool {
-        let scheme = link.scheme?.lowercased()
-        return scheme == "http" || scheme == "https"
-    }
-
     private static func links(in text: String) -> [URL] {
-        // A link is looked for at the text's start only: a whole document shared isn't read through.
-        let start = String(text.prefix(readOfAText))
         let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
-        let found = detector?.matches(in: start, options: [], range: NSRange(start.startIndex..., in: start)) ?? []
+        let found = detector?.matches(in: text, options: [], range: NSRange(text.startIndex..., in: text)) ?? []
         return found.compactMap(\.url)
     }
 }
