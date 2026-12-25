@@ -6,9 +6,15 @@ extension Connection {
     /// Whether the home has Spotarr, as the alerts say; false until known, so a home without it never shows Spotted.
     var offersSpotted: Bool { alerts?.services?.contains(.spotarr) ?? false }
 
-    /// Spotarr's whole history, read when the screen asks: Quai Home keeps none of it.
+    /// Spotarr's whole history, read when Spotted or the Home asks: Quai Home keeps none of it.
     func loadSpotted() async {
         await read(\.spotted) { try await $0.listSpotted().ok.body.json }
+    }
+
+    /// Spotted for the Home's tile, only in a home with Spotarr: the alerts say so, read first when the Home hasn't yet.
+    func loadSpottedForHome() async {
+        if alerts == nil { await loadAlerts() }
+        if offersSpotted { await loadSpotted() }
     }
 
     /// A Share in full, for its page.

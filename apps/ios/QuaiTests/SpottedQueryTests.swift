@@ -37,6 +37,17 @@ struct SpottedQueryTests {
         try query.titles(of: spotted().items).map(\.title.title)
     }
 
+    @Test func theHomeTileShowsTheFourTitlesSpottedLastAndASmallOneTheLast() throws {
+        let items = try spotted().items
+        // Whatever order they come in: the latest spotted first.
+        let large = SpottedTile.latest(of: Array(items.reversed()), small: false)
+        #expect(large.map(\.title.title) == ["The Runner", "Été 85", "Arrival", "Nero"])
+        #expect(SpottedTile.latest(of: items, small: true).map(\.title.title) == ["The Runner"])
+        // Fewer than four, or none: as many as there are.
+        #expect(SpottedTile.latest(of: Array(items.prefix(2)), small: false).count == 2)
+        #expect(SpottedTile.latest(of: [], small: false).isEmpty)
+    }
+
     @Test func recentlySpottedUntilTheIPhoneChooses() throws {
         #expect(SpottedQuery().sort == .recent)
         #expect(try titles(SpottedQuery()) == ["The Runner", "Été 85", "Arrival", "Nero"])

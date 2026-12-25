@@ -301,7 +301,7 @@ health*, *Not connectable*, *VPN down*; *Planned deletion*, *Import blocked*, *S
 *Planned deletion*, *Stuck removal*, *Seed cleanup* (gone); *Today's releases*, with its time.
 
 **Home tiles** (`homeTiles`, `HomeLayout`). The tiles of the app's Home tab (Upcoming, *Added to
-library*, Wanted, *Downloaded*, *For you*, Storage, Services, Transfers, Trackers), on the **Board** and in the order an iPhone chose, without the ones it removed,
+library*, Wanted, *Downloaded*, *For you*, *Spotted*, Storage, Services, Transfers, Trackers), on the **Board** and in the order an iPhone chose, without the ones it removed,
 each *large* (the whole width) or *small* (half of it: two small tiles in a row share it, a small one
 before a large one stays alone on its half; Added to library and Wanted small until chosen otherwise).
 Added to library, Downloaded and Wanted open their titles on a screen of their own (`TileTitles`), newest first: the **Library**'s order and filter stay the iPhone's.
@@ -881,7 +881,9 @@ _Avoid_: evidence, metadata, context
 **Hint**. The sentence someone gives with a retry, to help the **Identification**: "the Korean show".
 _Avoid_: prompt, note, comment
 
-**Spotted**. The screen, the Home tile and the notification of what Spotarr found. A *spotted* title is a
+**Spotted** (`SpottedView`, `SpottedTile`). The screen, the Home tile and the notification of what Spotarr found. The tile
+shows the four titles spotted last (small, the last one) and opens the screen; no tile in a home without Spotarr, nor
+while nothing is spotted. Quai reads Spotarr only when the Home or Spotted is shown, and during an **Identification**. A *spotted* title is a
 **Candidate** as Quai shows it: once, whatever the number of Shares that found it, with the latest of them. It is
 *In library* or it is not, and nothing else: not "Requested", not a download's progress, not "To add". Quai works
 that out from its own **Library**, as for a **Search** result; Spotarr's own library state isn't read. A spotted

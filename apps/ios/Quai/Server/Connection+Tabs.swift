@@ -16,6 +16,10 @@ extension Connection {
             if tab == .home, homeLayout.isOn(.storageTrend) {
                 group.addTask { await self.loadStorageWeek() }
             }
+            // What Spotarr found, only for its tile.
+            if tab == .home, homeLayout.isOn(.spotted) {
+                group.addTask { await self.loadSpottedForHome() }
+            }
         }
     }
 

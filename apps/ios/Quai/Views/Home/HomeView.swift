@@ -206,6 +206,10 @@ struct HomeView: View {
                 // The gallery reads them each time it opens: closed, nothing reads them again unless the tile is on the Home.
                 if showsGallery || (layout.isOn(.storageTrend) && connection.storageWeek == nil) { await connection.loadStorageWeek() }
             }
+            // The gallery draws the Spotted tile even off the Home: read for it, when the Home didn't.
+            .task(id: showsGallery) {
+                if showsGallery, connection.spotted == nil { await connection.loadSpottedForHome() }
+            }
             // Once this iPhone's Home is read: the views it chose before each was a tile of its own.
             .task(id: connection.devicePreferences != nil) { keepShownAs() }
             // A notification that names a screen, tapped.
@@ -414,6 +418,8 @@ struct HomeView: View {
         // A home without a download client has none.
         case .transfers: transfersReading != nil
         case .trackers: !(connection.trackersTile?.rows.isEmpty ?? true)
+        // A home without Spotarr has none.
+        case .spotted: connection.offersSpotted && !(connection.spotted?.items.isEmpty ?? true)
         default: !(connection.suggestions?.items.isEmpty ?? true)
         }
     }
@@ -429,8 +435,11 @@ struct HomeView: View {
     }
 
     /// Whether a view is offered, in the gallery and in a tile's menu: a service tile only for a
-    /// service the home has.
-    private func offers(_ tile: HomeTile) -> Bool { tile.service == nil || has(tile) }
+    /// service the home has, Spotted only in a home with Spotarr.
+    private func offers(_ tile: HomeTile) -> Bool {
+        if tile == .spotted { return connection.offersSpotted }
+        return tile.service == nil || has(tile)
+    }
 
     /// Whether the views of a tile's kind draw differently now: the tile's menu and the gallery offer
     /// a second one only then. Trackers' only once its downloads are counted, Transfers' only while
@@ -488,6 +497,7 @@ struct HomeView: View {
         case .transfers, .transfersSpeeds: transfersTile(tile, small: small)
         case .trackers, .trackersRatio: trackersTile(tile, small: small)
         case .forYou: forYouTile(small: small)
+        case .spotted: spottedTile(small: small)
         // A service tile is drawn by `content`.
         default: EmptyView()
         }
@@ -603,6 +613,14 @@ struct HomeView: View {
     @ViewBuilder private func forYouTile(small: Bool) -> some View {
         if let ideas = connection.suggestions?.items, !ideas.isEmpty {
             opening(.forYou) { ForYouView() } label: { ForYouTile(ideas: ideas, small: small) }
+        }
+    }
+
+    /// Only while Spotarr found a title: the ones spotted last. It opens Spotted.
+    @ViewBuilder private func spottedTile(small: Bool) -> some View {
+        if let titles = connection.spotted?.items, !titles.isEmpty {
+            opening(.spotted) { SpottedView() } label: { SpottedTile(titles: titles, small: small) }
+                .accessibilityIdentifier("spotted-tile")
         }
     }
 

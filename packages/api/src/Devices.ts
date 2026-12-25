@@ -144,7 +144,7 @@ export const ShownActivities = Schema.Struct({
 
 /**
  * The Home tab's tiles as this iPhone set them (GLOSSARY: Home tiles), by name: `toFix`, `requests`,
- * `upcoming`, `alerts`, `recentlyAdded` (Added to library), `wanted`, `downloaded`, `forYou`, `storage`, `services`, `transfers`, `trackers`. Names, not a closed list: an app that
+ * `upcoming`, `alerts`, `recentlyAdded` (Added to library), `wanted`, `downloaded`, `forYou`, `spotted`, `storage`, `services`, `transfers`, `trackers`. Names, not a closed list: an app that
  * doesn't know one skips it, and a tile missing from `order` goes last.
  */
 export const HomeTiles = Schema.Struct({

@@ -70,8 +70,10 @@ struct AppScreenshots {
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
         // The alerts too: the Home counts read them in their own loop.
         // The first reads of the preview server, cold on a runner still busy with the build: slow.
+        // What Spotarr found too, for the Spotted tile.
         try await Self.until("the Home's tiles and counts", timeout: .seconds(60)) {
             connection.fixes != nil && connection.requests != nil && connection.upcoming != nil && connection.alerts != nil
+                && connection.spotted != nil
         }
         try await Self.settle()
         Self.screenshot(window, "01-home")
@@ -87,13 +89,14 @@ struct AppScreenshots {
         launch.phase = .active
         try await Self.until("the Home's tiles") {
             connection.fixes != nil && connection.requests != nil && connection.upcoming != nil && connection.library != nil
-                && connection.trackersTile != nil && connection.services != nil
+                && connection.trackersTile != nil && connection.services != nil && connection.spotted != nil
         }
         try await Self.settle()
         let asked = try await Self.requests(of: connection)
         let reads = [
             "/api/fixes", "/api/devices/me/preferences", "/api/requests", "/api/suggestions", "/api/upcoming",
             "/api/library", "/api/library/downloaded", "/api/services", "/api/trackers", "/api/storage/seeding-only",
+            "/api/spotted",
         ]
         for path in reads {
             #expect(asked["GET \(path)"] == 1, "GET \(path) went \(asked["GET \(path)"] ?? 0) times")
@@ -289,6 +292,7 @@ struct AppScreenshots {
         let window = try Self.show(HomeView(tab: .constant(.home), gallery: true).tint(.quaiAccent).preferredColorScheme(.dark), connection)
         try await Self.until("the Home's tiles, the library and the trackers", timeout: .seconds(60)) {
             connection.upcoming != nil && connection.library != nil && connection.trackersTile != nil && connection.services != nil
+                && connection.spotted != nil
         }
         try await Self.settle()
         Self.screenshot(window, "01-home-tile-gallery")

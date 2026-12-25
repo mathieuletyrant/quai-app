@@ -8,7 +8,7 @@ struct TileGallery<Preview: View>: View {
     let layout: HomeLayout
     /// Whether a kind's views draw differently now.
     let differ: (HomeTile) -> Bool
-    /// Whether a view is offered at all: a service tile only for a service the home has.
+    /// Whether a view is offered at all: a service tile only for a service the home has, Spotted only with Spotarr.
     let offered: (HomeTile) -> Bool
     /// A tile, and whether it is added small.
     let add: (HomeTile, Bool) -> Void
@@ -41,19 +41,22 @@ struct TileGallery<Preview: View>: View {
                     .accessibilityIdentifier("tile-gallery-size")
                 ForEach(HomeTile.kinds) { kind in
                     let views = layout.galleryViews(of: kind, differ: differ(kind), among: offered)
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(kind.title)
-                            .font(QuaiFont.headline)
-                            .foregroundStyle(Palette.primaryText)
-                            .accessibilityAddTraits(.isHeader)
-                        if small {
-                            // A view that needs the whole width is among the large ones only.
-                            LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
-                                ForEach(views.filter { !$0.isLargeOnly }) { item($0, alone: views.count == 1) }
+                    // A kind the home has no view of (Spotted without Spotarr) isn't listed.
+                    if !views.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(kind.title)
+                                .font(QuaiFont.headline)
+                                .foregroundStyle(Palette.primaryText)
+                                .accessibilityAddTraits(.isHeader)
+                            if small {
+                                // A view that needs the whole width is among the large ones only.
+                                LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+                                    ForEach(views.filter { !$0.isLargeOnly }) { item($0, alone: views.count == 1) }
+                                }
+                            } else {
+                                // A service tile is a square alone: among the small ones only.
+                                ForEach(views.filter { !$0.isSmallOnly }) { item($0, alone: views.count == 1) }
                             }
-                        } else {
-                            // A service tile is a square alone: among the small ones only.
-                            ForEach(views.filter { !$0.isSmallOnly }) { item($0, alone: views.count == 1) }
                         }
                     }
                 }
