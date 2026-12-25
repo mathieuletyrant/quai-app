@@ -154,6 +154,23 @@ struct AppScreenshots {
         Self.screenshot(page, "08-spotted-share")
     }
 
+    /// The Spotted tile on the Home, small then large, with Added to library beside it.
+    @Test(.enabled(if: everyScreen, "not a main screen")) func homeSpotted() async throws {
+        let connection = try await Self.pairedConnection()
+        for (name, small) in [("small", [HomeTile.spotted, .addedToLibrary]), ("large", [])] {
+            var preferences = try await connection.preferences()
+            preferences.homeTiles = HomeLayout(order: [.spotted, .addedToLibrary], hidden: [], small: Set(small)).preferences
+            try await connection.save(preferences)
+            let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
+            try await Self.until("what was spotted and the library", timeout: .seconds(60)) {
+                connection.spotted != nil && connection.library != nil && connection.upcoming != nil
+                    && connection.fixes != nil && connection.requests != nil
+            }
+            try await Self.settle()
+            Self.screenshot(window, "01-home-spotted-\(name)")
+        }
+    }
+
     /// The Home scrolled to its end: the Added to library and Wanted tiles, the disk, the services and the trackers.
     @Test(.enabled(if: everyScreen, "not a main screen")) func homeBottom() async throws {
         let connection = try await Self.pairedConnection()

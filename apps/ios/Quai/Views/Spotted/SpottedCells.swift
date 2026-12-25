@@ -77,14 +77,9 @@ struct SpottedTitleCell: View {
     private var poster: some View {
         VStack(alignment: .leading, spacing: 6) {
             Poster(url: PosterSize.grid.url(title.posterUrl), title: title.title, cornerRadius: 12)
-                .overlay(alignment: .top) {
-                    HStack(alignment: .top, spacing: 4) {
-                        factBadges
-                        Spacer(minLength: 0)
-                        posterBadge
-                    }
-                    .padding(6)
-                }
+                .overlay(alignment: .topLeading) { factBadges.padding(6) }
+                // At the poster's foot: beside the facts, neither had the room to be read whole.
+                .overlay(alignment: .bottomLeading) { posterBadge.padding(6) }
             Text(title.title)
                 .font(.system(.caption, weight: .semibold))
                 .foregroundStyle(Palette.primaryText)
@@ -99,14 +94,8 @@ struct SpottedTitleCell: View {
 
     private var smallPoster: some View {
         Poster(url: PosterSize.grid.url(title.posterUrl), title: title.title, cornerRadius: 10)
-            .overlay(alignment: .topLeading) {
-                // Hardly a badge fits beside another on a small poster: all down the left, In library first.
-                VStack(alignment: .leading, spacing: 4) {
-                    posterBadge
-                    factBadges
-                }
-                .padding(4)
-            }
+            .overlay(alignment: .topLeading) { factBadges.padding(4) }
+            .overlay(alignment: .bottomLeading) { posterBadge.padding(4) }
     }
 
     private var card: some View {
