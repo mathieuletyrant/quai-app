@@ -87,7 +87,7 @@ struct SpottedSheetContent: View {
     private func rows(_ titles: [Components.Schemas.SearchResult]) -> some View {
         VStack(spacing: 14) {
             ForEach(titles, id: \.self) { title in
-                SpottedSheetRow(title: title, requests: requests, open: open)
+                SpottedSheetRow(title: title, sharePage: page, requests: requests, open: open)
             }
         }
     }
@@ -161,6 +161,8 @@ private struct IdentifyingBar: View {
 /// A spotted title in the share sheet: its poster, its name and facts, then In library or its Add (or Request) button.
 private struct SpottedSheetRow: View {
     let title: Components.Schemas.SearchResult
+    /// The Share's page in Quai, for a title no Title link names.
+    let sharePage: URL?
     let requests: Bool
     let open: @MainActor (URL) -> Void
 
@@ -189,7 +191,7 @@ private struct SpottedSheetRow: View {
     }
 
     @ViewBuilder private var offer: some View {
-        switch SpottedSheet.offer(for: title) {
+        switch SpottedSheet.offer(for: title, sharePage: sharePage) {
         case .inLibrary:
             Text("In library")
                 .font(.footnote.weight(.semibold))

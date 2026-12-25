@@ -73,15 +73,16 @@ enum SpottedSheet: Equatable {
     /// What a spotted title's row ends with.
     enum Offer: Equatable {
         case inLibrary
-        /// Its Add (or Request) button opens this Title link: Quai adds it, as from Search.
+        /// Its Add (or Request) button opens this link in Quai, which adds it: its Title link, else its Share's page.
         case add(URL)
         /// Not in library, and no link names it.
         case nothing
     }
 
-    /// In library or not, and nothing else (GLOSSARY: Spotted).
-    static func offer(for title: Components.Schemas.SearchResult) -> Offer {
+    /// In library or not, and nothing else (GLOSSARY: Spotted). A title no Title link names (a series, which Spotarr
+    /// knows by its TMDB id alone) opens its Share's page instead, where it is added.
+    static func offer(for title: Components.Schemas.SearchResult, sharePage: URL?) -> Offer {
         if title.state == .available { return .inLibrary }
-        return TitleLink.url(for: title).map(Offer.add) ?? .nothing
+        return (TitleLink.url(for: title) ?? sharePage).map(Offer.add) ?? .nothing
     }
 }

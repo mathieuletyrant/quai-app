@@ -125,17 +125,24 @@ struct ShareSheetTests {
     // A spotted title: In library or not, and nothing else.
 
     @Test func aTitleInTheLibrarySaysSo() {
-        #expect(SpottedSheet.offer(for: title("Arrival", .available)) == .inLibrary)
+        #expect(SpottedSheet.offer(for: title("Arrival", .available), sharePage: nil) == .inLibrary)
     }
 
     @Test func aTitleNotInTheLibraryOpensInQuaiToBeAdded() throws {
-        #expect(try SpottedSheet.offer(for: title("Dune")) == .add(#require(URL(string: "quai://movie/603"))))
+        #expect(try SpottedSheet.offer(for: title("Dune"), sharePage: nil) == .add(#require(URL(string: "quai://movie/603"))))
         let series = SearchResult(kind: .series, tvdbId: 371_980, title: "Severance", state: .requestable)
-        #expect(try SpottedSheet.offer(for: series) == .add(#require(URL(string: "quai://series/371980"))))
+        #expect(try SpottedSheet.offer(for: series, sharePage: nil) == .add(#require(URL(string: "quai://series/371980"))))
+    }
+
+    /// Spotarr knows a series by its TMDB id, a Title link by its TVDB id.
+    @Test func aSeriesAsSpotarrGivesItOpensItsSharesPage() throws {
+        let series = SearchResult(kind: .series, tmdbId: 95_396, title: "Severance", state: .requestable)
+        let page = try #require(ShareLink.url(id: "shr_1", source: "instagram.com"))
+        #expect(SpottedSheet.offer(for: series, sharePage: page) == .add(page))
     }
 
     @Test func aTitleNoLinkNamesHasNoButton() {
-        #expect(SpottedSheet.offer(for: title("Unknown", tmdb: nil)) == .nothing)
+        #expect(SpottedSheet.offer(for: title("Unknown", tmdb: nil), sharePage: nil) == .nothing)
     }
 
     @Test func aTitlesFactsSayItsKindYearAndRating() {
