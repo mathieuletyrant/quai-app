@@ -9,6 +9,7 @@ struct ShareView: View {
     let source: String
     @Environment(Connection.self) private var connection
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var share: Components.Schemas.Share?
     /// Why it couldn't be read.
     @State private var failure: String?
@@ -18,6 +19,10 @@ struct ShareView: View {
     @State private var confirmsDelete = false
 
     private var identifying: Bool { share?.identification.isIdentifying == true }
+    /// Read again every few seconds: only while its Identification is on its way, the app in front and nothing over the page.
+    private var follows: Bool {
+        identifying && scenePhase == .active && !retrying && !confirmsDelete && !requests.coversItsScreen
+    }
 
     var body: some View {
         ScrollView {
@@ -41,7 +46,7 @@ struct ShareView: View {
             requests.requested = { _ in await connection.loadSpotted() }
             await load()
         }
-        .task(id: identifying) { await follow() }
+        .task(id: follows) { await follow() }
         .titleRequests(requests)
         .failureAlert(asking)
         .sheet(isPresented: $retrying) {
@@ -147,7 +152,7 @@ struct ShareView: View {
 
     /// Followed (GLOSSARY: Follow): the Share read again until its Identification ends.
     private func follow() async {
-        guard identifying else { return }
+        guard follows else { return }
         while !Task.isCancelled {
             try? await Task.sleep(for: SpottedFollow.period)
             if Task.isCancelled { return }

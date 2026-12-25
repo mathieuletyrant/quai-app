@@ -45,8 +45,10 @@ struct SpottedView: View {
     private var activeGenre: String? { query.activeGenre(in: items) }
     private var activeSource: String? { query.activeSource(in: items) }
     private var isNarrowed: Bool { show != .everything || activeGenre != nil || activeSource != nil }
-    /// Read again every few seconds: only while an Identification is on its way and the app in front.
-    private var follows: Bool { list?.isIdentifying == true && scenePhase == .active }
+    /// Read again every few seconds: only while an Identification is on its way, the app in front and nothing over the screen.
+    private var follows: Bool {
+        list?.isIdentifying == true && scenePhase == .active && opened == nil && !linking && !requests.coversItsScreen
+    }
 
     var body: some View {
         Screen {

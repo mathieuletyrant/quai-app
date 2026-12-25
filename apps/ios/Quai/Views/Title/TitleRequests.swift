@@ -27,6 +27,9 @@ final class TitleRequests {
 
     func state(of result: SearchResult) -> TitleState { states[result.id] ?? result.state }
 
+    /// Whether one of its pages is over the screen that lists the titles: a followed read waits (GLOSSARY: Follow).
+    var coversItsScreen: Bool { opened != nil || previewing != nil || adding != nil || picking != nil }
+
     func isWorking(on result: SearchResult) -> Bool { working == result.id }
 
     /// Its library page when Radarr or Sonarr has it, its preview otherwise. A title found in the

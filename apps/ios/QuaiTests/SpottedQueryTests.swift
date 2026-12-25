@@ -187,4 +187,11 @@ struct SpottedQueryTests {
         #expect(Candidate(title: title, confidence: 0.92).sure == "92%")
         #expect(Candidate(title: title).sure == nil)
     }
+
+    @Test func saysWhichLibraryDidNotAnswer() {
+        let one: [Components.Schemas.LibraryService] = [.sonarr]
+        #expect(one.inLibraryUnknown == "Sonarr didn't answer: its titles read as not in library. Pull to try again.")
+        let both: [Components.Schemas.LibraryService] = [.radarr, .sonarr]
+        #expect(both.inLibraryUnknown == "Radarr and Sonarr didn't answer: their titles read as not in library. Pull to try again.")
+    }
 }
