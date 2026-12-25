@@ -241,11 +241,14 @@ struct HomeView: View {
             }
             .task {
                 // The activities are read app-wide, for the live bar; the alerts while the Home is open.
+                var opening = true
                 while !Task.isCancelled {
                     await connection.loadAlerts()
+                    // The alerts failed when the Home opened, so Spotted went unread: read as soon as they say the home has
+                    // Spotarr. Not on the first turn, when the Home's own read is still on its way.
+                    if !opening, connection.offersSpotted, connection.spotted == nil { await connection.loadSpotted() }
+                    opening = false
                     try? await Task.sleep(for: .seconds(15))
-                    // The alerts failed when the Home opened, so Spotted went unread: read now that they say the home has Spotarr.
-                    if connection.offersSpotted, connection.spotted == nil { await connection.loadSpotted() }
                 }
             }
             // The Spotted tile, followed only while an Identification is on its way: its titles show as they are found.

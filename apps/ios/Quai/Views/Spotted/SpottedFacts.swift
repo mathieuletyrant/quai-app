@@ -81,16 +81,24 @@ extension SpottedTitle {
 
     /// When it was spotted, from now: "2 days ago".
     private func when(now: Date, locale: Locale) -> String {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.locale = locale
-        formatter.dateTimeStyle = .named
-        // A clock a little ahead of the iPhone's: never "in 3 seconds".
-        return formatter.localizedString(for: min(Date(timeIntervalSince1970: spottedAt), now), relativeTo: now)
+        SpottedWhen.ago(spottedAt, now: now, locale: locale)
     }
 
     /// A cell as VoiceOver says it: its title, whether it is in library, then the facts its poster shows.
     func spoken(facts: SpottedFacts) -> String {
         let said = SpottedFact.allCases.filter { facts[$0] }.compactMap { $0.spoken(of: self) }
         return ([spoken] + said).joined(separator: ", ")
+    }
+}
+
+/// When a Share was sent, as Spotted and a Share's page say it.
+enum SpottedWhen {
+    /// "2 days ago", "yesterday": epoch seconds, from now.
+    static func ago(_ seconds: Double, now: Date, locale: Locale) -> String {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = locale
+        formatter.dateTimeStyle = .named
+        // A clock a little ahead of the iPhone's: never "in 3 seconds".
+        return formatter.localizedString(for: min(Date(timeIntervalSince1970: seconds), now), relativeTo: now)
     }
 }

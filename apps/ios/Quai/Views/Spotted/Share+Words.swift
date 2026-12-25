@@ -26,11 +26,7 @@ extension Components.Schemas.Share {
 
     /// Under the title: "instagram.com · @cinema · 2 hours ago".
     func byline(now: Date = .now, locale: Locale = .current) -> String {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.locale = locale
-        formatter.dateTimeStyle = .named
-        // A clock a little ahead of the iPhone's: never "in 3 seconds".
-        let when = formatter.localizedString(for: min(Date(timeIntervalSince1970: sharedAt), now), relativeTo: now)
+        let when = SpottedWhen.ago(sharedAt, now: now, locale: locale)
         return ([source, clues.author, when] as [String?]).compactMap(\.self).joined(separator: " · ")
     }
 
