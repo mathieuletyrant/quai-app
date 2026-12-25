@@ -30,7 +30,7 @@ alert settings, the To fix kinds watched, hidden fixes), stored by Quai Home and
 
 **Service**. One app of the media stack Quai talks to: Radarr, Sonarr, Prowlarr, qBittorrent,
 Transmission, Deluge, rTorrent, Jellyfin, Plex, Silo, Seerr, Reclaimerr, Maintainerr, Cleanuparr,
-Gluetun, Bazarr.
+Gluetun, Bazarr, Spotarr.
 _Avoid_: app, integration (that is the domain's module for a service)
 
 **Download client** (`DownloadClient`, `packages/domain/src/integrations/downloadClient.ts`). The
@@ -853,6 +853,40 @@ _Avoid_: daily digest, today's calendar, a flow (it was one)
 
 **Home time**. The time zone a home's day follows: the one the most recently seen iPhone reports,
 else Quai Home's `QUAI_TZ`, else UTC.
+
+## Spotted
+
+**Spotarr**. The service that finds the movie or the series behind a link: a reel, a TikTok, a YouTube video, an
+article. Optional, like Maintainerr. For Quai it only identifies: its Rules, its Additions and its Jellyfin
+Collection aren't Quai's, and Quai never asks it to add a title.
+_Avoid_: identifier, AI (in words people read)
+
+**Share**. A link sent to Spotarr, and what follows from it: its **Identification**, its **Candidates**, its
+**Clues**. Spotarr's own word. A home's Shares are Spotarr's whole history, the same for every iPhone.
+_Avoid_: link (that is what a Share was made from), post, submission; not **Share report**, which sends a file
+
+**Identification**. Spotarr's work on a **Share**. A Share has one; a retry starts it again, with a **Hint** and an
+effort (low, medium, high) if given. Its states are Spotarr's: queued, processing, ready, no match, failed. The app
+says *Identifying* for the first two, *Nothing spotted* for the last two.
+_Avoid_: recognition, detection, analysis, scan
+
+**Candidate**. A title an **Identification** proposes, with how sure Spotarr is of it. A Share has none, one or
+several, the most likely first. Spotarr's own word, for a Share's page; in a list, Quai says **spotted** title.
+_Avoid_: match, result, guess; not the *candidates* Reclaimerr deletes
+
+**Clues**. What Spotarr read in a link, shown on its Share's page: the caption, the author, the subtitles; then
+its reasoning.
+_Avoid_: evidence, metadata, context
+
+**Hint**. The sentence someone gives with a retry, to help the **Identification**: "the Korean show".
+_Avoid_: prompt, note, comment
+
+**Spotted**. The screen, the Home tile and the notification of what Spotarr found. A *spotted* title is a
+**Candidate** as Quai shows it: once, whatever the number of Shares that found it, with the latest of them. It is
+*In library* or it is not, and nothing else: not "Requested", not a download's progress, not "To add". Quai works
+that out from its own **Library**, as for a **Search** result; Spotarr's own library state isn't read. A spotted
+title is added with Quai's own **Add** or **Request**, as the iPhone's *Add or request* says.
+_Avoid_: identified, found, discovered, suggestions (those are **For you**'s), watchlist
 
 ## What can go wrong
 

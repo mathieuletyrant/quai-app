@@ -8,7 +8,8 @@ import {
   isLaterDownloadClient,
   isLaterMediaServer,
   isMaintainerrService,
-  isSiloService
+  isSiloService,
+  isSpottingService
 } from "@quai/api"
 import {
   appReadsOf,
@@ -38,7 +39,8 @@ describe("what the app says it reads", () => {
       noWebhook: false,
       maintainerr: false,
       downloaded: false,
-      flowFollows: false
+      flowFollows: false,
+      spotarr: false
     })
     expect(current).toEqual({
       downloadClients: true,
@@ -49,7 +51,8 @@ describe("what the app says it reads", () => {
       noWebhook: false,
       maintainerr: false,
       downloaded: false,
-      flowFollows: false
+      flowFollows: false,
+      spotarr: false
     })
     expect(appReadsOf(" other , downloadClients ")).toEqual({
       downloadClients: true,
@@ -60,7 +63,8 @@ describe("what the app says it reads", () => {
       noWebhook: false,
       maintainerr: false,
       downloaded: false,
-      flowFollows: false
+      flowFollows: false,
+      spotarr: false
     })
     expect(appReadsOf("")).toEqual({
       downloadClients: false,
@@ -71,7 +75,8 @@ describe("what the app says it reads", () => {
       noWebhook: false,
       maintainerr: false,
       downloaded: false,
-      flowFollows: false
+      flowFollows: false,
+      spotarr: false
     })
     expect(appReadsOf("downloadclients")).toEqual({
       downloadClients: false,
@@ -82,7 +87,8 @@ describe("what the app says it reads", () => {
       noWebhook: false,
       maintainerr: false,
       downloaded: false,
-      flowFollows: false
+      flowFollows: false,
+      spotarr: false
     })
     expect(appReadsOf("downloadClients,mediaServers")).toEqual({
       downloadClients: true,
@@ -93,7 +99,8 @@ describe("what the app says it reads", () => {
       noWebhook: false,
       maintainerr: false,
       downloaded: false,
-      flowFollows: false
+      flowFollows: false,
+      spotarr: false
     })
   })
 
@@ -198,7 +205,8 @@ describe("what the app says it reads", () => {
       noWebhook: false,
       maintainerr: false,
       downloaded: false,
-      flowFollows: false
+      flowFollows: false,
+      spotarr: false
     })
     expect(appReadsOf("vpn")).toEqual({
       downloadClients: false,
@@ -209,7 +217,8 @@ describe("what the app says it reads", () => {
       noWebhook: false,
       maintainerr: false,
       downloaded: false,
-      flowFollows: false
+      flowFollows: false,
+      spotarr: false
     })
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(before))).toEqual(["qbittorrent", "radarr"])
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(appReadsOf("downloadClients,mediaServers")))).toEqual([
@@ -341,7 +350,8 @@ describe("what the app says it reads", () => {
       noWebhook: false,
       maintainerr: false,
       downloaded: false,
-      flowFollows: false
+      flowFollows: false,
+      spotarr: false
     })
     expect(["bazarr", "gluetun", "radarr"].filter(readable(readsVpn))).toEqual(["gluetun", "radarr"])
     expect(["bazarr", "gluetun", "radarr"].filter(readable(appReadsOf("vpn,subtitles")))).toHaveLength(3)
@@ -357,6 +367,28 @@ describe("what the app says it reads", () => {
         items: [{ ...down, source: "bazarr" }],
         enabled: ["serviceDown"],
         services: ["radarr", "bazarr"]
+      })
+    ).toEqual({ items: [down], enabled: ["serviceDown"], services: ["radarr"] })
+  })
+
+  it("Spotarr: among the services only for an app that says it reads it", () => {
+    expect(appReadsOf("spotarr").spotarr).toBe(true)
+    expect(["bazarr", "spotarr"].map(isSpottingService)).toEqual([false, true])
+    const beforeSpotarr = appReadsOf("vpn,subtitles")
+    expect(["spotarr", "bazarr", "radarr"].filter(readable(beforeSpotarr))).toEqual(["bazarr", "radarr"])
+    expect(["spotarr", "bazarr", "radarr"].filter(readable(appReadsOf("vpn,subtitles,spotarr")))).toHaveLength(3)
+    // Spotarr down stays for an app that can't read it, without its source; it isn't among the services.
+    const down = {
+      id: "serviceDown:spotarr:down",
+      kind: "serviceDown",
+      title: "Spotarr isn't answering",
+      since: 2
+    } as const
+    expect(
+      readableAlerts(beforeSpotarr, {
+        items: [{ ...down, source: "spotarr" }],
+        enabled: ["serviceDown"],
+        services: ["radarr", "spotarr"]
       })
     ).toEqual({ items: [down], enabled: ["serviceDown"], services: ["radarr"] })
   })

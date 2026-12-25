@@ -106,6 +106,10 @@ const about: Record<
     key: "Bazarr, Settings → General → Security → API Key.",
     example: "http://bazarr:6767"
   },
+  spotarr: {
+    key: "Spotarr, Settings → Access → API token.",
+    example: "http://spotarr:3000"
+  },
   gluetun: {
     key: "The apikey of a role in Gluetun's config.toml.",
     example: "http://gluetun:8000",

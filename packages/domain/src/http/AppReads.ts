@@ -11,6 +11,7 @@ import {
   isMaintainerrService,
   isNoWebhookAlertKind,
   isSiloService,
+  isSpottingService,
   isSubtitlesService,
   isVpnAlertKind,
   isVpnService
@@ -37,6 +38,8 @@ export interface AppReads {
   readonly downloaded: boolean
   /** The players and the viewers a playback flow follows, in its filter. */
   readonly flowFollows: boolean
+  /** Spotarr, among the services. */
+  readonly spotarr: boolean
 }
 
 export const AppReads = Context.Reference<AppReads>("quai/AppReads", {
@@ -49,7 +52,8 @@ export const AppReads = Context.Reference<AppReads>("quai/AppReads", {
     noWebhook: true,
     maintainerr: true,
     downloaded: true,
-    flowFollows: true
+    flowFollows: true,
+    spotarr: true
   })
 })
 
@@ -65,7 +69,8 @@ export const appReadsOf = (header: string | undefined): AppReads => {
     noWebhook: named.includes(appReads.noWebhook),
     maintainerr: named.includes(appReads.maintainerr),
     downloaded: named.includes(appReads.downloaded),
-    flowFollows: named.includes(appReads.flowFollows)
+    flowFollows: named.includes(appReads.flowFollows),
+    spotarr: named.includes(appReads.spotarr)
   }
 }
 
@@ -76,7 +81,8 @@ export const readable = (reads: AppReads) => (service: string): boolean =>
   (reads.vpn || !isVpnService(service)) &&
   (reads.subtitles || !isSubtitlesService(service)) &&
   (reads.silo || !isSiloService(service)) &&
-  (reads.maintainerr || !isMaintainerrService(service))
+  (reads.maintainerr || !isMaintainerrService(service)) &&
+  (reads.spotarr || !isSpottingService(service))
 
 /** Whether the app can read this kind of alert among a list's values. */
 export const readableKind = (reads: AppReads) => (kind: AlertKind): boolean =>

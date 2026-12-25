@@ -1,4 +1,4 @@
-import { DownloadClientService, MediaServerService, SubtitlesService, VpnService } from "./Service.ts"
+import { DownloadClientService, MediaServerService, SpottingService, SubtitlesService, VpnService } from "./Service.ts"
 
 /**
  * What the app says it can read, with each request: the app's client is generated from the
@@ -16,6 +16,7 @@ export const appReadsHeader = "x-quai-reads"
  * (`noWebhook`). Maintainerr (`maintainerr`), whose planned deletions an app from before reads only
  * Reclaimerr's of. Downloaded (`downloaded`), a flow's event an app from before reads as Imported. The players and
  * the viewers a playback flow follows (`flowFollows`), in its filter: an app from before reads a filter of nothing else.
+ * Spotarr (`spotarr`), among the services.
  */
 export const appReads = {
   downloadClients: "downloadClients",
@@ -26,7 +27,8 @@ export const appReads = {
   maintainerr: "maintainerr",
   noWebhook: "noWebhook",
   downloaded: "downloaded",
-  flowFollows: "flowFollows"
+  flowFollows: "flowFollows",
+  spotarr: "spotarr"
 } as const
 
 /** A download client an app from before `appReads.downloadClients` can't read: every one but qBittorrent. */
@@ -49,6 +51,13 @@ export const isVpnService = (service: string): boolean => VpnService.literals.so
 /** A service that finds subtitles, which an app from before `appReads.subtitles` can't read: Bazarr. */
 export const isSubtitlesService = (service: string): boolean =>
   SubtitlesService.literals.some((subtitles) => subtitles === service)
+
+/**
+ * A service that spots titles, which an app from before `appReads.spotarr` can't read: Spotarr.
+ * Temporary (docs/temporary-code.md).
+ */
+export const isSpottingService = (service: string): boolean =>
+  SpottingService.literals.some((spotting) => spotting === service)
 
 /** The alert kinds an app from before `appReads.vpn` can't read. */
 export const isVpnAlertKind = (kind: string): boolean => kind === "vpnDown"

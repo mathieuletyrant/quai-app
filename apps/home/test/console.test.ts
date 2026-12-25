@@ -637,6 +637,15 @@ describe("services page", () => {
       version: "1.6.3"
     })
     expect(verdict("bazarr", 401, "")).toEqual({ outcome: "refused", message: "Bazarr refused the key (HTTP 401)" })
+    expect(verdict("spotarr", 200, JSON.stringify({ version: "0.20.0" }))).toEqual({
+      outcome: "ok",
+      message: "Spotarr 0.20.0",
+      version: "0.20.0"
+    })
+    expect(verdict("spotarr", 401, JSON.stringify({ code: "unauthenticated" }))).toEqual({
+      outcome: "refused",
+      message: "Spotarr refused the key (HTTP 401)"
+    })
     expect(verdict("sonarr", 401, "")).toMatchObject({ outcome: "refused" })
     expect(verdict("sonarr", 500, "")).toMatchObject({ outcome: "failed" })
   })

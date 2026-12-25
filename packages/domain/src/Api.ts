@@ -14,6 +14,7 @@ import { LibraryHandlers } from "./http/LibraryHandlers.ts"
 import { PushHandlers } from "./http/PushHandlers.ts"
 import { RequestsHandlers } from "./http/RequestsHandlers.ts"
 import { ServicesHandlers } from "./http/ServicesHandlers.ts"
+import { SpottedHandlers } from "./http/SpottedHandlers.ts"
 import { StorageHandlers } from "./http/StorageHandlers.ts"
 import { ReportHandlers, SystemHandlers } from "./http/SystemHandlers.ts"
 import { TrackersHandlers } from "./http/TrackersHandlers.ts"
@@ -40,7 +41,8 @@ export const ApiLive = HttpApiBuilder.layer(QuaiApi, { openapiPath: "/api/openap
     ServicesHandlers,
     TrackersHandlers,
     TransfersHandlers,
-    ReportHandlers
+    ReportHandlers,
+    SpottedHandlers
   ]),
   Layer.provide([DeviceAuthLive, HomeRequiredLive])
 )

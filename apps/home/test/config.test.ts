@@ -106,6 +106,15 @@ describe("HomeConfig", () => {
       expect((yield* configFrom({})).gluetun).toBeNull()
     }))
 
+  it.effect("Spotarr takes its address and its API token; its address alone is only suggested", () =>
+    Effect.gen(function*() {
+      const config = yield* configFrom({ QUAI_SPOTARR_URL: "http://spotarr:3000/", QUAI_SPOTARR_API_KEY: "token" })
+      expect(config.spotarr?.url).toBe("http://spotarr:3000")
+      const alone = yield* configFrom({ QUAI_SPOTARR_URL: "http://spotarr:3000" })
+      expect([alone.spotarr, alone.suggestedUrls]).toEqual([null, { spotarr: "http://spotarr:3000" }])
+      expect((yield* configFrom({})).spotarr).toBeNull()
+    }))
+
   it.effect("Bazarr takes its address and its key; its address alone is only suggested", () =>
     Effect.gen(function*() {
       const config = yield* configFrom({ QUAI_BAZARR_URL: "http://bazarr:6767/", QUAI_BAZARR_API_KEY: "key" })

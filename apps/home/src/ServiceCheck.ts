@@ -33,7 +33,9 @@ export const checkPaths: Record<HomeProtocol.HomeService, string | { readonly pa
     cleanuparr: "/api/jobs/QueueCleaner",
     // Its VPN's status: refused (401) unless its role allows the route with this key.
     gluetun: "/v1/vpn/status",
-    bazarr: bazarrStatusRead.path
+    bazarr: bazarrStatusRead.path,
+    // Its version, by its RPC, which needs the token.
+    spotarr: probes.spotarr as { readonly path: string; readonly body: unknown }
   }
 
 const decodeVersion = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ version: Schema.String })))

@@ -29,6 +29,7 @@ enum HomeTile: String, CaseIterable, Identifiable {
     case maintainerr = "services:maintainerr"
     case cleanuparr = "services:cleanuparr"
     case bazarr = "services:bazarr"
+    case spotarr = "services:spotarr"
     case gluetun = "services:gluetun"
 
     var id: String { rawValue }

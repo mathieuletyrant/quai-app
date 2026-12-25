@@ -17,6 +17,7 @@ import { LibraryHandlers } from "@quai/domain/http/LibraryHandlers.ts"
 import { PushHandlers } from "@quai/domain/http/PushHandlers.ts"
 import { RequestsHandlers } from "@quai/domain/http/RequestsHandlers.ts"
 import { ServicesHandlers } from "@quai/domain/http/ServicesHandlers.ts"
+import { SpottedHandlers } from "@quai/domain/http/SpottedHandlers.ts"
 import { StorageHandlers } from "@quai/domain/http/StorageHandlers.ts"
 import { ReportHandlers, SystemHandlers } from "@quai/domain/http/SystemHandlers.ts"
 import { TrackersHandlers } from "@quai/domain/http/TrackersHandlers.ts"
@@ -32,6 +33,7 @@ import { Apns, type ApnsError, type ApnsRequest } from "@quai/domain/push/Apns.t
 import { Requests } from "@quai/domain/requests/Requests.ts"
 import { Services } from "@quai/domain/services/Services.ts"
 import { Transfers } from "@quai/domain/services/Transfers.ts"
+import { Spotted } from "@quai/domain/spotted/Spotted.ts"
 import { FreeUpSpace } from "@quai/domain/storage/FreeUpSpace.ts"
 import { Storage } from "@quai/domain/storage/Storage.ts"
 import { Suggestions } from "@quai/domain/suggestions/Suggestions.ts"
@@ -69,7 +71,8 @@ export const testAppWith = <E>(
     ServicesHandlers,
     TrackersHandlers,
     TransfersHandlers,
-    ReportHandlers
+    ReportHandlers,
+    SpottedHandlers
   ).pipe(
     Layer.provideMerge(
       Layer.mergeAll(DeviceAuthLive, HomeRequiredLive, RatioReadings.layerWithoutLoop)
@@ -87,6 +90,7 @@ export const testAppWith = <E>(
         Upcoming.layerWithoutLoop,
         AlertActions.layer,
         Services.layer,
+        Spotted.layer,
         Transfers.layer
       )
     ),

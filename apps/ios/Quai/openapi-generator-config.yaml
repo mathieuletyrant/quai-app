@@ -20,3 +20,4 @@ filter:
     - trackers
     - flows
     - report
+    - spotted

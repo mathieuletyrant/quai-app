@@ -7,6 +7,7 @@ import { LibraryGroup } from "./Library.ts"
 import { ReportGroup } from "./Report.ts"
 import { RequestsGroup } from "./Requests.ts"
 import { ServicesTileGroup } from "./Services.ts"
+import { SpottedGroup } from "./Spotted.ts"
 import { StorageGroup } from "./Storage.ts"
 import { SystemGroup } from "./System.ts"
 import { TrackersGroup } from "./Trackers.ts"
@@ -29,6 +30,7 @@ export * as RequestSignature from "./RequestSignature.ts"
 export * from "./SeedingTorrent.ts"
 export * from "./Service.ts"
 export * from "./Services.ts"
+export * from "./Spotted.ts"
 export * from "./Storage.ts"
 export * from "./System.ts"
 export * from "./Title.ts"
@@ -42,6 +44,6 @@ export class QuaiApi
     .add(RequestsGroup)
     .add(UpcomingGroup).add(ConsoleGroup).add(PushGroup).add(ConnectionGroup).add(FlowsGroup).add(ConsoleJournalGroup)
     .add(JournalGroup).add(AlertsGroup).add(ServicesTileGroup).add(TrackersGroup).add(TransfersGroup)
-    .add(ReportGroup)
+    .add(ReportGroup).add(SpottedGroup)
 {}
 export * from "./HomeConsole.ts"

@@ -19,6 +19,7 @@ import { radarrMoviesRead } from "../integrations/radarr.ts"
 import { candidatesRead } from "../integrations/reclaimerr.ts"
 import { pendingRead } from "../integrations/seerr.ts"
 import { sonarrSeriesRead } from "../integrations/sonarr.ts"
+import { spotarrStatusRead } from "../integrations/spotarr.ts"
 import { readServiceTile } from "./ServiceFigures.ts"
 
 /**
@@ -36,6 +37,7 @@ export const answerReads: ReadonlyArray<Read<unknown>> = [
   candidatesRead,
   strikesRead,
   bazarrStatusRead,
+  spotarrStatusRead,
   vpnStatusRead
 ]
 

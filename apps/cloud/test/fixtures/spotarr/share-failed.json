@@ -1,0 +1,1 @@
+{"share":{"id":"shr_01a2add2-28bc-7128-a905-9b95eb81ab26","createdAt":"2026-12-25T15:29:21.084Z","input":{"url":"https://www.youtube.com/watch?v=gone"},"source":"youtube.com","identification":{"status":"IDENTIFICATION_STATUS_FAILED","durationMs":2100,"clues":{},"error":"the video is private"},"summary":"SUMMARY_FAILED","failureReason":"the video is private"}}

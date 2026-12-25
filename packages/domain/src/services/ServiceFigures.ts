@@ -20,6 +20,7 @@ import { type RadarrMovie, radarrMoviesRead } from "../integrations/radarr.ts"
 import { candidatesRead, plannedDeletions, readDeletionTask } from "../integrations/reclaimerr.ts"
 import * as seerr from "../integrations/seerr.ts"
 import { type SonarrSeries, sonarrSeriesRead } from "../integrations/sonarr.ts"
+import { spotarrStatusRead } from "../integrations/spotarr.ts"
 import { movieSearchable } from "../library/TitleDetail.ts"
 
 type Figures = ReadonlyArray<ServiceFigure>
@@ -201,6 +202,8 @@ const readVersion = (
       return versionAs(reads, bazarrStatusRead, (status) => status.data.bazarr_version)
     case "maintainerr":
       return versionAs(reads, maintainerr.statusRead, (status) => status.version)
+    case "spotarr":
+      return versionAs(reads, spotarrStatusRead, (status) => status.version)
     default:
       return noVersion
   }
