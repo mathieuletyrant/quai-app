@@ -32,6 +32,7 @@ struct QuaiErrorsTests {
         #expect(error(502, #"{"_tag":"FixFailed","message":"A delete or move operation is already pending"}"#) == .refused("A delete or move operation is already pending"))
         #expect(error(502, #"{"_tag":"RequestFailed","message":"Seerr didn't answer"}"#).localizedDescription == "Seerr didn't answer")
         #expect(error(400, #"{"_tag":"InvalidAction","message":"This activity doesn't offer that button now."}"#) == .refused("This activity doesn't offer that button now."))
+        #expect(error(502, #"{"_tag":"SpottedFailed","message":"Spotarr didn't answer"}"#) == .refused("Spotarr didn't answer"))
     }
 
     @Test func fallsBackOnTheStatus() {

@@ -1,0 +1,203 @@
+import SwiftUI
+
+/// Spotted (GLOSSARY): the titles Spotarr found behind the links the home sent it, laid out as the
+/// Library is, sorted and filtered on the iPhone. A title opens its page, where Add or Request is; a
+/// Share still identifying, or with nothing spotted, comes first and opens its own page. Followed while
+/// an Identification is on its way.
+struct SpottedView: View {
+    @Environment(Connection.self) private var connection
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var kind = KindFilter.all
+    @State private var genre: String?
+    @State private var source: String?
+    @AppStorage(SpottedSort.storageKey) private var sort = SpottedSort.recent
+    @AppStorage(SpottedShow.storageKey) private var show = SpottedShow.everything
+    /// The Library's own: one choice for both screens.
+    @AppStorage(LibraryLayout.storageKey) private var layout = LibraryLayout.posters
+    @State private var search = ""
+    @FocusState private var searching: Bool
+    @State private var requests = TitleRequests()
+    /// A Share's page, over the screen.
+    @State private var opened: OpenedShare?
+    /// The sheet a link is pasted in.
+    @State private var linking = false
+
+    private var list: Components.Schemas.Spotted? { connection.spotted }
+
+    /// The titles as they stand now: one just added reads In library before the list is read again.
+    private var items: [SpottedTitle] {
+        (list?.items ?? []).map { item in
+            var item = item
+            item.title.state = requests.state(of: item.title)
+            return item
+        }
+    }
+
+    private var query: SpottedQuery {
+        SpottedQuery(kind: kind, show: show, genre: genre, source: source, sort: sort, search: search)
+    }
+
+    private var cells: [SpottedCell] {
+        guard let list else { return [] }
+        return query.cells(of: .init(items: items, shares: list.shares, status: list.status, unavailableSince: list.unavailableSince))
+    }
+
+    private var activeGenre: String? { query.activeGenre(in: items) }
+    private var activeSource: String? { query.activeSource(in: items) }
+    private var isNarrowed: Bool { show != .everything || activeGenre != nil || activeSource != nil }
+    /// Read again every few seconds: only while an Identification is on its way and the app in front.
+    private var follows: Bool { list?.isIdentifying == true && scenePhase == .active }
+
+    var body: some View {
+        Screen {
+            ScreenHeader(eyebrow: summary.uppercased(), title: "Spotted")
+        } content: {
+            controls
+            KindPicker(selection: $kind)
+            if isNarrowed { activeFilters }
+            ReadStates(\.spotted, failing: "Can't load what was spotted", isEmpty: cells.isEmpty) {
+                if let notice = requests.notice {
+                    MessageTile(title: requests.noticeTitle, message: notice, systemImage: "checkmark.circle.fill", color: Palette.ok)
+                }
+            } empty: {
+                if let list { empty(list) }
+            }
+            // The search's keyboard put away before a page opens, as the Library does.
+            SpottedCells(cells: cells, layout: layout) { spotted in
+                searching = false
+                requests.open(spotted.title, in: connection)
+            } openShare: { share in
+                searching = false
+                opened = share
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            SearchField(prompt: "Search spotted", text: $search, focused: $searching)
+                .accessibilityIdentifier("spotted-search")
+                .padding(.horizontal, Metrics.gutter)
+                .padding(.bottom, 8)
+        }
+        .refreshable { await connection.loadSpotted() }
+        .task {
+            requests.requested = { _ in await connection.loadSpotted() }
+            await connection.loadSpotted()
+            if connection.library == nil { await connection.loadLibrary() }
+        }
+        .task(id: follows) { await follow() }
+        .titleRequests(requests)
+        .sheet(item: $opened) { share in
+            ShareView(id: share.id, source: share.source)
+        }
+        .sheet(isPresented: $linking) { NewShareSheet() }
+    }
+
+    /// "7 titles"; "Loading…" while it loads, "Not loaded" after a failure.
+    private var summary: String {
+        guard let list else { return connection.awaits(\.spotted) ? "Loading…" : "Not loaded" }
+        return list.counted
+    }
+
+    /// Link on the left; on the right, the order and what shows (which titles, posters or cards).
+    private var controls: some View {
+        HStack {
+            Button { linking = true } label: {
+                Label("Link", systemImage: "link")
+                    .font(QuaiFont.bodyEmphasized)
+                    .foregroundStyle(Palette.primaryText)
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: Capsule())
+            .accessibilityIdentifier("spotted-link")
+            Spacer()
+            MenuCapsule {
+                Menu {
+                    Picker("Sort by", selection: $sort) {
+                        ForEach(SpottedSort.allCases) { Label($0.label, systemImage: $0.systemImage).tag($0) }
+                    }
+                } label: {
+                    MenuIcon(systemImage: "arrow.up.arrow.down", label: "Sort by \(sort.label)")
+                }
+                Menu {
+                    filters
+                    Picker("Layout", selection: $layout) {
+                        ForEach(LibraryLayout.allCases) { Label($0.label, systemImage: $0.systemImage).tag($0) }
+                    }
+                } label: {
+                    MenuIcon(systemImage: "line.3.horizontal.decrease", label: "Show \(show.label)")
+                }
+            }
+        }
+    }
+
+    /// Which titles show; then the genres and the sources the list has, each a menu of its own.
+    @ViewBuilder private var filters: some View {
+        Picker("Show", selection: $show) {
+            ForEach(SpottedShow.allCases) { Text($0.label).tag($0) }
+        }
+        let genres = query.genres(of: items)
+        if !genres.isEmpty {
+            Picker("Genre", selection: Binding(get: { activeGenre }, set: { genre = $0 })) {
+                Text("Any genre").tag(String?.none)
+                ForEach(genres) { Text($0.label).tag(String?.some($0.name)) }
+            }
+            .pickerStyle(.menu)
+        }
+        let sources = query.sources(of: items)
+        if !sources.isEmpty {
+            Picker("Source", selection: Binding(get: { activeSource }, set: { source = $0 })) {
+                Text("Any source").tag(String?.none)
+                ForEach(sources) { Text($0.label).tag(String?.some($0.name)) }
+            }
+            .pickerStyle(.menu)
+        }
+    }
+
+    /// The filters on, each a tap away from off.
+    private var activeFilters: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                if show != .everything {
+                    FilterChip(title: show.label) { show = .everything }
+                        .accessibilityLabel("\(show.label) only. Show everything")
+                }
+                if let activeGenre {
+                    FilterChip(title: activeGenre) { genre = nil }
+                        .accessibilityLabel("\(activeGenre) only. Show any genre")
+                }
+                if let activeSource {
+                    FilterChip(title: activeSource) { source = nil }
+                        .accessibilityLabel("\(activeSource) only. Show any source")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func empty(_ list: Components.Schemas.Spotted) -> some View {
+        if list.status == .notConfigured {
+            MessageTile(title: "No Spotarr", message: "Add Spotarr in the console.", systemImage: ServiceLook.symbol("spotarr"), color: Palette.toFix)
+        } else if list.status == .unavailable {
+            MessageTile(title: "Spotarr didn't answer", message: list.silentText, systemImage: "exclamationmark.triangle.fill", color: Palette.toFix)
+        } else if list.items.isEmpty, list.shares.isEmpty {
+            MessageTile(title: "Nothing spotted yet", message: "Send Spotarr a link.", systemImage: ServiceLook.symbol("spotarr"), color: ServiceLook.color("spotarr"))
+        } else {
+            MessageTile(
+                title: "Nothing to show",
+                message: search.isEmpty ? "No title passes these filters." : "No title matches \u{201C}\(search)\u{201D}.",
+                systemImage: "line.3.horizontal.decrease",
+                color: Palette.library
+            )
+        }
+    }
+
+    /// Followed (GLOSSARY: Follow): the list read again until no Identification is on its way.
+    private func follow() async {
+        guard follows else { return }
+        while !Task.isCancelled {
+            try? await Task.sleep(for: SpottedFollow.period)
+            if Task.isCancelled { return }
+            await connection.loadSpotted()
+        }
+    }
+}

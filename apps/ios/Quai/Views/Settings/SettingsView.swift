@@ -106,6 +106,19 @@ struct SettingsView: View {
                         .buttonStyle(.plain)
                     }
 
+                    // Until Spotted has its Home tile: reached from here, in a home that has Spotarr.
+                    if connection.offersSpotted {
+                        GroupedSection {
+                            NavigationLink {
+                                SpottedView()
+                            } label: {
+                                ListRow(title: "Spotted", systemImage: ServiceLook.symbol("spotarr"), iconColor: ServiceLook.color("spotarr"), chevron: true)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("spotted")
+                        }
+                    }
+
                     GroupedSection(header: "Notifications") {
                         ForEach(NotificationPage.allCases, id: \.self) { page in
                             NavigationLink {

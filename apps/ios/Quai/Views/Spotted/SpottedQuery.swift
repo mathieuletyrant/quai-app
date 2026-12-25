@@ -1,0 +1,217 @@
+import Foundation
+
+typealias SpottedTitle = Components.Schemas.SpottedTitle
+typealias ShareWithoutTitle = Components.Schemas.ShareWithoutTitle
+typealias IdentificationState = Components.Schemas.IdentificationState
+
+/// A spotted title is listed once: by its title.
+extension SpottedTitle: Identifiable {
+    var id: String { title.id }
+}
+
+extension SpottedTitle: Kinded { var titleKind: Components.Schemas.TitleKind { title.kind } }
+extension ShareWithoutTitle: Identifiable {}
+
+extension SpottedTitle {
+    /// In library or not, and nothing else (GLOSSARY: Spotted).
+    var isInLibrary: Bool { title.state == .available }
+
+    /// A cell as VoiceOver says it: its title, and whether it is in library.
+    var spoken: String { "\(title.title), \(isInLibrary ? "In library" : "Not in library")" }
+
+    /// Whether a search typed in Spotted finds it: in its title, any case or accent.
+    func matches(_ search: String) -> Bool {
+        let text = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty || title.title.range(of: text, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+    }
+}
+
+extension IdentificationState {
+    /// Queued or processing: Spotarr still works on it, so its Share is read again.
+    var isIdentifying: Bool { self == .queued || self == .processing }
+}
+
+extension ShareWithoutTitle {
+    /// What its cell says in place of a title (GLOSSARY: Identification).
+    var words: String { identification.isIdentifying ? "Identifying" : "Nothing spotted" }
+}
+
+extension Components.Schemas.Spotted {
+    /// A Share's Identification is on its way: the list is followed until none is.
+    var isIdentifying: Bool { shares.contains { $0.identification.isIdentifying } }
+
+    /// Over the title: "7 titles", "1 title".
+    var counted: String { items.count == 1 ? "1 title" : "\(items.count) titles" }
+
+    /// Spotarr silent lists nothing: since when.
+    var silentText: String {
+        guard let since = unavailableSince else { return "Pull to try again." }
+        return "Since \(Date(timeIntervalSince1970: since).formatted(date: .omitted, time: .shortened)). Pull to try again."
+    }
+}
+
+/// How often Spotted and a Share's page read again while an Identification is on its way (GLOSSARY: Follow).
+enum SpottedFollow {
+    static let period = Duration.seconds(3)
+}
+
+/// How Spotted orders its titles, kept on the iPhone.
+enum SpottedSort: String, CaseIterable, Identifiable {
+    case recent, title, rating, year
+    static let storageKey = "spottedSort"
+    var id: Self { self }
+
+    var label: String {
+        switch self {
+        case .recent: "Recently spotted"
+        case .title: "Title"
+        case .rating: "Rating"
+        case .year: "Year"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .recent: "clock"
+        case .title: "textformat"
+        case .rating: "star"
+        case .year: "calendar"
+        }
+    }
+
+    /// Latest spotted, A to Z, best rated or latest year first; ties keep the order Quai Home gave.
+    func sorted(_ items: [SpottedTitle]) -> [SpottedTitle] {
+        items.indices.sorted { left, right in
+            switch comparison(items[left], items[right]) {
+            case .orderedAscending: true
+            case .orderedDescending: false
+            case .orderedSame: left < right
+            }
+        }.map { items[$0] }
+    }
+
+    private func comparison(_ left: SpottedTitle, _ right: SpottedTitle) -> ComparisonResult {
+        switch self {
+        case .recent: descending(left.spottedAt, right.spottedAt)
+        case .title: SortTitle.of(left.title.title).localizedStandardCompare(SortTitle.of(right.title.title))
+        // A title nobody rated goes last.
+        case .rating: descending(left.title.rating ?? 0, right.title.rating ?? 0)
+        // A title without a year goes last.
+        case .year: descending(left.title.year ?? Int.min, right.title.year ?? Int.min)
+        }
+    }
+
+    private func descending<Value: Comparable>(_ left: Value, _ right: Value) -> ComparisonResult {
+        left == right ? .orderedSame : (left > right ? .orderedAscending : .orderedDescending)
+    }
+}
+
+/// Which spotted titles show, kept on the iPhone.
+enum SpottedShow: String, CaseIterable, Identifiable {
+    case everything, notInLibrary, inLibrary
+    static let storageKey = "spottedShow"
+    var id: Self { self }
+
+    var label: String {
+        switch self {
+        case .everything: "Everything"
+        case .notInLibrary: "Not in library"
+        case .inLibrary: "In library"
+        }
+    }
+
+    func includes(_ title: SpottedTitle) -> Bool {
+        switch self {
+        case .everything: true
+        case .notInLibrary: !title.isInLibrary
+        case .inLibrary: title.isInLibrary
+        }
+    }
+}
+
+/// A genre or a source to filter by, with how many of the kind's titles have it.
+struct SpottedChoice: Equatable, Identifiable {
+    let name: String
+    let count: Int
+    var id: String { name }
+
+    /// In the menu: "Drama · 3".
+    var label: String { "\(name) · \(count)" }
+}
+
+/// One cell of Spotted: a Share that has no title yet (or never will), or a spotted title.
+enum SpottedCell: Equatable, Identifiable {
+    case share(ShareWithoutTitle)
+    case title(SpottedTitle)
+
+    var id: String {
+        switch self {
+        case let .share(share): "share:\(share.id)"
+        case let .title(spotted): spotted.id
+        }
+    }
+}
+
+/// What Spotted shows of its list: a kind, which titles, a genre, a source, an order and a search.
+struct SpottedQuery: Equatable {
+    var kind = KindFilter.all
+    var show = SpottedShow.everything
+    /// One of the titles' genres; nil: any.
+    var genre: String?
+    /// Where a Share's link comes from ("instagram.com"); nil: any.
+    var source: String?
+    var sort = SpottedSort.recent
+    var search = ""
+
+    /// The genres to choose from: those of the kind's titles, by name, each with its count.
+    func genres(of items: [SpottedTitle]) -> [SpottedChoice] {
+        choices(kind.apply(items).flatMap { $0.title.genres ?? [] })
+    }
+
+    /// The sources to choose from: those of the kind's titles, by name, each with its count.
+    func sources(of items: [SpottedTitle]) -> [SpottedChoice] {
+        choices(kind.apply(items).map(\.source))
+    }
+
+    private func choices(_ names: [String]) -> [SpottedChoice] {
+        Dictionary(grouping: names, by: \.self)
+            .map { SpottedChoice(name: $0.key, count: $0.value.count) }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    /// The genre filtered by; nil once no title of the kind has it (its last one deleted, another kind chosen).
+    func activeGenre(in items: [SpottedTitle]) -> String? {
+        genre.flatMap { genre in genres(of: items).contains { $0.name == genre } ? genre : nil }
+    }
+
+    /// The source filtered by; nil once no title of the kind comes from it.
+    func activeSource(in items: [SpottedTitle]) -> String? {
+        source.flatMap { source in sources(of: items).contains { $0.name == source } ? source : nil }
+    }
+
+    /// The titles shown: of the kind, kept by the filters and the search, in the order chosen.
+    func titles(of items: [SpottedTitle]) -> [SpottedTitle] {
+        let genre = activeGenre(in: items), source = activeSource(in: items)
+        let kept = kind.apply(items).filter { item in
+            show.includes(item)
+                && (genre.map { item.title.genres?.contains($0) == true } ?? true)
+                && (source.map { item.source == $0 } ?? true)
+                && item.matches(search)
+        }
+        return sort.sorted(kept)
+    }
+
+    /// The Shares without a title shown, the latest first. They have no kind, no genre and no title: a
+    /// filter on one of those, or a search, keeps none; a source keeps its own.
+    func shares(of list: Components.Schemas.Spotted) -> [ShareWithoutTitle] {
+        let searching = !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        guard kind == .all, show == .everything, activeGenre(in: list.items) == nil, !searching else { return [] }
+        guard let source = activeSource(in: list.items) else { return list.shares }
+        return list.shares.filter { $0.source == source }
+    }
+
+    /// Spotted's cells: the Shares without a title first, then the titles.
+    func cells(of list: Components.Schemas.Spotted) -> [SpottedCell] {
+        shares(of: list).map(SpottedCell.share) + titles(of: list.items).map(SpottedCell.title)
+    }
+}

@@ -47,6 +47,8 @@ final class Connection {
     var requests: Components.Schemas.MediaRequests?
     /// For you: ideas of titles to add, from the library, once loaded.
     var suggestions: Components.Schemas.Suggestions?
+    /// Spotted: what Spotarr found behind the home's Shares, once loaded.
+    var spotted: Components.Schemas.Spotted?
     /// What's coming and going, once loaded.
     var upcoming: Components.Schemas.Upcoming?
     /// The media disks over the Storage screen's period, once loaded.
@@ -251,6 +253,7 @@ final class Connection {
         fixes = nil
         requests = nil
         suggestions = nil
+        spotted = nil
         upcoming = nil
         storage = nil
         storageWeek = nil
