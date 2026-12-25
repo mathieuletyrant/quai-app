@@ -51,20 +51,6 @@ extension LibraryItem {
     }
 }
 
-/// The button a search result offers: add (or request) the title, or more seasons of a series.
-enum RequestButton {
-    case request
-    case moreSeasons
-
-    /// "Add", "Request more seasons": an iPhone that requests through Seerr requests.
-    func label(requests: Bool, short: Bool = false) -> String {
-        switch self {
-        case .request: requests ? "Request" : "Add"
-        case .moreSeasons: short ? "More" : (requests ? "Request more seasons" : "Add more seasons")
-        }
-    }
-}
-
 extension TitleState {
     /// A series partly in the library can still get the others: the season picker says which. A
     /// title waiting for approval in Seerr (approved in Requests), or in the library, has none.

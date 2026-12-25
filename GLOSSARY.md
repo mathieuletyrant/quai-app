@@ -896,6 +896,17 @@ which iPhone shared only until it ended. A Share sent another way (Spotarr's Sho
 is neither watched nor notified.
 _Avoid_: identified, found, discovered, suggestions (those are **For you**'s), watchlist
 
+**Share sheet** (`QuaiShareSheet`). Quai in iOS's share sheet: what another app hands to Quai, and the sheet Quai
+shows over that app. Today it takes one thing, a link, which goes to Spotarr as a **Share**: the sheet shows the link,
+*Identifying*, then the spotted titles, each *In library* or with **Add** (or **Request**), which opens the title in
+Quai (its **Title link**) where it is added; *Done* closes it, *Open in Quai* opens the Share's page (its **Share
+link**). Another kind of thing shared, for another feature, is a case of `Received` and of `ShareSheetFeature`.
+_Avoid_: share extension (in words people read), action
+
+**Share link** (`quai://share/<id>`). A link that names one **Share**, which Quai opens on its page, as a tapped
+Spotted notification does. Made by the **Share sheet**'s *Open in Quai*; an iPhone not paired drops it.
+_Avoid_: deep link; not the link a Share was made from
+
 ## What can go wrong
 
 **Journal** (`Journal`, `packages/api/src/Journal.ts`). What Quai did, one plain line per thing:

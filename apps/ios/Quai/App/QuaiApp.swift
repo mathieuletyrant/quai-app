@@ -38,13 +38,18 @@ struct QuaiApp: App {
                 .preferredColorScheme(appearance.colorScheme)
                 .largestTextSize()
                 // The Camera app opens the console's QR code as a quai://pair link; the Lock
-                // Screen's widget and control, quai://search; another app, a title's link.
+                // Screen's widget and control, quai://search; another app, a title's link; Quai's
+                // share sheet, a Share's.
                 .onOpenURL { url in
                     whatsNew.giveWay()
                     if let link = PairingLink(url) { pendingLink = link }
                     if let link = SearchLink(url) { searchLink = link }
                     // Not paired, there is no home to ask: the link is dropped.
                     if connection.isPaired, let link = TitleLink(url) { titleLink = link }
+                    // Its page opens as from a Spotted notification, tapped.
+                    if connection.isPaired, let link = ShareLink(url) {
+                        NotificationTaps.shared.share = NotifiedShare(open: "share", id: link.id, source: link.source)
+                    }
                 }
                 .onContinueUserActivity(NSUserActivityTypeLiveActivity) { _ in whatsNew.giveWay() }
                 .task {

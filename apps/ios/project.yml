@@ -77,6 +77,7 @@ targets:
     dependencies:
       - target: QuaiWidgets
       - target: QuaiIntents
+      - target: QuaiShareSheet
       - package: swift-openapi-runtime
         product: OpenAPIRuntime
       - package: swift-openapi-urlsession
@@ -146,6 +147,69 @@ targets:
           EXExtensionPointIdentifier: com.apple.appintents-extension
     entitlements:
       path: QuaiIntents/QuaiIntents.entitlements
+      properties:
+        keychain-access-groups: [FFGWB5G2PN.com.mathieuletyrant.quai]
+    dependencies:
+      - package: swift-openapi-runtime
+        product: OpenAPIRuntime
+      - package: swift-openapi-urlsession
+        product: OpenAPIURLSession
+      - package: swift-http-types
+        product: HTTPTypes
+  # Quai in iOS's share sheet (GLOSSARY: Share sheet): what another app shares to Quai, a link today. It reads
+  # the session in the app's Keychain, as the App Intents extension does, and signs its requests with this
+  # iPhone's key. Only the files it needs: an extension has little memory. Quai/ShareSheet is what it shares
+  # with the app, whose tests cover it.
+  QuaiShareSheet:
+    type: app-extension
+    platform: iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mathieuletyrant.quai.sharesheet
+        TARGETED_DEVICE_FAMILY: "1"
+    sources:
+      - QuaiShareSheet
+      - Quai/ShareSheet
+      - Quai/Design/PosterSize.swift
+      - Quai/Views/Search/RequestButton.swift
+      - Quai/Views/Search/TitleLink.swift
+      - Quai/Views/Spotted/SpottedFollow.swift
+      - Quai/Server/AccessHeaders.swift
+      - Quai/Server/AppLog.swift
+      - Quai/Server/BearerMiddleware.swift
+      - Quai/Server/ConnectionError.swift
+      - Quai/Server/DeviceKey.swift
+      - Quai/Server/Keychain.swift
+      - Quai/Server/QuaiErrors.swift
+      - Quai/Server/RequestLog.swift
+      - Quai/Server/ReachabilityMiddleware.swift
+      - Quai/Server/RetiredFlowsMiddleware.swift
+      - Quai/Server/ServerSession.swift
+      - Quai/Server/SigningMiddleware.swift
+      - Quai/Server/SilentServerTransport.swift
+      - Quai/Generated
+      - Shared/Palette.swift
+      - Shared/Theme.swift
+    info:
+      path: QuaiShareSheet/Info.plist
+      properties:
+        CFBundleDisplayName: Quai
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # The server is often plain HTTP on the home network, as for the app.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareSheetController
+          NSExtensionAttributes:
+            # What Quai shows up for in the share sheet, whatever feature takes it: one link, or a text (some
+            # apps share theirs written in one). A new kind of share adds its key here.
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsText: true
+    entitlements:
+      path: QuaiShareSheet/QuaiShareSheet.entitlements
       properties:
         keychain-access-groups: [FFGWB5G2PN.com.mathieuletyrant.quai]
     dependencies:

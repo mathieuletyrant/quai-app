@@ -2,7 +2,6 @@ import Foundation
 
 typealias SpottedTitle = Components.Schemas.SpottedTitle
 typealias ShareWithoutTitle = Components.Schemas.ShareWithoutTitle
-typealias IdentificationState = Components.Schemas.IdentificationState
 
 /// A spotted title is listed once: by its title.
 extension SpottedTitle: Identifiable {
@@ -26,11 +25,6 @@ extension SpottedTitle {
     }
 }
 
-extension IdentificationState {
-    /// Queued or processing: Spotarr still works on it, so its Share is read again.
-    var isIdentifying: Bool { self == .queued || self == .processing }
-}
-
 extension ShareWithoutTitle {
     /// What its cell says in place of a title (GLOSSARY: Identification).
     var words: String { identification.isIdentifying ? "Identifying" : "Nothing spotted" }
@@ -48,11 +42,6 @@ extension Components.Schemas.Spotted {
         guard let since = unavailableSince else { return "Pull to try again." }
         return "Since \(Date(timeIntervalSince1970: since).formatted(date: .omitted, time: .shortened)). Pull to try again."
     }
-}
-
-/// How often Spotted and a Share's page read again while an Identification is on its way (GLOSSARY: Follow).
-enum SpottedFollow {
-    static let period = Duration.seconds(3)
 }
 
 /// How Spotted orders its titles: recently spotted each time it opens, as its Home tile shows them.
