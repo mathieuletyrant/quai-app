@@ -51,7 +51,7 @@ const saysNotFound = (body: string | undefined) => body !== undefined && body.in
  * Quai never asks Spotarr to add one.
  */
 export class Spotted extends Context.Service<Spotted, {
-  readonly list: Effect.Effect<SpottedList, HomeOffline>
+  readonly list: (reader: DeviceId) => Effect.Effect<SpottedList, HomeOffline>
   /** A Share, for the iPhone that reads it: the one that shared it follows its Identification this way. */
   readonly share: (id: string, reader: DeviceId) => Effect.Effect<Share, SpottedError>
   /** Sends a link: the Share as Spotarr made it, its Identification queued, and watched for the iPhone that sent it. */
@@ -136,7 +136,19 @@ export class Spotted extends Context.Service<Spotted, {
         })
 
       return {
-        list,
+        // The iPhone that reads the list sees how its own Shares stand: told to what watches them.
+        list: (reader) =>
+          Effect.tap(list, (spotted) =>
+            spotted.status === "ok"
+              ? watched.listReadBy(
+                reader,
+                new Set(
+                  spotted.shares
+                    .filter((share) => share.identification === "queued" || share.identification === "processing")
+                    .map((share) => share.id)
+                )
+              )
+              : Effect.void),
 
         share: (id, reader) =>
           Effect.gen(function*() {

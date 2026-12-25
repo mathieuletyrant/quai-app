@@ -34,7 +34,7 @@ const noMatch: Recorded = {
 const unknown = fixture("spotarr/share-unknown.json")
 
 /** A fake home with Spotarr, connected; `getShare` is what Spotarr answers the app's own reads of the Share. */
-const homeWith = (getShare: () => Recorded = () => queued) =>
+const homeWith = (getShare: () => Recorded = () => queued, listed: () => object = () => ({ candidates: [] })) =>
   Effect.tap(
     makeFakeHome({
       services: ["radarr", "sonarr", "spotarr"],
@@ -43,6 +43,7 @@ const homeWith = (getShare: () => Recorded = () => queued) =>
         "sonarr GET /api/v3/series": "sonarr/series.json",
         [rpc("CreateShare")]: "spotarr/created.json",
         [rpc("GetShare")]: () => ({ json: getShare() }),
+        [rpc("ListCandidates")]: () => ({ json: listed() }),
         [rpc("DeleteShare")]: { json: {} }
       })
     }),
@@ -353,6 +354,59 @@ describe("the iPhone that shared still follows the Share", () => {
       yield* beat
       expect(sent).toEqual([])
       expect(yield* journalLines).toHaveLength(2)
+    }).pipe(pushingTo(sent)))
+
+  it.effect("it follows Spotted, the list, and sees the Share end there: no notification", () =>
+    Effect.gen(function*() {
+      sent.length = 0
+      /** Spotted as Spotarr lists it: the Share without a Candidate while it identifies, gone from there once it has some. */
+      let identifying = true
+      const listing = () => ({
+        candidates: [],
+        sharesWithoutCandidate: identifying
+          ? [{
+            id,
+            createdAt: "2026-12-25T15:29:21.117Z",
+            source: "instagram.com",
+            status: "IDENTIFICATION_STATUS_QUEUED"
+          }]
+          : []
+      })
+      const home = yield* homeWith(() => queued, listing)
+      const julie = yield* paired("Julie")
+      yield* julie.spotted.send(link)
+      yield* TestClock.adjust("3 seconds")
+      yield* julie.spotted.list()
+      // The watch reads the end while Spotted still shows on the iPhone: it waits.
+      yield* home.snapshot(watch, ready)
+      yield* beat
+      expect(sent).toEqual([])
+      identifying = false
+      yield* TestClock.adjust("3 seconds")
+      yield* julie.spotted.list()
+      expect(kept(home)).toEqual([])
+      yield* sheetClosed
+      yield* beat
+      expect(sent).toEqual([])
+      expect(yield* journalLines).toHaveLength(2)
+    }).pipe(pushingTo(sent)))
+
+  it.effect("the list shows the end before Quai Home's watch reads it, or to another iPhone: only its own counts", () =>
+    Effect.gen(function*() {
+      sent.length = 0
+      const home = yield* homeWith()
+      const julie = yield* paired("Julie")
+      const other = yield* paired("Other")
+      yield* julie.spotted.send(link)
+      // Another iPhone reading the list says nothing of the one that shared.
+      yield* other.spotted.list()
+      yield* TestClock.adjust("3 seconds")
+      yield* julie.spotted.list()
+      expect(kept(home)).toHaveLength(1)
+      yield* home.snapshot(watch, ready)
+      yield* beat
+      expect(kept(home)).toEqual([])
+      expect(sent).toEqual([])
     }).pipe(pushingTo(sent)))
 
   it.effect("it stops following before the result: notified once its reads stopped for 10 seconds", () =>

@@ -8,7 +8,7 @@ export const SpottedHandlers = HttpApiBuilder.group(QuaiApi, "spotted", (handler
   Effect.gen(function*() {
     const spotted = yield* Spotted
     return handlers
-      .handle("list", () => spotted.list)
+      .handle("list", () => Effect.flatMap(CurrentDevice, (device) => spotted.list(device.id)))
       .handle("share", ({ params }) => Effect.flatMap(CurrentDevice, (device) => spotted.share(params.id, device.id)))
       .handle("send", ({ payload }) => Effect.flatMap(CurrentDevice, (device) => spotted.send(payload, device)))
       .handle("retry", ({ params, payload }) => spotted.retry(params.id, payload))
