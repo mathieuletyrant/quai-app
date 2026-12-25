@@ -102,7 +102,7 @@ const answering = (items: ReadonlyArray<ServiceState>) =>
 /** Connects a fake home with every service, pairs an iPhone, and returns its signed-in client. */
 const phoneOn = (
   options: FakeHomeOptions,
-  app: "current" | "before" | "beforePlex" | "beforeVpn" | "beforeSubtitles" = "current"
+  app: "current" | "before" | "beforePlex" | "beforeVpn" | "beforeSubtitles" | "beforeSpotarr" = "current"
 ) =>
   Effect.gen(function*() {
     const home = yield* makeFakeHome({ services: allServices, ...options })
@@ -128,6 +128,8 @@ const phoneOn = (
                 ? `${appReads.downloadClients},${appReads.mediaServers}`
                 : app === "beforeSubtitles"
                 ? `${appReads.downloadClients},${appReads.mediaServers},${appReads.vpn}`
+                : app === "beforeSpotarr"
+                ? Object.values(appReads).filter((read) => read !== appReads.spotarr).join(",")
                 : Object.values(appReads).join(",")
             )
         )))
@@ -527,6 +529,46 @@ describe("GET /api/services", () => {
       const { api } = yield* phoneOn(
         { services: ["radarr", "bazarr"], answer: recordedHome(routes, bazarrRoutes) },
         "beforeSubtitles"
+      )
+      expect(answering((yield* api.overview()).items)).toEqual([{ service: "radarr", answers: true }])
+    }).pipe(Effect.provide(TestApp)))
+
+  const spotarrRoutes = { "spotarr POST /api/spotarr.v1.SpotarrService/GetStatus": "spotarr/status.json" }
+
+  it.effect("a home with Spotarr: whether it answers, and its version", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ services: ["radarr", "spotarr"], answer: recordedHome(routes, spotarrRoutes) })
+      const overview = yield* api.overview()
+      expect(answering(overview.items)).toEqual([
+        { service: "radarr", answers: true },
+        { service: "spotarr", answers: true }
+      ])
+      expect(overview.items.find((item) => item.service === "spotarr")?.version).toBe("0.20.0")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("Spotarr refusing its token, or not answering: its row says it doesn't answer", () =>
+    Effect.gen(function*() {
+      const refused = { status: 401, json: { code: "unauthenticated", message: "missing or invalid API token" } }
+      const { api } = yield* phoneOn({
+        services: ["spotarr"],
+        answer: recordedHome({ "spotarr POST /api/spotarr.v1.SpotarrService/GetStatus": refused })
+      })
+      expect((yield* api.overview()).items).toEqual([{ service: "spotarr", answers: false }])
+      const silent = yield* phoneOn({ services: ["spotarr"], answer: recordedHome({}) })
+      expect((yield* silent.api.overview()).items).toEqual([{ service: "spotarr", answers: false }])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a home without Spotarr: nothing of it", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({ services: ["radarr"], answer: recordedHome(routes, spotarrRoutes) })
+      expect(answering((yield* api.overview()).items)).toEqual([{ service: "radarr", answers: true }])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an app from before Spotarr can't read it: its row is left out", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn(
+        { services: ["radarr", "spotarr"], answer: recordedHome(routes, spotarrRoutes) },
+        "beforeSpotarr"
       )
       expect(answering((yield* api.overview()).items)).toEqual([{ service: "radarr", answers: true }])
     }).pipe(Effect.provide(TestApp)))

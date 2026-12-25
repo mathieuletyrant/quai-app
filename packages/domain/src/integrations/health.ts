@@ -4,6 +4,7 @@ import { type AlertState, alertState } from "../alerts/Alerts.ts"
 import { rpcBody, rpcPath as delugeRpcPath } from "./deluge.ts"
 import type { Integration } from "./Integration.ts"
 import { rpcPath as rtorrentRpcPath } from "./rtorrent.ts"
+import { spotarrStatusRead } from "./spotarr.ts"
 import { xmlRpcCall } from "./xmlRpc.ts"
 
 /** How to ask each service whether it's up: a status endpoint that needs its key, every minute. */
@@ -42,7 +43,9 @@ export const probes: Record<
   // Its VPN's status: a 401 (a key its role refuses) still says it's up.
   gluetun: { title: "Gluetun", path: "/v1/vpn/status" },
   // Needs the key; a 401 still says it's up.
-  bazarr: { title: "Bazarr", path: "/api/system/status" }
+  bazarr: { title: "Bazarr", path: "/api/system/status" },
+  // Its RPC reads by POST. Needs the token; a 401 still says it's up.
+  spotarr: { title: "Spotarr", path: spotarrStatusRead.path, body: spotarrStatusRead.body }
 }
 
 export const healthWatchId = (service: HomeProtocol.HomeService) => `health:${service}`

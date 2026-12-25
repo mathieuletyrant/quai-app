@@ -7575,6 +7575,7 @@
           "maintainerr",
           "cleanuparr",
           "bazarr",
+          "spotarr",
           "apple",
           "home",
           "cloud"
@@ -8269,7 +8270,8 @@
           "cleanuparr",
           "prowlarr",
           "gluetun",
-          "bazarr"
+          "bazarr",
+          "spotarr"
         ]
       },
       "AlertActionFailedEncoded": {

@@ -27,7 +27,7 @@ export const serviceGroups: ReadonlyArray<
 > = [
   {
     title: "Library",
-    services: ["radarr", "sonarr", "prowlarr", "bazarr", "seerr", "reclaimerr", "maintainerr", "cleanuparr"]
+    services: ["radarr", "sonarr", "prowlarr", "bazarr", "seerr", "reclaimerr", "maintainerr", "cleanuparr", "spotarr"]
   },
   { title: "Downloads", services: ["qbittorrent", "transmission", "deluge", "rtorrent"] },
   { title: "Media servers", services: ["jellyfin", "plex", "silo"] },

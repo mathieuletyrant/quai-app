@@ -37,6 +37,7 @@ export const testConfig = {
   prowlarr: { url: "http://prowlarr:9696", apiKey: key },
   gluetun: null,
   bazarr: null,
+  spotarr: null,
   suggestedUrls: {},
   accessHeaders: {},
   webAddresses: { radarr: { webUrl: "http://umbrel.local:7878", publicUrl: "https://radarr.example.com" } }

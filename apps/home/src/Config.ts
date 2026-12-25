@@ -90,6 +90,8 @@ export class HomeConfig extends Context.Service<HomeConfig, {
   readonly gluetun: ServiceEndpoint | null
   /** Bazarr: its API key, from Settings > General > Security. */
   readonly bazarr: ServiceEndpoint | null
+  /** Spotarr: its API token, from its Settings > Access. */
+  readonly spotarr: ServiceEndpoint | null
   /**
    * The web addresses the environment gives (`QUAI_RADARR_WEB_URL`, `QUAI_RADARR_PUBLIC_URL`…):
    * where an iPhone opens each service's site. Each one set here wins over the Services page, which
@@ -131,7 +133,8 @@ export class HomeConfig extends Context.Service<HomeConfig, {
         "cleanuparr",
         "prowlarr",
         "gluetun",
-        "bazarr"
+        "bazarr",
+        "spotarr"
       ] as const
       const suggestedUrls: Partial<Record<HomeProtocol.HomeService, string>> = {}
       for (const service of keyed) {
@@ -195,6 +198,7 @@ export class HomeConfig extends Context.Service<HomeConfig, {
         prowlarr: yield* endpoint("PROWLARR"),
         gluetun: yield* endpoint("GLUETUN"),
         bazarr: yield* endpoint("BAZARR"),
+        spotarr: yield* endpoint("SPOTARR"),
         qbittorrent: yield* login("QBITTORRENT"),
         transmission: yield* login("TRANSMISSION"),
         deluge: yield* login("DELUGE"),

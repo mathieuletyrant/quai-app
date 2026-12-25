@@ -163,6 +163,29 @@ describe("calls", () => {
     )
   })
 
+  it.effect("Spotarr is called with its API token as a bearer, its RPC by POST", () => {
+    const seen: Array<Seen> = []
+    return Effect.gen(function*() {
+      const calls = yield* Calls
+      const path = "/api/spotarr.v1.SpotarrService/GetStatus"
+      expect(yield* calls.run(request({ service: "spotarr", method: "POST", path, body: {} }))).toMatchObject({
+        _tag: "Answered"
+      })
+      expect(seen[0]!.url.href).toBe(`http://spotarr:3000${path}`)
+      expect(seen[0]!.method).toBe("POST")
+      expect(seen[0]!.headers.authorization).toBe("Bearer masked")
+      expect(seen[0]!.headers["x-api-key"]).toBeUndefined()
+    }).pipe(
+      Effect.provide(
+        callsWith(
+          () => ({ status: 200, body: { version: "0.20.0" } }),
+          seen,
+          configLayer({ spotarr: { url: "http://spotarr:3000", apiKey: Redacted.make("masked") } })
+        )
+      )
+    )
+  })
+
   it.effect("Bazarr is called with its key, and told to search by PATCH, its query as it is", () => {
     const seen: Array<Seen> = []
     return Effect.gen(function*() {

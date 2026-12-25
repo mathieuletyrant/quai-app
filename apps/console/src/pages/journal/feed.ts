@@ -107,6 +107,7 @@ export const sourceIcon: Record<JournalSource, IconName> = {
   maintainerr: "trash",
   cleanuparr: "broom",
   bazarr: "captions",
+  spotarr: "search",
   apple: "phone",
   home: "home",
   cloud: "cloud"
