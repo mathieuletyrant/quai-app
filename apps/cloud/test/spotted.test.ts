@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi } from "@quai/api"
+import { DeviceAuth, QuaiApi, shareLinkMaxLength } from "@quai/api"
 import { retryCall, spottedOf } from "@quai/domain/integrations/spotarr.ts"
 import { spottedKeptMs } from "@quai/domain/spotted/Spotted.ts"
 import { Effect } from "effect"
@@ -297,6 +297,16 @@ describe("POST /api/spotted", () => {
         yield* Effect.flip(api.send({ payload: { url } }))
       }
       expect(asked(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a web link of 2000 characters reaches Spotarr, whatever the case of its scheme; one more is refused", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn()
+      const longest = "https://x.test/".padEnd(shareLinkMaxLength, "a")
+      yield* api.send({ payload: { url: longest } })
+      yield* api.send({ payload: { url: "HTTPS://x.test/a" } })
+      yield* Effect.flip(api.send({ payload: { url: `${longest}a` } }))
+      expect(asked(home).map(([, body]) => (body as { url: string }).url)).toEqual([longest, "HTTPS://x.test/a"])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a link not identified yet doesn't read the library", () =>

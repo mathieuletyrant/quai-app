@@ -35,9 +35,8 @@ enum SpottedLimits {
         return scheme == "http" || scheme == "https"
     }
 
-    /// A web link short enough: the only thing sent to Spotarr. A `URL` writes itself in ASCII, so its characters
-    /// count as Quai Home counts them.
+    /// A web link short enough: the only thing sent to Spotarr. Counted in UTF-16, as Quai Home counts it.
     static func takes(_ link: URL) -> Bool {
-        isWeb(link) && link.absoluteString.count <= Self.link
+        isWeb(link) && link.absoluteString.utf16.count <= Self.link
     }
 }

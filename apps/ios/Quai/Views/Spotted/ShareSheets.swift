@@ -44,7 +44,6 @@ struct NewShareSheet: View {
     }
 
     private func send() {
-        // The link as its `URL` writes it: what was measured is what is sent.
         guard let url = typed?.absoluteString else { return }
         asking.run {
             try await connection.sendShare(url)
