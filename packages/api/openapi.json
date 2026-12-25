@@ -7370,6 +7370,437 @@
           }
         }
       }
+    },
+    "/api/spotted": {
+      "get": {
+        "tags": [
+          "spotted"
+        ],
+        "operationId": "listSpotted",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Spotted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Spotted"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "spotted"
+        ],
+        "operationId": "sendShare",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Share",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Share"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "SpottedFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpottedFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewShare"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/api/spotted/{id}": {
+      "get": {
+        "tags": [
+          "spotted"
+        ],
+        "operationId": "getShare",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Share",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Share"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "SpottedFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpottedFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "spotted"
+        ],
+        "operationId": "deleteShare",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "SpottedFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpottedFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/spotted/{id}/retry": {
+      "post": {
+        "tags": [
+          "spotted"
+        ],
+        "operationId": "retryIdentification",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Share",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Share"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_UnauthorizedEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "InvalidSignature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidSignatureEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NotFound",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/effect_HttpApiError_NotFoundEncoded"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "SpottedFailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpottedFailedEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "HomeOffline | UpdateRequired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HomeOfflineEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpdateRequiredEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetryIdentification"
+              }
+            }
+          },
+          "required": true
+        }
+      }
     }
   },
   "components": {
@@ -7451,6 +7882,333 @@
         },
         "required": [
           "_tag"
+        ],
+        "additionalProperties": false
+      },
+      "effect_HttpApiError_NotFoundEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": {
+            "type": "string",
+            "enum": [
+              "NotFound"
+            ]
+          }
+        },
+        "required": [
+          "_tag"
+        ],
+        "additionalProperties": false
+      },
+      "SpottedFailedEncoded": {
+        "type": "object",
+        "properties": {
+          "_tag": {
+            "type": "string",
+            "enum": [
+              "SpottedFailed"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "_tag",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "Share": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "sharedAt": {
+            "type": "number"
+          },
+          "identification": {
+            "$ref": "#/components/schemas/IdentificationState"
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Candidate"
+            }
+          },
+          "clues": {
+            "$ref": "#/components/schemas/Clues"
+          },
+          "reasoning": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "effort": {
+            "$ref": "#/components/schemas/IdentificationEffort"
+          },
+          "tookSeconds": {
+            "type": "number"
+          },
+          "hint": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "sharedAt",
+          "identification",
+          "candidates",
+          "clues"
+        ],
+        "additionalProperties": false
+      },
+      "IdentificationEffort": {
+        "type": "string",
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ]
+      },
+      "Clues": {
+        "type": "object",
+        "properties": {
+          "caption": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "subtitles": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Candidate": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "$ref": "#/components/schemas/SearchResult"
+          },
+          "confidence": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "SearchResult": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TitleKind"
+          },
+          "tmdbId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "tvdbId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "posterUrl": {
+            "type": "string"
+          },
+          "overview": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TitleState"
+          },
+          "rating": {
+            "type": "number"
+          },
+          "runtimeMinutes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "network": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "TitleState": {
+        "type": "string",
+        "enum": [
+          "requestable",
+          "requested",
+          "partial",
+          "available"
+        ]
+      },
+      "TitleKind": {
+        "type": "string",
+        "enum": [
+          "movie",
+          "series"
+        ]
+      },
+      "IdentificationState": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "processing",
+          "ready",
+          "noMatch",
+          "failed"
+        ]
+      },
+      "RetryIdentification": {
+        "type": "object",
+        "properties": {
+          "hint": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "effort": {
+            "$ref": "#/components/schemas/IdentificationEffort"
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewShare": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "Spotted": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpottedTitle"
+            }
+          },
+          "shares": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShareWithoutTitle"
+            }
+          },
+          "status": {
+            "$ref": "#/components/schemas/RequestsStatus"
+          },
+          "unavailableSince": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "shares",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "RequestsStatus": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "unavailable",
+          "notConfigured"
+        ]
+      },
+      "ShareWithoutTitle": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "sharedAt": {
+            "type": "number"
+          },
+          "identification": {
+            "$ref": "#/components/schemas/IdentificationState"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "sharedAt",
+          "identification"
+        ],
+        "additionalProperties": false
+      },
+      "SpottedTitle": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "$ref": "#/components/schemas/SearchResult"
+          },
+          "shareId": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "spottedAt": {
+            "type": "number"
+          },
+          "confidence": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "title",
+          "shareId",
+          "source",
+          "spottedAt"
         ],
         "additionalProperties": false
       },
@@ -7606,21 +8364,6 @@
           "at",
           "level",
           "text"
-        ],
-        "additionalProperties": false
-      },
-      "effect_HttpApiError_NotFoundEncoded": {
-        "type": "object",
-        "properties": {
-          "_tag": {
-            "type": "string",
-            "enum": [
-              "NotFound"
-            ]
-          }
-        },
-        "required": [
-          "_tag"
         ],
         "additionalProperties": false
       },
@@ -9143,14 +9886,6 @@
         ],
         "additionalProperties": false
       },
-      "RequestsStatus": {
-        "type": "string",
-        "enum": [
-          "ok",
-          "unavailable",
-          "notConfigured"
-        ]
-      },
       "Suggestion": {
         "type": "object",
         "properties": {
@@ -9187,80 +9922,6 @@
           "because"
         ],
         "additionalProperties": false
-      },
-      "SearchResult": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "$ref": "#/components/schemas/TitleKind"
-          },
-          "tmdbId": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "tvdbId": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "title": {
-            "type": "string"
-          },
-          "year": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "posterUrl": {
-            "type": "string"
-          },
-          "overview": {
-            "type": "string"
-          },
-          "state": {
-            "$ref": "#/components/schemas/TitleState"
-          },
-          "rating": {
-            "type": "number"
-          },
-          "runtimeMinutes": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "genres": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "network": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "title",
-          "state"
-        ],
-        "additionalProperties": false
-      },
-      "TitleState": {
-        "type": "string",
-        "enum": [
-          "requestable",
-          "requested",
-          "partial",
-          "available"
-        ]
-      },
-      "TitleKind": {
-        "type": "string",
-        "enum": [
-          "movie",
-          "series"
-        ]
       },
       "RequestFailedEncoded": {
         "type": "object",
@@ -12432,6 +13093,9 @@
     },
     {
       "name": "report"
+    },
+    {
+      "name": "spotted"
     }
   ]
 }

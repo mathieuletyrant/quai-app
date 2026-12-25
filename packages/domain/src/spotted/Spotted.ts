@@ -1,0 +1,144 @@
+import {
+  type HomeOffline,
+  type NewShare,
+  type RetryIdentification,
+  type Share,
+  type Spotted as SpottedList,
+  SpottedFailed,
+  type TitleKind
+} from "@quai/api"
+import { Context, Effect, Layer, Option, Schema } from "effect"
+import { HttpApiError } from "effect/http-api"
+import { Alerts } from "../alerts/Alerts.ts"
+import type { CallRequest } from "../home/HomeLink.ts"
+import { AnswersKeptFor, HomeReads } from "../home/HomeReads.ts"
+import { radarrMoviesRead } from "../integrations/radarr.ts"
+import { sonarrSeriesRead } from "../integrations/sonarr.ts"
+import {
+  candidatesRead,
+  createShareCall,
+  deleteShareCall,
+  type InLibrary,
+  retryCall,
+  shareOf,
+  shareRead,
+  SpotarrShare,
+  spottedOf
+} from "../integrations/spotarr.ts"
+
+/**
+ * How long one of Spotarr's answers serves the app: an Identification is followed every few
+ * seconds, and what it reads must be what Spotarr says now. The library's answers stay as long as
+ * any screen's.
+ */
+export const spottedKeptMs = 2_000
+
+type SpottedError = SpottedFailed | HttpApiError.NotFound | HomeOffline
+
+const decodeShare = Schema.decodeUnknownOption(Schema.fromJsonString(SpotarrShare))
+
+/** Spotarr's refusals that mean "no such Share", as its Connect-RPC codes them. */
+const saysNotFound = (body: string | undefined) => body !== undefined && body.includes("\"not_found\"")
+
+/**
+ * Spotted (GLOSSARY): what Spotarr found behind the links the home shared. Read when the app asks,
+ * never on Quai Home's own. Whether a title is in the library is Quai's to say, from Radarr and
+ * Sonarr. Quai never asks Spotarr to add one.
+ */
+export class Spotted extends Context.Service<Spotted, {
+  readonly list: Effect.Effect<SpottedList, HomeOffline>
+  readonly share: (id: string) => Effect.Effect<Share, SpottedError>
+  /** Sends a link: the Share as Spotarr made it, its Identification queued. */
+  readonly send: (share: NewShare) => Effect.Effect<Share, SpottedError>
+  readonly retry: (id: string, retry: RetryIdentification) => Effect.Effect<Share, SpottedError>
+  readonly remove: (id: string) => Effect.Effect<void, SpottedError>
+}>()("quai/Spotted") {
+  static readonly layer = Layer.effect(
+    Spotted,
+    Effect.gen(function*() {
+      const reads = yield* HomeReads
+      const alerts = yield* Alerts
+
+      const reaches = Effect.map(reads.services, (services) => services.includes("spotarr"))
+      /** A home without Spotarr has no Share: Not found. */
+      const reached = Effect.flatMap(
+        reaches,
+        (has) => has ? Effect.void : Effect.fail(new HttpApiError.NotFound())
+      )
+      const fresh = <A, E>(effect: Effect.Effect<A, E>) => Effect.provideService(effect, AnswersKeptFor, spottedKeptMs)
+
+      /**
+       * What the library holds, by kind and TMDB id. A series Sonarr links to no TMDB id isn't
+       * found; nor is anything while Radarr or Sonarr doesn't answer: it then reads as not in library.
+       */
+      const inLibrary: Effect.Effect<InLibrary, HomeOffline> = Effect.map(
+        reads.all({ movies: radarrMoviesRead, series: sonarrSeriesRead }),
+        ({ values }) => {
+          const held = new Set<string>()
+          for (const movie of Option.getOrElse(values.movies, () => [])) held.add(`movie:${movie.tmdbId}`)
+          for (const series of Option.getOrElse(values.series, () => [])) {
+            if (series.tmdbId !== undefined && series.tmdbId > 0) held.add(`series:${series.tmdbId}`)
+          }
+          return (kind: TitleKind, tmdbId: number) => held.has(`${kind}:${tmdbId}`)
+        }
+      )
+
+      /** Since when Spotarr hasn't answered, while its Service down alert says so. */
+      const silentSince = Effect.map(alerts.conditions, (going) => {
+        const down = going.find((alert) => alert.kind === "serviceDown" && alert.source === "spotarr")
+        return down === undefined ? {} : { unavailableSince: Math.floor(down.since / 1000) }
+      })
+
+      const list = Effect.gen(function*(): Effect.fn.Return<SpottedList, HomeOffline> {
+        if (!(yield* reaches)) return { items: [], shares: [], status: "notConfigured" }
+        const [answer, held] = yield* Effect.all([fresh(reads.read(candidatesRead)), inLibrary], {
+          concurrency: "unbounded"
+        })
+        if (Option.isNone(answer)) return { items: [], shares: [], status: "unavailable", ...(yield* silentSince) }
+        return { ...spottedOf(answer.value, held), status: "ok" }
+      })
+
+      /** A call that changes a Share, and the Share Spotarr answers with. */
+      const changed = (call: CallRequest) =>
+        Effect.gen(function*() {
+          yield* reached
+          const body = yield* reads.write(
+            call,
+            (message, answered): SpottedFailed | HttpApiError.NotFound =>
+              saysNotFound(answered) ? new HttpApiError.NotFound() : new SpottedFailed({ message })
+          )
+          return body
+        })
+
+      const shareIn = (body: string) =>
+        Effect.gen(function*() {
+          const decoded = decodeShare(body)
+          if (Option.isNone(decoded)) {
+            return yield* Effect.fail(new SpottedFailed({ message: "Spotarr answered what Quai can't read" }))
+          }
+          return shareOf(decoded.value, yield* inLibrary)
+        })
+
+      return {
+        list,
+
+        share: (id) =>
+          Effect.gen(function*() {
+            yield* reached
+            const answer = yield* fresh(reads.read(shareRead(id)))
+            if (Option.isNone(answer)) {
+              return yield* Effect.fail(new SpottedFailed({ message: "Spotarr didn't answer" }))
+            }
+            if (answer.value === "unknown") return yield* Effect.fail(new HttpApiError.NotFound())
+            return shareOf(answer.value, yield* inLibrary)
+          }),
+
+        send: (share) => Effect.flatMap(changed(createShareCall(share.url.trim())), shareIn),
+
+        retry: (id, retry) => Effect.flatMap(changed(retryCall(id, retry)), shareIn),
+
+        remove: (id) => Effect.asVoid(changed(deleteShareCall(id)))
+      }
+    })
+  )
+}

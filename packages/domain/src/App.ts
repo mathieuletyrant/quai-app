@@ -29,6 +29,7 @@ import { Requests } from "./requests/Requests.ts"
 import { Services } from "./services/Services.ts"
 import { TransferReadings } from "./services/TransferReadings.ts"
 import { Transfers } from "./services/Transfers.ts"
+import { Spotted } from "./spotted/Spotted.ts"
 import { DiskReadings } from "./storage/DiskReadings.ts"
 import { FinishedTorrents } from "./storage/FinishedTorrents.ts"
 import { FreeUpSpace } from "./storage/FreeUpSpace.ts"
@@ -68,6 +69,7 @@ export const HomeServices = Layer.mergeAll(
         Upcoming.layer,
         TodaysReleases.layer,
         Services.layer,
+        Spotted.layer,
         Transfers.layer
       )
     ),
