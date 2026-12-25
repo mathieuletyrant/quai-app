@@ -15,13 +15,6 @@ extension Credit {
     }
 }
 
-enum Rating {
-    /// "★ 7.8", TMDB's average out of 10; nil while nobody voted.
-    static func label(_ rating: Double?) -> String? {
-        rating.map { "★ " + String(format: "%.1f", $0) }
-    }
-}
-
 extension SearchResult {
     /// Under a poster: "★ 7.8 · 2024"; "Not out yet" when it has neither.
     var cardLine: String {

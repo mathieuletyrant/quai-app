@@ -15,7 +15,7 @@ import type { Read } from "../home/HomeReads.ts"
  * Spotarr: the title behind a link (GLOSSARY: Spotted). It speaks Connect-RPC: every call is a POST
  * of JSON to one path per method, read like a GET by its path and body. It takes its API token.
  */
-const service = "spotarr"
+export const spotarrService = "spotarr"
 
 /** The path of one of its methods. */
 export const rpcPath = (method: string) => `/api/spotarr.v1.SpotarrService/${method}`
@@ -24,7 +24,7 @@ export const rpcPath = (method: string) => `/api/spotarr.v1.SpotarrService/${met
 export const SpotarrStatus = Schema.Struct({ version: Schema.String })
 
 export const spotarrStatusRead: Read<typeof SpotarrStatus.Type> & { readonly body: unknown } = {
-  service,
+  service: spotarrService,
   path: rpcPath("GetStatus"),
   body: {},
   schema: SpotarrStatus
@@ -81,7 +81,7 @@ export const SpotarrCandidates = Schema.Struct({
 export type SpotarrCandidates = typeof SpotarrCandidates.Type
 
 export const candidatesRead: Read<SpotarrCandidates> = {
-  service,
+  service: spotarrService,
   path: rpcPath("ListCandidates"),
   body: {},
   schema: SpotarrCandidates
@@ -117,7 +117,7 @@ export type SpotarrShare = typeof SpotarrShare.Type
 
 /** One Share, by its id; `"unknown"` when Spotarr has no such Share. Read, not written: it changes nothing. */
 export const shareRead = (id: string): Read<SpotarrShare | "unknown"> => ({
-  service,
+  service: spotarrService,
   path: rpcPath("GetShare"),
   body: { id },
   schema: SpotarrShare,
@@ -125,7 +125,7 @@ export const shareRead = (id: string): Read<SpotarrShare | "unknown"> => ({
 })
 
 export const createShareCall = (url: string): CallRequest => ({
-  service,
+  service: spotarrService,
   method: "POST",
   path: rpcPath("CreateShare"),
   body: { url }
@@ -135,7 +135,7 @@ export const retryCall = (
   id: string,
   retry: { readonly hint?: string | undefined; readonly effort?: IdentificationEffort | undefined }
 ): CallRequest => ({
-  service,
+  service: spotarrService,
   method: "POST",
   path: rpcPath("RetryIdentification"),
   body: {
@@ -146,7 +146,7 @@ export const retryCall = (
 })
 
 export const deleteShareCall = (id: string): CallRequest => ({
-  service,
+  service: spotarrService,
   method: "POST",
   path: rpcPath("DeleteShare"),
   body: { id }

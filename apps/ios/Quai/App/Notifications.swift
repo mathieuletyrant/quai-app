@@ -58,11 +58,18 @@ struct NotifiedShare: Hashable, Identifiable, Sendable {
     /// Where its link comes from: its page says it until the Share is read.
     let source: String
 
+    /// What `open` says in a notification that names a Share.
+    static let opens = "share"
+
     /// Nil for any other notification (`open` isn't `share`), or one that names no Share.
     init?(open: String?, id: String?, source: String?) {
-        guard open == "share", let id, !id.isEmpty else { return nil }
+        guard open == Self.opens, let id, !id.isEmpty else { return nil }
+        self.init(id: id, source: source ?? "")
+    }
+
+    init(id: String, source: String) {
         self.id = id
-        self.source = source ?? ""
+        self.source = source
     }
 }
 

@@ -153,11 +153,7 @@ struct ShareView: View {
     /// Followed (GLOSSARY: Follow): the Share read again until its Identification ends.
     private func follow() async {
         guard follows else { return }
-        while !Task.isCancelled {
-            try? await Task.sleep(for: SpottedFollow.period)
-            if Task.isCancelled { return }
-            await load()
-        }
+        await SpottedFollow.each { await load() }
     }
 
     private func delete() {
@@ -176,7 +172,15 @@ private struct ShareClues: View {
 
     /// Each clue it has, in order. The caption is the page's title, the author under it.
     private var clues: [ShareFact] {
-        ShareFact.given([("Link", share.url), ("Subtitles", share.clues.subtitles)])
+        ShareFact.given([(Self.linkName, share.url), ("Subtitles", share.clues.subtitles)])
+    }
+
+    /// The name of the clue that opens.
+    private static let linkName = "Link"
+
+    /// The Share's link, when it is a web link: the only kind the page opens.
+    private var link: URL? {
+        share.url.flatMap(URL.init(string:)).flatMap { SpottedLimits.isWeb($0) ? $0 : nil }
     }
 
     var body: some View {
@@ -186,9 +190,9 @@ private struct ShareClues: View {
                 ForEach(clues) { clue in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(clue.name).font(QuaiFont.eyebrow).foregroundStyle(Palette.secondaryText)
-                        if clue.name == "Link", let url = URL(string: clue.text) {
+                        if clue.name == Self.linkName, let link {
                             // The link opens where it comes from: the video, in its app.
-                            Link(clue.text, destination: url)
+                            Link(clue.text, destination: link)
                                 .font(QuaiFont.subheadline)
                                 .lineLimit(2)
                                 .multilineTextAlignment(.leading)

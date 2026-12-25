@@ -201,7 +201,7 @@ final class WhatsNewOpeningTests {
         #expect(NotifiedShare(open: "share", id: "", source: nil) == nil)
         #expect(NotifiedShare(open: "share", id: "shr_1", source: nil)?.source == "")
         let taps = NotificationTaps()
-        taps.didTap(open: "share", share: NotifiedShare(open: "share", id: "shr_1", source: "instagram.com"))
+        taps.didTap(open: NotifiedShare.opens, share: NotifiedShare(id: "shr_1", source: "instagram.com"))
         #expect(taps.share?.id == "shr_1")
         #expect(taps.share?.source == "instagram.com")
         // It names no screen of the Home's.

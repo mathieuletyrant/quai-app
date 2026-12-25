@@ -5,7 +5,6 @@ import {
   type NewShare,
   type RetryIdentification,
   type Share,
-  type ShareWithoutTitle,
   type Spotted as SpottedList,
   SpottedFailed,
   type TitleKind
@@ -26,10 +25,11 @@ import {
   retryCall,
   shareOf,
   shareRead,
+  spotarrService,
   SpotarrShare,
   spottedOf
 } from "../integrations/spotarr.ts"
-import { WatchedShares } from "./WatchedShares.ts"
+import { hasEnded, WatchedShares } from "./WatchedShares.ts"
 
 /**
  * How long one of Spotarr's answers serves the app: an Identification is followed every few
@@ -42,22 +42,22 @@ type SpottedError = SpottedFailed | HttpApiError.NotFound | HomeOffline
 
 const decodeShare = Schema.decodeUnknownOption(Schema.fromJsonString(SpotarrShare))
 
-/** Spotarr's refusals that mean "no such Share", as its Connect-RPC codes them. */
-const saysNotFound = (body: string | undefined) => body !== undefined && body.includes("\"not_found\"")
+/** A refusal as Connect-RPC writes it: its code, then its words. */
+const decodeRefusal = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ code: Schema.String })))
+
+/** Spotarr's refusals that mean "no such Share", by their Connect-RPC code. */
+const saysNotFound = (body: string | undefined) =>
+  body !== undefined && Option.exists(decodeRefusal(body), (refusal) => refusal.code === "not_found")
 
 /**
  * How the list shows each Share: still identifying, or ended (it has a title, or it is listed
  * without one as ended). Spotarr gives a Share its Candidates only as its Identification ends.
  */
 const shownShares = (spotted: SpottedList) => {
-  const identifies = (share: ShareWithoutTitle) =>
-    share.identification === "queued" || share.identification === "processing"
+  const ended = spotted.shares.filter(hasEnded)
   return {
-    identifying: new Set(spotted.shares.filter(identifies).map((share) => share.id)),
-    ended: new Set([
-      ...spotted.items.map((item) => item.shareId),
-      ...spotted.shares.filter((share) => !identifies(share)).map((share) => share.id)
-    ])
+    identifying: new Set(spotted.shares.filter((share) => !hasEnded(share)).map((share) => share.id)),
+    ended: new Set([...spotted.items.map((item) => item.shareId), ...ended.map((share) => share.id)])
   }
 }
 
@@ -87,7 +87,7 @@ export class Spotted extends Context.Service<Spotted, {
       const watched = yield* WatchedShares
       const hub = yield* Hub
 
-      const reaches = Effect.map(reads.services, (services) => services.includes("spotarr"))
+      const reaches = Effect.map(reads.services, (services) => services.includes(spotarrService))
       /** A home without Spotarr has no Share: Not found. */
       const reached = Effect.flatMap(
         reaches,
@@ -116,7 +116,7 @@ export class Spotted extends Context.Service<Spotted, {
 
       /** Since when Spotarr hasn't answered, while its Service down alert says so. */
       const silentSince = Effect.map(alerts.conditions, (going) => {
-        const down = going.find((alert) => alert.kind === "serviceDown" && alert.source === "spotarr")
+        const down = going.find((alert) => alert.kind === "serviceDown" && alert.source === spotarrService)
         return down === undefined ? {} : { unavailableSince: Math.floor(down.since / 1000) }
       })
 
@@ -133,15 +133,14 @@ export class Spotted extends Context.Service<Spotted, {
 
       /** A call that changes a Share, and the Share Spotarr answers with. */
       const changed = (call: CallRequest) =>
-        Effect.gen(function*() {
-          yield* reached
-          const body = yield* reads.write(
+        Effect.andThen(
+          reached,
+          reads.write(
             call,
             (message, answered): SpottedFailed | HttpApiError.NotFound =>
               saysNotFound(answered) ? new HttpApiError.NotFound() : new SpottedFailed({ message })
           )
-          return body
-        })
+        )
 
       const shareIn = (body: string) =>
         Effect.gen(function*() {
@@ -149,6 +148,8 @@ export class Spotted extends Context.Service<Spotted, {
           if (Option.isNone(decoded)) {
             return yield* Effect.fail(new SpottedFailed({ message: "Spotarr answered what Quai can't read" }))
           }
+          const hasTitlesToPlace = (decoded.value.share.candidates ?? []).length > 0
+          if (!hasTitlesToPlace) return shareOf(decoded.value, () => false)
           return shareOf(decoded.value, (yield* inLibrary).held)
         })
 

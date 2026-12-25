@@ -23,9 +23,7 @@ struct SpottedSheetView: View {
     private func send() async {
         do {
             let client = try await session.connect().client
-            // Spotarr takes 2000 characters at most.
-            let sent = String(link.absoluteString.prefix(2000))
-            let share = try await client.sendShare(body: .json(.init(url: sent))).ok.body.json
+            let share = try await client.sendShare(body: .json(.init(url: link.absoluteString))).ok.body.json
             let preferences = try? await client.getPreferences().ok.body.json
             requests = preferences?.seerrUserId != nil
             page = ShareLink.url(id: share.id, source: share.source)
@@ -181,7 +179,7 @@ private struct SpottedSheetRow: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(Palette.primaryText)
                     .lineLimit(2)
-                Text(verbatim: SpottedSheet.facts(of: title))
+                Text(verbatim: title.ratedFacts)
                     .font(.footnote)
                     .foregroundStyle(Palette.secondaryText)
             }

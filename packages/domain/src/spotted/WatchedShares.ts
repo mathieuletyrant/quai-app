@@ -1,7 +1,8 @@
-import type { DeviceId, JournalNote, Share } from "@quai/api"
+import { DeviceId, type JournalNote, type Share } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
 import { Devices } from "../home/Devices.ts"
 import { HomeDocuments } from "../home/HomeLink.ts"
+import { spotarrService } from "../integrations/spotarr.ts"
 import { Journal } from "../journal/Journal.ts"
 import { Apns } from "../push/Apns.ts"
 import { type Plain, sendPlain } from "../push/PlainNotification.ts"
@@ -24,7 +25,7 @@ export const followedForMs = 10_000
 /** A Share sent through Quai whose Identification runs, and the iPhone that shared it. */
 const WatchedShare = Schema.Struct({
   id: Schema.String,
-  deviceId: Schema.String,
+  deviceId: DeviceId,
   /** When it was sent through Quai, epoch milliseconds. */
   sharedAt: Schema.Number
 })
@@ -66,7 +67,7 @@ const fromSource = (source: string) => source === "" ? "" : ` from ${source}`
 /** The journal's line of a Share sent: "Julie's iPhone shared a link from instagram.com". */
 export const sharedNote = (share: Pick<Share, "source">, deviceName: string): JournalNote => ({
   level: "info",
-  source: "spotarr",
+  source: spotarrService,
   kind: "spotted.shared",
   text: `${deviceName} shared a link${fromSource(share.source)}`,
   headline: share.source === "" ? "A link" : share.source,
@@ -84,7 +85,7 @@ export const identifiedNote = (
   const why = names.length > 0 ? names.join(", ") : failed ? share.error ?? "" : ""
   return {
     level: failed ? "warn" : "info",
-    source: "spotarr",
+    source: spotarrService,
     kind: "spotted.identified",
     text: `Spotarr spotted ${count} in a link${fromSource(share.source)}${why === "" ? "" : `: ${why}`}`,
     headline: share.source === "" ? "A link" : share.source,
@@ -186,7 +187,7 @@ export class WatchedShares extends Context.Service<WatchedShares, {
         Effect.gen(function*() {
           yield* forget(share.id)
           yield* journal.log(identifiedNote(result))
-          if (!shown) yield* notify(share.deviceId as DeviceId, result)
+          if (!shown) yield* notify(share.deviceId, result)
         })
 
       /** Whether the iPhone that shared read the Share recently enough to be following it still. */

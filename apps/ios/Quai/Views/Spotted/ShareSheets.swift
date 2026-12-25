@@ -9,7 +9,9 @@ struct NewShareSheet: View {
     @FocusState private var typing: Bool
 
     private var trimmed: String { link.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var canSend: Bool { !trimmed.isEmpty && !asking.isWaiting }
+    /// What was typed as a web link Spotarr takes; nil for anything else, which Quai Home would refuse.
+    private var typed: URL? { URL(string: trimmed).flatMap { SpottedLimits.takes($0) ? $0 : nil } }
+    private var canSend: Bool { typed != nil && !asking.isWaiting }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -42,8 +44,7 @@ struct NewShareSheet: View {
     }
 
     private func send() {
-        // Spotarr takes 2000 characters at most.
-        let url = String(trimmed.prefix(2000))
+        guard let url = typed?.absoluteString else { return }
         asking.run {
             try await connection.sendShare(url)
         } then: { _ in
@@ -101,8 +102,8 @@ struct RetryIdentificationSheet: View {
     }
 
     private func retry() {
-        // Spotarr takes a Hint of 500 characters at most; none typed, none sent.
-        let typed = String(hint.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500))
+        // Spotarr takes no longer a Hint; none typed, none sent.
+        let typed = String(hint.trimmingCharacters(in: .whitespacesAndNewlines).prefix(SpottedLimits.hint))
         asking.run {
             try await connection.retry(share.id, hint: typed.isEmpty ? nil : typed, effort: effort)
         } then: { answered in

@@ -1,7 +1,7 @@
 import { Effect, Option } from "effect"
 import { WatchedShares } from "../spotted/WatchedShares.ts"
 import { type Integration, readSnapshot, watchOf } from "./Integration.ts"
-import { shareOf, shareRead } from "./spotarr.ts"
+import { shareOf, shareRead, spotarrService } from "./spotarr.ts"
 
 /** How often Quai Home reads a Share while its Identification runs: it takes 10 to 60 seconds. */
 export const shareEverySeconds = 3
@@ -20,7 +20,7 @@ export const spotarrShares = Effect.gen(function*() {
   const watched = yield* WatchedShares
 
   const integration: Integration = {
-    service: "spotarr",
+    service: spotarrService,
     watcher: {
       watches: () =>
         watched.now().map((share) => watchOf(shareWatchId(share.id), shareRead(share.id), shareEverySeconds)),

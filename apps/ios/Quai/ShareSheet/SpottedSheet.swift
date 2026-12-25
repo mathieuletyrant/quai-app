@@ -62,14 +62,6 @@ enum SpottedSheet: Equatable {
         return text.hasSuffix("/") ? String(text.dropLast()) : text
     }
 
-    /// Under a spotted title's name: "Movie · 2025 · ★ 7.6".
-    static func facts(of title: Components.Schemas.SearchResult) -> String {
-        var parts = [title.kind == .movie ? "Movie" : "Series"]
-        if let year = title.year { parts.append(String(year)) }
-        if let rating = title.rating { parts.append("★ " + String(format: "%.1f", rating)) }
-        return parts.joined(separator: " · ")
-    }
-
     /// What a spotted title's row ends with.
     enum Offer: Equatable {
         case inLibrary

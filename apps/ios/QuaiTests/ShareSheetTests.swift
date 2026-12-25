@@ -39,6 +39,18 @@ struct ShareSheetTests {
         #expect(Received(links: [reel], texts: ["https://youtu.be/abc"]) == .link(reel))
     }
 
+    /// Spotarr takes 2000 characters: a longer link is not cut into another one.
+    @Test func aLinkTooLongForSpotarrIsNotTaken() throws {
+        let long = try #require(URL(string: "https://x.test/" + String(repeating: "a", count: SpottedLimits.link)))
+        #expect(!SpottedLimits.takes(long))
+        #expect(ShareSheetFeature(.link(long)) == nil)
+        #expect(SpottedLimits.takes(reel))
+        #expect(try !SpottedLimits.takes(#require(URL(string: "ftp://x.test/a"))))
+        // Too long to send, still a web link: its Share's page opens it.
+        #expect(SpottedLimits.isWeb(long))
+        #expect(try SpottedLimits.isWeb(#require(URL(string: "HTTPS://x.test/a"))))
+    }
+
     @Test func whatHoldsNoWebLinkIsNothingForQuai() throws {
         #expect(Received(links: [], texts: []) == .nothing)
         #expect(Received(links: [], texts: ["No link here"]) == .nothing)
@@ -147,8 +159,8 @@ struct ShareSheetTests {
 
     @Test func aTitlesFactsSayItsKindYearAndRating() {
         let dune = SearchResult(kind: .movie, tmdbId: 438_631, title: "Dune", year: 2021, state: .requestable, rating: 7.84)
-        #expect(SpottedSheet.facts(of: dune) == "Movie · 2021 · ★ 7.8")
-        #expect(SpottedSheet.facts(of: SearchResult(kind: .series, title: "Severance", state: .requestable)) == "Series")
+        #expect(dune.ratedFacts == "Movie · 2021 · ★ 7.8")
+        #expect(SearchResult(kind: .series, title: "Severance", state: .requestable).ratedFacts == "Series")
     }
 
     // The link's card.

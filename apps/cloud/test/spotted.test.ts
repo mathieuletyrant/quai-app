@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, QuaiApi } from "@quai/api"
+import { DeviceAuth, QuaiApi, shareLinkMaxLength } from "@quai/api"
 import { retryCall, spottedOf } from "@quai/domain/integrations/spotarr.ts"
 import { spottedKeptMs } from "@quai/domain/spotted/Spotted.ts"
 import { Effect } from "effect"
@@ -270,7 +270,7 @@ describe("POST /api/spotted", () => {
   it.effect("a link Spotarr refuses, or Spotarr silent: refused at once, in words; nothing is kept for later", () =>
     Effect.gen(function*() {
       const refused = yield* phoneOn({ [rpc("CreateShare")]: refusal(400, "create-refused") })
-      expect(yield* Effect.flip(refused.api.send({ payload: { url: "ftp://x" } }))).toMatchObject({
+      expect(yield* Effect.flip(refused.api.send({ payload: { url: "https://x.test/refused" } }))).toMatchObject({
         _tag: "SpottedFailed",
         message: "url: only http and https links"
       })
@@ -286,6 +286,57 @@ describe("POST /api/spotted", () => {
       const { api, home } = yield* phoneOn()
       yield* Effect.flip(api.send({ payload: { url: "" } }))
       expect(asked(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("only a web link is taken: spaces, another scheme and a bare word are refused before Spotarr is asked", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn()
+      for (
+        const url of ["   ", "file:///etc/passwd", "ftp://x.test/a", "javascript:alert(1)", "x.test/a", "https://"]
+      ) {
+        yield* Effect.flip(api.send({ payload: { url } }))
+      }
+      expect(asked(home)).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a web link of 2000 characters reaches Spotarr, whatever the case of its scheme; one more is refused", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn()
+      const longest = "https://x.test/".padEnd(shareLinkMaxLength, "a")
+      yield* api.send({ payload: { url: longest } })
+      yield* api.send({ payload: { url: "HTTPS://x.test/a" } })
+      yield* Effect.flip(api.send({ payload: { url: `${longest}a` } }))
+      expect(asked(home).map(([, body]) => (body as { url: string }).url)).toEqual([longest, "HTTPS://x.test/a"])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a link not identified yet doesn't read the library", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn()
+      yield* api.send({ payload: { url: "https://www.instagram.com/reel/abc/" } })
+      expect(home.calls.filter((call) => call.service === "radarr" || call.service === "sonarr")).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+})
+
+describe("a changed Share and the library", () => {
+  const library = (home: FakeHome) =>
+    home.calls.filter((call) => call.service === "radarr" || call.service === "sonarr")
+
+  it.effect("a link Spotarr identifies at once has its titles placed in the library", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn({ [rpc("CreateShare")]: "spotarr/share.json" })
+      const share = yield* api.send({ payload: { url: "https://www.themoviedb.org/movie/693134" } })
+      expect(share.candidates.map((candidate) => [candidate.title.title, candidate.title.state])).toEqual([
+        ["Dune: Part Two", "available"],
+        ["Dune", "requestable"]
+      ])
+      expect(library(home).length).toBeGreaterThan(0)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a retry, queued again without a title, doesn't read the library", () =>
+    Effect.gen(function*() {
+      const { api, home } = yield* phoneOn()
+      yield* api.retry({ params: { id: "shr_1" }, payload: {} })
+      expect(library(home)).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 })
 

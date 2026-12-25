@@ -10,16 +10,11 @@ enum Received: Equatable {
     /// "Watch this https://…").
     init(links: [URL], texts: [String]) {
         let written = texts.flatMap(Self.links(in:))
-        if let link = (links + written).first(where: Self.isWeb) {
+        if let link = (links + written).first(where: SpottedLimits.isWeb) {
             self = .link(link)
         } else {
             self = .nothing
         }
-    }
-
-    private static func isWeb(_ link: URL) -> Bool {
-        let scheme = link.scheme?.lowercased()
-        return scheme == "http" || scheme == "https"
     }
 
     private static func links(in text: String) -> [URL] {
@@ -35,12 +30,10 @@ enum ShareSheetFeature: Equatable {
     /// A link goes to Spotarr, which identifies it (GLOSSARY: Share).
     case spotted(link: URL)
 
-    /// Nil when Quai takes nothing of what was received.
+    /// Nil when Quai takes nothing of what was received: nothing, or a link too long for Spotarr.
     init?(_ received: Received) {
-        switch received {
-        case let .link(link): self = .spotted(link: link)
-        case .nothing: return nil
-        }
+        guard case let .link(link) = received, SpottedLimits.takes(link) else { return nil }
+        self = .spotted(link: link)
     }
 
     /// Its name, at the sheet's top.

@@ -13,12 +13,15 @@ struct SpottedTile: View {
     /// An Identification is on its way: the Home reads the tile again every few seconds, and its dot says so.
     var follows = false
 
+    /// How many posters a large tile holds in a row.
+    nonisolated static let row = 4
+
     private var shown: [SpottedTitle] { Self.latest(of: titles, small: small, shownAs: shownAs) }
 
     /// The titles a tile shows, the latest first: the four spotted last, one more as Latest (the last
     /// one in full, four small posters under it), or the last one alone on a small tile.
     nonisolated static func latest(of titles: [SpottedTitle], small: Bool, shownAs: SpottedShownAs = .posters) -> [SpottedTitle] {
-        let count = small ? 1 : shownAs == .latest ? 5 : 4
+        let count = small ? 1 : shownAs == .latest ? row + 1 : row
         return Array(SpottedSort.recent.sorted(titles).prefix(count))
     }
 
@@ -85,7 +88,7 @@ struct SpottedTile: View {
                     .largestTextSizeInFixedRoom()
                 }
                 // Four columns, however many titles: a poster keeps its size.
-                ForEach(shown.count..<4, id: \.self) { _ in
+                ForEach(shown.count..<Self.row, id: \.self) { _ in
                     Color.clear.frame(maxWidth: .infinity)
                 }
             }

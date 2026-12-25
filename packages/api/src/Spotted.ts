@@ -104,15 +104,24 @@ export const Share = Schema.Struct({
 }).annotate({ identifier: "Share" })
 export type Share = typeof Share.Type
 
-/** A link sent to Spotarr. */
+/** The longest link Spotarr takes, in characters. */
+export const shareLinkMaxLength = 2000
+
+/** The longest Hint Spotarr takes, in characters. */
+export const hintMaxLength = 500
+
+/**
+ * A link sent to Spotarr: a web link (http or https) and nothing else. Spotarr fetches what it is given, so a file,
+ * another scheme or a bare word never reaches it.
+ */
 export const NewShare = Schema.Struct({
-  url: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(2000))
+  url: Schema.String.check(Schema.isMaxLength(shareLinkMaxLength), Schema.isPattern(/^\s*https?:\/\/\S+\s*$/i))
 }).annotate({ identifier: "NewShare" })
 export type NewShare = typeof NewShare.Type
 
-/** A retry: its Hint (500 characters at most, as Spotarr takes it) and its effort, each when given. */
+/** A retry: its Hint and its effort, each when given. */
 export const RetryIdentification = Schema.Struct({
-  hint: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(500))),
+  hint: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(hintMaxLength))),
   effort: Schema.optionalKey(IdentificationEffort)
 }).annotate({ identifier: "RetryIdentification" })
 export type RetryIdentification = typeof RetryIdentification.Type
