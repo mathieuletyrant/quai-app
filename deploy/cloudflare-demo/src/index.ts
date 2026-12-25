@@ -1,12 +1,22 @@
 // The demo home and App Review's on Cloudflare: one container each, running the preview server (the real
 // Quai Cloud and a fake Quai Home on the recorded fixtures, `apps/cloud/test/preview.ts`), behind
-// a Worker on demo.quai.stream and review.quai.stream (`demoPairing.ts`). Each holds everything in memory: a restart starts the demo over, so
-// it sleeps only after 3 days without a request, longer than a review takes. It pushes with the
+// a Worker on demo.quai.stream and review.quai.stream (`demoPairing.ts`). Each holds everything in memory: once asleep it starts over, so
+// each sleeps after a time of its own (`sleepAfterOf`). It pushes with the
 // hosted Quai Cloud's APNs key (the Worker's secrets), so a reviewer sees Live Activities: a flow's
 // Test, and the demo's own downloads. A home's code pairs any number of iPhones: the Worker trades it for a fresh
 // one-time code, which only it can ask for.
 import { Container } from "@cloudflare/containers"
-import { homeAt, isCodeOf, isPublic, type MadeUpHome, type ReviewSettings, withFreshCode } from "./demoPairing.ts"
+import {
+  demoContainer,
+  homeAt,
+  isCodeOf,
+  isPublic,
+  type MadeUpHome,
+  reviewContainer,
+  type ReviewSettings,
+  sleepAfterOf,
+  withFreshCode
+} from "./demoPairing.ts"
 import { containerEnvironment, type DemoSettings } from "./environment.ts"
 
 interface Env extends DemoSettings, ReviewSettings {
@@ -15,15 +25,18 @@ interface Env extends DemoSettings, ReviewSettings {
 
 export class QuaiDemo extends Container<Env> {
   override defaultPort = 8787
-  override sleepAfter = "72h"
   override pingEndpoint = "localhost/api/health"
 
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the type Container's constructor takes
   constructor(ctx: DurableObjectState<{}>, env: Env) {
     super(ctx, env)
     this.envVars = containerEnvironment(env)
+    // By id, not by `ctx.id.name`: an alarm may wake the object without its name.
+    this.sleepAfter = sleepAfterOf(ctx.id.equals(idOf(env, demoContainer)) ? demoContainer : reviewContainer)
   }
 }
+
+const idOf = (env: Env, container: string) => env.QUAI_DEMO.jurisdiction("eu").idFromName(container)
 
 const containerOf = (env: Env, home: MadeUpHome) => env.QUAI_DEMO.jurisdiction("eu").getByName(home.container)
 
