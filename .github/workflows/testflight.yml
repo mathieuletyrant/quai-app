@@ -43,6 +43,16 @@ jobs:
         run: ASC_KEY_PATH="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8" node .github/scripts/revoke-ci-certificates.mjs
       - if: steps.secrets.outputs.ready == 'true'
         run: brew install xcodegen
+      # The demo home's answers are recorded from the preview server (pnpm gen:demo), which needs the workspace.
+      - if: steps.secrets.outputs.ready == 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - if: steps.secrets.outputs.ready == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - if: steps.secrets.outputs.ready == 'true'
+        run: pnpm install --frozen-lockfile
       - if: steps.secrets.outputs.ready == 'true'
         name: Build and upload
         working-directory: apps/ios
@@ -56,6 +66,9 @@ jobs:
           sed -i '' "s/MARKETING_VERSION: \"[^\"]*\"/MARKETING_VERSION: \"$version\"/; s/CURRENT_PROJECT_VERSION: \"[^\"]*\"/CURRENT_PROJECT_VERSION: \"$BUILD\"/" project.yml
           # The client isn't committed: generated before XcodeGen lists the sources.
           scripts/gen-client.sh
+          # Nor are the demo home's answers. Without them the demo home would open empty: the upload stops here.
+          pnpm gen:demo
+          test -s Quai/Demo/Recorded/demo-home.json
           xcodegen generate
           auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
           # Archived unsigned, signed once by the export with the cloud-managed distribution

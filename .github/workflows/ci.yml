@@ -91,6 +91,9 @@ jobs:
               - 'apps/cloud/test/previewHome.ts'
               - 'apps/cloud/test/previewRequests.ts'
               - 'apps/cloud/test/fixtures/**'
+              # The demo home in the app answers what the preview server did, recorded for each build.
+              - 'apps/cloud/test/demoAnswers/**'
+              - 'apps/site/public/posters/**'
               - '.github/actions/ios-build/**'
               - '.github/scripts/ios-screenshots.sh'
               - '.github/scripts/pr-comment.sh'
@@ -218,6 +221,8 @@ jobs:
         with:
           name: ios-client
           path: apps/ios/Quai/Generated
+      # The demo home's answers aren't committed either: recorded from the preview server, into the app's bundle.
+      - run: pnpm gen:demo
       # Runner images don't always ship the same simulators (some had none): use any available
       # iPhone, else create one, downloading the iOS runtime if it's missing.
       - name: Pick a simulator

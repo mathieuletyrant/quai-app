@@ -12,6 +12,7 @@
     "check": "tsc -p .",
     "test": "vitest run",
     "preview": "tsx test/preview.ts",
+    "record-demo": "tsx test/demoAnswers/record.ts",
     "bench": "vitest bench --run --reporter=verbose"
   },
   "dependencies": {

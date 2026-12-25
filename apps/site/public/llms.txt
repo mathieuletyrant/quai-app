@@ -66,7 +66,7 @@ Quai Cloud asks Quai Home for nothing: it can only pass on requests, and Quai Ho
 
 ## Try it without a server
 
-The demo home is a made-up home with no stack behind it: recorded answers, open movies and invented series. Install the app, and on its first screen tap **Try the demo home** (or **Type the code**: the code `QUAIDEMO`, the Quai Cloud address `https://demo.quai.stream`). Everyone who tries it shares that one home, and it starts over when its server restarts or after 10 minutes without anyone on it (tap **Try the demo home** again). To leave it and pair with your own Quai Home: the app's Settings → **Leave the demo home**: the home forgets the iPhone and sends it nothing more.
+The demo home is a made-up home with no stack behind it: recorded answers, open movies and invented series. Install the app, and on its first screen tap **Try the demo home** (or **Type the code**: the code `QUAIDEMO`). It is in the app itself: it opens without a server or a network, and each iPhone has its own. Every screen shows something; the settings changed there last until the app is closed, and the other actions (approve a request, add or delete a title, a fix) answer "Not available in the demo home". It sends no notification and no Live Activity. To leave it and pair with your own Quai Home: the app's Settings → **Leave the demo home**. An app from before this still pairs with the demo home as a server, on `https://demo.quai.stream`: shared by everyone on it, it starts over when its server restarts or after 10 minutes without anyone on it.
 
 ## Choose your setup
 

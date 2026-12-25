@@ -13,6 +13,8 @@ apps/ios/DerivedData/
 xcuserdata/
 apps/ios/Tools/.build/
 apps/ios/Quai/Generated/
+# The demo home's answers, recorded by `pnpm gen:demo`
+apps/ios/Quai/Demo/Recorded/
 apps/ios/.tools/
 
 # Claude Code worktrees: copies of this repository, not its code
