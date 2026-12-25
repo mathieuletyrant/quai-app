@@ -27,6 +27,21 @@ enum SpottedSheet: Equatable {
         self = error.isUnknownRoute ? .noSpotarr : .failed(error.quaiMessage)
     }
 
+    /// How many reads in a row may fail before the sheet stops following a Share.
+    static let missedReads = 5
+
+    /// What a failed read of a followed Share shows; nil keeps the sheet as it is, and the next read tries again.
+    /// A Share that is gone (deleted in Spotarr) has nothing spotted; after `missedReads` in a row, why.
+    init?(missed: Int, error: any Error) {
+        if error.isUnknownRoute {
+            self = .nothingSpotted
+        } else if missed >= Self.missedReads {
+            self = .failed(error.quaiMessage)
+        } else {
+            return nil
+        }
+    }
+
     /// What it says in one line; nil when its titles say it.
     var line: String? {
         switch self {

@@ -58,11 +58,17 @@ struct SpottedSheetView: View {
             requests = preferences?.seerrUserId != nil
             page = ShareLink.url(id: share.id, source: share.source)
             shown = SpottedSheet(share)
+            var missed = 0
             while shown == .identifying {
                 try await Task.sleep(for: SpottedFollow.period)
-                // A read that fails keeps the sheet as it is: the next one tries again.
-                if let read = try? await client.getShare(path: .init(id: share.id)).ok.body.json {
-                    shown = SpottedSheet(read)
+                do {
+                    shown = try await SpottedSheet(client.getShare(path: .init(id: share.id)).ok.body.json)
+                    missed = 0
+                } catch where error.isCancellation {
+                    return
+                } catch {
+                    missed += 1
+                    shown = SpottedSheet(missed: missed, error: error) ?? shown
                 }
             }
         } catch where error.isCancellation {
@@ -146,7 +152,6 @@ private struct SpottedSheetRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            // A row's thumbnail (w185): the sheet keeps to an extension's memory.
             AsyncImage(url: PosterSize.small.url(title.posterUrl)) { image in
                 image.resizable().scaledToFill()
             } placeholder: {

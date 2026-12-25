@@ -104,6 +104,20 @@ struct ShareSheetTests {
         #expect(shown.line == "Spotarr didn't answer")
     }
 
+    // A followed Share whose read fails.
+
+    @Test func aReadThatFailsKeepsTheSheetUntilFiveInARow() {
+        let refused = ConnectionError.refused("Spotarr didn't answer")
+        #expect(SpottedSheet(missed: 1, error: refused) == nil)
+        #expect(SpottedSheet(missed: 4, error: refused) == nil)
+        #expect(SpottedSheet(missed: 5, error: refused) == .failed("Spotarr didn't answer"))
+    }
+
+    /// Deleted in Spotarr while the sheet followed it.
+    @Test func aShareThatIsGoneHasNothingSpotted() {
+        #expect(SpottedSheet(missed: 1, error: ConnectionError.gone) == .nothingSpotted)
+    }
+
     @Test func aHomeOutOfReachIsSaidToo() {
         #expect(SpottedSheet(failure: ConnectionError.unreachable).line == ConnectionError.unreachable.errorDescription)
     }

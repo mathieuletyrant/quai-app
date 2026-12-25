@@ -48,7 +48,8 @@ struct QuaiApp: App {
                     if connection.isPaired, let link = TitleLink(url) { titleLink = link }
                     // Its page opens as from a Spotted notification, tapped.
                     if connection.isPaired, let link = ShareLink(url) {
-                        NotificationTaps.shared.share = NotifiedShare(open: "share", id: link.id, source: link.source)
+                        let share = NotifiedShare(open: "share", id: link.id, source: link.source)
+                        NotificationTaps.shared.didTap(open: "share", share: share)
                     }
                 }
                 .onContinueUserActivity(NSUserActivityTypeLiveActivity) { _ in whatsNew.giveWay() }
