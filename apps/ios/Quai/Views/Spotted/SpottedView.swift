@@ -14,6 +14,7 @@ struct SpottedView: View {
     @AppStorage(SpottedShow.storageKey) private var show = SpottedShow.everything
     /// The Library's own: one choice for both screens.
     @AppStorage(LibraryLayout.storageKey) private var layout = LibraryLayout.posters
+    @AppStorage(SpottedFacts.storageKey) private var facts = SpottedFacts()
     @State private var search = ""
     @FocusState private var searching: Bool
     @State private var requests = TitleRequests()
@@ -68,7 +69,7 @@ struct SpottedView: View {
                 if let list { empty(list) }
             }
             // The search's keyboard put away before a page opens, as the Library does.
-            SpottedCells(cells: cells, layout: layout) { spotted in
+            SpottedCells(cells: cells, layout: layout, facts: facts) { spotted in
                 searching = false
                 requests.open(spotted.title, in: connection)
             } openShare: { share in
@@ -129,6 +130,11 @@ struct SpottedView: View {
                     Picker("Layout", selection: $layout) {
                         ForEach(LibraryLayout.allCases) { Label($0.label, systemImage: $0.systemImage).tag($0) }
                     }
+                    Section("On posters") {
+                        ForEach(SpottedFact.allCases) { Toggle($0.label, isOn: $facts[$0]) }
+                    }
+                    // Several to choose: the menu stays open, over the posters they change.
+                    .menuActionDismissBehavior(.disabled)
                 } label: {
                     MenuIcon(systemImage: "line.3.horizontal.decrease", label: "Show \(show.label)")
                 }

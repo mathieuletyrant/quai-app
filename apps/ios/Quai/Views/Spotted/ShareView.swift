@@ -169,33 +169,41 @@ struct ShareView: View {
     }
 }
 
-/// The Clues (GLOSSARY) Spotarr read in the link, those it has, then its reasoning.
+/// The Clues (GLOSSARY) Spotarr read in the link, those the top of the page doesn't already say (its
+/// link, its subtitles), then its reasoning.
 private struct ShareClues: View {
     let share: Components.Schemas.Share
 
-    /// Each clue it has, in order.
+    /// Each clue it has, in order. The caption is the page's title, the author under it.
     private var clues: [ShareFact] {
-        ShareFact.given([
-            ("Source", share.url ?? share.source), ("Author", share.clues.author),
-            ("Caption", share.clues.caption), ("Subtitles", share.clues.subtitles),
-        ])
+        ShareFact.given([("Link", share.url), ("Subtitles", share.clues.subtitles)])
     }
 
     var body: some View {
-        DetailHeading(title: "Clues")
-        GroupedSection {
-            ForEach(clues) { clue in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(clue.name).font(QuaiFont.eyebrow).foregroundStyle(Palette.secondaryText)
-                    Text(clue.text)
-                        .font(QuaiFont.subheadline)
-                        .foregroundStyle(Palette.primaryText)
-                        .lineLimit(12)
-                        .fixedSize(horizontal: false, vertical: true)
+        if !clues.isEmpty {
+            DetailHeading(title: "Clues")
+            GroupedSection {
+                ForEach(clues) { clue in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(clue.name).font(QuaiFont.eyebrow).foregroundStyle(Palette.secondaryText)
+                        if clue.name == "Link", let url = URL(string: clue.text) {
+                            // The link opens where it comes from: the video, in its app.
+                            Link(clue.text, destination: url)
+                                .font(QuaiFont.subheadline)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                        } else {
+                            Text(clue.text)
+                                .font(QuaiFont.subheadline)
+                                .foregroundStyle(Palette.primaryText)
+                                .lineLimit(12)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
             }
         }
         if let reasoning = share.reasoning {

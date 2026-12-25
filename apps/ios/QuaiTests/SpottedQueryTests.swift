@@ -205,4 +205,38 @@ struct SpottedQueryTests {
         let both: [Components.Schemas.LibraryService] = [.radarr, .sonarr]
         #expect(both.inLibraryUnknown == "Radarr and Sonarr didn't answer: their titles read as not in library. Pull to try again.")
     }
+
+    @Test func aPosterSaysWhereItComesFromAndHowSureWhenUnsure() throws {
+        var title = try #require(try spotted().items.first)
+        title.source = "www.instagram.com"
+        title.confidence = 0.41
+        #expect(SpottedFacts().texts(of: title) == ["instagram", "41%"])
+        #expect(SpottedFacts([.sure]).texts(of: title) == ["41%"])
+        #expect(SpottedFacts([]).texts(of: title).isEmpty)
+        // Sure enough, or no confidence given: only where it comes from.
+        title.confidence = 0.92
+        #expect(SpottedFacts().texts(of: title) == ["instagram"])
+        title.confidence = nil
+        #expect(SpottedFacts().texts(of: title) == ["instagram"])
+        #expect(SpottedFact.site(of: "youtu.be") == "youtu")
+        #expect(SpottedFact.site(of: "localhost") == "localhost")
+    }
+
+    @Test func thePosterFactsAreKeptByName() {
+        #expect(SpottedFacts(rawValue: "sure,other").rawValue == "sure")
+        #expect(SpottedFacts().rawValue == "source,sure")
+        var facts = SpottedFacts()
+        facts[.source] = false
+        #expect(facts.rawValue == "sure")
+    }
+
+    @Test func underAPosterWhenItWasSpottedThenItsRating() throws {
+        var title = try #require(try spotted().items.first)
+        title.spottedAt = 1_000_000
+        title.title.rating = 7.6
+        let now = Date(timeIntervalSince1970: 1_000_000 + 2 * 86_400)
+        #expect(title.caption(now: now, locale: Locale(identifier: "en_US")) == "2 days ago · ★ 7.6")
+        title.title.rating = nil
+        #expect(title.caption(now: now, locale: Locale(identifier: "en_US")) == "2 days ago")
+    }
 }

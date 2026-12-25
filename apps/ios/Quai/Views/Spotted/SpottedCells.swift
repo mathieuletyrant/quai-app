@@ -11,6 +11,8 @@ struct OpenedShare: Identifiable, Equatable {
 struct SpottedCells: View {
     let cells: [SpottedCell]
     let layout: LibraryLayout
+    /// What the posters say of their titles.
+    var facts = SpottedFacts()
     let open: (SpottedTitle) -> Void
     let openShare: (OpenedShare) -> Void
 
@@ -34,7 +36,7 @@ struct SpottedCells: View {
                     .accessibilityIdentifier("spotted-share-\(share.id)")
                 case let .title(spotted):
                     Button { open(spotted) } label: {
-                        SpottedTitleCell(spotted: spotted, layout: layout)
+                        SpottedTitleCell(spotted: spotted, layout: layout, facts: facts)
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
@@ -50,11 +52,13 @@ struct SpottedCells: View {
     }
 }
 
-/// A spotted title in one of the three layouts: its poster, its title, "Movie · 2020", and In library
-/// when it is. VoiceOver says its title and whether it is in library.
+/// A spotted title in one of the three layouts: its poster with the facts chosen (where its link comes
+/// from, how sure Spotarr is when it isn't) and In library when it is, its title, "2 days ago · ★ 7.6".
+/// VoiceOver says its title, whether it is in library, and those facts.
 struct SpottedTitleCell: View {
     let spotted: SpottedTitle
     let layout: LibraryLayout
+    var facts = SpottedFacts()
 
     private var title: SearchResult { spotted.title }
 
@@ -67,18 +71,25 @@ struct SpottedTitleCell: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spotted.spoken)
+        .accessibilityLabel(spotted.spoken(facts: facts))
     }
 
     private var poster: some View {
         VStack(alignment: .leading, spacing: 6) {
             Poster(url: PosterSize.grid.url(title.posterUrl), title: title.title, cornerRadius: 12)
-                .overlay(alignment: .topTrailing) { posterBadge.padding(6) }
+                .overlay(alignment: .top) {
+                    HStack(alignment: .top, spacing: 4) {
+                        factBadges
+                        Spacer(minLength: 0)
+                        posterBadge
+                    }
+                    .padding(6)
+                }
             Text(title.title)
                 .font(.system(.caption, weight: .semibold))
                 .foregroundStyle(Palette.primaryText)
                 .lineLimit(1)
-            Text(title.facts)
+            Text(spotted.caption())
                 .font(.system(.caption2))
                 .foregroundStyle(Palette.tertiaryText)
                 .lineLimit(1)
@@ -88,7 +99,14 @@ struct SpottedTitleCell: View {
 
     private var smallPoster: some View {
         Poster(url: PosterSize.grid.url(title.posterUrl), title: title.title, cornerRadius: 10)
-            .overlay(alignment: .topLeading) { posterBadge.padding(4) }
+            .overlay(alignment: .topLeading) {
+                // Hardly a badge fits beside another on a small poster: all down the left, In library first.
+                VStack(alignment: .leading, spacing: 4) {
+                    posterBadge
+                    factBadges
+                }
+                .padding(4)
+            }
     }
 
     private var card: some View {
@@ -102,7 +120,7 @@ struct SpottedTitleCell: View {
                     .tracking(-0.2)
                     .foregroundStyle(Palette.primaryText)
                     .lineLimit(2)
-                Text(title.facts)
+                Text(([spotted.caption()] + facts.texts(of: spotted)).joined(separator: " · "))
                     .font(QuaiFont.subheadline)
                     .foregroundStyle(Palette.secondaryText)
                     .oneLineUnlessLarge()
@@ -121,6 +139,16 @@ struct SpottedTitleCell: View {
         }
         .padding(12)
         .background(Palette.tile, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+    }
+
+    /// The facts chosen that the title has, one under the other.
+    private var factBadges: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(facts.texts(of: spotted), id: \.self) { text in
+                Badge(text: text, fill: Palette.posterFactFill, color: Palette.inkOnDeep)
+                    .lineLimit(1)
+            }
+        }
     }
 
     /// Over the poster, as the Library's poster facts are: readable on any image.
