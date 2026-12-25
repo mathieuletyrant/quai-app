@@ -34,6 +34,12 @@ const noMatch: Recorded = {
 const unknown = fixture("spotarr/share-unknown.json")
 
 /** A fake home with Spotarr, connected; `getShare` is what Spotarr answers the app's own reads of the Share. */
+/** Spotarr's list with the Share alone, without a Candidate, in this state. */
+const listingOf = (status: string) => ({
+  candidates: [],
+  sharesWithoutCandidate: [{ id, createdAt: "2026-12-25T15:29:21.117Z", source: "instagram.com", status }]
+})
+
 const homeWith = (getShare: () => Recorded = () => queued, listed: () => object = () => ({ candidates: [] })) =>
   Effect.tap(
     makeFakeHome({
@@ -359,19 +365,9 @@ describe("the iPhone that shared still follows the Share", () => {
   it.effect("it follows Spotted, the list, and sees the Share end there: no notification", () =>
     Effect.gen(function*() {
       sent.length = 0
-      /** Spotted as Spotarr lists it: the Share without a Candidate while it identifies, gone from there once it has some. */
+      /** Spotted as Spotarr lists it: the Share without a Candidate while it identifies, then ended. */
       let identifying = true
-      const listing = () => ({
-        candidates: [],
-        sharesWithoutCandidate: identifying
-          ? [{
-            id,
-            createdAt: "2026-12-25T15:29:21.117Z",
-            source: "instagram.com",
-            status: "IDENTIFICATION_STATUS_QUEUED"
-          }]
-          : []
-      })
+      const listing = () => listingOf(identifying ? "IDENTIFICATION_STATUS_QUEUED" : "IDENTIFICATION_STATUS_NO_MATCH")
       const home = yield* homeWith(() => queued, listing)
       const julie = yield* paired("Julie")
       yield* julie.spotted.send(link)
@@ -394,7 +390,7 @@ describe("the iPhone that shared still follows the Share", () => {
   it.effect("the list shows the end before Quai Home's watch reads it, or to another iPhone: only its own counts", () =>
     Effect.gen(function*() {
       sent.length = 0
-      const home = yield* homeWith()
+      const home = yield* homeWith(() => queued, () => listingOf("IDENTIFICATION_STATUS_NO_MATCH"))
       const julie = yield* paired("Julie")
       const other = yield* paired("Other")
       yield* julie.spotted.send(link)
@@ -407,6 +403,22 @@ describe("the iPhone that shared still follows the Share", () => {
       yield* beat
       expect(kept(home)).toEqual([])
       expect(sent).toEqual([])
+    }).pipe(pushingTo(sent)))
+
+  it.effect("a list that doesn't show the Share says nothing of it: its iPhone is notified", () =>
+    Effect.gen(function*() {
+      sent.length = 0
+      // Spotarr lists no Share at all: neither identifying nor ended.
+      const home = yield* homeWith()
+      const julie = yield* paired("Julie")
+      yield* julie.spotted.send(link)
+      yield* TestClock.adjust("3 seconds")
+      yield* julie.spotted.list()
+      yield* TestClock.adjust(followedForMs + 1)
+      yield* home.snapshot(watch, ready)
+      yield* beat
+      expect(kept(home)).toEqual([])
+      expect(pushed(sent).map(([token, title]) => [token, title])).toEqual([["note-Julie", "2 titles spotted"]])
     }).pipe(pushingTo(sent)))
 
   it.effect("it stops following before the result: notified once its reads stopped for 10 seconds", () =>

@@ -81,7 +81,11 @@ final class NotificationTaps {
     func didTap(open: String?, share: NotifiedShare? = nil) {
         count += 1
         if let screen = open.flatMap(NotifiedScreen.init) { opened = screen }
-        if let share { self.share = share }
+        // A Share's page opens over the Home: a screen named by an earlier tap would be pushed under it.
+        if let share {
+            self.share = share
+            opened = nil
+        }
     }
 }
 

@@ -110,9 +110,13 @@ export class WatchedShares extends Context.Service<WatchedShares, {
   readonly readBy: (deviceId: DeviceId, share: Share) => Effect.Effect<void>
   /**
    * An iPhone read Spotted, the list: of the Shares it shared, it follows those the list shows
-   * still `identifying`; the others, the list showed how they ended: no notification for them.
+   * still `identifying`; those it shows `ended` get no notification. A Share the list doesn't
+   * show says nothing: its iPhone saw neither.
    */
-  readonly listReadBy: (deviceId: DeviceId, identifying: ReadonlySet<string>) => Effect.Effect<void>
+  readonly listReadBy: (
+    deviceId: DeviceId,
+    shown: { readonly identifying: ReadonlySet<string>; readonly ended: ReadonlySet<string> }
+  ) => Effect.Effect<void>
   /** Spotarr's answer for a watched Share, as the watch read it; `"unknown"`: it has no such Share anymore. */
   readonly answered: (id: string, answer: Share | "unknown") => Effect.Effect<void>
   /** The Share was deleted through Quai: nothing left to watch. */
@@ -209,15 +213,16 @@ export class WatchedShares extends Context.Service<WatchedShares, {
             lastRead.set(share.id, yield* Clock.currentTimeMillis)
           })),
 
-        listReadBy: (deviceId, identifying) =>
+        listReadBy: (deviceId, shown) =>
           changing(Effect.gen(function*() {
             const now = yield* Clock.currentTimeMillis
             for (const share of [...watched.values()]) {
               if (share.deviceId !== deviceId) continue
-              if (identifying.has(share.id)) {
+              if (shown.identifying.has(share.id)) {
                 lastRead.set(share.id, now)
                 continue
               }
+              if (!shown.ended.has(share.id)) continue
               const result = ended.get(share.id)
               // The list showed its end before the watch read it: remembered until the watch does.
               if (result === undefined) shownEnded.add(share.id)

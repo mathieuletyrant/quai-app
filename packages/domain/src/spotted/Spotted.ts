@@ -5,6 +5,7 @@ import {
   type NewShare,
   type RetryIdentification,
   type Share,
+  type ShareWithoutTitle,
   type Spotted as SpottedList,
   SpottedFailed,
   type TitleKind
@@ -43,6 +44,22 @@ const decodeShare = Schema.decodeUnknownOption(Schema.fromJsonString(SpotarrShar
 
 /** Spotarr's refusals that mean "no such Share", as its Connect-RPC codes them. */
 const saysNotFound = (body: string | undefined) => body !== undefined && body.includes("\"not_found\"")
+
+/**
+ * How the list shows each Share: still identifying, or ended (it has a title, or it is listed
+ * without one as ended). Spotarr gives a Share its Candidates only as its Identification ends.
+ */
+const shownShares = (spotted: SpottedList) => {
+  const identifies = (share: ShareWithoutTitle) =>
+    share.identification === "queued" || share.identification === "processing"
+  return {
+    identifying: new Set(spotted.shares.filter(identifies).map((share) => share.id)),
+    ended: new Set([
+      ...spotted.items.map((item) => item.shareId),
+      ...spotted.shares.filter((share) => !identifies(share)).map((share) => share.id)
+    ])
+  }
+}
 
 /**
  * Spotted (GLOSSARY): what Spotarr found behind the links the home shared. Read when the app asks;
@@ -140,14 +157,7 @@ export class Spotted extends Context.Service<Spotted, {
         list: (reader) =>
           Effect.tap(list, (spotted) =>
             spotted.status === "ok"
-              ? watched.listReadBy(
-                reader,
-                new Set(
-                  spotted.shares
-                    .filter((share) => share.identification === "queued" || share.identification === "processing")
-                    .map((share) => share.id)
-                )
-              )
+              ? watched.listReadBy(reader, shownShares(spotted))
               : Effect.void),
 
         share: (id, reader) =>

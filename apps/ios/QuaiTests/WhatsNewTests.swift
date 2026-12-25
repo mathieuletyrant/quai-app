@@ -210,6 +210,8 @@ final class WhatsNewOpeningTests {
         #expect(taps.share?.id == "shr_1")
         taps.didTap(open: "share", share: NotifiedShare(open: "share", id: "shr_2", source: "tiktok.com"))
         #expect(taps.share?.id == "shr_2")
+        // The screen the tap before named is let go: it would be pushed under the Share's page.
+        #expect(taps.opened == nil)
         #expect(taps.count == 3)
     }
 }
