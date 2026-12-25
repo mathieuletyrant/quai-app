@@ -169,17 +169,8 @@ extension LibraryItem {
         }
     }
 
-    /// Leading articles a title sorts without, in English and French: "The Bear" sorts as "Bear".
-    private static let articles = ["the ", "a ", "an ", "le ", "la ", "les ", "l'", "l’", "un ", "une "]
-
     /// The title as the A to Z order reads it.
-    var sortTitle: String {
-        let lowered = title.lowercased()
-        guard let article = Self.articles.first(where: { lowered.hasPrefix($0) && lowered.count > $0.count }) else {
-            return title
-        }
-        return String(title.dropFirst(article.count))
-    }
+    var sortTitle: String { SortTitle.of(title) }
 
     /// Its letter in the A to Z index: "#" for a digit or a sign, "E" for "Été".
     var indexLetter: String {
@@ -198,6 +189,20 @@ extension LibraryItem {
 
     /// "1h 36m", "45m".
     var runtimeLabel: String? { Format.runtime(runtimeMinutes) }
+}
+
+/// A title as the A to Z order reads it, wherever titles are sorted (the Library, Spotted).
+enum SortTitle {
+    /// Leading articles a title sorts without, in English and French: "The Bear" sorts as "Bear".
+    private static let articles = ["the ", "a ", "an ", "le ", "la ", "les ", "l'", "l’", "un ", "une "]
+
+    static func of(_ title: String) -> String {
+        let lowered = title.lowercased()
+        guard let article = articles.first(where: { lowered.hasPrefix($0) && lowered.count > $0.count }) else {
+            return title
+        }
+        return String(title.dropFirst(article.count))
+    }
 }
 
 /// The A to Z index beside a list sorted by title: the letters its titles start with, in order.

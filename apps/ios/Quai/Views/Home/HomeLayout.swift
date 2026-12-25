@@ -1,18 +1,19 @@
 import SwiftUI
 
 /// One tile of the Home tab, by the name the iPhone's preferences keep (GLOSSARY: Home tiles): the
-/// nine kinds, then the other views of some, each placed as a tile of its own (`upcoming:calendar`),
+/// ten kinds, then the other views of some, each placed as a tile of its own (`upcoming:calendar`),
 /// a service tile among them for each service (`services:radarr`).
 enum HomeTile: String, CaseIterable, Identifiable {
     case upcoming
     /// Named as it was first called: the name iPhones' preferences hold.
     case addedToLibrary = "recentlyAdded"
-    case wanted, downloaded, forYou, storage, services, transfers, trackers
+    case wanted, downloaded, forYou, spotted, storage, services, transfers, trackers
     case upcomingCalendar = "upcoming:calendar"
     case transfersSpeeds = "transfers:speeds"
     case trackersRatio = "trackers:ratio"
     case storageTrend = "storage:trend"
     case storageFills = "storage:fills"
+    case spottedLatest = "spotted:latest"
     // The service tiles (GLOSSARY), in the Services tile's order.
     case radarr = "services:radarr"
     case sonarr = "services:sonarr"
@@ -48,6 +49,7 @@ enum HomeTile: String, CaseIterable, Identifiable {
         case .transfersSpeeds: .transfers
         case .trackersRatio: .trackers
         case .storageTrend, .storageFills: .storage
+        case .spottedLatest: .spotted
         default: self
         }
     }
@@ -56,7 +58,7 @@ enum HomeTile: String, CaseIterable, Identifiable {
     var isOtherView: Bool { kind != self }
 
     /// A view that needs the whole width: never small.
-    var isLargeOnly: Bool { self == .storageTrend }
+    var isLargeOnly: Bool { self == .storageTrend || self == .spottedLatest }
 
     /// A view drawn as a square alone: a service tile, never large.
     var isSmallOnly: Bool { service != nil }
@@ -64,7 +66,7 @@ enum HomeTile: String, CaseIterable, Identifiable {
     /// Whether it has two sizes to choose from.
     var resizes: Bool { !isLargeOnly && !isSmallOnly }
 
-    /// The nine kinds, in the app's order: each is on a board, shown or hidden.
+    /// The ten kinds, in the app's order: each is on a board, shown or hidden.
     static let kinds = allCases.filter { !$0.isOtherView }
 
     /// Every view of this tile's kind, the kind's own first.
@@ -80,6 +82,7 @@ enum HomeTile: String, CaseIterable, Identifiable {
         case .services: "Services"
         case .transfers: "Transfers"
         case .trackers: "Trackers"
+        case .spotted: "Spotted"
         default: "For you"
         }
     }
@@ -98,6 +101,8 @@ enum HomeTile: String, CaseIterable, Identifiable {
         case .storage: "Now"
         case .storageTrend: "Trend"
         case .storageFills: "What Fills It"
+        case .spotted: "Posters"
+        case .spottedLatest: "Latest"
         default: nil
         }
     }
@@ -115,6 +120,8 @@ enum HomeTile: String, CaseIterable, Identifiable {
         case .storage: "internaldrive"
         case .storageTrend: "chart.xyaxis.line"
         case .storageFills: "square.stack.3d.up"
+        case .spotted: "rectangle.grid.1x2"
+        case .spottedLatest: "star"
         default: "square"
         }
     }

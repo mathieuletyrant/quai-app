@@ -1,0 +1,107 @@
+{
+  "candidates": [
+    {
+      "tmdbId": 910001,
+      "type": "MEDIA_TYPE_MOVIE",
+      "title": "Paper Comets",
+      "year": 2025,
+      "posterUrl": "https://quai.stream/posters/paper-comets.jpg",
+      "tmdbRating": 7.6,
+      "genres": [
+        "Animation",
+        "Adventure"
+      ],
+      "confidence": 0.92,
+      "shareId": "shr_demo-5",
+      "source": "instagram.com",
+      "shareCreatedAt": "2026-12-24T19:12:00.000Z"
+    },
+    {
+      "tmdbId": 910002,
+      "type": "MEDIA_TYPE_MOVIE",
+      "title": "Glass Orchard",
+      "year": 2024,
+      "posterUrl": "https://quai.stream/posters/glass-orchard.jpg",
+      "tmdbRating": 6.9,
+      "genres": [
+        "Drama"
+      ],
+      "confidence": 0.41,
+      "shareId": "shr_demo-5",
+      "source": "instagram.com",
+      "shareCreatedAt": "2026-12-24T19:12:00.000Z"
+    },
+    {
+      "tmdbId": 95396,
+      "type": "MEDIA_TYPE_TV",
+      "title": "Harbor Lights",
+      "year": 2022,
+      "posterUrl": "https://quai.stream/posters/harbor-lights.jpg",
+      "tmdbRating": 8.2,
+      "genres": [
+        "Drama",
+        "Mystery"
+      ],
+      "confidence": 0.88,
+      "shareId": "shr_demo-4",
+      "source": "tiktok.com",
+      "shareCreatedAt": "2026-12-23T08:40:00.000Z"
+    },
+    {
+      "tmdbId": 910003,
+      "type": "MEDIA_TYPE_TV",
+      "title": "Saltwater Hours",
+      "year": 2026,
+      "posterUrl": "https://quai.stream/posters/saltwater-hours.jpg",
+      "tmdbRating": 8.0,
+      "genres": [
+        "Drama"
+      ],
+      "confidence": 0.95,
+      "shareId": "shr_demo-3",
+      "source": "youtube.com",
+      "shareCreatedAt": "2026-12-21T21:05:00.000Z"
+    },
+    {
+      "tmdbId": 438631,
+      "type": "MEDIA_TYPE_MOVIE",
+      "title": "Sintel",
+      "year": 2010,
+      "posterUrl": "https://quai.stream/posters/sintel.jpg",
+      "tmdbRating": 7.8,
+      "genres": [
+        "Animation",
+        "Fantasy",
+        "Adventure"
+      ],
+      "confidence": 1,
+      "shareId": "shr_demo-2",
+      "source": "youtube.com",
+      "shareCreatedAt": "2026-12-18T12:30:00.000Z"
+    },
+    {
+      "tmdbId": 90228,
+      "type": "MEDIA_TYPE_TV",
+      "title": "The Quiet Station",
+      "year": 2024,
+      "posterUrl": "https://quai.stream/posters/the-quiet-station.jpg",
+      "tmdbRating": 7.0,
+      "genres": [
+        "Mystery",
+        "Science Fiction"
+      ],
+      "confidence": 0.77,
+      "shareId": "shr_demo-1",
+      "source": "instagram.com",
+      "shareCreatedAt": "2026-12-15T17:55:00.000Z"
+    }
+  ],
+  "sharesWithoutCandidate": [
+    {
+      "id": "shr_demo-6",
+      "createdAt": "2026-12-25T09:02:00.000Z",
+      "source": "tiktok.com",
+      "status": "IDENTIFICATION_STATUS_NO_MATCH"
+    }
+  ]
+}

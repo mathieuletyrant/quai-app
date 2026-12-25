@@ -15,18 +15,18 @@ struct HomeTilesTests {
 
     @Test func itsBoardsLeftToRightATileOnceAndTheTilesNoBoardListsAtTheEndOfTheFirst() {
         let mine = layout([], boards: [["upcoming", "wanted"], ["storage", "upcoming", "aNewTile", "services"]])
-        #expect(mine.boards == [[.upcoming, .wanted, .addedToLibrary, .downloaded, .forYou, .transfers, .trackers], [.storage, .services]])
+        #expect(mine.boards == [[.upcoming, .wanted, .addedToLibrary, .downloaded, .forYou, .spotted, .transfers, .trackers], [.storage, .services]])
         #expect(mine.order == mine.boards[0] + mine.boards[1])
         #expect(mine.board(of: .services) == 1)
         #expect(mine.rows(on: 1) == [[.storage], [.services]])
         #expect(mine.rows(on: 2).isEmpty)
-        #expect(mine.preferences.boards == [["upcoming", "wanted", "recentlyAdded", "downloaded", "forYou", "transfers", "trackers"], ["storage", "services"]])
+        #expect(mine.preferences.boards == [["upcoming", "wanted", "recentlyAdded", "downloaded", "forYou", "spotted", "transfers", "trackers"], ["storage", "services"]])
         #expect(mine.preferences.order == mine.order.map(\.rawValue))
         #expect(HomeLayout(mine.preferences) == mine)
     }
 
     @Test func aBoardLeftWithNoTileShownGoesItsHiddenTilesOnTheBoardBeforeIt() {
-        let mine = layout([], hidden: ["trackers"], boards: [["trackers"], ["upcoming", "recentlyAdded", "wanted", "downloaded", "forYou", "transfers"], [], ["storage", "services"]])
+        let mine = layout([], hidden: ["trackers"], boards: [["trackers"], ["upcoming", "recentlyAdded", "wanted", "downloaded", "forYou", "spotted", "transfers"], [], ["storage", "services"]])
         // The first board has nothing shown: its hidden tile waits on the next one.
         #expect(mine.boards.count == 2)
         #expect(mine.boards[0].prefix(2) == [.trackers, .upcoming])
@@ -104,17 +104,17 @@ struct HomeTilesTests {
     @Test func withoutPreferencesTheAppsOrderEveryTileShownRecentlyAddedAndWantedSmallSideBySide() {
         #expect(HomeLayout.standard.order == HomeTile.kinds)
         #expect(HomeLayout.standard.hidden.isEmpty)
-        #expect(HomeLayout.standard.rows() == [[.upcoming], [.addedToLibrary, .wanted], [.downloaded], [.forYou], [.storage], [.services], [.transfers], [.trackers]])
+        #expect(HomeLayout.standard.rows() == [[.upcoming], [.addedToLibrary, .wanted], [.downloaded], [.forYou], [.spotted], [.storage], [.services], [.transfers], [.trackers]])
     }
 
     @Test func theIPhonesOrderThenTheTilesItDoesntListAndNamesItDoesntKnowSkipped() {
         let mine = layout(["storage", "aNewTile", "services", "storage"])
-        #expect(mine.order == [.storage, .services, .upcoming, .addedToLibrary, .wanted, .downloaded, .forYou, .transfers, .trackers])
+        #expect(mine.order == [.storage, .services, .upcoming, .addedToLibrary, .wanted, .downloaded, .forYou, .spotted, .transfers, .trackers])
     }
 
     @Test func twoSmallTilesInARowShareItASmallOneBeforeALargeOneStaysAloneOnItsHalf() {
         let mine = layout(["storage", "upcoming", "services", "trackers", "wanted"], small: ["storage", "services", "trackers"])
-        #expect(mine.rows() == [[.storage], [.upcoming], [.services, .trackers], [.wanted], [.addedToLibrary], [.downloaded], [.forYou], [.transfers]])
+        #expect(mine.rows() == [[.storage], [.upcoming], [.services, .trackers], [.wanted], [.addedToLibrary], [.downloaded], [.forYou], [.spotted], [.transfers]])
         #expect(mine.isSmall(.storage))
         #expect(!mine.isSmall(.wanted))
     }
@@ -133,7 +133,7 @@ struct HomeTilesTests {
     }
 
     @Test func aKindHasItsViewsItsOwnFirstAndEachIsATileOfItsOwn() {
-        #expect(HomeTile.kinds == [.upcoming, .addedToLibrary, .wanted, .downloaded, .forYou, .storage, .services, .transfers, .trackers])
+        #expect(HomeTile.kinds == [.upcoming, .addedToLibrary, .wanted, .downloaded, .forYou, .spotted, .storage, .services, .transfers, .trackers])
         #expect(HomeTile.upcomingCalendar.kind == .upcoming)
         #expect(HomeTile.upcoming.views == [.upcoming, .upcomingCalendar])
         #expect(HomeTile.transfersSpeeds.views == [.transfers, .transfersSpeeds])
@@ -141,6 +141,13 @@ struct HomeTilesTests {
         #expect(HomeTile.trackersRatio.title == "Trackers")
         #expect(HomeTile.trackersRatio.viewName == "Ratio")
         #expect(HomeTile.forYou.viewName == nil)
+        #expect(HomeTile.spotted.title == "Spotted")
+        #expect(HomeTile.spotted.views == [.spotted, .spottedLatest])
+        #expect(HomeTile.spotted.viewName == "Posters")
+        #expect(HomeTile.spottedLatest.viewName == "Latest")
+        #expect(HomeTile.spottedLatest.kind == .spotted)
+        // The latest title in full needs the whole width.
+        #expect(HomeTile.spottedLatest.isLargeOnly)
         // Kept by a name an app from before skips.
         #expect(HomeTile.upcomingCalendar.rawValue == "upcoming:calendar")
     }
@@ -158,6 +165,9 @@ struct HomeTilesTests {
         #expect(both.galleryViews(of: .transfers, differ: false) == [.transfers])
         // A kind with one view.
         #expect(standard.galleryViews(of: .services, differ: false) == [.services])
+        // Spotted, only in a home with Spotarr: without it, no view to list.
+        #expect(standard.galleryViews(of: .spotted, differ: true) == [.spotted, .spottedLatest])
+        #expect(standard.galleryViews(of: .spotted, differ: true, among: { $0.kind != .spotted }).isEmpty)
     }
 
     @Test func theGalleryAddsATileAtTheSizeItDrawsItAndMarksThatSizeAlone() {
@@ -313,7 +323,7 @@ struct HomeTilesTests {
     @Test func movingATileTakesThePlaceItIsDroppedOn() {
         let standard = HomeLayout.standard
         #expect(standard.moving(.trackers, to: .upcoming).order.prefix(2) == [.trackers, .upcoming])
-        #expect(standard.moving(.upcoming, to: .storage).order.prefix(6) == [.addedToLibrary, .wanted, .downloaded, .forYou, .storage, .upcoming])
+        #expect(standard.moving(.upcoming, to: .storage).order.prefix(7) == [.addedToLibrary, .wanted, .downloaded, .forYou, .spotted, .storage, .upcoming])
         #expect(standard.moving(.upcoming, to: .upcoming) == standard)
     }
 

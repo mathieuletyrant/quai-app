@@ -70,8 +70,10 @@ struct AppScreenshots {
         let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
         // The alerts too: the Home counts read them in their own loop.
         // The first reads of the preview server, cold on a runner still busy with the build: slow.
+        // What Spotarr found too, for the Spotted tile.
         try await Self.until("the Home's tiles and counts", timeout: .seconds(60)) {
             connection.fixes != nil && connection.requests != nil && connection.upcoming != nil && connection.alerts != nil
+                && connection.spotted != nil
         }
         try await Self.settle()
         Self.screenshot(window, "01-home")
@@ -87,13 +89,14 @@ struct AppScreenshots {
         launch.phase = .active
         try await Self.until("the Home's tiles") {
             connection.fixes != nil && connection.requests != nil && connection.upcoming != nil && connection.library != nil
-                && connection.trackersTile != nil && connection.services != nil
+                && connection.trackersTile != nil && connection.services != nil && connection.spotted != nil
         }
         try await Self.settle()
         let asked = try await Self.requests(of: connection)
         let reads = [
             "/api/fixes", "/api/devices/me/preferences", "/api/requests", "/api/suggestions", "/api/upcoming",
             "/api/library", "/api/library/downloaded", "/api/services", "/api/trackers", "/api/storage/seeding-only",
+            "/api/spotted",
         ]
         for path in reads {
             #expect(asked["GET \(path)"] == 1, "GET \(path) went \(asked["GET \(path)"] ?? 0) times")
@@ -136,6 +139,51 @@ struct AppScreenshots {
         try await Self.until("the ideas") { connection.suggestions != nil }
         try await Self.settle()
         Self.screenshot(window, "01-home-for-you")
+    }
+
+    /// Spotted: what the demo home's Spotarr found, then a Share's page.
+    @Test(.enabled(if: everyScreen, "not a main screen")) func spotted() async throws {
+        let connection = try await Self.pairedConnection()
+        let window = try Self.show(NavigationStack { SpottedView() }.tint(.quaiAccent), connection)
+        try await Self.until("what was spotted") { connection.spotted != nil }
+        try await Self.settle()
+        Self.screenshot(window, "08-spotted")
+
+        let page = try Self.show(ShareView(id: "shr_demo-5", source: "instagram.com").tint(.quaiAccent), connection)
+        try await Self.settle(3)
+        Self.screenshot(page, "08-spotted-share")
+    }
+
+    /// The Spotted tile on the Home, small then large, with Added to library beside it.
+    @Test(.enabled(if: everyScreen, "not a main screen")) func homeSpotted() async throws {
+        let connection = try await Self.pairedConnection()
+        for (name, small) in [("small", [HomeTile.spotted, .addedToLibrary]), ("large", [])] {
+            var preferences = try await connection.preferences()
+            preferences.homeTiles = HomeLayout(order: [.spotted, .addedToLibrary], hidden: [], small: Set(small)).preferences
+            try await connection.save(preferences)
+            let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
+            try await Self.until("what was spotted and the library", timeout: .seconds(60)) {
+                connection.spotted != nil && connection.library != nil && connection.upcoming != nil
+                    && connection.fixes != nil && connection.requests != nil
+            }
+            try await Self.settle()
+            Self.screenshot(window, "01-home-spotted-\(name)")
+        }
+    }
+
+    /// The Spotted tile as its Latest view: the last title in full, the four before it under.
+    @Test(.enabled(if: everyScreen, "not a main screen")) func homeSpottedLatest() async throws {
+        let connection = try await Self.pairedConnection()
+        var preferences = try await connection.preferences()
+        preferences.homeTiles = HomeLayout(order: [.spottedLatest, .spotted], hidden: [], small: []).preferences
+        try await connection.save(preferences)
+        let window = try Self.show(RootView(pendingLink: .constant(nil), tab: .home), connection)
+        try await Self.until("what was spotted and the library", timeout: .seconds(60)) {
+            connection.spotted != nil && connection.library != nil && connection.upcoming != nil
+                && connection.fixes != nil && connection.requests != nil
+        }
+        try await Self.settle()
+        Self.screenshot(window, "01-home-spotted-latest")
     }
 
     /// The Home scrolled to its end: the Added to library and Wanted tiles, the disk, the services and the trackers.
@@ -276,6 +324,7 @@ struct AppScreenshots {
         let window = try Self.show(HomeView(tab: .constant(.home), gallery: true).tint(.quaiAccent).preferredColorScheme(.dark), connection)
         try await Self.until("the Home's tiles, the library and the trackers", timeout: .seconds(60)) {
             connection.upcoming != nil && connection.library != nil && connection.trackersTile != nil && connection.services != nil
+                && connection.spotted != nil
         }
         try await Self.settle()
         Self.screenshot(window, "01-home-tile-gallery")

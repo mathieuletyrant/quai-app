@@ -209,6 +209,9 @@ export const previewRoutes = (days: number): Readonly<Record<string, Recording>>
   "bazarr GET /api/episodes": previewBazarrEpisodes,
   "bazarr PATCH /api/movies/subtitles": { status: 204 },
   "bazarr PATCH /api/episodes/subtitles": { status: 204 },
+  "spotarr POST /api/spotarr.v1.SpotarrService/GetStatus": "spotarr/status.json",
+  "spotarr POST /api/spotarr.v1.SpotarrService/ListCandidates": "demo/spotarr/candidates.json",
+  "spotarr POST /api/spotarr.v1.SpotarrService/GetShare": "demo/spotarr/share.json",
   "gluetun GET /v1/vpn/status": "gluetun/vpn-status-running.json",
   "gluetun GET /v1/publicip/ip": "gluetun/publicip.json",
   "gluetun GET /v1/portforward": "gluetun/portforward.json",
@@ -602,7 +605,8 @@ export const previewHomeOptions = (days: number): FakeHomeOptions => ({
     "reclaimerr",
     "cleanuparr",
     "gluetun",
-    "bazarr"
+    "bazarr",
+    "spotarr"
   ],
   webUrls: {
     radarr: ["http://umbrel.local:7878", "https://radarr.example.com"],

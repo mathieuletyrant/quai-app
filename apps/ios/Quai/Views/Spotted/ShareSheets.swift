@@ -1,0 +1,113 @@
+import SwiftUI
+
+/// The sheet a link is pasted in, to send it to Spotarr: its Share then shows in Spotted, identifying.
+struct NewShareSheet: View {
+    @Environment(Connection.self) private var connection
+    @Environment(\.dismiss) private var dismiss
+    @State private var link = ""
+    @State private var asking = Asking()
+    @FocusState private var typing: Bool
+
+    private var trimmed: String { link.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var canSend: Bool { !trimmed.isEmpty && !asking.isWaiting }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            FormField(label: "Link") {
+                TextField("Link", text: $link, prompt: Text(verbatim: "https://"))
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .focused($typing)
+                    .accessibilityIdentifier("new-share-link")
+            }
+            if let failure = asking.failure {
+                MessageTile.failure("Couldn't send it", failure)
+            }
+            Button("Send") { send() }
+                .buttonStyle(PillButtonStyle())
+                .disabled(!canSend)
+                .opacity(canSend ? 1 : 0.5)
+                .accessibilityIdentifier("new-share-send")
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Metrics.gutter)
+        .padding(.top, 8)
+        .background(Palette.background.ignoresSafeArea())
+        .sheetBar("Link", subtitle: "")
+        .interactiveDismissDisabled(asking.isWaiting)
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+        .onAppear { typing = true }
+    }
+
+    private func send() {
+        // Spotarr takes 2000 characters at most.
+        let url = String(trimmed.prefix(2000))
+        asking.run {
+            try await connection.sendShare(url)
+        } then: { _ in
+            dismiss()
+        }
+    }
+}
+
+/// Retry's sheet: a Hint to help the Identification and how hard Spotarr tries, then it starts again.
+struct RetryIdentificationSheet: View {
+    let share: Components.Schemas.Share
+    /// The Share as Spotarr answered it, its Identification on its way again.
+    let retried: (Components.Schemas.Share) -> Void
+    @Environment(Connection.self) private var connection
+    @Environment(\.dismiss) private var dismiss
+    @State private var hint: String
+    @State private var effort: IdentificationEffort
+    @State private var asking = Asking()
+
+    /// Starts from the Hint and the effort of the Identification before.
+    init(share: Components.Schemas.Share, retried: @escaping (Components.Schemas.Share) -> Void) {
+        self.share = share
+        self.retried = retried
+        _hint = State(initialValue: share.hint ?? "")
+        _effort = State(initialValue: share.effort ?? .medium)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            FormField(label: "Hint") {
+                TextField("Hint", text: $hint, prompt: Text(verbatim: "The Korean show"))
+                    .accessibilityIdentifier("retry-hint")
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Effort").font(QuaiFont.eyebrow).foregroundStyle(Palette.secondaryText)
+                SegmentedPicker(title: "Effort", selection: $effort, options: IdentificationEffort.inOrder, label: \.label)
+            }
+            if let failure = asking.failure {
+                MessageTile.failure("Couldn't retry", failure)
+            }
+            Button("Retry") { retry() }
+                .buttonStyle(PillButtonStyle())
+                .disabled(asking.isWaiting)
+                .opacity(asking.isWaiting ? 0.5 : 1)
+                .accessibilityIdentifier("retry-send")
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Metrics.gutter)
+        .padding(.top, 8)
+        .background(Palette.background.ignoresSafeArea())
+        .sheetBar("Retry", subtitle: "")
+        .interactiveDismissDisabled(asking.isWaiting)
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func retry() {
+        // Spotarr takes a Hint of 500 characters at most; none typed, none sent.
+        let typed = String(hint.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500))
+        asking.run {
+            try await connection.retry(share.id, hint: typed.isEmpty ? nil : typed, effort: effort)
+        } then: { answered in
+            retried(answered)
+            dismiss()
+        }
+    }
+}

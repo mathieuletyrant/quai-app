@@ -119,6 +119,15 @@ struct HomeView: View {
         HomeFollow(tab: tab, active: scenePhase == .active, shown: isShown, hidden: !HomeTile.transfers.views.contains(where: layout.isOn))
     }
 
+    /// Whether the Home follows its Spotted tile: as Transfers', and only while an Identification is on its way.
+    private var spottedFollow: HomeFollow {
+        let identifying = connection.spotted?.isIdentifying == true
+        return HomeFollow(
+            tab: tab, active: scenePhase == .active, shown: isShown,
+            hidden: !identifying || !HomeTile.spotted.views.contains(where: layout.isOn)
+        )
+    }
+
     private var highlights: LibraryHighlights? { connection.library.map { highlightsShown.of($0.items, downloaded: connection.downloaded?.items ?? []) } }
     private var alerts: [Components.Schemas.ActiveAlert] { connection.alerts?.items ?? [] }
     private var fixes: [Fix] { connection.fixes?.items ?? [] }
@@ -206,6 +215,10 @@ struct HomeView: View {
                 // The gallery reads them each time it opens: closed, nothing reads them again unless the tile is on the Home.
                 if showsGallery || (layout.isOn(.storageTrend) && connection.storageWeek == nil) { await connection.loadStorageWeek() }
             }
+            // The gallery draws the Spotted tile even off the Home: read for it, when the Home didn't.
+            .task(id: showsGallery) {
+                if showsGallery, connection.spotted == nil { await connection.loadSpottedForHome() }
+            }
             // Once this iPhone's Home is read: the views it chose before each was a tile of its own.
             .task(id: connection.devicePreferences != nil) { keepShownAs() }
             // A notification that names a screen, tapped.
@@ -228,9 +241,23 @@ struct HomeView: View {
             }
             .task {
                 // The activities are read app-wide, for the live bar; the alerts while the Home is open.
+                var opening = true
                 while !Task.isCancelled {
                     await connection.loadAlerts()
+                    // The alerts failed when the Home opened, so Spotted went unread: read as soon as they say the home has
+                    // Spotarr. Not on the first turn, when the Home's own read is still on its way.
+                    if !opening, connection.offersSpotted, connection.spotted == nil { await connection.loadSpotted() }
+                    opening = false
                     try? await Task.sleep(for: .seconds(15))
+                }
+            }
+            // The Spotted tile, followed only while an Identification is on its way: its titles show as they are found.
+            .task(id: spottedFollow) {
+                guard spottedFollow.follows else { return }
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: SpottedFollow.period)
+                    if Task.isCancelled { return }
+                    await connection.loadSpotted()
                 }
             }
             // The Transfers tile is followed: read again every few seconds, only while it can be seen.
@@ -414,6 +441,8 @@ struct HomeView: View {
         // A home without a download client has none.
         case .transfers: transfersReading != nil
         case .trackers: !(connection.trackersTile?.rows.isEmpty ?? true)
+        // A home without Spotarr has none.
+        case .spotted: connection.offersSpotted && connection.spotted != nil
         default: !(connection.suggestions?.items.isEmpty ?? true)
         }
     }
@@ -429,8 +458,11 @@ struct HomeView: View {
     }
 
     /// Whether a view is offered, in the gallery and in a tile's menu: a service tile only for a
-    /// service the home has.
-    private func offers(_ tile: HomeTile) -> Bool { tile.service == nil || has(tile) }
+    /// service the home has, Spotted only in a home with Spotarr.
+    private func offers(_ tile: HomeTile) -> Bool {
+        if tile.kind == .spotted { return connection.offersSpotted }
+        return tile.service == nil || has(tile)
+    }
 
     /// Whether the views of a tile's kind draw differently now: the tile's menu and the gallery offer
     /// a second one only then. Trackers' only once its downloads are counted, Transfers' only while
@@ -488,6 +520,7 @@ struct HomeView: View {
         case .transfers, .transfersSpeeds: transfersTile(tile, small: small)
         case .trackers, .trackersRatio: trackersTile(tile, small: small)
         case .forYou: forYouTile(small: small)
+        case .spotted, .spottedLatest: spottedTile(tile, small: small)
         // A service tile is drawn by `content`.
         default: EmptyView()
         }
@@ -603,6 +636,14 @@ struct HomeView: View {
     @ViewBuilder private func forYouTile(small: Bool) -> some View {
         if let ideas = connection.suggestions?.items, !ideas.isEmpty {
             opening(.forYou) { ForYouView() } label: { ForYouTile(ideas: ideas, small: small) }
+        }
+    }
+
+    /// The titles spotted last, or that nothing is yet: the only way into Spotted and its Link.
+    @ViewBuilder private func spottedTile(_ tile: HomeTile, small: Bool) -> some View {
+        if let titles = connection.spotted?.items {
+            opening(.spotted) { SpottedView() } label: { SpottedTile(titles: titles, small: small, shownAs: tile == .spottedLatest ? .latest : .posters, follows: connection.spotted?.isIdentifying == true) }
+                .accessibilityIdentifier("spotted-tile")
         }
     }
 
