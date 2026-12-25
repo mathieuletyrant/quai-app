@@ -10,9 +10,10 @@ export const reviewContainer = "quai-review"
 
 /**
  * How long a container stays up without a request; asleep, it costs nothing and forgets its iPhones.
- * Cloudflare bills each one for every second it is up. The review home outlasts App Review's pauses.
+ * Cloudflare bills each one for every second it is up: with the hosted Quai Cloud always up, these times
+ * keep the three within what the plan includes. The review home's is longer, for App Review's pauses.
  */
-export const sleepAfterOf = (container: string) => container === demoContainer ? "1h" : "72h"
+export const sleepAfterOf = (container: string) => container === demoContainer ? "10m" : "1h"
 
 /** A made-up home this Worker serves: its container's name, and the code that pairs any number of iPhones with it. */
 export interface MadeUpHome {

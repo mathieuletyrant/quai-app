@@ -36,11 +36,11 @@ describe("the demo's pairing", () => {
     expect(withFreshCode(body, "K7M2P9QX")).toEqual({ ...body, code: "K7M2P9QX" })
   })
 
-  it("puts the demo home to sleep after an hour, App Review's only after 3 days", () => {
+  it("puts the demo home to sleep after 10 minutes, App Review's after an hour", () => {
     const settings = { QUAI_REVIEW_CODE: "FOR-APPLE" }
     const sleepAfterAt = (hostname: string) => sleepAfterOf(homeAt(hostname, settings)?.container ?? "none")
-    expect(sleepAfterAt("demo.quai.stream")).toBe("1h")
-    expect(sleepAfterAt("review.quai.stream")).toBe("72h")
+    expect(sleepAfterAt("demo.quai.stream")).toBe("10m")
+    expect(sleepAfterAt("review.quai.stream")).toBe("1h")
   })
 
   it("never wakes a container for what isn't the app's", () => {
