@@ -1,5 +1,6 @@
 import {
   type HomeOffline,
+  type LibraryService,
   type NewShare,
   type RetryIdentification,
   type Share,
@@ -69,19 +70,22 @@ export class Spotted extends Context.Service<Spotted, {
 
       /**
        * What the library holds, by kind and TMDB id. A series Sonarr links to no TMDB id isn't
-       * found; nor is anything while Radarr or Sonarr doesn't answer: it then reads as not in library.
+       * found; nor is anything while Radarr or Sonarr doesn't answer: it then reads as not in library, and
+       * `unavailable` names the one that was silent.
        */
-      const inLibrary: Effect.Effect<InLibrary, HomeOffline> = Effect.map(
-        reads.all({ movies: radarrMoviesRead, series: sonarrSeriesRead }),
-        ({ values }) => {
-          const held = new Set<string>()
-          for (const movie of Option.getOrElse(values.movies, () => [])) held.add(`movie:${movie.tmdbId}`)
-          for (const series of Option.getOrElse(values.series, () => [])) {
-            if (series.tmdbId !== undefined && series.tmdbId > 0) held.add(`series:${series.tmdbId}`)
-          }
-          return (kind: TitleKind, tmdbId: number) => held.has(`${kind}:${tmdbId}`)
-        }
-      )
+      const inLibrary: Effect.Effect<{ held: InLibrary; unavailable: ReadonlyArray<LibraryService> }, HomeOffline> =
+        Effect
+          .map(
+            reads.all({ movies: radarrMoviesRead, series: sonarrSeriesRead }),
+            ({ values, unavailable }) => {
+              const held = new Set<string>()
+              for (const movie of Option.getOrElse(values.movies, () => [])) held.add(`movie:${movie.tmdbId}`)
+              for (const series of Option.getOrElse(values.series, () => [])) {
+                if (series.tmdbId !== undefined && series.tmdbId > 0) held.add(`series:${series.tmdbId}`)
+              }
+              return { held: (kind: TitleKind, tmdbId: number) => held.has(`${kind}:${tmdbId}`), unavailable }
+            }
+          )
 
       /** Since when Spotarr hasn't answered, while its Service down alert says so. */
       const silentSince = Effect.map(alerts.conditions, (going) => {
@@ -90,12 +94,14 @@ export class Spotted extends Context.Service<Spotted, {
       })
 
       const list = Effect.gen(function*(): Effect.fn.Return<SpottedList, HomeOffline> {
-        if (!(yield* reaches)) return { items: [], shares: [], status: "notConfigured" }
-        const [answer, held] = yield* Effect.all([fresh(reads.read(candidatesRead)), inLibrary], {
+        if (!(yield* reaches)) return { items: [], shares: [], status: "notConfigured", unavailable: [] }
+        const [answer, library] = yield* Effect.all([fresh(reads.read(candidatesRead)), inLibrary], {
           concurrency: "unbounded"
         })
-        if (Option.isNone(answer)) return { items: [], shares: [], status: "unavailable", ...(yield* silentSince) }
-        return { ...spottedOf(answer.value, held), status: "ok" }
+        if (Option.isNone(answer)) {
+          return { items: [], shares: [], status: "unavailable", unavailable: [], ...(yield* silentSince) }
+        }
+        return { ...spottedOf(answer.value, library.held), status: "ok", unavailable: library.unavailable }
       })
 
       /** A call that changes a Share, and the Share Spotarr answers with. */
@@ -116,7 +122,7 @@ export class Spotted extends Context.Service<Spotted, {
           if (Option.isNone(decoded)) {
             return yield* Effect.fail(new SpottedFailed({ message: "Spotarr answered what Quai can't read" }))
           }
-          return shareOf(decoded.value, yield* inLibrary)
+          return shareOf(decoded.value, (yield* inLibrary).held)
         })
 
       return {
@@ -130,7 +136,7 @@ export class Spotted extends Context.Service<Spotted, {
               return yield* Effect.fail(new SpottedFailed({ message: "Spotarr didn't answer" }))
             }
             if (answer.value === "unknown") return yield* Effect.fail(new HttpApiError.NotFound())
-            return shareOf(answer.value, yield* inLibrary)
+            return shareOf(answer.value, (yield* inLibrary).held)
           }),
 
         send: (share) => Effect.flatMap(changed(createShareCall(share.url.trim())), shareIn),

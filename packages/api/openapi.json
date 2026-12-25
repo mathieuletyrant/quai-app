@@ -8142,6 +8142,12 @@
           "status": {
             "$ref": "#/components/schemas/RequestsStatus"
           },
+          "unavailable": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryService"
+            }
+          },
           "unavailableSince": {
             "type": "number"
           }
@@ -8149,9 +8155,17 @@
         "required": [
           "items",
           "shares",
-          "status"
+          "status",
+          "unavailable"
         ],
         "additionalProperties": false
+      },
+      "LibraryService": {
+        "type": "string",
+        "enum": [
+          "radarr",
+          "sonarr"
+        ]
       },
       "RequestsStatus": {
         "type": "string",
@@ -11200,13 +11214,6 @@
           "unavailable"
         ],
         "additionalProperties": false
-      },
-      "LibraryService": {
-        "type": "string",
-        "enum": [
-          "radarr",
-          "sonarr"
-        ]
       },
       "StorageDisk": {
         "type": "object",

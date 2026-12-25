@@ -1,6 +1,7 @@
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
+import { LibraryService } from "./Library.ts"
 import { RequestsStatus, SearchResult } from "./Requests.ts"
 
 /** Where an Identification (GLOSSARY) stands, in Spotarr's words. */
@@ -28,7 +29,7 @@ export const SpottedTitle = Schema.Struct({
   source: Schema.String,
   /** When that Share was sent, epoch seconds. */
   spottedAt: Schema.Finite,
-  /** How sure Spotarr is, 0 to 1; none for a link that names the title itself, which is certain. */
+  /** How sure Spotarr is, 0 to 1; none when Spotarr gave none. */
   confidence: Schema.optionalKey(Schema.Finite)
 }).annotate({ identifier: "SpottedTitle" })
 export type SpottedTitle = typeof SpottedTitle.Type
@@ -54,6 +55,8 @@ export const Spotted = Schema.Struct({
   /** The Shares without a title, the latest first. */
   shares: Schema.Array(ShareWithoutTitle),
   status: RequestsStatus,
+  /** Radarr or Sonarr, when it couldn't be read this time: its titles read as not in library, known or not. */
+  unavailable: Schema.Array(LibraryService),
   /** `unavailable`: since when Spotarr hasn't answered, epoch seconds, while its Service down alert is on. */
   unavailableSince: Schema.optionalKey(Schema.Finite)
 }).annotate({ identifier: "Spotted" })
@@ -62,7 +65,7 @@ export type Spotted = typeof Spotted.Type
 /** A Candidate (GLOSSARY) on its Share's page. */
 export const Candidate = Schema.Struct({
   title: SearchResult,
-  /** 0 to 1; none for a link that names the title itself. */
+  /** 0 to 1; none when Spotarr gave none. */
   confidence: Schema.optionalKey(Schema.Finite)
 }).annotate({ identifier: "Candidate" })
 export type Candidate = typeof Candidate.Type

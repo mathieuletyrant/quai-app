@@ -110,20 +110,20 @@ describe("GET /api/spotted", () => {
   it.effect("an empty history: nothing, and Spotarr answered", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ [rpc("ListCandidates")]: { json: {} } })
-      expect(yield* api.list()).toEqual({ items: [], shares: [], status: "ok" })
+      expect(yield* api.list()).toEqual({ items: [], shares: [], status: "ok", unavailable: [] })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("a home without Spotarr says so, and asks nothing", () =>
     Effect.gen(function*() {
       const { api, home } = yield* phoneOn({}, ["radarr", "sonarr"])
-      expect(yield* api.list()).toEqual({ items: [], shares: [], status: "notConfigured" })
+      expect(yield* api.list()).toEqual({ items: [], shares: [], status: "notConfigured", unavailable: [] })
       expect(home.calls).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Spotarr not answering: unavailable, nothing listed", () =>
     Effect.gen(function*() {
       const { api } = yield* phoneOn({ [rpc("ListCandidates")]: { status: 502 } })
-      expect(yield* api.list()).toEqual({ items: [], shares: [], status: "unavailable" })
+      expect(yield* api.list()).toEqual({ items: [], shares: [], status: "unavailable", unavailable: [] })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("Radarr and Sonarr silent, or a home without them: every title reads as not in library", () =>
@@ -132,11 +132,14 @@ describe("GET /api/spotted", () => {
         "radarr GET /api/v3/movie": { status: 500 },
         "sonarr GET /api/v3/series": { status: 500 }
       })
-      expect((yield* silent.api.list()).items.map((item) => item.title.state)).toEqual(
-        Array.from({ length: 4 }, () => "requestable")
-      )
+      const unread = yield* silent.api.list()
+      expect(unread.items.map((item) => item.title.state)).toEqual(Array.from({ length: 4 }, () => "requestable"))
+      // The silent ones are named, so the app can say its "In library" isn't whole.
+      expect(unread.unavailable).toEqual(["radarr", "sonarr"])
       const without = yield* phoneOn({}, ["spotarr"])
-      expect((yield* without.api.list()).items.every((item) => item.title.state === "requestable")).toBe(true)
+      const none = yield* without.api.list()
+      expect(none.items.every((item) => item.title.state === "requestable")).toBe(true)
+      expect(none.unavailable).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("followed: Spotarr is asked again after two seconds, the library is not", () =>
