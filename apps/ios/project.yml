@@ -41,6 +41,9 @@ targets:
       - path: Quai
         excludes: [openapi.json, openapi-generator-config.yaml]
       - Shared
+      # The share sheet's views, in the app too: its screenshots show them (QuaiTests/AppScreenshots.swift).
+      - QuaiShareSheet/ShareSheetView.swift
+      - QuaiShareSheet/Spotted
     info:
       path: Quai/Info.plist
       properties:

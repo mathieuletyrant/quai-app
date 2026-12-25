@@ -15,36 +15,8 @@ struct SpottedSheetView: View {
     @State private var requests = false
 
     var body: some View {
-        VStack(spacing: 18) {
-            if let line = shown.line {
-                SpottedSheetCard(line: line, link: link, identifying: shown == .identifying)
-            }
-            if case let .titles(titles) = shown {
-                // As tall as its titles; more than the screen holds, they scroll.
-                ViewThatFits(in: .vertical) {
-                    rows(titles)
-                    ScrollView { rows(titles) }.scrollIndicators(.hidden)
-                }
-            }
-            if let page {
-                Button { open(page) } label: {
-                    Text("Open in Quai")
-                        .font(.body.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(Palette.tile, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-                .accessibilityIdentifier("share-sheet-open")
-            }
-        }
-        .task { await send() }
-    }
-
-    private func rows(_ titles: [Components.Schemas.SearchResult]) -> some View {
-        VStack(spacing: 14) {
-            ForEach(titles, id: \.self) { title in
-                SpottedSheetRow(title: title, requests: requests, open: open)
-            }
-        }
+        SpottedSheetContent(link: link, shown: shown, page: page, requests: requests, open: open)
+            .task { await send() }
     }
 
     /// Sends the link, then follows its Share. The sheet closed, this stops: Quai Home's notification takes over.
@@ -75,6 +47,48 @@ struct SpottedSheetView: View {
             return
         } catch {
             shown = SpottedSheet(failure: error)
+        }
+    }
+}
+
+/// What Spotted's sheet shows of a link, on plain values: its card, or its titles, then Open in Quai.
+struct SpottedSheetContent: View {
+    let link: URL
+    let shown: SpottedSheet
+    /// The Share's page in Quai; nil until Spotarr took the link.
+    let page: URL?
+    let requests: Bool
+    let open: @MainActor (URL) -> Void
+
+    var body: some View {
+        VStack(spacing: 18) {
+            if let line = shown.line {
+                SpottedSheetCard(line: line, link: link, identifying: shown == .identifying)
+            }
+            if case let .titles(titles) = shown {
+                // As tall as its titles; more than the screen holds, they scroll.
+                ViewThatFits(in: .vertical) {
+                    rows(titles)
+                    ScrollView { rows(titles) }.scrollIndicators(.hidden)
+                }
+            }
+            if let page {
+                Button { open(page) } label: {
+                    Text("Open in Quai")
+                        .font(.body.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .background(Palette.tile, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .accessibilityIdentifier("share-sheet-open")
+            }
+        }
+    }
+
+    private func rows(_ titles: [Components.Schemas.SearchResult]) -> some View {
+        VStack(spacing: 14) {
+            ForEach(titles, id: \.self) { title in
+                SpottedSheetRow(title: title, requests: requests, open: open)
+            }
         }
     }
 }

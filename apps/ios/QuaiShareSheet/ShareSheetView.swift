@@ -14,18 +14,46 @@ struct ShareSheetView: View {
     @State private var received: Received?
 
     var body: some View {
+        ShareSheetFrame(name: name, done: done) { content }
+            .tint(.quaiAccent)
+            .task { received = await receive() }
+    }
+
+    /// The feature that takes what was received, else Quai.
+    private var name: String {
+        received.flatMap(ShareSheetFeature.init)?.name ?? "Quai"
+    }
+
+    @ViewBuilder private var content: some View {
+        if let line = pairing.line {
+            ShareSheetLine(text: line)
+        } else if case let .paired(session) = pairing, let received {
+            switch ShareSheetFeature(received) {
+            case let .spotted(link)?: SpottedSheetView(link: link, session: session, open: open)
+            case nil: ShareSheetLine(text: "Nothing here for Quai: share a link.")
+            }
+        }
+    }
+}
+
+/// The sheet itself, whatever it holds: at the screen's foot and as tall as its content, Quai's icon, a name and Done
+/// over it.
+struct ShareSheetFrame<Content: View>: View {
+    let name: String
+    let done: @MainActor () -> Void
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             VStack(alignment: .leading, spacing: 18) {
                 header
-                content
+                content()
             }
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background { ground }
         }
-        .tint(.quaiAccent)
-        .task { received = await receive() }
     }
 
     /// The sheet's ground: rounded at its top, down to the screen's foot.
@@ -54,26 +82,13 @@ struct ShareSheetView: View {
         }
     }
 
-    /// The feature that takes what was received, else Quai.
-    private var name: String {
-        received.flatMap(ShareSheetFeature.init)?.name ?? "Quai"
-    }
-
-    @ViewBuilder private var content: some View {
-        if let line = pairing.line {
-            ShareSheetLine(text: line)
-        } else if case let .paired(session) = pairing, let received {
-            switch ShareSheetFeature(received) {
-            case let .spotted(link)?: SpottedSheetView(link: link, session: session, open: open)
-            case nil: ShareSheetLine(text: "Nothing here for Quai: share a link.")
-            }
-        }
-    }
-
-    /// The app's icon, read in the app this extension is part of (Quai.app/PlugIns/QuaiShareSheet.appex).
+    /// The app's icon, read in the app this extension is part of (Quai.app/PlugIns/QuaiShareSheet.appex), or in the
+    /// app itself when it shows the sheet (its screenshots).
     private var icon: UIImage? {
         let app = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
-        return Bundle(url: app).flatMap { UIImage(named: "AppIcon60x60", in: $0, compatibleWith: nil) }
+        return [Bundle(url: app), Bundle.main].lazy
+            .compactMap { $0.flatMap { UIImage(named: "AppIcon60x60", in: $0, compatibleWith: nil) } }
+            .first
     }
 }
 
