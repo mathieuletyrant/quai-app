@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.53.0](https://github.com/mathieuletyrant/quai-app/compare/v3.52.0...v3.53.0) (2026-12-25)
+
+
+### ✨ Features
+
+* a notification when a Share's Identification ends ([#544](https://github.com/mathieuletyrant/quai-app/issues/544)) ([aa226df](https://github.com/mathieuletyrant/quai-app/commit/aa226dfe72d97d74204f4605dc0b776fdb10e2cd))
+* **ios:** share a link to Quai ([#545](https://github.com/mathieuletyrant/quai-app/issues/545)) ([0309d4d](https://github.com/mathieuletyrant/quai-app/commit/0309d4d5cdcb32cfd2c8d175369d99f57ad0515e))
+* **ios:** the Spotted screen and a Share's page ([#539](https://github.com/mathieuletyrant/quai-app/issues/539)) ([cc7bd9b](https://github.com/mathieuletyrant/quai-app/commit/cc7bd9bb904a76390dc6077919cffe2cb42f8c60))
+* Spotarr is a service of Quai Home, and Quai reads what it spotted ([#537](https://github.com/mathieuletyrant/quai-app/issues/537)) ([1b59072](https://github.com/mathieuletyrant/quai-app/commit/1b5907279cc9a7dcb9fd69813c4bfb1d78dd7e52))
+
+
+### 🐛 Fixes
+
+* only a web link reaches Spotarr, and Spotted tidied ([#546](https://github.com/mathieuletyrant/quai-app/issues/546)) ([8818dea](https://github.com/mathieuletyrant/quai-app/commit/8818dea73d0ef0e499a4c1f02cb14aec0b6f4856))
+
 ## [3.52.0](https://github.com/mathieuletyrant/quai-app/compare/v3.51.1...v3.52.0) (2026-12-25)
 
 
