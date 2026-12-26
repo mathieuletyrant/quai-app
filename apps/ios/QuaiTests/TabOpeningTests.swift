@@ -14,6 +14,23 @@ struct TabOpeningTests {
         return count
     }
 
+    @Test func onlyATapOnTheHomeTabWhileItIsOnScreenCounts() {
+        var taps = HomeTabTaps()
+        // From another tab: the Home opens where it was.
+        taps.tapped(.home, on: .library)
+        #expect(taps == HomeTabTaps())
+        // Another tab tapped, on itself or from the Home: not the Home's.
+        taps.tapped(.library, on: .library)
+        taps.tapped(.library, on: .home)
+        #expect(taps == HomeTabTaps())
+        // The Home's tab, the Home on screen: each tap counts, so each one is heard.
+        taps.tapped(.home, on: .home)
+        let once = taps
+        #expect(once != HomeTabTaps())
+        taps.tapped(.home, on: .home)
+        #expect(taps != once)
+    }
+
     @Test func readsOnceAtLaunchThoughTheAppOpensInactive() {
         #expect(reads([TabOpening(tab: .home, active: false), TabOpening(tab: .home, active: true)]) == 1)
     }

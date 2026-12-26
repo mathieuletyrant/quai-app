@@ -6,6 +6,16 @@ enum AppTab: Hashable {
     case home, library, activity, settings, search
 }
 
+/// The taps on the Home's tab while the Home tab is the one on screen: each takes the Home back to its
+/// first board (GLOSSARY: Board). A tap that comes from another tab opens the Home where it was.
+struct HomeTabTaps: Equatable {
+    private(set) var count = 0
+
+    mutating func tapped(_ next: AppTab, on current: AppTab) {
+        if next == .home, current == .home { count += 1 }
+    }
+}
+
 /// When the tab on screen reads again: each time it opens and each time the app comes back to the
 /// front on it, once. The app opens inactive, then active: opened and come to the front at launch,
 /// it reads once, not twice.
@@ -106,6 +116,7 @@ struct RootView: View {
     @Binding var searchLink: SearchLink?
     @Binding var titleLink: TitleLink?
     @State private var tab: AppTab
+    @State private var homeTabTaps = HomeTabTaps()
     @State private var showsLive: Bool
     @State private var taps = NotificationTaps.shared
     /// The Home opens being arranged (the screenshots).
@@ -135,11 +146,21 @@ struct RootView: View {
         TabOpening(tab: tab, active: scenePhase == .active)
     }
 
+    /// The bar sets its selection again when the tab on screen is tapped: a setter of our own hears it.
+    private var tappedTab: Binding<AppTab> {
+        Binding {
+            tab
+        } set: { next in
+            homeTabTaps.tapped(next, on: tab)
+            tab = next
+        }
+    }
+
     var body: some View {
         Group {
             if connection.isPaired {
-                TabView(selection: $tab) {
-                    Tab("Home", systemImage: "house.fill", value: AppTab.home) { HomeView(tab: $tab, editing: editsHome) }
+                TabView(selection: tappedTab) {
+                    Tab("Home", systemImage: "house.fill", value: AppTab.home) { HomeView(tab: $tab, tabTaps: homeTabTaps, editing: editsHome) }
                     Tab("Library", systemImage: "film.stack", value: AppTab.library) { LibraryView { tab = .search } }
                     Tab("Activity", systemImage: "waveform.path.ecg", value: AppTab.activity) { ActivityListView() }
                     Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }

@@ -334,7 +334,7 @@ time, and a swipe left or right, anywhere on it, goes to the next or the one bef
 makes a second: a tile's long press moves it to a new board or to another one (*Move to New Board*; with several to choose from, *Move to Board*, then *Board 2* or *New Board*);
 while the Home is edited, a tile dragged to an edge and dropped moves to the board on that side, the new board coming
 after the last. Dots beside the Home's title, one a board, once there are two: a tap goes to one, a tile dropped on
-one moves there. A board left with no tile shown goes, its hidden tiles kept on the board before it; one whose tiles
+one moves there. A tap on the Home's tab, the Home on screen, goes back to the first board. A board left with no tile shown goes, its hidden tiles kept on the board before it; one whose tiles
 have nothing to show isn't shown. The Home counts and the VPN tile are on no board: they stay over all of them. Boards
 have no name. This iPhone's, kept with its Home tiles by a Quai Home from 3.45.0; an older one keeps one board.
 _Avoid_: page (a title's, a tracker's), screen, tab, dashboard

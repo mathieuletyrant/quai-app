@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Quai
 
@@ -225,6 +226,22 @@ struct SpottedQueryTests {
         #expect(one.inLibraryUnknown == "Sonarr didn't answer: its titles read as not in library. Pull to try again.")
         let both: [Components.Schemas.LibraryService] = [.radarr, .sonarr]
         #expect(both.inLibraryUnknown == "Radarr and Sonarr didn't answer: their titles read as not in library. Pull to try again.")
+    }
+
+    /// What Spotted reads when it opens: nothing chosen yet, a choice kept, a value it no longer knows.
+    @Test func whichTitlesShowIsKept() throws {
+        let suite = "SpottedQueryTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        func read() -> SpottedShow {
+            AppStorage(wrappedValue: SpottedShow.everything, SpottedShow.storageKey, store: defaults).wrappedValue
+        }
+
+        #expect(read() == .everything)
+        defaults.set("notInLibrary", forKey: SpottedShow.storageKey)
+        #expect(read() == .notInLibrary)
+        defaults.set("requested", forKey: SpottedShow.storageKey)
+        #expect(read() == .everything)
     }
 
     @Test func aPosterSaysWhereItComesFromAndHowSure() throws {

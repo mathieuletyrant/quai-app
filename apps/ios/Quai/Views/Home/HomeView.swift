@@ -73,6 +73,8 @@ struct HomeView: View {
     @Environment(Connection.self) private var connection
     @Environment(\.scenePhase) private var scenePhase
     @Binding var tab: AppTab
+    /// The taps on the Home's tab while it is on screen: each one goes back to the first board.
+    private let tabTaps: HomeTabTaps
     /// The tile gallery is open (GLOSSARY: Tile gallery).
     @State private var showsGallery: Bool
     @State private var taps = NotificationTaps.shared
@@ -107,8 +109,9 @@ struct HomeView: View {
     /// Ties each tile to the screen it opens (`opening`).
     @Namespace private var zoom
 
-    init(tab: Binding<AppTab>, editing: Bool = false, gallery: Bool = false) {
+    init(tab: Binding<AppTab>, tabTaps: HomeTabTaps = HomeTabTaps(), editing: Bool = false, gallery: Bool = false) {
         _tab = tab
+        self.tabTaps = tabTaps
         _editing = State(initialValue: editing)
         _showsGallery = State(initialValue: gallery)
     }
@@ -363,6 +366,10 @@ struct HomeView: View {
         // The gallery closed: the boards were laid out again under it, and the scroll may not be where the board on screen is.
         .onChange(of: showsGallery) {
             if !showsGallery, let boardOnScreen { show(boardOnScreen, animated: false) }
+        }
+        // Not while a screen the Home opened covers it: that tap closes the screen, and the board stays.
+        .onChange(of: tabTaps) {
+            if isShown, let first = pages.first, first != boardOnScreen { show(first) }
         }
         // A page of another width (the iPhone turned, opened or closed): the same board, where it now is.
         .onChange(of: boardsWidth) {
