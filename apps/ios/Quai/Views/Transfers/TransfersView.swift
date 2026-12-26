@@ -55,7 +55,7 @@ struct TransfersView: View {
         }
         .animation(.smooth(duration: 0.3), value: shown.map(\.id))
         .safeAreaInset(edge: .bottom) {
-            SearchField(prompt: String(localized: "Search torrents"), text: $search, focused: $searching)
+            SearchField(prompt: "Search torrents", text: $search, focused: $searching)
                 .accessibilityIdentifier("torrents-search")
                 .padding(.horizontal, Metrics.gutter)
                 .padding(.bottom, 8)
