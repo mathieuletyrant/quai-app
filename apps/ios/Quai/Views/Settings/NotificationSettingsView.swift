@@ -118,7 +118,7 @@ struct NotificationSettingsView: View {
                         isOn: Binding(get: { notifies.isOn }, set: { on in
                             save(\.notifiedAlerts, NotificationRows.choosing(row.kind, on, in: preferences.notifiedAlertKinds))
                         }),
-                        unavailable: notifies.enabled ? nil : "Not watched for this home"
+                        unavailable: notifies.enabled ? nil : String(localized: "Not watched for this home")
                     )
                 }
             }
@@ -132,7 +132,7 @@ struct NotificationSettingsView: View {
                         isOn: Binding(get: { notifies.isOn }, set: { on in
                             save(\.fixes, NotificationRows.choosing(row.kind, on, in: preferences.notifiedFixes))
                         }),
-                        unavailable: notifies.enabled ? nil : "Not watched for this home"
+                        unavailable: notifies.enabled ? nil : String(localized: "Not watched for this home")
                     )
                 }
             }
