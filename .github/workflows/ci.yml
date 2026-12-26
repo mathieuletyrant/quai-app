@@ -265,6 +265,21 @@ jobs:
           -destination "'id=${{ steps.simulator.outputs.udid }}'"
           -resultBundlePath ../../tests.xcresult
           | xcbeautify --renderer github-actions
+      # The same screens with the simulator's app in French (fr-*.png): what a French iPhone shows, the dates and
+      # numbers too. Only the screenshots: the other tests compare the English.
+      - name: The screens in French
+        working-directory: apps/ios
+        env:
+          TEST_RUNNER_QUAI_PREVIEW_URL: http://127.0.0.1:8787
+          TEST_RUNNER_QUAI_SCREENSHOTS_DIR: ${{ github.workspace }}/screenshots
+          TEST_RUNNER_QUAI_SCREENSHOTS: main
+        run: >
+          set -o pipefail &&
+          eval xcodebuild test-without-building $XCODE_FLAGS
+          -destination "'id=${{ steps.simulator.outputs.udid }}'"
+          -only-testing:QuaiTests/AppScreenshots -testLanguage fr -testRegion FR
+          -resultBundlePath ../../tests-fr.xcresult
+          | xcbeautify --renderer github-actions
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:

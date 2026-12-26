@@ -1087,7 +1087,10 @@ struct AppScreenshots {
         guard let directory = ProcessInfo.processInfo.environment["QUAI_SCREENSHOTS_DIR"] else { return }
         let folder = URL(fileURLWithPath: directory)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try? image.pngData()?.write(to: folder.appending(path: "\(name).png"))
+        // The CI's second run, in French: its pictures beside the English ones, "fr-01-home".
+        let language = Bundle.main.preferredLocalizations.first ?? "en"
+        let file = language == "en" ? name : "\(language)-\(name)"
+        try? image.pngData()?.write(to: folder.appending(path: "\(file).png"))
     }
 }
 
