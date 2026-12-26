@@ -1,4 +1,18 @@
 import { isHostedCloud } from "@quai/api"
+import { tellCount } from "../text.ts"
+
+/** "3 paired · 2 allow Live Activities": how many iPhones are paired, and how many of them allow Live Activities. */
+export const pairedText = (paired: number, allowing: number): string => {
+  const pairedPart = tellCount(paired, {
+    en: [`${paired} paired`, `${paired} paired`],
+    fr: [`${paired} associé`, `${paired} associés`]
+  })
+  const allowingPart = tellCount(allowing, {
+    en: [`${allowing} allow Live Activities`, `${allowing} allow Live Activities`],
+    fr: [`${allowing} autorise les Activités en direct`, `${allowing} autorisent les Activités en direct`]
+  })
+  return `${pairedPart} · ${allowingPart}`
+}
 
 /**
  * The Quai Cloud address to type in the app with the code, when it isn't the hosted one, which the app fills in.

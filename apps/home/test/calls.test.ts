@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { inLanguage } from "@quai/api"
 import type { CallRequest } from "@quai/domain/home/HomeLink.ts"
 import { Effect, Fiber, Layer, Redacted } from "effect"
 import { HttpClient } from "effect/http"
@@ -27,6 +28,7 @@ describe("calls", () => {
         request({ service: "sonarr", method: "GET", path: "/api/v3/system/status" })
       )
       expect(result).toEqual({ _tag: "Failed", reason: "sonarr is not configured" })
+      expect(result._tag === "Failed" ? inLanguage(result.reason, "fr") : "").toBe("sonarr n'est pas configuré")
     }).pipe(Effect.provide(callsWith(() => ({ json: {} }), seen, configLayer({ sonarr: null }))))
   })
 
@@ -392,7 +394,9 @@ describe("call bodies", () => {
     Effect.gen(function*() {
       const calls = yield* Calls
       const status = request({ service: "radarr", method: "GET", path: "/api/v3/system/status" })
-      expect(yield* calls.run(status)).toEqual({ _tag: "Failed", reason: "too large" })
+      const result = yield* calls.run(status)
+      expect(result).toEqual({ _tag: "Failed", reason: "too large" })
+      expect(result._tag === "Failed" ? inLanguage(result.reason, "fr") : "").toBe("trop volumineux")
     }).pipe(Effect.provide(callsWith(() => ({ text: "x".repeat(maxBodyBytes + 1) }), []))))
 
   it.effect("a body of exactly maxBodyBytes goes through", () =>
@@ -505,7 +509,10 @@ describe("qBittorrent session", () => {
     return Effect.gen(function*() {
       const calls = yield* Calls
       const logins = () => seen.filter((recorded) => recorded.url.pathname === "/api/v2/auth/login").length
-      expect(yield* calls.run(info)).toEqual({ _tag: "Failed", reason: "wrong username or password" })
+      const refused = yield* calls.run(info)
+      expect(refused).toEqual({ _tag: "Failed", reason: "wrong username or password" })
+      expect(refused._tag === "Failed" ? inLanguage(refused.reason, "fr") : "")
+        .toBe("nom d'utilisateur ou mot de passe incorrect")
       yield* TestClock.adjust("1 hour")
       expect(yield* calls.run(info)).toEqual({ _tag: "Failed", reason: "wrong username or password" })
       expect(logins()).toBe(1)

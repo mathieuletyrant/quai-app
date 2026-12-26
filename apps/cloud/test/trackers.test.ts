@@ -139,6 +139,24 @@ describe("the trackers' adapters", () => {
     ])
   })
 
+  it("where the key is found is said in English and in French; a site in English alone keeps its menus' names", () => {
+    expect(inLanguage(c411.keyHint, "en"))
+      .toBe("C411, Profile → Integrations: a key with profile:read. Not the key Prowlarr searches with.")
+    expect(inLanguage(c411.keyHint, "fr"))
+      .toBe(
+        "C411, Profil → Intégrations\u00a0: une clé avec profile:read. Pas la clé avec laquelle Prowlarr recherche."
+      )
+    expect(inLanguage(v3x.keyHint, "en")).toBe(
+      "V3X, Settings → Integrations → limited API keys: a key with My profile (read). Not the key Prowlarr searches with."
+    )
+    expect(inLanguage(v3x.keyHint, "fr")).toBe(
+      "V3X, Paramètres → Intégrations → clés d'API limitées\u00a0: une clé avec Mon profil (lecture). Pas la clé avec laquelle Prowlarr recherche."
+    )
+    expect(inLanguage(trackerAdapter("theoldschool")!.keyHint, "fr")).toBe("The Old School, My Settings → API Key.")
+    expect(inLanguage(trackerAdapter("demo-aurora")!.keyHint, "fr"))
+      .toBe("Un tracker de la maison de démo\u00a0: il n'y a aucun site derrière.")
+  })
+
   it("a ratio is shown with two decimals, as each language writes them", () => {
     expect([1.874, 2, 0].map((ratio) => inLanguage(shownRatio(ratio), "en"))).toEqual(["1.87", "2.00", "0.00"])
     expect([1.874, 2, 0].map((ratio) => inLanguage(shownRatio(ratio), "fr"))).toEqual(["1,87", "2,00", "0,00"])

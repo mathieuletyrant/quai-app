@@ -1,4 +1,4 @@
-import { type ConsoleAccess, WrongPassword } from "@quai/api"
+import { type ConsoleAccess, say, WrongPassword } from "@quai/api"
 import { Clock, Context, Effect, Layer, Redacted } from "effect"
 import { createHash, createHmac, timingSafeEqual } from "node:crypto"
 import { HomeConfig } from "./Config.ts"
@@ -53,10 +53,19 @@ export class ConsoleAuth extends Context.Service<ConsoleAuth, {
         signIn: (given) =>
           Effect.gen(function*() {
             if (password === null) {
-              return yield* Effect.fail(new WrongPassword({ message: "Set QUAI_HOME_PASSWORD on Quai Home first" }))
+              return yield* Effect.fail(
+                new WrongPassword({
+                  message: say({
+                    en: "Set QUAI_HOME_PASSWORD on Quai Home first",
+                    fr: "Définissez d'abord QUAI_HOME_PASSWORD sur Quai Home"
+                  })
+                })
+              )
             }
             if (!timingSafeEqual(digest(given), digest(password))) {
-              return yield* Effect.fail(new WrongPassword({ message: "Wrong password" }))
+              return yield* Effect.fail(
+                new WrongPassword({ message: say({ en: "Wrong password", fr: "Mot de passe incorrect" }) })
+              )
             }
             const expiresAt = (yield* Clock.currentTimeMillis) + sessionMs
             return { token: sessionToken(consoleSecret, password, expiresAt), expiresAt }

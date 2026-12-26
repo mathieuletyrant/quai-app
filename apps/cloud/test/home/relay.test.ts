@@ -1,6 +1,6 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { describe, expect, it } from "@effect/vitest"
-import { HomeProtocol } from "@quai/api"
+import { HomeProtocol, isSaid } from "@quai/api"
 import * as HomeId from "@quai/api/HomeId"
 import { pairingHash } from "@quai/domain/home/Devices.ts"
 import * as DeviceToken from "@quai/domain/home/DeviceToken.ts"
@@ -308,6 +308,81 @@ describe("the app relay", () => {
         message: "Quai Cloud test is too old for this home's Quai Home 9.0.0: update Quai Cloud.",
         outdated: "quaiCloud"
       })
+    }).pipe(Effect.provide(Cloud)))
+
+  it.effect("tells the app to update in its language: French when it asks for it, English otherwise, never both", () =>
+    Effect.gen(function*() {
+      const old = yield* makeLinkedHome({ protocol: HomeProtocol.minProtocolVersion - 1, homeVersion: "2.3.1" })
+      yield* old.open
+      const token = DeviceToken.make(old.homeId)
+      const asking = (acceptLanguage?: string) =>
+        request("GET", "/api/library", {
+          token,
+          ...(acceptLanguage === undefined ? {} : { headers: { "accept-language": acceptLanguage } })
+        })
+      const french = yield* asking("fr-FR,fr;q=0.9,en;q=0.8")
+      expect(french.status).toBe(503)
+      expect(json(french.text)).toStrictEqual({
+        _tag: "UpdateRequired",
+        message:
+          "Le Quai Home 2.3.1 de cette maison est trop ancien pour Quai Cloud test\u00a0: mettez à jour Quai Home sur votre serveur.",
+        outdated: "quaiHome"
+      })
+      const english = "This home's Quai Home 2.3.1 is too old for Quai Cloud test: update Quai Home on your server."
+      // An app from before names no language; one in a language Quai isn't in reads English too.
+      for (const acceptLanguage of [undefined, "en-GB", "es-ES"]) {
+        const answer = yield* asking(acceptLanguage)
+        expect(json(answer.text).message).toBe(english)
+        expect(isSaid(answer.text)).toBe(false)
+      }
+      expect(isSaid(french.text)).toBe(false)
+    }).pipe(Effect.provide(Cloud)))
+
+  it.effect("tells the app in French that Quai Cloud is the one to update", () =>
+    Effect.gen(function*() {
+      const ahead = yield* makeLinkedHome({ protocol: HomeProtocol.protocolVersion + 1, homeVersion: "9.0.0" })
+      yield* ahead.open
+      const answer = yield* request("GET", "/api/alerts", {
+        token: DeviceToken.make(ahead.homeId),
+        headers: { "accept-language": "fr" }
+      })
+      expect(json(answer.text)).toStrictEqual({
+        _tag: "UpdateRequired",
+        message:
+          "Quai Cloud test est trop ancien pour le Quai Home 9.0.0 de cette maison\u00a0: mettez à jour Quai Cloud.",
+        outdated: "quaiCloud"
+      })
+    }).pipe(Effect.provide(Cloud)))
+
+  it.effect("says a home is offline, or didn't answer in time, in the app's language, never both", () =>
+    Effect.gen(function*() {
+      const french = { "accept-language": "fr-FR" }
+      const gone = yield* request("GET", "/api/library", { token: DeviceToken.make("a".repeat(32)), headers: french })
+      expect(json(gone.text)).toStrictEqual({ _tag: "HomeOffline", message: "Quai Home n'est pas connecté" })
+      // No token, no home named: the same answer.
+      const unnamed = yield* request("GET", "/api/library", { headers: french })
+      expect(json(unnamed.text)).toStrictEqual({ _tag: "HomeOffline", message: "Quai Home n'est pas connecté" })
+
+      const home = yield* homeRunningQuai({ answerApp: () => "silent" })
+      const token = DeviceToken.make(home.homeId)
+      const waiting = yield* Effect.forkChild(request("GET", "/api/library", { token, headers: french }))
+      const waitingInEnglish = yield* Effect.forkChild(request("GET", "/api/library", { token }))
+      yield* settle
+      yield* TestClock.adjust(`${HomeProtocol.appRequestTimeoutSeconds} seconds`)
+      const late = yield* Fiber.join(waiting)
+      expect(json(late.text)).toStrictEqual({
+        _tag: "HomeOffline",
+        message: "Quai Home\u00a0: Quai Home n'a pas répondu à temps"
+      })
+      const lateInEnglish = yield* Fiber.join(waitingInEnglish)
+      expect(json(lateInEnglish.text).message).toBe("Quai Home: Quai Home didn't answer in time")
+
+      const dropped = yield* Effect.forkChild(request("GET", "/api/library", { token, headers: french }))
+      yield* settle
+      yield* home.disconnect
+      const cut = yield* Fiber.join(dropped)
+      expect(json(cut.text)).toStrictEqual({ _tag: "HomeOffline", message: "Quai Home n'est pas connecté" })
+      for (const answer of [gone, unnamed, late, lateInEnglish, cut]) expect(isSaid(answer.text)).toBe(false)
     }).pipe(Effect.provide(Cloud)))
 
   it.effect("the Cloud's own health needs no home", () =>

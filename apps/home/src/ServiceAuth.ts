@@ -1,4 +1,4 @@
-import type { HomeProtocol } from "@quai/api"
+import { type HomeProtocol, say } from "@quai/api"
 import type { AccessHeader } from "@quai/domain/PublicAccess.ts"
 import { Context, Effect, Layer, Option, Redacted, Ref, Schema, Semaphore } from "effect"
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http"
@@ -7,6 +7,14 @@ import { ServiceError } from "./Errors.ts"
 import { ServiceSettings } from "./ServiceSettings.ts"
 
 type HomeService = HomeProtocol.HomeService
+
+/** Why a service gave no answer, as the console, the journal and the app say it. */
+const unreachable = say({ en: "unreachable", fr: "injoignable" })
+const notConfigured = say({ en: "not configured", fr: "non configuré" })
+const noPassword = say({
+  en: "access refused and no password set",
+  fr: "accès refusé et aucun mot de passe défini"
+})
 
 /**
  * The session cookie: `SID` up to qBittorrent 4, `QBT_SID_<port>` since 5 (one per instance).
@@ -74,7 +82,7 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
         request: HttpClientRequest.HttpClientRequest
       ) =>
         client.execute(request).pipe(
-          Effect.mapError((cause) => new ServiceError({ service, message: "unreachable", cause }))
+          Effect.mapError((cause) => new ServiceError({ service, message: unreachable, cause }))
         )
 
       return {
@@ -96,7 +104,7 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
               case "bazarr":
               case "spotarr": {
                 const endpoint = endpoints[service]
-                if (endpoint === null) return Effect.fail(new ServiceError({ service, message: "not configured" }))
+                if (endpoint === null) return Effect.fail(new ServiceError({ service, message: notConfigured }))
                 const key = Redacted.value(endpoint.apiKey)
                 return send(
                   service,
@@ -109,31 +117,31 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
               case "maintainerr": {
                 const endpoint = endpoints[service]
                 return endpoint === null
-                  ? Effect.fail(new ServiceError({ service, message: "not configured" }))
+                  ? Effect.fail(new ServiceError({ service, message: notConfigured }))
                   : send(service, request.pipe(HttpClientRequest.prependUrl(endpoint.url), withLogin(endpoint)))
               }
               case "rtorrent": {
                 const endpoint = endpoints[service]
                 return endpoint === null
-                  ? Effect.fail(new ServiceError({ service, message: "not configured" }))
+                  ? Effect.fail(new ServiceError({ service, message: notConfigured }))
                   : send(service, request.pipe(atRpcAddress(endpoint.url), withLogin(endpoint)))
               }
               case "deluge": {
                 const endpoint = endpoints.deluge
                 return endpoint === null
-                  ? Effect.fail(new ServiceError({ service, message: "not configured" }))
+                  ? Effect.fail(new ServiceError({ service, message: notConfigured }))
                   : delugeExchange(endpoint, delugeCookies, (ready) => send(service, ready))(request)
               }
               case "transmission": {
                 const endpoint = endpoints.transmission
                 return endpoint === null
-                  ? Effect.fail(new ServiceError({ service, message: "not configured" }))
+                  ? Effect.fail(new ServiceError({ service, message: notConfigured }))
                   : transmissionExchange(endpoint, transmissionIds, (ready) => send(service, ready))(request)
               }
               case "qbittorrent": {
                 const endpoint = endpoints.qbittorrent
                 return endpoint === null
-                  ? Effect.fail(new ServiceError({ service, message: "not configured" }))
+                  ? Effect.fail(new ServiceError({ service, message: notConfigured }))
                   : Effect.flatMap(qbittorrentFor(endpoint, accessHeaders.qbittorrent), (session) => session(request))
               }
             }
@@ -178,29 +186,37 @@ const qbittorrentSession = (client: HttpClient.HttpClient, config: LoginEndpoint
 
     const attemptLogin = Effect.gen(function*() {
       if (config.username === null || config.password === null) {
-        return yield* Effect.fail(error("access refused and no password set"))
+        return yield* Effect.fail(error(noPassword))
       }
       const response = yield* client.execute(
         HttpClientRequest.post(`${config.url}/api/v2/auth/login`).pipe(
           HttpClientRequest.setHeader("Referer", config.url),
           HttpClientRequest.bodyUrlParams({ username: config.username, password: Redacted.value(config.password) })
         )
-      ).pipe(Effect.mapError((cause) => error("login failed", cause)))
+      ).pipe(Effect.mapError((cause) => error(say({ en: "login failed", fr: "la connexion a échoué" }), cause)))
       if (response.status === 403) {
         return yield* Effect.fail(
-          error("login refused: too many failed attempts, qBittorrent banned this address for a while")
+          error(say({
+            en: "login refused: too many failed attempts, qBittorrent banned this address for a while",
+            fr: "connexion refusée\u00a0: trop de tentatives échouées, qBittorrent a banni cette adresse pour un moment"
+          }))
         )
       }
       const session = sessionCookie(response.headers["set-cookie"])
       if (session === null) {
         const body = yield* Effect.orElseSucceed(response.text, () => "")
         if (body.trim() === "Fails.") {
-          const refused = error("wrong username or password")
+          const refused = error(
+            say({ en: "wrong username or password", fr: "nom d'utilisateur ou mot de passe incorrect" })
+          )
           yield* Ref.set(wrongCredentials, refused)
           yield* Effect.logWarning("qBittorrent: wrong username or password, no more logins until the login changes")
           return yield* Effect.fail(refused)
         }
-        return yield* Effect.fail(error(`login refused (HTTP ${response.status})`))
+        return yield* Effect.fail(error(say({
+          en: `login refused (HTTP ${response.status})`,
+          fr: `connexion refusée (HTTP ${response.status})`
+        })))
       }
       yield* Ref.set(cookie, `${session[0]}=${session[1]}`)
     })
@@ -218,7 +234,7 @@ const qbittorrentSession = (client: HttpClient.HttpClient, config: LoginEndpoint
       client.execute(request.pipe(
         HttpClientRequest.prependUrl(config.url),
         session === null ? (unchanged) => unchanged : HttpClientRequest.setHeader("Cookie", session)
-      )).pipe(Effect.mapError((cause) => error("unreachable", cause)))
+      )).pipe(Effect.mapError((cause) => error(unreachable, cause)))
 
     return (request: HttpClientRequest.HttpClientRequest) =>
       Effect.gen(function*() {
@@ -314,10 +330,12 @@ export const delugeExchange =
     const rpcBody = (method: string, params: ReadonlyArray<unknown>) => ({ method, params, id: 1 })
 
     const login = Effect.gen(function*() {
-      if (endpoint.password === null) return yield* Effect.fail(error("access refused and no password set"))
+      if (endpoint.password === null) return yield* Effect.fail(error(noPassword))
       const { answer, response } = yield* asked(post(rpcBody("auth.login", [Redacted.value(endpoint.password)])))
       const cookie = delugeCookie(response.headers["set-cookie"])
-      if (answer?.result !== true || cookie === null) return yield* Effect.fail(error("wrong password"))
+      if (answer?.result !== true || cookie === null) {
+        return yield* Effect.fail(error(say({ en: "wrong password", fr: "mot de passe incorrect" })))
+      }
       cookies.set(endpoint.url, cookie)
     })
 
@@ -332,7 +350,12 @@ export const delugeExchange =
     const connect = Effect.gen(function*() {
       const hosts = (yield* inSession(post(rpcBody("web.get_hosts", [])))).answer?.result
       const host = Array.isArray(hosts) && Array.isArray(hosts[0]) ? hosts[0][0] : undefined
-      if (typeof host !== "string") return yield* Effect.fail(error("its Web UI knows no daemon to connect to"))
+      if (typeof host !== "string") {
+        return yield* Effect.fail(error(say({
+          en: "its Web UI knows no daemon to connect to",
+          fr: "son interface web ne connaît aucun démon auquel se connecter"
+        })))
+      }
       yield* asked(post(rpcBody("web.connect", [host])))
     })
 
@@ -341,7 +364,7 @@ export const delugeExchange =
       if (Option.isSome(first) && first.value.answer?.error?.code !== 2) return first.value.response
       if (Option.isNone(first)) {
         const connected = (yield* inSession(post(rpcBody("web.connected", [])))).answer?.result
-        if (connected !== false) return yield* Effect.fail(error("timed out"))
+        if (connected !== false) return yield* Effect.fail(error(say({ en: "timed out", fr: "délai dépassé" })))
       }
       yield* connect
       return (yield* inSession(request)).response

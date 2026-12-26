@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useState } from "react"
 import { call, isNotReady, useLink } from "../client.ts"
 import { duration } from "../format.ts"
 import { useLoad } from "../load.ts"
+import { language, tell } from "../text.ts"
 import {
   Async,
   Badge,
@@ -22,7 +23,7 @@ import {
   Panel,
   Status
 } from "../ui"
-import { cloudAddressToType, withConsoleAddresses } from "./pairing.ts"
+import { cloudAddressToType, pairedText, withConsoleAddresses } from "./pairing.ts"
 import { CloudChanged, loadOverview } from "./setup.tsx"
 
 interface Device {
@@ -51,9 +52,10 @@ const qrColors = { dark: "#0b0b0f", light: "#ffffff" }
 
 /** "Just now", "12 min ago", "Never" */
 const lastSeen = (date: DateTime.Utc | undefined) => {
-  if (date === undefined) return "Never"
+  if (date === undefined) return tell({ en: "Never", fr: "Jamais" })
   const minutes = Math.round((Date.now() - DateTime.toEpochMillis(date)) / 60_000)
-  return minutes < 1 ? "Just now" : `${duration(minutes)} ago`
+  if (minutes < 1) return tell({ en: "Just now", fr: "À l'instant" })
+  return tell({ en: `${duration(minutes)} ago`, fr: `Il y a ${duration(minutes)}` })
 }
 
 /** The Cloud's address from Quai Home, for the QR code: Quai Cloud adds its public one. */
@@ -63,11 +65,14 @@ const cloudUrlsOf = (overview: HomeOverview | null) => overview?.cloud.url === u
 const countdown = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
 
 const subtitle = (devices: ReadonlyArray<Device> | null, offline: boolean) => {
-  if (devices === null || offline) return "The iPhones Quai starts Live Activities on"
-  if (devices.length === 0) return "None paired yet"
-  return `${devices.length} paired · ${
-    devices.filter((device) => device.canStartActivities).length
-  } allow Live Activities`
+  if (devices === null || offline) {
+    return tell({
+      en: "The iPhones Quai starts Live Activities on",
+      fr: "Les iPhones sur lesquels Quai lance des Activités en direct"
+    })
+  }
+  if (devices.length === 0) return tell({ en: "None paired yet", fr: "Aucun associé pour l'instant" })
+  return pairedText(devices.length, devices.filter((device) => device.canStartActivities).length)
 }
 
 /**
@@ -120,13 +125,26 @@ function usePairing(onPaired: () => void, cloudUrls: ReadonlyArray<string>, cons
 }
 
 const steps = [
-  { title: "Open Quai on the iPhone", text: "It's free on the App Store." },
   {
-    title: "Scan this code",
-    text:
-      "In Quai, tap Scan the QR code, or use the Camera app. On the iPhone itself, tap Open in Quai. One code pairs one iPhone."
+    title: tell({ en: "Open Quai on the iPhone", fr: "Ouvrez Quai sur l'iPhone" }),
+    text: tell({ en: "It's free on the App Store.", fr: "Il est gratuit sur l'App Store." })
   },
-  { title: "Allow Live Activities", text: "The iPhone shows up below, ready to receive them." }
+  {
+    title: tell({ en: "Scan this code", fr: "Scannez ce code" }),
+    text: tell({
+      en:
+        "In Quai, tap Scan the QR code, or use the Camera app. On the iPhone itself, tap Open in Quai. One code pairs one iPhone.",
+      fr:
+        "Dans Quai, touchez Scanner le QR code, ou utilisez l'app Appareil photo. Sur l'iPhone lui-même, touchez Ouvrir dans Quai. Un code associe un seul iPhone."
+    })
+  },
+  {
+    title: tell({ en: "Allow Live Activities", fr: "Autorisez les Activités en direct" }),
+    text: tell({
+      en: "The iPhone shows up below, ready to receive them.",
+      fr: "L'iPhone apparaît ci-dessous, prêt à les recevoir."
+    })
+  }
 ]
 
 /** The steps to pair beside the QR code, while a code is live. */
@@ -138,20 +156,39 @@ function PairingPanel(
       <div className="flex flex-col gap-8 pt-2 md:flex-row md:items-center">
         <div className="flex min-w-0 flex-1 flex-col gap-6">
           <div>
-            <h2 className="text-heading font-semibold tracking-heading">Pair an iPhone</h2>
+            <h2 className="text-heading font-semibold tracking-heading">
+              {tell({ en: "Pair an iPhone", fr: "Associer un iPhone" })}
+            </h2>
             <p className="mt-1 text-body text-muted">
-              The code carries this Quai Cloud's address and a one-time invitation.
+              {tell({
+                en: "The code carries this Quai Cloud's address and a one-time invitation.",
+                fr: "Le code contient l'adresse de ce Quai Cloud et une invitation à usage unique."
+              })}
             </p>
             {pairing.accessHeaderNames.length > 0 && (
               <p className="mt-1 text-body text-muted">
-                It also carries the access headers for your proxy: <HeaderNames names={pairing.accessHeaderNames} />.
+                {language() === "fr"
+                  ? (
+                    <>
+                      {"Il contient aussi les en-têtes d'accès pour votre proxy\u00a0: "}
+                      <HeaderNames names={pairing.accessHeaderNames} />.
+                    </>
+                  )
+                  : (
+                    <>
+                      It also carries the access headers for your proxy:{" "}
+                      <HeaderNames names={pairing.accessHeaderNames} />.
+                    </>
+                  )}
               </p>
             )}
           </div>
           <PairingSteps />
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={onDone}>Done</Button>
-            <Button variant="ghost" icon="refresh" onClick={onNew}>New code</Button>
+            <Button variant="secondary" onClick={onDone}>{tell({ en: "Done", fr: "OK" })}</Button>
+            <Button variant="ghost" icon="refresh" onClick={onNew}>
+              {tell({ en: "New code", fr: "Nouveau code" })}
+            </Button>
           </div>
         </div>
         <PairingCode pairing={pairing} left={left} />
@@ -197,18 +234,21 @@ function PairingCode({ pairing, left }: { pairing: Pairing; left: number }) {
       <div
         className="size-50 rounded-card bg-white p-3.5"
         role="img"
-        aria-label="Pairing QR code"
+        aria-label={tell({ en: "Pairing QR code", fr: "QR code d'association" })}
         dangerouslySetInnerHTML={{ __html: pairing.qrSvg }}
       />
       <p
         className="font-mono text-display font-semibold tracking-code text-text"
-        aria-label={`Pairing code ${pairing.code}`}
+        aria-label={tell({ en: `Pairing code ${pairing.code}`, fr: `Code d'association ${pairing.code}` })}
       >
         {pairing.code}
       </p>
       {cloudAddress !== undefined && (
         <p className="w-full text-center text-caption text-muted">
-          Typing the code? Quai Cloud address:
+          {tell({
+            en: "Typing the code? Quai Cloud address:",
+            fr: "Vous tapez le code\u00a0? Adresse de Quai Cloud\u00a0:"
+          })}
           <Mono className="block break-all text-text-2">{cloudAddress}</Mono>
         </p>
       )}
@@ -218,7 +258,7 @@ function PairingCode({ pairing, left }: { pairing: Pairing; left: number }) {
           window.location.href = pairing.link
         }}
       >
-        Open in Quai on this iPhone
+        {tell({ en: "Open in Quai on this iPhone", fr: "Ouvrir dans Quai sur cet iPhone" })}
       </Button>
       <div className="flex w-full flex-col gap-2">
         <div className="h-1 overflow-hidden rounded-full bg-white/8">
@@ -229,7 +269,7 @@ function PairingCode({ pairing, left }: { pairing: Pairing; left: number }) {
         </div>
         <p className="flex items-center justify-center gap-1.5 text-caption text-muted tabular-nums">
           <Icon name="clock" size={13} />
-          Expires in {countdown(left)}
+          {tell({ en: `Expires in ${countdown(left)}`, fr: `Expire dans ${countdown(left)}` })}
         </p>
       </div>
     </div>
@@ -257,30 +297,44 @@ const columns: ReadonlyArray<Column<Device>> = [
     header: "App",
     // All the iPhone says is which APNs server reaches it, the same for the App Store and TestFlight.
     cell: (device) => (
-      <Badge>{device.apnsEnvironment === "development" ? "Xcode build" : "App Store or TestFlight"}</Badge>
+      <Badge>
+        {device.apnsEnvironment === "development"
+          ? tell({ en: "Xcode build", fr: "Build Xcode" })
+          : tell({ en: "App Store or TestFlight", fr: "App Store ou TestFlight" })}
+      </Badge>
     )
   },
   {
-    header: "Live Activities",
+    header: tell({ en: "Live Activities", fr: "Activités en direct" }),
     cell: (device) =>
-      device.canStartActivities ? <Status tone="ok">Allowed</Status> : <Status tone="warn">Not allowed yet</Status>
+      device.canStartActivities
+        ? <Status tone="ok">{tell({ en: "Allowed", fr: "Autorisées" })}</Status>
+        : <Status tone="warn">{tell({ en: "Not allowed yet", fr: "Pas encore autorisées" })}</Status>
   },
   {
     header: "Notifications",
     cell: (device) =>
       device.canNotify === true
-        ? <Status tone="ok">Allowed</Status>
-        : <Status tone="warn">No token yet: open the app</Status>
+        ? <Status tone="ok">{tell({ en: "Allowed", fr: "Autorisées" })}</Status>
+        : (
+          <Status tone="warn">
+            {tell({ en: "No token yet: open the app", fr: "Pas encore de jeton\u00a0: ouvrez l'app" })}
+          </Status>
+        )
   },
   {
-    header: "Requests",
+    header: tell({ en: "Requests", fr: "Requêtes" }),
     cell: (device) =>
       device.signsRequests === true
-        ? <Status tone="ok">Signed</Status>
-        : <Status tone="warn">Pair again to sign them</Status>
+        ? <Status tone="ok">{tell({ en: "Signed", fr: "Signées" })}</Status>
+        : (
+          <Status tone="warn">
+            {tell({ en: "Pair again to sign them", fr: "Associez de nouveau pour les signer" })}
+          </Status>
+        )
   },
   {
-    header: "Last seen",
+    header: tell({ en: "Last seen", fr: "Vu en dernier" }),
     cell: (device) => <span className="text-muted tabular-nums">{lastSeen(device.lastSeenAt)}</span>
   }
 ]
@@ -301,14 +355,23 @@ function DeviceTable(
       actions={(device) => (
         <IconButton
           icon="trash"
-          label={`Remove ${device.name}`}
+          label={tell({ en: `Remove ${device.name}`, fr: `Retirer ${device.name}` })}
           className="hover:bg-danger-soft hover:text-danger-text"
           onClick={() => onRemove(device)}
         />
       )}
       empty={
-        <EmptyState icon="phone" title="No iPhone paired yet" action={emptyAction}>
-          Pair one to follow downloads, playback and server health on its Lock Screen and in the Dynamic Island.
+        <EmptyState
+          icon="phone"
+          title={tell({ en: "No iPhone paired yet", fr: "Aucun iPhone associé pour l'instant" })}
+          action={emptyAction}
+        >
+          {tell({
+            en:
+              "Pair one to follow downloads, playback and server health on its Lock Screen and in the Dynamic Island.",
+            fr:
+              "Associez-en un pour suivre les téléchargements, la lecture et la santé du serveur sur son écran verrouillé et dans la Dynamic Island."
+          })}
         </EmptyState>
       }
     />
@@ -326,7 +389,12 @@ export function IphonesPage() {
   )
 
   const remove = async (device: Device) => {
-    if (!window.confirm(`Remove ${device.name}? It stops receiving Live Activities until paired again.`)) return
+    const question = tell({
+      en: `Remove ${device.name}? It stops receiving Live Activities until paired again.`,
+      fr:
+        `Retirer ${device.name}\u00a0? Il ne reçoit plus d'Activités en direct tant qu'il n'est pas associé de nouveau.`
+    })
+    if (!window.confirm(question)) return
     try {
       await call((api) => api.console.removeDevice({ params: { id: device.id } }))
     } catch (failure) {
@@ -340,7 +408,9 @@ export function IphonesPage() {
   const count = devices.data?.length ?? 0
   const pairButton = (
     <Button icon="qr" disabled={starting || offline} onClick={start}>
-      {starting ? "Creating a code…" : "Pair an iPhone"}
+      {starting
+        ? tell({ en: "Creating a code…", fr: "Création d'un code…" })
+        : tell({ en: "Pair an iPhone", fr: "Associer un iPhone" })}
     </Button>
   )
   const table = (rows: ReadonlyArray<Device> | null) => (
@@ -357,21 +427,24 @@ export function IphonesPage() {
         <ErrorCallout
           unlessOffline
           error={errors.find((error) => error !== null && !isNotReady(error)) ?? null}
-          title="Something went wrong"
+          title={tell({ en: "Something went wrong", fr: "Une erreur s'est produite" })}
         />
         {overview.data && <CloudChanged cloud={overview.data.cloud} onDone={overview.refresh} />}
         {pairing && <PairingPanel pairing={pairing} left={left} onNew={start} onDone={stop} />}
 
         <Panel
           flush
-          title="Paired iPhones"
-          description="Each one receives every enabled flow, unless it turns a flow off in the app."
+          title={tell({ en: "Paired iPhones", fr: "iPhones associés" })}
+          description={tell({
+            en: "Each one receives every enabled flow, unless it turns a flow off in the app.",
+            fr: "Chacun reçoit tous les flux activés, sauf s'il en désactive un dans l'app."
+          })}
         >
           <div className="border-t border-line">
             <Async
               state={{ data: devices.data, error: errors.find(isNotReady) ?? devices.error }}
               loading={table(null)}
-              offline={<NotReadyState what="Paired iPhones" />}
+              offline={<NotReadyState what={tell({ en: "Paired iPhones", fr: "iPhones associés" })} />}
             >
               {table}
             </Async>

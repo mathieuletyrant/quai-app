@@ -1,4 +1,4 @@
-import type { HomeProtocol } from "@quai/api"
+import { type HomeProtocol, say } from "@quai/api"
 import { Data, Effect, Layer, Option, PubSub, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { HomeConfig } from "./Config.ts"
@@ -37,7 +37,7 @@ export const refusal = (status: number, body: string): string => {
 }
 
 /** What the No webhook alert says while `QUAI_INTERNAL_URL` isn't set. */
-export const urlNotSet = "QUAI_INTERNAL_URL isn't set"
+export const urlNotSet = say({ en: "QUAI_INTERNAL_URL isn't set", fr: "QUAI_INTERNAL_URL n'est pas défini" })
 
 /** The name Quai's webhook carries in Radarr and Sonarr, so it finds (and later removes) its own. */
 export const webhookName = "Quai"
@@ -88,7 +88,13 @@ export const ensureWebhook = (service: "radarr" | "sonarr", url: string) =>
       return yield* new WebhookRefused({ reason: refusal(response.status, yield* response.text) })
     }
     return mine === undefined ? "created" as const : "updated" as const
-  }).pipe(Effect.mapError((cause) => new ServiceError({ service, message: "could not set up the webhook", cause })))
+  }).pipe(Effect.mapError((cause) =>
+    new ServiceError({
+      service,
+      message: say({ en: "could not set up the webhook", fr: "le webhook n'a pas pu être mis en place" }),
+      cause
+    })
+  ))
 
 /** Why a service has no webhook after a failed setup; undefined when it didn't answer, which says nothing of it. */
 export const missingAfter = (error: ServiceError): string | undefined =>
@@ -116,7 +122,7 @@ export const WebhookSetupLive = Layer.effectDiscard(
         level: "info",
         source: "home",
         kind: "webhook.skipped",
-        text: `Webhooks not set up: ${urlNotSet}`
+        text: say({ en: `Webhooks not set up: ${urlNotSet}`, fr: `Webhooks non mis en place\u00a0: ${urlNotSet}` })
       })
     }
     const name = { radarr: "Radarr", sonarr: "Sonarr", seerr: "Seerr" } as const
@@ -127,7 +133,10 @@ export const WebhookSetupLive = Layer.effectDiscard(
           level: "info",
           source: service,
           kind: "webhook.setup",
-          text: `${name[service]}'s webhook to Quai Home ${result}`
+          text: say({
+            en: `${name[service]}'s webhook to Quai Home ${result}`,
+            fr: `Webhook de ${name[service]} vers Quai Home ${result === "created" ? "créé" : "mis à jour"}`
+          })
         })
       )
     const refused = (service: keyof typeof name, error: ServiceError) =>
@@ -138,11 +147,13 @@ export const WebhookSetupLive = Layer.effectDiscard(
           source: service,
           kind: "webhook.failed",
           // With what the service said of the address, when it answered: what to put right.
-          text: `${name[service]}: ${error.message}${
-            missingAfter(error) === undefined ? "" : ` (${missingAfter(error)})`
-          }`
+          text: say({
+            en: `${name[service]}: ${error.message}${said(error)}`,
+            fr: `${name[service]}\u00a0: ${error.message}${said(error)}`
+          })
         })
       )
+    const said = (error: ServiceError) => missingAfter(error) === undefined ? "" : ` (${missingAfter(error)})`
     /** Radarr or Sonarr that didn't answer the last setup: asked again every minute. */
     const unanswered = new Set<"radarr" | "sonarr">()
     const setUp = (service: HomeProtocol.HomeService) =>
@@ -177,7 +188,12 @@ export const WebhookSetupLive = Layer.effectDiscard(
                     level: "warn",
                     source: "seerr",
                     kind: "webhook.taken",
-                    text: "Seerr's webhook already posts elsewhere: left as it is, Quai Home polls the requests instead"
+                    text: say({
+                      en:
+                        "Seerr's webhook already posts elsewhere: left as it is, Quai Home polls the requests instead",
+                      fr:
+                        "Le webhook de Seerr envoie déjà ailleurs\u00a0: laissé tel quel, Quai Home interroge les demandes à la place"
+                    })
                   })
                 )
                 : done("seerr", result)

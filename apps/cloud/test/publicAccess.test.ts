@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
-import { QuaiApi } from "@quai/api"
-import { parseAccessHeaders, PublicAccess } from "@quai/domain/PublicAccess.ts"
+import { inLanguage, isSaid, QuaiApi } from "@quai/api"
+import { checkAccessHeaders, parseAccessHeaders, PublicAccess, readAccessHeaders } from "@quai/domain/PublicAccess.ts"
 import { ConfigProvider, Effect, Layer, Redacted } from "effect"
 import { HttpApiTest } from "effect/http-api"
 import { PublicAccessLive } from "../src/PublicAccess.ts"
@@ -56,6 +56,25 @@ describe("QUAI_CLOUD_PUBLIC_HEADERS", () => {
       expect(yield* failure("X-Token: café")).toBe(
         "QUAI_CLOUD_PUBLIC_HEADERS: X-Token has an empty value or one with characters a header can't carry"
       )
+    }))
+
+  it("says to the console what can't be used, in French too", () => {
+    const french = (text: string) => inLanguage(String(readAccessHeaders(text)), "fr")
+    expect(french("X-Token abc")).toBe("l'entrée 1 n'est pas «\u00a0Name: value\u00a0»")
+    expect(french("X-Ok: 1; Bad Name: 1")).toBe("l'entrée 2 n'a pas de nom d'en-tête valide")
+    expect(french("Host: x")).toBe("Host ne peut pas être défini\u00a0: Quai ou HTTP lui-même le définit")
+    expect(french("X-Token: a; x-token: b")).toBe("x-token est donné deux fois")
+    expect(french("X-Token:")).toBe(
+      "X-Token a une valeur vide ou qui contient des caractères qu'un en-tête ne peut pas porter"
+    )
+    expect(inLanguage(String(checkAccessHeaders([{ name: "", value: "1" }])), "en"))
+      .toBe("entry 1 has no valid header name")
+  })
+
+  it.effect("an environment variable's error is plain English: it is printed at startup, in no one's language", () =>
+    Effect.gen(function*() {
+      expect(isSaid(yield* failure("X-Token abc"))).toBe(false)
+      expect(isSaid(yield* failure("Host: x"))).toBe(false)
     }))
 
   it.effect("never puts a value in an error", () =>

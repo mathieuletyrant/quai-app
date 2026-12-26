@@ -1,5 +1,6 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { describe, expect, it } from "@effect/vitest"
+import { inLanguage } from "@quai/api"
 import { HomeLink } from "@quai/domain/home/HomeLink.ts"
 import { Effect, Layer } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http"
@@ -181,6 +182,8 @@ describe("what the domain hears of Radarr's and Sonarr's webhooks", () => {
     Effect.gen(function*() {
       const { heard, seen } = yield* told(accepts, { internalUrl: null })
       expect(heard).toEqual([["radarr", urlNotSet], ["sonarr", urlNotSet]])
+      expect(inLanguage(urlNotSet, "en")).toBe("QUAI_INTERNAL_URL isn't set")
+      expect(inLanguage(urlNotSet, "fr")).toBe("QUAI_INTERNAL_URL n'est pas défini")
       expect(seen).toEqual([])
     }))
 
@@ -321,6 +324,7 @@ describe("Seerr webhook setup", () => {
         service: "seerr",
         message: "could not set up the webhook: HTTP 401"
       })
+      expect(inLanguage(error.message, "fr")).toBe("le webhook n'a pas pu être mis en place\u00a0: HTTP 401")
     }))
 })
 

@@ -1,4 +1,5 @@
 import { type JournalEntry, journalMatches, type JournalQuery, type JournalSource, journalSourceNames } from "@quai/api"
+import { tell, tellCount, tellDate } from "../../text.ts"
 import type { IconName, Tone } from "../../ui"
 
 /** What the Journal page shows: some sources (none is all), a level and up, a title, words. */
@@ -64,17 +65,17 @@ const startOfDay = (at: number) => {
   return date.getTime()
 }
 
-/** "Today", "Yesterday", "Wed, Nov 18", in the browser's time zone. */
+/** "Today", "Yesterday", "Wed, Nov 18" ("mer. 18 nov." in French), in the browser's time zone. */
 export const dayLabel = (at: number, now: number) => {
   const days = Math.round((startOfDay(now) - startOfDay(at)) / dayMs)
-  if (days === 0) return "Today"
-  if (days === 1) return "Yesterday"
-  return new Date(at).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })
+  if (days === 0) return tell({ en: "Today", fr: "Aujourd'hui" })
+  if (days === 1) return tell({ en: "Yesterday", fr: "Hier" })
+  return tellDate(at, { weekday: "short", month: "short", day: "numeric" })
 }
 
-/** "21:05:12". */
+/** "21:05:12": on 24 hours in both languages, so the times line up down the journal. */
 export const timeLabel = (at: number) =>
-  new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+  tellDate(at, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })
 
 /** Lines grouped by day, in the order they come. */
 export const byDay = (lines: ReadonlyArray<JournalEntry>, now: number) => {
@@ -118,10 +119,14 @@ export const sourceName = (source: JournalSource) => journalSourceNames[source]
 /** "All sources", "Radarr", "Radarr, Sonarr", "4 sources". */
 export const sourcesLabel = (sources: ReadonlyArray<JournalSource>) =>
   sources.length === 0
-    ? "All sources"
+    ? tell({ en: "All sources", fr: "Toutes les sources" })
     : sources.length <= 2
     ? sources.map(sourceName).join(", ")
-    : `${sources.length} sources`
+    : tell({ en: `${sources.length} sources`, fr: `${sources.length}\u00a0sources` })
 
 /** "12 new lines". */
-export const heldLabel = (held: number) => `${held} new line${held === 1 ? "" : "s"}`
+export const heldLabel = (held: number) =>
+  tellCount(held, {
+    en: [`${held} new line`, `${held} new lines`],
+    fr: [`${held}\u00a0nouvelle ligne`, `${held}\u00a0nouvelles lignes`]
+  })

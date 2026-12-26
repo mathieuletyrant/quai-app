@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { inLanguage } from "@quai/api"
 import { makeRefusalLedger, maxRefusals, outdatedSide, Timing, updateMessage } from "../../src/home/Refusals.ts"
 
 const refusal = (homeId: string | null, outdated: "quaiHome" | "quaiCloud" | null = "quaiHome") => ({
@@ -19,11 +20,20 @@ describe("which side to update", () => {
   })
 
   it("is said to the app with both versions", () => {
-    expect(updateMessage({ homeVersion: "2.3.1", outdated: "quaiHome" }, "3.16.0")).toBe(
+    expect(inLanguage(updateMessage({ homeVersion: "2.3.1", outdated: "quaiHome" }, "3.16.0"), "en")).toBe(
       "This home's Quai Home 2.3.1 is too old for Quai Cloud 3.16.0: update Quai Home on your server."
     )
-    expect(updateMessage({ homeVersion: "4.0.0", outdated: "quaiCloud" }, "3.16.0")).toBe(
+    expect(inLanguage(updateMessage({ homeVersion: "4.0.0", outdated: "quaiCloud" }, "3.16.0"), "en")).toBe(
       "Quai Cloud 3.16.0 is too old for this home's Quai Home 4.0.0: update Quai Cloud."
+    )
+  })
+
+  it("is said in French too", () => {
+    expect(inLanguage(updateMessage({ homeVersion: "2.3.1", outdated: "quaiHome" }, "3.16.0"), "fr")).toBe(
+      "Le Quai Home 2.3.1 de cette maison est trop ancien pour Quai Cloud 3.16.0\u00a0: mettez à jour Quai Home sur votre serveur."
+    )
+    expect(inLanguage(updateMessage({ homeVersion: "4.0.0", outdated: "quaiCloud" }, "3.16.0"), "fr")).toBe(
+      "Quai Cloud 3.16.0 est trop ancien pour le Quai Home 4.0.0 de cette maison\u00a0: mettez à jour Quai Cloud."
     )
   })
 })

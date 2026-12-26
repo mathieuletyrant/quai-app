@@ -13,6 +13,7 @@ import { CloudChanged, loadOverview, SetupChecklist } from "./pages/setup.tsx"
 import { cloudStateOf, homeStateOf, versionLabel } from "./pages/shell.ts"
 import { LockedPage, SignInPage } from "./pages/SignIn.tsx"
 import { TrackersPage } from "./pages/Trackers.tsx"
+import { language, tell } from "./text.ts"
 import {
   Button,
   Callout,
@@ -29,9 +30,14 @@ import {
 } from "./ui"
 import "./styles.css"
 
+// Screen readers and the browser's hyphenation follow the language the console is shown in.
+document.documentElement.lang = language()
+document.title = tell({ en: "Quai Console", fr: "Console Quai" })
+
 /** The console is for setting Quai up, in the order it's done; living with it happens in the app. */
+// Services, Trackers, iPhones and Journal are the same word in French.
 const pages = {
-  settings: { label: "Settings", icon: "settings", render: () => <SettingsPage /> },
+  settings: { label: tell({ en: "Settings", fr: "Réglages" }), icon: "settings", render: () => <SettingsPage /> },
   services: { label: "Services", icon: "server", render: () => <ServicesPage /> },
   trackers: { label: "Trackers", icon: "ratio", render: () => <TrackersPage /> },
   iphones: { label: "iPhones", icon: "phone", render: () => <IphonesPage /> },
@@ -45,8 +51,10 @@ const fromHash = (): Page => {
 }
 
 /** What the phone top bar's dot says to screen readers: "Quai Cloud: v2.5.0". */
-const cloudDotLabel = (status: LinkStatus, overview: HomeOverview | null) =>
-  `Quai Cloud: ${cloudStateOf(status, overview?.cloud ?? null).text}`
+const cloudDotLabel = (status: LinkStatus, overview: HomeOverview | null) => {
+  const state = cloudStateOf(status, overview?.cloud ?? null).text
+  return tell({ en: `Quai Cloud: ${state}`, fr: `Quai Cloud\u00a0: ${state}` })
+}
 
 /** Every destination, in the order Quai is set up. */
 const navItems: ReadonlyArray<NavItem> = (Object.keys(pages) as Array<Page>)
@@ -112,7 +120,7 @@ function Brand() {
       <Logo />
       <Wordmark />
       <span className="ml-auto rounded-md border border-line-strong px-1.5 py-0.5 text-micro font-semibold tracking-tag text-muted uppercase">
-        Setup
+        {tell({ en: "Setup", fr: "Installation" })}
       </span>
     </a>
   )
@@ -124,12 +132,24 @@ function OfflineReason({ cloud }: { cloud: CloudLink }) {
   if (cloud.refused === undefined) {
     return (
       <span className="hidden text-muted sm:inline">
-        Everything here still works. Until Quai Home links to it again, the app can't reach this home from outside and
-        nothing is pushed.
+        {tell({
+          en:
+            "Everything here still works. Until Quai Home links to it again, the app can't reach this home from outside and nothing is pushed.",
+          fr:
+            "Tout fonctionne encore ici. Tant que Quai Home n'y est pas relié de nouveau, l'app ne peut pas joindre cette maison de l'extérieur et aucun push n'est envoyé."
+        })}
       </span>
     )
   }
-  return <span className="text-muted">Quai Cloud refused this Quai Home: {refusalText(cloud.refused, now)}.</span>
+  const refusal = refusalText(cloud.refused, now)
+  return (
+    <span className="text-muted">
+      {tell({
+        en: `Quai Cloud refused this Quai Home: ${refusal}.`,
+        fr: `Quai Cloud a refusé ce Quai Home\u00a0: ${refusal}.`
+      })}
+    </span>
+  )
 }
 
 /** Across the top of every page while Quai Home isn't linked to its Quai Cloud: why, what that stops, and a retry. */
@@ -142,7 +162,10 @@ function OfflineBanner({ cloud }: { cloud: CloudLink }) {
     >
       <Icon name="unlink" size={16} className="text-danger-text" />
       <p className="min-w-0 flex-1 text-body text-text-2">
-        <span className="font-semibold text-text">Quai Cloud isn't reachable.</span> <OfflineReason cloud={cloud} />
+        <span className="font-semibold text-text">
+          {tell({ en: "Quai Cloud isn't reachable.", fr: "Quai Cloud est injoignable." })}
+        </span>{" "}
+        <OfflineReason cloud={cloud} />
       </p>
       <Button
         variant="secondary"
@@ -154,7 +177,7 @@ function OfflineBanner({ cloud }: { cloud: CloudLink }) {
           void probeLink().finally(() => setChecking(false))
         }}
       >
-        {checking ? "Checking…" : "Retry"}
+        {checking ? tell({ en: "Checking…", fr: "Vérification…" }) : tell({ en: "Retry", fr: "Réessayer" })}
       </Button>
     </div>
   )
@@ -170,14 +193,18 @@ function UpdateNotice({ overview }: { overview: HomeOverview }) {
       rel="noreferrer"
       className="text-body font-semibold text-accent hover:underline"
     >
-      What's new
+      {tell({ en: "What's new", fr: "Nouveautés" })}
     </a>
   )
+  const version = versionLabel(overview.version)
   return (
     <Callout icon="download" title={updateTitle(overview.update)} action={notes}>
-      This home runs{" "}
-      {versionLabel(overview.version)}. Update Quai Home where you installed it: your server's app store, or pull its
-      new image and restart it. Your settings, iPhones and flows are kept.
+      {tell({
+        en:
+          `This home runs ${version}. Update Quai Home where you installed it: your server's app store, or pull its new image and restart it. Your settings, iPhones and flows are kept.`,
+        fr:
+          `Cette maison tourne en ${version}. Mettez à jour Quai Home là où vous l'avez installé\u00a0: l'app store de votre serveur, ou récupérez sa nouvelle image et redémarrez-le. Vos réglages, vos iPhones et vos flux sont conservés.`
+      })}
     </Callout>
   )
 }
@@ -201,7 +228,11 @@ function Notices({ overview, onDone }: { overview: HomeOverview; onDone: () => v
 /** The phone top bar's logo, back to the first page. */
 function HomeLink() {
   return (
-    <a href="#" aria-label="Quai, the first page" className="rounded-logo">
+    <a
+      href="#"
+      aria-label={tell({ en: "Quai, the first page", fr: "Quai, la première page" })}
+      className="rounded-logo"
+    >
       <Logo size={26} />
     </a>
   )
@@ -264,7 +295,11 @@ function App() {
 /** Ends this browser's session. */
 function SignOut() {
   const signOut = () => void callHome((api) => api.session.signOut()).finally(refreshSession)
-  return <Button variant="secondary" icon="signOut" className="w-full" onClick={signOut}>Sign out</Button>
+  return (
+    <Button variant="secondary" icon="signOut" className="w-full" onClick={signOut}>
+      {tell({ en: "Sign out", fr: "Se déconnecter" })}
+    </Button>
+  )
 }
 
 /** The console once signed in; Quai Home's password first. */

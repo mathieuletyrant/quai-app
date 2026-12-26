@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { HomeProtocol } from "@quai/api"
+import { HomeProtocol, inLanguage } from "@quai/api"
 import { Effect, Fiber, Layer, Option, Queue } from "effect"
 import { Socket } from "effect/socket"
 import { TestClock } from "effect/testing"
@@ -27,6 +27,8 @@ import { configLayer, journalLayer, NodeFileSystem, tempDir, trackerAccountsLaye
 import { close, cloud, type Connection, fakeSocket, noConnection, nothingSent, settle, welcomeOf } from "./fakeCloud.ts"
 
 /** Answers every call with a 200 echoing its path. */
+const inFrench = (text: string) => inLanguage(text, "fr")
+
 const echoCalls = Layer.succeed(Calls, {
   run: (call) => Effect.succeed({ _tag: "Answered" as const, status: 200, body: call.path })
 })
@@ -400,6 +402,15 @@ describe("link", () => {
         yield* TestClock.adjust("1 minute")
         yield* linked(connections)
         expect(yield* said).toEqual(["cloud.reachable", "cloud.unreachable"])
+        const texts = (yield* journal.read({ limit: 10 })).entries.map((entry) => entry.text)
+        expect(texts).toEqual([
+          "Quai Cloud is reachable again",
+          "Quai Cloud isn't reachable: the app can't reach this home from outside, and nothing is pushed"
+        ])
+        expect(texts.map(inFrench)).toEqual([
+          "Quai Cloud est de nouveau joignable",
+          "Quai Cloud est injoignable\u00a0: l'app ne peut pas joindre cette maison de l'extérieur, et aucun push n'est envoyé"
+        ])
       })
     ))
 
@@ -416,6 +427,9 @@ describe("link", () => {
         }
         const lines = (yield* journal.read({ limit: 10 })).entries.filter((entry) => entry.kind === "cloud.refused")
         expect(lines.map((entry) => entry.text)).toEqual([`Quai Cloud refused this Quai Home: ${reason}`])
+        expect(lines.map((entry) => entry.text).map(inFrench)).toEqual([
+          `Quai Cloud a refusé ce Quai Home\u00a0: ${reason}`
+        ])
       })
     ))
 

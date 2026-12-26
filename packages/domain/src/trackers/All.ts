@@ -14,6 +14,7 @@ export const trackerAdapters: ReadonlyArray<TrackerAdapter> = [
     name: "The Old School",
     origin: "https://theoldschool.cc",
     definitions: ["theoldschool-api", "theoldschool"],
+    // Its site is in English alone: its menus keep their names in French too.
     keyHint: "The Old School, My Settings → API Key."
   }),
   ...demoTrackers

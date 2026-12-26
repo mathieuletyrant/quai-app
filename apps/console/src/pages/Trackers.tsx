@@ -2,6 +2,7 @@ import type { TrackerCheck, TrackerSetup, TrackerSetups } from "@quai/api"
 import { type FormEvent, useState } from "react"
 import { callHome } from "../client.ts"
 import { useLoad } from "../load.ts"
+import { language, tell } from "../text.ts"
 import {
   Async,
   Badge,
@@ -36,7 +37,12 @@ function TrackerStatus(
 
 /** Asks to stop following, then forgets the key. */
 const stopFollowing = (setup: TrackerSetup, tracker: string) =>
-  window.confirm(`Stop following ${setup.name}? Quai Home forgets its key and stops reading its ratio.`)
+  window.confirm(
+      tell({
+        en: `Stop following ${setup.name}? Quai Home forgets its key and stops reading its ratio.`,
+        fr: `Ne plus suivre ${setup.name}\u00a0? Quai Home oublie sa clé et ne lit plus son ratio.`
+      })
+    )
     ? callHome((api) => api.trackers.remove({ params: { tracker } })).then(() => true)
     : Promise.resolve(false)
 
@@ -71,7 +77,7 @@ function TrackerForm({ setup, tracker, onSaved, onRemoved }: {
   return (
     <form onSubmit={save} className="flex max-w-2xl flex-col gap-4">
       <ErrorCallout error={error} />
-      <Field label="Account key" hint={setup.keyHint}>
+      <Field label={tell({ en: "Account key", fr: "Clé du compte" })} hint={setup.keyHint}>
         <Input
           type="password"
           value={secret}
@@ -82,10 +88,14 @@ function TrackerForm({ setup, tracker, onSaved, onRemoved }: {
         />
       </Field>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={saving}>{saving ? "Checking…" : "Save the key"}</Button>
+        <Button type="submit" disabled={saving}>
+          {saving
+            ? tell({ en: "Checking…", fr: "Vérification…" })
+            : tell({ en: "Save the key", fr: "Enregistrer la clé" })}
+        </Button>
         {setup.followed && (
           <Button type="button" variant="danger" icon="trash" className="ml-auto" onClick={remove}>
-            Stop following
+            {tell({ en: "Stop following", fr: "Ne plus suivre" })}
           </Button>
         )}
       </div>
@@ -147,7 +157,7 @@ function UnsupportedRow({ setup }: { setup: TrackerSetup }) {
     <Item
       title={<span className="text-muted">{setup.name}</span>}
       subtitle={trackerSubtitle(setup)}
-      state={<Badge>Not supported</Badge>}
+      state={<Badge>{tell({ en: "Not supported", fr: "Non pris en charge" })}</Badge>}
     />
   )
 }
@@ -161,9 +171,20 @@ function TrackerEntry({ setup, onChanged }: { setup: TrackerSetup; onChanged: ()
 function NoProwlarr() {
   return (
     <Panel flush>
-      <EmptyState icon="server" title="Prowlarr isn't set">
-        The trackers are Prowlarr's private indexers. Set Prowlarr on the{" "}
-        <a href="#services" className="font-semibold text-accent hover:underline">Services</a> page first.
+      <EmptyState icon="server" title={tell({ en: "Prowlarr isn't set", fr: "Prowlarr n'est pas défini" })}>
+        {language() === "fr"
+          ? (
+            <>
+              Les trackers sont les indexeurs privés de Prowlarr. Définissez d'abord Prowlarr sur la page{" "}
+              <a href="#services" className="font-semibold text-accent hover:underline">Services</a>.
+            </>
+          )
+          : (
+            <>
+              The trackers are Prowlarr's private indexers. Set Prowlarr on the{" "}
+              <a href="#services" className="font-semibold text-accent hover:underline">Services</a> page first.
+            </>
+          )}
       </EmptyState>
     </Panel>
   )
@@ -172,8 +193,14 @@ function NoProwlarr() {
 /** Prowlarr is set but has no private indexer. */
 function NoTracker() {
   return (
-    <EmptyState icon="ratio" title="No private tracker in Prowlarr">
-      Add a private tracker to Prowlarr as an indexer: it shows here.
+    <EmptyState
+      icon="ratio"
+      title={tell({ en: "No private tracker in Prowlarr", fr: "Aucun tracker privé dans Prowlarr" })}
+    >
+      {tell({
+        en: "Add a private tracker to Prowlarr as an indexer: it shows here.",
+        fr: "Ajoutez un tracker privé à Prowlarr comme indexeur\u00a0: il apparaît ici."
+      })}
     </EmptyState>
   )
 }
@@ -181,9 +208,21 @@ function NoTracker() {
 /** Prowlarr gone with trackers still followed: they stay listed, to stop following them. */
 function ProwlarrMissingCallout() {
   return (
-    <Callout tone="warn" icon="alert" title="Prowlarr isn't set">
-      The other trackers come from Prowlarr's private indexers: set Prowlarr on the{" "}
-      <a href="#services" className="font-semibold text-accent hover:underline">Services</a> page.
+    <Callout tone="warn" icon="alert" title={tell({ en: "Prowlarr isn't set", fr: "Prowlarr n'est pas défini" })}>
+      {language() === "fr"
+        ? (
+          <>
+            Les autres trackers viennent des indexeurs privés de Prowlarr{"\u00a0"}: définissez Prowlarr sur la page
+            {" "}
+            <a href="#services" className="font-semibold text-accent hover:underline">Services</a>.
+          </>
+        )
+        : (
+          <>
+            The other trackers come from Prowlarr's private indexers: set Prowlarr on the{" "}
+            <a href="#services" className="font-semibold text-accent hover:underline">Services</a> page.
+          </>
+        )}
     </Callout>
   )
 }
@@ -192,8 +231,15 @@ function ProwlarrMissingCallout() {
 function UnreadCallout({ unread }: { unread: string | undefined }) {
   if (unread === undefined) return null
   return (
-    <Callout tone="warn" icon="alert" title="Prowlarr's indexers couldn't be read">
-      {unread} The trackers followed are still listed.
+    <Callout
+      tone="warn"
+      icon="alert"
+      title={tell({
+        en: "Prowlarr's indexers couldn't be read",
+        fr: "Les indexeurs de Prowlarr n'ont pas pu être lus"
+      })}
+    >
+      {unread} {tell({ en: "The trackers followed are still listed.", fr: "Les trackers suivis restent listés." })}
     </Callout>
   )
 }
@@ -230,8 +276,12 @@ function KeyNote() {
     <p className="flex gap-2 text-caption text-muted">
       <Icon name="info" size={14} className="mt-0.5 shrink-0" />
       <span>
-        The trackers are Prowlarr's private indexers, enabled or not. Each needs a key of your account on the tracker,
-        with the right to read your profile: it stays on Quai Home and never reaches Quai Cloud.
+        {tell({
+          en:
+            "The trackers are Prowlarr's private indexers, enabled or not. Each needs a key of your account on the tracker, with the right to read your profile: it stays on Quai Home and never reaches Quai Cloud.",
+          fr:
+            "Les trackers sont les indexeurs privés de Prowlarr, activés ou non. Chacun a besoin d'une clé de votre compte sur le tracker, avec le droit de lire votre profil\u00a0: elle reste sur Quai Home et n'atteint jamais Quai Cloud."
+        })}
       </span>
     </p>
   )
@@ -241,7 +291,7 @@ export function TrackersPage() {
   const trackers = useLoad(() => callHome((api) => api.trackers.list()), [])
   return (
     <>
-      <PageBar title="Trackers" subtitle={trackersSubtitle(trackers.data)} />
+      <PageBar title={tell({ en: "Trackers", fr: "Trackers" })} subtitle={trackersSubtitle(trackers.data)} />
       <PageBody>
         <ErrorCallout error={trackers.error} unlessOffline />
         <Async

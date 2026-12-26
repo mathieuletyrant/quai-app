@@ -1,3 +1,4 @@
+import { say } from "@quai/api"
 import { Option, Schema } from "effect"
 import { accountOf, bonusPointsAndSeedingOf, decodedAccount, ratioFrom, type TrackerAdapter } from "./TrackerAdapter.ts"
 
@@ -19,7 +20,10 @@ export const c411: TrackerAdapter = {
   origin: "https://c411.org",
   path: "/api/user/profile",
   definitions: ["c411"],
-  keyHint: "C411, Profile → Integrations: a key with profile:read. Not the key Prowlarr searches with.",
+  keyHint: say({
+    en: "C411, Profile → Integrations: a key with profile:read. Not the key Prowlarr searches with.",
+    fr: "C411, Profil → Intégrations\u00a0: une clé avec profile:read. Pas la clé avec laquelle Prowlarr recherche."
+  }),
   account: decodedAccount(Profile, ({ freeleech, transfer, zen }) => {
     const uploaded = transfer.uploaded.total
     const downloaded = transfer.downloaded.total

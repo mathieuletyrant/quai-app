@@ -1,6 +1,9 @@
 import { type JournalEntry, journalId } from "@quai/api"
-import { describe, expect, it } from "vitest"
-import { byDay, historyQuery, noFilters, visibleLines } from "./feed.ts"
+import { afterEach, describe, expect, it } from "vitest"
+import { showIn } from "../../text.ts"
+import { byDay, heldLabel, historyQuery, noFilters, sourcesLabel, timeLabel, visibleLines } from "./feed.ts"
+
+afterEach(() => showIn("en"))
 
 const line = (at: number, overrides: Partial<JournalEntry> = {}): JournalEntry => ({
   id: journalId(at, "c", 0),
@@ -52,5 +55,43 @@ describe("journal feed", () => {
     const now = new Date(2026, 10, 20, 21).getTime()
     const days = byDay([line(now - 3600_000), line(now - 24 * 3600_000), line(now - 3 * 24 * 3600_000)], now)
     expect(days.map((day) => day.label)).toEqual(["Today", "Yesterday", "Tue, Nov 17"])
+  })
+
+  it("names the days in French once shown in French", () => {
+    const now = new Date(2026, 10, 20, 21).getTime()
+    const lines = [line(now - 3600_000), line(now - 24 * 3600_000), line(now - 3 * 24 * 3600_000)]
+    showIn("fr")
+    expect(byDay(lines, now).map((day) => day.label)).toEqual(["Aujourd'hui", "Hier", "mar. 17 nov."])
+  })
+
+  it("writes a line's time on 24 hours in both languages", () => {
+    const at = new Date(2026, 10, 20, 21, 5, 12).getTime()
+    const midnight = new Date(2026, 10, 20, 0, 5, 12).getTime()
+    expect(timeLabel(at)).toBe("21:05:12")
+    expect(timeLabel(midnight)).toBe("00:05:12")
+    showIn("fr")
+    expect(timeLabel(at)).toBe("21:05:12")
+    expect(timeLabel(midnight)).toBe("00:05:12")
+  })
+
+  it("names the sources picked: all, one or two by name, more by their count", () => {
+    const labels = () => [
+      sourcesLabel([]),
+      sourcesLabel(["radarr", "sonarr"]),
+      sourcesLabel(["radarr", "sonarr", "apple", "home"])
+    ]
+    expect(labels()).toEqual(["All sources", "Radarr, Sonarr", "4 sources"])
+    showIn("fr")
+    expect(labels()).toEqual(["Toutes les sources", "Radarr, Sonarr", "4\u00a0sources"])
+  })
+
+  it("counts the lines held back, agreeing with their count", () => {
+    expect([0, 1, 2].map(heldLabel)).toEqual(["0 new lines", "1 new line", "2 new lines"])
+    showIn("fr")
+    expect([0, 1, 2].map(heldLabel)).toEqual([
+      "0\u00a0nouvelle ligne",
+      "1\u00a0nouvelle ligne",
+      "2\u00a0nouvelles lignes"
+    ])
   })
 })

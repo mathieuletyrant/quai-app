@@ -1,3 +1,4 @@
+import { say } from "@quai/api"
 import { Effect, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { ServiceError } from "./Errors.ts"
@@ -73,16 +74,28 @@ export const ensureSeerrWebhook = (url: string, token: string) =>
   Effect.gen(function*() {
     const auth = yield* ServiceAuth
     const refused = (message: string, cause?: unknown) =>
-      new ServiceError({ service: "seerr", message: `could not set up the webhook: ${message}`, cause })
+      new ServiceError({
+        service: "seerr",
+        message: say({
+          en: `could not set up the webhook: ${message}`,
+          fr: `le webhook n'a pas pu être mis en place\u00a0: ${message}`
+        }),
+        cause
+      })
     const settings = yield* auth.execute("seerr", HttpClientRequest.get(seerrWebhookPath)).pipe(
       Effect.flatMap((response) =>
         response.status === 200
-          ? Effect.mapError(response.json, (cause) => refused("unreadable settings", cause))
+          ? Effect.mapError(
+            response.json,
+            (cause) => refused(say({ en: "unreadable settings", fr: "réglages illisibles" }), cause)
+          )
           : Effect.fail(refused(`HTTP ${response.status}`))
       ),
       Effect.flatMap((body) =>
-        Effect.mapError(Schema.decodeUnknownEffect(WebhookSettings)(body), (cause) =>
-          refused("unexpected settings", cause))
+        Effect.mapError(
+          Schema.decodeUnknownEffect(WebhookSettings)(body),
+          (cause) => refused(say({ en: "unexpected settings", fr: "réglages inattendus" }), cause)
+        )
       )
     )
     const plan = seerrWebhookPlan(settings, token)
@@ -94,8 +107,7 @@ export const ensureSeerrWebhook = (url: string, token: string) =>
       HttpClientRequest.post(seerrWebhookPath).pipe(HttpClientRequest.bodyJsonUnsafe(seerrWebhookBody(url)))
     )
     if (response.status >= 300) {
-      const body = yield* Effect.orElseSucceed(response.text, () =>
-        "")
+      const body = yield* Effect.orElseSucceed(response.text, () => "")
       return yield* Effect.fail(refused(`HTTP ${response.status}: ${body}`))
     }
     return plan === "create" ? "created" as const : "updated" as const

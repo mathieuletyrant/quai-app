@@ -1,6 +1,9 @@
 import { HomeProtocol, type ServiceSetup } from "@quai/api"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vitest"
+import { showIn } from "../text.ts"
 import { checkLabel, groupedServices, serviceGroups, takesLogin } from "./services.ts"
+
+afterEach(() => showIn("en"))
 
 describe("a service's check, as the Services page says it", () => {
   it("connected, with its version when the service says one", () => {
@@ -24,6 +27,15 @@ describe("a service's check, as the Services page says it", () => {
   it("unreachable, or another failure", () => {
     expect(checkLabel({ outcome: "unreachable", message: "" }, "sonarr")).toBe("Unreachable")
     expect(checkLabel({ outcome: "failed", message: "" }, "transmission")).toBe("Error")
+  })
+
+  it("in French, the version kept as the service says it", () => {
+    showIn("fr")
+    expect(checkLabel({ outcome: "ok", message: "Radarr 6.0.4", version: "6.0.4" }, "radarr")).toBe("Connecté · 6.0.4")
+    expect(checkLabel({ outcome: "refused", message: "" }, "radarr")).toBe("Clé refusée")
+    expect(checkLabel({ outcome: "refused", message: "" }, "qbittorrent")).toBe("Identifiants refusés")
+    expect(checkLabel({ outcome: "unreachable", message: "" }, "sonarr")).toBe("Injoignable")
+    expect(checkLabel({ outcome: "failed", message: "" }, "transmission")).toBe("Erreur")
   })
 })
 
@@ -49,5 +61,11 @@ describe("the Services page's groups", () => {
       { title: "Media servers", setups: [setup("jellyfin"), setup("plex")] }
     ])
     expect(groupedServices([])).toEqual([])
+  })
+
+  it("a group's title is in French once the console is", () => {
+    showIn("fr")
+    const titles = groupedServices(HomeProtocol.HomeService.literals.map(setup)).map((group) => group.title)
+    expect(titles).toEqual(["Bibliothèque", "Téléchargements", "Serveurs multimédias", "VPN"])
   })
 })

@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef } from "react"
+import { tell } from "../text.ts"
 import { IconButton } from "./buttons.tsx"
 import { cx } from "./cx.ts"
 import { Icon, type IconName } from "./icons.tsx"
@@ -69,7 +70,7 @@ export function TopBar({ logo, title, status, menuOpen, onMenu }: {
   return (
     <header className="sticky top-0 z-40 flex h-top-bar items-center gap-3 border-b border-line bg-sidebar px-4 md:hidden">
       <IconButton
-        label="Open menu"
+        label={tell({ en: "Open menu", fr: "Ouvrir le menu" })}
         icon="menu"
         className="-ml-2"
         aria-haspopup="dialog"
@@ -130,7 +131,7 @@ export function Drawer({ open, label, brand, onClose, footer, children }: {
           <div className="absolute inset-y-0 left-0 flex w-drawer max-w-[85vw] flex-col gap-4 overflow-y-auto border-r border-line bg-sidebar px-3 pt-3 pb-4 shadow-pop motion-safe:animate-sheet">
             <div className="flex items-center gap-1">
               <div className="min-w-0 flex-1">{brand}</div>
-              <IconButton label="Close menu" icon="x" onClick={onClose} />
+              <IconButton label={tell({ en: "Close menu", fr: "Fermer le menu" })} icon="x" onClick={onClose} />
             </div>
             {children}
             {footer && <div className="mt-auto">{footer}</div>}

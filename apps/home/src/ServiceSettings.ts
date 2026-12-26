@@ -3,6 +3,7 @@ import {
   DownloadClientService,
   type HomeProtocol,
   InvalidService,
+  say,
   type ServiceInput,
   type ServiceSetup,
   SetByEnvironment,
@@ -104,7 +105,11 @@ const accessHeadersToSave = (
       : header.value.trim()
   }))
   const checked = checkAccessHeaders(entries)
-  if (typeof checked === "string") return new InvalidService({ message: `Access headers: ${checked}` })
+  if (typeof checked === "string") {
+    return new InvalidService({
+      message: say({ en: `Access headers: ${checked}`, fr: `En-têtes d'accès\u00a0: ${checked}` })
+    })
+  }
   return entries.length === 0 ? undefined : entries
 }
 
@@ -113,7 +118,12 @@ const addressOf = (typed: string): string | InvalidService => {
   const url = typed.trim().replace(/\/+$/, "")
   return /^https?:\/\/[^\s/]+/.test(url)
     ? url
-    : new InvalidService({ message: "The address must start with http:// or https://" })
+    : new InvalidService({
+      message: say({
+        en: "The address must start with http:// or https://",
+        fr: "L'adresse doit commencer par http:// ou https://"
+      })
+    })
 }
 
 /** A service's web addresses, as the Services page shows them. */
@@ -159,7 +169,7 @@ export const merged = (
   if (url instanceof InvalidService) return url
   const secret = input.secret === undefined || input.secret === "" ? before?.secret : input.secret
   if (!takesLogin(service) && secret === undefined) {
-    return new InvalidService({ message: "The API key is missing" })
+    return new InvalidService({ message: say({ en: "The API key is missing", fr: "Il manque la clé d'API" }) })
   }
   const accessHeaders = accessHeadersToSave(input.accessHeaders, before)
   if (accessHeaders instanceof InvalidService) return accessHeaders
@@ -289,7 +299,12 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
         })
 
       const setByEnvironment = (service: HomeService) =>
-        new SetByEnvironment({ message: `Set by QUAI_${service.toUpperCase()}_* on Quai Home: change it there` })
+        new SetByEnvironment({
+          message: say({
+            en: `Set by QUAI_${service.toUpperCase()}_* on Quai Home: change it there`,
+            fr: `Défini par QUAI_${service.toUpperCase()}_* sur Quai Home\u00a0: modifiez-le là-bas`
+          })
+        })
 
       const setupOf = (service: HomeService, all: Saved): ServiceSetup => ({
         ...connectionOf(service, all),
@@ -343,8 +358,11 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
             if (fromEnv.length === webFields.length) {
               return yield* Effect.fail(
                 new SetByEnvironment({
-                  message:
-                    `Set by QUAI_${service.toUpperCase()}_WEB_URL and _PUBLIC_URL on Quai Home: change them there`
+                  message: say({
+                    en: `Set by QUAI_${service.toUpperCase()}_WEB_URL and _PUBLIC_URL on Quai Home: change them there`,
+                    fr:
+                      `Définies par QUAI_${service.toUpperCase()}_WEB_URL et _PUBLIC_URL sur Quai Home\u00a0: modifiez-les là-bas`
+                  })
                 })
               )
             }

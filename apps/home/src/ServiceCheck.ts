@@ -1,4 +1,4 @@
-import { type HomeProtocol, journalSourceNames, type ServiceCheck } from "@quai/api"
+import { type HomeProtocol, inLanguage, journalSourceNames, say, type ServiceCheck } from "@quai/api"
 import { BazarrStatus, bazarrStatusRead } from "@quai/domain/integrations/bazarr.ts"
 import { probes } from "@quai/domain/integrations/health.ts"
 import { xmlRpcAnswer } from "@quai/domain/integrations/xmlRpc.ts"
@@ -92,17 +92,27 @@ const versionOf = (service: HomeProtocol.HomeService, body: string): Option.Opti
 export const verdict = (service: HomeProtocol.HomeService, status: number, body: string): ServiceCheck => {
   const name = journalSourceNames[service]
   if (status === 401 || status === 403) {
-    const refused = takesLogin(service) ? "login" : "key"
-    return { outcome: "refused", message: `${name} refused the ${refused} (HTTP ${status})` }
+    const message = takesLogin(service)
+      ? say({
+        en: `${name} refused the login (HTTP ${status})`,
+        fr: `${name} a refusé les identifiants (HTTP ${status})`
+      })
+      : say({ en: `${name} refused the key (HTTP ${status})`, fr: `${name} a refusé la clé (HTTP ${status})` })
+    return { outcome: "refused", message }
   }
-  if (status < 200 || status >= 300) return { outcome: "failed", message: `${name} answered HTTP ${status}` }
+  if (status < 200 || status >= 300) {
+    return {
+      outcome: "failed",
+      message: say({ en: `${name} answered HTTP ${status}`, fr: `${name} a répondu HTTP ${status}` })
+    }
+  }
   return Option.match(Option.map(versionOf(service, body), (raw) => raw.replace(/^v/, "")), {
-    onNone: () => ({ outcome: "ok", message: `${name} reached` }),
+    onNone: () => ({ outcome: "ok", message: say({ en: `${name} reached`, fr: `${name} joint` }) }),
     onSome: (versionNumber) => ({ outcome: "ok", message: `${name} ${versionNumber}`, version: versionNumber })
   })
 }
 
-/** A scope a key may lack, the call that needs it, and what Quai can't do without it. */
+/** A scope a key may lack, the call that needs it, and what Quai can't do without it (a said text). */
 export interface ScopeCheck {
   readonly path: string
   readonly scope: string
@@ -116,11 +126,21 @@ export interface ScopeCheck {
  */
 export const scopePaths: Partial<Record<HomeProtocol.HomeService, ReadonlyArray<ScopeCheck>>> = {
   reclaimerr: [
-    { path: "/api/v1/events?limit=1", scope: "events:read", without: "nothing it deletes is said to be gone" },
+    {
+      path: "/api/v1/events?limit=1",
+      scope: "events:read",
+      without: say({
+        en: "nothing it deletes is said to be gone",
+        fr: "rien de ce qu'il supprime n'est signalé comme parti"
+      })
+    },
     {
       path: "/api/v1/tasks/delete_cleanup_candidates",
       scope: "tasks:read",
-      without: "when it deletes is only the earliest"
+      without: say({
+        en: "when it deletes is only the earliest",
+        fr: "le moment où il supprime n'est que le plus proche possible"
+      })
     }
   ]
 }
@@ -128,7 +148,13 @@ export const scopePaths: Partial<Record<HomeProtocol.HomeService, ReadonlyArray<
 /** A check that passed, with what a scope Reclaimerr refused (HTTP 401 or 403) leaves out. */
 export const withScope = (check: ServiceCheck, scope: ScopeCheck, status: number): ServiceCheck =>
   check.outcome === "ok" && (status === 401 || status === 403)
-    ? { ...check, message: `${check.message} · the key lacks ${scope.scope}: ${scope.without}` }
+    ? {
+      ...check,
+      message: say({
+        en: `${check.message} · the key lacks ${scope.scope}: ${scope.without}`,
+        fr: `${check.message} · il manque ${scope.scope} à la clé\u00a0: ${scope.without}`
+      })
+    }
     : check
 
 /** Reaches the service with its address and key as they are now. Never fails: what went wrong is the check's outcome. */
@@ -156,15 +182,24 @@ const reachService = (service: HomeProtocol.HomeService) =>
     return yield* auth.execute(service, request).pipe(
       Effect.flatMap((response) => Effect.map(response.text, (body) => verdict(service, response.status, body))),
       Effect.timeout("10 seconds"),
-      Effect.catch((error): Effect.Effect<ServiceCheck> =>
-        Effect.succeed(
-          error._tag === "ServiceError" && error.message !== "unreachable"
+      Effect.catch((error): Effect.Effect<ServiceCheck> => {
+        const name = journalSourceNames[service]
+        // Which failure it is, by its English words: the message is in every language.
+        const why = error._tag === "ServiceError" ? inLanguage(error.message, "en") : "unreachable"
+        return Effect.succeed(
+          why !== "unreachable"
             ? {
-              outcome: error.message === "not configured" ? "failed" : "refused",
-              message: `${journalSourceNames[service]}: ${error.message}`
+              outcome: why === "not configured" ? "failed" : "refused",
+              message: say({ en: `${name}: ${error.message}`, fr: `${name}\u00a0: ${error.message}` })
             }
-            : { outcome: "unreachable", message: `${journalSourceNames[service]} doesn't answer at this address` }
+            : {
+              outcome: "unreachable",
+              message: say({
+                en: `${name} doesn't answer at this address`,
+                fr: `${name} ne répond pas à cette adresse`
+              })
+            }
         )
-      )
+      })
     )
   })

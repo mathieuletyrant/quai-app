@@ -3,6 +3,7 @@ import {
   HomeRequired,
   type JournalEntry,
   type JournalQuery,
+  say,
   type Service,
   type TrackerId
 } from "@quai/api"
@@ -11,8 +12,11 @@ import { Context, Data, Effect, Layer, Option } from "effect"
 
 type HomeService = Service
 
-/** What the app and the console are told while no Quai Home is connected. */
-export const offlineMessage = "Quai Home is not connected"
+/**
+ * What the app and the console are told while no Quai Home is connected. In every language (`say`): Quai Cloud, which
+ * has no `AnswersInLanguage`, reads it in the request's where it answers with it.
+ */
+export const offlineMessage = say({ en: "Quai Home is not connected", fr: "Quai Home n'est pas connecté" })
 
 /** Quai Home isn't connected, didn't answer in time, or answered with a failure. */
 export class HomeError extends Data.TaggedError("HomeError")<{
@@ -22,7 +26,11 @@ export class HomeError extends Data.TaggedError("HomeError")<{
 
 /** A HomeError as the API reports it: 503. */
 export const toOffline = (error: HomeError) =>
-  new HomeOffline({ message: error.reason === "offline" ? offlineMessage : `Quai Home: ${error.message}` })
+  new HomeOffline({
+    message: error.reason === "offline"
+      ? offlineMessage
+      : say({ en: `Quai Home: ${error.message}`, fr: `Quai Home\u00a0: ${error.message}` })
+  })
 
 /**
  * Each service's web addresses, where an iPhone opens its site: at home first, then from outside.

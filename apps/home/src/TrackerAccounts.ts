@@ -1,4 +1,11 @@
-import { InvalidTracker, type TrackerCheck, type TrackerId, type TrackerSetup, type TrackerSetups } from "@quai/api"
+import {
+  InvalidTracker,
+  say,
+  type TrackerCheck,
+  type TrackerId,
+  type TrackerSetup,
+  type TrackerSetups
+} from "@quai/api"
 import { HomeError } from "@quai/domain/home/HomeLink.ts"
 import { trackerAdapter, trackerAdapters, trackerOfDefinition } from "@quai/domain/trackers/All.ts"
 import { shownRatio, type TrackerAdapter, trackerRead } from "@quai/domain/trackers/TrackerAdapter.ts"
@@ -68,13 +75,17 @@ export const trackerSetups = (
 export const trackerCheck = (adapter: TrackerAdapter, status: number, body: string): TrackerCheck => {
   const read = trackerRead(adapter, status, body)
   if (read._tag === "Read") {
+    // "Ratio" and "Freeleech" are the same word in French: only the number is written in each language.
     const freeleech = read.account.freeleech === true ? " · Freeleech" : ""
     return { outcome: "ok", message: `Ratio ${shownRatio(read.account.ratio)}${freeleech}`, ratio: read.account.ratio }
   }
-  return { outcome: read.refused ? "refused" : "failed", message: read.reason }
+  // A key refused is in English alone for the app (`trackerRead`): the console reads it in its own language.
+  if (read.refused) return { outcome: "refused", message: say({ en: read.reason, fr: `Clé refusée (HTTP ${status})` }) }
+  return { outcome: "failed", message: read.reason }
 }
 
-const unknownTracker = (id: TrackerId) => new InvalidTracker({ message: `Quai doesn't read ${id}` })
+const unknownTracker = (id: TrackerId) =>
+  new InvalidTracker({ message: say({ en: `Quai doesn't read ${id}`, fr: `Quai ne lit pas ${id}` }) })
 
 /**
  * The trackers whose ratio Quai reads (GLOSSARY: Tracker), with the account's key on each, saved
@@ -134,20 +145,22 @@ export class TrackerAccounts extends Context.Service<TrackerAccounts, {
         Effect.gen(function*() {
           const adapter = trackerAdapter(id)
           const secret = (yield* Ref.get(saved))[id]?.secret
-          if (adapter === undefined || secret === undefined) return yield* Effect.fail(failed(`${id} isn't followed`))
+          if (adapter === undefined || secret === undefined) {
+            return yield* Effect.fail(failed(say({ en: `${id} isn't followed`, fr: `${id} n'est pas suivi` })))
+          }
           const request = HttpClientRequest.get(`${adapter.origin}${adapter.path}`).pipe(
             HttpClientRequest.bearerToken(secret),
             HttpClientRequest.acceptJson
           )
           const response = yield* client.execute(request)
           const body = yield* boundedBody(response)
-          if (Option.isNone(body)) return yield* Effect.fail(failed("too large"))
+          if (Option.isNone(body)) return yield* Effect.fail(failed(say({ en: "too large", fr: "trop volumineux" })))
           return { status: response.status, body: body.value }
         }).pipe(
           Effect.timeout(trackerTimeoutMs),
           Effect.catchTags({
-            HttpClientError: () => Effect.fail(failed("unreachable")),
-            TimeoutError: () => Effect.fail(failed("timed out"))
+            HttpClientError: () => Effect.fail(failed(say({ en: "unreachable", fr: "injoignable" }))),
+            TimeoutError: () => Effect.fail(failed(say({ en: "timed out", fr: "délai dépassé" })))
           })
         )
 
@@ -155,9 +168,20 @@ export class TrackerAccounts extends Context.Service<TrackerAccounts, {
       const prowlarrIndexers = Effect.map(
         calls.run({ service: "prowlarr", method: "GET", path: "/api/v1/indexer" }),
         (answer): ReadonlyArray<ProwlarrIndexer> | string => {
-          if (answer._tag === "Failed") return `Prowlarr: ${answer.reason}`
-          if (answer.status < 200 || answer.status >= 300) return `Prowlarr answered HTTP ${answer.status}`
-          return Option.getOrElse(decodeIndexers(answer.body), () => "Prowlarr answered what Quai can't read")
+          if (answer._tag === "Failed") {
+            return say({ en: `Prowlarr: ${answer.reason}`, fr: `Prowlarr\u00a0: ${answer.reason}` })
+          }
+          if (answer.status < 200 || answer.status >= 300) {
+            return say({
+              en: `Prowlarr answered HTTP ${answer.status}`,
+              fr: `Prowlarr a répondu HTTP ${answer.status}`
+            })
+          }
+          return Option.getOrElse(decodeIndexers(answer.body), () =>
+            say({
+              en: "Prowlarr answered what Quai can't read",
+              fr: "Prowlarr a répondu quelque chose que Quai ne sait pas lire"
+            }))
         }
       )
 
@@ -172,7 +196,11 @@ export class TrackerAccounts extends Context.Service<TrackerAccounts, {
           Effect.gen(function*() {
             yield* adapterOf(id)
             const key = secret.trim()
-            if (key === "") return yield* Effect.fail(new InvalidTracker({ message: "The key is missing" }))
+            if (key === "") {
+              return yield* Effect.fail(
+                new InvalidTracker({ message: say({ en: "The key is missing", fr: "Il manque la clé" }) })
+              )
+            }
             yield* update((all) => ({ ...all, [id]: { secret: key } }))
           }),
         remove: (id) =>
@@ -187,7 +215,13 @@ export class TrackerAccounts extends Context.Service<TrackerAccounts, {
             read(id).pipe(
               Effect.map(({ body, status }) => trackerCheck(adapter, status, body)),
               Effect.catch((error) =>
-                Effect.succeed<TrackerCheck>({ outcome: "unreachable", message: `${adapter.name}: ${error.message}` })
+                Effect.succeed<TrackerCheck>({
+                  outcome: "unreachable",
+                  message: say({
+                    en: `${adapter.name}: ${error.message}`,
+                    fr: `${adapter.name}\u00a0: ${error.message}`
+                  })
+                })
               )
             )),
         setups: Effect.gen(function*() {

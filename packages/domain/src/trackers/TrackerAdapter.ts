@@ -38,7 +38,7 @@ export interface TrackerAdapter {
   readonly path: string
   /** Prowlarr's definitions of it (an indexer's `definitionName`): how its indexer is recognized. */
   readonly definitions: ReadonlyArray<string>
-  /** Where the user finds the key, in the console's words. */
+  /** Where the user finds the key, in the console's words: a said text, the site's own menus named in each language. */
   readonly keyHint: string
   /** The account, from the answer's JSON; None when it isn't an answer Quai can read. */
   readonly account: (json: unknown) => Option.Option<TrackerAccount>

@@ -1,4 +1,4 @@
-import { journalSourceNames } from "@quai/api"
+import { journalSourceNames, say } from "@quai/api"
 import type { Service } from "@quai/api"
 import { Clock, Effect } from "effect"
 import { HttpMiddleware, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -53,7 +53,10 @@ export const WebhooksLive = HttpRouter.use((router) =>
             level: "info",
             source: service,
             kind: "webhook.received",
-            text: `${journalSourceNames[service]} sent a webhook`
+            text: say({
+              en: `${journalSourceNames[service]} sent a webhook`,
+              fr: `${journalSourceNames[service]} a envoyé un webhook`
+            })
           })
           yield* local.webhook(service, receivedAt, body)
           return HttpServerResponse.empty({ status: 204 })

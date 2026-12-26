@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { isSaid } from "@quai/api"
 import { ConfigProvider, Effect, Layer, Redacted } from "effect"
 import { cloudAppUrl, HomeConfig } from "../src/Config.ts"
 
@@ -53,6 +54,8 @@ describe("HomeConfig", () => {
         configFrom({ QUAI_SONARR_HEADERS: "X-Ok: s3cr3t; Authorization: Bearer hidden" })
       )
       expect(String(error)).toContain("QUAI_SONARR_HEADERS: Authorization can't be set")
+      // Printed when Quai Home starts, by no logger that reads a said text: plain English.
+      expect(isSaid(String(error))).toBe(false)
       expect(String(error)).not.toContain("s3cr3t")
       expect(String(error)).not.toContain("hidden")
     }))

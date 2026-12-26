@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest"
-import { cloudAddressToType, withConsoleAddresses } from "./pairing.ts"
+import { afterEach, describe, expect, it } from "vitest"
+import { showIn } from "../text.ts"
+import { cloudAddressToType, pairedText, withConsoleAddresses } from "./pairing.ts"
+
+afterEach(() => showIn("en"))
 
 const link = "quai://pair?code=ABCD&url=https%3A%2F%2Fcloud.quai.stream"
 
@@ -40,5 +43,19 @@ describe("withConsoleAddresses", () => {
     expect(withConsoleAddresses("quai://pair", "http://umbrel.local:3078", undefined)).toBe(
       "quai://pair?console=http%3A%2F%2Fumbrel.local%3A3078"
     )
+  })
+})
+
+describe("pairedText", () => {
+  it("counts the paired iPhones, and those that allow Live Activities", () => {
+    expect(pairedText(3, 2)).toBe("3 paired · 2 allow Live Activities")
+    expect(pairedText(1, 1)).toBe("1 paired · 1 allow Live Activities")
+  })
+
+  it("agrees with each count in French", () => {
+    showIn("fr")
+    expect(pairedText(1, 0)).toBe("1 associé · 0 autorise les Activités en direct")
+    expect(pairedText(2, 1)).toBe("2 associés · 1 autorise les Activités en direct")
+    expect(pairedText(3, 2)).toBe("3 associés · 2 autorisent les Activités en direct")
   })
 })

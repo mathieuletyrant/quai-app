@@ -1,5 +1,6 @@
 import { type CloudLink, type HomeOverview, isHostedCloud } from "@quai/api"
 import type { LinkStatus } from "../client.ts"
+import { tell } from "../text.ts"
 
 /**
  * Whether the Settings page shows the Cloud's own settings: the Cloud isn't set yet, or it is one
@@ -19,11 +20,14 @@ export const cloudStateOf = (
   status: LinkStatus,
   cloud: CloudLink | null
 ): { readonly tone: "neutral" | "ok" | "warn" | "danger"; readonly text: string } => {
-  if (cloud !== null && !cloud.configured) return { tone: "warn", text: "Not set" }
-  if (status === "checking") return { tone: "neutral", text: "Checking…" }
-  if (status === "offline") return { tone: "danger", text: "Not connected" }
+  if (cloud !== null && !cloud.configured) return { tone: "warn", text: tell({ en: "Not set", fr: "Non défini" }) }
+  if (status === "checking") return { tone: "neutral", text: tell({ en: "Checking…", fr: "Vérification…" }) }
+  if (status === "offline") return { tone: "danger", text: tell({ en: "Not connected", fr: "Non connecté" }) }
   // An older Cloud doesn't say its version: linked all the same.
-  return { tone: "ok", text: cloud?.version === undefined ? "Connected" : versionLabel(cloud.version) }
+  return {
+    tone: "ok",
+    text: cloud?.version === undefined ? tell({ en: "Connected", fr: "Connecté" }) : versionLabel(cloud.version)
+  }
 }
 
 /** Where Quai Home stands, in the sidebar's words: its version, and the one that is out when newer. */

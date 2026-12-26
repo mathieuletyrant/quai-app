@@ -1,6 +1,6 @@
-import { HomeProtocol } from "@quai/api"
+import { HomeProtocol, inLanguage, languageOf } from "@quai/api"
 import * as DeviceToken from "@quai/domain/home/DeviceToken.ts"
-import { offlineMessage } from "@quai/domain/home/HomeLink.ts"
+import { offlineMessage, toOffline } from "@quai/domain/home/HomeLink.ts"
 import { ServerInfo } from "@quai/domain/Version.ts"
 import { Clock, Config, Context, Effect, Layer, Option } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -37,20 +37,32 @@ const relayedHeadersOf = (request: HttpServerRequest.HttpServerRequest): Record<
     return value === undefined ? [] : [[name, value]]
   }))
 
-/** What the app is told when its home didn't answer: the API's own `HomeOffline`, 503. */
-const homeOffline = (message: string) =>
-  HttpServerResponse.jsonUnsafe({ _tag: "HomeOffline", message }, { status: 503 })
+/**
+ * A text of the Cloud's own in the language the app asks for (`Accept-Language`). The Cloud's router reads no answer
+ * (a home's goes on as it is), so each of its own is read here, where it is built.
+ */
+const inLanguageOf = (request: HttpServerRequest.HttpServerRequest, text: string) =>
+  inLanguage(text, languageOf(request.headers["accept-language"]))
+
+/** What the app is told when its home didn't answer: the API's own `HomeOffline`, 503, in the app's language. */
+const homeOffline = (message: string): HomeHttp =>
+  Effect.map(
+    HttpServerRequest.HttpServerRequest,
+    (request) =>
+      HttpServerResponse.jsonUnsafe({ _tag: "HomeOffline", message: inLanguageOf(request, message) }, { status: 503 })
+  )
 
 /**
  * What the app is told while Quai Cloud refuses its home for its protocol: the API's
  * `UpdateRequired`, 503, saying which side to update. An app from before it shows the message.
  */
-const updateRequired = (refusal: Refusal, cloudVersion: string) =>
-  HttpServerResponse.jsonUnsafe({
-    _tag: "UpdateRequired",
-    message: updateMessage(refusal, cloudVersion),
-    outdated: refusal.outdated
-  }, { status: 503 })
+const updateRequired = (refusal: Refusal, cloudVersion: string): HomeHttp =>
+  Effect.map(HttpServerRequest.HttpServerRequest, (request) =>
+    HttpServerResponse.jsonUnsafe({
+      _tag: "UpdateRequired",
+      message: inLanguageOf(request, updateMessage(refusal, cloudVersion)),
+      outdated: refusal.outdated
+    }, { status: 503 }))
 
 /**
  * What a browser is told of every answer a home made: it is data, never a page. A home chooses its
@@ -96,8 +108,7 @@ export const relayed = (relay: AppRelay): HomeHttp =>
       ...(body === "" ? {} : { body })
     }).pipe(
       Effect.map(answered),
-      Effect.catchTag("HomeError", (error) =>
-        Effect.succeed(homeOffline(error.reason === "offline" ? offlineMessage : `Quai Home: ${error.message}`)))
+      Effect.catchTag("HomeError", (error) => homeOffline(toOffline(error).message))
     )
   })
 
@@ -123,7 +134,7 @@ export class Homes extends Context.Service<Homes, {
       return parsed.length === 1 ? Option.some(parsed[0]!) : Option.none()
     })
 
-    const offline: HomeHttp = Effect.succeed(homeOffline(offlineMessage))
+    const offline: HomeHttp = homeOffline(offlineMessage)
     const notFound: HomeHttp = Effect.succeed(HttpServerResponse.empty({ status: 404 }))
 
     /** The Cloud's own health: it is up, whatever home is connected. */
@@ -163,7 +174,7 @@ export class Homes extends Context.Service<Homes, {
           const relay = yield* links.relayOf(named.value)
           if (Option.isSome(relay)) return relayed(relay.value)
           const outdated = yield* links.outdatedOf(named.value)
-          return Option.isSome(outdated) ? Effect.succeed(updateRequired(outdated.value, info.version)) : offline
+          return Option.isSome(outdated) ? updateRequired(outdated.value, info.version) : offline
         }
         const code = yield* pairingCodeOf(request)
         if (Option.isSome(code)) return relayedTo(yield* pairingHome(code.value))

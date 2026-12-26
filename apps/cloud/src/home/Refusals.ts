@@ -1,4 +1,4 @@
-import type { UpdateRequired } from "@quai/api"
+import { say, type UpdateRequired } from "@quai/api"
 
 /** What the Cloud remembers of the Quai Homes it turned away, in memory only. */
 export const Timing = {
@@ -39,11 +39,23 @@ export const outdatedSide = (
   range: { readonly min: number; readonly max: number }
 ): Outdated | null => protocol < range.min ? "quaiHome" : protocol > range.max ? "quaiCloud" : null
 
-/** What the app is told while its Quai Home is refused for its version: what to update, in words. */
+/**
+ * What the app is told while its Quai Home is refused for its version: what to update, in words. In every language
+ * (`say`): whoever answers the app with it reads it in the request's.
+ */
 export const updateMessage = (refusal: Pick<Refusal, "homeVersion" | "outdated">, cloudVersion: string): string =>
   refusal.outdated === "quaiCloud"
-    ? `Quai Cloud ${cloudVersion} is too old for this home's Quai Home ${refusal.homeVersion}: update Quai Cloud.`
-    : `This home's Quai Home ${refusal.homeVersion} is too old for Quai Cloud ${cloudVersion}: update Quai Home on your server.`
+    ? say({
+      en: `Quai Cloud ${cloudVersion} is too old for this home's Quai Home ${refusal.homeVersion}: update Quai Cloud.`,
+      fr:
+        `Quai Cloud ${cloudVersion} est trop ancien pour le Quai Home ${refusal.homeVersion} de cette maison\u00a0: mettez à jour Quai Cloud.`
+    })
+    : say({
+      en:
+        `This home's Quai Home ${refusal.homeVersion} is too old for Quai Cloud ${cloudVersion}: update Quai Home on your server.`,
+      fr:
+        `Le Quai Home ${refusal.homeVersion} de cette maison est trop ancien pour Quai Cloud ${cloudVersion}\u00a0: mettez à jour Quai Home sur votre serveur.`
+    })
 
 /**
  * The Quai Homes the Cloud refused lately: for the app of a home refused for its version, which is

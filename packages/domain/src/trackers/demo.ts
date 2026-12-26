@@ -1,3 +1,4 @@
+import { say } from "@quai/api"
 import type { TrackerAdapter } from "./TrackerAdapter.ts"
 import { unit3d } from "./unit3d.ts"
 
@@ -9,7 +10,10 @@ const demoTracker = (id: string, name: string): TrackerAdapter =>
     // No key is ever sent: the demo home has none. Were one sent, it would go to Quai's own demo.
     origin: "https://demo.quai.stream",
     definitions: [`quai-${id}`],
-    keyHint: "A tracker of the demo home: there is no site behind it."
+    keyHint: say({
+      en: "A tracker of the demo home: there is no site behind it.",
+      fr: "Un tracker de la maison de démo\u00a0: il n'y a aucun site derrière."
+    })
   })
 
 /**

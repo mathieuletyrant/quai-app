@@ -1,4 +1,4 @@
-import { HomeProtocol } from "@quai/api"
+import { HomeProtocol, say } from "@quai/api"
 import * as HomeId from "@quai/api/HomeId"
 import { pairingHash } from "@quai/domain/home/Devices.ts"
 import { HomeError, offlineMessage } from "@quai/domain/home/HomeLink.ts"
@@ -202,7 +202,14 @@ export class HomeLinks extends Context.Service<HomeLinks, {
         const response = yield* Deferred.await(answer).pipe(
           Effect.timeoutOrElse({
             duration: HomeProtocol.appRequestTimeoutSeconds * 1000,
-            orElse: () => Effect.fail(new HomeError({ reason: "timeout", message: "Quai Home didn't answer in time" }))
+            // Only `relayed` reads it, in the request's language: it reaches no log.
+            orElse: () =>
+              Effect.fail(
+                new HomeError({
+                  reason: "timeout",
+                  message: say({ en: "Quai Home didn't answer in time", fr: "Quai Home n'a pas répondu à temps" })
+                })
+              )
           }),
           Effect.ensuring(Effect.sync(() => connection.relayed.delete(id)))
         )

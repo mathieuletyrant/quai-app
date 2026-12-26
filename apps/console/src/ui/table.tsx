@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { tell } from "../text.ts"
 import { cx } from "./cx.ts"
 import { Skeleton } from "./feedback.tsx"
 import { overline } from "./layout.tsx"
@@ -38,7 +39,7 @@ export function DataTable<T>({ columns, rows, rowKey, empty, actions }: {
             ))}
             {actions && (
               <th className={th}>
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{tell({ en: "Actions", fr: "Actions" })}</span>
               </th>
             )}
           </tr>

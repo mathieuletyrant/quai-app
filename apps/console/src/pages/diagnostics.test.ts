@@ -1,6 +1,9 @@
 import type { HomeOverview } from "@quai/api"
-import { describe, expect, it } from "vitest"
-import { ago, diagnosticsReport, inTime, refusalText, releaseNotesUrl, updateTitle } from "./diagnostics.ts"
+import { afterEach, describe, expect, it } from "vitest"
+import { showIn } from "../text.ts"
+import { ago, diagnosticsReport, eventText, inTime, refusalText, releaseNotesUrl, updateTitle } from "./diagnostics.ts"
+
+afterEach(() => showIn("en"))
 
 const minute = 60_000
 const now = Date.UTC(2026, 11, 3, 18, 0)
@@ -19,6 +22,11 @@ describe("the update notice", () => {
       "https://github.com/mathieuletyrant/quai-app/releases/tag/v3.16.0"
     )
   })
+
+  it("names the version in French", () => {
+    showIn("fr")
+    expect(updateTitle({ version: "3.16.0" })).toBe("Quai Home v3.16.0 est sorti")
+  })
 })
 
 describe("times in words", () => {
@@ -33,6 +41,25 @@ describe("times in words", () => {
   it("says a refusal with its next try", () => {
     expect(refusalText({ reason: "too old", at: now, retryAt: now + 60 * minute }, now)).toBe(
       "too old; next try in 1 h"
+    )
+  })
+
+  it("says a drop with how long ago", () => {
+    expect(eventText({ reason: "connection refused", at: now - 4 * minute }, now)).toBe("connection refused, 4 min ago")
+  })
+
+  it("says them in French", () => {
+    showIn("fr")
+    expect(ago(now - 30_000, now)).toBe("à l'instant")
+    expect(ago(now - 4 * minute, now)).toMatch(/^il y a 4\smin$/)
+    expect(inTime(now + 58 * minute, now)).toMatch(/^dans 58\smin$/)
+    expect(inTime(now - minute, now)).toBe("maintenant")
+    // What Quai Cloud said comes in the browser's language already; the console adds the next try.
+    expect(refusalText({ reason: "trop ancien", at: now, retryAt: now + 60 * minute }, now)).toMatch(
+      /^trop ancien\u00a0; prochain essai dans 1\sh$/
+    )
+    expect(eventText({ reason: "connexion refusée", at: now - 4 * minute }, now)).toMatch(
+      /^connexion refusée, il y a 4\smin$/
     )
   })
 })
@@ -68,6 +95,11 @@ describe("the diagnostics report", () => {
     expect(report).toContain("Last drop: connection refused (2026-12-03T17:58:00.000Z)")
     expect(report).toContain("Refused: too old (2026-12-03T17:59:00.000Z, next try 2026-12-03T18:59:00.000Z)")
     expect(report).not.toContain("Quai Cloud version")
+  })
+
+  it("stays in English in a console shown in French: it is read where the bug is reported", () => {
+    showIn("fr")
+    expect(diagnosticsReport(overview, now)).toContain("Link: linked")
   })
 
   it("says when no Quai Cloud is set", () => {

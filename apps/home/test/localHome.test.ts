@@ -92,7 +92,9 @@ describe("the home, answered in place", () => {
     Effect.gen(function*() {
       const { link } = yield* LocalHome
       yield* link.nextEvent
-      expect((yield* Effect.flip(link.readTracker("theoldschool"))).message).toBe("theoldschool isn't followed")
+      expect(yield* Effect.flip(link.readTracker("theoldschool"))).toMatchObject({
+        message: "theoldschool isn't followed"
+      })
       yield* (yield* TrackerAccounts).save("theoldschool", "key")
       expect(yield* link.nextEvent).toMatchObject({ _tag: "Services", home: { trackers: ["theoldschool"] } })
       expect(Option.getOrThrow(yield* link.home).trackers).toEqual(["theoldschool"])

@@ -1,6 +1,6 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { describe, expect, it } from "@effect/vitest"
-import { HomeProtocol, InvalidService } from "@quai/api"
+import { HomeProtocol, inLanguage, InvalidService } from "@quai/api"
 import { type ConsoleRequest, HomeLink, isConsolePath } from "@quai/domain/home/HomeLink.ts"
 import { Effect, FileSystem, Layer, Redacted } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http"
@@ -161,6 +161,9 @@ const request = (
     }
   })
 
+/** A relayed request without the headers the test's own HTTP client added. */
+const withoutHeaders = ({ headers: _headers, ...asked }: ConsoleRequest) => asked
+
 /** Signs in and returns the session cookie, `quai_session=…`. */
 const signIn = (password: string) =>
   Effect.gen(function*() {
@@ -187,7 +190,10 @@ describe("console session", () => {
     const { layer } = consoleServer({})
     return Effect.gen(function*() {
       expect((yield* request("GET", "/home-api/session")).json).toEqual({ state: "locked" })
-      expect((yield* request("POST", "/home-api/session", { body: { password: "" } })).status).toBe(401)
+      const locked = yield* request("POST", "/home-api/session", { body: { password: "" } })
+      expect(locked.status).toBe(401)
+      expect(inLanguage(locked.json.message, "en")).toBe("Set QUAI_HOME_PASSWORD on Quai Home first")
+      expect(inLanguage(locked.json.message, "fr")).toBe("Définissez d'abord QUAI_HOME_PASSWORD sur Quai Home")
       expect((yield* request("GET", "/home-api/services")).status).toBe(401)
     }).pipe(Effect.provide(layer))
   })
@@ -196,7 +202,10 @@ describe("console session", () => {
     const { layer } = consoleServer({ password: "hunter2" })
     return Effect.gen(function*() {
       expect((yield* request("GET", "/home-api/session")).json).toEqual({ state: "signedOut" })
-      expect((yield* request("POST", "/home-api/session", { body: { password: "nope" } })).status).toBe(401)
+      const wrong = yield* request("POST", "/home-api/session", { body: { password: "nope" } })
+      expect(wrong.status).toBe(401)
+      expect(inLanguage(wrong.json.message, "en")).toBe("Wrong password")
+      expect(inLanguage(wrong.json.message, "fr")).toBe("Mot de passe incorrect")
       const cookie = yield* signIn("hunter2")
       expect((yield* request("GET", "/home-api/session", { cookie })).json).toEqual({ state: "signedIn" })
       expect((yield* request("GET", "/home-api/home", { cookie })).status).toBe(200)
@@ -226,12 +235,14 @@ describe("console relay", () => {
       expect((yield* request("GET", "/api/health", { cookie })).status).toBe(200)
       expect((yield* request("PUT", "/console-api/alerts", { cookie, body: { on: true } })).status).toBe(200)
       expect((yield* request("DELETE", "/console-api/devices/a", { cookie })).status).toBe(204)
-      expect(relayed).toEqual([
+      expect(relayed.map(withoutHeaders)).toEqual([
         { method: "GET", path: "/console-api/journal?limit=5" },
         { method: "GET", path: "/api/health" },
         { method: "PUT", path: "/console-api/alerts", body: JSON.stringify({ on: true }) },
         { method: "DELETE", path: "/console-api/devices/a" }
       ])
+      // The languages the browser asks for go with each request: the domain's routes answer in them.
+      for (const asked of relayed) expect(asked.headers).toEqual({ "accept-language": expect.any(String) })
     }).pipe(Effect.provide(layer))
   })
 
@@ -244,7 +255,7 @@ describe("console relay", () => {
         json: { _tag: "HomeOffline", message: startingMessage }
       })
       expect((yield* request("GET", "/console-api/../api/library", { cookie })).status).toBe(404)
-      expect(relayed).toEqual([{ method: "GET", path: "/console-api/devices" }])
+      expect(relayed.map(withoutHeaders)).toEqual([{ method: "GET", path: "/console-api/devices" }])
     }).pipe(Effect.provide(layer))
   })
 })
@@ -321,6 +332,14 @@ describe("services page", () => {
   it("checks what it saves, and keeps the saved key when none is sent", () => {
     expect(merged("radarr", { url: "radarr:7878", secret: "k" }, undefined)).toMatchObject({ _tag: "InvalidService" })
     expect(merged("radarr", { url: "http://radarr:7878" }, undefined)).toMatchObject({ _tag: "InvalidService" })
+    const refusal = (url: string, language: "en" | "fr") => {
+      const refused = merged("radarr", { url }, undefined)
+      return refused instanceof InvalidService ? inLanguage(refused.message, language) : ""
+    }
+    expect(refusal("radarr:7878", "en")).toBe("The address must start with http:// or https://")
+    expect(refusal("radarr:7878", "fr")).toBe("L'adresse doit commencer par http:// ou https://")
+    expect(refusal("http://radarr:7878", "en")).toBe("The API key is missing")
+    expect(refusal("http://radarr:7878", "fr")).toBe("Il manque la clé d'API")
     expect(merged("radarr", { url: "http://radarr:7878/", secret: "k" }, undefined)).toEqual({
       url: "http://radarr:7878",
       secret: "k"
@@ -376,8 +395,15 @@ describe("services page", () => {
         cookie,
         body: { url: "http://reclaimerr:8000", secret: "events" }
       })
-      expect(events.json.check.message).toBe(
+      expect(inLanguage(events.json.check.message, "en")).toBe(
         "Reclaimerr 0.6.17 · the key lacks tasks:read: when it deletes is only the earliest"
+      )
+      expect(inLanguage(events.json.check.message, "fr")).toBe(
+        "Reclaimerr 0.6.17 · il manque tasks:read à la clé\u00a0: le moment où il supprime n'est que le plus proche possible"
+      )
+      expect(inLanguage(unscoped.json.check.message, "fr")).toBe(
+        "Reclaimerr 0.6.17 · il manque events:read à la clé\u00a0: rien de ce qu'il supprime n'est signalé comme parti · " +
+          "il manque tasks:read à la clé\u00a0: le moment où il supprime n'est que le plus proche possible"
       )
       const scoped = yield* request("PUT", "/home-api/services/reclaimerr", {
         cookie,
@@ -410,6 +436,9 @@ describe("services page", () => {
       .toEqual(refused("Authorization can't be set: Quai or HTTP itself sets it"))
     expect(save([{ name: "X-Token", value: "a" }, { name: "x-token", value: "b" }]))
       .toEqual(refused("x-token is given twice"))
+    const twice = save([{ name: "X-Token", value: "a" }, { name: "x-token", value: "b" }])
+    expect(inLanguage(twice instanceof InvalidService ? twice.message : "", "fr"))
+      .toBe("En-têtes d'accès\u00a0: x-token est donné deux fois")
     // The web addresses saved for the service keep its access headers.
     expect(mergedWeb({ webUrl: "http://umbrel.local:7878" }, before)).toEqual({
       ...before,
@@ -572,6 +601,12 @@ describe("services page", () => {
       outcome: "refused",
       message: "Transmission refused the login (HTTP 401)"
     })
+    const french = (...answer: Parameters<typeof verdict>) => inLanguage(verdict(...answer).message, "fr")
+    expect(french("transmission", 401, "Unauthorized")).toBe("Transmission a refusé les identifiants (HTTP 401)")
+    expect(french("plex", 401, "")).toBe("Plex a refusé la clé (HTTP 401)")
+    expect(french("radarr", 502, "")).toBe("Radarr a répondu HTTP 502")
+    expect(french("seerr", 200, "{}")).toBe("Seerr joint")
+    expect(french("radarr", 200, "{\"version\":\"6.0.4\"}")).toBe("Radarr 6.0.4")
     // Deluge's `daemon.get_version`, rTorrent's `system.client_version`, as recorded.
     expect(verdict("deluge", 200, "{\"result\": \"2.1.2.dev0\", \"error\": null, \"id\": 1}")).toEqual({
       outcome: "ok",
@@ -701,7 +736,12 @@ describe("services page", () => {
         (yield* request("PUT", "/home-api/services/jellyfin", { cookie, body: { url: "http://j:8096", secret: "k" } }))
           .status
       ).toBe(409)
-      expect((yield* request("DELETE", "/home-api/services/jellyfin", { cookie })).status).toBe(409)
+      const fromEnvironment = yield* request("DELETE", "/home-api/services/jellyfin", { cookie })
+      expect(fromEnvironment.status).toBe(409)
+      expect(inLanguage(fromEnvironment.json.message, "en"))
+        .toBe("Set by QUAI_JELLYFIN_* on Quai Home: change it there")
+      expect(inLanguage(fromEnvironment.json.message, "fr"))
+        .toBe("Défini par QUAI_JELLYFIN_* sur Quai Home\u00a0: modifiez-le là-bas")
       expect(
         (yield* request("PUT", "/home-api/services/sonarr", { cookie, body: { url: "http://sonarr:8989" } })).status
       ).toBe(400)

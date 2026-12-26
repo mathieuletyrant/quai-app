@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { inLanguage } from "@quai/api"
 import { c411 } from "@quai/domain/trackers/c411.ts"
 import { Effect, Fiber, FileSystem, Layer, PubSub } from "effect"
 import { TestClock } from "effect/testing"
@@ -95,6 +96,16 @@ describe("a tracker's check", () => {
       message: "C411 answered what Quai can't read"
     })
   })
+
+  it("says it in French too: the ratio as French writes it, a key refused in the console's words", () => {
+    const french = (status: number, body: string) => inLanguage(trackerCheck(c411, status, body).message, "fr")
+    expect(french(200, JSON.stringify(profile(482, 200)))).toBe("Ratio 2,41")
+    expect(french(200, JSON.stringify({ ...profile(300, 100), freeleech: { active: true } })))
+      .toBe("Ratio 3,00 · Freeleech")
+    expect(french(403, "{}")).toBe("Clé refusée (HTTP 403)")
+    expect(french(502, "")).toBe("C411 a répondu HTTP 502")
+    expect(french(200, "<html>")).toBe("C411 a répondu quelque chose que Quai ne sait pas lire")
+  })
 })
 
 /** Prowlarr answers its indexers with `indexers`, or doesn't answer at all. */
@@ -167,8 +178,12 @@ describe("the trackers followed", () => {
       const { layer } = yield* accounts()
       yield* Effect.gen(function*() {
         const trackers = yield* TrackerAccounts
-        expect((yield* Effect.flip(trackers.save("c411", "   "))).message).toBe("The key is missing")
-        expect((yield* Effect.flip(trackers.save("t411", "key"))).message).toBe("Quai doesn't read t411")
+        const empty = (yield* Effect.flip(trackers.save("c411", "   "))).message
+        expect(inLanguage(empty, "en")).toBe("The key is missing")
+        expect(inLanguage(empty, "fr")).toBe("Il manque la clé")
+        const unknown = (yield* Effect.flip(trackers.save("t411", "key"))).message
+        expect(inLanguage(unknown, "en")).toBe("Quai doesn't read t411")
+        expect(inLanguage(unknown, "fr")).toBe("Quai ne lit pas t411")
         expect((yield* Effect.flip(trackers.remove("t411")))._tag).toBe("InvalidTracker")
         expect((yield* Effect.flip(trackers.check("t411")))._tag).toBe("InvalidTracker")
         expect(yield* trackers.followed).toEqual([])
@@ -229,7 +244,9 @@ describe("reading a tracker's account", () => {
       yield* Effect.gen(function*() {
         const trackers = yield* TrackerAccounts
         yield* trackers.save("c411", "key")
-        expect((yield* Effect.flip(trackers.read("c411"))).message).toBe("too large")
+        const tooLarge = (yield* Effect.flip(trackers.read("c411"))).message
+        expect(inLanguage(tooLarge, "en")).toBe("too large")
+        expect(inLanguage(tooLarge, "fr")).toBe("trop volumineux")
       }).pipe(Effect.provide(layer))
     }))
 
@@ -239,8 +256,12 @@ describe("reading a tracker's account", () => {
       const { layer } = yield* accounts({ seen, sites: () => ({ json: {} }) })
       yield* Effect.gen(function*() {
         const trackers = yield* TrackerAccounts
-        expect((yield* Effect.flip(trackers.read("c411"))).message).toBe("c411 isn't followed")
-        expect((yield* Effect.flip(trackers.read("t411"))).message).toBe("t411 isn't followed")
+        const unfollowed = (yield* Effect.flip(trackers.read("c411"))).message
+        expect(inLanguage(unfollowed, "en")).toBe("c411 isn't followed")
+        expect(inLanguage(unfollowed, "fr")).toBe("c411 n'est pas suivi")
+        expect(inLanguage((yield* Effect.flip(trackers.read("t411"))).message, "en")).toBe("t411 isn't followed")
+        // The whole message, a said reason inside it, reads as one French sentence.
+        expect(inLanguage((yield* trackers.check("c411")).message, "fr")).toBe("C411\u00a0: c411 n'est pas suivi")
         expect(yield* trackers.check("c411")).toEqual({
           outcome: "unreachable",
           message: "C411: c411 isn't followed"
@@ -255,7 +276,10 @@ describe("reading a tracker's account", () => {
       yield* Effect.gen(function*() {
         const trackers = yield* TrackerAccounts
         yield* trackers.save("v3x", "key")
-        expect((yield* Effect.flip(trackers.read("v3x"))).message).toBe("unreachable")
+        const unreached = (yield* Effect.flip(trackers.read("v3x"))).message
+        expect(inLanguage(unreached, "en")).toBe("unreachable")
+        expect(inLanguage(unreached, "fr")).toBe("injoignable")
+        expect(inLanguage((yield* trackers.check("v3x")).message, "fr")).toBe("V3X\u00a0: injoignable")
         expect(yield* trackers.check("v3x")).toEqual({ outcome: "unreachable", message: "V3X: unreachable" })
       }).pipe(Effect.provide(unreachable.layer))
 
@@ -265,7 +289,9 @@ describe("reading a tracker's account", () => {
         yield* trackers.save("v3x", "key")
         const reading = yield* Effect.forkChild(Effect.flip(trackers.read("v3x")))
         yield* TestClock.adjust(trackerTimeoutMs)
-        expect((yield* Fiber.join(reading)).message).toBe("timed out")
+        const slow = (yield* Fiber.join(reading)).message
+        expect(inLanguage(slow, "en")).toBe("timed out")
+        expect(inLanguage(slow, "fr")).toBe("délai dépassé")
       }).pipe(Effect.provide(slow.layer))
     }))
 })
@@ -306,7 +332,9 @@ describe("the Trackers page's list, read", () => {
 
       const garbled = yield* accounts({ indexers: { not: "a list" } })
       yield* Effect.gen(function*() {
-        expect((yield* (yield* TrackerAccounts).setups).unread).toBe("Prowlarr answered what Quai can't read")
+        const unread = (yield* (yield* TrackerAccounts).setups).unread ?? ""
+        expect(inLanguage(unread, "en")).toBe("Prowlarr answered what Quai can't read")
+        expect(inLanguage(unread, "fr")).toBe("Prowlarr a répondu quelque chose que Quai ne sait pas lire")
       }).pipe(Effect.provide(garbled.layer))
     }))
 })

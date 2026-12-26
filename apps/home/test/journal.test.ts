@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { type JournalEntry, journalId } from "@quai/api"
+import { inLanguage, type JournalEntry, journalId } from "@quai/api"
 import { Effect, FileSystem, Layer, Scope } from "effect"
 import { TestClock } from "effect/testing"
 import { join } from "node:path"
@@ -157,6 +157,8 @@ describe("home journal", () => {
     ))
 })
 
+const inFrench = (text: string) => inLanguage(text, "fr")
+
 /** An entry as the journal lines' test reads it: its level, its source and its text. */
 const lineText = (entry: JournalEntry) => `${entry.level} ${entry.source} ${entry.text}`
 
@@ -184,6 +186,10 @@ describe("home journal lines", () => {
           expect(texts).toEqual([
             "warn radarr Quai Home can't reach Radarr: unreachable",
             "info radarr Quai Home reaches Radarr again"
+          ])
+          expect(texts.map(inFrench)).toEqual([
+            "warn radarr Quai Home ne peut pas joindre Radarr\u00a0: injoignable",
+            "info radarr Quai Home joint de nouveau Radarr"
           ])
         }).pipe(Effect.provide(layer))
       })

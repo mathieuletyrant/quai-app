@@ -1,7 +1,10 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vitest"
+import { showIn } from "../text.ts"
 import { cloudStateOf, homeStateOf, needsSettings, versionLabel } from "./shell.ts"
 
 const hosted = { configured: true, linked: true, url: "https://cloud.quai.stream", version: "2.5.0" }
+afterEach(() => showIn("en"))
+
 const own = { configured: true, linked: true, url: "http://cloud.lan:8787", version: "2.5.0" }
 
 describe("the Settings page", () => {
@@ -31,6 +34,16 @@ describe("Quai Cloud in the sidebar", () => {
     expect(cloudStateOf("offline", hosted)).toEqual({ tone: "danger", text: "Not connected" })
     expect(cloudStateOf("checking", hosted)).toEqual({ tone: "neutral", text: "Checking…" })
     expect(cloudStateOf("online", { configured: false, linked: false })).toEqual({ tone: "warn", text: "Not set" })
+  })
+
+  it("says the link's state in French, the version as it is", () => {
+    showIn("fr")
+    const { version: _, ...older } = hosted
+    expect(cloudStateOf("online", older).text).toBe("Connecté")
+    expect(cloudStateOf("offline", hosted).text).toBe("Non connecté")
+    expect(cloudStateOf("checking", hosted).text).toBe("Vérification…")
+    expect(cloudStateOf("online", { configured: false, linked: false }).text).toBe("Non défini")
+    expect(cloudStateOf("online", hosted).text).toBe("v2.5.0")
   })
 
   it("writes a release's version with a v, anything else as is", () => {

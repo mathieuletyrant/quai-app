@@ -9,6 +9,7 @@ import {
 import { useEffect, useState } from "react"
 import { call, useLink } from "../../client.ts"
 import { useLoad } from "../../load.ts"
+import { tell } from "../../text.ts"
 import {
   Async,
   Button,
@@ -54,13 +55,21 @@ const liveCap = 500
 const pageSize = 100
 
 const levels = [
-  { value: "info", label: "All" },
-  { value: "warn", label: "Warnings" },
-  { value: "error", label: "Errors" }
+  { value: "info", label: tell({ en: "All", fr: "Tout" }) },
+  { value: "warn", label: tell({ en: "Warnings", fr: "Avertissements" }) },
+  { value: "error", label: tell({ en: "Errors", fr: "Erreurs" }) }
 ] as const
 
 const subtitle = (paused: boolean) =>
-  paused ? "Paused: new lines wait until you resume." : "What Quai did, live. Quai Home keeps 7 days of it."
+  paused
+    ? tell({
+      en: "Paused: new lines wait until you resume.",
+      fr: "En pause\u00a0: les nouvelles lignes attendent que vous repreniez."
+    })
+    : tell({
+      en: "What Quai did, live. Quai Home keeps 7 days of it.",
+      fr: "Ce que Quai a fait, en direct. Quai Home en garde 7\u00a0jours."
+    })
 
 /** `value`, once it stopped changing for `ms`. */
 function useSettled<A>(value: A, ms: number) {
@@ -141,20 +150,23 @@ export function JournalPage() {
 
   return (
     <>
-      <PageBar title="Journal" subtitle={subtitle(frozenAt !== null)}>
+      <PageBar title={tell({ en: "Journal", fr: "Journal" })} subtitle={subtitle(frozenAt !== null)}>
         <LiveState paused={frozenAt !== null} />
         <Button
           variant="secondary"
           icon={frozenAt === null ? "pause" : "play"}
           onClick={frozenAt === null ? pause : jumpToLatest}
         >
-          {frozenAt === null ? "Pause" : "Resume"}
+          {frozenAt === null ? tell({ en: "Pause", fr: "Pause" }) : tell({ en: "Resume", fr: "Reprendre" })}
         </Button>
       </PageBar>
       {/* Room at the bottom for "Jump to latest", over the last lines. */}
       <PageBody className="pb-24 md:pb-24">
         <FilterBar filters={filters} search={search} onFilters={setFilters} onSearch={setSearch} />
-        <ErrorCallout error={history.error} title="Couldn't read the journal" />
+        <ErrorCallout
+          error={history.error}
+          title={tell({ en: "Couldn't read the journal", fr: "Impossible de lire le journal" })}
+        />
         <Async
           state={history}
           loading={
@@ -194,7 +206,7 @@ function LiveState({ paused }: { paused: boolean }) {
       )}
     >
       <StatusDot tone={paused ? "neutral" : "accent"} pulse={!paused} />
-      {paused ? "Paused" : "Live"}
+      {paused ? tell({ en: "Paused", fr: "En pause" }) : tell({ en: "Live", fr: "En direct" })}
     </span>
   )
 }
@@ -213,7 +225,7 @@ function FilterBar({ filters, search, onFilters, onSearch }: {
         onChange={(sources) => onFilters((current) => ({ ...current, sources }))}
       />
       <Segmented
-        label="Level"
+        label={tell({ en: "Level", fr: "Niveau" })}
         value={filters.level}
         options={levels}
         onChange={(level) => onFilters((current) => ({ ...current, level }))}
@@ -230,8 +242,8 @@ function FilterBar({ filters, search, onFilters, onSearch }: {
       )}
       <SearchField
         className="w-full sm:ml-auto sm:w-64"
-        placeholder="Search the journal"
-        aria-label="Search the journal"
+        placeholder={tell({ en: "Search the journal", fr: "Rechercher dans le journal" })}
+        aria-label={tell({ en: "Search the journal", fr: "Rechercher dans le journal" })}
         value={search}
         onChange={(event) => onSearch(event.target.value)}
       />
@@ -259,7 +271,7 @@ function SourcePicker(
     >
       {() => (
         <>
-          <MenuLabel>Sources</MenuLabel>
+          <MenuLabel>{tell({ en: "Sources", fr: "Sources" })}</MenuLabel>
           {journalSources.map((source) => (
             <MenuItem
               key={source}
@@ -272,7 +284,9 @@ function SourcePicker(
             </MenuItem>
           ))}
           <MenuSeparator />
-          <MenuItem icon="reset" disabled={sources.length === 0} onClick={() => onChange([])}>All sources</MenuItem>
+          <MenuItem icon="reset" disabled={sources.length === 0} onClick={() => onChange([])}>
+            {tell({ en: "All sources", fr: "Toutes les sources" })}
+          </MenuItem>
         </>
       )}
     </Popover>
@@ -313,20 +327,33 @@ function JournalHistory({ first, filters, live, frozenAt, onSubject }: {
   return (
     <>
       {first.kept === "memory" && (
-        <Callout tone="warn" icon="unlink" title="Only the last lines">
-          Quai Home is offline, or too old to keep a journal: this is what Quai Cloud holds in memory. The 7-day history
-          comes back with it.
+        <Callout
+          tone="warn"
+          icon="unlink"
+          title={tell({ en: "Only the last lines", fr: "Seulement les dernières lignes" })}
+        >
+          {tell({
+            en:
+              "Quai Home is offline, or too old to keep a journal: this is what Quai Cloud holds in memory. The 7-day history comes back with it.",
+            fr:
+              "Quai Home est hors ligne, ou trop ancien pour tenir un journal\u00a0: voici ce que Quai Cloud garde en mémoire. L'historique de 7\u00a0jours revient avec lui."
+          })}
         </Callout>
       )}
       {/* Clipped, not hidden: the day headings stay sticky. */}
       <Panel flush className="overflow-clip">
         <JournalLines lines={lines} now={now} fresh={live.fresh} onSubject={onSubject} />
       </Panel>
-      <ErrorCallout error={error} title="Couldn't read older lines" />
+      <ErrorCallout
+        error={error}
+        title={tell({ en: "Couldn't read older lines", fr: "Impossible de lire les lignes plus anciennes" })}
+      />
       {more && (
         <div className="flex justify-center">
           <Button variant="secondary" icon="arrowDown" disabled={loading} onClick={loadOlder}>
-            {loading ? "Loading…" : "Load older"}
+            {loading
+              ? tell({ en: "Loading…", fr: "Chargement…" })
+              : tell({ en: "Load older", fr: "Charger les plus anciennes" })}
           </Button>
         </div>
       )}
@@ -342,8 +369,12 @@ function JournalLines({ lines, now, fresh, onSubject }: {
 }) {
   if (lines.length === 0) {
     return (
-      <EmptyState icon="journal" title="Nothing here yet">
-        What Quai does shows here as it happens: webhooks, Live Activities, pushes, buttons pressed.
+      <EmptyState icon="journal" title={tell({ en: "Nothing here yet", fr: "Rien ici pour l'instant" })}>
+        {tell({
+          en: "What Quai does shows here as it happens: webhooks, Live Activities, pushes, buttons pressed.",
+          fr:
+            "Ce que Quai fait s'affiche ici au fur et à mesure\u00a0: webhooks, Activités en direct, push, boutons pressés."
+        })}
       </EmptyState>
     )
   }
@@ -390,14 +421,23 @@ function RowTags({ line, onSubject }: { line: JournalEntry; onSubject: () => voi
       {metadata.map((item) => <LogTag key={item.label} icon="info" title={metadatumLabel(item)}>{item.value}</LogTag>)}
       {line.deviceName !== undefined && <LogTag icon="phone">{line.deviceName}</LogTag>}
       {line.title !== undefined && line.subject !== undefined && (
-        <LogTag icon="filter" title={`Only ${line.title}`} onClick={onSubject}>{line.title}</LogTag>
+        <LogTag
+          icon="filter"
+          title={tell({ en: `Only ${line.title}`, fr: `Seulement ${line.title}` })}
+          onClick={onSubject}
+        >
+          {line.title}
+        </LogTag>
       )}
     </>
   )
 }
 
 /** "Indexer: C411 (Prowlarr)", a metadata tag's hover. */
-const metadatumLabel = (item: JournalMetadatum) => `${item.label}: ${item.value}`
+const metadatumLabel = (item: JournalMetadatum) =>
+  tell({ en: `${item.label}: ${item.value}`, fr: `${item.label}\u00a0: ${item.value}` })
+
+const jumpToLatestLabel = tell({ en: "Jump to latest", fr: "Revenir aux dernières lignes" })
 
 /** Back to the newest lines: shown while paused with lines waiting, or scrolled away. */
 function JumpToLatest({ held, away, onJump }: { held: number; away: boolean; onJump: () => void }) {
@@ -405,7 +445,7 @@ function JumpToLatest({ held, away, onJump }: { held: number; away: boolean; onJ
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
       <Button className="pointer-events-auto shadow-pop" icon="arrowUp" onClick={onJump}>
-        {held > 0 ? `Jump to latest · ${heldLabel(held)}` : "Jump to latest"}
+        {held > 0 ? `${jumpToLatestLabel} · ${heldLabel(held)}` : jumpToLatestLabel}
       </Button>
     </div>
   )

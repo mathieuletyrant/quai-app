@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import { isNotReady } from "../client.ts"
+import { tell } from "../text.ts"
 import { cx } from "./cx.ts"
 import { Icon, type IconName } from "./icons.tsx"
 
@@ -82,8 +83,8 @@ export function EmptyState({ icon, title, children, action, compact }: {
 /** In place of what a page couldn't read because Quai Home was still starting: it reads again in a moment. */
 export function NotReadyState({ what }: { what: string }) {
   return (
-    <EmptyState icon="refresh" title="Quai Home is starting">
-      {what} will be here in a moment.
+    <EmptyState icon="refresh" title={tell({ en: "Quai Home is starting", fr: "Quai Home démarre" })}>
+      {tell({ en: `${what} will be here in a moment.`, fr: `${what}\u00a0: ici dans un instant.` })}
     </EmptyState>
   )
 }
