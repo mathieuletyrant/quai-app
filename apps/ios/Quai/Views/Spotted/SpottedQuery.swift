@@ -137,6 +137,14 @@ enum SpottedCell: Equatable, Identifiable {
         case let .title(spotted): spotted.id
         }
     }
+
+    /// When its Share was sent, epoch seconds.
+    var date: Double {
+        switch self {
+        case let .share(share): share.sharedAt
+        case let .title(spotted): spotted.spottedAt
+        }
+    }
 }
 
 /// What Spotted shows of its list: a kind, which titles, a genre, a source, an order and a search.
@@ -197,9 +205,20 @@ struct SpottedQuery: Equatable {
         return list.shares.filter { $0.source == source }
     }
 
-    /// Spotted's cells: the Shares without a title first, then the titles.
+    /// Spotted's cells: the Shares being identified first, then the titles; a Share nothing was spotted in sits
+    /// where its date puts it among the titles recently spotted, and after the titles in any other order.
     func cells(of list: Components.Schemas.Spotted) -> [SpottedCell] {
-        shares(of: list).map(SpottedCell.share) + titles(of: list.items).map(SpottedCell.title)
+        let shares = shares(of: list)
+        let identifying = shares.filter(\.identification.isIdentifying).map(SpottedCell.share)
+        let ended = shares.filter { !$0.identification.isIdentifying }.map(SpottedCell.share)
+        let titles = titles(of: list.items).map(SpottedCell.title)
+        guard sort == .recent else { return identifying + titles + ended }
+        let dated = titles + ended
+        // Of the same second, the title first: Swift's sort promises no order between equals.
+        let latestFirst = dated.indices.sorted { left, right in
+            dated[left].date == dated[right].date ? left < right : dated[left].date > dated[right].date
+        }
+        return identifying + latestFirst.map { dated[$0] }
     }
 }
 
