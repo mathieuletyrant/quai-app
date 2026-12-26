@@ -79,7 +79,7 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
         request: HttpClientRequest.HttpClientRequest
       ) =>
         client.execute(request).pipe(
-          Effect.mapError((cause) => new ServiceError({ service, message: unreachable, cause }))
+          Effect.mapError((cause) => new ServiceError({ service, message: unreachable, why: "unreachable", cause }))
         )
 
       return {
@@ -101,7 +101,9 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
               case "bazarr":
               case "spotarr": {
                 const endpoint = endpoints[service]
-                if (endpoint === null) return Effect.fail(new ServiceError({ service, message: notConfigured }))
+                if (endpoint === null) {
+                  return Effect.fail(new ServiceError({ service, message: notConfigured, why: "notConfigured" }))
+                }
                 const key = Redacted.value(endpoint.apiKey)
                 return send(
                   service,
@@ -114,31 +116,31 @@ export class ServiceAuth extends Context.Service<ServiceAuth, {
               case "maintainerr": {
                 const endpoint = endpoints[service]
                 return endpoint === null
-                  ? Effect.fail(new ServiceError({ service, message: notConfigured }))
+                  ? Effect.fail(new ServiceError({ service, message: notConfigured, why: "notConfigured" }))
                   : send(service, request.pipe(HttpClientRequest.prependUrl(endpoint.url), withLogin(endpoint)))
               }
               case "rtorrent": {
                 const endpoint = endpoints[service]
                 return endpoint === null
-                  ? Effect.fail(new ServiceError({ service, message: notConfigured }))
+                  ? Effect.fail(new ServiceError({ service, message: notConfigured, why: "notConfigured" }))
                   : send(service, request.pipe(atRpcAddress(endpoint.url), withLogin(endpoint)))
               }
               case "deluge": {
                 const endpoint = endpoints.deluge
                 return endpoint === null
-                  ? Effect.fail(new ServiceError({ service, message: notConfigured }))
+                  ? Effect.fail(new ServiceError({ service, message: notConfigured, why: "notConfigured" }))
                   : delugeExchange(endpoint, delugeCookies, (ready) => send(service, ready))(request)
               }
               case "transmission": {
                 const endpoint = endpoints.transmission
                 return endpoint === null
-                  ? Effect.fail(new ServiceError({ service, message: notConfigured }))
+                  ? Effect.fail(new ServiceError({ service, message: notConfigured, why: "notConfigured" }))
                   : transmissionExchange(endpoint, transmissionIds, (ready) => send(service, ready))(request)
               }
               case "qbittorrent": {
                 const endpoint = endpoints.qbittorrent
                 return endpoint === null
-                  ? Effect.fail(new ServiceError({ service, message: notConfigured }))
+                  ? Effect.fail(new ServiceError({ service, message: notConfigured, why: "notConfigured" }))
                   : Effect.flatMap(qbittorrentFor(endpoint, accessHeaders.qbittorrent), (session) => session(request))
               }
             }
@@ -225,7 +227,11 @@ const qbittorrentSession = (client: HttpClient.HttpClient, config: LoginEndpoint
       client.execute(request.pipe(
         HttpClientRequest.prependUrl(config.url),
         session === null ? (unchanged) => unchanged : HttpClientRequest.setHeader("Cookie", session)
-      )).pipe(Effect.mapError((cause) => error(unreachable, cause)))
+      )).pipe(
+        Effect.mapError((cause) =>
+          new ServiceError({ service: "qbittorrent", message: unreachable, why: "unreachable", cause })
+        )
+      )
 
     return (request: HttpClientRequest.HttpClientRequest) =>
       Effect.gen(function*() {

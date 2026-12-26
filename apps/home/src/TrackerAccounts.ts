@@ -8,7 +8,7 @@ import {
 } from "@quai/api"
 import { HomeError } from "@quai/domain/home/HomeLink.ts"
 import { trackerAdapter, trackerAdapters, trackerOfDefinition } from "@quai/domain/trackers/All.ts"
-import { shownRatio, type TrackerAdapter, trackerRead } from "@quai/domain/trackers/TrackerAdapter.ts"
+import { keyRefused, shownRatio, type TrackerAdapter, trackerRead } from "@quai/domain/trackers/TrackerAdapter.ts"
 import { Context, Effect, FileSystem, Layer, Option, PubSub, Ref, Schema, type Scope, Semaphore } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
 import { join } from "node:path"
@@ -80,7 +80,7 @@ export const trackerCheck = (adapter: TrackerAdapter, status: number, body: stri
     return { outcome: "ok", message: `Ratio ${shownRatio(read.account.ratio)}${freeleech}`, ratio: read.account.ratio }
   }
   // A key refused is in English alone for the app (`trackerRead`): the console reads it in its own language.
-  if (read.refused) return { outcome: "refused", message: say("trackerAccounts.keyRefused", { status }) }
+  if (read.refused) return { outcome: "refused", message: keyRefused(read.status) }
   return { outcome: "failed", message: read.reason }
 }
 

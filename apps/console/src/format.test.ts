@@ -5,7 +5,6 @@ import { showIn } from "./text.ts"
 afterEach(() => showIn("en"))
 
 describe("a duration", () => {
-  // The edges: under an hour in minutes, under two days in hours, then in days.
   const minutes = [0, 1, 4, 59, 60, 180, 2879, 2880, 4320]
 
   it("reads in minutes, then hours up to two days, then days", () => {

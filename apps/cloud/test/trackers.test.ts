@@ -122,7 +122,12 @@ describe("the trackers' adapters", () => {
       _tag: "Read",
       account: { ratio: 1.5 }
     })
-    expect(trackerRead(v3x, 401, "")).toEqual({ _tag: "NotRead", reason: "Key refused (HTTP 401)", refused: true })
+    expect(trackerRead(v3x, 401, "")).toEqual({
+      _tag: "NotRead",
+      reason: "Key refused (HTTP 401)",
+      refused: true,
+      status: 401
+    })
     expect(trackerRead(v3x, 500, "")).toEqual({ _tag: "NotRead", reason: "V3X answered HTTP 500", refused: false })
     expect(trackerRead(v3x, 200, "<html>")).toMatchObject({ reason: "V3X answered what Quai can't read" })
   })
@@ -208,7 +213,7 @@ describe("the ratio readings, worked out", () => {
 
   it("a failure is kept since its first time, with the last reading; a reading clears it", () => {
     const read = { _tag: "Read", account: { ratio: 2, uploadedBytes: 20 } } as const
-    const failed = { _tag: "NotRead", reason: "Key refused (HTTP 403)", refused: true } as const
+    const failed = { _tag: "NotRead", reason: "Key refused (HTTP 403)", refused: true, status: 403 } as const
     const first = statusAfter(undefined, read, now)
     expect(first).toEqual({ triedAt: now, readAt: now, ratio: 2, uploadedBytes: 20 })
     const pointed = { ratio: 2, bonusPoints: 11411, bonusPointsPerHour: 58, seeding: 77 }
@@ -238,7 +243,7 @@ describe("the ratio readings, worked out", () => {
   })
 
   it("the journal hears when a read starts failing and when it reads again, once", () => {
-    const failed = { _tag: "NotRead", reason: "Key refused (HTTP 403)", refused: true } as const
+    const failed = { _tag: "NotRead", reason: "Key refused (HTTP 403)", refused: true, status: 403 } as const
     const read = { _tag: "Read", account: { ratio: 2 } } as const
     expect(readNote(c411, undefined, failed)).toEqual({
       level: "warn",
@@ -253,7 +258,7 @@ describe("the ratio readings, worked out", () => {
   })
 
   it("the journal's lines on a read are in French too, a key refused included", () => {
-    const refused = { _tag: "NotRead", reason: "Key refused (HTTP 403)", refused: true } as const
+    const refused = { _tag: "NotRead", reason: "Key refused (HTTP 403)", refused: true, status: 403 } as const
     const french = (note: { readonly text: string } | undefined) => inLanguage(note?.text ?? "", "fr")
     expect(french(readNote(c411, undefined, refused))).toBe(
       "Le ratio de C411 ne peut pas être lu\u00a0: Clé refusée (HTTP 403)"

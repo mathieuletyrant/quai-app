@@ -10,11 +10,12 @@ import { type CallAnswer, Calls } from "../src/Calls.ts"
 import { CloudSeen } from "../src/CloudSeen.ts"
 import { ConsoleAuth, sessionMs, sessionToken, validToken } from "../src/ConsoleAuth.ts"
 import { ConsoleRelayLive, HomeApiLive, OpenApiLive, openApiPath } from "../src/ConsoleServer.ts"
+import { ServiceError } from "../src/Errors.ts"
 import { HomeKey } from "../src/HomeKey.ts"
 import { Link, type LinkDiagnostics } from "../src/Link.ts"
 import { LocalHome, startingMessage } from "../src/LocalHome.ts"
 import { ServiceAuth } from "../src/ServiceAuth.ts"
-import { verdict } from "../src/ServiceCheck.ts"
+import { checkService, verdict } from "../src/ServiceCheck.ts"
 import { endpointOf, merged, mergedWeb, ServiceSettings } from "../src/ServiceSettings.ts"
 import { configLayer, NodeFileSystem, tempDir, trackerAccountsLayer } from "./config.ts"
 import { fakeHttp, type Seen } from "./fakeHttp.ts"
@@ -416,6 +417,24 @@ describe("services page", () => {
       })
       expect(refused.json.check.outcome).toBe("refused")
     }).pipe(Effect.provide(layer))
+  })
+
+  it.effect("a check says which failure it is by what Quai Home knows of it, whatever its words", () => {
+    // Stands for the services' credentials: every request fails the way given.
+    const failing = (error: ServiceError) =>
+      Layer.succeed(ServiceAuth, ServiceAuth.of({ configured: Effect.succeed([]), execute: () => Effect.fail(error) }))
+    const checked = (error: ServiceError) => checkService("radarr").pipe(Effect.provide(failing(error)))
+    return Effect.gen(function*() {
+      // The words are another module's and may change: the outcome doesn't follow them.
+      const unreachable = yield* checked(new ServiceError({ service: "radarr", message: "gone", why: "unreachable" }))
+      expect(unreachable.outcome).toBe("unreachable")
+      expect(inLanguage(unreachable.message, "fr")).toBe("Radarr ne répond pas à cette adresse")
+      const notSet = yield* checked(new ServiceError({ service: "radarr", message: "no key", why: "notConfigured" }))
+      expect(notSet).toEqual({ outcome: "failed", message: "Radarr: no key" })
+      // A failure Quai Home has no name for is the service refusing, with its own words.
+      const refused = yield* checked(new ServiceError({ service: "radarr", message: "unreachable" }))
+      expect(refused).toEqual({ outcome: "refused", message: "Radarr: unreachable" })
+    })
   })
 
   it("checks the access headers it saves: left out they stay, none sent they go, one that can't be used is refused", () => {

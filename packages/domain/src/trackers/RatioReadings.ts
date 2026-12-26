@@ -22,7 +22,13 @@ import { Journal } from "../journal/Journal.ts"
 import { hourMs, monthOf, periodStart, resolution } from "../storage/DiskReadings.ts"
 import { allFinished, FinishedTorrents } from "../storage/FinishedTorrents.ts"
 import { inPriorityOrder, trackerAdapters } from "./All.ts"
-import { type TrackerAccount, type TrackerAdapter, type TrackerRead, trackerRead } from "./TrackerAdapter.ts"
+import {
+  keyRefused,
+  type TrackerAccount,
+  type TrackerAdapter,
+  type TrackerRead,
+  trackerRead
+} from "./TrackerAdapter.ts"
 import { downloadsOf, siteOfUrl, withRatioEffects } from "./TrackerDownloads.ts"
 import {
   disabledByQuai,
@@ -126,7 +132,7 @@ export const statusAfter = (before: TrackerStatus | undefined, read: TrackerRead
 
 /** A key refused keeps its English reason for the app (`trackerRead`): the journal's line says it in every language. */
 const reasonInEveryLanguage = (read: Extract<TrackerRead, { readonly _tag: "NotRead" }>) =>
-  read.refused ? read.reason.replace("Key refused", say("ratioReadings.keyRefused")) : read.reason
+  read.refused ? keyRefused(read.status) : read.reason
 
 /** The journal's line when a read starts failing, or reads again: nothing while it stays as it was. */
 export const readNote = (

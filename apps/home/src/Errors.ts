@@ -5,6 +5,8 @@ import { Data } from "effect"
 export class ServiceError extends Data.TaggedError("ServiceError")<{
   readonly service: HomeProtocol.HomeService
   readonly message: string
+  /** Which failure it is, when Quai Home itself knows: the service gave no answer, or it has no address or key. */
+  readonly why?: "unreachable" | "notConfigured"
   readonly cause?: unknown
 }> {}
 

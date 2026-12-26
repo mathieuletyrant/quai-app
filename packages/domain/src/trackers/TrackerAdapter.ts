@@ -124,7 +124,12 @@ export const decodedAccount =
 /** What a read of the account gave: the account, or why not, in words. */
 export type TrackerRead =
   | { readonly _tag: "Read"; readonly account: TrackerAccount }
-  | { readonly _tag: "NotRead"; readonly reason: string; readonly refused: boolean }
+  | { readonly _tag: "NotRead"; readonly reason: string; readonly refused: false }
+  /** The key refused: `reason` is what the app knows it by, `status` what the tracker answered. */
+  | { readonly _tag: "NotRead"; readonly reason: string; readonly refused: true; readonly status: number }
+
+/** A key refused, as the journal and the console say it, in every language. */
+export const keyRefused = (status: number): string => say("trackerAdapter.keyRefused", { status })
 
 const parseJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))
 
@@ -132,7 +137,7 @@ const parseJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknow
 export const trackerRead = (adapter: TrackerAdapter, status: number, body: string): TrackerRead => {
   if (status === 401 || status === 403) {
     // English alone: the app knows a key refused by these words, and says it in its own language.
-    return { _tag: "NotRead", reason: `Key refused (HTTP ${status})`, refused: true }
+    return { _tag: "NotRead", reason: `Key refused (HTTP ${status})`, refused: true, status }
   }
   if (status < 200 || status >= 300) {
     return {

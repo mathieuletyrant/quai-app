@@ -1,4 +1,4 @@
-import { type HomeProtocol, inLanguage, journalSourceNames, say, type ServiceCheck } from "@quai/api"
+import { type HomeProtocol, journalSourceNames, say, type ServiceCheck } from "@quai/api"
 import { BazarrStatus, bazarrStatusRead } from "@quai/domain/integrations/bazarr.ts"
 import { probes } from "@quai/domain/integrations/health.ts"
 import { xmlRpcAnswer } from "@quai/domain/integrations/xmlRpc.ts"
@@ -172,12 +172,12 @@ const reachService = (service: HomeProtocol.HomeService) =>
       Effect.timeout("10 seconds"),
       Effect.catch((error): Effect.Effect<ServiceCheck> => {
         const name = journalSourceNames[service]
-        // Which failure it is, by its English words: the message is in every language.
-        const why = error._tag === "ServiceError" ? inLanguage(error.message, "en") : "unreachable"
+        // Anything but a `ServiceError` is the request itself failing: no answer either.
+        const why = error._tag === "ServiceError" ? error.why : "unreachable"
         return Effect.succeed(
           why !== "unreachable"
             ? {
-              outcome: why === "not configured" ? "failed" : "refused",
+              outcome: why === "notConfigured" ? "failed" : "refused",
               message: say("serviceCheck.failed", { service: name, message: error.message })
             }
             : {
