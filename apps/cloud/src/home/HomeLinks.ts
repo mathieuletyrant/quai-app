@@ -207,7 +207,7 @@ export class HomeLinks extends Context.Service<HomeLinks, {
               Effect.fail(
                 new HomeError({
                   reason: "timeout",
-                  message: say({ en: "Quai Home didn't answer in time", fr: "Quai Home n'a pas répondu à temps" })
+                  message: say("cloudHomeLinks.notAnswered")
                 })
               )
           }),

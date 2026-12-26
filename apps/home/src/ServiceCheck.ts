@@ -93,21 +93,18 @@ export const verdict = (service: HomeProtocol.HomeService, status: number, body:
   const name = journalSourceNames[service]
   if (status === 401 || status === 403) {
     const message = takesLogin(service)
-      ? say({
-        en: `${name} refused the login (HTTP ${status})`,
-        fr: `${name} a refusé les identifiants (HTTP ${status})`
-      })
-      : say({ en: `${name} refused the key (HTTP ${status})`, fr: `${name} a refusé la clé (HTTP ${status})` })
+      ? say("serviceCheck.loginRefused", { service: name, status })
+      : say("serviceCheck.keyRefused", { service: name, status })
     return { outcome: "refused", message }
   }
   if (status < 200 || status >= 300) {
     return {
       outcome: "failed",
-      message: say({ en: `${name} answered HTTP ${status}`, fr: `${name} a répondu HTTP ${status}` })
+      message: say("serviceCheck.answered", { service: name, status })
     }
   }
   return Option.match(Option.map(versionOf(service, body), (raw) => raw.replace(/^v/, "")), {
-    onNone: () => ({ outcome: "ok", message: say({ en: `${name} reached`, fr: `${name} joint` }) }),
+    onNone: () => ({ outcome: "ok", message: say("serviceCheck.reached", { service: name }) }),
     onSome: (versionNumber) => ({ outcome: "ok", message: `${name} ${versionNumber}`, version: versionNumber })
   })
 }
@@ -129,18 +126,12 @@ export const scopePaths: Partial<Record<HomeProtocol.HomeService, ReadonlyArray<
     {
       path: "/api/v1/events?limit=1",
       scope: "events:read",
-      without: say({
-        en: "nothing it deletes is said to be gone",
-        fr: "rien de ce qu'il supprime n'est signalé comme parti"
-      })
+      without: say("serviceCheck.withoutEvents")
     },
     {
       path: "/api/v1/tasks/delete_cleanup_candidates",
       scope: "tasks:read",
-      without: say({
-        en: "when it deletes is only the earliest",
-        fr: "le moment où il supprime n'est que le plus proche possible"
-      })
+      without: say("serviceCheck.withoutTasks")
     }
   ]
 }
@@ -150,10 +141,7 @@ export const withScope = (check: ServiceCheck, scope: ScopeCheck, status: number
   check.outcome === "ok" && (status === 401 || status === 403)
     ? {
       ...check,
-      message: say({
-        en: `${check.message} · the key lacks ${scope.scope}: ${scope.without}`,
-        fr: `${check.message} · il manque ${scope.scope} à la clé\u00a0: ${scope.without}`
-      })
+      message: say("serviceCheck.scopeLacking", { check: check.message, scope: scope.scope, without: scope.without })
     }
     : check
 
@@ -190,14 +178,11 @@ const reachService = (service: HomeProtocol.HomeService) =>
           why !== "unreachable"
             ? {
               outcome: why === "not configured" ? "failed" : "refused",
-              message: say({ en: `${name}: ${error.message}`, fr: `${name}\u00a0: ${error.message}` })
+              message: say("serviceCheck.failed", { service: name, message: error.message })
             }
             : {
               outcome: "unreachable",
-              message: say({
-                en: `${name} doesn't answer at this address`,
-                fr: `${name} ne répond pas à cette adresse`
-              })
+              message: say("serviceCheck.noAnswer", { service: name })
             }
         )
       })

@@ -117,30 +117,22 @@ const removalsOf = (titles: ReadonlyArray<SeedingOnlyTitle>, owners: Owners) => 
 }
 
 /** "About Time (2013)", "About Time (2013) and Andor · Season 1", "About Time (2013) and 2 more". */
-const titlesText = (titles: ReadonlyArray<string>) =>
-  titles.length <= 2
-    ? say({ en: titles.join(" and "), fr: titles.join(" et ") })
-    : say({ en: `${titles[0]} and ${titles.length - 1} more`, fr: `${titles[0]} et ${titles.length - 1} de plus` })
+const titlesText = (titles: ReadonlyArray<string>) => {
+  // None or one: no word of Quai's around it.
+  if (titles.length <= 1) return titles.join("")
+  if (titles.length === 2) return say("freeUpSpace.twoTitles", { first: titles[0]!, second: titles[1]! })
+  return say("freeUpSpace.titlesAndMore", { first: titles[0]!, more: titles.length - 1 })
+}
 
 /** "qbittorrent didn't answer", "qbittorrent, deluge didn't answer". */
 const didNotAnswer = (services: ReadonlyArray<string>) =>
-  say({
-    en: `${services.join(", ")} didn't answer`,
-    fr: `${services.join(", ")} ${services.length === 1 ? "n'a pas répondu" : "n'ont pas répondu"}`
-  })
+  sayCount("freeUpSpace.didNotAnswer", services.length, { services: services.join(", ") })
 
 /** "Removed 4 torrents that only seeded: ", before their titles. */
-const onlySeededRemoved = (torrents: number) =>
-  sayCount(torrents, {
-    en: [`Removed ${torrents} torrent that only seeded: `, `Removed ${torrents} torrents that only seeded: `],
-    fr: [
-      `Retrait de ${torrents} torrent en seed seulement\u00a0: `,
-      `Retrait de ${torrents} torrents en seed seulement\u00a0: `
-    ]
-  })
+const onlySeededRemoved = (torrents: number) => sayCount("freeUpSpace.onlySeededRemoved", torrents)
 
 /** A gone mark's words for what Free up space removed. */
-const freeUpSpaceWords = say({ en: "Free up space", fr: "Libérer de l'espace" })
+const freeUpSpaceWords = say("freeUpSpace.words")
 
 /** The hashes of the downloads in a queue, lowercase. */
 const queuedHashes = (records: ReadonlyArray<{ readonly downloadId?: string | null | undefined }>) =>
@@ -286,10 +278,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         if (!downloadClientsOf(yield* reads.services).some(canRemove)) {
           return yield* Effect.fail(
             new FreeUpSpaceFailed({
-              message: say({
-                en: "no download client that can remove torrents is reached",
-                fr: "aucun client de téléchargement capable de retirer des torrents n'est joint"
-              })
+              message: say("freeUpSpace.noClientReached")
             })
           )
         }
@@ -304,7 +293,7 @@ export class FreeUpSpace extends Context.Service<FreeUpSpace, {
         const removals = removalsOf(titles, owners)
         // One client: the space it gives back is the whole of it. Several: Quai can't tell each one's share.
         const size = sizeText(sizeBytes)
-        const back = removals.length === 1 ? say({ en: ` · ${size} back`, fr: ` · ${size} récupérés` }) : ""
+        const back = removals.length === 1 ? say("freeUpSpace.spaceBack", { size }) : ""
         // Each client its own removal, journaled as its own: one refusing stops there, what the others removed is gone.
         yield* Effect.forEach(removals, ({ client, hashes: theirs, titles: named }) =>
           journal.outcome(

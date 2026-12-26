@@ -209,10 +209,9 @@ const ConnectionOfPortTest = answer({ "port-is-open": Schema.optional(Schema.Boo
 /** Why Transmission refused what it answered 200 to, in its words. */
 const refusal = (body: string) =>
   Option.match(readJson(Result, body), {
-    onNone: () => say({ en: "Transmission's answer can't be read", fr: "La réponse de Transmission est illisible" }),
+    onNone: () => say("transmission.unreadable"),
     // `result` is Transmission's own word for why not.
-    onSome: ({ result }) =>
-      result === "success" ? undefined : say({ en: `Transmission: ${result}`, fr: `Transmission\u00a0: ${result}` })
+    onSome: ({ result }) => result === "success" ? undefined : say("transmission.saidBy", { result })
   })
 
 /**
@@ -242,11 +241,7 @@ export const transmissionClient = {
   connection: { read: rpc("port-test", undefined, ConnectionOfPortTest), everySeconds: 300 },
   notConnectable: {
     [portClosed]: {
-      detail: say({
-        en: "Its port is closed: peers can't reach it, so it hardly seeds. Check the port forwarded to it.",
-        fr: "Son port est fermé\u00a0: les pairs ne peuvent pas le joindre, donc il ne fait presque pas de seed. " +
-          "Vérifiez le port redirigé vers lui."
-      })
+      detail: say("transmission.portClosed")
     }
   },
   pausing: {

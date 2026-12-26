@@ -54,14 +54,8 @@ export const healthWatchId = (service: HomeProtocol.HomeService) => `health:${se
 const down = (service: HomeProtocol.HomeService, since: number): AlertState =>
   alertState("serviceDown", service, [{
     what: "down",
-    title: say({
-      en: `${probes[service].title} isn't answering`,
-      fr: `${probes[service].title} ne répond pas`
-    }),
-    over: say({
-      en: `${probes[service].title} answers again`,
-      fr: `${probes[service].title} répond de nouveau`
-    }),
+    title: say("health.notAnswering", { title: probes[service].title }),
+    over: say("health.answersAgain", { title: probes[service].title }),
     measure: { _tag: "FailingSince", since }
   }])
 

@@ -9,6 +9,7 @@ import {
   Flow,
   flowProblem,
   followsPlayer,
+  inEveryLanguage,
   inLanguage,
   stepShows
 } from "../src/index.ts"
@@ -162,5 +163,32 @@ describe("the catalogs", () => {
       expect(inLanguage(entry.label, "fr")).not.toBe("")
       expect(inLanguage(entry.label, "en")).not.toBe("")
     }
+  })
+})
+
+describe("a built-in flow kept on the disk", () => {
+  // The marks `say` wrote on the disk, by hand: what a home holds must go on reading whatever `say` becomes.
+  const saidBefore = (...words: ReadonlyArray<string>) => `\u0001${words.join("\u0002")}\u0003`
+
+  it("said in English and in French, the old way, is the very text shipped today", () => {
+    expect(download.name).toBe(saidBefore("Download", "Téléchargement"))
+    expect(download.steps.map((step) => step.label)).toEqual([
+      saidBefore("Searching", "Recherche"),
+      saidBefore("Downloading", "Téléchargement"),
+      saidBefore("Importing", "Import"),
+      saidBefore("Ready to watch", "Prêt à regarder")
+    ])
+    expect(inEveryLanguage(download)).toEqual(download)
+  })
+
+  it("said before a language was added still counts as left as shipped, and gets every language", () => {
+    const before = { ...download, name: saidBefore("Download") }
+    expect(inEveryLanguage(before).name).toBe(download.name)
+  })
+
+  it("keeps the words its owner rewrote, said or not", () => {
+    expect(inEveryLanguage({ ...download, name: "Films" }).name).toBe("Films")
+    const rewritten = saidBefore("Movies", "Films")
+    expect(inEveryLanguage({ ...download, name: rewritten }).name).toBe(rewritten)
   })
 })

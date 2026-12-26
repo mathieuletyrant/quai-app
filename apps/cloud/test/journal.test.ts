@@ -10,7 +10,7 @@ import {
   journalId,
   metadataBesideText,
   QuaiApi,
-  say
+  said
 } from "@quai/api"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
@@ -463,7 +463,7 @@ describe("what an event means", () => {
     expect(french({ type: "request.declined", subject: request, values: { detail: "Removed" } }, "seerr"))
       .toEqual(["La demande de Paddington a été retirée", "Demande retirée"])
     // Seerr's integration may say it in every language: it is still the removal.
-    const removed = say({ en: "Removed", fr: "Retirée" })
+    const removed = said({ en: "Removed", fr: "Retirée" })
     expect(french({ type: "request.declined", subject: request, values: { detail: removed } }, "seerr"))
       .toEqual(["La demande de Paddington a été retirée", "Demande retirée"])
     const labels = (event: Parameters<typeof eventNote>[0], from: Parameters<typeof eventNote>[1]) =>

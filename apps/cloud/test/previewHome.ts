@@ -1,4 +1,4 @@
-import { fixKinds, say } from "@quai/api"
+import { fixKinds, said } from "@quai/api"
 import {
   arrHealthWatchId,
   prowlarrIndexerStatusWatchId,
@@ -386,7 +386,7 @@ export const storageHistory = (now: number): ReadonlyArray<readonly [string, unk
       kind: "arrived",
       service: "sonarr",
       title: "Harbor Lights S02",
-      detail: say({ en: "8 episodes imported", fr: "8 épisodes importés" }),
+      detail: said({ en: "8 episodes imported", fr: "8 épisodes importés" }),
       bytes: 18e9
     },
     {
@@ -394,7 +394,7 @@ export const storageHistory = (now: number): ReadonlyArray<readonly [string, unk
       kind: "gone",
       service: "reclaimerr",
       title: "Far Shore S07",
-      detail: say({ en: "Deleted", fr: "Supprimé" }),
+      detail: said({ en: "Deleted", fr: "Supprimé" }),
       bytes: 24e9,
       holds: "shows"
     },
@@ -403,7 +403,7 @@ export const storageHistory = (now: number): ReadonlyArray<readonly [string, unk
       kind: "gone",
       service: "cleanuparr",
       title: "Big Buck Bunny",
-      detail: say({ en: "Seed cleanup", fr: "Nettoyage des seeds" }),
+      detail: said({ en: "Seed cleanup", fr: "Nettoyage des seeds" }),
       bytes: 0
     },
     {
@@ -411,7 +411,7 @@ export const storageHistory = (now: number): ReadonlyArray<readonly [string, unk
       kind: "arrived",
       service: "sonarr",
       title: "Paper Lanterns S04",
-      detail: say({ en: "6 episodes imported", fr: "6 épisodes importés" }),
+      detail: said({ en: "6 episodes imported", fr: "6 épisodes importés" }),
       bytes: 11e9
     },
     {
@@ -419,7 +419,7 @@ export const storageHistory = (now: number): ReadonlyArray<readonly [string, unk
       kind: "gone",
       service: "cleanuparr",
       title: "Northbound S03",
-      detail: say({ en: "Seed cleanup", fr: "Nettoyage des seeds" }),
+      detail: said({ en: "Seed cleanup", fr: "Nettoyage des seeds" }),
       bytes: 6e9
     },
     {
@@ -427,7 +427,7 @@ export const storageHistory = (now: number): ReadonlyArray<readonly [string, unk
       kind: "gone",
       service: "qbittorrent",
       title: "Caminandes (2013)",
-      detail: say({ en: "Free up space", fr: "Libérer de l'espace" }),
+      detail: said({ en: "Free up space", fr: "Libérer de l'espace" }),
       bytes: 4.1e9
     }
   ].map(({ daysAgo, ...mark }) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { type JournalEntry, journalId, journalPage, metadataBesideText, say } from "../src/index.ts"
+import { type JournalEntry, journalId, journalPage, metadataBesideText, said } from "../src/index.ts"
 
 const entry = (index: number, overrides: Partial<JournalEntry> = {}): JournalEntry => ({
   id: journalId(1_000 + index, "c", index),
@@ -65,30 +65,30 @@ describe("journal pages", () => {
   })
 
   it("find an entry Quai Home wrote by its words in either language, across the texts inside it", () => {
-    const grabbed = say({ en: "grabbed", fr: "a récupéré" })
-    const said = [
+    const grabbed = said({ en: "grabbed", fr: "a récupéré" })
+    const written = [
       entry(1, {
-        text: say({ en: `Radarr ${grabbed} Dune`, fr: `Radarr ${grabbed} Dune` }),
-        metadata: [{ label: say({ en: "Size", fr: "Taille" }), value: say({ en: "7.8 GB", fr: "7,8 Go" }) }]
+        text: said({ en: `Radarr ${grabbed} Dune`, fr: `Radarr ${grabbed} Dune` }),
+        metadata: [{ label: said({ en: "Size", fr: "Taille" }), value: said({ en: "7.8 GB", fr: "7,8 Go" }) }]
       }),
       entry(2)
     ]
-    const found = (search: string) => journalPage(said, { limit: 10, search }).entries.map((line) => line.id)
-    expect(found("radarr grabbed dune")).toEqual([said[0]!.id])
-    expect(found("Radarr a RÉCUPÉRÉ Dune")).toEqual([said[0]!.id])
-    expect(found("7,8 go")).toEqual([said[0]!.id])
-    expect(found("7.8 gb")).toEqual([said[0]!.id])
+    const found = (search: string) => journalPage(written, { limit: 10, search }).entries.map((line) => line.id)
+    expect(found("radarr grabbed dune")).toEqual([written[0]!.id])
+    expect(found("Radarr a RÉCUPÉRÉ Dune")).toEqual([written[0]!.id])
+    expect(found("7,8 go")).toEqual([written[0]!.id])
+    expect(found("7.8 gb")).toEqual([written[0]!.id])
     // Words of two languages never make one sentence, and a metadatum's label is not searched.
     expect(found("grabbed a récupéré")).toEqual([])
     expect(found("taille")).toEqual([])
-    expect(found("")).toEqual([said[1]!.id, said[0]!.id])
+    expect(found("")).toEqual([written[1]!.id, written[0]!.id])
   })
 
   it("the metadata beside a text Quai Home wrote leaves out what its sentence says, before it is read in one language", () => {
-    const stalled = say({ en: "stalled", fr: "à l'arrêt" })
-    const size = { label: say({ en: "Size", fr: "Taille" }), value: say({ en: "7.8 GB", fr: "7,8 Go" }) }
-    const text = say({ en: `Dune removed (${stalled})`, fr: `Dune retiré (${stalled})` })
-    const reason = { label: say({ en: "Reason", fr: "Raison" }), value: stalled }
+    const stalled = said({ en: "stalled", fr: "à l'arrêt" })
+    const size = { label: said({ en: "Size", fr: "Taille" }), value: said({ en: "7.8 GB", fr: "7,8 Go" }) }
+    const text = said({ en: `Dune removed (${stalled})`, fr: `Dune retiré (${stalled})` })
+    const reason = { label: said({ en: "Reason", fr: "Raison" }), value: stalled }
     expect(metadataBesideText({ text, metadata: [reason, size] })).toEqual([size])
     expect(metadataBesideText({ text: "Dune retiré (à l'arrêt)", metadata: [{ label: "Raison", value: "À l'arrêt" }] }))
       .toEqual([])

@@ -64,10 +64,7 @@ export class Calls extends Context.Service<Calls, {
             level: "info",
             source: service,
             kind: "service.reached",
-            text: say({
-              en: `Quai Home reaches ${journalSourceNames[service]} again`,
-              fr: `Quai Home joint de nouveau ${journalSourceNames[service]}`
-            })
+            text: say("calls.reachedAgain", { service: journalSourceNames[service] })
           })
         })
       const unreached = (service: Service, reason: string) =>
@@ -78,10 +75,7 @@ export class Calls extends Context.Service<Calls, {
             level: "warn",
             source: service,
             kind: "service.unreached",
-            text: say({
-              en: `Quai Home can't reach ${journalSourceNames[service]}: ${reason}`,
-              fr: `Quai Home ne peut pas joindre ${journalSourceNames[service]}\u00a0: ${reason}`
-            })
+            text: say("calls.cantReach", { service: journalSourceNames[service], reason })
           })
         })
 
@@ -111,7 +105,7 @@ export class Calls extends Context.Service<Calls, {
           (response) =>
             Effect.map(boundedBody(response), (body): CallAnswer =>
               Option.match(body, {
-                onNone: () => failed(say({ en: "too large", fr: "trop volumineux" })),
+                onNone: () => failed(say("calls.tooLarge")),
                 onSome: (text) => ({ _tag: "Answered", status: response.status, body: text })
               }))
         )
@@ -122,8 +116,8 @@ export class Calls extends Context.Service<Calls, {
           const reason = error._tag === "ServiceError"
             ? error.message
             : error._tag === "TimeoutError"
-            ? say({ en: "timed out", fr: "délai dépassé" })
-            : say({ en: "could not read the response", fr: "réponse illisible" })
+            ? say("calls.timedOut")
+            : say("calls.unreadable")
           return Effect.as(unreached(call.service, reason), failed(reason))
         }
 
@@ -131,10 +125,7 @@ export class Calls extends Context.Service<Calls, {
         run: (call, options) =>
           Effect.flatMap(auth.configured, (configured) =>
             !configured.includes(call.service)
-              ? Effect.succeed(failed(say({
-                en: `${call.service} is not configured`,
-                fr: `${call.service} n'est pas configuré`
-              })))
+              ? Effect.succeed(failed(say("calls.notConfigured", { service: call.service })))
               : exchange(call).pipe(
                 Effect.timeout(options?.timeoutMs ?? defaultCallTimeoutMs),
                 Effect.tap(() => reached(call.service)),

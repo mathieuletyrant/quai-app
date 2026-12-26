@@ -121,11 +121,8 @@ const seriesTitle = (title: string, seasons: ReadonlyArray<number>) =>
 /** "Imported", "8 episodes imported": the size is the mark's `bytes`, shown beside it. */
 const arrivedDetail = (episodes: number | undefined) =>
   episodes === undefined
-    ? say({ en: "Imported", fr: "Importé" })
-    : sayCount(episodes, {
-      en: [`${episodes} episode imported`, `${episodes} episodes imported`],
-      fr: [`${episodes} épisode importé`, `${episodes} épisodes importés`]
-    })
+    ? say("diskReadings.imported")
+    : sayCount("diskReadings.episodesImported", episodes)
 
 /** An import as the day's mark of its title: the first one, or added to the one already there. */
 export const arrivedMark = (arrival: Arrival, day: string, known: StoredMark | undefined): StoredMark => {
@@ -173,9 +170,9 @@ export interface Departure {
 }
 
 const goneWords: Record<GoneItem["kind"], string> = {
-  plannedDeletion: say({ en: "Deleted", fr: "Supprimé" }),
-  stuckRemoval: say({ en: "Stuck removal", fr: "Retrait d'un téléchargement bloqué" }),
-  seedCleanup: say({ en: "Seed cleanup", fr: "Nettoyage des seeds" })
+  plannedDeletion: say("diskReadings.deleted"),
+  stuckRemoval: say("diskReadings.stuckRemoval"),
+  seedCleanup: say("diskReadings.seedCleanup")
 }
 
 /**
@@ -187,7 +184,7 @@ export const departureOf = (item: GoneItem): Departure => ({
   at: item.at,
   title: item.title,
   // The copies left explain a mark without space back; one with it has none left.
-  detail: `${item.moved === true ? say({ en: "Moved", fr: "Déplacé" }) : goneWords[item.kind]}${
+  detail: `${item.moved === true ? say("diskReadings.moved") : goneWords[item.kind]}${
     item.spaceBack === undefined ? copiesLeftWords(item.copiesLeft) : ""
   }`,
   ...(item.spaceBack === undefined ? {} : { bytes: item.spaceBack }),

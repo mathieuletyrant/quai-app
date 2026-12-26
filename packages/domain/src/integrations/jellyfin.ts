@@ -357,7 +357,7 @@ export const jellyfinServer: MediaServer = {
   control: (command, subjectKey) => {
     // A playback whose key names another server (Plex) is none of Jellyfin's.
     const session = playbackServer(subjectKey) === "jellyfin" ? sessionOf(subjectKey) : null
-    return session === null ? say({ en: "not a playback of its own", fr: "ce n'est pas une de ses lectures" }) : {
+    return session === null ? say("jellyfin.notItsPlayback") : {
       service: "jellyfin",
       method: "POST",
       path: `/Sessions/${encodeURIComponent(session)}/Playing/${command === "stop" ? "Stop" : "PlayPause"}`

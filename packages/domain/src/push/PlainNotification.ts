@@ -59,23 +59,14 @@ const refuser = (error: ApnsError) => error.status === null ? "cloud" as const :
 /** "Apple refused it: Unregistered", "Quai Cloud didn't send it: this Quai Cloud has no APNs key". */
 export const refusalText = (error: ApnsError) =>
   refuser(error) === "cloud"
-    ? say({
-      en: `Quai Cloud didn't send it: ${error.reason}`,
-      fr: `Quai Cloud ne l'a pas envoyée\u00a0: ${error.reason}`
-    })
-    : say({ en: `Apple refused it: ${error.reason}`, fr: `Apple l'a refusée\u00a0: ${error.reason}` })
+    ? say("plainNotification.cloudDidNotSend", { reason: error.reason })
+    : say("plainNotification.appleRefused", { reason: error.reason })
 
 /** The journal's line for a notification that didn't reach an iPhone, in the name of who stopped it. */
 const refusedText = (name: string, error: ApnsError) =>
   refuser(error) === "cloud"
-    ? say({
-      en: `Quai Cloud didn't send the notification for ${name}: ${error.reason}`,
-      fr: `Quai Cloud n'a pas envoyé la notification pour ${name}\u00a0: ${error.reason}`
-    })
-    : say({
-      en: `Apple refused the notification for ${name}: ${error.reason}`,
-      fr: `Apple a refusé la notification pour ${name}\u00a0: ${error.reason}`
-    })
+    ? say("plainNotification.cloudDidNotSendFor", { name, reason: error.reason })
+    : say("plainNotification.appleRefusedFor", { name, reason: error.reason })
 
 /** A refusal is a journal line, in the name of who refused, and a token Apple says is gone is forgotten. */
 const refused = (services: PlainServices, recipient: AlertRecipient, error: ApnsError) =>
@@ -106,11 +97,8 @@ export const sendPlain = (
 
 /** The test notification: what an iPhone gets when its user checks that notifications reach it. */
 export const testNotification: Plain = {
-  title: say({ en: "Quai notifications work", fr: "Les notifications de Quai fonctionnent" }),
-  body: say({
-    en: "Alerts and what is gone will reach this iPhone.",
-    fr: "Les alertes et ce qui est parti arriveront sur cet iPhone."
-  }),
+  title: say("plainNotification.testTitle"),
+  body: say("plainNotification.testBody"),
   thread: "test"
 }
 

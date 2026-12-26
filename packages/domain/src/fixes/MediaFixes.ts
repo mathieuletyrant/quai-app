@@ -145,7 +145,7 @@ export const importFiles = <T extends MediaTarget>(
   if (input.rows.length === 0) {
     return Result.fail(
       new InvalidFix({
-        message: say({ en: "There's no file left to import", fr: "Il ne reste aucun fichier à importer" })
+        message: say("mediaFixes.noFileLeft")
       })
     )
   }
@@ -154,10 +154,7 @@ export const importFiles = <T extends MediaTarget>(
   if (unknown !== undefined) {
     return Result.fail(
       new InvalidFix({
-        message: say({
-          en: `${unknown.file} isn't in this download`,
-          fr: `${unknown.file} n'est pas dans ce téléchargement`
-        })
+        message: say("mediaFixes.notInDownload", { file: unknown.file })
       })
     )
   }

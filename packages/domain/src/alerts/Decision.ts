@@ -58,13 +58,7 @@ export const isAlert = (condition: Condition, settings: HomeAlertSettings, wasOn
 /** An alert's text: a service down says the home's minutes. */
 export const detailFor = (condition: Condition, settings: HomeAlertSettings): string | undefined =>
   condition.measure?._tag === "FailingSince"
-    ? sayCount(settings.serviceDown.afterMinutes, {
-      en: ["No answer for 1 minute", `No answer for ${settings.serviceDown.afterMinutes} minutes`],
-      fr: [
-        `Aucune réponse depuis ${settings.serviceDown.afterMinutes} minute`,
-        `Aucune réponse depuis ${settings.serviceDown.afterMinutes} minutes`
-      ]
-    })
+    ? sayCount("decision.noAnswerFor", settings.serviceDown.afterMinutes)
     : condition.detail
 
 /**

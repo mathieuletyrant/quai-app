@@ -115,8 +115,7 @@ export const actionCall = (
   )
 
 /** "Seerr: HTTP 500": what a service answered, after its name. */
-const saidBy = (service: string, message: string) =>
-  say({ en: `${service}: ${message}`, fr: `${service}\u00a0: ${message}` })
+const saidBy = (service: string, message: string) => say("integration.saidBy", { service, message })
 
 /**
  * Everything Quai knows about one service, in one place: the catalog events it produces (by

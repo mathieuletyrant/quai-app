@@ -130,9 +130,9 @@ export const indexerAlerts = (failures: ReadonlyArray<IndexerFailure>): Readonly
     failure
   ) => ({
     what: failure.what,
-    title: say({ en: `${failure.name} is failing`, fr: `${failure.name} est en échec` }),
-    detail: say({ en: "Unavailable in Prowlarr", fr: "Indisponible dans Prowlarr" }),
-    over: say({ en: `${failure.name} works again`, fr: `${failure.name} fonctionne de nouveau` }),
+    title: say("indexerAlert.failing", { name: failure.name }),
+    detail: say("indexerAlert.unavailable"),
+    over: say("indexerAlert.worksAgain", { name: failure.name }),
     source: "prowlarr",
     actions: ["testAgain"]
   }))

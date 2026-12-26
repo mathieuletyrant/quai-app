@@ -319,9 +319,9 @@ export const siloServer: MediaServer = {
   }),
   control: (command, subjectKey, playing, nowMs) => {
     const session = sessionOf(subjectKey)
-    if (session === null) return say({ en: "not a playback of its own", fr: "ce n'est pas une de ses lectures" })
+    if (session === null) return say("silo.notItsPlayback")
     if (command === "playPause" && playing === undefined) {
-      return say({ en: "this playback no longer plays", fr: "cette lecture est terminée" })
+      return say("silo.noLongerPlays")
     }
     const action = command === "stop" ? "stop" : playing?.paused === true ? "resume" : "pause"
     return {

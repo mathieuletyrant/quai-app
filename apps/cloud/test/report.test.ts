@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DeviceAuth, isSaid, journalId, maxJournalPage, QuaiApi, say } from "@quai/api"
+import { DeviceAuth, isSaid, journalId, maxJournalPage, QuaiApi, said } from "@quai/api"
 import { englishPart, maxLogLineLength, recordLogs, redact, redacted } from "@quai/domain/Logs.ts"
 import { PublicAccess } from "@quai/domain/PublicAccess.ts"
 import { Cause, Effect, Exit, Layer, Option } from "effect"
@@ -83,7 +83,7 @@ describe("a report's part from Quai Home", () => {
 
 describe("Quai Home's logs, kept for a report", () => {
   it("are in English, whatever they hold: a text of Quai Home's, an error with one, a value with one", () => {
-    const refused = say({ en: "Radarr refused it", fr: "Radarr l'a refusé" })
+    const refused = said({ en: "Radarr refused it", fr: "Radarr l'a refusé" })
     expect(englishPart(`not sent: ${refused}`)).toBe("not sent: Radarr refused it")
     expect(englishPart({ message: refused, status: 502 })).toEqual({ message: "Radarr refused it", status: 502 })
     const printed = String(englishPart(new Error(refused)))

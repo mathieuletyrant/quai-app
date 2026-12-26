@@ -213,7 +213,7 @@ const valueOf = <A>(spec: Read<A>, outcome: Outcome): Option.Option<A> => {
 const whyUnread = (outcome: Outcome) => {
   if (outcome._tag === "Failed") return outcome.message
   return isSuccess(outcome.status)
-    ? say({ en: "an answer Quai can't read", fr: "une réponse que Quai ne sait pas lire" })
+    ? say("homeReads.unreadableAnswer")
     : `HTTP ${outcome.status}`
 }
 
@@ -292,7 +292,7 @@ export class HomeReads extends Context.Service<HomeReads, {
                 level: "info",
                 source: service,
                 kind: "service.available",
-                text: say({ en: `${name} answers Quai again`, fr: `${name} répond de nouveau à Quai` })
+                text: say("homeReads.answersAgain", { name })
               })
               : Effect.void
           }
@@ -302,10 +302,7 @@ export class HomeReads extends Context.Service<HomeReads, {
             level: "warn",
             source: service,
             kind: "service.unavailable",
-            text: say({
-              en: `${name} didn't answer Quai: ${failed.why} (${failed.path})`,
-              fr: `${name} n'a pas répondu à Quai\u00a0: ${failed.why} (${failed.path})`
-            })
+            text: say("homeReads.didNotAnswer", { name, why: failed.why, path: failed.path })
           })
         })
 

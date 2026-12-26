@@ -31,39 +31,17 @@ export interface Reach {
   readonly held?: number
 }
 
-const pushedTo = (count: number) =>
-  sayCount(count, {
-    en: [`pushed to ${count} iPhone`, `pushed to ${count} iPhones`],
-    fr: [`envoyé à ${count} iPhone`, `envoyé à ${count} iPhones`]
-  })
+const pushedTo = (count: number) => sayCount("notifier.pushedTo", count)
 
-const quietOn = (count: number) =>
-  sayCount(count, {
-    en: [`${count} iPhone quiet`, `${count} iPhones quiet`],
-    fr: [`${count} iPhone silencieux`, `${count} iPhones silencieux`]
-  })
+const quietOn = (count: number) => sayCount("notifier.quietOn", count)
 
-const notifiedReady = (count: number) =>
-  sayCount(count, {
-    en: [`${count} iPhone notified it's ready`, `${count} iPhones notified it's ready`],
-    fr: [`${count} iPhone prévenu que c'est prêt`, `${count} iPhones prévenus que c'est prêt`]
-  })
+const notifiedReady = (count: number) => sayCount("notifier.notifiedReady", count)
 
-const heldBackFor = (count: number) =>
-  sayCount(count, {
-    en: [
-      `held back for ${count} iPhone: Apple asked to slow down`,
-      `held back for ${count} iPhones: Apple asked to slow down`
-    ],
-    fr: [
-      `retenu pour ${count} iPhone\u00a0: Apple a demandé de ralentir`,
-      `retenu pour ${count} iPhones\u00a0: Apple a demandé de ralentir`
-    ]
-  })
+const heldBackFor = (count: number) => sayCount("notifier.heldBackFor", count)
 
 /** "· pushed to 2 iPhones": where an activity's change went. */
 const reach = ({ configured, held = 0, notified = 0, pushed, quiet = 0 }: Reach) => {
-  if (!configured) return say({ en: " · not pushed: no APNs key", fr: " · non envoyé\u00a0: aucune clé APNs" })
+  if (!configured) return say("notifier.noApnsKey")
   const parts = [
     pushed > 0 ? pushedTo(pushed) : null,
     quiet > 0 ? quietOn(quiet) : null,
@@ -71,7 +49,7 @@ const reach = ({ configured, held = 0, notified = 0, pushed, quiet = 0 }: Reach)
     held > 0 ? heldBackFor(held) : null
   ].filter((part) => part !== null)
   return parts.length === 0
-    ? say({ en: " · no iPhone to push to", fr: " · aucun iPhone à qui l'envoyer" })
+    ? say("notifier.noIphone")
     : ` · ${parts.join(" · ")}`
 }
 
@@ -151,26 +129,17 @@ export const activityNote = (
   const what = push._tag === "Start"
     ? {
       kind: "activity.started",
-      text: say({
-        en: `${name}: ${title} started, “${step}”`,
-        fr: `${name}\u00a0: ${title} a commencé, «\u00a0${step}\u00a0»`
-      })
+      text: say("notifier.stepStarted", { name, title, step })
     }
     : push._tag === "End"
     ? {
       kind: "activity.ended",
-      text: say({
-        en: `${name}: ${title} ended, “${step}”`,
-        fr: `${name}\u00a0: ${title} a pris fin, «\u00a0${step}\u00a0»`
-      })
+      text: say("notifier.stepEnded", { name, title, step })
     }
     : previousStep !== undefined && previousStep !== activity.stepIndex
     ? {
       kind: "activity.step",
-      text: say({
-        en: `${name}: ${title} is now “${step}”`,
-        fr: `${name}\u00a0: ${title} en est à «\u00a0${step}\u00a0»`
-      })
+      text: say("notifier.stepNow", { name, title, step })
     }
     : null
   if (what === null) return null
@@ -189,16 +158,13 @@ export const activityNote = (
 const droppedWith = (tag: "Start" | "Update" | "End", error: ApnsError) => {
   if (!error.tokenGone) return ""
   return tag === "Start"
-    ? say({ en: " (its token is gone: dropped)", fr: " (son jeton n'existe plus\u00a0: oublié)" })
-    : say({ en: " (its channel is gone: dropped)", fr: " (son canal n'existe plus\u00a0: oublié)" })
+    ? say("notifier.tokenGone")
+    : say("notifier.channelGone")
 }
 
 /** The journal's line for a Live Activity push Apple refused. */
 export const refusedPushText = (iphone: string, tag: "Start" | "Update" | "End", error: ApnsError) =>
-  say({
-    en: `Apple refused the push to ${iphone}: ${error.reason}${droppedWith(tag, error)}`,
-    fr: `Apple a refusé le push vers ${iphone}\u00a0: ${error.reason}${droppedWith(tag, error)}`
-  })
+  say("notifier.pushRefused", { iphone, reason: error.reason, dropped: droppedWith(tag, error) })
 
 /** Sends the engine's pushes, each to the iPhone whose flow made it, and to no other. */
 export class Notifier extends Context.Service<Notifier, {
@@ -380,7 +346,7 @@ export class Notifier extends Context.Service<Notifier, {
               language: target.language
             }], {
               title: push.activity.title,
-              body: flow.steps[push.activity.stepIndex]?.label ?? say({ en: "Ready", fr: "Prêt" }),
+              body: flow.steps[push.activity.stepIndex]?.label ?? say("notifier.ready"),
               thread: `ready.${ownId(flow)}`
             }),
             "notified" as const

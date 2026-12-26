@@ -60,16 +60,11 @@ const signing = (device: Asking) =>
     ? Effect.void
     : Effect.fail(
       new CantDelete({
-        message: say({
-          en: "This iPhone was paired before its requests were signed. Pair it again to delete from it.",
-          fr:
-            "Cet iPhone a été associé avant que ses requêtes soient signées. Associez-le de nouveau pour supprimer depuis celui-ci."
-        })
+        message: say("deleteTitle.pairAgain")
       })
     )
 
-const torrentsText = (count: number) =>
-  sayCount(count, { en: [`${count} torrent`, `${count} torrents`], fr: [`${count} torrent`, `${count} torrents`] })
+const torrentsText = (count: number) => sayCount("deleteTitle.torrents", count)
 
 /**
  * Delete (GLOSSARY): a title out of the library with its files, by someone, after a confirmation
@@ -152,14 +147,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
           )
           if (queued) {
             return yield* new CantDelete({
-              message: say({
-                en: `${
-                  serviceName[title.service]
-                } still has a download of it in its queue: wait for it, or remove it first`,
-                fr: `${
-                  serviceName[title.service]
-                } a encore un téléchargement de ce titre dans sa file\u00a0: attendez-le, ou retirez-le d'abord`
-              })
+              message: say("deleteTitle.queued", { service: serviceName[title.service] })
             })
           }
         })
@@ -176,12 +164,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
           if (episodes.length === 0) return yield* new HttpApiError.NotFound()
           if (awaitsEpisodes(episodes, Math.floor((yield* Clock.currentTimeMillis) / 1000))) {
             return yield* new CantDelete({
-              message: say({
-                en: `${seasonName(title.season)} isn't over: Sonarr would stop downloading its episodes to air`,
-                fr: `${
-                  seasonName(title.season)
-                }\u00a0: tout n'est pas encore diffusé, Sonarr cesserait de télécharger ses épisodes à venir`
-              })
+              message: say("deleteTitle.seasonNotOver", { season: seasonName(title.season) })
             })
           }
         })
@@ -197,10 +180,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
           const going: Going = title.season === undefined ? seeded : seasonShare(seeded, title.season)
           if (title.season !== undefined && going.files.length === 0) {
             return yield* new CantDelete({
-              message: say({
-                en: `${seasonName(title.season)} has no file on disk`,
-                fr: `${seasonName(title.season)}\u00a0: aucun fichier sur le disque`
-              })
+              message: say("deleteTitle.seasonNoFile", { season: seasonName(title.season) })
             })
           }
           const owners = ownersOf(seeded.finished)
@@ -242,23 +222,17 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
 
       /** Why it can't stay for its next seasons. */
       const noNextSeasons = ({ kind, season }: TitleDeletion) => {
-        if (kind === "movie") return say({ en: "A movie has no seasons", fr: "Un film n'a pas de saisons" })
+        if (kind === "movie") return say("deleteTitle.movieNoSeasons")
         return season === undefined
-          ? say({ en: "It's over: no season will come", fr: "Elle est terminée\u00a0: aucune saison ne viendra" })
-          : say({
-            en: "A season's series stays in Sonarr as it is",
-            fr: "La série d'une saison reste dans Sonarr telle qu'elle est"
-          })
+          ? say("deleteTitle.seriesOver")
+          : say("deleteTitle.seasonSeriesStays")
       }
 
       /** Why the choice doesn't fit the title. */
       const misfit = ({ deletion }: WorkedOut, choice: Choice) => {
         if (choice.keepForNextSeasons && !deletion.nextSeasons) return noNextSeasons(deletion)
         if (choice.torrents.length > 0 && deletion.torrents.length > 0 && !deletion.torrentsCanGo) {
-          return say({
-            en: "Its download client can't delete a torrent's files",
-            fr: "Son client de téléchargement ne peut pas supprimer les fichiers d'un torrent"
-          })
+          return say("deleteTitle.torrentFilesStay")
         }
         return undefined
       }
@@ -281,23 +255,17 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
             kind: "library.delete",
             title: title.title,
             text: keep
-              ? say({
-                en: `Deleted the files of ${title.title}, kept for its next seasons, from ${device}`,
-                fr: `Fichiers supprimés depuis ${device}, gardé pour ses prochaines saisons\u00a0: ${title.title}`
-              })
-              : say({
-                en: `Deleted ${title.named} with its files from ${device}`,
-                fr: `Supprimé avec ses fichiers depuis ${device}\u00a0: ${title.named}`
-              }),
+              ? say("deleteTitle.filesDeletedFrom", { title: title.title, device })
+              : say("deleteTitle.deletedFrom", { title: title.named, device }),
             headline: title.named,
             subline: keep
-              ? say({ en: "Files deleted", fr: "Fichiers supprimés" })
-              : say({ en: "Deleted with its files", fr: "Supprimé avec ses fichiers" }),
+              ? say("deleteTitle.filesDeleted")
+              : say("deleteTitle.deletedWithFiles"),
             ...(keep
               ? {
                 metadata: [{
-                  label: say({ en: "Kept", fr: "Gardé" }),
-                  value: say({ en: "For its next seasons", fr: "Pour ses prochaines saisons" })
+                  label: say("deleteTitle.kept"),
+                  value: say("deleteTitle.forNextSeasons")
                 }]
               }
               : {})
@@ -320,9 +288,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
       const following = <E extends { readonly message: string }>(still: string, effect: Effect.Effect<unknown, E>) =>
         effect.pipe(
           Effect.as([]),
-          Effect.catch((error) =>
-            Effect.succeed([say({ en: `${still}: ${error.message}`, fr: `${still}\u00a0: ${error.message}` })])
-          )
+          Effect.catch((error) => Effect.succeed([say("deleteTitle.stillBecause", { still, why: error.message })]))
         )
 
       /** Each client's torrents, out with their files. Gives those that went, and what is still there. */
@@ -337,31 +303,16 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
           return yield* Effect.forEach(byClient, ([client, theirs]) => {
             const name = journalSourceNames[client.service satisfies DownloadClientService]
             return following(
-              say({
-                en: `${name} still has ${torrentsText(theirs.length)}`,
-                fr: `${name} a encore ${torrentsText(theirs.length)}`
-              }),
+              say("deleteTitle.clientStillHas", { name, torrents: torrentsText(theirs.length) }),
               journal.outcome(
                 {
                   level: "info",
                   source: client.service,
                   kind: "library.delete",
                   title: title.title,
-                  text: sayCount(theirs.length, {
-                    en: [
-                      `Removed 1 torrent with their files: ${title.named}`,
-                      `Removed ${theirs.length} torrents with their files: ${title.named}`
-                    ],
-                    fr: [
-                      `${theirs.length} torrent retiré avec ses fichiers\u00a0: ${title.named}`,
-                      `${theirs.length} torrents retirés avec leurs fichiers\u00a0: ${title.named}`
-                    ]
-                  }),
+                  text: sayCount("deleteTitle.torrentsRemovedOf", theirs.length, { title: title.named }),
                   headline: title.named,
-                  subline: sayCount(theirs.length, {
-                    en: ["Removed 1 torrent", `Removed ${theirs.length} torrents`],
-                    fr: [`${theirs.length} torrent retiré`, `${theirs.length} torrents retirés`]
-                  })
+                  subline: sayCount("deleteTitle.torrentsRemoved", theirs.length)
                 },
                 removeWithFiles(reads, client, theirs, (message) => new LibraryFailed({ message }))
               )
@@ -374,10 +325,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
           if (!deletion.seerr) return
           if (title.tmdbId === undefined || title.tmdbId <= 0) {
             return yield* new LibraryFailed({
-              message: say({
-                en: `${serviceName[title.service]} doesn't know its TMDB id`,
-                fr: `${serviceName[title.service]} ne connaît pas son id TMDB`
-              })
+              message: say("deleteTitle.noTmdbId", { service: serviceName[title.service] })
             })
           }
           const held = yield* Effect.result(seerr.heldAs(title.kind, title.tmdbId))
@@ -389,12 +337,9 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
               source: "seerr",
               kind: "library.delete",
               title: title.title,
-              text: say({
-                en: `Removed with its requests: ${title.title}`,
-                fr: `Retiré avec ses demandes\u00a0: ${title.title}`
-              }),
+              text: say("deleteTitle.removedWithRequestsOf", { title: title.title }),
               headline: title.title,
-              subline: say({ en: "Removed with its requests", fr: "Retiré avec ses demandes" })
+              subline: say("deleteTitle.removedWithRequests")
             },
             Effect.flatMap(Effect.fromResult(held), (id) => id === undefined ? Effect.void : seerr.drop(id))
           )
@@ -415,7 +360,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
             service: title.service,
             at: yield* Clock.currentTimeMillis,
             title: title.named,
-            detail: `${say({ en: "Deleted", fr: "Supprimé" })}${back ? "" : copiesLeftWords(left)}`,
+            detail: `${say("deleteTitle.deleted")}${back ? "" : copiesLeftWords(left)}`,
             ...(back ? { bytes: spaceBack } : {}),
             holds: holdsOf[title.service]
           })
@@ -452,7 +397,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
               const seerrStill = choice.keepForNextSeasons || !whole
                 ? []
                 : yield* following(
-                  say({ en: "Seerr still has its requests", fr: "Seerr a encore ses demandes" }),
+                  say("deleteTitle.seerrStillHas"),
                   fromSeerr(found)
                 )
               // A client refused: which of its torrents went isn't sure.

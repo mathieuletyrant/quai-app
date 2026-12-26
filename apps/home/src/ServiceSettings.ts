@@ -107,7 +107,7 @@ const accessHeadersToSave = (
   const checked = checkAccessHeaders(entries)
   if (typeof checked === "string") {
     return new InvalidService({
-      message: say({ en: `Access headers: ${checked}`, fr: `En-têtes d'accès\u00a0: ${checked}` })
+      message: say("serviceSettings.accessHeaders", { problem: checked })
     })
   }
   return entries.length === 0 ? undefined : entries
@@ -119,10 +119,7 @@ const addressOf = (typed: string): string | InvalidService => {
   return /^https?:\/\/[^\s/]+/.test(url)
     ? url
     : new InvalidService({
-      message: say({
-        en: "The address must start with http:// or https://",
-        fr: "L'adresse doit commencer par http:// ou https://"
-      })
+      message: say("serviceSettings.addressScheme")
     })
 }
 
@@ -169,7 +166,7 @@ export const merged = (
   if (url instanceof InvalidService) return url
   const secret = input.secret === undefined || input.secret === "" ? before?.secret : input.secret
   if (!takesLogin(service) && secret === undefined) {
-    return new InvalidService({ message: say({ en: "The API key is missing", fr: "Il manque la clé d'API" }) })
+    return new InvalidService({ message: say("serviceSettings.keyMissing") })
   }
   const accessHeaders = accessHeadersToSave(input.accessHeaders, before)
   if (accessHeaders instanceof InvalidService) return accessHeaders
@@ -300,10 +297,7 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
 
       const setByEnvironment = (service: HomeService) =>
         new SetByEnvironment({
-          message: say({
-            en: `Set by QUAI_${service.toUpperCase()}_* on Quai Home: change it there`,
-            fr: `Défini par QUAI_${service.toUpperCase()}_* sur Quai Home\u00a0: modifiez-le là-bas`
-          })
+          message: say("serviceSettings.setByVariables", { service: service.toUpperCase() })
         })
 
       const setupOf = (service: HomeService, all: Saved): ServiceSetup => ({
@@ -358,11 +352,7 @@ export class ServiceSettings extends Context.Service<ServiceSettings, {
             if (fromEnv.length === webFields.length) {
               return yield* Effect.fail(
                 new SetByEnvironment({
-                  message: say({
-                    en: `Set by QUAI_${service.toUpperCase()}_WEB_URL and _PUBLIC_URL on Quai Home: change them there`,
-                    fr:
-                      `Définies par QUAI_${service.toUpperCase()}_WEB_URL et _PUBLIC_URL sur Quai Home\u00a0: modifiez-les là-bas`
-                  })
+                  message: say("serviceSettings.addressesSetByVariables", { service: service.toUpperCase() })
                 })
               )
             }

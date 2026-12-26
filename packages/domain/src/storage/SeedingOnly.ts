@@ -55,7 +55,7 @@ export const shownTitle = (release: string): string => {
   if (season === null) return titled
   const episodes = season[2]!.toUpperCase()
   return episodes === ""
-    ? `${titled} · ${say({ en: `Season ${Number(season[1])}`, fr: `Saison ${Number(season[1])}` })}`
+    ? `${titled} · ${say("seedingOnly.season", { season: Number(season[1]) })}`
     : `${titled} · S${season[1]!.padStart(2, "0")}${episodes}`
 }
 

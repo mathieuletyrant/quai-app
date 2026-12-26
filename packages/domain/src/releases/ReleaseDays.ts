@@ -139,7 +139,7 @@ export const rangeReleases = (
         id: `episode:${episode.id}`,
         kind: "episode",
         libraryId: LibraryId.series(episode.seriesId),
-        title: episode.series?.title ?? say({ en: "Unknown series", fr: "Série inconnue" }),
+        title: episode.series?.title ?? say("releaseDays.unknownSeries"),
         episode: episodeCode(episode.seasonNumber, episode.episodeNumber),
         ...(episode.title === undefined || episode.title === "" || episode.title === "TBA"
           ? {}

@@ -17,6 +17,7 @@ import {
   type JournalSource,
   journalSourceNames,
   journalSources,
+  saidBy,
   say
 } from "@quai/api"
 import { Clock, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
@@ -137,10 +138,7 @@ const overText = ({ over, overDetail }: StoredAlert) => overDetail === undefined
 export const headlineOf = (text: string, source: JournalSource): string => {
   // A text in both languages is cut in each: the service's name is looked for in the words, not in the marks.
   if (isSaid(text)) {
-    return say({
-      en: headlineOf(inLanguage(text, "en"), source),
-      fr: headlineOf(inLanguage(text, "fr"), source)
-    })
+    return saidBy((language) => headlineOf(inLanguage(text, language), source))
   }
   const name = journalSourceNames[source]
   // "Radarr\u00a0: " is how French writes "Radarr: ".
@@ -266,7 +264,7 @@ export class Alerts extends Context.Service<Alerts, {
           kind: "alert.raised",
           text: detail === undefined
             ? alert.title
-            : say({ en: `${alert.title}: ${detail}`, fr: `${alert.title}\u00a0: ${detail}` }),
+            : say("alerts.raisedWithDetail", { title: alert.title, detail }),
           headline: headlineOf(alert.title, sourceOf(serviceOf(alert) ?? alert.scope)),
           ...(detail === undefined ? {} : { subline: detail })
         })

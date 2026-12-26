@@ -154,7 +154,7 @@ const findIndexer = <E>(
   Effect.gen(function*() {
     const indexers = yield* prowlarrIndexers(reads)
     if (Option.isNone(indexers)) {
-      return yield* Effect.fail(refused(say({ en: "Prowlarr didn't answer", fr: "Prowlarr n'a pas répondu" })))
+      return yield* Effect.fail(refused(say("trackerIndexers.noAnswer")))
     }
     const indexer = find(indexers.value)
     if (indexer === undefined) return yield* Effect.fail(missing())
@@ -179,10 +179,7 @@ const switchIndexer = <E>(
     const answered = yield* reads.write({ service: "prowlarr", method: "GET", path }, refused)
     const body = withEnable(answered, enable)
     if (Option.isNone(body)) {
-      return yield* Effect.fail(refused(say({
-        en: "Prowlarr answered something Quai can't read",
-        fr: "Prowlarr a répondu quelque chose que Quai ne sait pas lire"
-      })))
+      return yield* Effect.fail(refused(say("trackerIndexers.unreadable")))
     }
     yield* reads.write({ service: "prowlarr", method: "PUT", path, body: body.value }, refused)
     // Remembered as soon as Prowlarr took it: a sync that fails after leaves the indexer disabled,
@@ -214,7 +211,7 @@ export const setIndexerEnabled = <E>(
       refused,
       () =>
         refused(
-          say({ en: "Prowlarr has no indexer for this tracker", fr: "Prowlarr n'a pas d'indexeur pour ce tracker" })
+          say("trackerIndexers.noIndexer")
         )
     ),
     (found) => switchIndexer(services, found, enable, refused)
@@ -251,10 +248,10 @@ export const testFailure = (body: string | undefined, id: number, refusal: strin
   if (results === undefined) return refusal
   const result = results.find((each) => each.id === id)
   if (result === undefined) {
-    return say({ en: "Prowlarr gave no result for it", fr: "Prowlarr n'a donné aucun résultat pour lui" })
+    return say("trackerIndexers.noResult")
   }
   return result.isValid ? undefined : result.validationFailures?.[0]?.errorMessage ??
-    say({ en: "Prowlarr didn't say why", fr: "Prowlarr n'a pas dit pourquoi" })
+    say("trackerIndexers.noReason")
 }
 
 class TestRefused extends Data.TaggedError("TestRefused")<{
@@ -288,10 +285,7 @@ export const testIndexerAgain = (
         level: "info",
         source: "prowlarr",
         kind: "indexer.testAgain",
-        text: say({
-          en: `Tested again: ${indexerName(indexer)}`,
-          fr: `Testé de nouveau\u00a0: ${indexerName(indexer)}`
-        })
+        text: say("trackerIndexers.testedAgain", { indexer: indexerName(indexer) })
       },
       Effect.gen(function*() {
         const failure = yield* test(prowlarr, prowlarrTestTimeoutMs).pipe(

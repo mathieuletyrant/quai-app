@@ -6,6 +6,7 @@ import {
   type JournalNote,
   journalSourceNames,
   type RemovalReason,
+  saidBy,
   say,
   sayCount,
   sayNumber
@@ -179,24 +180,24 @@ export const cleanedRead: Read<{ readonly items: ReadonlyArray<CleanedEvent> }> 
 const strikeKinds: Record<string, { readonly reason: RemovalReason; readonly words: string }> = {
   Stalled: {
     reason: "stalled",
-    words: say({ en: "Stalled, no progress", fr: "À l'arrêt, aucune progression" })
+    words: say("cleanuparr.strikeStalled")
   },
-  SlowSpeed: { reason: "slow", words: say({ en: "Downloading too slowly", fr: "Téléchargement trop lent" }) },
+  SlowSpeed: { reason: "slow", words: say("cleanuparr.strikeSlowSpeed") },
   SlowTime: {
     reason: "slow",
-    words: say({ en: "Would take too long to finish", fr: "Mettrait trop longtemps à finir" })
+    words: say("cleanuparr.strikeSlowTime")
   },
   FailedImport: {
     reason: "failedImport",
-    words: say({ en: "Its import keeps failing", fr: "Son import échoue sans cesse" })
+    words: say("cleanuparr.strikeFailedImport")
   },
   DownloadingMetadata: {
     reason: "downloadingMetadata",
-    words: say({ en: "Stuck downloading its metadata", fr: "Bloqué au téléchargement de ses métadonnées" })
+    words: say("cleanuparr.strikeDownloadingMetadata")
   },
   Errored: {
     reason: "errored",
-    words: say({ en: "The download client reports an error", fr: "Le client de téléchargement signale une erreur" })
+    words: say("cleanuparr.strikeErrored")
   }
 }
 
@@ -621,57 +622,48 @@ export const cleanedAlone = (
 
 /** Why Cleanuparr removed a download (`DeleteReason`), in words. */
 const removedBecause: Record<string, string> = {
-  Stalled: say({ en: "stalled", fr: "à l'arrêt" }),
-  FailedImport: say({ en: "its import kept failing", fr: "son import échouait sans cesse" }),
-  DownloadingMetadata: say({
-    en: "stuck downloading its metadata",
-    fr: "bloqué au téléchargement de ses métadonnées"
-  }),
-  SlowSpeed: say({ en: "too slow", fr: "trop lent" }),
-  SlowTime: say({ en: "would have taken too long", fr: "aurait pris trop longtemps" }),
-  AllFilesSkipped: say({ en: "every file was skipped", fr: "tous les fichiers ont été ignorés" }),
-  AllFilesSkippedByQBit: say({ en: "qBittorrent skipped every file", fr: "qBittorrent a ignoré tous les fichiers" }),
-  AllFilesBlocked: say({ en: "every file is blocked", fr: "tous les fichiers sont bloqués" }),
-  AtLeastOneFileBlocked: say({ en: "a file is blocked", fr: "un fichier est bloqué" }),
-  DownloadFailed: say({ en: "the download failed", fr: "le téléchargement a échoué" }),
-  Errored: say({
-    en: "the download client reported an error",
-    fr: "le client de téléchargement a signalé une erreur"
-  })
+  Stalled: say("cleanuparr.becauseStalled"),
+  FailedImport: say("cleanuparr.becauseFailedImport"),
+  DownloadingMetadata: say("cleanuparr.becauseDownloadingMetadata"),
+  SlowSpeed: say("cleanuparr.becauseSlowSpeed"),
+  SlowTime: say("cleanuparr.becauseSlowTime"),
+  AllFilesSkipped: say("cleanuparr.becauseAllFilesSkipped"),
+  AllFilesSkippedByQBit: say("cleanuparr.becauseAllFilesSkippedByQBit"),
+  AllFilesBlocked: say("cleanuparr.becauseAllFilesBlocked"),
+  AtLeastOneFileBlocked: say("cleanuparr.becauseAtLeastOneFileBlocked"),
+  DownloadFailed: say("cleanuparr.becauseDownloadFailed"),
+  Errored: say("cleanuparr.becauseErrored")
 }
 
 const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
 
 /** A reason as a metadata's value, its first letter a capital in each language. */
-const capitalized = (why: string) => say({ en: capital(inLanguage(why, "en")), fr: capital(inLanguage(why, "fr")) })
+const capitalized = (why: string) => saidBy((language) => capital(inLanguage(why, language)))
 
-const aDownload = say({ en: "A download", fr: "Un téléchargement" })
-const aTorrent = say({ en: "A torrent", fr: "Un torrent" })
+const aDownload = say("cleanuparr.aDownloadHeadline")
+const aTorrent = say("cleanuparr.aTorrentHeadline")
 
 /** "Cleanuparr removed Dune.Part.Two.2024.1080p-FLUX from the queue (stalled), and from the download client". */
 export const removalNote = (event: RemovalEvent): JournalNote => {
-  const title = event.itemTitle ?? say({ en: "a download", fr: "un téléchargement" })
+  const title = event.itemTitle ?? say("cleanuparr.aDownload")
   const why = removedBecause[event.deleteReason ?? ""]
   const because = why === undefined ? "" : ` (${why})`
   const also = event.removeFromClient === true
-    ? say({ en: ", and from the download client", fr: ", ainsi que du client de téléchargement" })
+    ? say("cleanuparr.alsoFromClient")
     : ""
   return {
     level: "info",
     source: "cleanuparr",
     kind: "cleanuparr.removed",
-    text: say({
-      en: `Cleanuparr removed ${title} from the queue${because}${also}`,
-      fr: `Cleanuparr a retiré ${title} de la file${because}${also}`
-    }),
+    text: say("cleanuparr.removed", { title, because, also }),
     headline: event.itemTitle ? shownTitle(event.itemTitle) : aDownload,
-    subline: say({ en: "Removed from the queue", fr: "Retiré de la file" }),
+    subline: say("cleanuparr.removedFromQueue"),
     ...withMetadata([
-      ...(why === undefined ? [] : [{ label: say({ en: "Reason", fr: "Raison" }), value: capitalized(why) }]),
+      ...(why === undefined ? [] : [{ label: say("cleanuparr.reason"), value: capitalized(why) }]),
       ...(event.removeFromClient === true
         ? [{
-          label: say({ en: "Also", fr: "Aussi" }),
-          value: say({ en: "From the download client", fr: "Du client de téléchargement" })
+          label: say("cleanuparr.also"),
+          value: say("cleanuparr.fromClient")
         }]
         : []),
       ...releaseMetadata(event.itemTitle)
@@ -682,7 +674,7 @@ export const removalNote = (event: RemovalEvent): JournalNote => {
 
 /** "Cleanuparr took Dune.Part.Two.2024.1080p-FLUX out of the download client after seeding (ratio 2.1, 14 days) · 6 GB back". */
 export const cleanedNote = (event: CleanedEvent, spaceBack?: number, left?: CopiesLeft): JournalNote => {
-  const title = event.itemTitle ?? say({ en: "a torrent", fr: "un torrent" })
+  const title = event.itemTitle ?? say("cleanuparr.aTorrent")
   const seeded = seededMetadata(event)
   const seededText = seeded.length === 0
     ? ""
@@ -692,12 +684,9 @@ export const cleanedNote = (event: CleanedEvent, spaceBack?: number, left?: Copi
     level: "info",
     source: "cleanuparr",
     kind: "cleanuparr.cleaned",
-    text: say({
-      en: `Cleanuparr took ${title} out of the download client after seeding${seededText}${outcome}`,
-      fr: `Cleanuparr a retiré ${title} du client de téléchargement après le seed${seededText}${outcome}`
-    }),
+    text: say("cleanuparr.cleaned", { title, seeded: seededText, outcome }),
     headline: event.itemTitle ? shownTitle(event.itemTitle) : aTorrent,
-    subline: say({ en: "Seed cleanup", fr: "Nettoyage des seeds" }),
+    subline: say("cleanuparr.seedCleanup"),
     ...withMetadata([...seeded, ...outcomeMetadata(spaceBack, left), ...releaseMetadata(event.itemTitle)]),
     ...(event.itemTitle ? { title: event.itemTitle } : {})
   }
@@ -716,20 +705,15 @@ const seededMetadata = (event: CleanedEvent): ReadonlyArray<JournalMetadatum> =>
     : [{ label: ratioLabel, value: sayNumber(event.seedRatio, 1) }]),
   ...(event.seedingTimeHours === undefined || event.seedingTimeHours === null
     ? []
-    : [{ label: say({ en: "Seeded", fr: "Durée de seed" }), value: seedingTimeText(event.seedingTimeHours) }])
+    : [{ label: say("cleanuparr.seeded"), value: seedingTimeText(event.seedingTimeHours) }])
 ]
 
 const seedingTimeText = (hours: number) => {
   const rounded = Math.round(hours)
   // English says "hours" whatever the count, as it always did.
-  if (hours < 48) {
-    return sayCount(rounded, {
-      en: [`${rounded} hours`, `${rounded} hours`],
-      fr: [`${rounded}\u00a0heure`, `${rounded}\u00a0heures`]
-    })
-  }
+  if (hours < 48) return sayCount("cleanuparr.seededHours", rounded)
   const days = Math.round(hours / 24)
-  return say({ en: `${days} days`, fr: `${days}\u00a0jours` })
+  return sayCount("cleanuparr.seededDays", days)
 }
 
 /** A removal, gone: "Old Movie (1999)", its release's title, "Cleanuparr took it out of the queue: stalled". */
@@ -741,11 +725,8 @@ export const removalGone = (event: RemovalEvent, at: number): GoneItem => {
     at,
     title: event.itemTitle ? shownTitle(event.itemTitle) : aDownload,
     detail: why === undefined
-      ? say({ en: "Cleanuparr took it out of the queue", fr: "Cleanuparr l'a retiré de la file" })
-      : say({
-        en: `Cleanuparr took it out of the queue: ${why}`,
-        fr: `Cleanuparr l'a retiré de la file\u00a0: ${why}`
-      })
+      ? say("cleanuparr.outOfQueue")
+      : say("cleanuparr.outOfQueueBecause", { why })
   })
 }
 
@@ -767,10 +748,7 @@ export const cleanedGone = (event: CleanedEvent, at: number, spaceBack?: number,
     source: "cleanuparr",
     at,
     title: event.itemTitle ? shownTitle(event.itemTitle) : aTorrent,
-    detail: say({
-      en: `Cleanuparr took it out of the download client after seeding${outcome}`,
-      fr: `Cleanuparr l'a retiré du client de téléchargement après le seed${outcome}`
-    }),
+    detail: say("cleanuparr.outOfClient", { outcome }),
     ...(spaceBack === undefined || spaceBack <= 0 ? {} : { spaceBack }),
     ...((spaceBack ?? 0) > 0 || left === undefined ? {} : { copiesLeft: left }),
     ...(holds === undefined ? {} : { holds })

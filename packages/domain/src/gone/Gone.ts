@@ -49,8 +49,7 @@ export const freshForMs = 3600_000
 export const goneItem = (item: Omit<GoneItem, "_tag">): GoneItem => ({ _tag: "Gone", ...item })
 
 /** "Vampire Diaries S07 is gone". */
-export const goneTitle = (item: Pick<GoneItem, "title">) =>
-  say({ en: `${item.title} is gone`, fr: `${item.title} n'est plus là` })
+export const goneTitle = (item: Pick<GoneItem, "title">) => say("gone.title", { title: item.title })
 
 /** Whether it happened recently enough to be notified. */
 export const isFresh = (item: Pick<GoneItem, "at">, now: number) => now - item.at <= freshForMs
@@ -60,32 +59,26 @@ export const sizeText = (bytes: number) => {
   const gigabytes = bytes / 1e9
   if (gigabytes >= 1000) {
     const terabytes = sayNumber(gigabytes / 1000, 1)
-    return say({ en: `${terabytes} TB`, fr: `${terabytes}\u00a0To` })
+    return say("gone.terabytes", { terabytes })
   }
-  if (gigabytes >= 1) return say({ en: `${Math.round(gigabytes)} GB`, fr: `${Math.round(gigabytes)}\u00a0Go` })
+  if (gigabytes >= 1) return say("gone.gigabytes", { gigabytes: Math.round(gigabytes) })
   const megabytes = Math.max(1, Math.round(bytes / 1e6))
-  return say({ en: `${megabytes} MB`, fr: `${megabytes}\u00a0Mo` })
+  return say("gone.megabytes", { megabytes })
 }
 
 /** "24 GB back" when space surely came back, nothing otherwise. */
 const spaceBackWords = (bytes: number | undefined) =>
   bytes === undefined || bytes <= 0
     ? ""
-    : say({ en: `${sizeText(bytes)} back`, fr: `${sizeText(bytes)} récupérés` })
+    : say("gone.spaceBack", { size: sizeText(bytes) })
 
 /** "2 torrents still seed its files", "a copy still holds its files": nothing when Quai can't say. */
 const copiesHoldingWords = (left: CopiesLeft | undefined) => {
   if (left === undefined) return ""
   if ("elsewhere" in left) {
-    return say({ en: "a copy still holds its files", fr: "une copie contient encore ses fichiers" })
+    return say("gone.copyHolds")
   }
-  return sayCount(left.torrents, {
-    en: ["1 torrent still seeds its files", `${left.torrents} torrents still seed its files`],
-    fr: [
-      `${left.torrents} torrent garde encore ses fichiers en seed`,
-      `${left.torrents} torrents gardent encore ses fichiers en seed`
-    ]
-  })
+  return sayCount("gone.torrentsSeed", left.torrents)
 }
 
 /** Words after others: " · 24 GB back". Nothing stays nothing. */
@@ -107,19 +100,16 @@ export const outcomeMetadata = (
   left: CopiesLeft | undefined
 ): ReadonlyArray<JournalMetadatum> => {
   const back = spaceBackWords(spaceBack)
-  if (back !== "") return [{ label: say({ en: "Space", fr: "Espace" }), value: back }]
+  if (back !== "") return [{ label: say("gone.space"), value: back }]
   const holding = copiesHoldingWords(left)
-  return holding === "" ? [] : [{ label: say({ en: "Files", fr: "Fichiers" }), value: holding }]
+  return holding === "" ? [] : [{ label: say("gone.files"), value: holding }]
 }
 
 /** A mark's words for the copies left: " · 2 torrents left", " · a copy left". */
 export const copiesLeftWords = (left: CopiesLeft | undefined) => {
   if (left === undefined) return ""
-  if ("elsewhere" in left) return say({ en: " · a copy left", fr: " · une copie restante" })
-  return sayCount(left.torrents, {
-    en: [" · 1 torrent left", ` · ${left.torrents} torrents left`],
-    fr: [` · ${left.torrents} torrent restant`, ` · ${left.torrents} torrents restants`]
-  })
+  if ("elsewhere" in left) return say("gone.copyLeft")
+  return sayCount("gone.torrentsLeft", left.torrents)
 }
 
 /**

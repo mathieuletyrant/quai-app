@@ -37,7 +37,7 @@ export const refusal = (status: number, body: string): string => {
 }
 
 /** What the No webhook alert says while `QUAI_INTERNAL_URL` isn't set. */
-export const urlNotSet = say({ en: "QUAI_INTERNAL_URL isn't set", fr: "QUAI_INTERNAL_URL n'est pas défini" })
+export const urlNotSet = say("arrWebhooks.urlNotSet")
 
 /** The name Quai's webhook carries in Radarr and Sonarr, so it finds (and later removes) its own. */
 export const webhookName = "Quai"
@@ -91,7 +91,7 @@ export const ensureWebhook = (service: "radarr" | "sonarr", url: string) =>
   }).pipe(Effect.mapError((cause) =>
     new ServiceError({
       service,
-      message: say({ en: "could not set up the webhook", fr: "le webhook n'a pas pu être mis en place" }),
+      message: say("arrWebhooks.notSetUp"),
       cause
     })
   ))
@@ -122,7 +122,7 @@ export const WebhookSetupLive = Layer.effectDiscard(
         level: "info",
         source: "home",
         kind: "webhook.skipped",
-        text: say({ en: `Webhooks not set up: ${urlNotSet}`, fr: `Webhooks non mis en place\u00a0: ${urlNotSet}` })
+        text: say("arrWebhooks.skipped", { reason: urlNotSet })
       })
     }
     const name = { radarr: "Radarr", sonarr: "Sonarr", seerr: "Seerr" } as const
@@ -133,10 +133,9 @@ export const WebhookSetupLive = Layer.effectDiscard(
           level: "info",
           source: service,
           kind: "webhook.setup",
-          text: say({
-            en: `${name[service]}'s webhook to Quai Home ${result}`,
-            fr: `Webhook de ${name[service]} vers Quai Home ${result === "created" ? "créé" : "mis à jour"}`
-          })
+          text: result === "created"
+            ? say("arrWebhooks.created", { service: name[service] })
+            : say("arrWebhooks.updated", { service: name[service] })
         })
       )
     const refused = (service: keyof typeof name, error: ServiceError) =>
@@ -147,10 +146,7 @@ export const WebhookSetupLive = Layer.effectDiscard(
           source: service,
           kind: "webhook.failed",
           // With what the service said of the address, when it answered: what to put right.
-          text: say({
-            en: `${name[service]}: ${error.message}${said(error)}`,
-            fr: `${name[service]}\u00a0: ${error.message}${said(error)}`
-          })
+          text: say("arrWebhooks.failed", { service: name[service], message: error.message, after: said(error) })
         })
       )
     const said = (error: ServiceError) => missingAfter(error) === undefined ? "" : ` (${missingAfter(error)})`
@@ -188,12 +184,7 @@ export const WebhookSetupLive = Layer.effectDiscard(
                     level: "warn",
                     source: "seerr",
                     kind: "webhook.taken",
-                    text: say({
-                      en:
-                        "Seerr's webhook already posts elsewhere: left as it is, Quai Home polls the requests instead",
-                      fr:
-                        "Le webhook de Seerr envoie déjà ailleurs\u00a0: laissé tel quel, Quai Home interroge les demandes à la place"
-                    })
+                    text: say("arrWebhooks.seerrTaken")
                   })
                 )
                 : done("seerr", result)

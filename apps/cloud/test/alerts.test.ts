@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { type AlertKind, defaultAlertSettings, type DeviceId, inLanguage, inLanguageDeep, say } from "@quai/api"
+import { type AlertKind, defaultAlertSettings, type DeviceId, inLanguage, inLanguageDeep, said } from "@quai/api"
 import { Alerts, alertState, headlineOf, reconcile } from "@quai/domain/alerts/Alerts.ts"
 import { Devices } from "@quai/domain/home/Devices.ts"
 import { HomeDocuments } from "@quai/domain/home/HomeLink.ts"
@@ -283,8 +283,8 @@ describe("alerts", () => {
       const alerts = yield* Alerts
       const down = {
         what: "down",
-        title: say({ en: "Radarr isn't answering", fr: "Radarr ne répond pas" }),
-        over: say({ en: "Radarr answers again", fr: "Radarr répond de nouveau" }),
+        title: said({ en: "Radarr isn't answering", fr: "Radarr ne répond pas" }),
+        over: said({ en: "Radarr answers again", fr: "Radarr répond de nouveau" }),
         measure: { _tag: "FailingSince" as const, since: -600_000 }
       }
       yield* alerts.apply(alertState("serviceDown", "radarr", [down]))
@@ -695,15 +695,15 @@ describe("headlineOf", () => {
   })
 
   it("a text in both languages loses the service in each: French writes its colon after a space", () => {
-    const down = headlineOf(say({ en: "Radarr isn't answering", fr: "Radarr ne répond pas" }), "radarr")
+    const down = headlineOf(said({ en: "Radarr isn't answering", fr: "Radarr ne répond pas" }), "radarr")
     expect(inLanguage(down, "en")).toBe("Isn't answering")
     expect(inLanguage(down, "fr")).toBe("Ne répond pas")
-    const fixed = headlineOf(say({ en: "Sonarr: fixed", fr: "Sonarr\u00a0: corrigé" }), "sonarr")
+    const fixed = headlineOf(said({ en: "Sonarr: fixed", fr: "Sonarr\u00a0: corrigé" }), "sonarr")
     expect(inLanguage(fixed, "en")).toBe("Fixed")
     expect(inLanguage(fixed, "fr")).toBe("Corrigé")
     // French names the service later in the sentence: it stays whole.
     const webhook = headlineOf(
-      say({ en: "Radarr's webhook to Quai Home is set up", fr: "Le webhook de Radarr vers Quai Home est en place" }),
+      said({ en: "Radarr's webhook to Quai Home is set up", fr: "Le webhook de Radarr vers Quai Home est en place" }),
       "radarr"
     )
     expect(inLanguage(webhook, "en")).toBe("Webhook to Quai Home is set up")

@@ -1,4 +1,4 @@
-import { type LibraryItem, say, type SearchResult, type SeasonChoice } from "@quai/api"
+import { type LibraryItem, sayCount, type SearchResult, type SeasonChoice } from "@quai/api"
 import { Clock, Effect, Schema } from "effect"
 import type { FlowEvent } from "../flows/Events.ts"
 import { knownId, seriesKey } from "../flows/Events.ts"
@@ -69,7 +69,7 @@ export const episodeLabel = (series: string, episodes: ReadonlyArray<typeof Epis
     return `${series} · S${pad(episode.seasonNumber)}E${pad(episode.episodeNumber)}`
   }
   if (seasons.size === 1) return `${series} · S${pad(episodes[0]!.seasonNumber)}`
-  return say({ en: `${series} · ${episodes.length} episodes`, fr: `${series} · ${episodes.length} épisodes` })
+  return sayCount("sonarr.episodes", episodes.length, { series })
 }
 
 /**

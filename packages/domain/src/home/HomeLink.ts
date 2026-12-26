@@ -16,7 +16,7 @@ type HomeService = Service
  * What the app and the console are told while no Quai Home is connected. In every language (`say`): Quai Cloud, which
  * has no `AnswersInLanguage`, reads it in the request's where it answers with it.
  */
-export const offlineMessage = say({ en: "Quai Home is not connected", fr: "Quai Home n'est pas connecté" })
+export const offlineMessage = say("homeLink.offline")
 
 /** Quai Home isn't connected, didn't answer in time, or answered with a failure. */
 export class HomeError extends Data.TaggedError("HomeError")<{
@@ -29,7 +29,7 @@ export const toOffline = (error: HomeError) =>
   new HomeOffline({
     message: error.reason === "offline"
       ? offlineMessage
-      : say({ en: `Quai Home: ${error.message}`, fr: `Quai Home\u00a0: ${error.message}` })
+      : say("homeLink.homeError", { message: error.message })
   })
 
 /**

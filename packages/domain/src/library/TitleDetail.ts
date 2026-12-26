@@ -66,8 +66,8 @@ export const missingEpisodes = (
 /** A season's name: the specials are Sonarr's season 0. */
 export const seasonName = (number: number) =>
   number === 0
-    ? say({ en: "Specials", fr: "Épisodes spéciaux" })
-    : say({ en: `Season ${number}`, fr: `Saison ${number}` })
+    ? say("titleDetail.specials")
+    : say("titleDetail.season", { number })
 
 /**
  * Whether Sonarr still has an episode of these to download as it airs: monitored, without its file,

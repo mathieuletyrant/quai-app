@@ -67,10 +67,7 @@ export class TitleReads extends Context.Service<TitleReads, {
             onNone: () =>
               Effect.fail(
                 new LibraryFailed({
-                  message: say({
-                    en: `${serviceName[read.service]} didn't answer`,
-                    fr: `${serviceName[read.service]} n'a pas répondu`
-                  })
+                  message: say("titleReads.didntAnswer", { service: serviceName[read.service] })
                 })
               ),
             onSome: Effect.succeed

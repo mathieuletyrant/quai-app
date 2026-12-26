@@ -53,10 +53,7 @@ export const WebhooksLive = HttpRouter.use((router) =>
             level: "info",
             source: service,
             kind: "webhook.received",
-            text: say({
-              en: `${journalSourceNames[service]} sent a webhook`,
-              fr: `${journalSourceNames[service]} a envoyé un webhook`
-            })
+            text: say("homeWebhooks.sent", { service: journalSourceNames[service] })
           })
           yield* local.webhook(service, receivedAt, body)
           return HttpServerResponse.empty({ status: 204 })

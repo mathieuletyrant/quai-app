@@ -38,16 +38,10 @@ export const quietNote = (deviceName: string, quiet: boolean): JournalNote => ({
   source: "home",
   kind: quiet ? "quiet.on" : "quiet.off",
   text: quiet
-    ? say({
-      en: `${deviceName} is quiet: downloads notify once ready, without a Live Activity`,
-      fr: `${deviceName} est silencieux\u00a0: les téléchargements préviennent une fois prêts, sans Activité en direct`
-    })
-    : say({
-      en: `${deviceName} is no longer quiet: downloads show their Live Activity`,
-      fr: `${deviceName} n'est plus silencieux\u00a0: les téléchargements affichent leur Activité en direct`
-    }),
+    ? say("devicesHandlers.quietText", { deviceName })
+    : say("devicesHandlers.notQuietText", { deviceName }),
   headline: deviceName,
-  subline: quiet ? say({ en: "Quiet", fr: "Silencieux" }) : say({ en: "No longer quiet", fr: "Plus silencieux" }),
+  subline: quiet ? say("devicesHandlers.quiet") : say("devicesHandlers.notQuiet"),
   deviceName
 })
 
@@ -73,10 +67,7 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
             onNone: () =>
               Effect.fail(
                 new InvalidPairingCode({
-                  message: say({
-                    en: "This code is unknown, used or expired.",
-                    fr: "Ce code est inconnu, déjà utilisé ou expiré."
-                  })
+                  message: say("devicesHandlers.unknownCode")
                 })
               ),
             // Its flows take over what already runs now, not at the next heartbeat: the app's
@@ -97,12 +88,7 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
           const recipient = yield* devices.notificationRecipient(device.id)
           if (Option.isNone(recipient)) {
             return yield* new NoNotificationToken({
-              message: say({
-                en:
-                  "Quai Home has no notification token for this iPhone yet: allow notifications, then open Quai again.",
-                fr:
-                  "Quai Home n'a pas encore de jeton de notification pour cet iPhone\u00a0: autorisez les notifications, puis ouvrez Quai de nouveau."
-              })
+              message: say("devicesHandlers.noToken")
             })
           }
           yield* sendTest(plain, recipient.value).pipe(
@@ -181,10 +167,7 @@ export const DevicesHandlers = HttpApiBuilder.group(QuaiApi, "devices", (handler
             level: "info",
             source: "home",
             kind: "activity.removed",
-            text: say({
-              en: `${activity.title} removed from Live now on ${device.name}`,
-              fr: `${activity.title} retiré d'En direct sur ${device.name}`
-            }),
+            text: say("devicesHandlers.removedFromLive", { title: activity.title, device: device.name }),
             subject: activity.subjectKey,
             title: activity.title,
             flowId: activity.flowId,

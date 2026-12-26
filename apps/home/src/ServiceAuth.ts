@@ -9,12 +9,9 @@ import { ServiceSettings } from "./ServiceSettings.ts"
 type HomeService = HomeProtocol.HomeService
 
 /** Why a service gave no answer, as the console, the journal and the app say it. */
-const unreachable = say({ en: "unreachable", fr: "injoignable" })
-const notConfigured = say({ en: "not configured", fr: "non configuré" })
-const noPassword = say({
-  en: "access refused and no password set",
-  fr: "accès refusé et aucun mot de passe défini"
-})
+const unreachable = say("serviceAuth.unreachable")
+const notConfigured = say("serviceAuth.notConfigured")
+const noPassword = say("serviceAuth.noPassword")
 
 /**
  * The session cookie: `SID` up to qBittorrent 4, `QBT_SID_<port>` since 5 (one per instance).
@@ -193,13 +190,10 @@ const qbittorrentSession = (client: HttpClient.HttpClient, config: LoginEndpoint
           HttpClientRequest.setHeader("Referer", config.url),
           HttpClientRequest.bodyUrlParams({ username: config.username, password: Redacted.value(config.password) })
         )
-      ).pipe(Effect.mapError((cause) => error(say({ en: "login failed", fr: "la connexion a échoué" }), cause)))
+      ).pipe(Effect.mapError((cause) => error(say("serviceAuth.loginFailed"), cause)))
       if (response.status === 403) {
         return yield* Effect.fail(
-          error(say({
-            en: "login refused: too many failed attempts, qBittorrent banned this address for a while",
-            fr: "connexion refusée\u00a0: trop de tentatives échouées, qBittorrent a banni cette adresse pour un moment"
-          }))
+          error(say("serviceAuth.loginBanned"))
         )
       }
       const session = sessionCookie(response.headers["set-cookie"])
@@ -207,16 +201,13 @@ const qbittorrentSession = (client: HttpClient.HttpClient, config: LoginEndpoint
         const body = yield* Effect.orElseSucceed(response.text, () => "")
         if (body.trim() === "Fails.") {
           const refused = error(
-            say({ en: "wrong username or password", fr: "nom d'utilisateur ou mot de passe incorrect" })
+            say("serviceAuth.wrongCredentials")
           )
           yield* Ref.set(wrongCredentials, refused)
           yield* Effect.logWarning("qBittorrent: wrong username or password, no more logins until the login changes")
           return yield* Effect.fail(refused)
         }
-        return yield* Effect.fail(error(say({
-          en: `login refused (HTTP ${response.status})`,
-          fr: `connexion refusée (HTTP ${response.status})`
-        })))
+        return yield* Effect.fail(error(say("serviceAuth.loginRefused", { status: response.status })))
       }
       yield* Ref.set(cookie, `${session[0]}=${session[1]}`)
     })
@@ -334,7 +325,7 @@ export const delugeExchange =
       const { answer, response } = yield* asked(post(rpcBody("auth.login", [Redacted.value(endpoint.password)])))
       const cookie = delugeCookie(response.headers["set-cookie"])
       if (answer?.result !== true || cookie === null) {
-        return yield* Effect.fail(error(say({ en: "wrong password", fr: "mot de passe incorrect" })))
+        return yield* Effect.fail(error(say("serviceAuth.wrongPassword")))
       }
       cookies.set(endpoint.url, cookie)
     })
@@ -351,10 +342,7 @@ export const delugeExchange =
       const hosts = (yield* inSession(post(rpcBody("web.get_hosts", [])))).answer?.result
       const host = Array.isArray(hosts) && Array.isArray(hosts[0]) ? hosts[0][0] : undefined
       if (typeof host !== "string") {
-        return yield* Effect.fail(error(say({
-          en: "its Web UI knows no daemon to connect to",
-          fr: "son interface web ne connaît aucun démon auquel se connecter"
-        })))
+        return yield* Effect.fail(error(say("serviceAuth.noDaemon")))
       }
       yield* asked(post(rpcBody("web.connect", [host])))
     })
@@ -364,7 +352,7 @@ export const delugeExchange =
       if (Option.isSome(first) && first.value.answer?.error?.code !== 2) return first.value.response
       if (Option.isNone(first)) {
         const connected = (yield* inSession(post(rpcBody("web.connected", [])))).answer?.result
-        if (connected !== false) return yield* Effect.fail(error(say({ en: "timed out", fr: "délai dépassé" })))
+        if (connected !== false) return yield* Effect.fail(error(say("serviceAuth.timedOut")))
       }
       yield* connect
       return (yield* inSession(request)).response

@@ -166,9 +166,9 @@ const raisedOf = (service: ArrService, check: HealthCheck): Raised => {
   const name = journalSourceNames[service]
   return {
     what: check.source ?? check.message,
-    title: say({ en: `${name} reports a problem`, fr: `${name} signale un problème` }),
+    title: say("arrHealth.problem", { name }),
     detail: check.message,
-    over: say({ en: `${name}: fixed`, fr: `${name}\u00a0: corrigé` }),
+    over: say("arrHealth.fixed", { name }),
     overDetail: check.message,
     actions: testAgainOffered,
     measure: { _tag: "Level", level: levelOf(check) }

@@ -44,11 +44,8 @@ const spottedNames = (share: Pick<Share, "identification" | "candidates">) =>
 
 /** "3 titles spotted", "1 title spotted", "Nothing spotted". */
 const spottedCount = (names: ReadonlyArray<string>) => {
-  if (names.length === 0) return say({ en: "Nothing spotted", fr: "Rien de repéré" })
-  return sayCount(names.length, {
-    en: ["1 title spotted", `${names.length} titles spotted`],
-    fr: ["1 titre repéré", `${names.length} titres repérés`]
-  })
+  if (names.length === 0) return say("watchedShares.nothingSpotted")
+  return sayCount("watchedShares.titlesSpotted", names.length)
 }
 
 /** The notification of an Identification that ended: "2 titles spotted", "Dune, Arrival · instagram.com". */
@@ -67,22 +64,19 @@ export const spottedNotification = (share: Pick<Share, "id" | "source" | "identi
 /** "a link from instagram.com", "a link" for a Share whose source Spotarr doesn't say. */
 const linkFrom = (source: string) =>
   source === ""
-    ? say({ en: "a link", fr: "un lien" })
-    : say({ en: `a link from ${source}`, fr: `un lien (${source})` })
+    ? say("watchedShares.aLink")
+    : say("watchedShares.aLinkFrom", { source })
 
-const aLink = () => say({ en: "A link", fr: "Un lien" })
+const aLink = () => say("watchedShares.aLinkHeadline")
 
 /** The journal's line of a Share sent: "Julie's iPhone shared a link from instagram.com". */
 export const sharedNote = (share: Pick<Share, "source">, deviceName: string): JournalNote => ({
   level: "info",
   source: spotarrService,
   kind: "spotted.shared",
-  text: say({
-    en: `${deviceName} shared ${linkFrom(share.source)}`,
-    fr: `${deviceName} a partagé ${linkFrom(share.source)}`
-  }),
+  text: say("watchedShares.shared", { device: deviceName, link: linkFrom(share.source) }),
   headline: share.source === "" ? aLink() : share.source,
-  subline: say({ en: "Shared", fr: "Partagé" }),
+  subline: say("watchedShares.sharedSubline"),
   deviceName
 })
 
@@ -93,11 +87,8 @@ export const identifiedNote = (
   const names = spottedNames(share)
   const link = linkFrom(share.source)
   const spotted = names.length === 0
-    ? say({ en: `Spotarr spotted nothing in ${link}`, fr: `Spotarr n'a rien repéré dans ${link}` })
-    : sayCount(names.length, {
-      en: [`Spotarr spotted 1 title in ${link}`, `Spotarr spotted ${names.length} titles in ${link}`],
-      fr: [`Spotarr a repéré 1 titre dans ${link}`, `Spotarr a repéré ${names.length} titres dans ${link}`]
-    })
+    ? say("watchedShares.spottedNothingIn", { link })
+    : sayCount("watchedShares.spottedIn", names.length, { link })
   const failed = share.identification === "failed"
   // The titles' names, or Spotarr's own words for what failed.
   const why = names.length > 0 ? names.join(", ") : failed ? share.error ?? "" : ""
@@ -105,7 +96,7 @@ export const identifiedNote = (
     level: failed ? "warn" : "info",
     source: spotarrService,
     kind: "spotted.identified",
-    text: why === "" ? spotted : say({ en: `${spotted}: ${why}`, fr: `${spotted}\u00a0: ${why}` }),
+    text: why === "" ? spotted : say("watchedShares.spottedBecause", { spotted, why }),
     headline: share.source === "" ? aLink() : share.source,
     subline: spottedCount(names)
   }

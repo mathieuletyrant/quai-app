@@ -24,10 +24,10 @@ export const diskDetail = (disk: DiskSpace) => {
   const gigabytes = disk.freeBytes / 1e9
   const terabytes = sayNumber(gigabytes / 1000, 1)
   const free = gigabytes >= 1000
-    ? say({ en: `${terabytes} TB`, fr: `${terabytes}\u00a0To` })
-    : say({ en: `${Math.round(gigabytes)} GB`, fr: `${Math.round(gigabytes)}\u00a0Go` })
+    ? say("disk.terabytes", { terabytes })
+    : say("disk.gigabytes", { gigabytes: Math.round(gigabytes) })
   const percent = Math.floor(freePercent(disk))
-  return say({ en: `${free} free (${percent}%)`, fr: `${free} libres (${percent}\u00a0%)` })
+  return say("disk.free", { free, percent })
 }
 
 /**
@@ -39,19 +39,13 @@ const alertOf = (disk: MediaDisk, alone: boolean) =>
   alone
     ? {
       scope: "disk",
-      title: say({ en: "The media disk is running low", fr: "Le disque des médias est presque plein" }),
-      over: say({ en: "The media disk has room again", fr: "Le disque des médias a de nouveau de la place" })
+      title: say("disk.mediaLow"),
+      over: say("disk.mediaRoomAgain")
     }
     : {
       scope: `disk:${disk.id}`,
-      title: say({
-        en: `The ${disk.name} disk is running low`,
-        fr: `Le disque ${disk.name} est presque plein`
-      }),
-      over: say({
-        en: `The ${disk.name} disk has room again`,
-        fr: `Le disque ${disk.name} a de nouveau de la place`
-      })
+      title: say("disk.low", { name: disk.name }),
+      over: say("disk.roomAgain", { name: disk.name })
     }
 
 /**

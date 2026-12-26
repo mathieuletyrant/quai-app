@@ -419,7 +419,7 @@ wrote that a person reads: a label, a sentence, a unit. The app's: its English i
 (`String(localized: "Wanted")`, or a literal given to SwiftUI); the catalog holds its French, and both forms of a
 plural. The console's: one JSON per language (`apps/console/src/texts/en.json`, `fr.json`), a text under the same key in each, read with `tell("key")` (`apps/console/src/text.ts`).
 Quai Home's and Quai Cloud's (a notification, a journal line, a fix, a step of a built-in flow, a refusal): written in both languages
-where the code says it (`say({ en, fr })`), kept so, in the journal too, and read in one language only where it
+in one JSON per language (`packages/api/src/texts/en.json`, `fr.json`), said by its key (`say("key")`), kept so, in the journal too, and read in one language only where it
 leaves for someone (a route's answer, a push). A sentence is one text, never pieces put together. What a service
 says (a title's name, a release's rejection) is not a text, nor what a person typed (a flow's name they chose). The
 French for this glossary's words is in [French words](#french-words): one French word per term, as here.

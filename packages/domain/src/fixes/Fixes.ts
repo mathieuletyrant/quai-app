@@ -192,10 +192,7 @@ export class Fixes extends Context.Service<Fixes, {
           if (Option.isNone(body)) {
             return yield* Effect.fail(
               new FixFailed({
-                message: say({
-                  en: "Cleanuparr answered something Quai can't read",
-                  fr: "Cleanuparr a répondu quelque chose que Quai ne sait pas lire"
-                })
+                message: say("fixes.cleanuparrUnreadable")
               })
             )
           }
@@ -208,10 +205,7 @@ export class Fixes extends Context.Service<Fixes, {
           if (target.mediaServerId === undefined) {
             return yield* Effect.fail(
               new FixFailed({
-                message: say({
-                  en: "Maintainerr doesn't say what to exclude",
-                  fr: "Maintainerr ne dit pas quoi exclure"
-                })
+                message: say("fixes.maintainerrNothingToExclude")
               })
             )
           }
@@ -224,7 +218,7 @@ export class Fixes extends Context.Service<Fixes, {
           if (!maintainerr.excludedBy(answered)) {
             return yield* Effect.fail(
               new FixFailed({
-                message: say({ en: "Maintainerr didn't exclude it", fr: "Maintainerr ne l'a pas exclu" })
+                message: say("fixes.maintainerrDidNotExclude")
               })
             )
           }
@@ -319,7 +313,7 @@ export class Fixes extends Context.Service<Fixes, {
           if (unavailable.includes(service)) {
             return yield* Effect.fail(
               new FixFailed({
-                message: say({ en: `${service} didn't answer`, fr: `${service} n'a pas répondu` })
+                message: say("fixes.didNotAnswer", { service })
               })
             )
           }
@@ -333,10 +327,7 @@ export class Fixes extends Context.Service<Fixes, {
             ? Effect.succeed(found)
             : Effect.fail(
               new InvalidFix({
-                message: say({
-                  en: `“${found.fix.title}” doesn't offer ${action}`,
-                  fr: `«\u00a0${found.fix.title}\u00a0» ne propose pas ${action}`
-                })
+                message: say("fixes.notOffered", { title: found.fix.title, action })
               })
             ))
 
@@ -450,10 +441,7 @@ export class Fixes extends Context.Service<Fixes, {
           if (target.downloadId === undefined) {
             return yield* Effect.fail(
               new InvalidFix({
-                message: say({
-                  en: "This download has no id to import it by",
-                  fr: "Ce téléchargement n'a pas d'identifiant pour l'importer"
-                })
+                message: say("fixes.noDownloadId")
               })
             )
           }
@@ -464,10 +452,7 @@ export class Fixes extends Context.Service<Fixes, {
           if (Option.isNone(rows)) {
             return yield* Effect.fail(
               new FixFailed({
-                message: say({
-                  en: `${adapter.service} answered something Quai can't read`,
-                  fr: `${adapter.service} a répondu quelque chose que Quai ne sait pas lire`
-                })
+                message: say("fixes.unreadable", { service: adapter.service })
               })
             )
           }
@@ -504,17 +489,17 @@ export class Fixes extends Context.Service<Fixes, {
       const wantedBy = ({ target }: Detected) =>
         (target.kind === "movie" || target.kind === "series") && target._tag === "Missing"
           ? Effect.succeed(target)
-          : Effect.fail(new InvalidFix({ message: say({ en: "nothing to search for", fr: "rien à rechercher" }) }))
+          : Effect.fail(new InvalidFix({ message: say("fixes.nothingToSearch") }))
       const searcher = { reads, failed: (message: string) => new FixFailed({ message }) }
 
-      const notADownload = say({ en: "not a download", fr: "pas un téléchargement" })
+      const notADownload = say("fixes.notADownload")
 
       /** Disable or enable a ratio fix's tracker, in the journal with how it went. */
       const onTracker = (id: string, action: "disable" | "enable", what: string) =>
         Effect.gen(function*() {
           const found = yield* offering(id, action)
           if (found.target.kind !== "tracker") {
-            return yield* Effect.fail(new InvalidFix({ message: say({ en: "not a tracker", fr: "pas un tracker" }) }))
+            return yield* Effect.fail(new InvalidFix({ message: say("fixes.notATracker") }))
           }
           const { tracker } = found.target
           yield* acted(
@@ -536,7 +521,7 @@ export class Fixes extends Context.Service<Fixes, {
           level: "info",
           source: found.fix.service,
           kind: `fix.${kind}`,
-          text: say({ en: `${what}: ${found.fix.title}`, fr: `${what}\u00a0: ${found.fix.title}` }),
+          text: say("fixes.acted", { what, title: found.fix.title }),
           title: found.fix.title
         }, effect)
 
@@ -559,8 +544,8 @@ export class Fixes extends Context.Service<Fixes, {
               acted(
                 "remove",
                 blocklist
-                  ? say({ en: "Removed and blocklisted the download", fr: "Téléchargement retiré et bloqué" })
-                  : say({ en: "Removed the download", fr: "Téléchargement retiré" }),
+                  ? say("fixes.removedAndBlocklisted")
+                  : say("fixes.removed"),
                 found,
                 onMedia(found, notADownload, (adapter, target) =>
                   isQueued(target)
@@ -584,7 +569,7 @@ export class Fixes extends Context.Service<Fixes, {
             (found) =>
               acted(
                 "import",
-                say({ en: "Imported the download anyway", fr: "Téléchargement importé quand même" }),
+                say("fixes.imported"),
                 found,
                 onMedia(
                   found,
@@ -602,10 +587,7 @@ export class Fixes extends Context.Service<Fixes, {
               case "deletion":
                 return yield* acted(
                   "keep",
-                  say({
-                    en: `Kept, ${journalSourceNames[target.service]} won't delete it`,
-                    fr: `Gardé, ${journalSourceNames[target.service]} ne le supprimera pas`
-                  }),
+                  say("fixes.kept", { service: journalSourceNames[target.service] }),
                   found,
                   target.service === "maintainerr" ? excludeFromRules(target) : Effect.asVoid(
                     write({
@@ -619,14 +601,14 @@ export class Fixes extends Context.Service<Fixes, {
               case "removal":
                 return yield* acted(
                   "keep",
-                  say({ en: "Kept, Cleanuparr won't remove it", fr: "Gardé, Cleanuparr ne le retirera pas" }),
+                  say("fixes.keptFromCleanuparr"),
                   found,
                   exclude(target)
                 )
               case "movie":
               case "series":
                 return yield* Effect.fail(
-                  new InvalidFix({ message: say({ en: "nothing to keep", fr: "rien à garder" }) })
+                  new InvalidFix({ message: say("fixes.nothingToKeep") })
                 )
             }
           })),
@@ -637,7 +619,7 @@ export class Fixes extends Context.Service<Fixes, {
             const at = yield* Clock.currentTimeMillis
             yield* acted(
               "letGo",
-              say({ en: "Let go", fr: "Laissé faire" }),
+              say("fixes.letGo"),
               found,
               Effect.mapError(documents.put(letGoKey(id), { at }), toOffline)
             )
@@ -656,14 +638,8 @@ export class Fixes extends Context.Service<Fixes, {
             yield* acted(
               "ignoreAndWait",
               days === undefined
-                ? say({
-                  en: "Ignored until a release is grabbed",
-                  fr: "Ignoré jusqu'à ce qu'une release soit récupérée"
-                })
-                : sayCount(days, {
-                  en: ["Ignored for 1 day", `Ignored for ${days} days`],
-                  fr: [`Ignoré pendant ${days} jour`, `Ignoré pendant ${days} jours`]
-                }),
+                ? say("fixes.ignoredUntilGrabbed")
+                : sayCount("fixes.ignoredForDays", days),
               found,
               Effect.mapError(
                 documents.put(ignoredKey(id), days === undefined ? { at } : { at, until: at + days * 24 * 3600_000 }),
@@ -678,15 +654,14 @@ export class Fixes extends Context.Service<Fixes, {
             (found) =>
               acted(
                 "monitor",
-                say({ en: "Monitored and searched for", fr: "Surveillé et recherché" }),
+                say("fixes.monitored"),
                 found,
-                onMedia(found, say({ en: "nothing to monitor", fr: "rien à surveiller" }), (adapter, target) =>
+                onMedia(found, say("fixes.nothingToMonitor"), (adapter, target) =>
                   isNotMonitored(target)
                     // One after the other: the search only looks for monitored titles.
                     ? Effect.flatMap(
                       Effect.fromResult(adapter.monitor(target, seasons)),
-                      (calls) =>
-                        Effect.forEach(calls, (call) => write(call), { discard: true })
+                      (calls) => Effect.forEach(calls, (call) => write(call), { discard: true })
                     )
                     : undefined)
               )
@@ -700,9 +675,9 @@ export class Fixes extends Context.Service<Fixes, {
               (found) =>
                 acted(
                   "delete",
-                  say({ en: "Deleted, its files left on disk", fr: "Supprimé, ses fichiers laissés sur le disque" }),
+                  say("fixes.deleted"),
                   found,
-                  onMedia(found, say({ en: "nothing to delete", fr: "rien à supprimer" }), (adapter, target) =>
+                  onMedia(found, say("fixes.nothingToDelete"), (adapter, target) =>
                     isNotMonitored(target)
                       ? Effect.forEach(adapter.delete(target), (call) => write(call), { discard: true })
                       : undefined)
@@ -722,13 +697,13 @@ export class Fixes extends Context.Service<Fixes, {
             onTracker(
               id,
               "disable",
-              say({ en: "Disabled in Prowlarr for its ratio", fr: "Désactivé dans Prowlarr pour son ratio" })
+              say("fixes.trackerDisabled")
             )
           ),
         enable: (id) =>
           changes.changing(
             "trackerSwitched",
-            onTracker(id, "enable", say({ en: "Enabled again in Prowlarr", fr: "Réactivé dans Prowlarr" }))
+            onTracker(id, "enable", say("fixes.trackerEnabled"))
           ),
 
         grab: (id, release) =>
@@ -738,7 +713,7 @@ export class Fixes extends Context.Service<Fixes, {
             Effect.flatMap(offering(id, "searchReleases"), (found) =>
               acted(
                 "grab",
-                say({ en: "Grabbed a release", fr: "Release récupérée" }),
+                say("fixes.grabbed"),
                 found,
                 Effect.flatMap(wantedBy(found), (wanted) => grabRelease(searcher, wanted, release))
               ))

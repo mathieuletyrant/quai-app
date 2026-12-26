@@ -6,9 +6,9 @@ export type Language = typeof Language.Type
 
 export const defaultLanguage: Language = "en"
 
-// A text Quai Home wrote is kept in both languages inside one string, between three marks no text holds, until it
-// leaves for someone: "\u0001" + English + "\u0002" + French + "\u0003". It stays a string everywhere in between (in
-// the journal on disk too), so it can sit inside a longer text or hold another one.
+// A text Quai Home wrote is kept in every language inside one string, between marks no text holds, until it leaves
+// for someone: "\u0001" + English + "\u0002" + French + "\u0003", in the order of `Language`. It stays a string
+// everywhere in between (in the journal on disk too), so it can sit inside a longer text or hold another one.
 const opens = "\u0001"
 const splits = "\u0002"
 const closes = "\u0003"
@@ -16,35 +16,32 @@ const closes = "\u0003"
 const openedInJson = "\\u0001"
 
 /**
- * A text of Quai Home's, in every language (GLOSSARY: Text). Whoever sends it to someone picks their language with
- * `inLanguage`: a route's answer, a notification.
+ * Words in every language, as one text. For what a language writes by a rule (a number, a date) and for a test:
+ * Quai's own texts are in `texts/` and said by their key (`say`, in `Texts.ts`).
  */
-export const say = (words: { readonly en: string; readonly fr: string }): string =>
-  `${opens}${words.en}${splits}${words.fr}${closes}`
+export const said = (words: Readonly<Record<Language, string>>): string =>
+  `${opens}${Language.literals.map((language) => words[language]).join(splits)}${closes}`
 
-/** A plural of `say`: one form for 1 (and for 0 in French), one for more. */
-export const sayCount = (
-  count: number,
-  words: { readonly en: readonly [one: string, other: string]; readonly fr: readonly [one: string, other: string] }
-): string => say({ en: words.en[count === 1 ? 0 : 1], fr: words.fr[count < 2 ? 0 : 1] })
+/** How each language writes its numbers and its dates. */
+const locales: Readonly<Record<Language, string>> = { en: "en-US", fr: "fr-FR" }
+
+/** What each language makes of something: a text in every language from one rule. */
+export const saidBy = (write: (language: Language, locale: string) => string): string =>
+  said({ en: write("en", locales.en), fr: write("fr", locales.fr) })
 
 /** A number as each language writes it: "7.8" in English, "7,8" in French. `digits` after the decimal mark, always. */
-export const sayNumber = (value: number, digits: number = 0): string => {
-  const written = (locale: string) =>
+export const sayNumber = (value: number, digits: number = 0): string =>
+  saidBy((_, locale) =>
     new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false })
       .format(value)
-  return say({ en: written("en-US"), fr: written("fr-FR") })
-}
+  )
 
 /**
  * A date or a time as each language writes it: "Sat, Dec 26" in English, "sam. 26 déc." in French. `shown` is
  * what `Intl.DateTimeFormat` takes, its time zone with it: a home's own (`HomeTime`), never the machine's.
  */
 export const sayDate = (at: number | Date, shown: Intl.DateTimeFormatOptions & { readonly timeZone: string }): string =>
-  say({
-    en: new Intl.DateTimeFormat("en-US", shown).format(at),
-    fr: new Intl.DateTimeFormat("fr-FR", shown).format(at)
-  })
+  saidBy((_, locale) => new Intl.DateTimeFormat(locale, shown).format(at))
 
 /** Whether a text is at most `length` characters long in every language: what a field's limit is checked with. */
 export const fitsIn = (text: string, length: number): boolean =>
@@ -53,17 +50,32 @@ export const fitsIn = (text: string, length: number): boolean =>
 /** Whether Quai Home wrote this text in every language (`say`), rather than a person or a service. */
 export const isSaid = (text: string): boolean => text.includes(opens)
 
-/** A text as one language reads it: each `say` in it replaced by its words in that language. One without any is as it was. */
+/**
+ * A text as one language reads it: each said text in it replaced by its words in that language. One without any is
+ * as it was. A text said before a language was added (a journal line on the disk) reads in English there.
+ */
 export const inLanguage = (text: string, language: Language): string => {
   if (!text.includes(opens)) return text
+  const wanted = Language.literals.indexOf(language)
+  let at = 0
+  // Reads one said text, the cursor just after its opening mark: its words in each language, then the ones wanted.
+  const readSaid = (): string => {
+    const words = [""]
+    while (at < text.length) {
+      const character = text[at]!
+      at += 1
+      if (character === closes) break
+      if (character === splits) words.push("")
+      else words[words.length - 1] += character === opens ? readSaid() : character
+    }
+    return words[wanted] ?? words[0]!
+  }
   let read = ""
-  // For each `say` being read: whether its words in the language asked for are the ones under the cursor.
-  const kept: Array<boolean> = []
-  for (const character of text) {
-    if (character === opens) kept.push(language === "en")
-    else if (character === splits && kept.length > 0) kept[kept.length - 1] = language !== "en"
-    else if (character === closes) kept.pop()
-    else if (kept.every((keeps) => keeps)) read += character
+  while (at < text.length) {
+    const character = text[at]!
+    at += 1
+    if (character === opens) read += readSaid()
+    else if (character !== closes) read += character
   }
   return read
 }

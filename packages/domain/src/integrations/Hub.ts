@@ -32,16 +32,13 @@ export const heartbeat = "5 seconds"
 /** "Radarr, Sonarr", or "no service". */
 const servicesText = (services: LinkedHome["services"]) =>
   services.length === 0
-    ? say({ en: "no service", fr: "aucun service" })
+    ? say("hub.noService")
     : services.map((service) => journalSourceNames[service]).join(", ")
 
 /** What the journal says when the home is up. */
 const linkedNote = (home: LinkedHome) => ({
   level: "info" as const,
-  text: say({
-    en: `Quai Home linked (${servicesText(home.services)})`,
-    fr: `Quai Home relié (${servicesText(home.services)})`
-  })
+  text: say("hub.linked", { services: servicesText(home.services) })
 })
 
 /** The same event about the same title twice in a row (a poll that repeats it) is logged once. */
@@ -219,10 +216,7 @@ export class Hub extends Context.Service<Hub, {
           level: "info",
           source: "home",
           kind: "home.services",
-          text: say({
-            en: `Quai Home's services changed: ${servicesText(event.home.services)}`,
-            fr: `Les services de Quai Home ont changé\u00a0: ${servicesText(event.home.services)}`
-          })
+          text: say("hub.servicesChanged", { services: servicesText(event.home.services) })
         }),
         send("all")
       )
@@ -255,10 +249,7 @@ export class Hub extends Context.Service<Hub, {
             level: "warn",
             source: service,
             kind: "webhook.unreadable",
-            text: say({
-              en: `${journalSourceNames[service]} sent a webhook Quai can't read`,
-              fr: `${journalSourceNames[service]} a envoyé un webhook que Quai ne sait pas lire`
-            })
+            text: say("hub.webhookUnreadable", { service: journalSourceNames[service] })
           })
         ),
         []

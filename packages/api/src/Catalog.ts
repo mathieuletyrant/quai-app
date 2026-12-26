@@ -1,6 +1,7 @@
 import type { ActionType, EventType, Flow, FlowSubject, ServiceName, StepShow } from "./Activity.ts"
-import { inLanguage, Language, say } from "./Language.ts"
+import { inLanguage, Language } from "./Language.ts"
 import { DownloadClientService, MediaServerService } from "./Service.ts"
+import { say } from "./Texts.ts"
 
 /**
  * Every event a flow can use, with its subject, the services that produce it, and how the app
@@ -16,104 +17,98 @@ export const catalog: ReadonlyArray<{
   {
     type: "media.added",
     subject: "media",
-    label: say({ en: "Added (Radarr)", fr: "Ajouté (Radarr)" }),
+    label: say("catalog.eventAdded"),
     data: false,
     services: ["radarr"]
   },
   {
     type: "media.grabbed",
     subject: "media",
-    label: say({ en: "Release grabbed (Radarr, Sonarr)", fr: "Release récupérée (Radarr, Sonarr)" }),
+    label: say("catalog.eventGrabbed"),
     data: false,
     services: ["radarr", "sonarr"]
   },
   {
     type: "media.downloaded",
     subject: "media",
-    label: say({ en: "Downloaded (the download client)", fr: "Téléchargé (le client de téléchargement)" }),
+    label: say("catalog.eventDownloaded"),
     data: false,
     services: DownloadClientService.literals
   },
   {
     type: "media.imported",
     subject: "media",
-    label: say({ en: "Imported (Radarr, Sonarr)", fr: "Importé (Radarr, Sonarr)" }),
+    label: say("catalog.eventImported"),
     data: false,
     services: ["radarr", "sonarr"]
   },
   {
     type: "media.importBlocked",
     subject: "media",
-    label: say({ en: "Import needs you (Radarr, Sonarr)", fr: "L'import a besoin de vous (Radarr, Sonarr)" }),
+    label: say("catalog.eventImportNeedsYou"),
     data: true,
     services: ["radarr", "sonarr"]
   },
   {
     type: "media.available",
     subject: "media",
-    label: say({ en: "Available on the media server", fr: "Disponible sur le serveur multimédia" }),
+    label: say("catalog.eventAvailable"),
     data: false,
     services: MediaServerService.literals
   },
   {
     type: "download.progress",
     subject: "media",
-    label: say({
-      en: "Download progress (the download client)",
-      fr: "Progression du téléchargement (le client de téléchargement)"
-    }),
+    label: say("catalog.eventDownloadProgress"),
     data: true,
     services: DownloadClientService.literals
   },
   {
     type: "download.removed",
     subject: "media",
-    label: say({
-      en: "Download gone before its import (a torrent client)",
-      fr: "Téléchargement disparu avant son import (un client torrent)"
-    }),
+    label: say("catalog.eventDownloadGone"),
     data: true,
     services: ["qbittorrent", "transmission", "deluge", "rtorrent"]
   },
   {
     type: "playback.started",
     subject: "playback",
-    label: say({ en: "Playback started (the media server)", fr: "Lecture lancée (le serveur multimédia)" }),
+    label: say("catalog.eventPlaybackStarted"),
     data: false,
     services: MediaServerService.literals
   },
   {
     type: "playback.progress",
     subject: "playback",
-    label: say({ en: "Playback position (the media server)", fr: "Position de la lecture (le serveur multimédia)" }),
+    label: say("catalog.eventPlaybackPosition"),
     data: true,
     services: MediaServerService.literals
   },
   {
     type: "playback.stopped",
     subject: "playback",
-    label: say({ en: "Playback stopped (the media server)", fr: "Lecture arrêtée (le serveur multimédia)" }),
+    label: say("catalog.eventPlaybackStopped"),
     data: false,
     services: MediaServerService.literals
   },
   {
     type: "request.pending",
     subject: "request",
-    label: say({ en: "Request waiting for approval (Seerr)", fr: "Demande en attente d'approbation (Seerr)" }),
+    label: say("catalog.eventRequestWaiting"),
     data: false,
     services: ["seerr"]
   },
   {
     type: "request.approved",
     subject: "request",
-    label: say({ en: "Request approved (Seerr)", fr: "Demande approuvée (Seerr)" }),
+    label: say("catalog.eventRequestApproved"),
     data: false,
     services: ["seerr"]
   },
   {
     type: "request.declined",
     subject: "request",
-    label: say({ en: "Request declined (Seerr)", fr: "Demande refusée (Seerr)" }),
+    label: say("catalog.eventRequestDeclined"),
     data: false,
     services: ["seerr"]
   }
@@ -132,12 +127,12 @@ export const actionCatalog: ReadonlyArray<{
   {
     type: "playback.playPause",
     subject: "playback",
-    label: say({ en: "Play / Pause", fr: "Lecture / Pause" }),
+    label: say("catalog.actionPlayPause"),
     service: "jellyfin"
   },
-  { type: "playback.stop", subject: "playback", label: say({ en: "Stop", fr: "Arrêter" }), service: "jellyfin" },
-  { type: "request.approve", subject: "request", label: say({ en: "Approve", fr: "Approuver" }), service: "seerr" },
-  { type: "request.decline", subject: "request", label: say({ en: "Decline", fr: "Refuser" }), service: "seerr" }
+  { type: "playback.stop", subject: "playback", label: say("catalog.actionStop"), service: "jellyfin" },
+  { type: "request.approve", subject: "request", label: say("catalog.actionApprove"), service: "seerr" },
+  { type: "request.decline", subject: "request", label: say("catalog.actionDecline"), service: "seerr" }
 ]
 
 export const actionSubject = (type: ActionType): FlowSubject =>
@@ -156,24 +151,17 @@ export const stepShows: Record<FlowSubject, ReadonlyArray<keyof StepShow>> = {
 
 const sameIdProblem = (flow: Flow) =>
   new Set(flow.steps.map((step) => step.id)).size !== flow.steps.length
-    ? say({ en: "Two steps have the same id.", fr: "Deux étapes ont le même identifiant." })
+    ? say("catalog.sameId")
     : null
 
 /** A step starts on an event that starts a step of this kind of flow. */
 const stepEventProblem = (flow: Flow) => {
   for (const step of flow.steps) {
     if (isDataEvent(step.on)) {
-      return say({
-        en: `“${step.label}” uses a data event: pick an event that starts a step.`,
-        fr:
-          `«\u00a0${step.label}\u00a0» utilise un événement de données\u00a0: choisissez un événement qui lance une étape.`
-      })
+      return say("catalog.dataEvent", { label: step.label })
     }
     if (subjectOf(step.on) !== flow.subject) {
-      return say({
-        en: `“${step.label}” uses an event for another kind of flow.`,
-        fr: `«\u00a0${step.label}\u00a0» utilise un événement d'un autre type de flux.`
-      })
+      return say("catalog.otherKindEvent", { label: step.label })
     }
   }
   return null
@@ -183,41 +171,32 @@ const buttonProblem = (flow: Flow) => {
   const step = flow.steps.find((candidate) =>
     (candidate.actions ?? []).some((action) => actionSubject(action) !== flow.subject)
   )
-  return step === undefined ? null : say({
-    en: `“${step.label}” has a button for another kind of flow.`,
-    fr: `«\u00a0${step.label}\u00a0» a un bouton d'un autre type de flux.`
-  })
+  return step === undefined ? null : say("catalog.otherKindButton", { label: step.label })
 }
 
 // A request waits as long as it waits: an expiry would forget it and start it again at the next poll.
 const requestExpiryProblem = (flow: Flow) =>
   flow.subject === "request" && flow.expireAfterMinutes !== undefined
-    ? say({
-      en: "A request flow ends when the request is approved, declined or deleted, not after no news.",
-      fr: "Un flux de demande se termine quand la demande est approuvée, refusée ou supprimée, pas sans nouvelles."
-    })
+    ? say("catalog.requestExpiry")
     : null
 
 const sameEventProblem = (flow: Flow) =>
   new Set(flow.steps.map((step) => step.on)).size !== flow.steps.length
-    ? say({ en: "Two steps start on the same event.", fr: "Deux étapes commencent sur le même événement." })
+    ? say("catalog.sameEvent")
     : null
 
 /** A flow ends on an event of its kind that no step starts on, or, with one step, after no news. */
 const endProblem = (flow: Flow) => {
   if (flow.endOn === undefined) {
     return flow.steps.length < 2 && flow.expireAfterMinutes === undefined
-      ? say({
-        en: "A one-step flow needs an end event or an end after no news.",
-        fr: "Un flux à une seule étape a besoin d'un événement de fin ou d'une fin sans nouvelles."
-      })
+      ? say("catalog.oneStepEnd")
       : null
   }
   if (isDataEvent(flow.endOn) || subjectOf(flow.endOn) !== flow.subject) {
-    return say({ en: "The end event doesn't fit this flow.", fr: "L'événement de fin ne convient pas à ce flux." })
+    return say("catalog.endDoesNotFit")
   }
   return flow.steps.some((step) => step.on === flow.endOn)
-    ? say({ en: "The end event is also a step's event.", fr: "L'événement de fin est aussi celui d'une étape." })
+    ? say("catalog.endIsStepEvent")
     : null
 }
 
@@ -227,8 +206,7 @@ const endProblem = (flow: Flow) => {
  * rule is the one told.
  */
 /** A name of spaces alone shows as nothing on the iPhone. */
-const nameProblem = (flow: Flow) =>
-  flow.name.trim() === "" ? say({ en: "Give the flow a name.", fr: "Donnez un nom au flux." }) : null
+const nameProblem = (flow: Flow) => flow.name.trim() === "" ? say("catalog.nameMissing") : null
 
 export const flowProblem = (flow: Flow): string | null =>
   nameProblem(flow) ?? sameIdProblem(flow) ?? stepEventProblem(flow) ?? buttonProblem(flow) ??
@@ -239,7 +217,7 @@ export const flowProblem = (flow: Flow): string | null =>
 export const builtInFlows: ReadonlyArray<Flow> = [
   {
     id: "download",
-    name: say({ en: "Download", fr: "Téléchargement" }),
+    name: say("catalog.flowDownload"),
     builtIn: true,
     enabled: true,
     color: "#FFC230",
@@ -249,14 +227,14 @@ export const builtInFlows: ReadonlyArray<Flow> = [
     steps: [
       {
         id: "searching",
-        label: say({ en: "Searching", fr: "Recherche" }),
+        label: say("catalog.stepSearching"),
         icon: "magnifyingglass",
         on: "media.added",
         show: {}
       },
       {
         id: "downloading",
-        label: say({ en: "Downloading", fr: "Téléchargement" }),
+        label: say("catalog.stepDownloading"),
         icon: "arrow.down",
         on: "media.grabbed",
         show: { progress: true, speed: true, eta: true }
@@ -264,14 +242,14 @@ export const builtInFlows: ReadonlyArray<Flow> = [
       // From the download done, when Radarr or Sonarr starts importing it, until the media server has the title.
       {
         id: "importing",
-        label: say({ en: "Importing", fr: "Import" }),
+        label: say("catalog.stepImporting"),
         icon: "tray.and.arrow.down.fill",
         on: "media.downloaded",
         show: {}
       },
       {
         id: "available",
-        label: say({ en: "Ready to watch", fr: "Prêt à regarder" }),
+        label: say("catalog.stepReady"),
         icon: "checkmark",
         on: "media.available",
         show: {}
@@ -282,7 +260,7 @@ export const builtInFlows: ReadonlyArray<Flow> = [
   },
   {
     id: "playback",
-    name: say({ en: "Playback", fr: "Lecture" }),
+    name: say("catalog.flowPlayback"),
     builtIn: true,
     enabled: true,
     color: "#B57EDC",
@@ -292,7 +270,7 @@ export const builtInFlows: ReadonlyArray<Flow> = [
     steps: [
       {
         id: "playing",
-        label: say({ en: "Playing", fr: "Lecture" }),
+        label: say("catalog.stepPlaying"),
         icon: "play.fill",
         on: "playback.started",
         show: { timer: true },
@@ -305,7 +283,7 @@ export const builtInFlows: ReadonlyArray<Flow> = [
   },
   {
     id: "request",
-    name: say({ en: "Requests", fr: "Demandes" }),
+    name: say("catalog.flowRequests"),
     builtIn: true,
     enabled: true,
     color: "#8B8CF8",
@@ -315,7 +293,7 @@ export const builtInFlows: ReadonlyArray<Flow> = [
     steps: [
       {
         id: "pending",
-        label: say({ en: "To approve", fr: "À approuver" }),
+        label: say("catalog.stepToApprove"),
         icon: "person.fill.questionmark",
         on: "request.pending",
         show: {},
@@ -323,7 +301,7 @@ export const builtInFlows: ReadonlyArray<Flow> = [
       },
       {
         id: "approved",
-        label: say({ en: "Approved", fr: "Approuvée" }),
+        label: say("catalog.stepApproved"),
         icon: "checkmark",
         on: "request.approved",
         show: {}
@@ -334,9 +312,13 @@ export const builtInFlows: ReadonlyArray<Flow> = [
   }
 ]
 
-/** Whether a person's text reads as this one of Quai Home's does in some language: they left it as it was shipped. */
+/**
+ * Whether a person's text reads as this one of Quai Home's does in some language: they left it as it was shipped.
+ * Both are read in the language: a flow kept on the disk holds the shipped text as it was said before a language was
+ * added, which is no longer the same string.
+ */
 const leftAs = (written: string, shipped: string) =>
-  written === shipped || Language.literals.some((language) => inLanguage(shipped, language) === written)
+  Language.literals.some((language) => inLanguage(written, language) === inLanguage(shipped, language))
 
 /**
  * A built-in flow with the words nobody rewrote in every language again. An iPhone's flows are kept as it saved

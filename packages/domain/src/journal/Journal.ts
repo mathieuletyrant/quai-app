@@ -26,8 +26,8 @@ export const Timing = {
 const reasonOf = (error: unknown): string => {
   if (typeof error !== "object" || error === null) return String(error)
   if ("message" in error && typeof error.message === "string" && error.message !== "") return error.message
-  if ("_tag" in error && error._tag === "NotFound") return say({ en: "it's no longer there", fr: "cela n'existe plus" })
-  return "_tag" in error ? String(error._tag) : say({ en: "failed", fr: "échec" })
+  if ("_tag" in error && error._tag === "NotFound") return say("journal.goneReason")
+  return "_tag" in error ? String(error._tag) : say("journal.failedReason")
 }
 
 /** The line of an action that failed: its own, as a warning, with why. */
@@ -35,11 +35,11 @@ const failedNote = (note: JournalNote, reason: string): JournalNote => ({
   ...note,
   level: "warn",
   kind: `${note.kind}.failed`,
-  text: say({ en: `${note.text}: failed, ${reason}`, fr: `${note.text}\u00a0: échec, ${reason}` }),
+  text: say("journal.failedText", { text: note.text, reason }),
   ...(note.subline === undefined
     ? {}
-    : { subline: say({ en: `${note.subline}: failed`, fr: `${note.subline}\u00a0: échec` }) }),
-  metadata: [{ label: say({ en: "Reason", fr: "Raison" }), value: reason }, ...(note.metadata ?? [])]
+    : { subline: say("journal.failedSubline", { subline: note.subline }) }),
+  metadata: [{ label: say("journal.reason"), value: reason }, ...(note.metadata ?? [])]
 })
 
 /**

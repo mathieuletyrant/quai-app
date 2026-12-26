@@ -5,14 +5,16 @@ import {
   inLanguageDeep,
   isSaid,
   jsonInLanguage,
+  keysByLanguage,
   languageOf,
+  said,
   say,
   sayCount,
   sayDate,
   sayNumber
 } from "../src/index.ts"
 
-const grabbed = say({ en: "Grabbed", fr: "Récupéré" })
+const grabbed = say("describe.grabbed")
 
 describe("a text of Quai Home's", () => {
   it("reads in the language of who it leaves for", () => {
@@ -26,30 +28,55 @@ describe("a text of Quai Home's", () => {
   })
 
   it("can sit inside a longer text, more than once", () => {
-    const line = `Sintel · ${grabbed} · ${say({ en: "today", fr: "aujourd'hui" })}`
+    const line = `Sintel · ${grabbed} · ${said({ en: "today", fr: "aujourd'hui" })}`
     expect(inLanguage(line, "en")).toBe("Sintel · Grabbed · today")
     expect(inLanguage(line, "fr")).toBe("Sintel · Récupéré · aujourd'hui")
   })
 
   it("can hold another text", () => {
-    const line = say({ en: `Radarr: ${grabbed}!`, fr: `Radarr : ${grabbed} !` })
+    const line = said({ en: `Radarr: ${grabbed}!`, fr: `Radarr : ${grabbed} !` })
     expect(inLanguage(line, "en")).toBe("Radarr: Grabbed!")
     expect(inLanguage(line, "fr")).toBe("Radarr : Récupéré !")
   })
 
+  it("has its places filled: a name, a number", () => {
+    const refused = say("trackerAdapter.answeredStatus", { name: "C411", status: 500 })
+    expect(inLanguage(refused, "en")).toBe("C411 answered HTTP 500")
+    expect(inLanguage(refused, "fr")).toBe("C411 a répondu HTTP 500")
+  })
+
+  it("has a place filled with another text of Quai Home's", () => {
+    const line = say("journal.failedText", { text: grabbed, reason: say("journal.goneReason") })
+    expect(inLanguage(line, "en")).toBe("Grabbed: failed, it's no longer there")
+    expect(inLanguage(line, "fr")).toBe("Récupéré\u00a0: échec, cela n'existe plus")
+  })
+
   it("agrees with its count: French has 0 in the singular", () => {
-    const episodes = (count: number) =>
-      sayCount(count, { en: [`${count} episode`, `${count} episodes`], fr: [`${count} épisode`, `${count} épisodes`] })
-    expect([0, 1, 2].map((count) => inLanguage(episodes(count), "en"))).toEqual([
-      "0 episodes",
-      "1 episode",
-      "2 episodes"
+    const quiet = (count: number) => sayCount("notifier.quietOn", count)
+    expect([0, 1, 2].map((count) => inLanguage(quiet(count), "en"))).toEqual([
+      "0 iPhones quiet",
+      "1 iPhone quiet",
+      "2 iPhones quiet"
     ])
-    expect([0, 1, 2].map((count) => inLanguage(episodes(count), "fr"))).toEqual([
-      "0 épisode",
-      "1 épisode",
-      "2 épisodes"
+    expect([0, 1, 2].map((count) => inLanguage(quiet(count), "fr"))).toEqual([
+      "0 iPhone silencieux",
+      "1 iPhone silencieux",
+      "2 iPhones silencieux"
     ])
+  })
+
+  it("said before a language was added reads in English there", () => {
+    // What a journal line on the disk holds: the marks around the languages there were then, here English alone.
+    const before = "\u0001Grabbed\u0003"
+    expect(inLanguage(before, "en")).toBe("Grabbed")
+    expect(inLanguage(before, "fr")).toBe("Grabbed")
+    expect(inLanguage(`Radarr: ${before}!`, "fr")).toBe("Radarr: Grabbed!")
+  })
+
+  it("is under the same key in every language", () => {
+    const keys = keysByLanguage()
+    expect(keys.en.length).toBeGreaterThan(0)
+    for (const language of Object.values(keys)) expect(language).toEqual(keys.en)
   })
 })
 
@@ -75,10 +102,10 @@ describe("a number and a date", () => {
 
 describe("a field's limit", () => {
   it("is checked on each language's reading, not on the two together", () => {
-    const ready = say({ en: "Ready to watch", fr: "Prêt à regarder" })
+    const ready = say("catalog.stepReady")
     expect(ready.length).toBeGreaterThan(24)
     expect(fitsIn(ready, 24)).toBe(true)
-    expect(fitsIn(say({ en: "Ready", fr: "Vraiment prêt à être regardé" }), 24)).toBe(false)
+    expect(fitsIn(said({ en: "Ready", fr: "Vraiment prêt à être regardé" }), 24)).toBe(false)
     expect(fitsIn("Downloading", 24)).toBe(true)
     expect(fitsIn("x".repeat(25), 24)).toBe(false)
   })

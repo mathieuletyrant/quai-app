@@ -88,10 +88,7 @@ export const searchReleases = <E>(
     ], { concurrency: "unbounded" })
     const records = readJson(ReleaseRecords, body)
     if (Option.isNone(records)) {
-      return yield* Effect.fail(failed(say({
-        en: `${serviceName[library.service]} answered something Quai can't read`,
-        fr: `${serviceName[library.service]} a répondu quelque chose que Quai ne sait pas lire`
-      })))
+      return yield* Effect.fail(failed(say("interactiveSearch.unreadable", { service: serviceName[library.service] })))
     }
     const { items, packsLeftOut } = offered(wanted, records.value)
     return {

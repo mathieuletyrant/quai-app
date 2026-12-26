@@ -44,14 +44,14 @@ export const todaysReleasesPlain = (releases: ReadonlyArray<DayRelease>): Plain 
   if (names.length === 0) return null
   const common = { thread: "releases.today", open: "upcoming" } as const
   if (names.length === 1) {
-    return { ...common, title: say({ en: `${names[0]!} is out today`, fr: `${names[0]!} sort aujourd'hui` }) }
+    return { ...common, title: say("todaysReleases.oneOut", { name: names[0]! }) }
   }
   const left = names.length - namedAtMost
   const named = names.slice(0, namedAtMost).join(", ")
   return {
     ...common,
-    title: say({ en: `${names.length} titles out today`, fr: `${names.length} titres sortent aujourd'hui` }),
-    body: left > 0 ? say({ en: `${named} and ${left} more`, fr: `${named} et ${left} de plus` }) : named
+    title: say("todaysReleases.severalOut", { count: names.length }),
+    body: left > 0 ? say("todaysReleases.andMore", { named, left }) : named
   }
 }
 
@@ -60,7 +60,7 @@ export const releasesNote = (notification: Plain): JournalNote => ({
   level: "info",
   source: "cloud",
   kind: "releases.today",
-  text: say({ en: `Today's releases · ${notification.title}`, fr: `Sorties du jour · ${notification.title}` }),
+  text: say("todaysReleases.note", { title: notification.title }),
   headline: notification.title,
   ...(notification.body === undefined ? {} : { subline: notification.body })
 })

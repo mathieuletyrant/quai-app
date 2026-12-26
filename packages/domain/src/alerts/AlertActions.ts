@@ -86,7 +86,7 @@ export class AlertActions extends Context.Service<AlertActions, {
           Effect.gen(function*() {
             yield* offering(id, "restartVpn")
             const refused = (message: string) =>
-              new AlertActionFailed({ message: say({ en: `Gluetun: ${message}`, fr: `Gluetun\u00a0: ${message}` }) })
+              new AlertActionFailed({ message: say("alertActions.gluetunSaid", { message }) })
             const put = (status: "stopped" | "running") =>
               reads.write(vpnStatusCall(status), refused, { timeoutMs: vpnRestartTimeoutMs })
             yield* journal.outcome(
@@ -94,7 +94,7 @@ export class AlertActions extends Context.Service<AlertActions, {
                 level: "info",
                 source: "gluetun",
                 kind: "alert.restartVpn",
-                text: say({ en: "Restarted the VPN", fr: "VPN redémarré" })
+                text: say("alertActions.vpnRestarted")
               },
               Effect.andThen(put("stopped"), put("running"))
             )
@@ -113,10 +113,7 @@ export class AlertActions extends Context.Service<AlertActions, {
             const refused = (arr: string) => (message: string) =>
               new AlertActionFailed({
                 message: calls.length > 1 && isArr(arr)
-                  ? say({
-                    en: `${journalSourceNames[arr]}: ${message}`,
-                    fr: `${journalSourceNames[arr]}\u00a0: ${message}`
-                  })
+                  ? say("alertActions.refusedBy", { service: journalSourceNames[arr], message })
                   : message
               })
             yield* journal.outcome(
@@ -124,7 +121,7 @@ export class AlertActions extends Context.Service<AlertActions, {
                 level: "info",
                 source: service,
                 kind: "alert.testAgain",
-                text: say({ en: `Tested again: ${alert.title}`, fr: `Testé de nouveau\u00a0: ${alert.title}` })
+                text: say("alertActions.testedAgain", { title: alert.title })
               },
               Effect.gen(function*() {
                 yield* Effect.forEach(calls, (call) => reads.write(call, refused(call.service)), { discard: true })

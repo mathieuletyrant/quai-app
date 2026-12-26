@@ -62,11 +62,11 @@ const profileChange = (asked: number | undefined, has: EditChoices, service: str
   if (asked === undefined || asked === has.qualityProfileId) return undefined
   const profile = has.profiles.find((listed) => listed.id === asked)
   return profile === undefined
-    ? say({ en: `${service} no longer has that quality profile`, fr: `${service} n'a plus ce profil de qualité` })
+    ? say("editTitle.profileGone", { service })
     : {
       changes: { qualityProfileId: profile.id },
-      said: say({ en: `quality profile ${profile.name}`, fr: `profil de qualité ${profile.name}` }),
-      label: say({ en: "Profile", fr: "Profil" }),
+      said: say("editTitle.profileSaid", { name: profile.name }),
+      label: say("editTitle.profile"),
       value: profile.name
     }
 }
@@ -76,11 +76,11 @@ const folderChange = (asked: string | undefined, has: EditChoices, service: stri
   if (asked === undefined || sameFolder(asked, has.rootFolderPath)) return undefined
   const folder = has.folders.find((listed) => sameFolder(listed, asked))
   return folder === undefined
-    ? say({ en: `${service} no longer has that folder`, fr: `${service} n'a plus ce dossier` })
+    ? say("editTitle.folderGone", { service })
     : {
       changes: { rootFolderPath: folder },
-      said: say({ en: `moved to ${folder}`, fr: `déplacé vers ${folder}` }),
-      label: say({ en: "Folder", fr: "Dossier" }),
+      said: say("editTitle.movedTo", { folder }),
+      label: say("editTitle.folder"),
       value: folder
     }
 }
@@ -88,13 +88,13 @@ const folderChange = (asked: string | undefined, has: EditChoices, service: stri
 /** The type asked, when the series doesn't have it already; refused for a movie. */
 const typeChange = (asked: SeriesType | undefined, has: EditChoices, kind: "movie" | "series") => {
   if (asked === undefined) return undefined
-  if (kind === "movie") return say({ en: "A movie has no series type", fr: "Un film n'a pas de type de série" })
+  if (kind === "movie") return say("editTitle.movieNoSeriesType")
   return asked === has.seriesType
     ? undefined
     : {
       changes: { seriesType: asked },
       // The type as Sonarr names it: standard, daily, anime.
-      said: say({ en: `series type ${asked}`, fr: `type de série ${asked}` }),
+      said: say("editTitle.seriesTypeSaid", { type: asked }),
       label: "Type",
       value: asked
     }
@@ -104,7 +104,7 @@ const typeChange = (asked: SeriesType | undefined, has: EditChoices, kind: "movi
 const tagsChange = (asked: ReadonlyArray<number> | undefined, has: EditChoices, service: string) => {
   if (asked === undefined) return undefined
   if (unlistedTag(asked, has.tags)) {
-    return say({ en: `${service} no longer has that tag`, fr: `${service} n'a plus ce tag` })
+    return say("editTitle.tagGone", { service })
   }
   const tags = tagSet(asked)
   if (tags.join() === has.tagIds.join()) return undefined
@@ -112,9 +112,9 @@ const tagsChange = (asked: ReadonlyArray<number> | undefined, has: EditChoices, 
   return labels.length === 0
     ? {
       changes: { tags },
-      said: say({ en: "no tags", fr: "aucun tag" }),
+      said: say("editTitle.noTagsSaid"),
       label: "Tags",
-      value: say({ en: "No tags", fr: "Aucun tag" })
+      value: say("editTitle.noTags")
     }
     : { changes: { tags }, said: `tags ${labels.join(", ")}`, label: "Tags", value: labels.join(", ") }
 }
@@ -149,5 +149,5 @@ export const editPlan = (
 /** The journal's line: "Edited Dune: quality profile 2160p, moved to /movies-4k". */
 export const editedText = (title: string, plan: EditPlan) => {
   const changes = plan.said.join(", ")
-  return say({ en: `Edited ${title}: ${changes}`, fr: `Modifié\u00a0: ${title} (${changes})` })
+  return say("editTitle.edited", { title, changes })
 }

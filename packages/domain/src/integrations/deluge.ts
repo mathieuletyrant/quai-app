@@ -205,12 +205,12 @@ const Refused = Schema.Struct({
   error: Schema.NullOr(Schema.Struct({ message: Schema.optional(Schema.String) }))
 })
 
-const unreadable = say({ en: "Deluge's answer can't be read", fr: "La réponse de Deluge est illisible" })
+const unreadable = say("deluge.unreadable")
 
-const refused = say({ en: "refused", fr: "refusé" })
+const refused = say("deluge.refused")
 
 /** "Deluge: Torrent ID does not exist.": why it refused, in its own words after its name. */
-const saidByDeluge = (why: string) => say({ en: `Deluge: ${why}`, fr: `Deluge\u00a0: ${why}` })
+const saidByDeluge = (why: string) => say("deluge.saidBy", { why })
 
 const sessionRead = rpc("core.get_session_status", [sessionFields], TransferOfSession)
 
@@ -237,10 +237,7 @@ export const delugeClient = {
   connection: { read: rpc("core.get_session_status", [sessionFields], ConnectionOfSession), everySeconds: 60 },
   notConnectable: {
     [noIncoming]: {
-      detail: say({
-        en: "No peer reaches it, so it hardly seeds. Check the port forwarded to it.",
-        fr: "Aucun pair ne l'atteint, il est donc à peine en seed. Vérifiez le port qui lui est redirigé."
-      })
+      detail: say("deluge.noIncoming")
     }
   },
   pausing: {

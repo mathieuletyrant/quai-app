@@ -315,8 +315,8 @@ export class Library extends Context.Service<Library, {
             if (!looksFor(movie)) {
               return yield* new NothingToSearch({
                 message: movie.hasFile === true
-                  ? say({ en: "It's already on disk", fr: "Il est déjà sur le disque" })
-                  : say({ en: "Radarr isn't looking for it", fr: "Radarr ne le recherche pas" })
+                  ? say("library.onDisk")
+                  : say("library.radarrNotLooking")
               })
             }
             return { kind: "movie" as const, service: "radarr" as const, movie }
@@ -328,10 +328,7 @@ export class Library extends Context.Service<Library, {
           const missing = episodesToSearch(series, episodes, parsed, now)
           if (missing.length === 0) {
             return yield* new NothingToSearch({
-              message: say({
-                en: "No aired episode Sonarr monitors is missing",
-                fr: "Aucun épisode diffusé que Sonarr surveille ne manque"
-              })
+              message: say("library.noEpisodeMissing")
             })
           }
           return {
@@ -351,7 +348,7 @@ export class Library extends Context.Service<Library, {
             return {
               service,
               title: movie.title,
-              text: say({ en: `Searched for: ${movie.title}`, fr: `Recherché\u00a0: ${movie.title}` }),
+              text: say("library.searched", { title: movie.title }),
               call: searchMovie(movie.id)
             }
           }
@@ -359,16 +356,7 @@ export class Library extends Context.Service<Library, {
           return {
             service,
             title: series.title,
-            text: sayCount(missing.length, {
-              en: [
-                `Searched for 1 episode: ${series.title}`,
-                `Searched for ${missing.length} episodes: ${series.title}`
-              ],
-              fr: [
-                `${missing.length} épisode recherché\u00a0: ${series.title}`,
-                `${missing.length} épisodes recherchés\u00a0: ${series.title}`
-              ]
-            }),
+            text: sayCount("library.searchedEpisodes", missing.length, { title: series.title }),
             // Only the episodes missing.
             call: searchEpisodes(missing.map((episode) => episode.id))
           }
@@ -431,7 +419,7 @@ export class Library extends Context.Service<Library, {
               level: "info",
               source: service,
               kind: "library.grab",
-              text: say({ en: `Grabbed a release: ${title}`, fr: `Release récupérée\u00a0: ${title}` }),
+              text: say("library.grabbed", { title }),
               title
             },
             grabRelease(searcher, wanted, release)
@@ -441,7 +429,7 @@ export class Library extends Context.Service<Library, {
       /** A lookup's answer: Radarr or Sonarr silent said in words, an unknown title not found. */
       const fromLookup = (answer: Option.Option<Lookup | "unknown">, service: "Radarr" | "Sonarr") =>
         Option.match(answer, {
-          onNone: () => Effect.fail(failed(say({ en: `${service} didn't answer`, fr: `${service} n'a pas répondu` }))),
+          onNone: () => Effect.fail(failed(say("library.didntAnswer", { service }))),
           onSome: (value) => value === "unknown" ? Effect.fail(new HttpApiError.NotFound()) : Effect.succeed(value)
         })
 
@@ -479,10 +467,7 @@ export class Library extends Context.Service<Library, {
             concurrency: "unbounded"
           })
           if (Option.isNone(titles) || Option.isNone(offered)) {
-            return yield* failed(say({
-              en: `${serviceName[library.service]} didn't answer`,
-              fr: `${serviceName[library.service]} n'a pas répondu`
-            }))
+            return yield* failed(say("library.didntAnswer", { service: serviceName[library.service] }))
           }
           const { folders, profiles, tags } = offered.value
           return choicesOf(titles.value, profiles, folders, tags)
@@ -538,10 +523,7 @@ export class Library extends Context.Service<Library, {
             case "Post": {
               const added = readJson(Added, yield* logged(reads.write(plan.call, failed)))
               if (Option.isNone(added)) {
-                return yield* failed(say({
-                  en: `${serviceName[source]} answered something Quai can't read`,
-                  fr: `${serviceName[source]} a répondu quelque chose que Quai ne sait pas lire`
-                }))
+                return yield* failed(say("library.unreadable", { service: serviceName[source] }))
               }
               return added.value.id
             }
@@ -596,10 +578,7 @@ export class Library extends Context.Service<Library, {
           if (season === undefined) return yield* new HttpApiError.NotFound()
           if (season.monitorable !== true) {
             return yield* new NothingToSearch({
-              message: say({
-                en: "Nothing to monitor: it's monitored, or misses nothing",
-                fr: "Rien à surveiller\u00a0: déjà surveillé, ou rien ne manque"
-              })
+              message: say("library.nothingToMonitor")
             })
           }
           const calls = monitorSeasons({ seriesId, seasons: [number] }, [number])
@@ -609,10 +588,7 @@ export class Library extends Context.Service<Library, {
               level: "info",
               source: "sonarr",
               kind: "library.monitor",
-              text: say({
-                en: `Monitored ${seasonName(number)}: ${series.title}`,
-                fr: `Surveillé\u00a0: ${series.title} · ${seasonName(number)}`
-              }),
+              text: say("library.monitoredSeason", { season: seasonName(number), title: series.title }),
               title: series.title
             },
             Effect.forEach(calls.success, (call) => reads.write(call, failed), { discard: true })
@@ -635,10 +611,7 @@ export class Library extends Context.Service<Library, {
             if (parsed.kind === "movie") yield* movieOf(parsed.id)
             else yield* seriesOf(parsed.id)
             return yield* new NothingToSearch({
-              message: say({
-                en: "Nothing to monitor: it's monitored, or misses nothing",
-                fr: "Rien à surveiller\u00a0: déjà surveillé, ou rien ne manque"
-              })
+              message: say("library.nothingToMonitor")
             })
           }
           const seasons = entry.target.kind === "series" && entry.target._tag === "NotMonitored"
@@ -713,8 +686,8 @@ export class Library extends Context.Service<Library, {
               source: service,
               kind: "library.monitor",
               text: monitored
-                ? say({ en: `Monitored: ${title}`, fr: `Surveillé\u00a0: ${title}` })
-                : say({ en: `Stopped monitoring: ${title}`, fr: `Plus surveillé\u00a0: ${title}` }),
+                ? say("library.monitored", { title })
+                : say("library.monitoringStopped", { title }),
               title
             },
             Effect.forEach(calls, (call) => reads.write(call, failed), { discard: true })
@@ -734,14 +707,8 @@ export class Library extends Context.Service<Library, {
               source: "sonarr",
               kind: "library.monitor",
               text: monitored
-                ? say({
-                  en: `Next seasons monitored: ${series.title}`,
-                  fr: `Prochaines saisons surveillées\u00a0: ${series.title}`
-                })
-                : say({
-                  en: `Next seasons no longer monitored: ${series.title}`,
-                  fr: `Prochaines saisons désormais non surveillées\u00a0: ${series.title}`
-                }),
+                ? say("library.nextSeasonsMonitored", { title: series.title })
+                : say("library.nextSeasonsNotMonitored", { title: series.title }),
               title: series.title
             },
             reads.write(monitorNextSeasons(series.id, monitored), failed)
@@ -776,7 +743,7 @@ export class Library extends Context.Service<Library, {
               kind: "library.edit",
               text: editedText(has.title, plan),
               headline: has.title,
-              subline: say({ en: "Edited", fr: "Modifié" }),
+              subline: say("library.edited"),
               metadata: plan.metadata,
               title: has.title
             },

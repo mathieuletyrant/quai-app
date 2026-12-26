@@ -54,10 +54,7 @@ export class ActionRunner extends Context.Service<ActionRunner, {
             if (!(flow?.steps[activity.stepIndex]?.actions ?? []).includes(action)) {
               return yield* Effect.fail(
                 new InvalidAction({
-                  message: say({
-                    en: "This activity doesn't offer that button now.",
-                    fr: "Cette activité ne propose pas ce bouton pour le moment."
-                  })
+                  message: say("actionRunner.buttonNotOffered")
                 })
               )
             }
@@ -68,7 +65,7 @@ export class ActionRunner extends Context.Service<ActionRunner, {
             if (handler === undefined) {
               return yield* Effect.fail(
                 new InvalidAction({
-                  message: say({ en: `${service} can't do that.`, fr: `${service} ne peut pas faire ça.` })
+                  message: say("actionRunner.serviceCannot", { service })
                 })
               )
             }
@@ -76,10 +73,7 @@ export class ActionRunner extends Context.Service<ActionRunner, {
               level: "info",
               source: sourceOf(service),
               kind: `action.${action}`,
-              text: say({
-                en: `${label} pressed on ${activity.title}`,
-                fr: `Bouton ${label} pressé sur ${activity.title}`
-              }),
+              text: say("actionRunner.pressed", { label, title: activity.title }),
               subject: activity.subjectKey,
               title: activity.title,
               flowId: activity.flowId

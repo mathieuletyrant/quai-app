@@ -115,30 +115,24 @@ export const chosenSettings = (
   service: string
 ): AddSettings | string => {
   if (choices.settings === undefined) {
-    return say({
-      en: `${service} has no quality profile or root folder`,
-      fr: `${service} n'a ni profil de qualité ni dossier racine`
-    })
+    return say("addTitle.noProfileOrFolder", { service })
   }
   const { qualityProfileId, rootFolderPath, tags } = request
   // Not listed this time: said so, never taken for a tag that is gone.
   if (tags !== undefined && choices.tags === undefined) {
-    return say({ en: `${service} didn't list its tags`, fr: `${service} n'a pas listé ses tags` })
+    return say("addTitle.tagsNotListed", { service })
   }
   if (unlistedTag(tags, choices.tags ?? [])) {
-    return say({ en: `${service} no longer has that tag`, fr: `${service} n'a plus ce tag` })
+    return say("addTitle.tagGone", { service })
   }
   if (qualityProfileId !== undefined && !choices.profiles.some((profile) => profile.id === qualityProfileId)) {
-    return say({
-      en: `${service} no longer has that quality profile`,
-      fr: `${service} n'a plus ce profil de qualité`
-    })
+    return say("addTitle.profileGone", { service })
   }
   const folder = rootFolderPath === undefined
     ? undefined
     : choices.folders.find((listed) => sameFolder(listed, rootFolderPath))
   if (rootFolderPath !== undefined && folder === undefined) {
-    return say({ en: `${service} no longer has that folder`, fr: `${service} n'a plus ce dossier` })
+    return say("addTitle.folderGone", { service })
   }
   return {
     ...choices.settings,
@@ -267,25 +261,16 @@ export type AddPlan =
 const unsearchable = (request: AddTitle): string | undefined => {
   // An older app's, by its `mode`.
   if (request.interactiveSearch === true && request.mode !== "now") {
-    return say({
-      en: "An interactive search is for a title added now",
-      fr: "Une recherche interactive est réservée à un titre ajouté maintenant"
-    })
+    return say("addTitle.interactiveSearchNow")
   }
   const settled = asked(request)
   if (settled === undefined || settled.monitor) return undefined
   const { search } = settled
   if (search === "now") {
-    return say({
-      en: "Search now is for a monitored title",
-      fr: "Rechercher maintenant est réservé à un titre surveillé"
-    })
+    return say("addTitle.searchNowMonitored")
   }
   if (search === "interactive" && request.kind === "series") {
-    return say({
-      en: "An interactive search of a series is for the seasons Sonarr monitors",
-      fr: "La recherche interactive d'une série porte sur les saisons que Sonarr surveille"
-    })
+    return say("addTitle.interactiveSearchSeries")
   }
   return undefined
 }
@@ -301,25 +286,22 @@ export const misasked = (request: AddTitle): string | undefined => {
   const settled = asked(request)
   if (request.kind === "movie") {
     if (request.tmdbId === undefined) {
-      return say({ en: "A movie is added by its TMDB id", fr: "Un film s'ajoute par son id TMDB" })
+      return say("addTitle.movieByTmdbId")
     }
     if (settled === undefined || seasons.length > 0) {
-      return say({ en: "A movie has no seasons", fr: "Un film n'a pas de saisons" })
+      return say("addTitle.movieNoSeasons")
     }
     return undefined
   }
   if (request.tvdbId === undefined && request.tmdbId === undefined) {
-    return say({ en: "A series is added by its TVDB id", fr: "Une série s'ajoute par son id TVDB" })
+    return say("addTitle.seriesByTvdbId")
   }
   const chooses = settled !== undefined && !neither(settled)
   if (chooses && seasons.length === 0) {
-    return say({ en: "Choose at least one season", fr: "Choisissez au moins une saison" })
+    return say("addTitle.chooseSeason")
   }
   if (!chooses && seasons.length > 0) {
-    return say({
-      en: "Seasons are chosen only to monitor or search for them",
-      fr: "Les saisons ne se choisissent que pour les surveiller ou les rechercher"
-    })
+    return say("addTitle.seasonsToMonitorOrSearch")
   }
   return undefined
 }
@@ -330,10 +312,10 @@ export const misasked = (request: AddTitle): string | undefined => {
  */
 const movieHeld = (id: number, hasFile: boolean, { monitor, search }: Asked): AddPlan => {
   if (neither({ monitor, search })) {
-    return { _tag: "Refused", message: say({ en: "Radarr already has it", fr: "Radarr l'a déjà" }) }
+    return { _tag: "Refused", message: say("addTitle.radarrHasIt") }
   }
   if (hasFile) {
-    return { _tag: "Refused", message: say({ en: "It's already on disk", fr: "Il est déjà sur le disque" }) }
+    return { _tag: "Refused", message: say("addTitle.onDisk") }
   }
   return {
     _tag: "Change",
@@ -354,7 +336,7 @@ const seriesHeld = (id: number, request: AddTitle): AddPlan => {
   if (settled === undefined) return { _tag: "Change", id, calls: [followSeries(id)] }
   const { monitor, search } = settled
   if (!monitor) {
-    return { _tag: "Refused", message: say({ en: "Sonarr already has it", fr: "Sonarr l'a déjà" }) }
+    return { _tag: "Refused", message: say("addTitle.sonarrHasIt") }
   }
   const chosen = [...new Set(request.seasons ?? [])].sort((left, right) => left - right)
   return {
@@ -373,7 +355,7 @@ export const addPlan = (lookup: Lookup, settings: AddSettings, request: AddTitle
   if (request.kind === "movie") {
     const settled = asked(request)
     if (settled === undefined) {
-      return { _tag: "Refused", message: say({ en: "A movie has no seasons", fr: "Un film n'a pas de saisons" }) }
+      return { _tag: "Refused", message: say("addTitle.movieNoSeasons") }
     }
     if (held.id !== undefined) return movieHeld(held.id, held.hasFile === true, settled)
     return {
@@ -393,11 +375,11 @@ export const Added = Schema.Struct({ id: Schema.Number })
 
 /** What an add left out, for the journal: "not monitored", "its release to pick", "nothing searched". */
 const leftOut = ({ monitor, search }: Asked) => [
-  ...(monitor ? [] : [say({ en: "not monitored", fr: "non surveillé" })]),
+  ...(monitor ? [] : [say("addTitle.notMonitored")]),
   ...(search === "interactive"
-    ? [say({ en: "its release to pick", fr: "sa release reste à choisir" })]
+    ? [say("addTitle.releaseToPick")]
     : search === "none"
-    ? [say({ en: "nothing searched", fr: "rien de recherché" })]
+    ? [say("addTitle.nothingSearched")]
     : [])
 ]
 
@@ -406,22 +388,22 @@ export const addedText = (request: AddTitle, title: string, from: string, held: 
   const settled = asked(request)
   const seasons = request.seasons ?? []
   const how = settled === undefined
-    ? say({ en: " for its next seasons", fr: " pour ses prochaines saisons" })
+    ? say("addTitle.forNextSeasons")
     : seasons.length > 0
     ? ` (${seasonsLabel(seasons)})`
     : ""
   const rest = settled === undefined ? [] : leftOut(settled)
   const added = held
-    ? say({ en: `Monitored ${title}${how} from ${from}`, fr: `Surveillé depuis ${from}\u00a0: ${title}${how}` })
-    : say({ en: `Added ${title}${how} from ${from}`, fr: `Ajouté depuis ${from}\u00a0: ${title}${how}` })
+    ? say("addTitle.monitoredFrom", { title, how, from })
+    : say("addTitle.addedFrom", { title, how, from })
   return [added, ...rest].join(", ")
 }
 
 /** "season 2", "seasons 1–3", "seasons 1, 3". */
 const seasonsLabel = (seasons: ReadonlyArray<number>) => {
   const sorted = [...new Set(seasons)].sort((left, right) => left - right)
-  if (sorted.length === 1) return say({ en: `season ${sorted[0]}`, fr: `saison ${sorted[0]}` })
+  if (sorted.length === 1) return say("addTitle.season", { number: sorted[0]! })
   const run = sorted.every((season, index) => index === 0 || season === sorted[index - 1]! + 1)
   const numbers = run ? `${sorted[0]}–${sorted[sorted.length - 1]}` : sorted.join(", ")
-  return say({ en: `seasons ${numbers}`, fr: `saisons ${numbers}` })
+  return say("addTitle.seasons", { numbers })
 }

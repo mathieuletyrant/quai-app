@@ -1,4 +1,4 @@
-import { type HomeOffline, say } from "@quai/api"
+import { type HomeOffline, say, sayCount } from "@quai/api"
 import { Cron, Effect, Option, Result, Schema } from "effect"
 import type { Planned } from "../fixes/PlannedDeletion.ts"
 import type { HomeReads, Read } from "../home/HomeReads.ts"
@@ -104,25 +104,24 @@ const conditionPattern = /^(.+?) (is|is not|>|>=|<|<=|=|!=) (.+?) \((.+)\)$/
 const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 /** "16 days", "1 day": French counts 0 and 1 as one. */
-const daysText = (found: string) =>
-  say({ en: `${found} day${found === "1" ? "" : "s"}`, fr: `${found} jour${Number(found) < 2 ? "" : "s"}` })
+const daysText = (found: string) => sayCount("reclaimerr.days", Number(found), { count: found })
 
 /** "Days since watched > 15 (16)" → "Not watched for 16 days"; undefined for a span Quai can't word. */
 const daysSince = (span: string, found: string): string | undefined => {
   const days = daysText(found)
-  if (span === "watched") return say({ en: `Not watched for ${days}`, fr: `Pas regardé depuis ${days}` })
-  if (span === "playback activity") return say({ en: `No playback for ${days}`, fr: `Aucune lecture depuis ${days}` })
-  if (span === "added") return say({ en: `Added ${days} ago`, fr: `Ajouté il y a ${days}` })
+  if (span === "watched") return say("reclaimerr.notWatchedFor", { days })
+  if (span === "playback activity") return say("reclaimerr.noPlaybackFor", { days })
+  if (span === "added") return say("reclaimerr.addedAgo", { days })
   return undefined
 }
 
 /** "Never watched is false (9 views; last watched …)" → "Watched 9 times"; "is true" → "Never watched". */
 const viewsOf = (neverWatched: boolean, found: string): string => {
   const views = /^(\d+) views?/.exec(found)?.[1]
-  if (neverWatched || views === "0") return say({ en: "Never watched", fr: "Jamais regardé" })
-  if (views === undefined) return say({ en: "Watched", fr: "Regardé" })
-  if (views === "1") return say({ en: "Watched once", fr: "Regardé une fois" })
-  return say({ en: `Watched ${views} times`, fr: `Regardé ${views} fois` })
+  if (neverWatched || views === "0") return say("reclaimerr.neverWatched")
+  if (views === undefined) return say("reclaimerr.watched")
+  if (views === "1") return say("reclaimerr.watchedOnce")
+  return say("reclaimerr.watchedTimes", { views })
 }
 
 /**
@@ -132,7 +131,7 @@ const viewsOf = (neverWatched: boolean, found: string): string => {
  */
 const factsOf = (condition: string): ReadonlyArray<string> => {
   if (condition.startsWith("Fully watched by users ")) {
-    return [say({ en: "Fully watched", fr: "Regardé en entier" })]
+    return [say("reclaimerr.fullyWatched")]
   }
   const match = conditionPattern.exec(condition)
   if (match === null) return /\(.*\)| matches /.test(condition) ? [] : [capitalized(condition)]
@@ -142,7 +141,7 @@ const factsOf = (condition: string): ReadonlyArray<string> => {
     return fact === undefined ? [] : [fact]
   }
   if (label === "Never watched") return [viewsOf((operator === "is") === (value === "true"), found)]
-  if (label === "Rating") return [say({ en: `Rated ${found}`, fr: `Note ${found}` })]
+  if (label === "Rating") return [say("reclaimerr.rated", { found })]
   return []
 }
 

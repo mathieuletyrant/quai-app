@@ -55,23 +55,14 @@ export const checkAccessHeaders = (
     const name = entry.name.trim()
     const value = entry.value.trim()
     if (!tokenPattern.test(name)) {
-      return say({
-        en: `entry ${index + 1} has no valid header name`,
-        fr: `l'entrée ${index + 1} n'a pas de nom d'en-tête valide`
-      })
+      return say("publicAccess.noHeaderName", { entry: index + 1 })
     }
     if (reserved.has(name.toLowerCase())) {
-      return say({
-        en: `${name} can't be set: Quai or HTTP itself sets it`,
-        fr: `${name} ne peut pas être défini\u00a0: Quai ou HTTP lui-même le définit`
-      })
+      return say("publicAccess.reserved", { name })
     }
-    if (seen.has(name.toLowerCase())) return say({ en: `${name} is given twice`, fr: `${name} est donné deux fois` })
+    if (seen.has(name.toLowerCase())) return say("publicAccess.twice", { name })
     if (!valuePattern.test(value)) {
-      return say({
-        en: `${name} has an empty value or one with characters a header can't carry`,
-        fr: `${name} a une valeur vide ou qui contient des caractères qu'un en-tête ne peut pas porter`
-      })
+      return say("publicAccess.badValue", { name })
     }
     seen.add(name.toLowerCase())
     headers.push({ name, value: Redacted.make(value) })
@@ -89,10 +80,7 @@ export const readAccessHeaders = (text: string): ReadonlyArray<AccessHeader> | s
   for (const [index, entry] of entries.entries()) {
     const colon = entry.indexOf(":")
     if (colon === -1) {
-      return say({
-        en: `entry ${index + 1} isn't "Name: value"`,
-        fr: `l'entrée ${index + 1} n'est pas «\u00a0Name: value\u00a0»`
-      })
+      return say("publicAccess.notPair", { entry: index + 1 })
     }
     pairs.push({ name: entry.slice(0, colon), value: entry.slice(colon + 1) })
   }

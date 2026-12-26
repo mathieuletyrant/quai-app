@@ -317,7 +317,7 @@ export const plexServer: MediaServer = {
   }),
   control: (command, subjectKey, playing) => {
     const session = sessionOf(subjectKey)
-    if (session === null) return say({ en: "not a playback of its own", fr: "ce n'est pas une de ses lectures" })
+    if (session === null) return say("plex.notItsPlayback")
     if (command === "stop") {
       return {
         service: "plex",
@@ -327,7 +327,7 @@ export const plexServer: MediaServer = {
     }
     const player = playing?.remote?.player
     if (playing === undefined || player === undefined) {
-      return say({ en: "this player takes no remote control", fr: "ce lecteur ne se pilote pas à distance" })
+      return say("plex.noRemoteControl")
     }
     return {
       service: "plex",

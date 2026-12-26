@@ -81,7 +81,7 @@ export const queuedEpisodes = (records: ReadonlyArray<QueueRecord>): QueuedMedia
   const episodes = records.flatMap((entry) => entry.episode === undefined ? [] : [entry.episode])
   return {
     title: series === undefined
-      ? record?.title ?? say({ en: "Unknown download", fr: "Téléchargement inconnu" })
+      ? record?.title ?? say("series.unknownDownload")
       : episodeLabel(series.title, episodes),
     year: knownYear(series?.year),
     posterUrl: posterOf(series?.images),
@@ -107,7 +107,7 @@ export const blockedEpisodes = (record: QueueRecord): Detected<SeriesTarget> => 
       title,
       ...(year === undefined ? {} : { year }),
       ...(posterUrl === undefined ? {} : { posterUrl }),
-      reason: messages[0] ?? say({ en: "Waiting for a manual import", fr: "En attente d'un import manuel" }),
+      reason: messages[0] ?? say("series.waitingForManualImport"),
       ...(since === undefined ? {} : { since }),
       actions: seriesId !== undefined && series !== undefined ? ["importAnyway", "remove"] : ["remove"],
       download: {
@@ -174,11 +174,8 @@ export const episodesWithoutSource = (
         ...(year === undefined ? {} : { year }),
         ...(posterUrl === undefined ? {} : { posterUrl }),
         reason: aired
-          ? say({ en: "No release grabbed since it aired", fr: "Aucune release récupérée depuis sa diffusion" })
-          : say({
-            en: "No release grabbed since the series was added",
-            fr: "Aucune release récupérée depuis l'ajout de la série"
-          }),
+          ? say("series.noReleaseSinceAired")
+          : say("series.noReleaseSinceAdded"),
         since,
         actions: ["searchReleases", "ignoreAndWait"],
         missing: { episodes: sorted.map((episode) => episodeCode(episode.seasonNumber, episode.episodeNumber)) }
@@ -252,16 +249,7 @@ export const seriesNotMonitored = (
         title: show.title,
         ...(year === undefined ? {} : { year }),
         ...(posterUrl === undefined ? {} : { posterUrl }),
-        reason: sayCount(missing, {
-          en: [
-            "Not monitored: Sonarr won't download its 1 missing episode",
-            `Not monitored: Sonarr won't download its ${missing} missing episodes`
-          ],
-          fr: [
-            "Non surveillée\u00a0: Sonarr ne téléchargera pas son épisode manquant",
-            `Non surveillée\u00a0: Sonarr ne téléchargera pas ses ${missing} épisodes manquants`
-          ]
-        }),
+        reason: sayCount("series.notMonitored", missing),
         ...(since === undefined ? {} : { since }),
         actions: ["monitor", "delete", "letGo"],
         seasons: [...seasons]
@@ -299,7 +287,7 @@ export const monitorSeasons = (
   if (seasons.length === 0) {
     return Result.fail(
       new InvalidFix({
-        message: say({ en: "Choose the seasons to monitor", fr: "Choisissez les saisons à surveiller" })
+        message: say("series.chooseSeasons")
       })
     )
   }
@@ -308,10 +296,7 @@ export const monitorSeasons = (
   if (other !== undefined) {
     return Result.fail(
       new InvalidFix({
-        message: say({
-          en: `Season ${other} has no aired episode missing`,
-          fr: `Aucun épisode diffusé ne manque à la saison ${other}`
-        })
+        message: say("series.seasonMissesNothing", { season: other })
       })
     )
   }
@@ -333,10 +318,7 @@ export const episodeImportFiles = (
   if (seriesId === undefined) {
     return Result.fail(
       new InvalidFix({
-        message: say({
-          en: "Sonarr doesn't know which series this is",
-          fr: "Sonarr ne sait pas de quelle série il s'agit"
-        })
+        message: say("series.unknownSeries")
       })
     )
   }
@@ -351,10 +333,7 @@ export const episodeImportFiles = (
       if (episodes.some((episode) => episode === undefined)) {
         return Result.fail(
           new InvalidFix({
-            message: say({
-              en: `Choose episodes of this series that have no file yet for ${file}`,
-              fr: `Choisissez pour ${file} des épisodes de cette série qui n'ont pas encore de fichier`
-            })
+            message: say("series.chooseEpisodesWithoutFile", { file })
           })
         )
       }
@@ -362,10 +341,7 @@ export const episodeImportFiles = (
       if (seasons.size !== 1) {
         return Result.fail(
           new InvalidFix({
-            message: say({
-              en: `The episodes chosen for ${file} must be in one season`,
-              fr: `Les épisodes choisis pour ${file} doivent être dans une seule saison`
-            })
+            message: say("series.episodesInOneSeason", { file })
           })
         )
       }
@@ -383,17 +359,14 @@ export const episodeImportFiles = (
     if (matched.length === 0) {
       return Result.fail(
         new InvalidFix({
-          message: say({ en: `Choose the episode for ${file}`, fr: `Choisissez l'épisode pour ${file}` })
+          message: say("series.chooseEpisode", { file })
         })
       )
     }
     if (matched.some((episode) => episode.hasFile === true)) {
       return Result.fail(
         new InvalidFix({
-          message: say({
-            en: `${file} matches an episode that already has a file`,
-            fr: `${file} correspond à un épisode qui a déjà un fichier`
-          })
+          message: say("series.episodeHasFile", { file })
         })
       )
     }

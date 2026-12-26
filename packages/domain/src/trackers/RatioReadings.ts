@@ -124,9 +124,9 @@ export const statusAfter = (before: TrackerStatus | undefined, read: TrackerRead
   return { ...lastReading, triedAt: at, notRead: { reason: read.reason, since: before?.notRead?.since ?? at } }
 }
 
-/** A key refused keeps its English reason for the app (`trackerRead`): the journal's line says it in French. */
-const reasonInFrench = (read: Extract<TrackerRead, { readonly _tag: "NotRead" }>) =>
-  read.refused ? read.reason.replace("Key refused", "Clé refusée") : read.reason
+/** A key refused keeps its English reason for the app (`trackerRead`): the journal's line says it in every language. */
+const reasonInEveryLanguage = (read: Extract<TrackerRead, { readonly _tag: "NotRead" }>) =>
+  read.refused ? read.reason.replace("Key refused", say("ratioReadings.keyRefused")) : read.reason
 
 /** The journal's line when a read starts failing, or reads again: nothing while it stays as it was. */
 export const readNote = (
@@ -140,10 +140,7 @@ export const readNote = (
         level: "warn",
         source: "home",
         kind: "tracker.unread",
-        text: say({
-          en: `${adapter.name}'s ratio can't be read: ${read.reason}`,
-          fr: `Le ratio de ${adapter.name} ne peut pas être lu\u00a0: ${reasonInFrench(read)}`
-        })
+        text: say("ratioReadings.unread", { name: adapter.name, reason: reasonInEveryLanguage(read) })
       }
       : undefined
   }
@@ -153,7 +150,7 @@ export const readNote = (
       level: "info",
       source: "home",
       kind: "tracker.read",
-      text: say({ en: `${adapter.name}'s ratio is read again`, fr: `Le ratio de ${adapter.name} est de nouveau lu` })
+      text: say("ratioReadings.readAgain", { name: adapter.name })
     }
 }
 
@@ -234,7 +231,7 @@ export class RatioReadings extends Context.Service<RatioReadings, {
           (error): Effect.Effect<TrackerRead> =>
             Effect.succeed({
               _tag: "NotRead",
-              reason: say({ en: `Unreachable: ${error.message}`, fr: `Injoignable\u00a0: ${error.message}` }),
+              reason: say("ratioReadings.unreachable", { message: error.message }),
               refused: false
             })
         )

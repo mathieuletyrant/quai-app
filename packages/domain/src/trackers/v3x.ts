@@ -43,12 +43,7 @@ export const v3x: TrackerAdapter = {
   origin: "https://api.v3x.club",
   path: "/api/me",
   definitions: ["v3x"],
-  keyHint: say({
-    en:
-      "V3X, Settings → Integrations → limited API keys: a key with My profile (read). Not the key Prowlarr searches with.",
-    fr:
-      "V3X, Paramètres → Intégrations → clés d'API limitées\u00a0: une clé avec Mon profil (lecture). Pas la clé avec laquelle Prowlarr recherche."
-  }),
+  keyHint: say("v3x.keyHint"),
   account: decodedAccount(Answer, (answer) => {
     const me = "data" in answer ? answer.data : answer
     return Option.map(

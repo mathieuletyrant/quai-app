@@ -76,10 +76,7 @@ export const ensureSeerrWebhook = (url: string, token: string) =>
     const refused = (message: string, cause?: unknown) =>
       new ServiceError({
         service: "seerr",
-        message: say({
-          en: `could not set up the webhook: ${message}`,
-          fr: `le webhook n'a pas pu être mis en place\u00a0: ${message}`
-        }),
+        message: say("seerrWebhook.notSetUp", { message }),
         cause
       })
     const settings = yield* auth.execute("seerr", HttpClientRequest.get(seerrWebhookPath)).pipe(
@@ -87,14 +84,14 @@ export const ensureSeerrWebhook = (url: string, token: string) =>
         response.status === 200
           ? Effect.mapError(
             response.json,
-            (cause) => refused(say({ en: "unreadable settings", fr: "réglages illisibles" }), cause)
+            (cause) => refused(say("seerrWebhook.unreadableSettings"), cause)
           )
           : Effect.fail(refused(`HTTP ${response.status}`))
       ),
       Effect.flatMap((body) =>
         Effect.mapError(
           Schema.decodeUnknownEffect(WebhookSettings)(body),
-          (cause) => refused(say({ en: "unexpected settings", fr: "réglages inattendus" }), cause)
+          (cause) => refused(say("seerrWebhook.unexpectedSettings"), cause)
         )
       )
     )

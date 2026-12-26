@@ -195,24 +195,12 @@ export class TitleSubtitles extends Context.Service<TitleSubtitles, {
           )
           if (missing.length === 0) {
             return yield* new NothingToSearch({
-              message: say({
-                en: "Bazarr says no subtitles are missing",
-                fr: "Bazarr dit qu'aucun sous-titre ne manque"
-              })
+              message: say("titleSubtitles.noneMissing")
             })
           }
           const text = parsed.kind === "movie"
-            ? say({ en: `Searched for subtitles: ${title}`, fr: `Sous-titres recherchés\u00a0: ${title}` })
-            : sayCount(missing.length, {
-              en: [
-                `Searched for subtitles of 1 episode: ${title}`,
-                `Searched for subtitles of ${missing.length} episodes: ${title}`
-              ],
-              fr: [
-                `Sous-titres recherchés pour ${missing.length} épisode\u00a0: ${title}`,
-                `Sous-titres recherchés pour ${missing.length} épisodes\u00a0: ${title}`
-              ]
-            })
+            ? say("titleSubtitles.searched", { title })
+            : sayCount("titleSubtitles.searchedEpisodes", missing.length, { title })
           yield* journal.outcome(
             { level: "info", source: "bazarr", kind: "library.searchSubtitles", text, title },
             Effect.forEach(

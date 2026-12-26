@@ -36,8 +36,8 @@ export interface MediaDisk extends DiskSpace {
 export const holdsOf: Record<LibraryService, DiskHolds> = { radarr: "movies", sonarr: "shows" }
 
 const holdsNames: Record<DiskHolds, string> = {
-  movies: say({ en: "Movies", fr: "Films" }),
-  shows: say({ en: "Shows", fr: "Séries" })
+  movies: say("mediaDisks.movies"),
+  shows: say("mediaDisks.shows")
 }
 
 /** Below this, two readings of the same size are the same disk read a moment apart. */

@@ -49,14 +49,8 @@ const ratioFix = (
   const under = sayNumber(details.threshold, 2)
   const over = sayNumber(details.threshold + ratioBackMargin, 2)
   const reason = kind === "lowRatio"
-    ? say({
-      en: `${adapter.name}'s ratio is ${ratio}, under ${under}`,
-      fr: `Le ratio de ${adapter.name} est de ${ratio}, sous ${under}`
-    })
-    : say({
-      en: `${adapter.name}'s ratio is back to ${ratio}, over ${over}`,
-      fr: `Le ratio de ${adapter.name} est revenu à ${ratio}, au-dessus de ${over}`
-    })
+    ? say("ratio.low", { name: adapter.name, ratio, under })
+    : say("ratio.back", { name: adapter.name, ratio, over })
   const fix: Fix = {
     id: kind === "lowRatio" ? FixId.lowRatio(adapter.id) : FixId.ratioBack(adapter.id),
     kind,

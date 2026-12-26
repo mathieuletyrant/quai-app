@@ -72,7 +72,7 @@ export const queuedMovie = (records: ReadonlyArray<QueueRecord>): QueuedMedia =>
   // Its id only with its movie: a release Radarr couldn't place has no title to open.
   const movieId = movie === undefined ? undefined : record?.movieId ?? undefined
   return {
-    title: movie?.title ?? record?.title ?? say({ en: "Unknown download", fr: "Téléchargement inconnu" }),
+    title: movie?.title ?? record?.title ?? say("movies.unknownDownload"),
     year: knownYear(movie?.year),
     posterUrl: posterOf(movie?.images),
     libraryId: movieId === undefined ? undefined : LibraryId.movie(movieId),
@@ -98,7 +98,7 @@ export const blockedMovie = (record: QueueRecord): Detected<MovieTarget> => {
       title,
       ...(year === undefined ? {} : { year }),
       ...(posterUrl === undefined ? {} : { posterUrl }),
-      reason: messages[0] ?? say({ en: "Waiting for a manual import", fr: "En attente d'un import manuel" }),
+      reason: messages[0] ?? say("movies.waitingForManualImport"),
       ...(since === undefined ? {} : { since }),
       actions: importable ? ["importAnyway", "remove"] : ["remove"],
       download: {
@@ -144,8 +144,8 @@ export const moviesWithoutSource = (
         ...(year === undefined ? {} : { year }),
         ...(posterUrl === undefined ? {} : { posterUrl }),
         reason: added !== undefined && since > added
-          ? say({ en: "No release grabbed since it came out", fr: "Aucune release récupérée depuis sa sortie" })
-          : say({ en: "No release grabbed since it was added", fr: "Aucune release récupérée depuis son ajout" }),
+          ? say("movies.noReleaseSinceOut")
+          : say("movies.noReleaseSinceAdded"),
         since,
         actions: ["searchReleases", "ignoreAndWait"],
         missing: { episodes: [] }
@@ -179,10 +179,7 @@ export const moviesNotMonitored = (
         title: movie.title,
         ...(year === undefined ? {} : { year }),
         ...(posterUrl === undefined ? {} : { posterUrl }),
-        reason: say({
-          en: "Not monitored: Radarr won't download it",
-          fr: "Non surveillé\u00a0: Radarr ne le téléchargera pas"
-        }),
+        reason: say("movies.notMonitored"),
         ...(since === undefined ? {} : { since }),
         actions: ["monitor", "delete", "letGo"]
       },
@@ -201,17 +198,14 @@ export const movieImportFiles = (
     if (movieId === undefined) {
       return Result.fail(
         new InvalidFix({
-          message: say({
-            en: `Radarr doesn't know which movie ${fileOf(row)} is`,
-            fr: `Radarr ne sait pas de quel film est ${fileOf(row)}`
-          })
+          message: say("movies.unknownMovie", { file: fileOf(row) })
         })
       )
     }
     // Importing over a file would replace it: the owner's rule is no upgrades.
     if (row.movie?.hasFile === true) {
       return Result.fail(
-        new InvalidFix({ message: say({ en: "This movie already has a file", fr: "Ce film a déjà un fichier" }) })
+        new InvalidFix({ message: say("movies.movieHasFile") })
       )
     }
     files.push({ path: row.path!, movieId, downloadId, ...echoed(row) })
@@ -257,7 +251,7 @@ export const movies: MediaFixes<MovieTarget> = {
   monitor: (target, seasons) =>
     seasons.length > 0
       ? Result.fail(
-        new InvalidFix({ message: say({ en: "A movie has no seasons", fr: "Un film n'a pas de saisons" }) })
+        new InvalidFix({ message: say("movies.noSeasons") })
       )
       : Result.succeed([
         monitorMovie(target.movieId),

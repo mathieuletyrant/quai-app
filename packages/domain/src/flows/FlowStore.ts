@@ -189,11 +189,7 @@ export class FlowStore extends Context.Service<FlowStore, {
             if (!isStoreKey(flowKey(deviceId, flow.id))) {
               return yield* Effect.fail(
                 new InvalidFlow({
-                  message: say({
-                    en: "A flow id is lowercase letters, digits, dots, dashes or underscores.",
-                    fr:
-                      "L'identifiant d'un flux se compose de lettres minuscules, de chiffres, de points, de tirets ou de tirets bas."
-                  })
+                  message: say("flowStore.invalidId")
                 })
               )
             }

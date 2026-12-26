@@ -137,20 +137,14 @@ export const trackerRead = (adapter: TrackerAdapter, status: number, body: strin
   if (status < 200 || status >= 300) {
     return {
       _tag: "NotRead",
-      reason: say({
-        en: `${adapter.name} answered HTTP ${status}`,
-        fr: `${adapter.name} a répondu HTTP ${status}`
-      }),
+      reason: say("trackerAdapter.answeredStatus", { name: adapter.name, status }),
       refused: false
     }
   }
   return Option.match(Option.flatMap(parseJson(body), adapter.account), {
     onNone: () => ({
       _tag: "NotRead",
-      reason: say({
-        en: `${adapter.name} answered what Quai can't read`,
-        fr: `${adapter.name} a répondu quelque chose que Quai ne sait pas lire`
-      }),
+      reason: say("trackerAdapter.unreadable", { name: adapter.name }),
       refused: false
     }),
     onSome: (account) => ({ _tag: "Read", account })

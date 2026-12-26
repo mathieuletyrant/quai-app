@@ -13,15 +13,9 @@ export const noWebhookState = (service: WebhookService, missing: string | undefi
     service,
     missing === undefined ? [] : [{
       what: "missing",
-      title: say({
-        en: `${journalSourceNames[service]} has no webhook to Quai Home`,
-        fr: `${journalSourceNames[service]} n'a pas de webhook vers Quai Home`
-      }),
+      title: say("noWebhook.missing", { service: journalSourceNames[service] }),
       detail: missing,
-      over: say({
-        en: `${journalSourceNames[service]}'s webhook to Quai Home is set up`,
-        fr: `Le webhook de ${journalSourceNames[service]} vers Quai Home est en place`
-      })
+      over: say("noWebhook.setUp", { service: journalSourceNames[service] })
     }]
   )
 

@@ -55,16 +55,13 @@ export class ConsoleAuth extends Context.Service<ConsoleAuth, {
             if (password === null) {
               return yield* Effect.fail(
                 new WrongPassword({
-                  message: say({
-                    en: "Set QUAI_HOME_PASSWORD on Quai Home first",
-                    fr: "Définissez d'abord QUAI_HOME_PASSWORD sur Quai Home"
-                  })
+                  message: say("consoleAuth.noPassword")
                 })
               )
             }
             if (!timingSafeEqual(digest(given), digest(password))) {
               return yield* Effect.fail(
-                new WrongPassword({ message: say({ en: "Wrong password", fr: "Mot de passe incorrect" }) })
+                new WrongPassword({ message: say("consoleAuth.wrongPassword") })
               )
             }
             const expiresAt = (yield* Clock.currentTimeMillis) + sessionMs

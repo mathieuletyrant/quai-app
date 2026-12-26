@@ -218,8 +218,7 @@ export const rtorrentClient = {
     pause: (hashes) => [each("d.stop", hashes)],
     resume: (hashes) => [each("d.start", hashes)],
     // A hash it doesn't have, or a call it doesn't know: a fault in its answer.
-    refusal: (body) =>
-      body.includes("faultCode") ? say({ en: "rTorrent refused it", fr: "rTorrent l'a refusé" }) : undefined
+    refusal: (body) => body.includes("faultCode") ? say("rtorrent.refused") : undefined
   },
   notConnectable: {}
 } satisfies DownloadClient

@@ -124,8 +124,7 @@ export class Requests extends Context.Service<Requests, {
         return "ok" as const
       })
       const notSearchable = () => new HttpApiError.NotFound()
-      const silent = () =>
-        new RequestFailed({ message: say({ en: "Seerr didn't answer", fr: "Seerr n'a pas répondu" }) })
+      const silent = () => new RequestFailed({ message: say("requests.seerrDidntAnswer") })
 
       /** A TMDB id from the route: a positive integer, else NotFound; so is a home without Seerr. */
       const tmdbIdOf = (raw: string) =>
@@ -151,21 +150,15 @@ export class Requests extends Context.Service<Requests, {
         if (request === undefined) {
           return {
             text: approved
-              ? say({ en: `Approved Seerr request #${id}`, fr: `Demande Seerr #${id} approuvée` })
-              : say({ en: `Declined Seerr request #${id}`, fr: `Demande Seerr #${id} refusée` })
+              ? say("requests.approvedById", { id })
+              : say("requests.declinedById", { id })
           }
         }
         const { requester, title } = request
         return {
           text: approved
-            ? say({
-              en: `Approved ${requester}'s request for ${title}`,
-              fr: `Demande approuvée\u00a0: ${title}, demandé par ${requester}`
-            })
-            : say({
-              en: `Declined ${requester}'s request for ${title}`,
-              fr: `Demande refusée\u00a0: ${title}, demandé par ${requester}`
-            }),
+            ? say("requests.approved", { requester, title })
+            : say("requests.declined", { requester, title }),
           title
         }
       }
@@ -299,14 +292,14 @@ export class Requests extends Context.Service<Requests, {
             if (request.kind === "series" && (request.seasons ?? []).length === 0) {
               return yield* Effect.fail(
                 new RequestFailed({
-                  message: say({ en: "Choose at least one season.", fr: "Choisissez au moins une saison." })
+                  message: say("requests.chooseSeason")
                 })
               )
             }
             if (request.kind === "movie" && request.seasons !== undefined && request.seasons.length > 0) {
               return yield* Effect.fail(
                 new RequestFailed({
-                  message: say({ en: "A movie has no seasons.", fr: "Un film n'a pas de saisons." })
+                  message: say("requests.movieNoSeasons")
                 })
               )
             }
@@ -325,19 +318,13 @@ export class Requests extends Context.Service<Requests, {
                 kind: "request.created",
                 title,
                 text: asked === undefined
-                  ? say({
-                    en: `Requested ${title} from ${device.name}`,
-                    fr: `Demandé depuis ${device.name}\u00a0: ${title}`
-                  })
-                  : say({
-                    en: `Requested ${title} for ${asked} from ${device.name}`,
-                    fr: `Demandé depuis ${device.name}\u00a0: ${title}, pour ${asked}`
-                  }),
+                  ? say("requests.requestedFrom", { title, device: device.name })
+                  : say("requests.requestedForFrom", { title, asked, device: device.name }),
                 headline: title,
-                subline: say({ en: "Requested", fr: "Demandé" }),
+                subline: say("requests.requested"),
                 ...(asked === undefined
                   ? {}
-                  : { metadata: [{ label: say({ en: "For", fr: "Pour" }), value: asked }] })
+                  : { metadata: [{ label: say("requests.for"), value: asked }] })
               },
               seerr.create(request, userId)
             )

@@ -21,9 +21,9 @@ const titles: Record<Flow["subject"], string> = {
 /** What a step shows in the test, with values like a real run's. */
 const sampleValues = (flow: Flow, step: Flow["steps"][number], at: number, last: boolean): Values => {
   if (step.show.timer) return { paused: false, startsAt: at, endsAt: at + 40_000, detail: "TV Salon" }
-  if (step.show.since) return { since: at, detail: say({ en: "Not answering", fr: "Ne répond pas" }) }
+  if (step.show.since) return { since: at, detail: say("testScript.notAnswering") }
   if (flow.subject === "request") {
-    return { detail: last ? "Julie" : say({ en: "Julie · Movie · 2008", fr: "Julie · Film · 2008" }) }
+    return { detail: last ? "Julie" : say("testScript.julieMovie") }
   }
   return {}
 }
@@ -94,7 +94,7 @@ export const testScript = (flow: Flow, now: number, id: string): ReadonlyArray<B
  */
 const pressed: Partial<Record<ActionType, { readonly event: string; readonly values?: Values }>> = {
   "request.approve": { event: "request.approved" },
-  "request.decline": { event: "request.declined", values: { detail: say({ en: "Declined", fr: "Refusée" }) } }
+  "request.decline": { event: "request.declined", values: { detail: say("testScript.declined") } }
 }
 
 /**

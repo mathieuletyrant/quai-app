@@ -149,10 +149,7 @@ export class Spotted extends Context.Service<Spotted, {
           if (Option.isNone(decoded)) {
             return yield* Effect.fail(
               new SpottedFailed({
-                message: say({
-                  en: "Spotarr answered what Quai can't read",
-                  fr: "Spotarr a répondu quelque chose que Quai ne sait pas lire"
-                })
+                message: say("spotted.unreadable")
               })
             )
           }
@@ -176,7 +173,7 @@ export class Spotted extends Context.Service<Spotted, {
             if (Option.isNone(answer)) {
               return yield* Effect.fail(
                 new SpottedFailed({
-                  message: say({ en: "Spotarr didn't answer", fr: "Spotarr n'a pas répondu" })
+                  message: say("spotted.didntAnswer")
                 })
               )
             }

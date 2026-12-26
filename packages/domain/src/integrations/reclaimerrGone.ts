@@ -38,8 +38,8 @@ export const fileEventsEverySeconds = 60
 export const carriedOutDetail = (event: FileEvent, spaceBack: number | undefined, left?: CopiesLeft) => {
   const outcome = outcomeText(spaceBack, left)
   return event.type === "candidate.moved"
-    ? say({ en: `Moved by Reclaimerr${outcome}`, fr: `Déplacé par Reclaimerr${outcome}` })
-    : say({ en: `Deleted by Reclaimerr${outcome}`, fr: `Supprimé par Reclaimerr${outcome}` })
+    ? say("reclaimerrGone.movedBy", { outcome })
+    : say("reclaimerrGone.deletedBy", { outcome })
 }
 
 /** The journal's line: "Reclaimerr deleted Vampire Diaries S07 · 24 GB back". */
@@ -56,10 +56,10 @@ export const carriedOutNote = (
     source: "reclaimerr",
     kind: moved ? "reclaimerr.moved" : "reclaimerr.deleted",
     text: moved
-      ? say({ en: `Reclaimerr moved ${title}${outcome}`, fr: `Reclaimerr a déplacé ${title}${outcome}` })
-      : say({ en: `Reclaimerr deleted ${title}${outcome}`, fr: `Reclaimerr a supprimé ${title}${outcome}` }),
+      ? say("reclaimerrGone.movedNote", { title, outcome })
+      : say("reclaimerrGone.deletedNote", { title, outcome }),
     headline: title,
-    subline: moved ? say({ en: "Moved", fr: "Déplacé" }) : say({ en: "Deleted", fr: "Supprimé" }),
+    subline: moved ? say("reclaimerrGone.moved") : say("reclaimerrGone.deleted"),
     ...withMetadata(outcomeMetadata(spaceBack, left)),
     title
   }

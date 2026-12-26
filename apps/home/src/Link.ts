@@ -57,16 +57,10 @@ export const pushTimeoutMs = 15_000
 export const unreachableAfterMs = 60_000
 
 /** Why a push didn't go, when it never reached APNs. */
-export const notLinkedMessage = say({ en: "Quai Cloud isn't reachable", fr: "Quai Cloud est injoignable" })
-export const noCloudMessage = say({
-  en: "No Quai Cloud is set: set QUAI_CLOUD_URL on Quai Home",
-  fr: "Aucun Quai Cloud n'est défini\u00a0: définissez QUAI_CLOUD_URL sur Quai Home"
-})
+export const notLinkedMessage = say("homeLink.notLinked")
+export const noCloudMessage = say("homeLink.noCloud")
 /** A Quai Cloud before channels (protocol 15) starts no Live Activity. */
-export const oldCloudMessage = say({
-  en: "Quai Cloud is too old for Live Activities: update it",
-  fr: "Quai Cloud est trop ancien pour les Activités en direct\u00a0: mettez-le à jour"
-})
+export const oldCloudMessage = say("homeLink.oldCloud")
 
 /** One of the app's requests, as Quai Cloud relays it, and what answers it: the home's own routes. */
 export type AppRequest = Omit<HomeProtocol.AppRequest, "_tag" | "id">
@@ -304,7 +298,7 @@ export class Link extends Context.Service<Link, {
               const seconds = heartbeatTimeoutMs / 1000
               return {
                 _tag: "Closed",
-                reason: say({ en: `no ping for ${seconds} s`, fr: `aucun ping depuis ${seconds}\u00a0s` })
+                reason: say("homeLink.noPing", { seconds })
               } satisfies Outcome
             }
             yield* Effect.sleep(heartbeatTimeoutMs - silentFor)
@@ -329,10 +323,7 @@ export class Link extends Context.Service<Link, {
             level: "warn",
             source: "cloud",
             kind: "cloud.refused",
-            text: say({
-              en: `Quai Cloud refused this Quai Home: ${reason}`,
-              fr: `Quai Cloud a refusé ce Quai Home\u00a0: ${reason}`
-            })
+            text: say("homeLink.refused", { reason })
           })
         })
 
@@ -345,7 +336,7 @@ export class Link extends Context.Service<Link, {
           level: "info",
           source: "cloud",
           kind: "cloud.reachable",
-          text: say({ en: "Quai Cloud is reachable again", fr: "Quai Cloud est de nouveau joignable" })
+          text: say("homeLink.reachableAgain")
         })
       })
 
@@ -359,11 +350,7 @@ export class Link extends Context.Service<Link, {
           level: "warn",
           source: "cloud",
           kind: "cloud.unreachable",
-          text: say({
-            en: "Quai Cloud isn't reachable: the app can't reach this home from outside, and nothing is pushed",
-            fr:
-              "Quai Cloud est injoignable\u00a0: l'app ne peut pas joindre cette maison de l'extérieur, et aucun push n'est envoyé"
-          })
+          text: say("homeLink.unreachable")
         })
       })
 
@@ -433,7 +420,7 @@ export class Link extends Context.Service<Link, {
               duration: pushTimeoutMs,
               orElse: () =>
                 Effect.fail(
-                  unsent(say({ en: "Quai Cloud didn't answer in time", fr: "Quai Cloud n'a pas répondu à temps" }))
+                  unsent(say("homeLink.pushNotAnswered"))
                 )
             }),
             Effect.ensuring(Effect.sync(() => pushes.delete(id)))
@@ -466,7 +453,7 @@ export class Link extends Context.Service<Link, {
             (response) =>
               response.channelId === undefined
                 ? Effect.fail(
-                  unsent(say({ en: "Quai Cloud opened no channel", fr: "Quai Cloud n'a ouvert aucun canal" }))
+                  unsent(say("homeLink.noChannel"))
                 )
                 : Effect.succeed(response.channelId)
           ),
