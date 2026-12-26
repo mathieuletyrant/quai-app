@@ -165,7 +165,13 @@ export const ConsoleRelayLive = HttpRouter.use((router) =>
       }
       if (!isConsolePath(request.url)) return HttpServerResponse.empty({ status: 404 })
       const body = method === "GET" ? "" : yield* Effect.orElseSucceed(request.text, () => "")
-      const answer = yield* local.console({ method, path: request.url, ...(body === "" ? {} : { body }) })
+      const languages = request.headers["accept-language"]
+      const answer = yield* local.console({
+        method,
+        path: request.url,
+        ...(body === "" ? {} : { body }),
+        ...(languages === undefined ? {} : { headers: { "accept-language": languages } })
+      })
       return answer.body === ""
         ? HttpServerResponse.empty({ status: answer.status })
         : HttpServerResponse.text(answer.body, {

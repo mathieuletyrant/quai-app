@@ -119,6 +119,8 @@ export interface ConsoleRequest {
   readonly path: string
   /** JSON, as the console sent it. */
   readonly body?: string
+  /** The languages the browser asks for (`Accept-Language`): the answer's texts are in the first Quai is in. */
+  readonly headers?: { readonly "accept-language"?: string }
 }
 
 /** What the console asks the domain for: its `/console-api` routes and its health. */
