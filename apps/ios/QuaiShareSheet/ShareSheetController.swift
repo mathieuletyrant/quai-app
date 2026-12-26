@@ -15,8 +15,21 @@ final class ShareSheetController: UIViewController {
         ))
     }
 
+    /// iOS 26 paints its sheet white under a clear share extension (FB20934974): every view above ours is cleared
+    /// too, each time the sheet appears, so the app that shared shows above the panel.
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        var above = view.superview
+        while let current = above {
+            current.backgroundColor = .clear
+            above = current.superview
+        }
+    }
+
     private func show(_ sheet: ShareSheetView) {
         let host = UIHostingController(rootView: sheet)
+        view.backgroundColor = .clear
+        host.view.backgroundColor = .clear
         addChild(host)
         host.view.frame = view.bounds
         host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
