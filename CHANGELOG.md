@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.53.2](https://github.com/mathieuletyrant/quai-app/compare/v3.53.1...v3.53.2) (2026-12-26)
+
+
+### 🐛 Fixes
+
+* **ios:** a spotted title opens its Share's page, and the share sheet is a panel at the screen's foot ([#549](https://github.com/mathieuletyrant/quai-app/issues/549)) ([08b1395](https://github.com/mathieuletyrant/quai-app/commit/08b13950db4ba2c1eb3bbee9e4eea1de26abf660))
+
 ## [3.53.1](https://github.com/mathieuletyrant/quai-app/compare/v3.53.0...v3.53.1) (2026-12-26)
 
 
