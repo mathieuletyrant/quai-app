@@ -134,7 +134,7 @@ struct SpottedQueryTests {
     @Test func aShareAndATitleOfTheSameSecondKeepTheTitleFirst() throws {
         var list = try spotted()
         list.shares = [.init(id: "s7", source: "instagram.com", sharedAt: 400, identification: .noMatch)]
-        #expect(try SpottedQuery().cells(of: list).map(\.id).prefix(2) == ["movie:1", "share:s7"])
+        #expect(SpottedQuery().cells(of: list).map(\.id).prefix(2) == ["movie:1", "share:s7"])
     }
 
     @Test func aShareWithoutATitlePassesNoFilterOnWhatATitleHasButItsSource() throws {
