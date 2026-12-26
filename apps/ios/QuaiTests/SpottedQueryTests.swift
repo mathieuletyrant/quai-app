@@ -227,16 +227,17 @@ struct SpottedQueryTests {
         #expect(both.inLibraryUnknown == "Radarr and Sonarr didn't answer: their titles read as not in library. Pull to try again.")
     }
 
-    @Test func aPosterSaysWhereItComesFromAndHowSureWhenUnsure() throws {
+    @Test func aPosterSaysWhereItComesFromAndHowSure() throws {
         var title = try #require(try spotted().items.first)
         title.source = "www.instagram.com"
         title.confidence = 0.41
         #expect(SpottedFacts().texts(of: title) == ["instagram", "41%"])
         #expect(SpottedFacts([.sure]).texts(of: title) == ["41%"])
         #expect(SpottedFacts([]).texts(of: title).isEmpty)
-        // Sure enough, or no confidence given: only where it comes from.
+        // However sure: a fact switched on shows on every poster that has it.
         title.confidence = 0.92
-        #expect(SpottedFacts().texts(of: title) == ["instagram"])
+        #expect(SpottedFacts().texts(of: title) == ["instagram", "92%"])
+        // No confidence given: only where it comes from.
         title.confidence = nil
         #expect(SpottedFacts().texts(of: title) == ["instagram"])
         #expect(SpottedFact.site(of: "youtu.be") == "youtu")

@@ -36,8 +36,9 @@ struct ShareSheetView: View {
     }
 }
 
-/// The sheet itself, whatever it holds: at the screen's foot and as tall as its content, Quai's icon, a name and Done
-/// over it.
+/// The sheet itself, whatever it holds: a panel at the screen's foot, as tall as its content, with Quai's icon, a
+/// name and Done over it. The rest of iOS's own sheet, full height whatever an extension asks, is left clear
+/// (`ShareSheetController` clears it) and closes the sheet on a tap.
 struct ShareSheetFrame<Content: View>: View {
     let name: String
     let done: @MainActor () -> Void
@@ -45,7 +46,10 @@ struct ShareSheetFrame<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Spacer(minLength: 0)
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture(perform: done)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 18) {
                 header
                 content()
@@ -53,10 +57,12 @@ struct ShareSheetFrame<Content: View>: View {
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background { ground }
+            // The panel takes the height its content asks for before the clear area above takes the rest.
+            .layoutPriority(1)
         }
     }
 
-    /// The sheet's ground: rounded at its top, down to the screen's foot.
+    /// The panel's ground: rounded at its top, down to the screen's foot.
     private var ground: some View {
         UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26, style: .continuous)
             .fill(Palette.background)

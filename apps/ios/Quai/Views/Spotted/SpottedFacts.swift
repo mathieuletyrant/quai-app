@@ -6,9 +6,6 @@ enum SpottedFact: String, CaseIterable, Identifiable {
     case source, sure
     var id: Self { self }
 
-    /// Under it, Spotarr is unsure enough of a title to say so on its poster.
-    static let unsureUnder = 0.7
-
     var label: String {
         switch self {
         case .source: "Source"
@@ -16,11 +13,11 @@ enum SpottedFact: String, CaseIterable, Identifiable {
         }
     }
 
-    /// "instagram", "41%"; nil for a title Spotarr is sure of, or gave no confidence for.
+    /// "instagram", "92%"; nil for a title Spotarr gave no confidence for.
     func text(of spotted: SpottedTitle) -> String? {
         switch self {
         case .source: Self.site(of: spotted.source)
-        case .sure: spotted.confidence.flatMap { $0 < Self.unsureUnder ? Format.percent($0) : nil }
+        case .sure: spotted.confidence.map(Format.percent)
         }
     }
 
