@@ -11791,6 +11791,12 @@
               "type": "string"
             }
           },
+          "hearingImpaired": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "episodes": {
             "type": "array",
             "items": {
@@ -11850,6 +11856,12 @@
             "maximum": 9007199254740991
           },
           "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hearingImpaired": {
             "type": "array",
             "items": {
               "type": "string"

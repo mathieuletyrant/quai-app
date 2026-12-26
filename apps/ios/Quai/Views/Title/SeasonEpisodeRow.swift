@@ -96,8 +96,9 @@ struct SeasonEpisodeRow: View {
             line("speaker.wave.2", label: String(localized: "Audio")) { Text(audio).foregroundStyle(Palette.secondaryText) }
         }
         line("captions.bubble", label: String(localized: "Subtitles")) {
-            if let read = Languages.names(subtitles?.languages(of: episode.episode) ?? file.subtitleLanguages) {
-                Text(read).foregroundStyle(Palette.secondaryText)
+            let read = subtitles?.names(of: episode.episode) ?? Subtitles.names(file.subtitleLanguages, hearingImpaired: nil)
+            if !read.isEmpty {
+                Text(read.joined(separator: ", ")).foregroundStyle(Palette.secondaryText)
             } else if missing.isEmpty {
                 Text("None").foregroundStyle(Palette.tertiaryText)
             }

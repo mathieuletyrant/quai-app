@@ -10,8 +10,15 @@ extension TitleSubtitles {
 }
 
 extension SubtitlesOnDisk {
-    /// The languages an episode has subtitles in; nil when it isn't known here.
-    func languages(of episode: Int) -> [String]? { episodes.first { $0.episode == episode }?.languages }
+    /// The languages every file has subtitles in, as people read them: "French", "English (hearing impaired)".
+    func names(locale: Locale = .current) -> [String] {
+        Subtitles.names(languages, hearingImpaired: hearingImpaired, locale: locale)
+    }
+
+    /// The same for one episode; nil when it isn't known here.
+    func names(of episode: Int, locale: Locale = .current) -> [String]? {
+        episodes.first { $0.episode == episode }.map { Subtitles.names($0.languages, hearingImpaired: $0.hearingImpaired, locale: locale) }
+    }
 
     /// What an episode misses.
     func missing(in episode: Int) -> [MissingSubtitles] { missing.filter { $0.episodes.contains(episode) } }
@@ -20,9 +27,22 @@ extension SubtitlesOnDisk {
 extension MissingSubtitles {
     /// "French", "French (forced)", "French (hearing impaired)".
     func name(locale: Locale = .current) -> String {
+        Subtitles.name(language, forced: forced, hearingImpaired: hearingImpaired, locale: locale)
+    }
+}
+
+/// Subtitles as people read them: their language, then their kind.
+enum Subtitles {
+    /// "French", "French (forced)", "French (hearing impaired)".
+    static func name(_ language: String, forced: Bool = false, hearingImpaired: Bool, locale: Locale = .current) -> String {
         let kinds = [forced ? String(localized: "forced") : nil, hearingImpaired ? String(localized: "hearing impaired") : nil].compactMap(\.self)
         let name = Languages.names([language], locale: locale) ?? language
         return kinds.isEmpty ? name : "\(name) (\(kinds.joined(separator: ", ")))"
+    }
+
+    /// Each language once; a Quai Home from before says none for the hearing impaired.
+    static func names(_ languages: [String], hearingImpaired: [String]?, locale: Locale = .current) -> [String] {
+        languages.map { name($0, hearingImpaired: hearingImpaired?.contains($0) == true, locale: locale) }
     }
 }
 
@@ -45,21 +65,21 @@ struct AudioAndSubtitles: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            line(String(localized: "Audio"), audio, none: String(localized: "Unknown"))
-            line(String(localized: "Subtitles"), onDisk?.languages ?? inside, missing: onDisk?.missing ?? [], none: onDisk == nil ? String(localized: "None inside") : String(localized: "None"))
+            line(String(localized: "Audio"), audio.map { Languages.names([$0]) ?? $0 }, none: String(localized: "Unknown"))
+            line(String(localized: "Subtitles"), onDisk?.names() ?? Subtitles.names(inside, hearingImpaired: nil), missing: onDisk?.missing ?? [], none: onDisk == nil ? String(localized: "None inside") : String(localized: "None"))
             if let onDisk, !onDisk.missing.isEmpty { SearchSubtitles(id: onDisk.id, state: state, search: search) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func line(_ title: String, _ codes: [String], missing: [MissingSubtitles] = [], none: String) -> some View {
+    private func line(_ title: String, _ names: [String], missing: [MissingSubtitles] = [], none: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(QuaiFont.caption).foregroundStyle(Palette.secondaryText)
             FlowLayout(spacing: 6) {
-                ForEach(codes, id: \.self) { code in
-                    capsule(Languages.names([code]) ?? code, fill: Palette.raised, color: Palette.chipText)
+                ForEach(names, id: \.self) { name in
+                    capsule(name, fill: Palette.raised, color: Palette.chipText)
                 }
-                if codes.isEmpty, missing.isEmpty { capsule(none, fill: Palette.raised, color: Palette.tertiaryText) }
+                if names.isEmpty, missing.isEmpty { capsule(none, fill: Palette.raised, color: Palette.tertiaryText) }
                 ForEach(missing, id: \.self) { one in
                     capsule(String(localized: "\(one.name()) missing"), fill: Palette.wantedFill, color: Palette.wantedText)
                 }

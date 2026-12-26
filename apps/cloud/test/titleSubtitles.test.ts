@@ -71,6 +71,8 @@ describe("GET /api/library/:id/subtitles", () => {
         items: [{
           id: "movie:12",
           languages: ["fr", "en", "es"],
+          // The Spanish beside it is for the hearing impaired.
+          hearingImpaired: ["es"],
           episodes: [],
           missing: [{ ...plain, language: "pt-BR", episodes: [] }]
         }]
@@ -87,14 +89,20 @@ describe("GET /api/library/:id/subtitles", () => {
             id: "series:3:s1",
             // Beside S01E02, French is in every episode now.
             languages: ["fr", "en"],
-            episodes: [{ episode: 1, languages: ["fr", "en"] }, { episode: 2, languages: ["en", "fr"] }],
+            // English for the hearing impaired in both; French in S01E02 alone, so not the season's.
+            hearingImpaired: ["en"],
+            episodes: [
+              { episode: 1, languages: ["fr", "en"], hearingImpaired: ["en"] },
+              { episode: 2, languages: ["en", "fr"], hearingImpaired: ["en", "fr"] }
+            ],
             missing: [{ ...plain, language: "es", episodes: [1, 2] }]
           },
           {
             id: "series:3:s2",
-            // English is there forced only: it doesn't count, and is missing.
+            // English is there forced only: it doesn't count, for the hearing impaired or not, and is missing.
             languages: ["fr"],
-            episodes: [{ episode: 1, languages: ["fr"] }],
+            hearingImpaired: [],
+            episodes: [{ episode: 1, languages: ["fr"], hearingImpaired: [] }],
             missing: [
               { ...plain, language: "en", episodes: [1] },
               { language: "es", forced: false, hearingImpaired: true, episodes: [1] }
@@ -111,7 +119,7 @@ describe("GET /api/library/:id/subtitles", () => {
       const none = { json: { data: [], total: 0 } }
       const { api } = yield* phoneOn({ "bazarr GET /api/movies": none, "bazarr GET /api/episodes": none })
       expect((yield* api.subtitles({ params: { id: "movie:12" } })).items).toEqual([
-        { id: "movie:12", languages: ["fr", "en"], episodes: [], missing: [] }
+        { id: "movie:12", languages: ["fr", "en"], hearingImpaired: [], episodes: [], missing: [] }
       ])
       expect((yield* api.subtitles({ params: { id: "series:3" } })).items.map((one) => [one.id, one.languages]))
         .toEqual(
@@ -129,6 +137,7 @@ describe("GET /api/library/:id/subtitles", () => {
       expect((yield* api.subtitles({ params: { id: "movie:12" } })).items[0]).toEqual({
         id: "movie:12",
         languages: ["fr", "en"],
+        hearingImpaired: [],
         episodes: [],
         missing: [{ ...plain, language: "de", episodes: [] }]
       })

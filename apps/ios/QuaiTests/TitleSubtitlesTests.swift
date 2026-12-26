@@ -14,18 +14,22 @@ struct TitleSubtitlesTests {
         let title = try read(#"""
         {"items":[
           {"id":"series:3:s1","languages":["fr","en"],"episodes":[],"missing":[]},
-          {"id":"series:3:s2","languages":["fr"],"episodes":[{"episode":1,"languages":["fr","en"]},{"episode":2,"languages":["fr"]}],"missing":[
+          {"id":"series:3:s2","languages":["fr"],"hearingImpaired":["fr"],"episodes":[{"episode":1,"languages":["fr","en"],"hearingImpaired":["en"]},{"episode":2,"languages":["fr"],"hearingImpaired":[]}],"missing":[
             {"language":"en","forced":false,"hearingImpaired":false,"episodes":[2,3]},
             {"language":"es","forced":false,"hearingImpaired":true,"episodes":[2]}
           ]}
         ]}
         """#)
         let second = try #require(title.of("series:3:s2"))
-        #expect(second.languages(of: 1) == ["fr", "en"])
+        #expect(second.names(locale: english) == ["French (hearing impaired)"])
+        #expect(second.names(of: 1, locale: english) == ["French", "English (hearing impaired)"])
+        #expect(second.names(of: 2, locale: english) == ["French"])
         #expect(second.missing(in: 1).isEmpty)
         #expect(second.missing(in: 2).map { $0.name(locale: english) } == ["English", "Spanish (hearing impaired)"])
         // Not on disk when Bazarr was read: unknown, not none.
-        #expect(second.languages(of: 4) == nil)
+        #expect(second.names(of: 4, locale: english) == nil)
+        // A Quai Home from before says none for the hearing impaired: the languages alone.
+        #expect(title.of("series:3:s1")?.names(locale: english) == ["French", "English"])
         // Nothing of it on disk.
         #expect(title.of("series:3:s3") == nil)
     }

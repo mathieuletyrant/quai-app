@@ -330,7 +330,9 @@ export type MissingSubtitles = typeof MissingSubtitles.Type
 /** The languages an episode on disk has subtitles in, inside its file or beside it. */
 export const EpisodeSubtitles = Schema.Struct({
   episode: Schema.Int,
-  languages: Schema.Array(Schema.String)
+  languages: Schema.Array(Schema.String),
+  /** Those of them it has subtitles for the hearing impaired in. Absent from a Quai Home older than it. */
+  hearingImpaired: Schema.optionalKey(Schema.Array(Schema.String))
 }).annotate({ identifier: "EpisodeSubtitles" })
 export type EpisodeSubtitles = typeof EpisodeSubtitles.Type
 
@@ -340,6 +342,8 @@ export const SubtitlesOnDisk = Schema.Struct({
   id: Schema.String,
   /** The languages every file has subtitles in, inside it or beside it. */
   languages: Schema.Array(Schema.String),
+  /** Those of them every file has subtitles for the hearing impaired in. Absent from a Quai Home older than it. */
+  hearingImpaired: Schema.optionalKey(Schema.Array(Schema.String)),
   /** Each of the season's episodes on disk, by number; empty for a movie. */
   episodes: Schema.Array(EpisodeSubtitles),
   missing: Schema.Array(MissingSubtitles)

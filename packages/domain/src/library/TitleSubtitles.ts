@@ -39,6 +39,8 @@ export interface FileSubtitles {
   readonly episode?: number
   /** The languages it has subtitles in, inside it (Radarr's or Sonarr's word) or beside it (Bazarr's). */
   readonly languages: ReadonlyArray<string>
+  /** Those of them it has subtitles for the hearing impaired in: Bazarr's word alone, Radarr and Sonarr don't say. */
+  readonly hearingImpaired: ReadonlyArray<string>
   readonly missing: ReadonlyArray<Wanted>
 }
 
@@ -66,6 +68,21 @@ const missingOf = (beside: BazarrFile | undefined): ReadonlyArray<Wanted> =>
     typeof code2 === "string" ? [{ code2, forced: forced === true, hi: hi === true }] : []
   )
 
+const hearingImpairedOf = (beside: BazarrFile | undefined) => [
+  ...new Set(
+    (beside?.subtitles ?? []).flatMap(({ code2, forced, hi }) =>
+      typeof code2 === "string" && forced !== true && hi === true ? [languageOf(code2)] : []
+    )
+  )
+]
+
+/** What Bazarr says of a file's subtitles: those it has, those it misses. */
+const subtitlesOf = (file: ArrFile | undefined, beside: BazarrFile | undefined) => ({
+  languages: languagesOf(file, beside),
+  hearingImpaired: hearingImpairedOf(beside),
+  missing: missingOf(beside)
+})
+
 export const movieSubtitles = (
   radarrId: number,
   files: ReadonlyArray<ArrFile>,
@@ -75,7 +92,7 @@ export const movieSubtitles = (
     ? []
     : [{
       id: LibraryId.movie(radarrId),
-      files: [{ target: { radarrId }, languages: languagesOf(files[0], said), missing: missingOf(said) }]
+      files: [{ target: { radarrId }, ...subtitlesOf(files[0], said) }]
     }]
 
 /** The seasons with an episode on disk; an episode Sonarr has no file for misses nothing, whatever Bazarr still says. */
@@ -95,8 +112,7 @@ export const seriesSubtitles = (
     season.push({
       target: { sonarrId, episodeId: episode.id },
       episode: episode.episodeNumber,
-      languages: languagesOf(filesById.get(episode.episodeFileId ?? 0), beside),
-      missing: missingOf(beside)
+      ...subtitlesOf(filesById.get(episode.episodeFileId ?? 0), beside)
     })
   }
   return [...seasons].map(([number, season]) => ({
@@ -119,7 +135,10 @@ export const shown = ({ files, id }: SubtitlesOf): Shown["items"][number] => {
   return {
     id,
     languages: inEvery(files.map((file) => file.languages)),
-    episodes: files.flatMap(({ episode, languages }) => episode === undefined ? [] : [{ episode, languages }]),
+    hearingImpaired: inEvery(files.map((file) => file.hearingImpaired)),
+    episodes: files.flatMap(({ episode, hearingImpaired, languages }) =>
+      episode === undefined ? [] : [{ episode, languages, hearingImpaired }]
+    ),
     missing: [...missing.values()].map(({ episodes, wanted }) => ({
       language: languageOf(wanted.code2),
       forced: wanted.forced,

@@ -61,7 +61,7 @@
           "code2": "es",
           "code3": "spa",
           "forced": false,
-          "hi": false,
+          "hi": true,
           "path": "/movies/Dune Part Two (2024)/Dune.Part.Two.2024.es.srt",
           "file_size": 41210,
           "embedded_track_id": null,

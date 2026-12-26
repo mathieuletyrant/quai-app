@@ -597,7 +597,8 @@ _Avoid_: detail (in words people read)
 
 **Title's subtitles** (`TitleSubtitles`, `GET /api/library/:id/subtitles`). The languages a movie's
 file, or each episode a season has on disk, has subtitles in: inside the file, as Radarr or Sonarr
-read it, or beside it, as Bazarr keeps them. Forced subtitles alone (only for what is said in another
+read it, or beside it, as Bazarr keeps them; those for the hearing impaired are said so, on Bazarr's
+word alone. Forced subtitles alone (only for what is said in another
 language than the film's) don't make a language of them. Read in a home with Bazarr, after the rest of
 the *Title page*: Bazarr not answering is said there, and the page keeps those inside the files. An app
 from before reads the services' names strictly: Quai names Bazarr only to an app that says it reads it
