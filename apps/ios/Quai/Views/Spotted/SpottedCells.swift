@@ -53,7 +53,7 @@ struct SpottedCells: View {
 }
 
 /// A spotted title in one of the three layouts: its poster with the facts chosen (where its link comes
-/// from, how sure Spotarr is when it isn't) and In library when it is, its title, "2 days ago · ★ 7.6".
+/// from, how sure Spotarr is) and In library when it is, its title, "2 days ago · ★ 7.6".
 /// VoiceOver says its title, whether it is in library, and those facts.
 struct SpottedTitleCell: View {
     let spotted: SpottedTitle

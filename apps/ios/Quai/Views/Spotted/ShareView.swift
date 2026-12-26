@@ -191,7 +191,7 @@ private struct ShareClues: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(clue.name).font(QuaiFont.eyebrow).foregroundStyle(Palette.secondaryText)
                         if clue.name == Self.linkName, let link {
-                            // The link opens where it comes from: the video, in its app. Shown short, on one line.
+                            // The link opens where it comes from: the video, in its app.
                             Link(destination: link) {
                                 Text(verbatim: SpottedSheet.shown(link))
                                     .font(QuaiFont.subheadline)
