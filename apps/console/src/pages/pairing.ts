@@ -3,15 +3,7 @@ import { tellCount } from "../text.ts"
 
 /** "3 paired · 2 allow Live Activities": how many iPhones are paired, and how many of them allow Live Activities. */
 export const pairedText = (paired: number, allowing: number): string => {
-  const pairedPart = tellCount(paired, {
-    en: [`${paired} paired`, `${paired} paired`],
-    fr: [`${paired} associé`, `${paired} associés`]
-  })
-  const allowingPart = tellCount(allowing, {
-    en: [`${allowing} allow Live Activities`, `${allowing} allow Live Activities`],
-    fr: [`${allowing} autorise les Activités en direct`, `${allowing} autorisent les Activités en direct`]
-  })
-  return `${pairedPart} · ${allowingPart}`
+  return `${tellCount("pairing.paired", paired)} · ${tellCount("pairing.allowing", allowing)}`
 }
 
 /**

@@ -9,12 +9,11 @@ import {
 import { type FormEvent, type ReactNode, useState } from "react"
 import { callHome } from "../client.ts"
 import { useLoad } from "../load.ts"
-import { language, tell, tellCount } from "../text.ts"
+import { tell, tellCount, type TextKey } from "../text.ts"
 import {
   Async,
   Badge,
   Button,
-  Code,
   cx,
   ErrorCallout,
   FieldRow,
@@ -32,6 +31,7 @@ import {
   SkeletonList,
   type Tone
 } from "../ui"
+import { Told } from "../ui"
 import { checkLabel, groupedServices, takesLogin } from "./services.ts"
 
 type Service = HomeProtocol.HomeService
@@ -40,121 +40,88 @@ type Service = HomeProtocol.HomeService
 const about: Record<
   Service,
   {
-    readonly key: string
+    readonly key: TextKey
     readonly example: string
-    /** What to write in the service's own configuration before it takes the key. */
-    readonly setup?: { readonly about: string; readonly text: string }
+    /** What to write in the service's own configuration before it takes the key: `text` around the words for that key. */
+    readonly setup?: { readonly about: TextKey; readonly text: (keyAbove: string) => string }
   }
 > = {
   radarr: {
-    key: "Radarr, Settings → General → API Key.",
+    key: "services.key.radarr",
     example: "http://radarr:7878"
   },
   sonarr: {
-    key: "Sonarr, Settings → General → API Key.",
+    key: "services.key.sonarr",
     example: "http://sonarr:8989"
   },
   qbittorrent: {
-    key: tell({
-      en: "qBittorrent's Web UI login, or none if it lets Quai Home in without one.",
-      fr: "Les identifiants de l'interface web de qBittorrent, ou aucun s'il laisse entrer Quai Home sans."
-    }),
+    key: "services.key.qbittorrent",
     example: "http://qbittorrent:8080"
   },
   transmission: {
-    key: tell({
-      en: "Transmission's remote access login, or none if it asks for none.",
-      fr: "Les identifiants de l'accès à distance de Transmission, ou aucun s'il n'en demande pas."
-    }),
+    key: "services.key.transmission",
     example: "http://transmission:9091"
   },
   deluge: {
-    key: tell({
-      en: "The password of Deluge's Web UI (its own, not the daemon's).",
-      fr: "Le mot de passe de l'interface web de Deluge (le sien, pas celui du démon)."
-    }),
+    key: "services.key.deluge",
     example: "http://deluge:8112"
   },
   rtorrent: {
-    key: tell({
-      en: "The login of the web server in front of rTorrent's XML-RPC (/RPC2), or none if it asks for none.",
-      fr: "Les identifiants du serveur web devant le XML-RPC de rTorrent (/RPC2), ou aucun s'il n'en demande pas."
-    }),
+    key: "services.key.rtorrent",
     example: "http://rtorrent:8080"
   },
   jellyfin: {
-    key: "Jellyfin, Dashboard → API Keys.",
+    key: "services.key.jellyfin",
     example: "http://jellyfin:8096"
   },
   plex: {
-    key: tell({
-      en:
-        "The owner's token: in Plex Web, a title's ⋯ → Get Info → View XML, the X-Plex-Token at the end of the address.",
-      fr:
-        "Le jeton du propriétaire\u00a0: dans Plex Web, le ⋯ d'un titre → Get Info → View XML, le X-Plex-Token à la fin de l'adresse."
-    }),
+    key: "services.key.plex",
     example: "http://plex:32400"
   },
   silo: {
-    key: tell({
-      en: "An administrator's API key: in Silo, Admin → Sign-in & Security → API Keys → Create Key.",
-      fr: "La clé API d'un administrateur\u00a0: dans Silo, Admin → Sign-in & Security → API Keys → Create Key."
-    }),
+    key: "services.key.silo",
     example: "http://silo:8090"
   },
   seerr: {
-    key: "Seerr, Settings → General → API Key.",
+    key: "services.key.seerr",
     example: "http://seerr:5055"
   },
   reclaimerr: {
-    key: tell({
-      en: "Reclaimerr, Settings → Integrations: a token with candidates:manage.",
-      fr: "Reclaimerr, Settings → Integrations\u00a0: un jeton avec candidates:manage."
-    }),
+    key: "services.key.reclaimerr",
     example: "http://reclaimerr:8000"
   },
   maintainerr: {
-    key: tell({
-      en: "Maintainerr asks for no key: the login of the web server in front of it, or none.",
-      fr: "Maintainerr ne demande pas de clé\u00a0: les identifiants du serveur web devant lui, ou aucun."
-    }),
+    key: "services.key.maintainerr",
     example: "http://maintainerr:6246"
   },
   cleanuparr: {
-    key: "Cleanuparr, Settings → Account → API Key.",
+    key: "services.key.cleanuparr",
     example: "http://cleanuparr:11011"
   },
   prowlarr: {
-    key: "Prowlarr, Settings → General → API Key.",
+    key: "services.key.prowlarr",
     example: "http://prowlarr:9696"
   },
   bazarr: {
-    key: "Bazarr, Settings → General → Security → API Key.",
+    key: "services.key.bazarr",
     example: "http://bazarr:6767"
   },
   spotarr: {
-    key: "Spotarr, Settings → Access → API token.",
+    key: "services.key.spotarr",
     example: "http://spotarr:3000"
   },
   gluetun: {
-    key: tell({
-      en: "The apikey of a role in Gluetun's config.toml.",
-      fr: "L'apikey d'un rôle dans le config.toml de Gluetun."
-    }),
+    key: "services.key.gluetun",
     example: "http://gluetun:8000",
     setup: {
-      about: tell({
-        en:
-          "Gluetun refuses every route until a role allows it. In its /gluetun/auth/config.toml, then restart it (Gluetun 3.40 and before: GET /v1/openvpn/portforwarded instead of GET /v1/portforward, which they refuse to start with):",
-        fr:
-          "Gluetun refuse toutes les routes tant qu'un rôle ne les autorise pas. Dans son /gluetun/auth/config.toml, puis redémarrez-le (Gluetun 3.40 et avant\u00a0: GET /v1/openvpn/portforwarded au lieu de GET /v1/portforward, avec lequel ils refusent de démarrer)\u00a0:"
-      }),
-      text: `[[roles]]
+      about: "services.gluetun.about",
+      text: (keyAbove) =>
+        `[[roles]]
 name = "quai"
 routes = ["GET /v1/vpn/status", "GET /v1/publicip/ip",
           "GET /v1/portforward", "PUT /v1/vpn/status"]
 auth = "apikey"
-apikey = "${tell({ en: "the key pasted above", fr: "la clé collée ci-dessus" })}"`
+apikey = "${keyAbove}"`
     }
   }
 }
@@ -169,29 +136,21 @@ const checkTones: Record<ServiceCheck["outcome"], Tone> = {
 /** "3 of 8 set" */
 const subtitle = (list: ReadonlyArray<ServiceSetup> | null) => {
   if (list === null) {
-    return tell({
-      en: "Where Quai Home reaches each service, and its key",
-      fr: "Où Quai Home joint chaque service, et sa clé"
-    })
+    return tell("services.subtitle.loading")
   }
   const set = list.filter((setup) => setup.source !== "none").length
-  const english = `${set} of ${list.length} set · addresses and keys stay in Quai Home, never sent to Quai Cloud`
-  const kept = "les adresses et les clés restent dans Quai Home, jamais envoyées à Quai Cloud"
-  return tellCount(set, {
-    en: [english, english],
-    fr: [`${set} sur ${list.length} défini · ${kept}`, `${set} sur ${list.length} définis · ${kept}`]
-  })
+  return tellCount("services.subtitle.set", set, { total: list.length })
 }
 
 /** Deluge's Web UI has a password and no user. */
 const takesUsername = (service: Service) => takesLogin(service) && service !== "deluge"
 
 const secretName = (service: Service) =>
-  takesLogin(service) ? tell({ en: "Password", fr: "Mot de passe" }) : tell({ en: "API key", fr: "Clé API" })
+  takesLogin(service) ? tell("services.secret.password") : tell("services.secret.key")
 
 /** What the field of a secret already saved says: it is never read back. */
 const savedSecret = (service: Service) =>
-  takesLogin(service) ? tell({ en: "Saved", fr: "Enregistré" }) : tell({ en: "Saved", fr: "Enregistrée" })
+  takesLogin(service) ? tell("services.saved.password") : tell("services.saved.key")
 
 /** The access headers the usual proxies ask for, by proxy: what the list of names offers. */
 const accessHeaderPresets: ReadonlyArray<{ readonly proxy: string; readonly names: ReadonlyArray<string> }> = [
@@ -245,13 +204,13 @@ function AccessHeaders(
     )
   return (
     <FieldRow
-      label={tell({ en: "Access headers", fr: "En-têtes d'accès" })}
+      label={tell("services.headers.label")}
       hint={locked ? setByVariable(`QUAI_${setup.service.toUpperCase()}_HEADERS`) : undefined}
     >
       {rows.map((row) => (
         <div key={row.id} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
           <Select
-            aria-label={tell({ en: "Header", fr: "En-tête" })}
+            aria-label={tell("services.headers.header")}
             className="w-full sm:w-56 sm:shrink-0"
             value={row.typed ? otherName : row.name}
             disabled={locked}
@@ -268,11 +227,11 @@ function AccessHeaders(
                 {preset.names.map((name) => <option key={name} value={name}>{name}</option>)}
               </optgroup>
             ))}
-            <option value={otherName}>{tell({ en: "Other…", fr: "Autre…" })}</option>
+            <option value={otherName}>{tell("services.headers.other")}</option>
           </Select>
           {row.typed && (
             <Input
-              aria-label={tell({ en: "Header name", fr: "Nom de l'en-tête" })}
+              aria-label={tell("services.headers.name")}
               className="sm:w-44 sm:shrink-0"
               value={row.name}
               onChange={(event) => change(row.id, { name: event.target.value })}
@@ -283,19 +242,19 @@ function AccessHeaders(
             />
           )}
           <Input
-            aria-label={tell({ en: "Value", fr: "Valeur" })}
+            aria-label={tell("services.headers.value")}
             type="password"
             value={row.value}
             onChange={(event) => change(row.id, { value: event.target.value })}
-            placeholder={row.saved ? tell({ en: "Saved", fr: "Enregistrée" }) : tell({ en: "Value", fr: "Valeur" })}
+            placeholder={row.saved ? tell("services.headers.saved") : tell("services.headers.value")}
             disabled={locked}
             autoComplete="new-password"
           />
           {!locked && (
             <IconButton
               label={row.name === ""
-                ? tell({ en: "Remove this header", fr: "Retirer cet en-tête" })
-                : tell({ en: `Remove ${row.name}`, fr: `Retirer ${row.name}` })}
+                ? tell("services.headers.removeThis")
+                : tell("services.headers.remove", { name: row.name })}
               icon="x"
               onClick={() => onChange(rows.filter((other) => other.id !== row.id))}
             />
@@ -310,7 +269,7 @@ function AccessHeaders(
           className="self-start"
           onClick={() => onChange([...rows, nextRow(rows)])}
         >
-          {tell({ en: "Add a header", fr: "Ajouter un en-tête" })}
+          {tell("services.headers.add")}
         </Button>
       )}
     </FieldRow>
@@ -338,8 +297,8 @@ function FormSection({ title, children }: { title: string; children: ReactNode }
 
 /** What reaching the service gave, as a pill: checked when the page opens, and after each save. The whole message on hover. */
 function CheckStatus({ setup, check }: { setup: ServiceSetup; check: ServiceCheck | null }) {
-  if (setup.source === "none") return <Badge>{tell({ en: "Not set", fr: "Non défini" })}</Badge>
-  if (check === null) return <Badge>{tell({ en: "Checking…", fr: "Vérification…" })}</Badge>
+  if (setup.source === "none") return <Badge>{tell("services.check.notSet")}</Badge>
+  if (check === null) return <Badge>{tell("services.check.checking")}</Badge>
   return (
     <span title={check.message}>
       <Badge tone={checkTones[check.outcome]} dot>{checkLabel(check, setup.service)}</Badge>
@@ -387,11 +346,11 @@ function WebForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => void 
     <form onSubmit={save} className="flex flex-col gap-3">
       <ErrorCallout error={error} />
       <FieldRow
-        label={tell({ en: "At home", fr: "À la maison" })}
+        label={tell("services.sites.atHome")}
         hint={webHint(setup.service, "webUrl", fromEnvironment("webUrl"))}
       >
         <Input
-          aria-label={tell({ en: "Site at home", fr: "Site à la maison" })}
+          aria-label={tell("services.sites.siteAtHome")}
           value={webUrl}
           onChange={(event) => setWebUrl(event.target.value)}
           placeholder={webExample(setup.service)}
@@ -400,11 +359,11 @@ function WebForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => void 
         />
       </FieldRow>
       <FieldRow
-        label={tell({ en: "From outside", fr: "De l'extérieur" })}
+        label={tell("services.sites.fromOutside")}
         hint={webHint(setup.service, "publicUrl", fromEnvironment("publicUrl"))}
       >
         <Input
-          aria-label={tell({ en: "Site from outside", fr: "Site de l'extérieur" })}
+          aria-label={tell("services.sites.siteFromOutside")}
           value={publicUrl}
           onChange={(event) => setPublicUrl(event.target.value)}
           placeholder={`https://${setup.service}.example.com`}
@@ -415,7 +374,7 @@ function WebForm({ setup, onSaved }: { setup: ServiceSetup; onSaved: () => void 
       {!webAllFromEnvironment(setup) && (
         <FormActions>
           <Button type="submit" variant="secondary" disabled={saving}>
-            {saving ? tell({ en: "Saving…", fr: "Enregistrement…" }) : tell({ en: "Save", fr: "Enregistrer" })}
+            {saving ? tell("services.sites.saving") : tell("services.sites.save")}
           </Button>
         </FormActions>
       )}
@@ -432,11 +391,7 @@ const webHint = (service: Service, field: WebAddressField, fromEnvironment: bool
     : undefined
 
 /** What a field Quai Home's environment sets says under it: the variable to change. */
-const setByVariable = (variable: string) =>
-  tell({
-    en: `Set by ${variable} on Quai Home: change it there.`,
-    fr: `Défini par ${variable} sur Quai Home\u00a0: changez-la là-bas.`
-  })
+const setByVariable = (variable: string) => tell("services.setByVariable", { variable })
 
 /** Both web addresses set by Quai Home's environment: nothing to change here. */
 const webAllFromEnvironment = (setup: ServiceSetup) => setup.webFromEnvironment.length === 2
@@ -450,8 +405,8 @@ function ServiceSetupNote({ service }: { service: Service }) {
   if (note === undefined) return null
   return (
     <div className="flex flex-col gap-2 rounded-control bg-field p-3 text-small text-muted">
-      <p>{note.about}</p>
-      <pre className="overflow-x-auto font-mono text-small text-text-2">{note.text}</pre>
+      <p>{tell(note.about)}</p>
+      <pre className="overflow-x-auto font-mono text-small text-text-2">{note.text(tell("services.gluetun.keyAbove"))}</pre>
     </div>
   )
 }
@@ -490,9 +445,9 @@ function ServiceForm(
   return (
     <form onSubmit={save} className="flex flex-col gap-3">
       <ErrorCallout error={error} />
-      <FieldRow label={tell({ en: "Address", fr: "Adresse" })}>
+      <FieldRow label={tell("services.address")}>
         <Input
-          aria-label={tell({ en: "Address", fr: "Adresse" })}
+          aria-label={tell("services.address")}
           value={url}
           onChange={(event) => setUrl(event.target.value)}
           placeholder={about[setup.service].example}
@@ -501,16 +456,16 @@ function ServiceForm(
         />
       </FieldRow>
       {takesUsername(setup.service) && (
-        <FieldRow label={tell({ en: "User name", fr: "Nom d'utilisateur" })}>
+        <FieldRow label={tell("services.username")}>
           <Input
-            aria-label={tell({ en: "User name", fr: "Nom d'utilisateur" })}
+            aria-label={tell("services.username")}
             value={username}
             onChange={(event) => setUsername(event.target.value)}
             autoComplete="off"
           />
         </FieldRow>
       )}
-      <FieldRow label={secretName(setup.service)} help={about[setup.service].key}>
+      <FieldRow label={secretName(setup.service)} help={tell(about[setup.service].key)}>
         <Input
           aria-label={secretName(setup.service)}
           type="password"
@@ -524,13 +479,11 @@ function ServiceForm(
       <ServiceSetupNote service={setup.service} />
       <FormActions>
         <Button type="submit" disabled={saving}>
-          {saving
-            ? tell({ en: "Checking…", fr: "Vérification…" })
-            : tell({ en: "Save and check", fr: "Enregistrer et vérifier" })}
+          {saving ? tell("services.check.checking") : tell("services.saveAndCheck")}
         </Button>
         {setup.source === "saved" && (
           <Button type="button" variant="ghost" icon="trash" className="ml-auto" onClick={onRemove}>
-            {tell({ en: "Remove", fr: "Retirer" })}
+            {tell("services.remove")}
           </Button>
         )}
       </FormActions>
@@ -565,10 +518,7 @@ function ServiceAction({ setup, editing, onToggle }: { setup: ServiceSetup; edit
 function EnvironmentBadge() {
   return (
     <span
-      title={tell({
-        en: "Set by Quai Home's environment variables",
-        fr: "Défini par les variables d'environnement de Quai Home"
-      })}
+      title={tell("services.environment.badgeTitle")}
     >
       <Badge tone="info">Env</Badge>
     </span>
@@ -576,9 +526,9 @@ function EnvironmentBadge() {
 }
 
 const actionLabel = (setup: ServiceSetup, editing: boolean) => {
-  if (editing) return tell({ en: "Close", fr: "Fermer" })
-  if (setup.source === "none") return tell({ en: "Set up", fr: "Configurer" })
-  return setup.source === "environment" ? tell({ en: "Sites", fr: "Sites" }) : tell({ en: "Edit", fr: "Modifier" })
+  if (editing) return tell("services.action.close")
+  if (setup.source === "none") return tell("services.action.setUp")
+  return setup.source === "environment" ? tell("services.action.sites") : tell("services.action.edit")
 }
 
 /** One service: its address, whether Quai Home reaches it, and its form when open. */
@@ -594,10 +544,7 @@ function ServiceRow({ setup, onChanged }: { setup: ServiceSetup; onChanged: () =
   )
   const remove = () => {
     const name = journalSourceNames[setup.service]
-    const question = tell({
-      en: `Remove ${name}? Quai leaves out what it does until it's set again.`,
-      fr: `Retirer ${name}\u00a0? Quai laisse de côté ce qu'il fait jusqu'à ce qu'il soit de nouveau défini.`
-    })
+    const question = tell("services.removeQuestion", { name })
     if (!window.confirm(question)) return
     void callHome((api) => api.services.remove({ params: { service: setup.service } })).then(() => {
       setEditing(false)
@@ -622,11 +569,11 @@ function ServiceRow({ setup, onChanged }: { setup: ServiceSetup; onChanged: () =
       {editing && (
         <div className="flex flex-col divide-y divide-line [&>*]:py-6 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
           {setup.source !== "environment" && (
-            <FormSection title={tell({ en: "Connection", fr: "Connexion" })}>
+            <FormSection title={tell("services.connection.title")}>
               <ServiceForm setup={setup} onSaved={saved} onRemove={remove} />
             </FormSection>
           )}
-          <FormSection title={tell({ en: "Sites", fr: "Sites" })}>
+          <FormSection title={tell("services.sites.title")}>
             <WebForm setup={setup} onSaved={onChanged} />
           </FormSection>
         </div>
@@ -639,7 +586,7 @@ export function ServicesPage() {
   const services = useLoad(() => callHome((api) => api.services.list()), [])
   return (
     <>
-      <PageBar title={tell({ en: "Services", fr: "Services" })} subtitle={subtitle(services.data)} />
+      <PageBar title={tell("services.title")} subtitle={subtitle(services.data)} />
       <PageBody>
         <ErrorCallout error={services.error} />
         <Async
@@ -679,24 +626,9 @@ function EnvironmentNote({ list }: { list: ReadonlyArray<ServiceSetup> | null })
   return (
     <p className="flex gap-2 text-caption text-muted">
       <Icon name="info" size={14} className="mt-0.5 shrink-0" />
-      {language() === "fr"
-        ? (
-          <span>
-            Les services <Badge tone="info">Env</Badge>{" "}
-            ont leur adresse et leur clé définies par les variables d'environnement de Quai Home (<Code>
-              QUAI_RADARR_URL
-            </Code>…), qui l'emportent sur cette page{"\u00a0"}: changez-les là-bas. Leurs sites peuvent être définis
-            ici.
-          </span>
-        )
-        : (
-          <span>
-            <Badge tone="info">Env</Badge>{" "}
-            services have their address and key set by Quai Home's environment variables (<Code>
-              QUAI_RADARR_URL
-            </Code>…), which win over this page: change them there. Their sites can be set here.
-          </span>
-        )}
+      <span>
+        <Told text="services.environment.note" parts={{ env: <Badge tone="info">Env</Badge> }} />
+      </span>
     </p>
   )
 }

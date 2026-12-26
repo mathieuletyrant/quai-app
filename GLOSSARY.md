@@ -417,7 +417,7 @@ _Avoid_: locale (that is how a number or a date is written), translation setting
 **Text** (`apps/ios/Shared/Localizable.xcstrings`, the catalog; `say`, `packages/api/src/Language.ts`). Words Quai
 wrote that a person reads: a label, a sentence, a unit. The app's: its English is its key, as the code writes it
 (`String(localized: "Wanted")`, or a literal given to SwiftUI); the catalog holds its French, and both forms of a
-plural. The console's: both languages where the code tells it (`tell({ en, fr })`, `apps/console/src/text.ts`).
+plural. The console's: one JSON per language (`apps/console/src/texts/en.json`, `fr.json`), a text under the same key in each, read with `tell("key")` (`apps/console/src/text.ts`).
 Quai Home's and Quai Cloud's (a notification, a journal line, a fix, a step of a built-in flow, a refusal): written in both languages
 where the code says it (`say({ en, fr })`), kept so, in the journal too, and read in one language only where it
 leaves for someone (a route's answer, a push). A sentence is one text, never pieces put together. What a service

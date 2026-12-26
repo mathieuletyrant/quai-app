@@ -9,23 +9,20 @@ export const releaseNotesUrl = (update: HomeUpdate) =>
 
 /** The notice's title: "Quai Home v3.16.0 is out". */
 export const updateTitle = (update: HomeUpdate) =>
-  tell({
-    en: `Quai Home ${versionLabel(update.version)} is out`,
-    fr: `Quai Home ${versionLabel(update.version)} est sorti`
-  })
+  tell("diagnostics.updateTitle", { version: versionLabel(update.version) })
 
 /** "just now", "4 min ago", "3 h ago": how long ago, in the console's words. */
 export const ago = (at: number, now: number) => {
   const minutes = Math.floor(Math.max(0, now - at) / 60_000)
-  if (minutes === 0) return tell({ en: "just now", fr: "à l'instant" })
-  return tell({ en: `${duration(minutes)} ago`, fr: `il y a ${duration(minutes)}` })
+  if (minutes === 0) return tell("diagnostics.justNow")
+  return tell("diagnostics.ago", { duration: duration(minutes) })
 }
 
 /** "in 4 min", "now": how long until, in the console's words. */
 export const inTime = (at: number, now: number) => {
   const minutes = Math.ceil(Math.max(0, at - now) / 60_000)
-  if (minutes === 0) return tell({ en: "now", fr: "maintenant" })
-  return tell({ en: `in ${duration(minutes)}`, fr: `dans ${duration(minutes)}` })
+  if (minutes === 0) return tell("diagnostics.now")
+  return tell("diagnostics.in", { duration: duration(minutes) })
 }
 
 /** "connection refused, 4 min ago". */
@@ -33,10 +30,7 @@ export const eventText = (event: LinkEvent, now: number) => `${event.reason}, ${
 
 /** The refusal in one line, with the next try: "this Cloud speaks…; next try in 58 min". */
 export const refusalText = (refused: NonNullable<CloudLink["refused"]>, now: number) =>
-  tell({
-    en: `${refused.reason}; next try ${inTime(refused.retryAt, now)}`,
-    fr: `${refused.reason}\u00a0; prochain essai ${inTime(refused.retryAt, now)}`
-  })
+  tell("diagnostics.refusal", { reason: refused.reason, when: inTime(refused.retryAt, now) })
 
 /** An epoch time as ISO 8601, in a report people paste somewhere else. */
 const iso = (at: number) => new Date(at).toISOString()

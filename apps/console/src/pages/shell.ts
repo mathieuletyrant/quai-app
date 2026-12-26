@@ -20,13 +20,13 @@ export const cloudStateOf = (
   status: LinkStatus,
   cloud: CloudLink | null
 ): { readonly tone: "neutral" | "ok" | "warn" | "danger"; readonly text: string } => {
-  if (cloud !== null && !cloud.configured) return { tone: "warn", text: tell({ en: "Not set", fr: "Non défini" }) }
-  if (status === "checking") return { tone: "neutral", text: tell({ en: "Checking…", fr: "Vérification…" }) }
-  if (status === "offline") return { tone: "danger", text: tell({ en: "Not connected", fr: "Non connecté" }) }
+  if (cloud !== null && !cloud.configured) return { tone: "warn", text: tell("shell.cloud.notSet") }
+  if (status === "checking") return { tone: "neutral", text: tell("shell.cloud.checking") }
+  if (status === "offline") return { tone: "danger", text: tell("shell.cloud.notConnected") }
   // An older Cloud doesn't say its version: linked all the same.
   return {
     tone: "ok",
-    text: cloud?.version === undefined ? tell({ en: "Connected", fr: "Connecté" }) : versionLabel(cloud.version)
+    text: cloud?.version === undefined ? tell("shell.cloud.connected") : versionLabel(cloud.version)
   }
 }
 

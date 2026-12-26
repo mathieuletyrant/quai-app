@@ -1,28 +1,44 @@
 import { afterEach, describe, expect, it } from "vitest"
-import { language, showIn, tell, tellCount, tellDate, tellNumber } from "./text.ts"
+import { keysByLanguage, language, showIn, tell, tellCount, tellDate, tellNumber } from "./text.ts"
 
 afterEach(() => showIn("en"))
 
 describe("the console's texts", () => {
   it("read in English where no browser asks for French: a test, a browser in another language", () => {
     expect(language()).toBe("en")
-    expect(tell({ en: "Settings", fr: "Réglages" })).toBe("Settings")
+    expect(tell("nav.settings")).toBe("Settings")
   })
 
   it("read in French once shown in French", () => {
     showIn("fr")
-    expect(tell({ en: "Settings", fr: "Réglages" })).toBe("Réglages")
+    expect(tell("nav.settings")).toBe("Réglages")
   })
 
   it("agree with their count: French has 0 in the singular", () => {
-    const iphones = (count: number) =>
-      tellCount(count, { en: [`${count} iPhone`, `${count} iPhones`], fr: [`${count} iPhone`, `${count} iPhones`] })
-    const lines = (count: number) =>
-      tellCount(count, { en: [`${count} line`, `${count} lines`], fr: [`${count} ligne`, `${count} lignes`] })
-    expect([0, 1, 2].map(lines)).toEqual(["0 lines", "1 line", "2 lines"])
-    expect(iphones(2)).toBe("2 iPhones")
+    const paired = (count: number) => tellCount("pairing.paired", count)
+    const allowing = (count: number) => tellCount("pairing.allowing", count)
+    expect([0, 1, 2].map(paired)).toEqual(["0 paired", "1 paired", "2 paired"])
     showIn("fr")
-    expect([0, 1, 2].map(lines)).toEqual(["0 ligne", "1 ligne", "2 lignes"])
+    expect([0, 1, 2].map(paired)).toEqual(["0 associé", "1 associé", "2 associés"])
+    expect([0, 1, 2].map(allowing)).toEqual([
+      "0 autorise les Activités en direct",
+      "1 autorise les Activités en direct",
+      "2 autorisent les Activités en direct"
+    ])
+  })
+
+  it("fill their places, and leave one that got no value as it is written", () => {
+    expect(tell("iphones.remove", { name: "Léa's iPhone" })).toBe("Remove Léa's iPhone")
+    expect(tell("iphones.remove")).toBe("Remove {name}")
+    showIn("fr")
+    expect(tell("iphones.remove", { name: "iPhone de Léa" })).toBe("Retirer iPhone de Léa")
+    expect(tell("shell.cloud.dot", { state: "v2.5.0" })).toBe("Quai Cloud\u00a0: v2.5.0")
+  })
+
+  it("have the same keys in every language", () => {
+    const keys = keysByLanguage()
+    expect(keys.en.length).toBeGreaterThan(0)
+    for (const own of Object.values(keys)) expect(own).toEqual(keys.en)
   })
 
   it("write a number and a date as the language does", () => {

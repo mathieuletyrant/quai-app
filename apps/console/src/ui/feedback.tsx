@@ -83,8 +83,8 @@ export function EmptyState({ icon, title, children, action, compact }: {
 /** In place of what a page couldn't read because Quai Home was still starting: it reads again in a moment. */
 export function NotReadyState({ what }: { what: string }) {
   return (
-    <EmptyState icon="refresh" title={tell({ en: "Quai Home is starting", fr: "Quai Home démarre" })}>
-      {tell({ en: `${what} will be here in a moment.`, fr: `${what}\u00a0: ici dans un instant.` })}
+    <EmptyState icon="refresh" title={tell("ui.notReady.title")}>
+      {tell("ui.notReady.text", { what })}
     </EmptyState>
   )
 }

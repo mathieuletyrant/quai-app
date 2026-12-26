@@ -3,12 +3,11 @@ import { type ReactNode, useState } from "react"
 import { call, type LinkStatus, useLink } from "../client.ts"
 import { useLoad } from "../load.ts"
 import { useNow } from "../now.ts"
-import { language, tell } from "../text.ts"
+import { tell } from "../text.ts"
 import {
   Async,
   Button,
   Callout,
-  Code,
   ErrorCallout,
   Eyebrow,
   Mono,
@@ -18,7 +17,8 @@ import {
   Row,
   Rows,
   Skeleton,
-  Status
+  Status,
+  Told
 } from "../ui"
 import { ago, diagnosticsReport, eventText, refusalText } from "./diagnostics.ts"
 import { loadOverview } from "./setup.tsx"
@@ -39,8 +39,8 @@ function LoadingRows({ labels }: { labels: ReadonlyArray<string> }) {
 const failed = (error: unknown) => <ErrorCallout error={error} />
 
 const linkStatus: Record<LinkStatus, ReactNode> = {
-  online: <Status tone="ok">{tell({ en: "Connected", fr: "Connecté" })}</Status>,
-  offline: <Status tone="danger">{tell({ en: "Not connected", fr: "Non connecté" })}</Status>,
+  online: <Status tone="ok">{tell("settings.link.connected")}</Status>,
+  offline: <Status tone="danger">{tell("settings.link.notConnected")}</Status>,
   checking: <Skeleton className="ml-auto h-4 w-24" />
 }
 
@@ -50,55 +50,22 @@ const notSet = <span className="text-muted">—</span>
 function LinkAdvice({ cloud, status }: { cloud: CloudLink; status: LinkStatus }) {
   if (!cloud.configured) {
     return (
-      <Callout tone="warn" icon="unlink" title={tell({ en: "No Quai Cloud yet", fr: "Pas encore de Quai Cloud" })}>
-        {language() === "fr"
-          ? (
-            <>
-              Définissez <Code>QUAI_CLOUD_URL</Code> sur Quai Home avec l'adresse <Code>/home</Code> du Cloud{" "}
-              (<Code>wss://…/home</Code>) et redémarrez-le.{" "}
-              {"Tout fonctionne ici sans lui\u00a0; l'app en a besoin pour joindre cette maison, et pour recevoir ses Activités en direct et ses alertes."}
-            </>
-          )
-          : (
-            <>
-              Set <Code>QUAI_CLOUD_URL</Code> on Quai Home to the Cloud's <Code>/home</Code>{" "}
-              address (<Code>wss://…/home</Code>) and restart it. Everything here works without it; the app needs it to
-              reach this home, and to get its Live Activities and alerts.
-            </>
-          )}
+      <Callout tone="warn" icon="unlink" title={tell("settings.cloud.none.title")}>
+        <Told text="settings.cloud.none.text" />
       </Callout>
     )
   }
   if (status !== "offline") return null
   return (
     <Callout icon="info">
-      {language() === "fr"
-        ? (
-          <>
-            Vérifiez que Quai Cloud tourne à cette adresse, et que le <Code>QUAI_CLOUD_URL</Code>{" "}
-            de Quai Home pointe vers son <Code>/home</Code>.
-          </>
-        )
-        : (
-          <>
-            Check that Quai Cloud is running at this address, and that Quai Home's <Code>QUAI_CLOUD_URL</Code>{" "}
-            points at its <Code>/home</Code>.
-          </>
-        )}
+      <Told text="settings.cloud.check" />
     </Callout>
   )
 }
 
-const pushOffline = tell({
-  en: "Without an Apple push key, your iPhones get no Live Activity and no alert.",
-  fr: "Sans clé push Apple, vos iPhones ne reçoivent ni Activité en direct ni alerte."
-})
+const pushOffline = tell("settings.push.none.text")
 
-const hostedPushOffline = tell({
-  en: "Without an Apple push key, your iPhones get no Live Activity and no alert. It's on our side: write to us.",
-  fr:
-    "Sans clé push Apple, vos iPhones ne reçoivent ni Activité en direct ni alerte. C'est de notre côté\u00a0: écrivez-nous."
-})
+const hostedPushOffline = tell("settings.push.hosted.text")
 
 /** The hosted Cloud says nothing about its key, unless pushes can't go out. */
 export function HostedPushWarning() {
@@ -106,14 +73,7 @@ export function HostedPushWarning() {
   const push = useLoad<PushSettings>(() => call((api) => api.push.pushSettings()), [epoch])
   if (push.data === null || push.data.configured) return null
   return (
-    <Callout
-      tone="warn"
-      icon="alert"
-      title={tell({
-        en: "Notifications are off on Quai's Cloud",
-        fr: "Les notifications sont désactivées sur le Cloud de Quai"
-      })}
-    >
+    <Callout tone="warn" icon="alert" title={tell("settings.push.hosted.title")}>
       {hostedPushOffline}
     </Callout>
   )
@@ -127,13 +87,13 @@ function OwnCloud({ cloud, status }: { cloud: CloudLink; status: LinkStatus }) {
   return (
     <div className="flex flex-col gap-4">
       <Rows>
-        <Row label={tell({ en: "Address", fr: "Adresse" })}>
+        <Row label={tell("settings.cloud.address")}>
           {cloud.url === undefined ? notSet : <Mono>{cloud.url}</Mono>}
         </Row>
-        <Row label={tell({ en: "Link", fr: "Lien" })}>
+        <Row label={tell("settings.link.label")}>
           {cloud.configured
             ? linkStatus[status]
-            : <Status tone="warn">{tell({ en: "Not set", fr: "Non défini" })}</Status>}
+            : <Status tone="warn">{tell("settings.link.notSet")}</Status>}
         </Row>
         <Row label="Version">{cloudVersion(cloud)}</Row>
       </Rows>
@@ -142,18 +102,7 @@ function OwnCloud({ cloud, status }: { cloud: CloudLink; status: LinkStatus }) {
   )
 }
 
-const ownDescription = language() === "fr"
-  ? (
-    <>
-      Par où l'app joint cette maison, et ce qui envoie ses push. Quai Home s'y relie à l'adresse{" "}
-      <Code>QUAI_CLOUD_URL</Code>.
-    </>
-  )
-  : (
-    <>
-      How the app reaches this home, and what sends its pushes. Quai Home links to it at <Code>QUAI_CLOUD_URL</Code>.
-    </>
-  )
+const ownDescription = <Told text="settings.cloud.description" />
 
 /**
  * The Quai Cloud this home links to, when it is one's own or none is set yet. Quai's hosted Cloud
@@ -167,7 +116,7 @@ function CloudPanel() {
       state={overview}
       loading={
         <Panel title="Quai Cloud">
-          <LoadingRows labels={[tell({ en: "Link", fr: "Lien" }), "Version"]} />
+          <LoadingRows labels={[tell("settings.link.label"), "Version"]} />
         </Panel>
       }
       failed={failed}
@@ -186,7 +135,7 @@ function CloudPanel() {
 
 /** Each header's name with its value masked, or None. */
 function AccessHeaders({ names }: { names: ReadonlyArray<string> }) {
-  if (names.length === 0) return <span className="text-muted">{tell({ en: "None", fr: "Aucun" })}</span>
+  if (names.length === 0) return <span className="text-muted">{tell("settings.away.noHeaders")}</span>
   return (
     <span className="flex flex-col items-end gap-1">{names.map((name) => <Mono key={name}>{name}: ••••••</Mono>)}</span>
   )
@@ -195,15 +144,15 @@ function AccessHeaders({ names }: { names: ReadonlyArray<string> }) {
 function PushRows({ push }: { push: PushSettings }) {
   return (
     <Rows>
-      <Row label={tell({ en: "Apple push key", fr: "Clé push Apple" })}>
+      <Row label={tell("settings.push.key")}>
         {push.configured
-          ? <Status tone="ok">{tell({ en: "Ready", fr: "Prête" })}</Status>
-          : <Status tone="warn">{tell({ en: "Missing", fr: "Manquante" })}</Status>}
+          ? <Status tone="ok">{tell("settings.push.ready")}</Status>
+          : <Status tone="warn">{tell("settings.push.missing")}</Status>}
       </Row>
-      <Row label={tell({ en: "Key ID", fr: "ID de la clé" })}>
+      <Row label={tell("settings.push.keyId")}>
         <Mono>{push.keyId ?? "—"}</Mono>
       </Row>
-      <Row label={tell({ en: "Team ID", fr: "ID de l'équipe" })}>
+      <Row label={tell("settings.push.teamId")}>
         <Mono>{push.teamId ?? "—"}</Mono>
       </Row>
       <Row label="App">
@@ -213,15 +162,15 @@ function PushRows({ push }: { push: PushSettings }) {
   )
 }
 
-const sameAsHome = <span className="text-muted">{tell({ en: "Only at home", fr: "À la maison seulement" })}</span>
+const sameAsHome = <span className="text-muted">{tell("settings.away.onlyAtHome")}</span>
 
 function AwayRows({ access }: { access: ConnectionSettings }) {
   return (
     <Rows>
-      <Row label={tell({ en: "Address in the QR code", fr: "Adresse dans le QR code" })}>
+      <Row label={tell("settings.away.address")}>
         {access.publicUrl === undefined ? sameAsHome : <Mono>{access.publicUrl}</Mono>}
       </Row>
-      <Row label={tell({ en: "Headers for your proxy", fr: "En-têtes pour votre proxy" })}>
+      <Row label={tell("settings.away.headers")}>
         <AccessHeaders names={access.accessHeaderNames} />
       </Row>
     </Rows>
@@ -234,7 +183,7 @@ const loadCloudSettings = () =>
   ) => ({ push, access }))
 
 const cloudSettingsOffline = <p className="text-body text-muted">
-  {tell({ en: "Shown once Quai Home has started.", fr: "Affiché une fois Quai Home démarré." })}
+  {tell("settings.own.offline")}
 </p>
 
 /** A Cloud of one's own: what's set on it, shown here, changed with its environment variables. */
@@ -243,20 +192,17 @@ function OwnCloudSettingsPanel() {
   const settings = useLoad(loadCloudSettings, [epoch])
   return (
     <Panel
-      title={tell({ en: "Set on your Quai Cloud", fr: "Défini sur votre Quai Cloud" })}
-      description={tell({
-        en: "Changed with its environment variables, on the machine that runs it.",
-        fr: "Se modifie avec ses variables d'environnement, sur la machine qui le fait tourner."
-      })}
+      title={tell("settings.own.title")}
+      description={tell("settings.own.description")}
     >
       <Async
         state={settings}
         loading={
           <LoadingRows
             labels={[
-              tell({ en: "Apple push key", fr: "Clé push Apple" }),
-              tell({ en: "Key ID", fr: "ID de la clé" }),
-              tell({ en: "Team ID", fr: "ID de l'équipe" }),
+              tell("settings.push.key"),
+              tell("settings.push.keyId"),
+              tell("settings.push.teamId"),
               "App"
             ]}
           />
@@ -270,40 +216,19 @@ function OwnCloudSettingsPanel() {
               <Eyebrow>Notifications</Eyebrow>
               <PushRows push={push} />
               <p className="text-caption text-faint">
-                <Code>QUAI_APNS_KEY_FILE</Code> ({tell({ en: "or", fr: "ou" })} <Code>QUAI_APNS_KEY</Code>),{" "}
-                <Code>QUAI_APNS_KEY_ID</Code>, <Code>QUAI_APNS_TEAM_ID</Code>
+                <Told text="settings.push.variables" />
               </p>
               {!push.configured && (
-                <Callout
-                  tone="warn"
-                  icon="alert"
-                  title={tell({ en: "Nothing is pushed", fr: "Aucun push n'est envoyé" })}
-                >
+                <Callout tone="warn" icon="alert" title={tell("settings.push.none.title")}>
                   {pushOffline}
                 </Callout>
               )}
             </section>
             <section className="flex flex-col gap-3 border-t border-line pt-5">
-              <Eyebrow>{tell({ en: "iPhones away from home", fr: "iPhones hors de la maison" })}</Eyebrow>
+              <Eyebrow>{tell("settings.away.title")}</Eyebrow>
               <AwayRows access={access} />
               <p className="text-caption text-faint">
-                {language() === "fr"
-                  ? (
-                    <>
-                      {"Là où vos iPhones joignent Quai Cloud quand ils sont dehors, mis dans le QR code d'association\u00a0: "}
-                      <Code>QUAI_CLOUD_PUBLIC_URL</Code>, et <Code>QUAI_CLOUD_PUBLIC_HEADERS</Code>{" "}
-                      si un proxy les demande. L'adresse de la console depuis l'extérieur est{" "}
-                      <Code>QUAI_CONSOLE_PUBLIC_URL</Code>, sur Quai Home.
-                    </>
-                  )
-                  : (
-                    <>
-                      Where your iPhones reach Quai Cloud when they're out, put in the pairing QR code:{" "}
-                      <Code>QUAI_CLOUD_PUBLIC_URL</Code>, and <Code>QUAI_CLOUD_PUBLIC_HEADERS</Code>{" "}
-                      if a proxy asks for them. The console's own address from outside is{" "}
-                      <Code>QUAI_CONSOLE_PUBLIC_URL</Code>, on Quai Home.
-                    </>
-                  )}
+                <Told text="settings.away.hint" />
               </p>
             </section>
           </div>
@@ -320,10 +245,7 @@ function HomeVersion({ overview }: { overview: HomeOverview }) {
     <span className="flex items-center gap-2">
       <Mono>{versionLabel(overview.version)}</Mono>
       <Status tone="warn">
-        {tell({
-          en: `${versionLabel(overview.update.version)} is out`,
-          fr: `${versionLabel(overview.update.version)} est sortie`
-        })}
+        {tell("settings.thisHome.versionOut", { version: versionLabel(overview.update.version) })}
       </Status>
     </span>
   )
@@ -331,12 +253,12 @@ function HomeVersion({ overview }: { overview: HomeOverview }) {
 
 /** Since when the link is up, or why it isn't. */
 function LinkState({ cloud, now }: { cloud: CloudLink; now: number }) {
-  if (!cloud.configured) return <Status tone="warn">{tell({ en: "Not set", fr: "Non défini" })}</Status>
-  if (cloud.refused !== undefined) return <Status tone="danger">{tell({ en: "Refused", fr: "Refusé" })}</Status>
-  if (!cloud.linked) return <Status tone="danger">{tell({ en: "Not connected", fr: "Non connecté" })}</Status>
+  if (!cloud.configured) return <Status tone="warn">{tell("settings.link.notSet")}</Status>
+  if (cloud.refused !== undefined) return <Status tone="danger">{tell("settings.link.refused")}</Status>
+  if (!cloud.linked) return <Status tone="danger">{tell("settings.link.notConnected")}</Status>
   const since = cloud.linkedSince === undefined
-    ? tell({ en: "Connected", fr: "Connecté" })
-    : tell({ en: `Connected ${ago(cloud.linkedSince, now)}`, fr: `Connecté ${ago(cloud.linkedSince, now)}` })
+    ? tell("settings.link.connected")
+    : tell("settings.link.connectedSince", { ago: ago(cloud.linkedSince, now) })
   return <Status tone="ok">{since}</Status>
 }
 
@@ -350,7 +272,7 @@ function CopyDiagnostics({ overview }: { overview: HomeOverview }) {
     })
   return (
     <Button variant="secondary" size="sm" icon={copied ? "check" : "journal"} onClick={copy}>
-      {copied ? tell({ en: "Copied", fr: "Copié" }) : tell({ en: "Copy diagnostics", fr: "Copier le diagnostic" })}
+      {copied ? tell("settings.thisHome.copied") : tell("settings.thisHome.copy")}
     </Button>
   )
 }
@@ -359,23 +281,19 @@ function CopyDiagnostics({ overview }: { overview: HomeOverview }) {
 function LinkHistory({ cloud, now }: { cloud: CloudLink; now: number }) {
   return (
     <>
-      {cloud.refused !== undefined && (
-        <Row label={tell({ en: "Refused", fr: "Refusé" })}>{refusalText(cloud.refused, now)}</Row>
-      )}
+      {cloud.refused !== undefined && <Row label={tell("settings.link.refused")}>{refusalText(cloud.refused, now)}
+      </Row>}
       {cloud.lastDrop !== undefined && (
-        <Row label={tell({ en: "Last drop", fr: "Dernière coupure" })}>{eventText(cloud.lastDrop, now)}</Row>
+        <Row label={tell("settings.link.lastDrop")}>{eventText(cloud.lastDrop, now)}</Row>
       )}
       {cloud.attempts !== undefined && cloud.attempts > 0 && (
-        <Row label={tell({ en: "Tries", fr: "Essais" })}>{cloud.attempts}</Row>
+        <Row label={tell("settings.link.tries")}>{cloud.attempts}</Row>
       )}
     </>
   )
 }
 
-const diagnosticsDescription = tell({
-  en: "Where Quai Home and its link to Quai Cloud stand. Copy it into a bug report.",
-  fr: "Où en sont Quai Home et son lien avec Quai Cloud. À copier dans un rapport de bug."
-})
+const diagnosticsDescription = tell("settings.thisHome.description")
 
 /** This home: versions, the link's history, and a report to copy. */
 function HomePanel() {
@@ -386,9 +304,9 @@ function HomePanel() {
     <Async
       state={overview}
       loading={
-        <Panel title={tell({ en: "This home", fr: "Cette maison" })}>
+        <Panel title={tell("settings.thisHome.title")}>
           <LoadingRows
-            labels={["Quai Home", tell({ en: "Home id", fr: "Id de la maison" }), tell({ en: "Link", fr: "Lien" })]}
+            labels={["Quai Home", tell("settings.thisHome.homeId"), tell("settings.link.label")]}
           />
         </Panel>
       }
@@ -396,7 +314,7 @@ function HomePanel() {
     >
       {(home) => (
         <Panel
-          title={tell({ en: "This home", fr: "Cette maison" })}
+          title={tell("settings.thisHome.title")}
           description={diagnosticsDescription}
           actions={<CopyDiagnostics overview={home} />}
         >
@@ -404,14 +322,14 @@ function HomePanel() {
             <Row label="Quai Home">
               <HomeVersion overview={home} />
             </Row>
-            <Row label={tell({ en: "Protocol", fr: "Protocole" })}>
+            <Row label={tell("settings.thisHome.protocol")}>
               <Mono>{home.protocol}</Mono>
             </Row>
-            <Row label={tell({ en: "Home id", fr: "Id de la maison" })}>
+            <Row label={tell("settings.thisHome.homeId")}>
               <Mono>{home.homeId}</Mono>
             </Row>
             <Row label="Quai Cloud">{cloudVersion(home.cloud)}</Row>
-            <Row label={tell({ en: "Link", fr: "Lien" })}>
+            <Row label={tell("settings.link.label")}>
               <LinkState cloud={home.cloud} now={now} />
             </Row>
             <LinkHistory cloud={home.cloud} now={now} />
@@ -434,11 +352,8 @@ export function SettingsPage() {
   return (
     <>
       <PageBar
-        title={tell({ en: "Settings", fr: "Réglages" })}
-        subtitle={tell({
-          en: "This home, and the Quai Cloud it links to.",
-          fr: "Cette maison, et le Quai Cloud auquel elle est reliée."
-        })}
+        title={tell("settings.title")}
+        subtitle={tell("settings.subtitle")}
       />
       <PageBody>
         <div className="grid items-start gap-6 lg:grid-cols-2">

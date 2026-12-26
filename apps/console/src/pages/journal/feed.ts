@@ -68,8 +68,8 @@ const startOfDay = (at: number) => {
 /** "Today", "Yesterday", "Wed, Nov 18" ("mer. 18 nov." in French), in the browser's time zone. */
 export const dayLabel = (at: number, now: number) => {
   const days = Math.round((startOfDay(now) - startOfDay(at)) / dayMs)
-  if (days === 0) return tell({ en: "Today", fr: "Aujourd'hui" })
-  if (days === 1) return tell({ en: "Yesterday", fr: "Hier" })
+  if (days === 0) return tell("journal.day.today")
+  if (days === 1) return tell("journal.day.yesterday")
   return tellDate(at, { weekday: "short", month: "short", day: "numeric" })
 }
 
@@ -119,14 +119,10 @@ export const sourceName = (source: JournalSource) => journalSourceNames[source]
 /** "All sources", "Radarr", "Radarr, Sonarr", "4 sources". */
 export const sourcesLabel = (sources: ReadonlyArray<JournalSource>) =>
   sources.length === 0
-    ? tell({ en: "All sources", fr: "Toutes les sources" })
+    ? tell("journal.sources.all")
     : sources.length <= 2
     ? sources.map(sourceName).join(", ")
-    : tell({ en: `${sources.length} sources`, fr: `${sources.length}\u00a0sources` })
+    : tell("journal.sources.count", { count: sources.length })
 
 /** "12 new lines". */
-export const heldLabel = (held: number) =>
-  tellCount(held, {
-    en: [`${held} new line`, `${held} new lines`],
-    fr: [`${held}\u00a0nouvelle ligne`, `${held}\u00a0nouvelles lignes`]
-  })
+export const heldLabel = (held: number) => tellCount("journal.held", held)

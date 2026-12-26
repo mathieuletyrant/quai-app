@@ -1,5 +1,5 @@
 import { DownloadClientService, type HomeProtocol, type ServiceCheck, type ServiceSetup } from "@quai/api"
-import { tell } from "../text.ts"
+import { tell, type TextKey } from "../text.ts"
 
 /**
  * A download client takes a login (a user name and a password) where the other services take a key; so
@@ -9,17 +9,17 @@ export const takesLogin = (service: HomeProtocol.HomeService) =>
   service === "maintainerr" || DownloadClientService.literals.some((client) => client === service)
 
 /** What each outcome reads as, in a pill. */
-const checkLabels: Record<ServiceCheck["outcome"], { readonly en: string; readonly fr: string }> = {
-  ok: { en: "Connected", fr: "Connecté" },
-  refused: { en: "Key refused", fr: "Clé refusée" },
-  unreachable: { en: "Unreachable", fr: "Injoignable" },
-  failed: { en: "Error", fr: "Erreur" }
+const checkLabels: Record<ServiceCheck["outcome"], TextKey> = {
+  ok: "services.check.ok",
+  refused: "services.check.refused",
+  unreachable: "services.check.unreachable",
+  failed: "services.check.failed"
 }
 
 /** "Connected · 6.0.4", or the outcome alone; a download client refuses a login, not a key. */
 export const checkLabel = (check: ServiceCheck, service: HomeProtocol.HomeService) => {
   const label = check.outcome === "refused" && takesLogin(service)
-    ? tell({ en: "Login refused", fr: "Identifiants refusés" })
+    ? tell("services.check.loginRefused")
     : tell(checkLabels[check.outcome])
   return check.version === undefined ? label : `${label} · ${check.version}`
 }
@@ -27,20 +27,20 @@ export const checkLabel = (check: ServiceCheck, service: HomeProtocol.HomeServic
 /** The Services page's groups, in its order: what fills the library, what downloads, what plays, the VPN. */
 export const serviceGroups: ReadonlyArray<
   {
-    readonly title: { readonly en: string; readonly fr: string }
+    readonly title: TextKey
     readonly services: ReadonlyArray<HomeProtocol.HomeService>
   }
 > = [
   {
-    title: { en: "Library", fr: "Bibliothèque" },
+    title: "services.group.library",
     services: ["radarr", "sonarr", "prowlarr", "bazarr", "seerr", "reclaimerr", "maintainerr", "cleanuparr", "spotarr"]
   },
   {
-    title: { en: "Downloads", fr: "Téléchargements" },
+    title: "services.group.downloads",
     services: ["qbittorrent", "transmission", "deluge", "rtorrent"]
   },
-  { title: { en: "Media servers", fr: "Serveurs multimédias" }, services: ["jellyfin", "plex", "silo"] },
-  { title: { en: "VPN", fr: "VPN" }, services: ["gluetun"] }
+  { title: "services.group.mediaServers", services: ["jellyfin", "plex", "silo"] },
+  { title: "services.group.vpn", services: ["gluetun"] }
 ]
 
 /** The services by group, each group in its own order; a group none of them is in is left out. */

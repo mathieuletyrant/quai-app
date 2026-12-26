@@ -55,21 +55,15 @@ const liveCap = 500
 const pageSize = 100
 
 const levels = [
-  { value: "info", label: tell({ en: "All", fr: "Tout" }) },
-  { value: "warn", label: tell({ en: "Warnings", fr: "Avertissements" }) },
-  { value: "error", label: tell({ en: "Errors", fr: "Erreurs" }) }
+  { value: "info", label: tell("journal.level.all") },
+  { value: "warn", label: tell("journal.level.warnings") },
+  { value: "error", label: tell("journal.level.errors") }
 ] as const
 
 const subtitle = (paused: boolean) =>
   paused
-    ? tell({
-      en: "Paused: new lines wait until you resume.",
-      fr: "En pause\u00a0: les nouvelles lignes attendent que vous repreniez."
-    })
-    : tell({
-      en: "What Quai did, live. Quai Home keeps 7 days of it.",
-      fr: "Ce que Quai a fait, en direct. Quai Home en garde 7\u00a0jours."
-    })
+    ? tell("journal.subtitle.paused")
+    : tell("journal.subtitle.live")
 
 /** `value`, once it stopped changing for `ms`. */
 function useSettled<A>(value: A, ms: number) {
@@ -150,14 +144,14 @@ export function JournalPage() {
 
   return (
     <>
-      <PageBar title={tell({ en: "Journal", fr: "Journal" })} subtitle={subtitle(frozenAt !== null)}>
+      <PageBar title={tell("journal.title")} subtitle={subtitle(frozenAt !== null)}>
         <LiveState paused={frozenAt !== null} />
         <Button
           variant="secondary"
           icon={frozenAt === null ? "pause" : "play"}
           onClick={frozenAt === null ? pause : jumpToLatest}
         >
-          {frozenAt === null ? tell({ en: "Pause", fr: "Pause" }) : tell({ en: "Resume", fr: "Reprendre" })}
+          {frozenAt === null ? tell("journal.pause") : tell("journal.resume")}
         </Button>
       </PageBar>
       {/* Room at the bottom for "Jump to latest", over the last lines. */}
@@ -165,7 +159,7 @@ export function JournalPage() {
         <FilterBar filters={filters} search={search} onFilters={setFilters} onSearch={setSearch} />
         <ErrorCallout
           error={history.error}
-          title={tell({ en: "Couldn't read the journal", fr: "Impossible de lire le journal" })}
+          title={tell("journal.readFailed")}
         />
         <Async
           state={history}
@@ -206,7 +200,7 @@ function LiveState({ paused }: { paused: boolean }) {
       )}
     >
       <StatusDot tone={paused ? "neutral" : "accent"} pulse={!paused} />
-      {paused ? tell({ en: "Paused", fr: "En pause" }) : tell({ en: "Live", fr: "En direct" })}
+      {paused ? tell("journal.paused") : tell("journal.live")}
     </span>
   )
 }
@@ -225,7 +219,7 @@ function FilterBar({ filters, search, onFilters, onSearch }: {
         onChange={(sources) => onFilters((current) => ({ ...current, sources }))}
       />
       <Segmented
-        label={tell({ en: "Level", fr: "Niveau" })}
+        label={tell("journal.level.label")}
         value={filters.level}
         options={levels}
         onChange={(level) => onFilters((current) => ({ ...current, level }))}
@@ -242,8 +236,8 @@ function FilterBar({ filters, search, onFilters, onSearch }: {
       )}
       <SearchField
         className="w-full sm:ml-auto sm:w-64"
-        placeholder={tell({ en: "Search the journal", fr: "Rechercher dans le journal" })}
-        aria-label={tell({ en: "Search the journal", fr: "Rechercher dans le journal" })}
+        placeholder={tell("journal.search")}
+        aria-label={tell("journal.search")}
         value={search}
         onChange={(event) => onSearch(event.target.value)}
       />
@@ -271,7 +265,7 @@ function SourcePicker(
     >
       {() => (
         <>
-          <MenuLabel>{tell({ en: "Sources", fr: "Sources" })}</MenuLabel>
+          <MenuLabel>{tell("journal.sources.title")}</MenuLabel>
           {journalSources.map((source) => (
             <MenuItem
               key={source}
@@ -285,7 +279,7 @@ function SourcePicker(
           ))}
           <MenuSeparator />
           <MenuItem icon="reset" disabled={sources.length === 0} onClick={() => onChange([])}>
-            {tell({ en: "All sources", fr: "Toutes les sources" })}
+            {tell("journal.sources.all")}
           </MenuItem>
         </>
       )}
@@ -330,14 +324,9 @@ function JournalHistory({ first, filters, live, frozenAt, onSubject }: {
         <Callout
           tone="warn"
           icon="unlink"
-          title={tell({ en: "Only the last lines", fr: "Seulement les dernières lignes" })}
+          title={tell("journal.memory.title")}
         >
-          {tell({
-            en:
-              "Quai Home is offline, or too old to keep a journal: this is what Quai Cloud holds in memory. The 7-day history comes back with it.",
-            fr:
-              "Quai Home est hors ligne, ou trop ancien pour tenir un journal\u00a0: voici ce que Quai Cloud garde en mémoire. L'historique de 7\u00a0jours revient avec lui."
-          })}
+          {tell("journal.memory.body")}
         </Callout>
       )}
       {/* Clipped, not hidden: the day headings stay sticky. */}
@@ -346,14 +335,14 @@ function JournalHistory({ first, filters, live, frozenAt, onSubject }: {
       </Panel>
       <ErrorCallout
         error={error}
-        title={tell({ en: "Couldn't read older lines", fr: "Impossible de lire les lignes plus anciennes" })}
+        title={tell("journal.olderFailed")}
       />
       {more && (
         <div className="flex justify-center">
           <Button variant="secondary" icon="arrowDown" disabled={loading} onClick={loadOlder}>
             {loading
-              ? tell({ en: "Loading…", fr: "Chargement…" })
-              : tell({ en: "Load older", fr: "Charger les plus anciennes" })}
+              ? tell("journal.loading")
+              : tell("journal.loadOlder")}
           </Button>
         </div>
       )}
@@ -369,12 +358,8 @@ function JournalLines({ lines, now, fresh, onSubject }: {
 }) {
   if (lines.length === 0) {
     return (
-      <EmptyState icon="journal" title={tell({ en: "Nothing here yet", fr: "Rien ici pour l'instant" })}>
-        {tell({
-          en: "What Quai does shows here as it happens: webhooks, Live Activities, pushes, buttons pressed.",
-          fr:
-            "Ce que Quai fait s'affiche ici au fur et à mesure\u00a0: webhooks, Activités en direct, push, boutons pressés."
-        })}
+      <EmptyState icon="journal" title={tell("journal.empty.title")}>
+        {tell("journal.empty.body")}
       </EmptyState>
     )
   }
@@ -423,7 +408,7 @@ function RowTags({ line, onSubject }: { line: JournalEntry; onSubject: () => voi
       {line.title !== undefined && line.subject !== undefined && (
         <LogTag
           icon="filter"
-          title={tell({ en: `Only ${line.title}`, fr: `Seulement ${line.title}` })}
+          title={tell("journal.onlyTitle", { title: line.title })}
           onClick={onSubject}
         >
           {line.title}
@@ -434,10 +419,9 @@ function RowTags({ line, onSubject }: { line: JournalEntry; onSubject: () => voi
 }
 
 /** "Indexer: C411 (Prowlarr)", a metadata tag's hover. */
-const metadatumLabel = (item: JournalMetadatum) =>
-  tell({ en: `${item.label}: ${item.value}`, fr: `${item.label}\u00a0: ${item.value}` })
+const metadatumLabel = (item: JournalMetadatum) => tell("journal.metadatum", { label: item.label, value: item.value })
 
-const jumpToLatestLabel = tell({ en: "Jump to latest", fr: "Revenir aux dernières lignes" })
+const jumpToLatestLabel = tell("journal.jumpToLatest")
 
 /** Back to the newest lines: shown while paused with lines waiting, or scrolled away. */
 function JumpToLatest({ held, away, onJump }: { held: number; away: boolean; onJump: () => void }) {

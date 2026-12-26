@@ -39,7 +39,7 @@ export function DataTable<T>({ columns, rows, rowKey, empty, actions }: {
             ))}
             {actions && (
               <th className={th}>
-                <span className="sr-only">{tell({ en: "Actions", fr: "Actions" })}</span>
+                <span className="sr-only">{tell("ui.table.actions")}</span>
               </th>
             )}
           </tr>

@@ -2,8 +2,9 @@ import type { CloudLink } from "@quai/api"
 import { useState } from "react"
 import { call, callHome, useLink } from "../client.ts"
 import { useLoad } from "../load.ts"
-import { language, tell } from "../text.ts"
-import { Button, Callout, Checklist, ChecklistItem, Code, Mono } from "../ui"
+import { tell } from "../text.ts"
+import { Button, Callout, Checklist, ChecklistItem, Mono } from "../ui"
+import { Told } from "../ui"
 
 /** Where Quai Home stands: its version and the Quai Cloud it links to. */
 export const loadOverview = () => callHome((api) => api.home.overview())
@@ -22,28 +23,22 @@ export function SetupChecklist() {
   const done = progress.data
   if (done === null || (done.services && done.iphones)) return null
   return (
-    <Checklist title={tell({ en: "Set up Quai", fr: "Configurer Quai" })}>
+    <Checklist title={tell("setup.title")}>
       <ChecklistItem
         index={1}
         done={done.services}
-        title={tell({ en: "Set up the services", fr: "Configurer les services" })}
+        title={tell("setup.services.title")}
         href="#services"
       >
-        {tell({
-          en: "Where Quai Home reaches each service of your media stack, with its key.",
-          fr: "Où Quai Home joint chaque service de votre stack multimédia, avec sa clé."
-        })}
+        {tell("setup.services.body")}
       </ChecklistItem>
       <ChecklistItem
         index={2}
         done={done.iphones}
-        title={tell({ en: "Pair an iPhone", fr: "Associer un iPhone" })}
+        title={tell("setup.iphones.title")}
         href="#iphones"
       >
-        {tell({
-          en: "Scan a QR code with the Quai app: Live Activities and alerts start.",
-          fr: "Scannez un QR code avec l'app Quai\u00a0: les activités en direct et les alertes démarrent."
-        })}
+        {tell("setup.iphones.body")}
       </ChecklistItem>
     </Checklist>
   )
@@ -67,37 +62,24 @@ export function CloudChanged({ cloud, onDone }: { cloud: CloudLink; onDone: () =
     <Callout
       tone="warn"
       icon="refresh"
-      title={tell({
-        en: "Quai Cloud changed: pair the iPhones again",
-        fr: "Quai Cloud a changé\u00a0: associez de nouveau les iPhones"
-      })}
+      title={tell("setup.cloudChanged.title")}
       action={
         <Button variant="secondary" size="sm" disabled={saving} onClick={done}>
-          {tell({ en: "They're paired again", fr: "Ils sont de nouveau associés" })}
+          {tell("setup.cloudChanged.done")}
         </Button>
       }
     >
-      {language() === "fr"
-        ? (
-          <>
-            Les iPhones étaient associés à{" "}
-            <Mono>{cloud.previousUrl}</Mono>, et lui parlent encore. Retirez-les et associez-les de nouveau à ce Cloud.
-            Les flux, les alertes et le journal sont conservés.{" "}
+      <Told
+        text="setup.cloudChanged.body"
+        parts={{
+          previous: <Mono>{cloud.previousUrl}</Mono>,
+          variable: (
             <span className="text-faint">
-              (<Code>QUAI_CLOUD_URL</Code> a changé.)
+              <Told text="setup.cloudChanged.variable" />
             </span>
-          </>
-        )
-        : (
-          <>
-            The iPhones were paired with{" "}
-            <Mono>{cloud.previousUrl}</Mono>, and still talk to it. Remove them and pair them again with this Cloud.
-            Flows, alerts and the journal are kept.{" "}
-            <span className="text-faint">
-              (<Code>QUAI_CLOUD_URL</Code> changed.)
-            </span>
-          </>
-        )}
+          )
+        }}
+      />
     </Callout>
   )
 }
