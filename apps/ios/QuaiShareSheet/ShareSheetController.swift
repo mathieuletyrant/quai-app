@@ -17,9 +17,6 @@ final class ShareSheetController: UIViewController {
 
     private func show(_ sheet: ShareSheetView) {
         let host = UIHostingController(rootView: sheet)
-        // The sheet is as tall as what it shows: the app that shared stays in sight above it.
-        view.backgroundColor = .clear
-        host.view.backgroundColor = .clear
         addChild(host)
         host.view.frame = view.bounds
         host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]

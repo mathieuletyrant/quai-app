@@ -6,8 +6,8 @@ struct OpenedShare: Identifiable, Equatable {
     let source: String
 }
 
-/// Spotted's cells as this iPhone lays the Library out (posters, small posters or cards): a title opens
-/// its page, a Share without a title its own; a long press on a title opens its Share.
+/// Spotted's cells as this iPhone lays the Library out (posters, small posters or cards): a cell opens
+/// its Share's page, a title's as one without a title; a long press on a title opens the title.
 struct SpottedCells: View {
     let cells: [SpottedCell]
     let layout: LibraryLayout
@@ -35,13 +35,13 @@ struct SpottedCells: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("spotted-share-\(share.id)")
                 case let .title(spotted):
-                    Button { open(spotted) } label: {
+                    Button { openShare(OpenedShare(id: spotted.shareId, source: spotted.source)) } label: {
                         SpottedTitleCell(spotted: spotted, layout: layout, facts: facts)
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
-                        Button("Open the share", systemImage: "link") {
-                            openShare(OpenedShare(id: spotted.shareId, source: spotted.source))
+                        Button("Open the title", systemImage: spotted.title.kind == .movie ? "film" : "tv") {
+                            open(spotted)
                         }
                     }
                     .accessibilityIdentifier("spotted-\(spotted.id)")

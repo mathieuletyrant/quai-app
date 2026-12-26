@@ -191,11 +191,14 @@ private struct ShareClues: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(clue.name).font(QuaiFont.eyebrow).foregroundStyle(Palette.secondaryText)
                         if clue.name == Self.linkName, let link {
-                            // The link opens where it comes from: the video, in its app.
-                            Link(clue.text, destination: link)
-                                .font(QuaiFont.subheadline)
-                                .lineLimit(2)
-                                .multilineTextAlignment(.leading)
+                            // The link opens where it comes from: the video, in its app. Shown short, on one line.
+                            Link(destination: link) {
+                                Text(verbatim: SpottedSheet.shown(link))
+                                    .font(QuaiFont.subheadline)
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
                         } else {
                             Text(clue.text)
                                 .font(QuaiFont.subheadline)

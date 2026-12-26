@@ -1,9 +1,8 @@
 import SwiftUI
 
 /// Spotted (GLOSSARY): the titles Spotarr found behind the links the home sent it, laid out as the
-/// Library is, sorted and filtered on the iPhone. A title opens its page, where Add or Request is; a
-/// Share still identifying, or with nothing spotted, comes first and opens its own page. Followed while
-/// an Identification is on its way.
+/// Library is, sorted and filtered on the iPhone. A cell opens its Share's page, where each Candidate has
+/// Add or Request and opens its title. Followed while an Identification is on its way.
 struct SpottedView: View {
     @Environment(Connection.self) private var connection
     @Environment(\.scenePhase) private var scenePhase

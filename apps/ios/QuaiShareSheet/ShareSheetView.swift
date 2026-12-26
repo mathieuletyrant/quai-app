@@ -36,31 +36,22 @@ struct ShareSheetView: View {
     }
 }
 
-/// The sheet itself, whatever it holds: at the screen's foot and as tall as its content, Quai's icon, a name and Done
-/// over it.
+/// The sheet itself, whatever it holds: Quai's icon, a name and Done, then its content, from the top of the sheet
+/// iOS gives a share extension. That sheet is iOS's, full height and opaque: nothing shows through it.
 struct ShareSheetFrame<Content: View>: View {
     let name: String
     let done: @MainActor () -> Void
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 18) {
+            header
+            content()
             Spacer(minLength: 0)
-            VStack(alignment: .leading, spacing: 18) {
-                header
-                content()
-            }
-            .padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background { ground }
         }
-    }
-
-    /// The sheet's ground: rounded at its top, down to the screen's foot.
-    private var ground: some View {
-        UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26, style: .continuous)
-            .fill(Palette.background)
-            .ignoresSafeArea(edges: .bottom)
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Palette.background.ignoresSafeArea())
     }
 
     private var header: some View {
